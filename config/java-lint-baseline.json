@@ -9,7 +9,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "02ef02e670e92c7792da70b541d8291bc500644bbea490d0631f416ce582d3ed",
-        "rationale": "#321 CodeRabbit-round-1: packageOnDemandSupplierReasons's cognitive complexity (21, AT the threshold) \u2014 the declared/binary supplier pass with the R1-3 accessibility gate and the R1-4 found/unreadable flags; the two-pass exclusion structure is the M3/N2 rule's own."
+        "rationale": "#321 CodeRabbit-round-1: packageOnDemandSupplierReasons's cognitive complexity (21, AT the threshold) — the declared/binary supplier pass with the R1-3 accessibility gate and the R1-4 found/unreadable flags; the two-pass exclusion structure is the M3/N2 rule's own."
       },
       {
         "classification": "intentional",
@@ -29,17 +29,17 @@
       {
         "classification": "maintainability",
         "fingerprint": "0f12aa014428c822f0d1d746a084bf8573b43263bd8d493f93fa29d45b80ca94",
-        "rationale": "#321 CodeRabbit-round-1: javaLangTypePresent's fail-closed catch (RuntimeException | LinkageError) \u2014 deliberate (the R1-7 fold): a reflective consult that cannot be determined must ABSTAIN, never crash the scan and never prove; Class.forName(., false, .) throws no checked exception but CNFE, and any runtime failure of the consult is the undeterminable state. The narrower alternative (catching only LinkageError) would let a RuntimeException escape and crash \u2014 the opposite of the fail-closed contract."
+        "rationale": "#321 CodeRabbit-round-1: javaLangTypePresent's fail-closed catch (RuntimeException | LinkageError) — deliberate (the R1-7 fold): a reflective consult that cannot be determined must ABSTAIN, never crash the scan and never prove; Class.forName(., false, .) throws no checked exception but CNFE, and any runtime failure of the consult is the undeterminable state. The narrower alternative (catching only LinkageError) would let a RuntimeException escape and crash — the opposite of the fail-closed contract."
       },
       {
         "classification": "maintainability",
         "fingerprint": "1750fb161946a8e2bd85b3c0eadef7398436cc9bd8211bbc3c3420b2a2141755",
-        "rationale": "Round-23 T4 re-measure (5025386917/5028685617): supplierSealedEdgeAdmits cognitive 35 \u2014 unchanged code, the message-value re-measure rides the class-total shift; the recall-9 rationale stands (the G2 uniform gate, the classPaths no-op guard, the carrier removal; every branch cell-pinned)."
+        "rationale": "Round-23 T4 re-measure (5025386917/5028685617): supplierSealedEdgeAdmits cognitive 35 — unchanged code, the message-value re-measure rides the class-total shift; the recall-9 rationale stands (the G2 uniform gate, the classPaths no-op guard, the carrier removal; every branch cell-pinned)."
       },
       {
         "classification": "maintainability",
         "fingerprint": "23b6ff2e7b77649ccd069c0ed61f936dcfa813369b4a93343d8a1df401c8d1d6",
-        "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath \u2014 the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
+        "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath — the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
       },
       {
         "classification": "maintainability",
@@ -49,17 +49,17 @@
       {
         "classification": "maintainability",
         "fingerprint": "243b9ba7a5f3dd6ed525735768258cf361241f63eca2fb6a06a31644f6c257ae",
-        "rationale": "Round 20 OCR pass 3: hierarchyEdgesValid cyclomatic \u2014 the kind-paired facts mapping and the vacuous-interface tails; every branch cell-pinned (Q17ba/bv)."
+        "rationale": "Round 20 OCR pass 3: hierarchyEdgesValid cyclomatic — the kind-paired facts mapping and the vacuous-interface tails; every branch cell-pinned (Q17ba/bv)."
       },
       {
         "classification": "maintainability",
         "fingerprint": "28d975127961a882cbdb10a6aa78a27b1249cb46e5de5b271039d9312085b42a",
-        "rationale": "#321 round-9 fold refresh: the WBR GodClass entry (WMC=99, was the merge-head 98) \u2014 the all-static ladder seam at the identity-collapse machinery plus the rung-8 gate, the #363 B9 AMBIGUOUS bit composed into the five-field InterleavedState, and the round-9 levelDeclaresMemberType positional threading; the degenerate TCC class (the #244 precedent)."
+        "rationale": "#321 round-9 fold refresh: the WBR GodClass entry (WMC=99, was the merge-head 98) — the all-static ladder seam at the identity-collapse machinery plus the rung-8 gate, the #363 B9 AMBIGUOUS bit composed into the five-field InterleavedState, and the round-9 levelDeclaresMemberType positional threading; the degenerate TCC class (the #244 precedent)."
       },
       {
         "classification": "maintainability",
         "fingerprint": "29f84e597611b59fcb0a0b90cabc32a2513097346b7209715310ad22e0c0e2f6",
-        "rationale": "#367 round-24 (CodeRabbit thread 5048582052): WildcardBindingSuppliers GodClass re-measure \u2014 the A6 type-parameter gate (one if, reusing T4's predicate) joins the class; the class-total metric moves with it, the per-method shapes unchanged."
+        "rationale": "#367 round-24 (CodeRabbit thread 5048582052): WildcardBindingSuppliers GodClass re-measure — the A6 type-parameter gate (one if, reusing T4's predicate) joins the class; the class-total metric moves with it, the per-method shapes unchanged."
       },
       {
         "classification": "config-noise",
@@ -69,17 +69,17 @@
       {
         "classification": "maintainability",
         "fingerprint": "2c016cf1d025bf23355b6ddd54600da03734f6fab8d98bf8e3d40b916e187bbd",
-        "rationale": "Round-23 T4 re-measure (5025386917/5028685617): qualifiedBackEdgeCyclic cyclomatic 32 \u2014 the T4 pre-guard adds the tp-trace disjunct at all three carve-out sites; every branch cell-pinned (r23-t4 UNPROVABLE, r20-a SHADOWED control, the duplicate-head cell)."
+        "rationale": "Round-23 T4 re-measure (5025386917/5028685617): qualifiedBackEdgeCyclic cyclomatic 32 — the T4 pre-guard adds the tp-trace disjunct at all three carve-out sites; every branch cell-pinned (r23-t4 UNPROVABLE, r20-a SHADOWED control, the duplicate-head cell)."
       },
       {
         "classification": "maintainability",
         "fingerprint": "2fd0cfb757e82ee4d8dc62e361ff5e0410517b249be8e5a3aaf512efdfa6fc5e",
-        "rationale": "Round-23 T4 re-measure (5025386917/5028685617): qualifiedBackEdgeCyclic NPath 1896 \u2014 the three pre-guard disjuncts multiply the retry arm paths; the cells pin every carve-out arm's outcome."
+        "rationale": "Round-23 T4 re-measure (5025386917/5028685617): qualifiedBackEdgeCyclic NPath 1896 — the three pre-guard disjuncts multiply the retry arm paths; the cells pin every carve-out arm's outcome."
       },
       {
         "classification": "maintainability",
         "fingerprint": "37817b52a40673130e5400060edaafa63bc5f77a7de925b57e54de4ce150cb15",
-        "rationale": "Round 20 OCR pass 3: hierarchyEdgesValid NPath \u2014 the branch matrix; every branch cell-pinned."
+        "rationale": "Round 20 OCR pass 3: hierarchyEdgesValid NPath — the branch matrix; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -89,7 +89,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "3a0a7dd32f5bc8ba98bc32df239b3a56bfdce0bf8289d14b626867fd429f7212",
-        "rationale": "#321 refresh: adjudicateRaw's cyclomatic complexity (27, was the T-5-era 26) \u2014 the rung-8 PROVEN baseline gate and the two remaining supplier consults joined the ladder seam; same shape as the cognitive entry."
+        "rationale": "#321 refresh: adjudicateRaw's cyclomatic complexity (27, was the T-5-era 26) — the rung-8 PROVEN baseline gate and the two remaining supplier consults joined the ladder seam; same shape as the cognitive entry."
       },
       {
         "classification": "maintainability",
@@ -99,22 +99,22 @@
       {
         "classification": "maintainability",
         "fingerprint": "5266d659c1487f7a8d7ffbfd4cc96b7728554d0c34a338bc8e4cb46ab58c7fbf",
-        "rationale": "#320 9h (4991316023): methodReferenceTypeArgumentsFollow's cognitive complexity \u2014 the forward :: lookahead over the paren-shielded, angle-depth-tracked scan with the statement-boundary stops; one bounded forward pass per expression-context angle bracket, every branch probe-pinned (the 21-shape reflection family, cells 16h/16l/16m)."
+        "rationale": "#320 9h (4991316023): methodReferenceTypeArgumentsFollow's cognitive complexity — the forward :: lookahead over the paren-shielded, angle-depth-tracked scan with the statement-boundary stops; one bounded forward pass per expression-context angle bracket, every branch probe-pinned (the 21-shape reflection family, cells 16h/16l/16m)."
       },
       {
         "classification": "maintainability",
         "fingerprint": "5270c5fee9409ca31dd0604ac0cb994a3a1bda3d8cc0cf6594c86eb88dc6a59d",
-        "rationale": "Round-23 arm-2 gate: WildcardBindingUniverse|qualifiedSpellingResolution|NPathComplexity \u2014 the binaryMediaMightHoldPackage helper and the arm gate; cell-pinned."
+        "rationale": "Round-23 arm-2 gate: WildcardBindingUniverse|qualifiedSpellingResolution|NPathComplexity — the binaryMediaMightHoldPackage helper and the arm gate; cell-pinned."
       },
       {
         "classification": "maintainability",
         "fingerprint": "55f3a7280c26d217e43f709f238e982c0e97d65953433665d56c813a86f0bf13",
-        "rationale": "#320 9g: depthTrackedSegmentStart NPath (354) \u2014 the boundary-class matrix of the segment split (comparisons, constructor generics, nested type arguments, initializer commas); linear per character, cell-pinned."
+        "rationale": "#320 9g: depthTrackedSegmentStart NPath (354) — the boundary-class matrix of the segment split (comparisons, constructor generics, nested type arguments, initializer commas); linear per character, cell-pinned."
       },
       {
         "classification": "maintainability",
         "fingerprint": "564cd4a99adc1d91b0fd04f27540a2403b558e6c15feea9fd0bfb2b0b1eaed59",
-        "rationale": "#320 round-2: importConflictState's cognitive complexity AT the threshold (20) \u2014 the identity-set collapse and the conflict predicate, one reviewable unit extracted from adjudicateRaw at the PMD threshold; every branch is a probe-receipted boundary class (P-k16/18/27/28) with its own cell."
+        "rationale": "#320 round-2: importConflictState's cognitive complexity AT the threshold (20) — the identity-set collapse and the conflict predicate, one reviewable unit extracted from adjudicateRaw at the PMD threshold; every branch is a probe-receipted boundary class (P-k16/18/27/28) with its own cell."
       },
       {
         "classification": "maintainability",
@@ -129,12 +129,12 @@
       {
         "classification": "maintainability",
         "fingerprint": "5edcbf3ec9ba5d32aec86cd5eda46eeefa9eff023aa9ca46804fd481abb83bda",
-        "rationale": "Recall-8 fixes: WildcardBindingUniverse|qualifiedSpellingResolution|CognitiveComplexity \u2014 the E2 edge-validation fold, the inconclusive sentinel, and the both-slices read; every branch cell-pinned."
+        "rationale": "Recall-8 fixes: WildcardBindingUniverse|qualifiedSpellingResolution|CognitiveComplexity — the E2 edge-validation fold, the inconclusive sentinel, and the both-slices read; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
         "fingerprint": "6379377d37185f60f6fbe0b0449e9116962e418dbf7c4ccd54347bf09ba460da",
-        "rationale": "#320 9e-positional: declaratorCandidateQualifies cyclomatic \u2014 same shape as the cognitive entry."
+        "rationale": "#320 9e-positional: declaratorCandidateQualifies cyclomatic — same shape as the cognitive entry."
       },
       {
         "classification": "maintainability",
@@ -144,27 +144,27 @@
       {
         "classification": "maintainability",
         "fingerprint": "725cbfc6cd77a6f3613cf5e4ba94235f6499f151f834ec071da15172c655f126",
-        "rationale": "Round-23 arm-2 gate: WildcardBindingUniverse|qualifiedSpellingResolution|CyclomaticComplexity \u2014 the binaryMediaMightHoldPackage helper and the arm gate; cell-pinned."
+        "rationale": "Round-23 arm-2 gate: WildcardBindingUniverse|qualifiedSpellingResolution|CyclomaticComplexity — the binaryMediaMightHoldPackage helper and the arm gate; cell-pinned."
       },
       {
         "classification": "maintainability",
         "fingerprint": "770bebc04f89865959e2a835209bf82d1e88f89a19710ee3807a86b5b06b0b95",
-        "rationale": "Recall-8 fixes: WildcardBindingUniverse|qualifiedSpellingResolution|NcssCount \u2014 the E2 edge-validation fold, the inconclusive sentinel, and the both-slices read; every branch cell-pinned."
+        "rationale": "Recall-8 fixes: WildcardBindingUniverse|qualifiedSpellingResolution|NcssCount — the E2 edge-validation fold, the inconclusive sentinel, and the both-slices read; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
         "fingerprint": "79179a7025d7d26ada018c5c1bc31b4c93c9222196edf687abbdc251a782b8a0",
-        "rationale": "#320 9g refresh: depthTrackedSegmentStart CC (24, was the 9e-era 17) \u2014 the expression-context rule (R-k27, 4991132760) added the depth-zero `=` arm and the opensTypeArgumentScopeInExpression consult beside the paren/brace/angle depth walk; one reviewable split pass, every branch cell-pinned (16b/16g2/16h/16i/16j)."
+        "rationale": "#320 9g refresh: depthTrackedSegmentStart CC (24, was the 9e-era 17) — the expression-context rule (R-k27, 4991132760) added the depth-zero `=` arm and the opensTypeArgumentScopeInExpression consult beside the paren/brace/angle depth walk; one reviewable split pass, every branch cell-pinned (16b/16g2/16h/16i/16j)."
       },
       {
         "classification": "maintainability",
         "fingerprint": "7a587ae8c588c4014dbcd2ec561867552cafaa87d3ed96239d23539219e0fdbf",
-        "rationale": "#320 9e-positional: declaratorCandidateQualifies cognitive \u2014 the single-pass positional brace classification (P-k32/P-k35) beside the R10-5/R21-3/4/R7-13/P-k24/P-k31/angle-guard checks; every branch is a probe-receipted boundary class with its own cell."
+        "rationale": "#320 9e-positional: declaratorCandidateQualifies cognitive — the single-pass positional brace classification (P-k32/P-k35) beside the R10-5/R21-3/4/R7-13/P-k24/P-k31/angle-guard checks; every branch is a probe-receipted boundary class with its own cell."
       },
       {
         "classification": "maintainability",
         "fingerprint": "7c32954030637347f424888a8ebad40bb7ee8380e93797d4de3d2b4d984b91dc",
-        "rationale": "Recall-9 fixes: FrameworkRouteScanning|routesForAnnotation|CyclomaticComplexity \u2014 the G2 uniform gate, the classPaths no-op guard, and the carrier removal; every branch cell-pinned."
+        "rationale": "Recall-9 fixes: FrameworkRouteScanning|routesForAnnotation|CyclomaticComplexity — the G2 uniform gate, the classPaths no-op guard, and the carrier removal; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -174,12 +174,12 @@
       {
         "classification": "maintainability",
         "fingerprint": "80c4258d987dd6433a84213935c3ceb7700e3bce08720326d42b6de113147bb6",
-        "rationale": "#367 round-24 (CodeRabbit thread 5048582039): sealedSuperinterfaceAdmits cyclomatic re-measure \u2014 the duplicate-resolved-supertype reject (the (file, declarationStart) dedup, the E2 candidate join's discipline) adds the identity-matching branch; javac's 'repeated interface' reject requires the loop's fail-closed return."
+        "rationale": "#367 round-24 (CodeRabbit thread 5048582039): sealedSuperinterfaceAdmits cyclomatic re-measure — the duplicate-resolved-supertype reject (the (file, declarationStart) dedup, the E2 candidate join's discipline) adds the identity-matching branch; javac's 'repeated interface' reject requires the loop's fail-closed return."
       },
       {
         "classification": "maintainability",
         "fingerprint": "81eee3236f36b8760606f842e99471c05afacc00130670582d3ca6ac67934abf",
-        "rationale": "#367 round-24: WildcardBindingUniverse class-total cyclomatic re-measure \u2014 the round-24 gates (the duplicate-supertype dedup, the interface-arm tp sibling gate) move the class metric; per-method rationales ride their own entries."
+        "rationale": "#367 round-24: WildcardBindingUniverse class-total cyclomatic re-measure — the round-24 gates (the duplicate-supertype dedup, the interface-arm tp sibling gate) move the class metric; per-method rationales ride their own entries."
       },
       {
         "classification": "maintainability",
@@ -189,7 +189,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "8e888687249e375613de2f31ade9d4d686d4439b83408f8b1cd5c1bd3fb7e466",
-        "rationale": "#367 round-24 (CodeRabbit thread 5048582039): sealedSuperinterfaceAdmits cognitive re-measure (succeeds the round-21 G2 entry) \u2014 the duplicate-resolved-supertype reject's identity branch; the (file, declarationStart) key is the E2 dedup discipline, no new helper."
+        "rationale": "#367 round-24 (CodeRabbit thread 5048582039): sealedSuperinterfaceAdmits cognitive re-measure (succeeds the round-21 G2 entry) — the duplicate-resolved-supertype reject's identity branch; the (file, declarationStart) key is the E2 dedup discipline, no new helper."
       },
       {
         "classification": "maintainability",
@@ -214,12 +214,12 @@
       {
         "classification": "maintainability",
         "fingerprint": "9842c5f908973a4fcbb1452557b82162b179b417eae1183dfb2ba290886d9bc6",
-        "rationale": "Round-23 T4 re-measure (5025386917/5028685617): qualifiedBackEdgeCyclic cognitive 41 \u2014 the pre-guard nesting at the carve-out sites; the fail-closed disjuncts are the T4 receipt's own shape, cell-pinned."
+        "rationale": "Round-23 T4 re-measure (5025386917/5028685617): qualifiedBackEdgeCyclic cognitive 41 — the pre-guard nesting at the carve-out sites; the fail-closed disjuncts are the T4 receipt's own shape, cell-pinned."
       },
       {
         "classification": "maintainability",
         "fingerprint": "9b4400835dde0260b3ee1609cb66a519a1ce74fd2a2558f0358da4f8daae867e",
-        "rationale": "Round 20 OCR pass 3: hierarchyEdgesValid cognitive \u2014 the kind-paired mapping; every branch cell-pinned."
+        "rationale": "Round 20 OCR pass 3: hierarchyEdgesValid cognitive — the kind-paired mapping; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -229,12 +229,12 @@
       {
         "classification": "maintainability",
         "fingerprint": "a89bc8322efdedf1af0b2c62e2e56fd711102f4e2dc99b6287db2b8a8269be03",
-        "rationale": "Recall-6 fixes: PermitsAstIndex GodClass \u2014 the malformed-arm tightenings (the rescue and the mid-chain sentinel); the family receipt class."
+        "rationale": "Recall-6 fixes: PermitsAstIndex GodClass — the malformed-arm tightenings (the rescue and the mid-chain sentinel); the family receipt class."
       },
       {
         "classification": "maintainability",
         "fingerprint": "b1e04bb208e42808fada2c4a924bf00e827e62dc3f8e2f20d5f35d1e742029d3",
-        "rationale": "Recall-9 fixes: FrameworkRouteScanning|-|GodClass \u2014 the G2 uniform gate, the classPaths no-op guard, and the carrier removal; every branch cell-pinned."
+        "rationale": "Recall-9 fixes: FrameworkRouteScanning|-|GodClass — the G2 uniform gate, the classPaths no-op guard, and the carrier removal; every branch cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -244,7 +244,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "b3031f85e256747b2205b8b1a9853f60c6aa2e7b32a7db491d0a5484ad566e32",
-        "rationale": "Recall-3 fixes: matchedClauseToken cognitive \u2014 the uniform parse-error gate; cell-pinned."
+        "rationale": "Recall-3 fixes: matchedClauseToken cognitive — the uniform parse-error gate; cell-pinned."
       },
       {
         "classification": "maintainability",
@@ -254,12 +254,12 @@
       {
         "classification": "maintainability",
         "fingerprint": "c41bb6c429f9edc692ad6f3a8937aa7c2951d731d0b6abeda3c6d1935edc33c7",
-        "rationale": "#321 refresh: adjudicateRaw's NPath (64993, was the T-5-era 18337) \u2014 the ladder's composition matrix with the rung-8 gate's five conditions and the two consults; the interaction-matrix shape (the T-5 receipt: the interleaved cells pin every branch)."
+        "rationale": "#321 refresh: adjudicateRaw's NPath (64993, was the T-5-era 18337) — the ladder's composition matrix with the rung-8 gate's five conditions and the two consults; the interaction-matrix shape (the T-5 receipt: the interleaved cells pin every branch)."
       },
       {
         "classification": "maintainability",
         "fingerprint": "c42648397bab7d834c49591ffa96242592a672c40b887279fa880add6905463e",
-        "rationale": "#367 round-24: WildcardBindingSuppliers class-total cyclomatic re-measure \u2014 the A6 type-parameter gate moves the class metric; the gate reuses T4's scopedAbstentionTracesTypeParameter predicate inline (no new helper)."
+        "rationale": "#367 round-24: WildcardBindingSuppliers class-total cyclomatic re-measure — the A6 type-parameter gate moves the class metric; the gate reuses T4's scopedAbstentionTracesTypeParameter predicate inline (no new helper)."
       },
       {
         "classification": "maintainability",
@@ -269,12 +269,12 @@
       {
         "classification": "intentional",
         "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
-        "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 \u00a72.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
+        "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 §2.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
       },
       {
         "classification": "maintainability",
         "fingerprint": "dfb332594394062a0ec40c409072247f6625f27d8bc391a6f190f6275e1693cb",
-        "rationale": "#321 refresh: adjudicateRaw's cognitive complexity (39, was the T-5-era 36) \u2014 the rung-8 gate's five conditions beside the ladder's own branches; the gate is one boolean conjunction over named predicates, the same single-responsibility shape the T-5 fold established."
+        "rationale": "#321 refresh: adjudicateRaw's cognitive complexity (39, was the T-5-era 36) — the rung-8 gate's five conditions beside the ladder's own branches; the gate is one boolean conjunction over named predicates, the same single-responsibility shape the T-5 fold established."
       },
       {
         "classification": "maintainability",
@@ -284,27 +284,27 @@
       {
         "classification": "maintainability",
         "fingerprint": "ec7e59c8ee3261fd81ab90703da82803b61ce537797acad50fc93689b272ae08",
-        "rationale": "#367 round-24: WildcardBindingUniverse GodClass re-measure (succeeds the round-23 arm-2 entry) \u2014 the round-24 gates move the class totals; the per-method additions carry their own entries."
+        "rationale": "#367 round-24: WildcardBindingUniverse GodClass re-measure (succeeds the round-23 arm-2 entry) — the round-24 gates move the class totals; the per-method additions carry their own entries."
       },
       {
         "classification": "intentional",
         "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR. [MULTISET INSTANCE \u2014 one of four: PMD emits four findings with this computed fingerprint and the gate compares fingerprints as MULTISETS (JavaLintValidator: 'Compares current and reviewed fingerprints as multisets'); deduplication would leave three instances unmatched and fail the gate. Inherited 4x from both merge parents.]"
+        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR. [MULTISET INSTANCE — one of four: PMD emits four findings with this computed fingerprint and the gate compares fingerprints as MULTISETS (JavaLintValidator: 'Compares current and reviewed fingerprints as multisets'); deduplication would leave three instances unmatched and fail the gate. Inherited 4x from both merge parents.]"
       },
       {
         "classification": "intentional",
         "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR. [MULTISET INSTANCE \u2014 one of four: PMD emits four findings with this computed fingerprint and the gate compares fingerprints as MULTISETS (JavaLintValidator: 'Compares current and reviewed fingerprints as multisets'); deduplication would leave three instances unmatched and fail the gate. Inherited 4x from both merge parents.]"
+        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR. [MULTISET INSTANCE — one of four: PMD emits four findings with this computed fingerprint and the gate compares fingerprints as MULTISETS (JavaLintValidator: 'Compares current and reviewed fingerprints as multisets'); deduplication would leave three instances unmatched and fail the gate. Inherited 4x from both merge parents.]"
       },
       {
         "classification": "intentional",
         "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR. [MULTISET INSTANCE \u2014 one of four: PMD emits four findings with this computed fingerprint and the gate compares fingerprints as MULTISETS (JavaLintValidator: 'Compares current and reviewed fingerprints as multisets'); deduplication would leave three instances unmatched and fail the gate. Inherited 4x from both merge parents.]"
+        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR. [MULTISET INSTANCE — one of four: PMD emits four findings with this computed fingerprint and the gate compares fingerprints as MULTISETS (JavaLintValidator: 'Compares current and reviewed fingerprints as multisets'); deduplication would leave three instances unmatched and fail the gate. Inherited 4x from both merge parents.]"
       },
       {
         "classification": "intentional",
         "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR. [MULTISET INSTANCE \u2014 one of four: PMD emits four findings with this computed fingerprint and the gate compares fingerprints as MULTISETS (JavaLintValidator: 'Compares current and reviewed fingerprints as multisets'); deduplication would leave three instances unmatched and fail the gate. Inherited 4x from both merge parents.]"
+        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR. [MULTISET INSTANCE — one of four: PMD emits four findings with this computed fingerprint and the gate compares fingerprints as MULTISETS (JavaLintValidator: 'Compares current and reviewed fingerprints as multisets'); deduplication would leave three instances unmatched and fail the gate. Inherited 4x from both merge parents.]"
       },
       {
         "classification": "maintainability",
@@ -324,7 +324,17 @@
       {
         "classification": "maintainability",
         "fingerprint": "f70f14fef0af23c815f1b3c2d3e66628ea93264f79ada7fc76855604928d84bd",
-        "rationale": "Round-23 T4 re-measure (5025386917/5028685617): supplierSealedEdgeAdmits cyclomatic 18 \u2014 unchanged code, the message-value re-measure rides the class-total shift; the recall-9 rationale stands."
+        "rationale": "Round-23 T4 re-measure (5025386917/5028685617): supplierSealedEdgeAdmits cyclomatic 18 — unchanged code, the message-value re-measure rides the class-total shift; the recall-9 rationale stands."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "134df726867d34725224327230f23da5ed267d47670f27e0d4565aa4d62dfccc",
+        "rationale": "Round-27 sealed-kind narrowing (5052243161): the interface-kind exclusion adds one branch and one ternary to extendingDeclarationHasSealedModifier, tipping the class-total cyclomatic from 991 to 992 (the class was at the threshold edge; the method-level suppressions are unchanged). The change is the minimal kind-aware narrowing — javac-probed, four call sites, one method."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "9dae206d71447a8c39c665514f540fbd41623ac88def8722e5749f24d9d19bed",
+        "rationale": "Round-27 GodClass co-movement (5052243161): WMC follows the same +1 cyclomatic as the class-total receipt above; ATFD/TCC unchanged by the delta (no new fields or dependencies). The GodClass divergence-across-JVM-majors caveat (#64) applies — measured under the pinned Temurin 17.0.21.1."
       }
     ],
     "includeTests": false,
