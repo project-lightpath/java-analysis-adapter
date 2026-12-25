@@ -843,6 +843,25 @@ final class WildcardBindingResolution {
    */
   static List<String> singleTypeImportFqns(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
+    // S1a (#403, PLAN-434-S1 §1.1): facts-first — the Authority's
+    // ImportFacts carry the folded spelling the regex cannot see (the
+    // §10.3 unicode-escape residual closes); static imports, on-demand
+    // imports, and sentinels stay out exactly like the textual arm's
+    // exclusions (the keyword-dot form is a sentinel; a one-segment
+    // type import is a sentinel). The regex stays the degradation
+    // lane, byte-identical.
+    List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts != null) {
+      List<String> result = new ArrayList<>();
+      for (PermitsAstIndex.ImportFact fact : facts) {
+        if (!fact.staticImport() && !fact.onDemand() && !fact.errorSentinel()
+            && fact.qualifiedName().endsWith("." + simpleName)) {
+          result.add(fact.qualifiedName());
+        }
+      }
+      return result.stream().distinct().toList();
+    }
     String masked =
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> result = new ArrayList<>();
