@@ -128,6 +128,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "a4703233a2a8bfe533ccd4dab7d5a7545d728a12f5bcc7e9196dbbb2f31374e0",
+        "rationale": "knownOwnerType's cyclomatic complexity (17): the implicit java.lang / java.lang.reflect on-demand admit ladder — one resolution pass per simple name, every boundary probe-pinned. Re-derived at 15 after the #418 escape fail-close on the Proxy arm, 16 after the implicit java.lang.Class arm's twin fail-close, and 17 after the java.lang.reflect switch's blanket fail-close (+1 decision point each, no other method-level finding)."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "b294be9831b992290c02e05d47461534a3469d5baae34b5a0a840b9db1a06331",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -165,11 +170,6 @@
         "classification": "intentional",
         "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
         "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 §2.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "d152b953989f40b1d0710d6afdb10f56b98ea8156c7497ccafe97951cab740cb",
-        "rationale": "knownOwnerType's cyclomatic complexity (15): the Proxy/java.lang on-demand admit ladder — one resolution pass per simple name, every boundary probe-pinned. Re-derived at 15 after the #418 escape fail-close on the Proxy arm, and at 16 after the implicit java.lang.Class arm's twin fail-close (+1 decision point)."
       },
       {
         "classification": "maintainability",

@@ -128,8 +128,8 @@ static List<String> onDemandImportedTypeNames(
         && hasOnDemandImport(sourceFile, "java.lang.reflect")) {
       return Optional.of("java.lang.reflect.Proxy");
     }
-    // The implicit java.lang.reflect admits fail closed on an
-    // escape-bearing requesting file: an escape-spelled single-type
+    // The implicit java.lang / java.lang.reflect admits fail closed
+    // on an escape-bearing requesting file: an escape-spelled single-type
     // import of the same simple name shadows the implicit binding
     // (JLS 6.4.1/6.3) and is invisible to every raw-view scan —
     // the Class and Proxy arms above carry the same class.

@@ -366,9 +366,9 @@ static boolean hasModifier(String block, String modifier) {
    * ANOTHER selected compilation unit on the WILDCARD-ONLY path (an
    * explicit canonical import stays authoritative over the cross-file
    * namesake, JLS 6.4.1). The QUALIFIED canonical spelling is not
-   * shadow-proof: its ROOT must resolve to the package or a member
+   * shadow-proof: its ROOT must resolve to the package — a member
    * type named jakarta/javax in scope binds the qualified name
-   * through itself (JLS 6.5.2/6.5.5.1 —
+   * through itself instead (JLS 6.5.2/6.5.5.1 —
    * {@link QualifiedCanonicalResolution#qualifiedCanonicalRootShadows}).
    * The top-level arm uses anyMatch, NOT noneMatch: a file with NO
    * Produces declaration has an EMPTY stream and noneMatch returns

@@ -141,8 +141,10 @@ final class DeclaredCandidateLiteralDollarTest {
    * bare {@code Proxy} over {@code import java.lang.reflect.*;}
    * resolves {@code java.lang.reflect.Proxy}. Pins that the
    * escape fail-close at the on-demand owner admit never widens into
-   * a dead on-demand consult — only escape-bearing files decline
-   * (#419 carries the decline twin).
+   * a dead on-demand consult — only escape-bearing files decline.
+   * By the slice's contract the DECLINE twins are #419's cells (its
+   * tracker cell list names them; the guard sites carry the in-tree
+   * receipts); this slice's budget forbids escape fixtures.
    */
   @Test
   void escapeFreeBareProxyOnDemandOwnerResolutionKeepsTheAdmit()
@@ -167,8 +169,10 @@ final class DeclaredCandidateLiteralDollarTest {
   /**
    * The escape-free on-demand reference admit stays alive for the same
    * reason: a bare name over a wildcard supplier keeps resolving when
-   * the requesting file carries no eligible escape (#419 carries the
-   * decline twin).
+   * the requesting file carries no eligible escape. By the slice's
+   * contract the DECLINE twins are #419's cells (its tracker cell
+   * list names them; the guard sites carry the in-tree receipts);
+   * this slice's budget forbids escape fixtures.
    */
   @Test
   void escapeFreeOnDemandReferenceResolutionKeepsTheAdmit()

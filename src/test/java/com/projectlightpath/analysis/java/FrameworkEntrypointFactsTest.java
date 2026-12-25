@@ -23667,7 +23667,10 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Factory351h#dep")).count(),
         "the javax root is parametric — the same machinery shadows "
-            + "@javax.enterprise.inject.Produces; facts: " + injections);
+            + "@javax.enterprise.inject.Produces (a KEEP-BEHAVIOR pin: the "
+            + "spelling is out-of-table for the producer predicate, so this "
+            + "zero also catches any widening that starts minting javax; "
+            + "facts: " + injections);
     SemanticCallFacts topLevelFacts = analyze(
         AnalysisContext.Framework.QUARKUS, topLevelRoot,
         List.of(metadata("quarkus-cdi-annotations")));
@@ -24089,11 +24092,25 @@ final class FrameworkEntrypointFactsTest {
           public void onEvent(String message) { }
         }
         """);
+    write(controlRoot, "demo/PlainConsumerCtrl.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        public class PlainConsumerCtrl {
+          @ConsumeEvent("plain")
+          public void onPlain(String message) { }
+        }
+        """);
     SemanticCallFacts control = analyze(AnalysisContext.Framework.QUARKUS,
         controlRoot, metadata);
-    assertEquals(0, entrypointFactCount(control),
+    assertEquals(0, control.frameworkFacts().stream()
+            .filter(item -> item.caller().contains("QualifiedHeaderVetoedCtrl"))
+            .count(),
         "the escape-free twin holds the veto identically — the "
             + "fallback changes nothing for escape-free files; facts: "
+            + control.frameworkFacts());
+    assertEquals(1, entrypointFactCount(control),
+        "the control root's positive consumer registers — the zero "
+            + "above is the veto's, never a silent drop; facts: "
             + control.frameworkFacts());
   }
 

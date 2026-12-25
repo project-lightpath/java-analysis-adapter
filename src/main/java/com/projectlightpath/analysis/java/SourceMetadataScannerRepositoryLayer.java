@@ -183,8 +183,11 @@ abstract class SourceMetadataScannerRepositoryLayer
     // this file (a file is its own same-package candidate); this
     // second fail-close keeps the wildcard arm independently safe — it
     // never depends on the same-package arm's self-match (a
-    // deliberate independent guard: the same-package arm's reach
-    // could change without arming this fail-close). The runtime
+    // deliberate independent guard: today the same-package arm
+    // already declines this file as its own candidate, so this arm
+    // is redundant AT runtime — the independence is the point, the
+    // same-package arm's reach can change without disarming this
+    // fail-close). The runtime
     // instance is always the concrete scanner, so the cast is safe.
     // Closure: #403; discriminating escape cells ride #419.
     if (MintArbitrationImportGuards.unicodeEscapePresent(

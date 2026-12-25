@@ -60,7 +60,8 @@ final class WsQualifiedAnnotationNameTest {
    * The tier-2 qualified-canonical capture: a same-CU TOP-LEVEL type
    * named {@code jakarta} binds the qualified
    * {@code @jakarta.enterprise.inject.Vetoed} through itself (JLS
-   * 6.5.2/6.5.5.1) — javac binds no annotation, so the capture must
+   * 6.5.2/6.5.5.1) — javac binds the LOOKALIKE member annotation,
+   * never the canonical one, so the capture must
    * take tier 3's identity-preserving FULL-NAME family, never the
    * simple-key {@code Vetoed} family. The control block with no
    * namesake keeps the simple-key family (the canonical path).
@@ -1490,7 +1491,7 @@ final class WsQualifiedAnnotationNameTest {
     // contribute nothing and the unit arms pin exactly the
     // import/shadow parsing.
     SourceMetadataScanner scanner = new SourceMetadataScanner(
-        quarkusContext("ws-produces-shadow", java.util.Map.of(
+        quarkusContext("ws-produces-shadow", Map.of(
             "demo/Nothing.java", "package demo;\nclass Nothing {}\n")));
     // No top-level Produces namesake: the spaced wildcard import arms.
     assertTrue(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(

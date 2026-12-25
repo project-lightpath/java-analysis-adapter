@@ -125,7 +125,7 @@ final class ArcVetoScanning {
    * always had; closure: #409.
    */
   private static boolean annotationQualifiedPresent(
-      String block, String simpleName, java.util.Set<String> canonical) {
+      String block, String simpleName, Set<String> canonical) {
     return SourceMetadataScanner.annotationOccurrences(block, simpleName)
         .stream()
         .map(occurrence -> SourceMetadataScanner.annotationType(

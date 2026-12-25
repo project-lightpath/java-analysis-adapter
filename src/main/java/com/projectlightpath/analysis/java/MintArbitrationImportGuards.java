@@ -55,7 +55,11 @@ final class MintArbitrationImportGuards {
    * scanner): narrowing it to the one map risks the same bin hazard
    * through a sibling map, and nested consults are rare (the escape
    * guards inside arbiter lambdas) — the skipped caching is the
-   * accepted cost.
+   * accepted cost. A nested consult takes the EARLY RETURN before
+   * any flag write, so a verdict consulting guard A then guard B
+   * keeps the flag armed through BOTH (the flag is cleared exactly
+   * once, by the outermost compute's finally). A multi-guard verdict
+   * therefore cannot re-arm the bin hazard mid-compute.
    */
   private static final ThreadLocal<Boolean> IN_PROGRESS =
       ThreadLocal.withInitial(() -> false);
@@ -67,6 +71,10 @@ final class MintArbitrationImportGuards {
    * directly (the WeakHashMap does not override computeIfAbsent, so a
    * null-key compute would insert an unmanaged raw node — routing it
    * around the map keeps the uncached semantics without the orphan).
+   * NULL scanners are LIVE inputs, not a hypothetical:
+   * QualifiedCanonicalResolution's tier-2 consumer
+   * (TextLayer16.canonicalQualifiedAnnotationName) passes a null
+   * scanner, and the escape guard fires through it.
    */
   static boolean fileScoped(
       SourceMetadataScanner scanner,
@@ -84,7 +92,7 @@ final class MintArbitrationImportGuards {
     try {
       return byScanner.computeIfAbsent(key, ignored -> verdict.getAsBoolean());
     } finally {
-      IN_PROGRESS.set(false);
+      IN_PROGRESS.remove();
     }
   }
 
