@@ -177,21 +177,16 @@ abstract class SourceMetadataScannerRepositoryLayer
     if (inheritedQueryMemberType(file)) {
       return false;
     }
-    // DECLINE CORRECTION (owner ruling 2026-12-24, the revert-and-decline
-    // rework of the FIX_10/FIX_18 decoded-view layer): an eligible JLS
-    // 3.3 escape in the REQUESTING file's raw source makes its import
-    // lines and declared-type scan unmatchable-raw — the shadow checks
-    // above (importedTypes, declaresQueryType) are blind to
-    // escape-spelled spellings, so a MISSED shadow could admit a
-    // shadowed bare @Query as the canonical Spring Data annotation
-    // through the wildcard below (a false DEFINITE; a clean mirror
-    // verdict proves the DECODED semantics, not the textual layer's
-    // ability to see the imports). Fail closed: an escape-bearing
-    // requesting file declines the wildcard-dependent admission. The
-    // runtime instance is always the concrete scanner (the cast
-    // precedent above). Over-decline receipted (the S2a residual (a)
-    // class); the proper closure is the javac-first import-resolution
-    // consult (the filed follow-up).
+    // An escape-bearing requesting file declines the wildcard
+    // admission below: its escape-spelled imports and declarations
+    // are invisible to the shadow checks above, so admitting could
+    // mint a shadowed bare @Query as the canonical Spring Data
+    // annotation (a false DEFINITE). The same-package arm above
+    // already declines this file (a file is its own same-package
+    // candidate); this second fail-close keeps the wildcard arm
+    // independently safe — it never depends on the same-package
+    // arm's self-match. The runtime instance is always the concrete
+    // scanner, so the cast is safe.
     if (MintArbitrationImportGuards.unicodeEscapePresent(
         (SourceMetadataScanner) this, file)) {
       return false;

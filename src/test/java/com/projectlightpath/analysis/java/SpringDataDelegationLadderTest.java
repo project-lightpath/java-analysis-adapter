@@ -504,29 +504,13 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * The DECLINE CORRECTION (owner ruling 2026-12-24 — rewritten from
-   * the reverted FIX_18 decoded-view fix; bot 5048660493): the
-   * ESCAPE-SPELLED same-unit Query member type. The wildcard-import
-   * presence check and both declaresQueryType shadow checks read the
-   * RAW masked view (the decoded-view layer was ruled a scope
-   * violation), so an escape-spelled declaration is invisible — but
-   * the DECLINE is the answer: an escape-bearing requesting file
-   * declines the wildcard-dependent @Query admission outright, so
-   * the method delegates to SimpleJpaRepository exactly as the
-   * so the method delegates to SimpleJpaRepository exactly as the
-   * shadowing would have (a missed canonical @Query admit, never a
-   * false DEFINITE; the over-decline receipted, the S2a residual
-   * (a) class). JLS 3.3 decodes before tokens, so the file is
-   * COMPILED_CLEAN and the decline is the interim behavior.
-   * FIX_37 (the ensemble round-2's T1 companion): the decline
-   * actually fires at the SAME-PACKAGE arm's SELF-MATCH
-   * (RepositoryLayer:157-173) — the escape-bearing REQUESTING file
-   * is its own same-package candidate, and that arm runs BEFORE
-   * the dedicated requesting-file guard (RepositoryLayer:195,
-   * defense-in-depth behind it — unreachable for an escape-bearing
-   * requesting file by construction, since a file always shares
-   * its own package). The javadoc credits the arm that owns the
-   * decline; the verdict is unchanged.
+   * An escape-bearing requesting file declines the wildcard-dependent
+   * @Query admission: an escape-spelled same-unit Query declaration
+   * is invisible to the raw shadow scans (JLS 3.3 decodes before
+   * tokens; the file is COMPILED_CLEAN), so the decline is the only
+   * safe answer — the method delegates to SimpleJpaRepository
+   * exactly as a visible shadow would have (a missed canonical
+   * @Query admit, never a false DEFINITE).
    */
   @Test
   void escapedSameCompilationUnitQueryTypeDeclinesTheWildcardImport()
@@ -564,8 +548,9 @@ class SpringDataDelegationLadderTest {
    * super-file arm is made DISCRIMINATING — BaseRepository lives in
    * package {@code repo} (imported by the requesting file), so the
    * same-package arm's escape clause (which fires on ANY escape-
-   * bearing same-package candidate, RepositoryLayer:157-173) cannot
-   * reach it and the SUPER-FILE guard (RepositoryLayer:230) is the
+   * bearing same-package candidate, queryAnnotated's same-package
+   * arm) cannot reach it and the SUPER-FILE guard (in
+   * inheritedQueryMemberType) is the
    * sole fail-close path. Pre-fix both files sat in package demo
    * and the same-package arm owned the decline — the cell passed
    * with the super-file guard deleted (the run-1 finding).
