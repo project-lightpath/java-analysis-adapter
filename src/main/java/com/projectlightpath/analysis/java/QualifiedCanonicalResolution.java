@@ -38,22 +38,37 @@ final class QualifiedCanonicalResolution {
    * Whether an in-scope TYPE binds the qualified spelling's ROOT,
    * weakest to strongest: an escape-bearing requesting file (the
    * always-run decline — the import arms below read the raw masked
-   * view and are blind to an escape-spelled import naming the root;
-   * every consumer treats the spelling as shadowed, an
-   * identity-preserving abstention); a SINGLE-TYPE import of a type
+   * view and are blind to an escape-spelled import naming the root);
+   * a SINGLE-TYPE import of a type
    * named like the root (JLS 6.5.2/7.5.1 — binds the root to the type
    * in this compilation unit, never the package; file-local, no
    * scanner); a single-STATIC import resolving to a member type named
    * like the root (the field form never binds the type context, JLS
    * 6.5.2; an UNRESOLVED holder is textually indistinguishable from
    * the type form and vetoes — the decline-direction residual, #412);
+   * this arm is SCANNER-GATED — a null-scanner site (the TextLayer16
+   * capture, the TextLayer13 wrappers) keeps the pre-round answer for
+   * a single-static root;
    * a same-CU TOP-LEVEL type (shadows CU-wide, header included); an
    * ENCLOSING-chain member type (the header/body variant per
    * {@code headerScoped}, JDK-4901280 at class headers); an INHERITED
    * member type (BODY→IncludingSelf); a cross-FILE same-package
    * top-level type. Unqualified spellings are the simple-name guards'
-   * business — FALSE here. Residuals: an on-demand root supply and
-   * local-class roots; closure: #409.
+   * business — FALSE here.
+   *
+   * <p>RESIDUALS, each decline-direction or receipted: an on-demand root
+   * supply and local-class roots (closure: #409). The escape decline is
+   * abstention for evidence consumers (a missed fact, never a fabricated
+   * one) but can DROP a genuine qualified veto on an escape-bearing file
+   * for the veto consumer — a lost veto can mint a bean (the one
+   * false-DEFINITE direction in this consult; the pre-slice textual veto
+   * was itself unprovable on such a file). Receipt: PLAN-418 §6;
+   * closure: #409. The shadow-side name lookups (importedTypes,
+   * samePackageTypeCandidates, typeDeclarations) compare RAW names, so
+   * an ignorable control inside a shadowing name (\u0001-class, legal
+   * Java to javac, the k198 no-collapse family) is invisible to them —
+   * a pre-existing main asymmetry this consult inherits; closure:
+   * #409/#417.
    */
   static boolean qualifiedCanonicalRootShadows(
       SourceMetadataScanner scanner,
@@ -67,6 +82,7 @@ final class QualifiedCanonicalResolution {
     if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
       return true;
     }
+    // Discriminating escape cells ride #419.
     if (!SourceMetadataScanner.importedTypes(root, file).isEmpty()) {
       return true;
     }

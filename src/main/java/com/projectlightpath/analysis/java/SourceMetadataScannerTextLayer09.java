@@ -114,6 +114,7 @@ static List<String> onDemandImportedTypeNames(
         // import of another Proxy shadows the on-demand import (JLS
         // 6.4.1) and is invisible to hasOnDemandImport's raw scan.
         // This conjunct keeps the SITE independently safe.
+        // Closure: #403; discriminating escape cells ride #419.
         && !MintArbitrationImportGuards.unicodeEscapePresent(
             (SourceMetadataScanner) this, sourceFile)
         && hasOnDemandImport(sourceFile, "java.lang.reflect")) {

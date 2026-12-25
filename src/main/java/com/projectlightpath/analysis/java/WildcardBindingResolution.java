@@ -407,6 +407,7 @@ final class WildcardBindingResolution {
       // verdict is decline-direction anyway). The reason is collected
       // BEFORE the clauseAbstained degrade below, so the COMBINED case
       // still surfaces unicode_escape_present.
+      // Discriminating escape cells ride #419.
       // Closure: the filed follow-up #403.
       if (definite == Verdict.PROVEN_CANONICAL
           && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {

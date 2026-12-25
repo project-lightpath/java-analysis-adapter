@@ -23848,6 +23848,22 @@ final class FrameworkEntrypointFactsTest {
             .filter(item -> item.caller().contains("Host353d#dep")).count(),
         "an EXPLICIT import stays authoritative over the cross-file "
             + "namesake (JLS 6.4.1); facts: " + injections);
+    // The direct predicate pin for the cross-product arm (clean
+    // wildcard x same-package namesake, single conjunct): the admit
+    // declines through the cross-file shadow alone.
+    SourceMetadataScanner scanner = scannerFor(
+        root, "quarkus-k353-pins", 21);
+    SourceMetadataScannerState.SourceFile outer = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("Outer353b.java"))
+        .findFirst().orElseThrow();
+    SourceMetadataScannerState.MethodInfo make =
+        SourceMetadataScanner.methods(outer).stream()
+            .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
+    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            scanner, outer, scanner.ownerTypeFor(outer, make),
+            make.annotationBlock()),
+        "the cross-file same-package namesake shadows the clean wildcard "
+            + "import — no producer evidence at the predicate surface");
   }
 
   /**
@@ -23863,6 +23879,10 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k353uTolerantWildcardSpellingDeclinesUnderNamesake() throws IOException {
     Path root = quarkusRoot("quarkus-k353u/src/main/java");
+    write(root, "demo/Gadget353u.java", """
+        package demo;
+        public class Gadget353u { }
+        """);
     write(root, "demo/Widget353u.java", """
         package demo;
         public class Widget353u { }

@@ -395,7 +395,10 @@ static List<String> annotationQualifiers(
    * FILE-LOCAL arms of
    * {@link QualifiedCanonicalResolution#qualifiedCanonicalRootShadows}
    * run here (null scanner/owner — the helper's null-wrapper
-   * residual); a NULL file keeps the textual answer.
+   * residual); a NULL file (the JavacFrameworkQualifierFamilies
+   * unguarded channel's own null-file contract) keeps the textual
+   * answer — an ADMIT-direction residual: that channel's
+   * pre-slice shape, fail-open by design.
    */
   private static boolean canonicalQualifiedAnnotationName(
       SourceMetadataScannerState.SourceFile file, String capture, String simpleKey) {

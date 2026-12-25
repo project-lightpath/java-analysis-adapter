@@ -91,8 +91,8 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
     // (JLS 6.5.2/6.5.5.1): a root that names an in-scope type binds
     // the qualified name THROUGH the type and is never the canonical
     // annotation — declined at the arm, never blanked from the window,
-    // so the both-spellings behavior keeps the CANONICAL qualified
-    // occurrence. The guard reads the SITE scope
+    // so a method carrying both spellings keeps the canonical
+    // qualified occurrence. The guard reads the SITE scope
     // (inheritedShadowScope), never the simple-name guards'
     // headerScoped flag: callers like ArcVetoScanning.isArcVetoed
     // pass HEADER scope with headerScoped=false (the frozen
@@ -416,7 +416,8 @@ static boolean hasModifier(String block, String modifier) {
         || QualifiedCanonicalResolution
             .crossFileSamePackageNamesakeShadowsWildcard(
                 wildcardCdiImporter, scanner, file)
-        || (scanner != null && InheritedMemberNames.inheritedMemberTypeNames(
+        || (scanner != null && ownerTypeName != null
+            && InheritedMemberNames.inheritedMemberTypeNames(
                 scanner, file, ownerTypeName, true).contains("Produces"));
     // CodeRabbit round 1 (thread 4980952536): the occurrence search reads
     // the RAW block — a nested VALUE occurrence `@Carrier(@Produces)`
@@ -450,11 +451,14 @@ static boolean hasModifier(String block, String modifier) {
                 && !(scanner != null
                     && MintArbitration.staticImportShadowsSimpleName(
                         scanner, file, "Produces"))
-                // A potentially relevant import line the bounded
-                // parsers DROPPED (a malformed body, or an
+                // A potentially relevant UNESCAPED import line the
+                // bounded parsers DROPPED (a malformed body, or an
                 // unterminated line at EOF) is never proof the simple
-                // Produces is unshadowed — decline the admit. A null
-                // scanner keeps the memo path's own null handling.
+                // Produces is unshadowed — decline the admit. An
+                // ESCAPE-SPELLED dropped line is invisible to this
+                // conjunct's relevance check too; the escape fail-close
+                // for this arm rides #419. A null scanner keeps the
+                // memo path's own null handling.
                 && !MintArbitration.unparsedImportMentions(scanner, file, "Produces"));
   }
 

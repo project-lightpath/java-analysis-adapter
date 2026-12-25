@@ -359,7 +359,7 @@ GREEN atomically with the signature change and never need a stub.
 | k190 | FEFT | qualified Produces bypasses the inherited shadow (per-occurrence) | RED on the simple arm (emits pre-fix) |
 | k351 (+e/f/g/h arms) | FEFT | member/cross-file/top-level/inherited/javax root shadows the qualified Produces — no producer evidence | RED (qualified arm mints pre-fix) |
 | k351d | FEFT | registry lane: qualified @jakarta.inject.Inject declines under the root shadow | RED |
-| k353 | FEFT | cross-file same-package top-level Produces shadows the CDI wildcard; explicit import stays authoritative | RED (wildcard arm mints pre-fix) |
+| k353 | FEFT | cross-file same-package top-level Produces shadows the CDI wildcard; explicit import stays authoritative; a DIRECT Host353b predicate pin closes the clean-wildcard x namesake cross-product single-conjunct | RED (the pin declines pre-fix; the e2e zero is the receipted vacuous arm) |
 | k353c | FEFT | no-namesake wildcard positive stands (predicate pin, 4-arg call) | KEEPER (atomic with signature) |
 | k353u | FEFT | tolerantly-parsed `jakart\u200Ca` wildcard IS the CDI wildcard (parser-recognition pin) + namesake decline at the predicate surface; NO mirror-degradation shaping in 1a (no M2 decline exists) | RED |
 | k357 | FEFT | imported-root arms: single-type import of a root-named type, member-type static import bind the root; field-only static and explicit canonical imports do not | RED |
@@ -374,7 +374,7 @@ GREEN atomically with the signature change and never need a stub.
 | dollarSuffixed ×2 | SpringDataLadder | `Query$Other` is not a Query declaration (same-unit + inherited); genuine Query still declines | RED (pre-fix `\b` over-declines) |
 | escapeFree controls | DeclaredCandidate | escape-free bare Proxy on-demand admits stay ALIVE (TL09/TL21/TL14 guards not over-broad) | KEEPER (main behavior pin) |
 | identifierIgnorable | Skeleton | NUL inside the canonical import normalizes → PROVEN_CANONICAL (pre-fix: fabricated SHADOWED) | RED |
-| javadoc trims | DeclaredCandidate/Skeleton/WsQANT | round-narration removed (saga-detector) | — |
+
 
 Cell javadocs: contract-first (behavior + JLS cite), no round history,
 `\u0040`-style spellings replaced by plain `@` in new code; fixture
@@ -473,6 +473,27 @@ hit outside a one-line decision-record pointer (`Receipts:` /
 - Budget note: the ArcVeto 1a delta measures ≈51 lines (GREEN_01's
   shape) against the issue's ~60 figure — a ceiling, not a target;
   every other §1 budget line matches the measured reference delta.
+- LOST-VETO DIRECTION (owner-ruling flag, pre-push reviews finding):
+  the QCR escape decline can drop a GENUINE qualified @Vetoed on an
+  escape-bearing file — a lost veto can mint a bean, the one
+  false-DEFINITE direction in the consult (the pre-slice textual veto
+  was itself unprovable on such a file). Receipted in the QCR
+  javadoc; closure #409; filed as a follow-up issue unless the owner
+  rules the veto site fail-armed instead.
+- IGNORABLE-BLIND SHADOW LOOKUPS (pre-existing main asymmetry the new
+  guards inherit): importedTypes/samePackageTypeCandidates/
+  typeDeclarations compare RAW names, so an ignorable control inside
+  a shadowing name (k198's no-collapse family, legal Java to javac)
+  is invisible — a missed shadow. Decline-direction receipts added at
+  JavacFrameworkQualifierFamilies:306, TextLayer07:64, the FIX_46
+  javadoc, and QCR; closure #409/#417.
+- SILENT ESCAPE DECLINES: RepositoryLayer/TL09/TL14/TL21 return plain
+  declines with no fact-level marker — visibility work receipted to
+  #403. The WBR reason channel (unicode_escape_present) is the one
+  visible decline; its pinning cells ride #419.
+- Pre-existing comment narration on main (the reference tree's
+  saga-compression targets) is OUT of scope here — no cosmetic churn;
+  only ADDED lines are held to the detector.
 
 ## 7. Acceptance
 

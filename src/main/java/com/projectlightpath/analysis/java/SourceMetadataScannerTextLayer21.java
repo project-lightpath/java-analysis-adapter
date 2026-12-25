@@ -100,6 +100,7 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
     // fabricated DEFINITE owner. The explicit-import and declared
     // arms above stay ungated (provable without the raw import
     // scans). Closure: the filed follow-up #403.
+    // Discriminating escape cells ride #419.
     if (MintArbitrationImportGuards.unicodeEscapePresent(
         (SourceMetadataScanner) this, sourceFile)) {
       return Optional.empty();
@@ -146,6 +147,7 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
     }
     // An escape-spelled single-type import shadows the on-demand
     // import for a PARENT spelling too — fail closed identically.
+    // Closure: #403; discriminating escape cells ride #419.
     if (MintArbitrationImportGuards.unicodeEscapePresent(
         (SourceMetadataScanner) this, reference.file())) {
       return null;

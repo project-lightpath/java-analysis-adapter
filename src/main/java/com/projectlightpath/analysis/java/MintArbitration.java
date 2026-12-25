@@ -408,9 +408,8 @@ final class MintArbitration {
       return false;
     }
     // An escape-bearing requesting file declines the whole wildcard
-    // path: its import lines are unmatchable-raw REGARDLESS of any
-    // mirror verdict — a clean mirror proves the DECODED semantics,
-    // never the textual layer's ability to see the imports.
+    // path: its import lines are unmatchable-raw — the textual layer
+    // cannot see the imports an escaped spelling owns.
     // Closure: the filed follow-up #403.
     return !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file);
   }

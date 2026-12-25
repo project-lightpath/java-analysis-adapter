@@ -160,6 +160,7 @@ abstract class SourceMetadataScannerRepositoryLayer
     // below. The REQUESTING file is escape-free in this shape, so the
     // requesting-file guard below cannot cover it.
     // Closure: the filed follow-up #403.
+    // Discriminating escape cells ride #419.
     boolean samePackageQuery = files().stream()
         .filter(candidate -> candidate.packageName().equals(file.packageName()))
         .anyMatch(candidate -> candidate.simpleTypeName().equals("Query")
@@ -180,6 +181,7 @@ abstract class SourceMetadataScannerRepositoryLayer
     // second fail-close keeps the wildcard arm independently safe — it
     // never depends on the same-package arm's self-match. The runtime
     // instance is always the concrete scanner, so the cast is safe.
+    // Closure: #403; discriminating escape cells ride #419.
     if (MintArbitrationImportGuards.unicodeEscapePresent(
         (SourceMetadataScanner) this, file)) {
       return false;
@@ -199,7 +201,10 @@ abstract class SourceMetadataScannerRepositoryLayer
    * lookahead, not {@code \\b}: {@code $} is an identifier part (JLS
    * 3.8) but not a word character, so {@code \\b} wrongly matched
    * {@code Query$Other}; the lookahead rejects any name that merely
-   * starts with Query.
+   * starts with Query. An identifier-ignorable control INSIDE the
+   * declared name ({@code Que\u0001ry}, legal Java to javac) is
+   * invisible to this raw scan — the pre-existing declaration-side
+   * gap, a missed shadow; closure: #409.
    */
   private static boolean declaresQueryType(String maskedSource) {
     return java.util.regex.Pattern
@@ -219,6 +224,7 @@ abstract class SourceMetadataScannerRepositoryLayer
       // An escape-spelled declaration in the EXTENDED interface is
       // invisible to the raw-view declaresQueryType scan below — fail
       // closed for an escape-bearing super file.
+      // Closure: #403; discriminating escape cells ride #419.
       if (superFile.isPresent()
           && (MintArbitrationImportGuards.unicodeEscapePresent(
                   (SourceMetadataScanner) this, superFile.get())

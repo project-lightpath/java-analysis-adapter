@@ -133,6 +133,7 @@ static List<String> values(List<String> arguments, String attribute) {
     // the same simple name shadows both (JLS 6.4.1) and is invisible
     // to the raw import scan, so admitting would fabricate the
     // binding the escaped import owns.
+    // Closure: #403; discriminating escape cells ride #419.
     if (MintArbitrationImportGuards.unicodeEscapePresent(
         (SourceMetadataScanner) this, sourceFile)) {
       return Optional.empty();
