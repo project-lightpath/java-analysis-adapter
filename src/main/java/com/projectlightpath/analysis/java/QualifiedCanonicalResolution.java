@@ -72,6 +72,25 @@ final class QualifiedCanonicalResolution {
       return false;
     }
     String root = qualifiedName.substring(0, dot);
+    // DECLINE CORRECTION (owner ruling 2026-12-24, the revert-and-decline
+    // rework of the FIX_10 decoded-view layer): an eligible JLS 3.3
+    // escape in the REQUESTING file's raw source makes its import lines
+    // unmatchable-raw — the single-type and static-import arms below
+    // are blind to an escape-spelled import naming the root (a clean
+    // mirror verdict proves the DECODED semantics, not this textual
+    // layer's ability to see the imports), so a MISSED shadow could
+    // admit a non-canonical spelling as canonical — a false DEFINITE,
+    // the primary bug class. Fail closed: an escape-bearing requesting
+    // file declines the whole root-shadow consult (every consumer —
+    // the registry canonical arm, the producer contains arm, both ASW
+    // value collectors, and the TextLayer16 tier-2 capture — treats
+    // the spelling as shadowed: identity-preserving abstention, never
+    // a simple-key mint). Over-decline receipted (the S2a residual
+    // (a) class); the proper closure is the javac-first
+    // import-resolution consult (the filed follow-up).
+    if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
+      return true;
+    }
     // #340 CR3 (thread 4982254440): the IMPORTED-root arms — JLS
     // 6.5.2/7.5.1: a single-type import of a type named like the root
     // binds the root to the TYPE in this compilation unit (never the

@@ -308,6 +308,17 @@ final class MintArbitration {
    * DECLINES the whole wildcard path for a requesting file whose RAW
    * source contains any eligible escape (fail-closed — the drop covers
    * all three shapes at once, k368/k369/k370 pin the declines).
+   * DECLINE CORRECTION (owner ruling 2026-12-24, the revert-and-decline
+   * rework of the FIX_10 decoded-view layer): the drop is ALWAYS-RUN —
+   * it no longer sits in the COMPILED_CLEAN skip set (a clean mirror
+   * verdict proves the DECODED semantics, never the textual layer's
+   * ability to see the imports; the b15 receipt). The same principle
+   * extends to the other escape-sensitive consult sites the reverted
+   * decoder covered: QualifiedCanonicalResolution's import-armed
+   * root-shadow consult, the producer admit's wildcard-dependent arm
+   * (cdiProducerAnnotation), and the repository layer's wildcard @Query
+   * admission — an escape-bearing requesting file declines the
+   * wildcard-dependent admit at each.
    * Residuals, both decline-direction and receipted (PLAN-353 §7):
    * (a) the drop over-declines a file with an escape ANYWHERE (a string
    * literal, an even-backslash-escaped spelling) — a missed wildcard
@@ -340,10 +351,11 @@ final class MintArbitration {
     // and BEFORE every import conjunct. COMPILED_ERRORS declines the
     // admit WHOLESALE (the import set of a non-compiling file is
     // unprovable); COMPILED_CLEAN skips ONLY the malformed-import
-    // guard family (R1's exact skip-set: unicodeEscapePresent and the
-    // terminated/unterminated passes behind unparsedImportMentions —
-    // javac parsed the file, so those parser-limit fail-closes are
-    // moot); NOT_COMPILED / an unusable mirror (buildFailed,
+    // guard family (R1's skip-set, narrowed by the DECLINE CORRECTION:
+    // the terminated/unterminated passes behind
+    // unparsedImportMentions — javac parsed the file, so those
+    // parser-limit fail-closes are moot; the UNICODE-ESCAPE guard is
+    // NO LONGER skipped — see the always-run conjunct below); NOT_COMPILED / an unusable mirror (buildFailed,
     // releaseClamped — R4) DEGRADES to the textual guards, exactly
     // today's behavior. Per-FILE, never scan-global (b1's clean
     // sibling keeps its admit).
@@ -438,12 +450,23 @@ final class MintArbitration {
     // The unicode-escape fail-closed (the class javadoc's drop): a
     // requesting file whose raw source carries an eligible escape has
     // unmatchable-raw import lines — decline the whole wildcard path.
-    // DEGRADATION LAYER (S2b Phase B, #354): skipped on COMPILED_CLEAN
-    // (the same R1 skip-set — a javac-clean escaped spelling is a
-    // benign escape, b3); consulted only when the mirror verdict is
-    // unavailable.
-    return mirrorClean
-        || !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file);
+    // DECLINE CORRECTION (owner ruling 2026-12-24, the revert-and-decline
+    // rework of the FIX_10 decoded-view layer): the guard runs
+    // REGARDLESS of compiled state — REMOVED from the COMPILED_CLEAN
+    // skip set. The guard's own premise: an eligible JLS 3.3 escape in
+    // the REQUESTING file makes its import lines unmatchable-raw; a
+    // clean mirror verdict proves the DECODED semantics, not the
+    // textual layer's ability to see the imports (the b15 receipt: an
+    // escape-spelled explicit import decodes to a legal single-type
+    // import that provably wins the binding over the wildcard, and the
+    // raw import arms are blind to it — a false DEFINITE on a
+    // COMPILED_CLEAN verdict). The over-decline is receipted (the S2a
+    // residual (a)): a benign escape — a string literal, a local
+    // variable spelling — now declines the file's wildcard admits (b3
+    // pins the direction change); a missed wildcard admit, never a
+    // false DEFINITE. The proper closure is the javac-first
+    // import-resolution consult (the filed follow-up).
+    return !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file);
   }
 
   /**

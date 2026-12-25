@@ -67,6 +67,18 @@ final class MintArbitrationImportGuards {
    * probed). Probed boundaries
    * (PLAN-353 §5): position 0, lone-{@code \} EOF, odd/even backslash
    * runs, multi-{@code u}, truncated and empty digit runs.
+   * DECLINE CORRECTION (owner ruling 2026-12-24, the revert-and-decline
+   * rework of the FIX_10 decoded-view layer): the guard is ALWAYS-RUN
+   * at the mint ({@code wildcardSimpleNameAdmitted}) — no longer a
+   * COMPILED_CLEAN-skip member (a clean mirror verdict proves the
+   * DECODED semantics, never the textual layer's ability to see the
+   * imports), and newly consulted at the OTHER escape-sensitive import
+   * sites (QualifiedCanonicalResolution's root-shadow consult, the
+   * producer admit's wildcard arm, the repository layer's wildcard
+   * @Query admission, and the MirrorMemberExtraction slicer's mirror
+   * table). The over-decline stays receipted (the S2a residual (a)): a
+   * benign escape anywhere in the file declines its wildcard-dependent
+   * admits; never a false DEFINITE.
    */
   static boolean unicodeEscapePresent(
       SourceMetadataScanner scanner,
@@ -145,21 +157,25 @@ final class MintArbitrationImportGuards {
    * rev-11 rev-2).
    *
    * <p>DEGRADATION LAYER (S2b Phase B, #354 — the compiled-state consult
-   * LANDED; FIX batch M2 corrects the scope): the family is consulted
-   * ONLY where a compiled-state verdict is consulted — BOTH mint
-   * paths now: the injection arbiter ({@code
+   * LANDED; FIX batch M2 corrects the scope; the DECLINE CORRECTION
+   * narrows it again): the PARSER-LIMIT guards (the terminated/
+   * unterminated family behind {@code unparsedImportMentions}) are
+   * consulted ONLY where a compiled-state verdict is consulted — BOTH
+   * mint paths: the injection arbiter ({@code
    * wildcardSimpleNameAdmitted} consults the mirror's per-file
    * verdict BEFORE this family) AND the producer admit's
    * unparsed-import conjunct ({@code cdiProducerAnnotation} — the
    * same R1 skip-set). A file the javac mirror reports
    * COMPILED_ERRORS declines its wildcard admits wholesale (the
-   * import set is unreliable), and a COMPILED_CLEAN file SKIPS this
-   * family (javac parsed the file, so the parser-limit fail-closes
+   * import set is unreliable), and a COMPILED_CLEAN file SKIPS the
+   * parser-limit guards (javac parsed the file, so those fail-closes
    * are moot). Where the verdict is unavailable (flag-off,
    * mirror-unavailable, buildFailed, releaseClamped, NOT_COMPILED)
-   * this family is the DEGRADATION layer preserving today's
-   * behavior for flag-off deployments (the DD-001 accepted
-   * consequence). Do not extend the family further here.
+   * the parser-limit guards are the DEGRADATION layer preserving
+   * today's behavior for flag-off deployments (the DD-001 accepted
+   * consequence). The UNICODE-ESCAPE guard above is NOT part of this
+   * skip-set anymore: it is ALWAYS-RUN (the DECLINE CORRECTION). Do
+   * not extend the family further here.
    */
   private static final java.util.regex.Pattern UNTERMINATED_IMPORT_LINE =
       java.util.regex.Pattern.compile(

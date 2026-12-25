@@ -548,7 +548,27 @@ static boolean hasModifier(String block, String modifier) {
                 // import admit is provable and stays ungated).
                 && !(wildcardDependentAdmit
                     && mirrorState
-                        == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS));
+                        == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS)
+                // DECLINE CORRECTION (owner ruling 2026-12-24, the
+                // revert-and-decline rework of the FIX_10 decoded-view
+                // layer): the wildcard-dependent admit ALSO declines on
+                // an escape-bearing requesting file, REGARDLESS of
+                // compiled state — an eligible JLS 3.3 escape makes the
+                // file's import lines unmatchable-raw, so the wildcard
+                // arm's shadow checks (the explicit-import gate, the
+                // single-static veto, the unparsed conjunct) are blind
+                // to escape-spelled imports and could admit a shadowed
+                // simple @Produces (a false DEFINITE; a clean mirror
+                // verdict proves the DECODED semantics, not the textual
+                // layer's ability to see the imports). Over-decline
+                // receipted (the S2a residual (a) class); the proper
+                // closure is the javac-first import-resolution consult
+                // (the filed follow-up). The QUALIFIED contains arm is
+                // covered by the same decline inside
+                // QualifiedCanonicalResolution.qualifiedCanonicalRootShadows.
+                && !(wildcardDependentAdmit && scanner != null
+                    && MintArbitrationImportGuards.unicodeEscapePresent(
+                        scanner, file)));
   }
 
 static String selectedValue(String args, String attribute) {

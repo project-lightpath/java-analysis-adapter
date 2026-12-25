@@ -92,6 +92,29 @@ final class MirrorMemberExtraction {
         == JavacSourceSymbolIndex.CompiledState.NOT_COMPILED) {
       return SourceMetadataScanner.methods(file);
     }
+    // DECLINE CORRECTION (owner ruling 2026-12-24, the revert-and-decline
+    // rework of the FIX_09/FIX_15/FIX_17/FIX_23 escape-grammar layer): an
+    // eligible JLS 3.3 escape ANYWHERE in the requesting file's raw
+    // source makes its raw-text member slicing unfaithful — the mirror's
+    // member names are the DECODED spellings while the slicer locates
+    // them in the RAW text, so an escaped declaration token never
+    // matches and the unbounded scans fell through into the member
+    // BODY, fabricating parameters/annotationBlock windows from body
+    // calls and annotation arguments (the m1d/m1e/m1g/m1g2/m1i/m1j RED
+    // receipts — the primary bug class on COMPILED_CLEAN files). The
+    // fix layer that taught the slicer the escape grammar was ruled a
+    // scope violation; the DECLINE is the answer instead: an
+    // escape-bearing file's MIRROR table declines wholesale and the
+    // merged table is the textual degradation table (the over-decline
+    // is the receipted S2a residual (a) class — a benign escape in a
+    // string literal or local variable now costs the file its mirror
+    // rows; a missed mirror row is decline-direction, never a
+    // fabrication). The textual layer never saw the escaped spellings
+    // either, so those members lose their row entirely — the same
+    // verdict the reverted fix layer produced, without the grammar.
+    if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
+      return SourceMetadataScanner.methods(file);
+    }
     Optional<JavacSourceSymbolIndex> mirror =
         JavacSourceSymbolIndex.of(scanner.context);
     if (mirror.isEmpty()) {

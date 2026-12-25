@@ -163,6 +163,25 @@ abstract class SourceMetadataScannerRepositoryLayer
     if (inheritedQueryMemberType(file)) {
       return false;
     }
+    // DECLINE CORRECTION (owner ruling 2026-12-24, the revert-and-decline
+    // rework of the FIX_10/FIX_18 decoded-view layer): an eligible JLS
+    // 3.3 escape in the REQUESTING file's raw source makes its import
+    // lines and declared-type scan unmatchable-raw — the shadow checks
+    // above (importedTypes, declaresQueryType) are blind to
+    // escape-spelled spellings, so a MISSED shadow could admit a
+    // shadowed bare @Query as the canonical Spring Data annotation
+    // through the wildcard below (a false DEFINITE; a clean mirror
+    // verdict proves the DECODED semantics, not the textual layer's
+    // ability to see the imports). Fail closed: an escape-bearing
+    // requesting file declines the wildcard-dependent admission. The
+    // runtime instance is always the concrete scanner (the cast
+    // precedent above). Over-decline receipted (the S2a residual (a)
+    // class); the proper closure is the javac-first import-resolution
+    // consult (the filed follow-up).
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, file)) {
+      return false;
+    }
     for (String canonical : SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS) {
       String packageName = canonical.substring(0, canonical.lastIndexOf('.'));
       if (masked.contains("import " + packageName + ".*;")) {
@@ -189,8 +208,17 @@ abstract class SourceMetadataScannerRepositoryLayer
           .filter(candidate -> candidate.typeName().equals(superType))
           .findFirst();
       if (superFile.isPresent()
-          && declaresQueryType(
-              SourceMetadataScannerFileExtracts.of(superFile.get()).literalMaskedSource())) {
+          // DECLINE CORRECTION (cross-file arm, the reverted FIX_18's
+          // decoded super-file check): an escape-spelled declaration in
+          // the EXTENDED interface is invisible to the raw-view
+          // declaresQueryType scan below — fail closed for an
+          // escape-bearing super file (the S2a residual (b) class,
+          // closed in the decline direction at this site).
+          && (MintArbitrationImportGuards.unicodeEscapePresent(
+                  (SourceMetadataScanner) this, superFile.get())
+              || declaresQueryType(
+                  SourceMetadataScannerFileExtracts.of(superFile.get())
+                      .literalMaskedSource()))) {
         return true;
       }
     }
