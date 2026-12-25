@@ -52,7 +52,13 @@ import java.util.Optional;
  * name in the header: such members lose their mirror row (the
  * decline direction — the textual table has no row for the escaped
  * spelling either, so the merged table keeps the pre-Phase-C textual
- * answer for them; the m1d/m1e RED receipts).
+ * answer for them; the m1d/m1e RED receipts). FIX_23 (round 2
+ * residual, bot 5048797255): the header bound itself is
+ * ESCAPE-TOLERANT — a body-opening brace spelled {@code \u007b}
+ * (decoding per JLS 3.3 before tokens) IS the bound, so the window
+ * cannot spill past an escaped brace into the member body (the m1j
+ * RED receipt: the pre-fix bound landed at the member end and the
+ * escaped-name member's row was fabricated from the body call).
  *
  * <p>Gates (compiled-state, the Phase-B accessor): the mirror table
  * drives when the mirror is usable AND the file is
@@ -548,6 +554,28 @@ final class MirrorMemberExtraction {
    * members, javac error-recovery shapes). The name search below is
    * bounded here so a body call can never be selected as the
    * declaration site.
+   *
+   * <p>FIX_23 (round 2 residual, bot 5048797255 on thread
+   * r5045013102): the body {@code {} may itself be ESCAPED — JLS 3.3
+   * decodes {@code \u007b} to the brace BEFORE tokenization, so
+   * {@code void m() \u007b} is a CLEAN-compiling body opener the
+   * pre-fix literal-{@code{} scan never saw: the bound landed at the
+   * member END (or a later body brace), the name search's window
+   * spilled into the body, and an escaped-name member's row was
+   * fabricated from a BODY CALL (the m1d defect class reopened on a
+   * CLEAN file; the m1j RED receipt). An escape group is now atomic:
+   * the scan skips it whole, and a group decoding to {@code {} (007b,
+   * case-insensitive hex — the encodedDotAt spelling discipline) IS
+   * the bound, returned at the group's own start offset. The other
+   * branches' group handling is unchanged: an escaped {@code @} still
+   * enters the annotation skip (FIX_15), and any other group's
+   * backslash/u-run/hex chars can never spell {@code {}, {@code @},
+   * or a paren — the atomic skip is the invariant that keeps it that
+   * way, not a behavior change (the m1j2 control). The simplified
+   * group adjacency (no even-backslash parity) over-joins only the
+   * {@code \\u007b} literal-backslash spelling, ending the header
+   * EARLY — the decline direction (a smaller window can never
+   * fabricate), the same receipt as the skip family's over-join.
    */
   private static int headerEnd(String masked, int start, int end) {
     int index = start;
@@ -558,13 +586,34 @@ final class MirrorMemberExtraction {
         // CLEAN files — the skip must fire or the annotation's array
         // initializer braces end the header early.
         index = skipAnnotation(masked, index, end);
-      } else if (current == '{') {
+      } else if (current == '{' || encodedOpenBraceAt(masked, index, end)) {
+        // FIX_23: a literal OR ESCAPED body brace is the header's end.
         return index;
+      } else if (isEscapeGroupAt(masked, index, end)) {
+        // FIX_23: an escape group is atomic — consumed whole so its
+        // u-run and hex digits are never examined one char at a time.
+        index += escapeGroupLength(masked, index, end);
       } else {
         index++;
       }
     }
     return end;
+  }
+
+  /**
+   * FIX_23 (bot 5048797255): whether an eligible escape group at
+   * {@code index} DECODES to the body-opening {@code {} — hex
+   * {@code 007b}, compared CASE-INSENSITIVELY (javac's own hex parse;
+   * the {@code \u007B} spelling is the same brace). The spelling
+   * discipline mirrors {@link #escapedAtSignAt} and
+   * {@link #encodedDotAt}: backslash, u-run, then exactly four hex
+   * digits. The hex-run matcher itself lives in
+   * {@link Jls33UnicodeEscapes#escapeGroupDecodesTo} — the PMD
+   * class-CC budget forced the placement (the FIX_16b receipt family:
+   * behavior identical, placement receipted in the commit).
+   */
+  private static boolean encodedOpenBraceAt(String masked, int index, int end) {
+    return Jls33UnicodeEscapes.escapeGroupDecodesTo(masked, index, end, "007b");
   }
 
   /** Returns the index after the {@code (} at {@code open} and its matching {@code )}. */

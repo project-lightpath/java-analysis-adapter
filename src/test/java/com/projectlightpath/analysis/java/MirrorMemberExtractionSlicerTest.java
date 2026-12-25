@@ -648,6 +648,194 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
+   * M1-J (FIX_23, round 2 residual — bot 5048797255 on thread
+   * r5045013102): the ESCAPED BODY BRACE defeats the M9 header bound.
+   * JLS 3.3 decodes {@code \\u007b} to the body-opening {@code {} BEFORE
+   * tokenization, so {@code void g\\u0065t(int real) \\u007b get("call"); \\u007d}
+   * is a CLEAN-compiling member whose body brace is INVISIBLE to the
+   * pre-fix {@code headerEnd} scan (the bound is computed on the
+   * RAW/masked view, where the escape does not look like a brace):
+   * the scan found NO literal {@code {} in the span and returned the
+   * member END, so the header-bounded name search's window SPILLED
+   * into the body — re-opening the m1d fabrication class the M9 bound
+   * closed. Pre-fix RED receipt: the escaped member's mirror row was
+   * FABRICATED from the body call — {@code parameters="call"} (the
+   * call's argument list sliced into the parameters window) and the
+   * annotation block swallowing the header and body prefix — and
+   * {@code gets.size()} was 2. Post-fix the bound lands AT the escape
+   * group (an escape group is atomic: skipped whole, decode-if-brace
+   * for the bound decision), the escaped name never matches the
+   * decoded spelling inside the header, the row is DROPPED (decline
+   * direction), and only the PLAIN {@code get(String)} overload is
+   * rowed — the m1d post-fix shape. The {@code taken} successor's
+   * row start is pinned against the TEXTUAL row: {@code taken}
+   * follows the escaped {@code \\u007d} close (not a {@code [;{}\\n]}
+   * delimiter on the raw view), so both layers take the NEWLINE
+   * anchor — the textualAnchor parity receipt (the rewind runs on the
+   * same masked view as the textual regex, which is equally
+   * escape-blind — parity holds by construction).
+   */
+  @Test
+  void m1jEscapedBodyBraceNeverDefeatsTheHeaderBound() throws IOException {
+    Path root = temp.resolve("m1j/src/main/java");
+    write(root, "demo/HostM1j.java", """
+        package demo;
+        public class HostM1j {
+          public void g\\u0065t(int real) \\u007b get("call"); \\u007d
+          public void taken(int ok) { }
+          public void get(String s) { }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "m1j");
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.HostM1j").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the escaped name AND braces decode to legal Java "
+            + "(JLS 3.3) — the fabricated row was reachable on a CLEAN "
+            + "file");
+    List<SourceMetadataScannerState.MethodInfo> merged =
+        MirrorMemberExtraction.methods(scanner, file);
+    List<SourceMetadataScannerState.MethodInfo> gets =
+        merged.stream().filter(row -> row.name().equals("get")).toList();
+    assertEquals(1, gets.size(),
+        "only the PLAIN get(String) overload is rowed — the escaped "
+            + "g\\u0065t member's header is bounded at the escaped "
+            + "\\u007b, its row is dropped (never fabricated from the "
+            + "body call); merged: " + merged);
+    assertEquals("String s", gets.get(0).parameters(),
+        "the surviving get row is the plain overload's own mirror row "
+            + "(pre-fix RED receipt: the fabricated row carried "
+            + "parameters=\"call\" — the body call's argument list)");
+    SourceMetadataScannerState.MethodInfo taken =
+        merged.stream().filter(row -> row.name().equals("taken"))
+            .findFirst().orElseThrow(() -> new AssertionError(
+                "the untouched sibling keeps its row; merged: " + merged));
+    SourceMetadataScannerState.MethodInfo textualTaken =
+        SourceMetadataScannerTextLayer13.methods(file).stream()
+            .filter(row -> row.name().equals("taken"))
+            .findFirst().orElseThrow();
+    assertEquals(textualTaken.start(), taken.start(),
+        "the successor of an escaped-close member keeps the textual "
+            + "anchor semantics (both layers take the NEWLINE anchor — "
+            + "the escaped \\u007d is not a [;{}\\n] delimiter on either "
+            + "view; the textualAnchor parity receipt)");
+  }
+
+  /**
+   * M1-J2 (FIX_23 control — no over-decline): a PLAIN-named member
+   * whose body braces are escaped slices CORRECTLY — the declaration
+   * name and parameter list live entirely in the header, so the
+   * bound landing at the escaped {@code \\u007b} (post-fix) or at the
+   * member end (pre-fix) both find the declaration site first. The
+   * fix must not drop rows it cannot fabricate. The second member
+   * pins the sibling direction: escaped braces INSIDE an annotation
+   * argument group ({@code \\u0040make(\\u007b1, 2\\u007d)} decodes to
+   * {@code @make({1, 2})}) are consumed by the ANNOTATION SKIP's
+   * balanced-paren scan — the encoded-brace bound never fires inside
+   * a skipped group (closeParen counts parens, not braces).
+   */
+  @Test
+  void m1j2PlainNameWithEscapedBodyBraceKeepsItsRow() throws IOException {
+    Path root = temp.resolve("m1j2/src/main/java");
+    write(root, "demo/make.java", """
+        package demo;
+        public @interface make { int[] value() default {}; }
+        """);
+    write(root, "demo/HostM1j2.java", """
+        package demo;
+        public class HostM1j2 {
+          public int plain(int ok) \\u007b helper(); return ok; \\u007d
+          \\u0040make(\\u007b1, 2\\u007d)
+          public int annotated(int x) { return x; }
+          public void helper() { }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "m1j2");
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.HostM1j2").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the escaped-brace body and the escaped-brace "
+            + "annotation argument both decode to legal Java (JLS 3.3)");
+    List<SourceMetadataScannerState.MethodInfo> merged =
+        MirrorMemberExtraction.methods(scanner, file);
+    assertEquals("int ok", parametersOf(merged, "plain", 0),
+        "the plain-named escaped-body member keeps its correctly sliced "
+            + "mirror row (the decline direction is for members whose "
+            + "header never matches, never for plain ones); merged: "
+            + merged);
+    assertEquals("int x", parametersOf(merged, "annotated", 0),
+        "the escaped-brace annotation argument is consumed whole by the "
+            + "annotation skip (its 1, 2 never reaches the parameters "
+            + "window); merged: " + merged);
+    assertFalse(parametersOf(merged, "annotated", 0).contains("1, 2"),
+        "the array initializer stays in the annotation block");
+    assertEquals(1, merged.stream()
+            .filter(row -> row.name().equals("helper")).count(),
+        "the literal-brace sibling keeps its row");
+  }
+
+  /**
+   * M1-J3 (FIX_23 sibling sweep — the escaped CLOSE PAREN): the
+   * sibling scanner {@code closeParen} counts only LITERAL parens, so
+   * {@code public void m(int x\\u0029 \\u007b taken(); \\u007d} — which
+   * DECODES to the legal {@code m(int x) { taken(); }} — never balances:
+   * the scan runs to the member end, the {@code closeParen} sentinel
+   * ({@code end}) lands the close guard on the span's last char
+   * ({@code \\u007d}'s {@code d}), the {@code charAt(close) == ')'}
+   * guard FAILS, and the row is DROPPED — the decline direction, the
+   * SAME verdict the m1a/FIX_05 unbalanced-shape probes receipted for
+   * literal shapes. The escaped-paren blindness can therefore never
+   * fabricate a parameters window (the sweep's disposition, pinned
+   * here so a future refactor of the guard cannot silently flip it);
+   * the textual degradation row survives the merge.
+   */
+  @Test
+  void m1j3EscapedCloseParenDeclinesNeverFabricates() throws IOException {
+    Path root = temp.resolve("m1j3/src/main/java");
+    write(root, "demo/HostM1j3.java", """
+        package demo;
+        public class HostM1j3 {
+          public void m(int x\\u0029 \\u007b taken(x); \\u007d
+          public void taken(int ok) { }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "m1j3");
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.HostM1j3").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the escaped close paren decodes to legal Java "
+            + "(JLS 3.3) — the decline was reachable on a CLEAN file");
+    List<SourceMetadataScannerState.MethodInfo> merged =
+        MirrorMemberExtraction.methods(scanner, file);
+    List<SourceMetadataScannerState.MethodInfo> ms =
+        merged.stream().filter(row -> row.name().equals("m")).toList();
+    SourceMetadataScannerState.MethodInfo expected =
+        SourceMetadataScannerTextLayer13.methods(file).stream()
+            .filter(row -> row.name().equals("m"))
+            .findFirst().orElseThrow();
+    assertTrue(ms.size() <= 1,
+        "at most one row for m (the mirror row declines; only the "
+            + "textual degradation row may survive); merged: " + merged);
+    if (!ms.isEmpty()) {
+      assertEquals(expected.parameters(), ms.get(0).parameters(),
+          "the surviving m row is the TEXTUAL degradation row, never a "
+              + "mirror body-sliced parameters window; merged: " + merged);
+    }
+    assertEquals(1, merged.stream()
+            .filter(row -> row.name().equals("taken")).count(),
+        "the untouched sibling keeps its row; merged: " + merged);
+  }
+
+  /**
    * The parameters of the nth overload-named row (the m1c overloaded
    * members: two rows named {@code make}).
    */

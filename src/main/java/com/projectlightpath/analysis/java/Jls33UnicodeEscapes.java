@@ -164,6 +164,34 @@ final class Jls33UnicodeEscapes {
     return decoded.toString();
   }
 
+  /**
+   * FIX_23 (bot 5048797255, the r5045013102 escaped-brace residual):
+   * whether the eligible escape group at {@code index} in a
+   * LENGTH-PRESERVED RAW/MASKED view (comment/literal masking, escape
+   * groups left spelled) decodes to the character whose four hex
+   * digits spell {@code hex} (compared CASE-INSENSITIVELY — javac's
+   * own hex parse). The grammar is this class's own: backslash,
+   * u-run, then exactly four hex digits — the same simplified
+   * adjacency the MirrorMemberExtraction skip family receipts
+   * (over-joins only the even-backslash spelling, the decline-safe
+   * direction). This is the OFFSET-COUPLED companion of
+   * {@link #decode}: the decoded view is NOT length-preserving, so
+   * position-coupled scanners must test the group IN PLACE rather
+   * than decode the file.
+   */
+  static boolean escapeGroupDecodesTo(String source, int index, int end, String hex) {
+    if (index >= end - 1 || source.charAt(index) != '\\'
+        || source.charAt(index + 1) != 'u') {
+      return false;
+    }
+    int digits = index + 1;
+    while (digits < end && source.charAt(digits) == 'u') {
+      digits++;
+    }
+    return digits + 3 < end
+        && source.regionMatches(true, digits, hex, 0, 4);
+  }
+
   /** The maximal backslash run starting at {@code index}. */
   private static int backslashRun(String source, int index) {
     int run = 0;

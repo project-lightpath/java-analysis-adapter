@@ -1013,6 +1013,54 @@ Gates at the final HEAD: the six-lane serial sequence, all EXIT 0
 findings after FIX_16b; the JaCoCo floor met natively; java25-e2e,
 supply-chain, license all green).
 
+### 5.9 Rev 16 (2026-12-24) — FIX_23: the escaped-brace header bound (bot 5048797255)
+
+The round-2 residual the plan left for the parent (r5045013102,
+"not marking this finding as addressed"), fixed preemptively as
+FIX_23. The probe confirmed the bot's shape end-to-end: a member
+whose body-opening brace is spelled `\u007b` (decoding per JLS 3.3
+BEFORE tokens — legal, CLEAN-compiling Java) is INVISIBLE to
+`headerEnd`'s literal-`{` scan, so the header bound landed at the
+member END, the name-search window spilled into the body, and the
+escaped-name member's mirror row was FABRICATED from the body call
+(RED receipt: `parameters="call"`, the annotation block swallowing
+the header, `returnType=\u007b` — the m1d defect class reopened on a
+CLEAN file).
+
+The fix is minimal and stays in the masked view (the decoded view is
+NOT length-preserving, so offsets cannot move): in `headerEnd`, an
+escape group is ATOMIC (skipped whole via `escapeGroupLength`) and a
+group decoding to `{` (007b, case-insensitive — the encodedDotAt
+spelling discipline) IS the bound, returned at the group's own start
+offset. The simplified adjacency over-joins only the even-backslash
+spelling — ending the header EARLY, the decline direction, the skip
+family's receipted over-join.
+
+Cells (MirrorMemberExtractionSlicerTest): m1j (RED-first — the
+fabricated row reproduced pre-fix, dropped post-fix, plus the
+textualAnchor newline-anchor parity assert against the textual row);
+m1j2 (control — a plain-named escaped-body member keeps its correctly
+sliced row, no over-decline, and escaped braces inside an annotation
+argument group stay consumed by the paren-balanced skip); m1j3 (the
+sibling-sweep pin — the escaped close paren declines via the
+closeParen sentinel + `charAt(close) == ')'` guard, never a
+body-sliced window; CLEAN-compiling shape, empirically probed).
+
+Sibling sweep (every brace/paren scanner in the round's NEW code —
+all of it in MirrorMemberExtraction; `git diff origin/main...HEAD`
+shows ZERO newly-added delimiter scans outside this class, and the
+pre-existing scanners keep the receipted Jls33 raw-view design, the
+S2a owner follow-up register standing): `headerEnd` FIXED (m1j);
+`closeParen` decline-pinned (m1j3); `declarationNameStart`'s
+`charAt(probe) == '('` candidate guard and `skipAnnotation`'s
+`charAt(index) == '('` argument-group check decline-or-unreachable on
+CLEAN files (annotation arguments are constant expressions — no
+`name(` shapes to expose); `textualAnchor`'s `[;{}]` rewind is
+equally escape-blind as the textual regex it mirrors — the parity
+assert in m1j; `annotationNameEnd`'s escape tolerance stays pinned by
+m1e/m1g/m1g2/m1i. The m1 suite regression: all 12 cells green.
+
+
 ### 5.4 Phase ordering and cross-phase invariants
 
 - A first (independent, fully specified); B second (C and D consume its
