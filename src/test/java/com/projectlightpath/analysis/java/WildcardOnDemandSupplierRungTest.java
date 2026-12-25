@@ -4200,8 +4200,13 @@ final class WildcardOnDemandSupplierRungTest {
    * wildcard wins, PROVEN — the contrast proves the consult
    * rejected the TYPE answer); an @interface prefix with ANY
    * extends clause retains (the javac probe: 'extends' not
-   * allowed). The imports name the PATH member — the kind
-   * consult's binding-observable.
+   * allowed) — the round-27 fold (5023133839): the @interface arm
+   * imports the member it adjudicates (Path), so the errored
+   * import lane degrades the row (UNPROVABLE with the kind-
+   * unresolved reason), never a clean jakarta PROVEN over the
+   * errored import (the Q17be fail-closed family discipline).
+   * The imports name the PATH member — the kind consult's
+   * binding-observable.
    */
   @Test
   void multiNameExtendsKindsAdjudicate() throws IOException {
@@ -4256,9 +4261,14 @@ final class WildcardOnDemandSupplierRungTest {
             + " the consult retains (the supplier reason rides)");
     Assertions.assertTrue(
         classAdjudication.reasons().stream()
-            .anyMatch(reason -> reason.startsWith("static_")),
-        "the retained kind consult records the reason: "
+            .anyMatch(reason ->
+                reason.startsWith("static_import_kind_unresolved:p.Holder")),
+        "the retained kind consult records the kind-unresolved reason"
+            + " over the errored multi-name class prefix: "
             + classAdjudication.reasons());
+    // The round-27 ensemble fold: the loose static_ prefix matches two
+    // distinct reason families (static_import_kind_unresolved vs
+    // static_on_demand_supplier) — pin the specific marker.
 
     Path annotRoot = root("q17ah-annot-extends");
     write(annotRoot, "p/Holder.java",
@@ -4295,8 +4305,10 @@ final class WildcardOnDemandSupplierRungTest {
             + " Q17be fail-closed family discipline)");
     Assertions.assertTrue(
         annotAdjudication.reasons().stream()
-            .anyMatch(reason -> reason.startsWith("static_")),
-        "the retained kind consult records the reason: "
+            .anyMatch(reason ->
+                reason.startsWith("static_import_kind_unresolved:p.Holder")),
+        "the retained kind consult records the kind-unresolved reason"
+            + " over the error-typed @interface prefix: "
             + annotAdjudication.reasons());
   }
 
