@@ -81,6 +81,7 @@ final class SourceMetadataScannerFileExtracts {
   private List<FieldCandidate> fieldCandidates;
   private List<String> importedNames;
   private Set<String> onDemandImportPackages;
+  private int importTokenCount = -1;
   private final Map<Integer, SourceMetadataScannerTextLayer16.ContainingName> typeContaining =
       new HashMap<>();
   private final Map<Integer, MethodInfo> methodContaining = new HashMap<>();
@@ -383,7 +384,13 @@ final class SourceMetadataScannerFileExtracts {
       return null;
     }
     List<PermitsAstIndex.ImportFact> facts = typeDeclarationAuthority().imports();
-    return facts.size() >= countImportTokens(literalMaskedSource) ? facts : null;
+    // PLAN-434-S1 §2.2: the count guard memoized — the O(file-size)
+    // scan runs once per file (the lazy-slot discipline), not per
+    // consult (the OCR rounds 1-3 receipt).
+    if (importTokenCount < 0) {
+      importTokenCount = countImportTokens(literalMaskedSource);
+    }
+    return facts.size() >= importTokenCount ? facts : null;
   }
 
   /** import-keyword occurrences at identifier boundaries (the loose arm's left-boundary discipline). */

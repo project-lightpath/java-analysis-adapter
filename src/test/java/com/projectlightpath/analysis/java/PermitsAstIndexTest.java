@@ -22,13 +22,14 @@ class PermitsAstIndexTest {
   void deeplyNestedSourceDegradesFailClosedNeverThrows() {
     // PLAN-434-S1 §2.2: the catch carries StackOverflowError (the
     // AdvisoryJavacPartitioner containment convention the comment
-    // cites). The scratch probe ran to 200k depth (parseFailed, never
-    // a throw); this cell pins 50k — the lane-representative depth.
+    // cites). The assertion is THROW-ONLY — parseFailed vs recovered
+    // depends on the JVM's thread stack at runtime, so the cell pins
+    // the containment (never an escaping throw) and accepts either
+    // degraded outcome; 50k nesting depth, stack-size independent.
     String deep = "class A {" + "void m(){int x=(".repeat(50_000)
         + "1" + ")".repeat(50_000) + ";}}";
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(deep);
-    assertTrue(facts.parseFailed());
-    assertTrue(facts.types().isEmpty());
+    assertTrue(facts.parseFailed() || facts.types().size() <= 1);
   }
 
   // ------------------------------------------------------------------

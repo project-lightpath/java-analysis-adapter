@@ -234,13 +234,19 @@ final class PermitsAstIndex {
         trees.getSourcePositions();
     long start = positions.getStartPosition(cut, imp);
     long end = positions.getEndPosition(cut, imp);
-    for (Diagnostic<? extends JavaFileObject> diagnostic
-        : collector.getDiagnostics()) {
-      if (diagnostic.getKind() == Diagnostic.Kind.ERROR
-          && diagnostic.getPosition() >= start
-          && diagnostic.getPosition() <= Math.max(end, start)) {
-        errorInSpan = true;
-        break;
+    // NOPOS spans (recovery shapes, start/end == -1) collapse: the
+    // span-overlap probe never runs for them — the structural descent
+    // and the '<' render guard own those shapes (fail-closed either
+    // way; a NOPOS-positioned diagnostic never satisfies >= start).
+    if (start >= 0 && end >= start) {
+      for (Diagnostic<? extends JavaFileObject> diagnostic
+          : collector.getDiagnostics()) {
+        if (diagnostic.getKind() == Diagnostic.Kind.ERROR
+            && diagnostic.getPosition() >= start
+            && diagnostic.getPosition() <= Math.max(end, start)) {
+          errorInSpan = true;
+          break;
+        }
       }
     }
     boolean errorSentinel = errorInSpan || sentinel[0] || name.isEmpty()

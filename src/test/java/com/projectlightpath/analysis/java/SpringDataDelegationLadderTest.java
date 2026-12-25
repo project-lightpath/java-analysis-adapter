@@ -172,6 +172,14 @@ class SpringDataDelegationLadderTest {
               item.code().equals("spring_data_repository_fragment_unresolved")),
           "the " + spelling + " spelling resolves NowhereFragment: "
               + facts.diagnostics());
+      // The positive control: the fragment's CrudRepository super-
+      // interface binds — the analysis RAN and resolved, so the
+      // negative above is a resolution, not a vacuous absence.
+      assertTrue(facts.frameworkFacts().stream()
+              .anyMatch(item -> item.caller().contains("Repository")),
+          "the Repository interface binds: "
+              + facts.frameworkFacts().size() + " framework facts for "
+              + spelling);
     }
   }
 

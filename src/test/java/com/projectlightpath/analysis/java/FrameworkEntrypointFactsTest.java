@@ -18789,14 +18789,13 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K202c (S1a #403, PLAN-434-S1 §1.1): the arbiter's single-static
-   * conjunct is facts-first — the degradation-parity pin. A
-   * javac-REJECTED line ({@code import static.other.*;} — the
-   * keyword-dot sentinel) must NEVER reach the single-static veto
-   * (emptiness-as-proof: a sentinel is never a name); the wildcard
-   * admit stands exactly as the textual matcher's blind spot kept
-   * it. Passes by stub pre-wiring (the textual arm); pins the facts
-   * arm against sentinel over-collection. The on-demand and
+   * K202c (S1a #403, PLAN-434-S1 §1.1): the keyword-dot sentinel
+   * ({@code import static.other.*;} — javac-rejected, errorSentinel)
+   * must NEVER reach the single-static veto: a sentinel is never a
+   * name, so the wildcard {@code jakarta.inject.*} admit stands. The
+   * cell pins the INVARIANT on whichever lane serves the file — today
+   * the textual arm's blindness admits it; the facts arm must not
+   * over-collect the sentinel into a veto. The on-demand and
    * member-static vacuity arms stay pinned by k202b/k202.
    */
   @Test

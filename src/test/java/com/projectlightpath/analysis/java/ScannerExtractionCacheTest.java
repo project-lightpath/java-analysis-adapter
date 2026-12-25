@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -458,10 +459,11 @@ class ScannerExtractionCacheTest {
   /**
    * The whitespace-spelled on-demand import folds on the FACTS lane
    * (JLS 3.3 tokenization: javac ignores inter-token whitespace, so
-   * the parse sees {@code java.util.*}); the textual degradation lane
-   * is blind to the spaced spelling — the sanctioned strictly-more-
-   * exact divergence, pinned here so the facts arm cannot regress to
-   * the regex's blindness.
+   * the parse sees {@code java.util.*}). The textual degradation lane
+   * ALSO admits this spelling (its possessive {@code \s*\.\s*}
+   * alternation tolerates inter-segment spaces) — no divergence for
+   * this shape; the cell pins the facts arm's fold so it cannot
+   * regress to a spaced-dot blindness.
    */
   @Test
   void whitespaceSpelledOnDemandImportFoldsOnTheFactsLane() {
@@ -519,6 +521,27 @@ class ScannerExtractionCacheTest {
     assertTrue(staticExtracts.typeDeclarationAuthority().indexUsed());
     assertTrue(staticExtracts.importedNames().isEmpty());
     assertTrue(staticExtracts.onDemandImportPackages().isEmpty());
+  }
+
+  /**
+   * The recovery-drop guard's DIRECT pin (the count-shortfall route,
+   * PLAN-434-S1 §2.2): a statement before the imports makes javac's
+   * recovery DROP them — the Authority stays index-used but the facts
+   * fall short of the token count, so coveredImportFacts returns null
+   * and the TEXTUAL arms serve (probed: importFacts=null while
+   * indexUsed=true).
+   */
+  @Test
+  void recoveryDroppedImportsRouteToTheTextualArmsByTheCountGuard() {
+    SourceFile file = importLaneSource(
+        "int x;\nimport java.util.List;\nclass Sample { }", false);
+    SourceMetadataScannerFileExtracts extracts =
+        SourceMetadataScannerFileExtracts.of(file);
+    assertTrue(extracts.typeDeclarationAuthority().indexUsed());
+    assertNull(SourceMetadataScannerFileExtracts.importFacts(file),
+        "the count guard routes the shortfall to the textual arms");
+    assertEquals(List.of("java.util.List"), extracts.importedNames(),
+        "the textual arm still serves the import");
   }
 
   /**
