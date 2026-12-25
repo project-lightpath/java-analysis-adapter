@@ -13222,7 +13222,11 @@ final class FrameworkEntrypointFactsTest {
   /**
    * A scanner over one fixture root for predicate-surface pins — the
    * same builder shape as {@link #analyze} but returning the scanner
-   * so cells can call package-private consults directly.
+   * so cells can call package-private consults directly. The builder
+   * knobs are deliberately hand-held rather than shared with
+   * {@code analyze}: a pin helper that drifts with {@code analyze}'s
+   * knobs changes what the pins measure silently (the duplication is
+   * the guard).
    */
   private SourceMetadataScanner scannerFor(
       Path root, String fixtureId, int release) {
@@ -24033,6 +24037,23 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(0, entrypointFactCount(facts),
         "the qualified veto holds on an escape-bearing file — the "
             + "consumer never registers; facts: " + facts.frameworkFacts());
+    Path controlRoot = quarkusRoot(
+        "quarkus-k44c-qualified-vetoed-control/src/main/java");
+    write(controlRoot, "demo/QualifiedHeaderVetoedCtrl.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        @jakarta.enterprise.inject.Vetoed
+        public class QualifiedHeaderVetoedCtrl {
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+    SemanticCallFacts control = analyze(AnalysisContext.Framework.QUARKUS,
+        controlRoot, metadata);
+    assertEquals(0, entrypointFactCount(control),
+        "the escape-free twin holds the veto identically — the "
+            + "fallback changes nothing for escape-free files; facts: "
+            + control.frameworkFacts());
   }
 
   /**
@@ -24351,6 +24372,63 @@ final class FrameworkEntrypointFactsTest {
                 .filter(m -> m.name().equals("clean"))
                 .findFirst().orElseThrow().annotationBlock()),
         "the no-occurrence control does not veto");
+    // The WILDCARD-supply arm: a simple @VetoedProducer over the
+    // on-demand import vetoes through the shared wildcard consult.
+    write(root, "demo/HostVetoWildcard.java", """
+        package demo;
+        import io.quarkus.arc.*;
+        import jakarta.enterprise.inject.Produces;
+        public class HostVetoWildcard {
+          @VetoedProducer
+          @Produces
+          WidgetVeto make() { return null; }
+        }
+        """);
+    SourceMetadataScanner wildcardScanner = scannerFor(
+        root, "quarkus-arc-method-veto-wildcard", 21);
+    SourceMetadataScannerState.SourceFile hostWildcard =
+        wildcardScanner.files().stream()
+            .filter(f -> f.path().getFileName().toString()
+                .equals("HostVetoWildcard.java"))
+            .findFirst().orElseThrow();
+    String wildcardOwner = wildcardScanner.ownerTypeFor(hostWildcard,
+        SourceMetadataScanner.methods(hostWildcard).stream()
+            .filter(m -> m.name().equals("make")).findFirst().orElseThrow());
+    assertTrue(ArcVetoScanning.isArcVetoedProducerMethod(
+            wildcardScanner, hostWildcard, wildcardOwner,
+            SourceMetadataScanner.methods(hostWildcard).stream()
+                .filter(m -> m.name().equals("make"))
+                .findFirst().orElseThrow().annotationBlock()),
+        "the simple spelling over the on-demand import vetoes");
+    // The ESCAPE-fallback arm: an escape-bearing file's textual
+    // qualified @io.quarkus.arc.VetoedProducer re-arms the veto (the
+    // class-level twin is k44c).
+    write(root, "demo/HostVetoEsc.java", """
+        package demo;
+        import io.quarkus.arc.VetoedProducer;
+        import jakarta.enterprise.inject.Produces;
+        public class HostVetoEsc {
+          int \\u0061ux = 1;
+          @io.quarkus.arc.VetoedProducer
+          @Produces
+          WidgetVeto make() { return null; }
+        }
+        """);
+    SourceMetadataScanner escScanner = scannerFor(
+        root, "quarkus-arc-method-veto-esc", 21);
+    SourceMetadataScannerState.SourceFile hostEsc = escScanner.files().stream()
+        .filter(f -> f.path().getFileName().toString()
+            .equals("HostVetoEsc.java"))
+        .findFirst().orElseThrow();
+    String escOwner = escScanner.ownerTypeFor(hostEsc,
+        SourceMetadataScanner.methods(hostEsc).stream()
+            .filter(m -> m.name().equals("make")).findFirst().orElseThrow());
+    assertTrue(ArcVetoScanning.isArcVetoedProducerMethod(
+            escScanner, hostEsc, escOwner,
+            SourceMetadataScanner.methods(hostEsc).stream()
+                .filter(m -> m.name().equals("make"))
+                .findFirst().orElseThrow().annotationBlock()),
+        "the escape-bearing file's textual qualified veto re-arms");
   }
 
 

@@ -105,7 +105,15 @@ static List<String> onDemandImportedTypeNames(
         || normalized.equals("java.lang.reflect.InvocationHandler")) {
       return Optional.of(normalized);
     }
-    if (normalized.equals("Class")) {
+    // The implicit java.lang.Class admit fail-closes on an
+    // escape-bearing requesting file: an escape-spelled
+    // `import <pkg>.Class;` shadows the implicit java.lang binding
+    // (JLS 6.4.1/6.3) and is invisible to every raw-view scan —
+    // the Proxy arm two branches down carries the same class.
+    // Closure: #403; discriminating escape cells ride #419.
+    if (normalized.equals("Class")
+        && !MintArbitrationImportGuards.unicodeEscapePresent(
+            (SourceMetadataScanner) this, sourceFile)) {
       return Optional.of("java.lang.Class");
     }
     if (normalized.equals("Proxy")

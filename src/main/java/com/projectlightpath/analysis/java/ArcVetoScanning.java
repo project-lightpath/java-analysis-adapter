@@ -103,9 +103,8 @@ final class ArcVetoScanning {
     // a lost one fabricates a bean (the fail-armed direction; the
     // over-veto on an escape file whose root is genuinely shadowed
     // is the accepted decline-direction residual, closure: #409).
-    if (!qualified
-        && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
-        && annotationQualifiedVetoedPresent(block)) {
+    if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
+        && annotationQualifiedPresent(block, "Vetoed", VETOED_CANONICAL_NAMES)) {
       return true;
     }
     return simple
@@ -117,16 +116,21 @@ final class ArcVetoScanning {
 
   /**
    * Whether an argument-masked block textually carries a QUALIFIED
-   * canonical {@code @Vetoed} occurrence — the escape-file fallback's
-   * raw probe (the qualified spelling needs no import resolution, so
-   * the raw view suffices for the fail-armed direction).
+   * canonical occurrence of one annotation family — the escape-file
+   * fallback's raw probe (the qualified spelling needs no import
+   * resolution, so the raw view suffices for the fail-armed
+   * direction). An escape INSIDE the annotation name itself
+   * ({@code Vetoed}) matches neither this probe nor the occurrence
+   * scan above — the same fail-open shape the textual occurrence scan
+   * always had; closure: #409.
    */
-  private static boolean annotationQualifiedVetoedPresent(String block) {
-    return SourceMetadataScanner.annotationOccurrences(block, "Vetoed")
+  private static boolean annotationQualifiedPresent(
+      String block, String simpleName, java.util.Set<String> canonical) {
+    return SourceMetadataScanner.annotationOccurrences(block, simpleName)
         .stream()
         .map(occurrence -> SourceMetadataScanner.annotationType(
             occurrence.source()))
-        .anyMatch(VETOED_CANONICAL_NAMES::contains);
+        .anyMatch(canonical::contains);
   }
 
   /**
@@ -167,11 +171,8 @@ final class ArcVetoScanning {
     // never fabricated); closure: #409.
     if (canonicalVeto
         || (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
-            && SourceMetadataScanner.annotationOccurrences(block, "VetoedProducer")
-                .stream()
-                .map(occurrence -> SourceMetadataScanner.annotationType(
-                    occurrence.source()))
-                .anyMatch(VETOED_PRODUCER_CANONICAL::contains))) {
+            && annotationQualifiedPresent(
+                block, "VetoedProducer", VETOED_PRODUCER_CANONICAL))) {
       return true;
     }
     return MintArbitration.wildcardSimpleNameAdmitted(
@@ -180,8 +181,8 @@ final class ArcVetoScanning {
   }
 
   /** The canonical FQN of the method-level ArC producer veto. */
-  private static final java.util.Set<String> VETOED_PRODUCER_CANONICAL =
-      java.util.Set.of("io.quarkus.arc.VetoedProducer");
+  private static final Set<String> VETOED_PRODUCER_CANONICAL =
+      Set.of("io.quarkus.arc.VetoedProducer");
 
   private ArcVetoScanning() {}
 }

@@ -158,7 +158,10 @@ abstract class SourceMetadataScannerRepositoryLayer
     // declaration the raw simpleTypeName comparison never sees (JLS
     // 3.3 decodes before tokens) — fail closed like the super-file arm
     // below. The REQUESTING file is escape-free in this shape, so the
-    // requesting-file guard below cannot cover it.
+    // requesting-file guard below cannot cover it. The arm's scope is
+    // PACKAGE-WIDE by design: one escape-bearing sibling declines
+    // bare-@Query admission for the whole package (the over-decline
+    // direction; per-sibling narrowing rides #409).
     // Closure: the filed follow-up #403.
     // Discriminating escape cells ride #419.
     boolean samePackageQuery = files().stream()

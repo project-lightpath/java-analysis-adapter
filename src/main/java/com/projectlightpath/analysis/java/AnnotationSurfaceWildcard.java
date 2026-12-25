@@ -231,7 +231,10 @@ final class AnnotationSurfaceWildcard {
       if (type.equals(row.simpleName())
           || (AnnotationSurfaceRegistry.canonicalSet(row).contains(type)
               // Trusted-sources sibling of the value-arm root-shadow
-              // filter above (JLS 6.5.2/6.5.5.1).
+              // filter above (JLS 6.5.2/6.5.5.1); the two collectors
+              // keep their own filter call — the row/scope inputs
+              // differ per collector and the duplication is the
+              // reviewed reference shape.
               && !QualifiedCanonicalResolution
                   .qualifiedCanonicalRootShadows(
                       scanner, file, owner,

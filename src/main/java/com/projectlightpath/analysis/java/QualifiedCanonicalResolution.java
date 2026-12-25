@@ -23,13 +23,19 @@ final class QualifiedCanonicalResolution {
    */
   static boolean cuTopLevelTypeNamed(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
-    return SourceMetadataScanner.typeDeclarations(file).stream()
+    // The declarations and anonymous ranges are hoisted: this runs
+    // per qualified occurrence per consumer, and the nested-stream
+    // form re-iterated the (memoized) lists per candidate.
+    java.util.List<SourceMetadataScannerState.TypeInfo> declarations =
+        SourceMetadataScanner.typeDeclarations(file);
+    java.util.List<SourceMetadataScannerState.AnonymousType> anonymous =
+        SourceMetadataScannerFileExtracts.of(file).anonymousTypes();
+    return declarations.stream()
         .filter(type -> type.name().equals(simpleName))
         .filter(type -> !SourceMetadataScanner.isLocalType(file, type))
-        .filter(type -> SourceMetadataScannerFileExtracts.of(file)
-            .anonymousTypes().stream().noneMatch(range ->
-                range.start() <= type.start() && type.start() <= range.end()))
-        .anyMatch(type -> SourceMetadataScanner.typeDeclarations(file).stream()
+        .filter(type -> anonymous.stream().noneMatch(range ->
+            range.start() <= type.start() && type.start() <= range.end()))
+        .anyMatch(type -> declarations.stream()
             .noneMatch(outer -> outer.start() < type.start()
                 && type.start() < outer.end()));
   }

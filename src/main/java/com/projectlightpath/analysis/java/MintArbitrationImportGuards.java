@@ -45,19 +45,23 @@ final class MintArbitrationImportGuards {
    * consult another file-scoped guard WHILE the memo's compute is
    * running on the same thread (an escape fail-close inside a consult
    * that runs inside the arbiter's memo lambda). A nested
-   * {@code computeIfAbsent} on the same map can hit the bin the outer
-   * compute holds — ConcurrentHashMap's "Recursive update" failure —
+   * {@code computeIfAbsent} on the same map can try to update a bin
+   * the outer compute already holds — ConcurrentHashMap then fails
+   * with its "Recursive update" IllegalStateException —
    * so a thread already inside a verdict computes nested verdicts
    * DIRECTLY, never touching the map (the outer call still memoizes;
    * verdicts are deterministic, so this only skips caching).
    */
-  private static final ThreadLocal<java.util.Deque<FileConjunctKey>>
-      IN_PROGRESS = ThreadLocal.withInitial(java.util.ArrayDeque::new);
+  private static final ThreadLocal<Integer> IN_PROGRESS_DEPTH =
+      ThreadLocal.withInitial(() -> 0);
 
   /**
    * Consults one file-scoped conjunct through the memo — the verdict
    * supplier runs at most once per (scanner, file, name, conjunct) on
-   * non-re-entrant paths; a re-entrant call computes directly.
+   * non-re-entrant paths; a re-entrant call and a NULL scanner compute
+   * directly (the WeakHashMap does not override computeIfAbsent, so a
+   * null-key compute would insert an unmanaged raw node — routing it
+   * around the map keeps the uncached semantics without the orphan).
    */
   static boolean fileScoped(
       SourceMetadataScanner scanner,
@@ -66,17 +70,16 @@ final class MintArbitrationImportGuards {
       java.util.function.BooleanSupplier verdict) {
     FileConjunctKey key = new FileConjunctKey(
         file.path().toAbsolutePath().normalize(), simpleName, conjunct);
-    java.util.Deque<FileConjunctKey> stack = IN_PROGRESS.get();
-    if (!stack.isEmpty()) {
+    if (scanner == null || IN_PROGRESS_DEPTH.get() > 0) {
       return verdict.getAsBoolean();
     }
     Map<FileConjunctKey, Boolean> byScanner = FILE_SCOPED_MEMO.computeIfAbsent(
         scanner, ignored -> new java.util.concurrent.ConcurrentHashMap<>());
-    stack.push(key);
+    IN_PROGRESS_DEPTH.set(1);
     try {
       return byScanner.computeIfAbsent(key, ignored -> verdict.getAsBoolean());
     } finally {
-      stack.pop();
+      IN_PROGRESS_DEPTH.set(0);
     }
   }
 
@@ -95,9 +98,9 @@ final class MintArbitrationImportGuards {
    * backtracking; each character is visited once (a 100k-backslash
    * run scans in ~2ms, probed). Memoized per (scanner, file) under
    * the file-scoped key — O(1) per occurrence through the per-arm
-   * consults; a NULL scanner is accepted (the memo's WeakHashMap
-   * takes the null key and the guard still fail-closes). A re-entrant
-   * consult computes directly (the {@link #fileScoped} sentinel).
+   * consults; a NULL scanner is accepted and computes directly (the
+   * {@link #fileScoped} null routing); a re-entrant consult computes
+   * directly (the {@link #fileScoped} depth sentinel).
    * Probed boundaries: position 0, lone-{@code \} EOF, odd/even
    * backslash runs, multi-{@code u}, truncated and empty digit
    * runs.

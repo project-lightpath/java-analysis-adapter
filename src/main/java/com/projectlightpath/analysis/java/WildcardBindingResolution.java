@@ -345,8 +345,9 @@ final class WildcardBindingResolution {
     // member shadow; an unparseable clause COLLECTS the abstention
     // (the M-1 sentinel mapping: no clause ⇒ empty; failed parse ⇒
     // abstain — never conflated). The TWO UNPROVABLE early returns
-    // (the method-clause NAMESAKE here and the chain NAMESAKE below)
-    // and the arm-degrade exit are the only #347 exits that bypass
+    // (the method-clause NAMESAKE here and the chain NAMESAKE below),
+    // the import-arm escape decline (#418), and the arm-degrade exit
+    // are the only exits that bypass
     // the poison wrapper — joining the pre-existing UNPROVABLE exits
     // (the conflict return, rungs 3/5, the guard); all UNPROVABLE,
     // nothing to degrade.

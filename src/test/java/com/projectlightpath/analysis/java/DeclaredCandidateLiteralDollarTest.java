@@ -191,6 +191,54 @@ final class DeclaredCandidateLiteralDollarTest {
             + "declines only escape-bearing files");
   }
 
+  /**
+   * The same-package arm fail-closes on an escape-bearing requesting
+   * file: an escape-spelled single-type import of the same simple
+   * name shadows the same-package top-level type (JLS 6.4.1 — the
+   * single-type import beats same-package types) and is invisible to
+   * the raw import scan, so the same-package admit would fabricate
+   * the binding the escaped import owns. The escape-free twin keeps
+   * the same-package admit.
+   */
+  @Test
+  void escapeShadowedSamePackageReferenceResolutionDeclines()
+      throws IOException {
+    SourceMetadataScanner scanner = scanner("r10-escaped-same-package",
+        "p/Foo.java", """
+            package p;
+            public class Foo { }
+            """,
+        "p/Usage.java", """
+            package p;
+            import com.other.\\u0046oo;
+            public class Usage {
+              public void h(Foo f) { }
+            }
+            """);
+    SourceFile usage = fileNamed(scanner, "p.Usage");
+    assertEquals(Optional.empty(),
+        scanner.resolveReferenceType("Foo", usage),
+        "the escape-bearing file's same-package admit declines — the "
+            + "escaped single-type import shadows the namesake (JLS "
+            + "6.4.1)");
+    SourceMetadataScanner controlScanner = scanner("r10-same-package",
+        "p/Foo.java", """
+            package p;
+            public class Foo { }
+            """,
+        "p/Usage.java", """
+            package p;
+            public class Usage {
+              public void h(Foo f) { }
+            }
+            """);
+    SourceFile controlUsage = fileNamed(controlScanner, "p.Usage");
+    assertEquals(Optional.of("p.Foo"),
+        controlScanner.resolveReferenceType("Foo", controlUsage),
+        "the escape-free twin admits the same-package type — the "
+            + "guard declines only escape-bearing files");
+  }
+
   // ------------------------------------------------------------------
   // C2: the inheritance-resolution surface
   // ------------------------------------------------------------------

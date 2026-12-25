@@ -59,6 +59,16 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
     if (importedSourceTypes.size() > 1) {
       return Optional.empty();
     }
+    // The same-package arm fail-closes on an escape-bearing
+    // requesting file: an escape-spelled single-type import of the
+    // same simple name shadows the same-package type (JLS 6.4.1) and
+    // is invisible to the raw import scan — the sibling escape guards
+    // in this file carry the same class. Closure: #403;
+    // discriminating escape cells ride #419.
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, sourceFile)) {
+      return Optional.empty();
+    }
     List<String> samePackage = files().stream()
         .filter(file -> file.packageName().equals(sourceFile.packageName()))
         .filter(file -> file.simpleTypeName().equals(normalized))
