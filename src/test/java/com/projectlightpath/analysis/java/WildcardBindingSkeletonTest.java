@@ -192,15 +192,14 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * An identifier-ignorable control character at a segment boundary
-   * of the canonical import is the SAME import to javac (probed:
-   * javac exit 0 with the NUL resolving to jakarta.ws.rs.Path — the
-   * lexer drops identifier-ignorable characters there; an ignorable
-   * WITHIN a segment is a distinct name whose package fails to
-   * resolve, k353u's premise), so the normalized capture must
-   * identify the canonical explicit import — PROVEN, never a
-   * fabricated SHADOWED verdict from the unnormalized FQN
-   * comparison.
+   * An ISO-CONTROL ignorable at a segment boundary of the canonical
+   * import is the SAME import to javac (probed: exit 0 — the
+   * four-case compile battery drops the ISO-CONTROL class anywhere
+   * in a token and the FORMAT class at a token's first position;
+   * only the FORMAT class mid-token is kept, k353u's premise), so
+   * the normalized capture must identify the canonical explicit
+   * import — PROVEN, never a fabricated SHADOWED verdict from the
+   * unnormalized FQN comparison.
    */
   @Test
   void identifierIgnorableImportNormalizesToProvenCanonical()
