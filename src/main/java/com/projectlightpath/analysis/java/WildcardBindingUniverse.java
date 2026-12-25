@@ -5219,12 +5219,20 @@ final class WildcardBindingUniverse {
     // ModifiersTree — the spaced `non - sealed` form carries NONE of
     // them, closing the #264 token-local residual as a principled
     // fail-closed on javac-rejected source).
+    // The round-27 kind narrowing (5052243161): `final` is a
+    // sealed-hierarchy modifier for CLASSES only — a direct
+    // SUBINTERFACE of a sealed interface requires sealed or
+    // non-sealed (JLS 9.1.1.4; `final interface` is javac-rejected
+    // "illegal combination of modifiers" — probed). kind() spells
+    // @interface as "interface" too; both carry the same rejection.
+    boolean isInterface = "interface".equals(declaration.kind());
     PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
         declaration.start());
     if (facts != null) {
       return facts.sealed() || facts.nonSealed()
-          || facts.flags().contains(
-              javax.lang.model.element.Modifier.FINAL);
+          || (!isInterface
+              && facts.flags().contains(
+                  javax.lang.model.element.Modifier.FINAL));
     }
     String modifierWindow =
         commentStrippedPrefix(file, declaration.start());
@@ -5235,8 +5243,10 @@ final class WildcardBindingUniverse {
     // the registered #264 token-local residual.
     java.util.regex.Pattern word =
         java.util.regex.Pattern.compile(
-            "(?<![\\p{javaJavaIdentifierPart}-])(final|sealed"
-                + "|non-sealed)(?![\\p{javaJavaIdentifierPart}])");
+            "(?<![\\p{javaJavaIdentifierPart}-])("
+                + (isInterface ? "sealed|non-sealed"
+                    : "final|sealed|non-sealed")
+                + ")(?![\\p{javaJavaIdentifierPart}])");
     return word.matcher(modifierWindow).find();
   }
 
