@@ -6,12 +6,12 @@ off main (f33d3858 + the #381 merge 0b15126d); the reference branch is
 the content map only — commits are cherry-picked as content, never
 rebased.
 
-## 0. Size verdict — OWNER-ESCALATION REQUIRED
+## 0. Size verdict — OWNER RULED: SPLIT (2026-12-25)
 
 Honest estimate ~3.2-3.6k net (ladder rebuild ~1.3k; ImportTree carrier
 + 11 matcher migrations ~0.8k; the four fixes ~0.5k; ~90 cells ~1.0k).
-BREACHES the ~2k guard. The option-(b) escape-hatch split at the
-natural seam (the umbrella named ONE S1; the split is the owner's):
+BREACHES the ~2k guard. The owner ruled the split (the S4/S6
+precedent):
 
 - S1a (~1.5k): the ImportTree carrier + the 11 matcher migrations +
   malformed-guard degradation + the WBU fallback retirement via
@@ -19,8 +19,8 @@ natural seam (the umbrella named ONE S1; the split is the owner's):
 - S1b (~1.8k): the ladder rebuild + #413/#405/#406 + the four
   residuals + the 77-cell matrix + the #264 pin flips. Depends on S1a.
 
-If the owner declines the split, S1 lands whole and the loop-shape
-risk is receipted in the PR body.
+S6a's mirror conjunct may start after S1a (its only S1 dependency
+is the ImportTree consumption conjuncts).
 
 ## 1. Verbatim requirements (spec of record)
 

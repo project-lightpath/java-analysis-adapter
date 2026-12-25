@@ -20,23 +20,18 @@ its code, implemented as part of that PR (not deferred again):
 ```
 PR    Scope (production)                    Follow-up issues that LAND   Depends on
 ─────────────────────────────────────────────────────────────────────────────────────────
-S1    Qualified-name resolution ladder:     #403 import-matchers          —
-      Universe's resolution machinery       migration (ImportTree)
-      (uniqueRenderDeclaration,             #405 prefix accessibility
-      firstNameVerdict, tailWalk,           #406 E2 inherited-member
-      facts-first/textual-fallback,         package-access check
-      parsedFactsAt plumbing)               #413 head's own-superclass
-                                           check (tailWalk owner check)
-                                           The four #264-ledger residuals
-                                           (PR #381 discussion 5022453498):
-                                           single-type-import head check,
-                                           matchedClauseToken dead-path
-                                           revisit, interface-occurrence
-                                           over-decline, JLS 6.5.2/6.4.1
-                                           import/inherited-shadow/cross-file
-                                           head resolution
+S1    SPLIT (owner ruling 2026-12-25;       #403 ImportTree (S1a)        S1a first;
+      PLAN-434-S1 is the plan):            #405 #406 #413 (S1b)         S1b follows;
+      S1a (~1.5k): ImportTree carrier      the four #264-ledger         S6a unblocks
+      + 11 matcher migrations +            residuals (S1b)              after S1a
+      degradation lane + WBU fallback
+      retirement via coverage
+      S1b (~1.8k): the ladder rebuild +
+      the three E2/tail fixes + the
+      residuals + the 77-cell matrix +
+      the #264 pin flips
                                            Tests: QNR matrix (77 cells,
-                                           zero filler)
+                                           zero filler — S1b)
 S2    Sealed/permits kind gates +           #383 PermitsAstIndex          S1
       supplier/binary consults              javac-parse seam migration
       (WildcardBindingSuppliers,            #399 wildcard-present flag
