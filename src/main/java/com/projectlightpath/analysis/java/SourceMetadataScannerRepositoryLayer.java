@@ -156,7 +156,21 @@ abstract class SourceMetadataScannerRepositoryLayer
     }
     boolean samePackageQuery = files().stream()
         .filter(candidate -> candidate.packageName().equals(file.packageName()))
-        .anyMatch(candidate -> candidate.simpleTypeName().equals("Query"));
+        // FIX_26 (the ensemble-union round's R2 — the DECLINE
+        // CORRECTION's cross-file sweep gap, the same-package arm):
+        // an escape-bearing same-package sibling can hide a Query
+        // declaration the raw simpleTypeName comparison never sees
+        // (JLS 3.3 decodes before tokens; the file is COMPILED_CLEAN)
+        // — fail closed exactly like the super-file arm in
+        // inheritedQueryMemberType. The REQUESTING file is
+        // escape-free in this shape, so the requesting-file guard
+        // below cannot cover it. Over-decline receipted (the S2a
+        // residual (b) class — a missed admit, never a false
+        // DEFINITE); the proper closure is the javac-first
+        // import-resolution consult (the filed follow-up).
+        .anyMatch(candidate -> candidate.simpleTypeName().equals("Query")
+            || MintArbitrationImportGuards.unicodeEscapePresent(
+                (SourceMetadataScanner) this, candidate));
     if (samePackageQuery) {
       return false;
     }

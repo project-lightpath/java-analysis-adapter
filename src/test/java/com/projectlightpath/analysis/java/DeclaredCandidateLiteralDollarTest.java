@@ -136,6 +136,58 @@ final class DeclaredCandidateLiteralDollarTest {
         "C1-control: the verbatim spelling resolves the owner");
   }
 
+  /**
+   * FIX_26 (the ensemble-union round's R7 — the DECLINE CORRECTION's
+   * sibling-sweep gap, the bare {@code Proxy} on-demand admit): the
+   * wildcard-dependent owner resolution in
+   * {@code resolveOwnerType}'s on-demand tail (and the
+   * {@code knownOwnerType} Proxy arm it falls through to) admits a
+   * bare simple name through an on-demand import — but an
+   * ESCAPE-SPELLED single-type import of the same simple name
+   * ({@code import com.acme.\u0050roxy;}, decoding to Proxy, JLS 3.3
+   * — the file is COMPILED_CLEAN) shadows the on-demand import (JLS
+   * 6.4.1) and is invisible to every raw-view import scan, so the
+   * admit minted {@code java.lang.reflect.Proxy} — a fabricated
+   * DEFINITE owner (the primary bug class). Fail closed like the
+   * DECLINE CORRECTION's five guarded sites: an escape-bearing
+   * requesting file declines the on-dependent admit (over-decline
+   * receipted, the S2a residual (a) class; proper closure is the
+   * javac-first import-resolution consult).
+   */
+  @Test
+  void escapeShadowedBareProxyOnDemandOwnerResolutionDeclines()
+      throws IOException {
+    SourceMetadataScanner scanner = scanner("r7-escaped-proxy-shadow",
+        "com/acme/Proxy.java", """
+            package com.acme;
+            public class Proxy { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import java.lang.reflect.*;
+            import com.acme.\\u0050roxy;
+            public class Usage {
+              public void h(Proxy p) { }
+            }
+            """);
+    SourceFile usage = fileNamed(scanner, "demo.Usage");
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            usage.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the escaped import DECODES to the legal "
+            + "import com.acme.Proxy (JLS 3.3) — the fabricated owner was "
+            + "reachable on a CLEAN file; codes: "
+            + mirror.errorCodesFor(usage.path().toAbsolutePath().normalize()));
+    int siteOffset = usage.source().indexOf("Proxy p");
+    assertEquals(Optional.empty(),
+        scanner.resolveOwnerType("Proxy", usage, siteOffset),
+        "an escape-bearing file's on-demand owner admit declines — the "
+            + "escaped single-type import shadows the wildcard (JLS 6.4.1), "
+            + "so java.lang.reflect.Proxy is never minted (pre-fix RED "
+            + "receipt: Optional.of(java.lang.reflect.Proxy))");
+  }
+
   // ------------------------------------------------------------------
   // C2: the inheritance-resolution surface
   // ------------------------------------------------------------------

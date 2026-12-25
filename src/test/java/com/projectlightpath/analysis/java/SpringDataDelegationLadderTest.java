@@ -577,6 +577,54 @@ class SpringDataDelegationLadderTest {
         findAll.callee());
   }
 
+  /**
+   * FIX_26 (the ensemble-union round's R2 probe — the DECLINE
+   * CORRECTION's cross-file sweep gap): the same-package arm of the
+   * wildcard @Query admission. A same-package TOP-LEVEL type named
+   * Query shadows the on-demand import (JLS 6.4.1/6.5 — the
+   * {@code samePackageQuery} check), but an ESCAPE-SPELLED
+   * declaration ({@code @interface \\u0051uery}, decoding to Query,
+   * JLS 3.3 — the file is COMPILED_CLEAN) is invisible to the raw
+   * simpleTypeName comparison, and the REQUESTING file is
+   * escape-free, so the requesting-file guard cannot cover it. The
+   * cross-file fail-close mirrors the super-file arm the DECLINE
+   * CORRECTION already guards: an escape-bearing same-package
+   * sibling declines the admission (the over-decline is the receipted
+   * S2a residual (b) class — a missed admit, never a false
+   * DEFINITE).
+   */
+  @Test
+  void escapedSamePackageQueryTypeDeclinesTheWildcardImport()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        class SiblingHolder { }
+        @interface \\u0051uery { String value(); }
+        """, """
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        findAll.callee(),
+        "the escape-bearing same-package sibling declines the wildcard "
+            + "admission — the escaped Query declaration shadows the "
+            + "on-demand import (JLS 6.4.1), so the method delegates to "
+            + "SimpleJpaRepository (pre-fix RED receipt: the "
+            + "AbstractStringBasedJpaQuery delegation minted over the "
+            + "invisible same-package namesake)");
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
+        "the DECLINE is the repository layer's answer for an "
+            + "escape-bearing same-package sibling (the S2a over-decline "
+            + "receipt class)");
+  }
+
   @Test
   void inheritedQueryMemberTypeShadowsTheWildcardImport() throws IOException {
     SemanticCallFacts facts = analyze(List.of("""

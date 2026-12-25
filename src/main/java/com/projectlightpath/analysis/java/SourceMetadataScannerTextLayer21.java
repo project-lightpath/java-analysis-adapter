@@ -93,6 +93,26 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
     if (!declared.isEmpty()) {
       return Optional.empty();
     }
+    // FIX_26 (the ensemble-union round's R7 — the DECLINE CORRECTION's
+    // sibling-sweep gap, the wildcard-dependent owner admit): the
+    // on-demand arms below (and the knownOwnerType tail they fall
+    // through to) admit a bare simple name through an on-demand
+    // import, but an ESCAPE-SPELLED single-type import of the same
+    // simple name shadows the on-demand import (JLS 6.4.1) and is
+    // invisible to every raw-view import scan — a fabricated
+    // DEFINITE owner (the primary bug class; the RED receipt in
+    // DeclaredCandidateLiteralDollarTest: java.lang.reflect.Proxy
+    // minted over an escaped com.acme.Proxy import). Fail closed
+    // like the DECLINE CORRECTION's five guarded sites: an
+    // escape-bearing requesting file declines the on-demand admit
+    // (over-decline receipted, the S2a residual (a) class; the
+    // proper closure is the javac-first import-resolution consult,
+    // the filed follow-up). The explicit-import and declared arms
+    // ABOVE stay ungated (provable without the raw import scans).
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, sourceFile)) {
+      return Optional.empty();
+    }
     List<String> onDemand = new ArrayList<>(onDemandImportedTypes(normalized, sourceFile));
     onDemand.addAll(onDemandImportedJdkTypes(normalized, sourceFile));
     return uniqueOnDemandOwner(onDemand, normalized, sourceFile)
@@ -132,6 +152,14 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
     }
     if (declared.size() == 1) {
       return declared.get(0);
+    }
+    // FIX_26 (R7's sibling sweep — the same on-demand blindness at
+    // the inheritance surface): an escape-spelled single-type import
+    // shadows the on-demand import for a PARENT spelling too; fail
+    // closed identically (the resolveOwnerType receipt).
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, reference.file())) {
+      return null;
     }
     List<String> onDemand = new ArrayList<>(onDemandImportedTypes(spelling, reference.file()));
     onDemand.addAll(onDemandImportedJdkTypes(spelling, reference.file()));
