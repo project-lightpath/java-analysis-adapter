@@ -27,7 +27,7 @@ final class ArcVetoScanning {
       Set.of("jakarta.enterprise.inject.Vetoed");
 
   /** The canonical FQN of the method-level ArC producer veto. */
-  private static final Set<String> VETOED_PRODUCER_CANONICAL =
+  private static final Set<String> VETOED_PRODUCER_CANONICAL_NAMES =
       Set.of("io.quarkus.arc.VetoedProducer");
 
   /**
@@ -169,7 +169,7 @@ final class ArcVetoScanning {
     boolean canonicalVeto = !SourceMetadataScanner.canonicalAnnotationOccurrences(
             scanner, InheritedShadowScope.BODY,
             file, owner, block, "VetoedProducer",
-            VETOED_PRODUCER_CANONICAL, false)
+            VETOED_PRODUCER_CANONICAL_NAMES, false)
             .isEmpty();
     // The same fail-armed fallback as the class-level veto: a
     // qualified canonical VetoedProducer occurrence on an
@@ -178,12 +178,12 @@ final class ArcVetoScanning {
     if (canonicalVeto
         || (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
             && annotationQualifiedPresent(
-                block, "VetoedProducer", VETOED_PRODUCER_CANONICAL))) {
+                block, "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES))) {
       return true;
     }
     return MintArbitration.wildcardSimpleNameAdmitted(
         scanner, file, owner, block,
-        "VetoedProducer", VETOED_PRODUCER_CANONICAL);
+        "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES);
   }
 
   private ArcVetoScanning() {}

@@ -23471,9 +23471,9 @@ final class FrameworkEntrypointFactsTest {
    * root), the INHERITED member type, and the {@code javax} root
    * (parametric). Controls: the same chain named {@code net} keeps
    * the qualified spelling canonical; a member named
-   * {@code Produces} shadows the SIMPLE spelling only; an EXPLICIT
-   * canonical import stays authoritative over a cross-file namesake.
-   * The shadowed owners carry no bean-defining annotation (reference
+   * {@code Produces} shadows the SIMPLE spelling only. (The
+   * explicit-import-over-cross-file-namesake control is k353's
+   * Host353d arm, not this cell's.) The shadowed owners carry no bean-defining annotation (reference
    * fidelity): their e2e zero-asserts pass vacuously until #356
    * lands the member-gate producer-evidence arm, then turn
    * discriminating — #356's plan inherits them. The predicate pins
@@ -23667,10 +23667,10 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Factory351h#dep")).count(),
         "the javax root is parametric — the same machinery shadows "
-            + "@javax.enterprise.inject.Produces (a KEEP-BEHAVIOR pin: the "
-            + "spelling is out-of-table for the producer predicate, so this "
-            + "zero also catches any widening that starts minting javax; "
-            + "facts: " + injections);
+            + "@javax.enterprise.inject.Produces (this e2e arm is vacuous "
+            + "pre-#356 like its jakarta siblings; the predicate pin in "
+            + "the loop below is the discriminating arm; facts: "
+            + injections);
     SemanticCallFacts topLevelFacts = analyze(
         AnalysisContext.Framework.QUARKUS, topLevelRoot,
         List.of(metadata("quarkus-cdi-annotations")));
@@ -23699,13 +23699,13 @@ final class FrameworkEntrypointFactsTest {
         crossFileRoot, "quarkus-k351f-pins", 21);
     SourceMetadataScanner topLevelScanner = scannerFor(
         topLevelRoot, "quarkus-k351e-pins", 21);
-    // Outer351h (the javax root) is NOT in the predicate loop:
-    // cdiProducerAnnotation is canonical-jakarta-only, so the
-    // @javax.enterprise.inject.Produces spelling is out-of-table and
-    // the predicate is FALSE regardless of the root-shadow guard —
-    // the e2e zero above carries that arm.
+    // The javax arm IS discriminating: javax.enterprise.inject.Produces
+    // is in CDI_PRODUCER_ANNOTATIONS, so the qualified spelling reaches
+    // the contains arm and is declined only through the root-shadow
+    // guard binding the javax root — the parametric twin of the
+    // jakarta arms.
     for (String fileName : List.of("Outer351.java", "Outer351f.java",
-        "Outer351g.java", "Outer351b.java",
+        "Outer351g.java", "Outer351h.java", "Outer351b.java",
         "Outer351e.java")) {
       SourceMetadataScanner active = fileName.equals("Outer351f.java")
           ? crossScanner

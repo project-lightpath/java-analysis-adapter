@@ -19,7 +19,13 @@ final class QualifiedCanonicalResolution {
    * Whether the file declares a genuine TOP-LEVEL type of one simple
    * name: not local, not anonymous-contained, and enclosed by no other
    * declaration. Genuine top-level and zero-depth member namesakes keep
-   * firing.
+   * firing. Receipts: the anonymous check's INCLUSIVE end bound vs the
+   * enclosure check's STRICT bound is the spec-inherited boundary mix
+   * (a type starting exactly AT an anonymous range's end is treated as
+   * contained — the over-exclude direction; closure: #409); the
+   * nested noneMatch runs per SAME-NAMED candidate (typically 0-2),
+   * so the cost is linear-per-candidate over the memoized list, not
+   * quadratic-per-declaration.
    */
   static boolean cuTopLevelTypeNamed(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
