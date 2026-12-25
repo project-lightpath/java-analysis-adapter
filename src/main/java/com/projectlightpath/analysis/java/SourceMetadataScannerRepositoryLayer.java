@@ -159,8 +159,8 @@ abstract class SourceMetadataScannerRepositoryLayer
     // RED receipt in SpringDataDelegationLadderTest). For escape-free
     // files the decoded view is byte-identical to the masked view, so
     // every existing result is preserved by construction.
-    String masked = SourceMetadataScannerFileExtracts.of(file).importMatchingSource();
-    if (declaresQueryType(masked)) {
+    String decoded = SourceMetadataScannerFileExtracts.of(file).importMatchingSource();
+    if (declaresQueryType(decoded)) {
       return false;
     }
     boolean samePackageQuery = files().stream()
@@ -178,12 +178,14 @@ abstract class SourceMetadataScannerRepositoryLayer
       // reads the DECODED import view; FIX_18 (round 2) moved the
       // declaresQueryType shadow checks to the same view (the
       // fail-open window between a decoded wildcard and a raw
-      // declaration check). The tree-wide DECLARED-TYPE extraction
-      // keeps the raw views elsewhere (the receipted escape-blindness
-      // residual) — this site is decoded ONLY because it gates the
-      // same admission as the decoded wildcard check.
-      if (SourceMetadataScannerFileExtracts.of(file).importMatchingSource()
-          .contains("import " + packageName + ".*;")) {
+      // declaration check). The single memoized local makes the
+      // same-view contract explicit — the two checks cannot diverge
+      // again (the OCR round-2 pass's second finding). The tree-wide
+      // DECLARED-TYPE extraction keeps the raw views elsewhere (the
+      // receipted escape-blindness residual) — this site is decoded
+      // ONLY because it gates the same admission as the decoded
+      // wildcard check.
+      if (decoded.contains("import " + packageName + ".*;")) {
         return true;
       }
     }
