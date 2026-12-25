@@ -451,6 +451,15 @@ final class MirrorMemberExtractionSlicerTest {
             + "wholesale (pre-decline the fabricated mirror row carried "
             + "parameters=\"call\" from the body call); merged: "
             + merged);
+    assertTrue(!merged.isEmpty(),
+        "FIX_29 (R6): the DECLINE keeps a NON-EMPTY degradation table — "
+            + "the members stay visible through the textual rows, never a "
+            + "silent empty skip (the incomplete-scan visibility rule)");
+    assertTrue(merged.stream().noneMatch(
+            row -> row.parameters().equals("call")),
+        "FIX_29 (R6): no FABRICATED row — the pre-decline mirror table "
+            + "carried a parameters=\"call\" row sliced from the body "
+            + "call get(\"call\"); merged: " + merged);
   }
 
   /**
@@ -492,6 +501,15 @@ final class MirrorMemberExtractionSlicerTest {
             + "textual degradation table (pre-decline the fabricated "
             + "mirror row carried parameters=\"tag\"); merged: "
             + merged);
+    assertTrue(!merged.isEmpty(),
+        "FIX_29 (R6): the DECLINE keeps a NON-EMPTY degradation table — "
+            + "the members stay visible through the textual rows, never a "
+            + "silent empty skip (the incomplete-scan visibility rule)");
+    assertTrue(merged.stream().noneMatch(
+            row -> row.parameters().equals("tag")),
+        "FIX_29 (R6): no FABRICATED row — the pre-decline mirror table "
+            + "carried a parameters=\"tag\" row sliced from the "
+            + "annotation argument; merged: " + merged);
   }
 
   /**
@@ -532,6 +550,15 @@ final class MirrorMemberExtractionSlicerTest {
             + "textual degradation table (pre-decline the fabricated "
             + "mirror row carried parameters=\"{1, 2}\"); merged: "
             + merged);
+    assertTrue(!merged.isEmpty(),
+        "FIX_29 (R6): the DECLINE keeps a NON-EMPTY degradation table — "
+            + "the members stay visible through the textual rows, never a "
+            + "silent empty skip (the incomplete-scan visibility rule)");
+    assertTrue(merged.stream().noneMatch(
+            row -> row.parameters().equals("{1, 2}")),
+        "FIX_29 (R6): no FABRICATED row — the pre-decline mirror table "
+            + "carried a parameters=\"{1, 2}\" row sliced from the "
+            + "annotation argument; merged: " + merged);
   }
 
   /**
@@ -571,6 +598,15 @@ final class MirrorMemberExtractionSlicerTest {
             + "textual degradation table (pre-decline the fabricated "
             + "mirror row carried parameters=\"{1, 2}\"); merged: "
             + merged);
+    assertTrue(!merged.isEmpty(),
+        "FIX_29 (R6): the DECLINE keeps a NON-EMPTY degradation table — "
+            + "the members stay visible through the textual rows, never a "
+            + "silent empty skip (the incomplete-scan visibility rule)");
+    assertTrue(merged.stream().noneMatch(
+            row -> row.parameters().equals("{1, 2}")),
+        "FIX_29 (R6): no FABRICATED row — the pre-decline mirror table "
+            + "carried a parameters=\"{1, 2}\" row sliced from the "
+            + "annotation argument; merged: " + merged);
   }
 
   /**
@@ -613,6 +649,15 @@ final class MirrorMemberExtractionSlicerTest {
             + "textual degradation table (pre-decline the fabricated "
             + "mirror rows carried parameters=\"tag\"); merged: "
             + merged);
+    assertTrue(!merged.isEmpty(),
+        "FIX_29 (R6): the DECLINE keeps a NON-EMPTY degradation table — "
+            + "the members stay visible through the textual rows, never a "
+            + "silent empty skip (the incomplete-scan visibility rule)");
+    assertTrue(merged.stream().noneMatch(
+            row -> row.parameters().equals("tag")),
+        "FIX_29 (R6): no FABRICATED row — the pre-decline mirror table "
+            + "carried parameters=\"tag\" rows sliced from the annotation "
+            + "arguments; merged: " + merged);
   }
 
   /**
@@ -651,6 +696,15 @@ final class MirrorMemberExtractionSlicerTest {
             + "textual degradation table (pre-decline the escaped "
             + "member's mirror row was FABRICATED from the body call — "
             + "parameters=\"call\"); merged: " + merged);
+    assertTrue(!merged.isEmpty(),
+        "FIX_29 (R6): the DECLINE keeps a NON-EMPTY degradation table — "
+            + "the members stay visible through the textual rows, never a "
+            + "silent empty skip (the incomplete-scan visibility rule)");
+    assertTrue(merged.stream().noneMatch(
+            row -> row.parameters().equals("call")),
+        "FIX_29 (R6): no FABRICATED row — the pre-decline mirror table "
+            + "carried a parameters=\"call\" row sliced from the body "
+            + "call get(\"call\"); merged: " + merged);
   }
 
   /**
@@ -696,6 +750,15 @@ final class MirrorMemberExtractionSlicerTest {
             + "mirror row on an escape-bearing file — the whole file "
             + "declines, the textual degradation table stands; merged: "
             + merged);
+    assertTrue(!merged.isEmpty(),
+        "FIX_29 (R6): the DECLINE keeps a NON-EMPTY degradation table — "
+            + "the members stay visible through the textual rows, never a "
+            + "silent empty skip (the incomplete-scan visibility rule)");
+    assertTrue(merged.stream().noneMatch(
+            row -> row.parameters().equals("{1, 2}")),
+        "FIX_29 (R6): no FABRICATED row — the escaped-brace annotation "
+            + "argument \\u007b1, 2\\u007d never slices into any "
+            + "parameters window; merged: " + merged);
   }
 
   /**
@@ -729,6 +792,15 @@ final class MirrorMemberExtractionSlicerTest {
     assertEquals(SourceMetadataScanner.methods(file), merged,
         "the DECLINE pin: an escape-bearing file's merged table IS the "
             + "textual degradation table; merged: " + merged);
+    assertTrue(!merged.isEmpty(),
+        "FIX_29 (R6): the DECLINE keeps a NON-EMPTY degradation table — "
+            + "the members stay visible through the textual rows, never a "
+            + "silent empty skip (the incomplete-scan visibility rule)");
+    assertTrue(merged.stream().noneMatch(
+            row -> row.parameters().equals("x")),
+        "FIX_29 (R6): no FABRICATED row — the pre-decline shape sliced "
+            + "the body call taken(x) into a parameters=\"x\" window; "
+            + "merged: " + merged);
   }
 
   /**
