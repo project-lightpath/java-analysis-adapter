@@ -383,6 +383,34 @@ final class WildcardBindingSkeletonTest {
             + routeDiagnostics(facts, CALLEE));
   }
 
+  /**
+   * S1a (#403, PLAN-434-S1 §1.1): the ladder's single-type-import view
+   * is facts-first — the FOLDED spelling (JLS 3.3) is invisible to the
+   * whitespace-tolerant regex (the PLAN-250 §10.3 unicode-escape-dot
+   * residual family) but exact on the facts lane; the compact spelling
+   * keeps its parity on both arms.
+   */
+  @Test
+  void singleTypeImportFqnsFoldTheEscapedSpelling() throws IOException {
+    for (String spelling : List.of(
+        "import other.P\\u0061th;", "import other.Path;")) {
+      Path root = root("folded-single-type-import");
+      write(root, "other/Path.java", "package other;\npublic class Path {}\n");
+      write(root, "demo/Usage.java", """
+          package demo;
+          %s
+          @jakarta.ws.rs.Path("/api") public class Usage { }
+          """.formatted(spelling));
+      SourceMetadataScanner scanner =
+          WildcardTestHarness.scanner("folded-single-type-import", root, temp);
+      SourceMetadataScannerState.SourceFile file =
+          scanner.sourceFile("demo.Usage").orElseThrow();
+      assertEquals(List.of("other.Path"),
+          WildcardBindingResolution.singleTypeImportFqns(file, "Path"),
+          "the " + spelling + " spelling resolves through the view");
+    }
+  }
+
   @Test
   void commentMaskedImportCollectsNoReason() throws IOException {
     Path root = root("boundary-comment");
