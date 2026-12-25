@@ -154,13 +154,34 @@ abstract class SourceMetadataScannerRepositoryLayer
     if (declaresQueryType(masked)) {
       return false;
     }
+    // An escape-bearing same-package sibling can hide a Query
+    // declaration the raw simpleTypeName comparison never sees (JLS
+    // 3.3 decodes before tokens) — fail closed like the super-file arm
+    // below. The REQUESTING file is escape-free in this shape, so the
+    // requesting-file guard below cannot cover it.
+    // Closure: the filed follow-up #403.
     boolean samePackageQuery = files().stream()
         .filter(candidate -> candidate.packageName().equals(file.packageName()))
-        .anyMatch(candidate -> candidate.simpleTypeName().equals("Query"));
+        .anyMatch(candidate -> candidate.simpleTypeName().equals("Query")
+            || MintArbitrationImportGuards.unicodeEscapePresent(
+                (SourceMetadataScanner) this, candidate));
     if (samePackageQuery) {
       return false;
     }
     if (inheritedQueryMemberType(file)) {
+      return false;
+    }
+    // An escape-bearing requesting file declines the wildcard
+    // admission below: its escape-spelled imports and declarations are
+    // invisible to the shadow checks above, so admitting could mint a
+    // shadowed bare @Query as the canonical Spring Data annotation (a
+    // false DEFINITE). The same-package arm above already declines
+    // this file (a file is its own same-package candidate); this
+    // second fail-close keeps the wildcard arm independently safe — it
+    // never depends on the same-package arm's self-match. The runtime
+    // instance is always the concrete scanner, so the cast is safe.
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, file)) {
       return false;
     }
     for (String canonical : SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS) {
@@ -172,10 +193,17 @@ abstract class SourceMetadataScannerRepositoryLayer
     return false;
   }
 
-  /** Checks one masked compilation unit for any type declaration named Query. */
+  /**
+   * Checks one masked compilation unit for any type declaration named
+   * exactly Query. The trailing boundary is a Java-identifier
+   * lookahead, not {@code \\b}: {@code $} is an identifier part (JLS
+   * 3.8) but not a word character, so {@code \\b} wrongly matched
+   * {@code Query$Other}; the lookahead rejects any name that merely
+   * starts with Query.
+   */
   private static boolean declaresQueryType(String maskedSource) {
     return java.util.regex.Pattern
-        .compile("\\b(?:@?interface|class|enum|record)\\s+Query\\b")
+        .compile("\\b(?:@?interface|class|enum|record)\\s+Query(?![\\p{javaJavaIdentifierPart}])")
         .matcher(maskedSource).find();
   }
 
@@ -188,9 +216,15 @@ abstract class SourceMetadataScannerRepositoryLayer
       Optional<SourceFile> superFile = files().stream()
           .filter(candidate -> candidate.typeName().equals(superType))
           .findFirst();
+      // An escape-spelled declaration in the EXTENDED interface is
+      // invisible to the raw-view declaresQueryType scan below — fail
+      // closed for an escape-bearing super file.
       if (superFile.isPresent()
-          && declaresQueryType(
-              SourceMetadataScannerFileExtracts.of(superFile.get()).literalMaskedSource())) {
+          && (MintArbitrationImportGuards.unicodeEscapePresent(
+                  (SourceMetadataScanner) this, superFile.get())
+              || declaresQueryType(
+                  SourceMetadataScannerFileExtracts.of(superFile.get())
+                      .literalMaskedSource()))) {
         return true;
       }
     }

@@ -1185,7 +1185,10 @@ final class WildcardBindingSuppliers {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+\\.\\s*+\\*\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      String prefix = matcher.group(1).replaceAll("\\s+", "");
+      // The sibling capture — the same ignorable-character
+      // normalization as the single-type import captures.
+      String prefix =
+          SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       if (onDemandSupplierPresent(scanner, file, prefix, simpleName)) {
         addDeduplicated(reasons, "static_on_demand_supplier:" + prefix);
       }

@@ -136,6 +136,61 @@ final class DeclaredCandidateLiteralDollarTest {
         "C1-control: the verbatim spelling resolves the owner");
   }
 
+  /**
+   * The escape-free bare Proxy keeps its on-demand owner admit: a
+   * bare {@code Proxy} over {@code import java.lang.reflect.*;}
+   * resolves {@code java.lang.reflect.Proxy}. Pins that the
+   * escape fail-close at the on-demand owner admit never widens into
+   * a dead on-demand consult — only escape-bearing files decline
+   * (#419 carries the decline twin).
+   */
+  @Test
+  void escapeFreeBareProxyOnDemandOwnerResolutionKeepsTheAdmit()
+      throws IOException {
+    SourceMetadataScanner controlScanner = scanner("r7-wildcard-proxy",
+        "demo/Usage.java", """
+            package demo;
+            import java.lang.reflect.*;
+            public class Usage {
+              public void h(Proxy p) { }
+            }
+            """);
+    SourceFile controlUsage = fileNamed(controlScanner, "demo.Usage");
+    int siteOffset = controlUsage.source().indexOf("Proxy p");
+    assertEquals(Optional.of("java.lang.reflect.Proxy"),
+        controlScanner.resolveOwnerType("Proxy", controlUsage, siteOffset),
+        "the escape-free twin resolves the bare Proxy through the "
+            + "wildcard — the on-demand admit is alive");
+  }
+
+  /**
+   * The escape-free on-demand reference admit stays alive for the same
+   * reason: a bare name over a wildcard supplier keeps resolving when
+   * the requesting file carries no eligible escape (#419 carries the
+   * decline twin).
+   */
+  @Test
+  void escapeFreeOnDemandReferenceResolutionKeepsTheAdmit()
+      throws IOException {
+    SourceMetadataScanner controlScanner = scanner("r9-wildcard-proxy",
+        "lib/Proxy.java", """
+            package lib;
+            public class Proxy { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import lib.*;
+            public class Usage {
+              public void h(Proxy p) { }
+            }
+            """);
+    SourceFile controlUsage = fileNamed(controlScanner, "demo.Usage");
+    assertEquals(Optional.of("lib.Proxy"),
+        controlScanner.resolveReferenceType("Proxy", controlUsage),
+        "the escape-free twin resolves through the wildcard — the guard "
+            + "declines only escape-bearing files");
+  }
+
   // ------------------------------------------------------------------
   // C2: the inheritance-resolution surface
   // ------------------------------------------------------------------

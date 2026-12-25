@@ -14,14 +14,14 @@ import java.util.Map;
  * {@code InheritedInjectionKeys} hoist is superseded — this class is the
  * one seam home; nothing is transplanted from the closed PR #280 tree.
  *
- * <p>S2A SLICE NOTE (#353): this file lands whole with the S2a slice
- * (mint-site arbiter core + marker wiring). Two of its consumers are
- * NOT yet in this tree: the member gate's producer-evidence arm
- * ({@code memberGatewayAllows} D2/D3 — rides S3a, #356) and the
- * cross-file wildcard-shadow consults (QualifiedCanonicalResolution
- * and the eligibility gate's jakarta consult — ride S2b, #354). The
- * interim deadness of the D3 supplier is receipted in its javadoc
- * below (the {@code explicitCdiProducerImport} precedent).
+ * <p>Interim-dead consult sites: the member gate's producer-evidence
+ * arm ({@code memberGatewayAllows} D2/D3) rides #356 and the
+ * eligibility gate's jakarta consult rides #355 — neither consumer is
+ * in this tree yet. The {@code @VetoedProducer} veto consult
+ * (ArcVetoScanning) is live; its consumer is itself dead until #356
+ * wires it. The D3 supplier's interim deadness is noted in its
+ * javadoc below.
+ * Receipts: PLAN-353, PLAN-418; closures: #355, #356.
  */
 final class MintArbitration {
 
@@ -225,10 +225,11 @@ final class MintArbitration {
    * {@link #wildcardSimpleNameAdmitted} (the drift rule: the
    * {@code @VetoedProducer} veto and the gate's jakarta-only
    * {@code @Inject} eligibility consult ride the same arms) —
-   * byte-identical for both existing callers. IN THIS TREE the
-   * injection arbiter (row form) and the Resource binding decision
-   * below are the live consumers; the veto's and the gate's consults
-   * ride the S2b/S3b slices (#354/#355).
+   * byte-identical for both existing callers. Live consults in this
+   * tree: the injection arbiter (row form), the Resource binding
+   * decision below, and the {@code @VetoedProducer} producer veto
+   * (ArcVetoScanning — its consumer dead until #356 wires it); the
+   * gate's consult rides #355.
    */
   private static boolean wildcardMarkerAdmitted(
       SourceMetadataScanner scanner,
@@ -262,9 +263,10 @@ final class MintArbitration {
    * fail-closed, and the unicode-escape fail-closed. Consumers: the
    * injection arbiter (row form), the per-marker Resource binding
    * decision ({@link #wildcardResourceAdmitted} — both in this tree
-   * via the S2a slice), and — riding S2b/S3b (#354/#355) — the
-   * {@code @VetoedProducer} producer veto and the eligibility gate's
-   * jakarta {@code @Inject} consult.
+   * via the S2a slice), the {@code @VetoedProducer} producer veto
+   * (ArcVetoScanning; its consumer dead until #356 wires it), and the
+   * eligibility gate's jakarta {@code @Inject} consult (dead until
+   * #355).
    *
    * <p>CONJUNCT (c) SUBSUMPTION NOTE (S2a, #353): main's
    * {@code canonicalAmbiguity} gained the #283-freeze INHERITED arm
@@ -405,9 +407,11 @@ final class MintArbitration {
     if (unparsedImportMentions(scanner, file, simpleName)) {
       return false;
     }
-    // The unicode-escape fail-closed (the class javadoc's drop): a
-    // requesting file whose raw source carries an eligible escape has
-    // unmatchable-raw import lines — decline the whole wildcard path.
+    // An escape-bearing requesting file declines the whole wildcard
+    // path: its import lines are unmatchable-raw REGARDLESS of any
+    // mirror verdict — a clean mirror proves the DECODED semantics,
+    // never the textual layer's ability to see the imports.
+    // Closure: the filed follow-up #403.
     return !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file);
   }
 

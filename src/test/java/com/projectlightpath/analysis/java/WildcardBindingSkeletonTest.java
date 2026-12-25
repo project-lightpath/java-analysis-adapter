@@ -228,10 +228,11 @@ final class WildcardBindingSkeletonTest {
    * method body binds the qualified {@code @jakarta.ws.rs.Path}
    * spelling's root through itself (JLS 6.5.2/6.5.5.1) — javac binds
    * the lookalike member annotation, so the qualified METHOD value
-   * never contributes trusted route data; the CLASS-HEADER occurrence
-   * keeps the row alive (the member type is not in scope at its own
-   * header, JDK-4901280). Control: without the namesake the qualified
-   * value keeps the wildcard route.
+   * never contributes trusted route data and NO route mints for the
+   * method (the class-header occurrence alone carries no method value;
+   * the member type is not in scope at its own header, JDK-4901280).
+   * Control: without the namesake the qualified value keeps the
+   * wildcard route.
    */
   @Test
   void qualifiedCanonicalRootShadowDropsTheTrustedValueArm()
@@ -253,7 +254,7 @@ final class WildcardBindingSkeletonTest {
             + " public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    assertRoutePaths(facts, CALLEE, List.of());
     Path controlRoot = root("qualified-root-shadow-control");
     write(controlRoot, "demo/Usage.java",
         "package demo;\n"

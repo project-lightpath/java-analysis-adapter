@@ -56,17 +56,25 @@ final class MintArbitrationImportGuards {
   }
 
   /**
-   * The unicode-escape fail-closed detector (#357 rounds 5-7; PLAN-302
-   * (e)): TRUE when the RAW source contains an eligible JLS 3.3
-   * unicode escape — a backslash run of ODD length whose last
-   * {@code \} is followed by one-or-more {@code u} and ZERO-OR-MORE
-   * hex digits (an empty digit run COUNTS: a {@code \}+{@code u} with
-   * no digits is a non-compiling file whose bindings are unprovable).
-   * A single left-to-right pass — no regex, no backtracking; each
-   * character is visited once (a 100k-backslash run scans in ~2ms,
-   * probed). Probed boundaries
-   * (PLAN-353 §5): position 0, lone-{@code \} EOF, odd/even backslash
-   * runs, multi-{@code u}, truncated and empty digit runs.
+   * TRUE when the file's RAW source contains an eligible JLS 3.3
+   * unicode escape: a backslash run of ODD length whose last
+   * {@code \} is followed by one-or-more {@code u} and zero-or-more
+   * hex digits (an empty digit run counts — a non-compiling file
+   * whose bindings are unprovable). An escape-bearing file's import
+   * lines and declared-type scans are unmatchable-raw, so every
+   * wildcard-dependent admit consulting this guard FAILS CLOSED: a
+   * missed admit, never a false DEFINITE (the accepted over-decline).
+   * Receipts: PLAN-418; closure: the filed follow-up #403.
+   *
+   * <p>Mechanism: a single left-to-right pass, no regex, no
+   * backtracking; each character is visited once (a 100k-backslash
+   * run scans in ~2ms, probed). Memoized per (scanner, file) under
+   * the file-scoped key — O(1) per occurrence through the per-arm
+   * consults; a NULL scanner is accepted (the memo's WeakHashMap
+   * takes the null key and the guard still fail-closes), and there is
+   * no re-entry. Probed boundaries: position 0, lone-{@code \} EOF,
+   * odd/even backslash runs, multi-{@code u}, truncated and empty
+   * digit runs.
    */
   static boolean unicodeEscapePresent(
       SourceMetadataScanner scanner,
@@ -78,11 +86,11 @@ final class MintArbitrationImportGuards {
   private static boolean unicodeEscapePresentUncached(
       SourceMetadataScannerState.SourceFile file) {
     String source = file.source();
-    // CodeRabbit round 1 (thread 5001512362): the forward scan TRACKS
-    // the current backslash-run parity — no backward re-walk (the
-    // former runStart loop was quadratic on long backslash runs). A
-    // run of even length is all escaped-backslash pairs; a run of odd
-    // length leaves one plain escape whose char sits at the run's end.
+    // The forward scan TRACKS the current backslash-run parity — no
+    // backward re-walk, no regex, no backtracking; each character is
+    // visited once (linear on long backslash runs). A run of even
+    // length is all escaped-backslash pairs; a run of odd length
+    // leaves one plain escape whose char sits at the run's end.
     int index = 0;
     while (index < source.length()) {
       int run = 0;

@@ -23899,6 +23899,93 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * The wildcard WITHOUT a namesake keeps its positive: the simple
+   * {@code @Produces} admits through the on-demand import and grants
+   * owner evidence (the K143/K222 family) — the no-shadow control for
+   * the cross-file and inherited arms.
+   */
+  @Test
+  void k353cWildcardWithoutNamesakeStillAdmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k353c/src/main/java");
+    write(root, "demo/Widget353c.java", """
+        package demo;
+        public class Widget353c { }
+        """);
+    write(root, "demo/Gadget353c.java", """
+        package demo;
+        public class Gadget353c { }
+        """);
+    write(root, "demo/Outer353c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        import jakarta.inject.Inject;
+        public class Outer353c {
+          @ApplicationScoped
+          public static class Host353c {
+            @Produces Widget353c make() { return null; }
+            @Inject Gadget353c dep;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host353c#dep")).count(),
+        "with NO same-package namesake the wildcard producer positive "
+            + "stands; facts: " + injections);
+    SourceMetadataScanner scanner = scannerFor(
+        root, "quarkus-k353c-pins", 21);
+    SourceMetadataScannerState.SourceFile outer = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("Outer353c.java"))
+        .findFirst().orElseThrow();
+    SourceMetadataScannerState.MethodInfo make =
+        SourceMetadataScanner.methods(outer).stream()
+            .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
+    assertTrue(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            scanner, outer, scanner.ownerTypeFor(outer, make),
+            make.annotationBlock()),
+        "the WILDCARD @Produces admit stands for "
+            + "demo.Outer353c$Host353c#make — no namesake, no shadow");
+  }
+
+  /**
+   * The qualified header veto holds over a member type named jakarta:
+   * the member type is not in scope at the class's OWN header
+   * (JDK-4901280), so javac binds the qualified veto and the consumer
+   * never registers. The qualified-canonical root-shadow guard must
+   * read the SITE scope (HEADER) — a body-scoped member-shadow arm
+   * here would blank a qualified veto javac binds and fabricate a
+   * bean. The simple-name guards keep the frozen headerScoped
+   * boundary.
+   */
+  @Test
+  void k44bQualifiedHeaderVetoedHoldsOverMemberJakarta() throws IOException {
+    Path root = quarkusRoot("quarkus-k44b-qualified-header-vetoed/src/main/java");
+    write(root, "demo/QualifiedHeaderVetoed.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        @jakarta.enterprise.inject.Vetoed
+        public class QualifiedHeaderVetoed {
+          static class jakarta { }
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypointFactCount(facts),
+        "the member type jakarta is not in scope at the class's own "
+            + "header (JDK-4901280) — javac binds the qualified veto, so "
+            + "the consumer never registers; facts: " + facts.frameworkFacts());
+  }
+
+  /**
    * The IMPORTED-root arms: a single-type import of a type named like
    * the root ({@code import other.jakarta;}) binds the qualified
    * spelling's root to the TYPE (JLS 6.5.2/7.5.1) — no producer

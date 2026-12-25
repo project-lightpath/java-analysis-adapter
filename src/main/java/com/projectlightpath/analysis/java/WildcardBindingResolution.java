@@ -398,6 +398,22 @@ final class WildcardBindingResolution {
       // over a cross-file namesake — the 4996330679 finding).
       definite = namesakeOrArmVerdict(site, view, simpleName,
           canonicalFqns, sameTypeCollapse, chain.ambiguous());
+      // An escape-bearing requesting file answers UNPROVABLE on the
+      // import arm's PROVEN_CANONICAL — the one exit minted from the
+      // escape-blind raw scans: the escaped import lines are
+      // unmatchable-raw, so the unguarded mint would answer PROVEN
+      // over a file whose bindings javac alone can prove. The
+      // STRUCTURAL answers above stay untouched (every SHADOWED
+      // verdict is decline-direction anyway). The reason is collected
+      // BEFORE the clauseAbstained degrade below, so the COMBINED case
+      // still surfaces unicode_escape_present.
+      // Closure: the filed follow-up #403.
+      if (definite == Verdict.PROVEN_CANONICAL
+          && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
+        addDeduplicated(scanner.wildcardEntryGateAbstentionReasons,
+            "unicode_escape_present");
+        return Verdict.UNPROVABLE;
+      }
       if (definite == Verdict.PROVEN_CANONICAL && clauseAbstained) {
         // The arm's PROVEN degraded by an unestablishable clause scope
         // (2b), an unenumerable inherited set (rung 4), or the
@@ -730,7 +746,15 @@ final class WildcardBindingResolution {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      String imported = matcher.group(1).replaceAll("\\s+", "");
+      // The IGNORABLE-CHARACTER normalization: javac's lexer skips
+      // identifier-ignorable control characters (JLS 3.8), so a raw
+      // ignorable inside an import is the SAME import to javac —
+      // normalizeAnnotationText strips \\s AND
+      // \\p{javaIdentifierIgnorable} (a superset of the former
+      // whitespace-only strip, byte-identical for ignorable-free
+      // captures).
+      String imported =
+          SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       int dot = imported.lastIndexOf('.');
       if (dot < 0) {
         // The R18-5 one-segment malformed shape is the malformed
@@ -854,7 +878,15 @@ final class WildcardBindingResolution {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      String imported = matcher.group(1).replaceAll("\\s+", "");
+      // The IGNORABLE-CHARACTER normalization: javac's lexer skips
+      // identifier-ignorable control characters (JLS 3.8), so a raw
+      // ignorable inside an import is the SAME import to javac —
+      // normalizeAnnotationText strips \\s AND
+      // \\p{javaIdentifierIgnorable} (a superset of the former
+      // whitespace-only strip, byte-identical for ignorable-free
+      // captures).
+      String imported =
+          SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       int dot = imported.lastIndexOf('.');
       if (dot <= 0 || imported.startsWith("static.")) {
         // dot == -1: a one-segment (illegal) type import; dot == 0

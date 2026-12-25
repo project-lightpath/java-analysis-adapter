@@ -117,7 +117,15 @@ final class AnnotationSurfaceWildcard {
         }
       }
       if (type.equals(row.simpleName())
-          || AnnotationSurfaceRegistry.canonicalSet(row).contains(type)) {
+          || (AnnotationSurfaceRegistry.canonicalSet(row).contains(type)
+              // A root-shadowed qualified spelling never contributes
+              // values (JLS 6.5.2/6.5.5.1 — the root binds through an
+              // in-scope type); the header scope follows the row's own.
+              && !QualifiedCanonicalResolution
+                  .qualifiedCanonicalRootShadows(
+                      scanner, file, owner,
+                      row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
+                      type))) {
         result.add(occurrence.arguments());
       }
     }
@@ -221,7 +229,14 @@ final class AnnotationSurfaceWildcard {
         : SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())) {
       String type = SourceMetadataScanner.annotationType(occurrence.source());
       if (type.equals(row.simpleName())
-          || AnnotationSurfaceRegistry.canonicalSet(row).contains(type)) {
+          || (AnnotationSurfaceRegistry.canonicalSet(row).contains(type)
+              // Trusted-sources sibling of the value-arm root-shadow
+              // filter above (JLS 6.5.2/6.5.5.1).
+              && !QualifiedCanonicalResolution
+                  .qualifiedCanonicalRootShadows(
+                      scanner, file, owner,
+                      row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
+                      type))) {
         result.add(sources ? occurrence.source() : occurrence.arguments());
       }
     }
@@ -291,10 +306,9 @@ final class AnnotationSurfaceWildcard {
    * {@code @VetoedProducer} veto (no row exists) and the gate's
    * jakarta-only {@code @Inject} eligibility consult (the row carries
    * javax too) share ONE implementation with every row consumer (the
-   * drift rule). The row form delegates byte-identically. Since the
-   * S2a slice (#353) the ARBITER's bare-pair consult is in-tree
-   * (MintArbitration.wildcardSimpleNameAdmitted); the @VetoedProducer
-   * veto's consult rides the S2b slice (#354).
+   * drift rule). The row form delegates byte-identically.
+   * {@code @VetoedProducer} veto's consult
+   * (ArcVetoScanning.isArcVetoedProducerMethod) is live in this tree.
    */
   static boolean canonicalAmbiguity(
       SourceMetadataScanner scanner, String simpleName,

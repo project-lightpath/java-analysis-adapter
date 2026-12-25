@@ -93,6 +93,17 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
     if (!declared.isEmpty()) {
       return Optional.empty();
     }
+    // An escape-bearing requesting file declines the on-demand owner
+    // admit: an escape-spelled single-type import of the same simple
+    // name shadows the on-demand import (JLS 6.4.1) and is invisible
+    // to every raw-view import scan — admitting would mint a
+    // fabricated DEFINITE owner. The explicit-import and declared
+    // arms above stay ungated (provable without the raw import
+    // scans). Closure: the filed follow-up #403.
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, sourceFile)) {
+      return Optional.empty();
+    }
     List<String> onDemand = new ArrayList<>(onDemandImportedTypes(normalized, sourceFile));
     onDemand.addAll(onDemandImportedJdkTypes(normalized, sourceFile));
     return uniqueOnDemandOwner(onDemand, normalized, sourceFile)
@@ -132,6 +143,12 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
     }
     if (declared.size() == 1) {
       return declared.get(0);
+    }
+    // An escape-spelled single-type import shadows the on-demand
+    // import for a PARENT spelling too — fail closed identically.
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, reference.file())) {
+      return null;
     }
     List<String> onDemand = new ArrayList<>(onDemandImportedTypes(spelling, reference.file()));
     onDemand.addAll(onDemandImportedJdkTypes(spelling, reference.file()));

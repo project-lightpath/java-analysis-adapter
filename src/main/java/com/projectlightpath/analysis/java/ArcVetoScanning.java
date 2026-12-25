@@ -113,16 +113,39 @@ final class ArcVetoScanning {
   }
 
   /**
-   * RED-phase compile stub for the method-level {@code @VetoedProducer}
-   * veto: returns FALSE so its cell compiles and fails on behavior.
-   * Replaced by the consult-wired body in GREEN.
+   * Whether one METHOD's annotation block declares a canonical
+   * {@code io.quarkus.arc.VetoedProducer} — the METHOD-level producer
+   * veto: ArC excludes a vetoed producer method before the findBeans
+   * add, so such a method grants its declaring class NO bean
+   * evidence. The canonical set is the single FQN (no javax spelling
+   * exists); simple spellings bind only through the shared
+   * wildcard-shadow consult ({@code wildcardSimpleNameAdmitted}, the
+   * drift rule). The consumer is #356's
+   * {@code FrameworkBeanScanning.producerEvidenceOwners} — the method
+   * is interim-dead until that wiring lands (the
+   * {@code explicitCdiProducerImport} precedent).
    */
   static boolean isArcVetoedProducerMethod(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String owner, String rawBlock) {
-    return false;
+    String block = SourceMetadataScanner.maskAnnotationArguments(rawBlock);
+    boolean canonicalVeto = !SourceMetadataScanner.canonicalAnnotationOccurrences(
+            scanner, InheritedShadowScope.BODY,
+            file, owner, block, "VetoedProducer",
+            VETOED_PRODUCER_CANONICAL, false)
+            .isEmpty();
+    if (canonicalVeto) {
+      return true;
+    }
+    return MintArbitration.wildcardSimpleNameAdmitted(
+        scanner, file, owner, block,
+        "VetoedProducer", VETOED_PRODUCER_CANONICAL);
   }
+
+  /** The canonical FQN of the method-level ArC producer veto. */
+  private static final java.util.Set<String> VETOED_PRODUCER_CANONICAL =
+      java.util.Set.of("io.quarkus.arc.VetoedProducer");
 
   private ArcVetoScanning() {}
 }

@@ -108,7 +108,15 @@ static List<String> onDemandImportedTypeNames(
     if (normalized.equals("Class")) {
       return Optional.of("java.lang.Class");
     }
-    if (normalized.equals("Proxy") && hasOnDemandImport(sourceFile, "java.lang.reflect")) {
+    if (normalized.equals("Proxy")
+        // The wildcard-dependent Proxy admit fails closed on an
+        // escape-bearing requesting file: an escaped single-type
+        // import of another Proxy shadows the on-demand import (JLS
+        // 6.4.1) and is invisible to hasOnDemandImport's raw scan.
+        // This conjunct keeps the SITE independently safe.
+        && !MintArbitrationImportGuards.unicodeEscapePresent(
+            (SourceMetadataScanner) this, sourceFile)
+        && hasOnDemandImport(sourceFile, "java.lang.reflect")) {
       return Optional.of("java.lang.reflect.Proxy");
     }
     return switch (normalized) {

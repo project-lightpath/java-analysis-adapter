@@ -1482,9 +1482,19 @@ final class WsQualifiedAnnotationNameTest {
   }
 
   @Test
-  void spacedWildcardImportArmsAndDisarmsTheProducesShadow() {
+  void spacedWildcardImportArmsAndDisarmsTheProducesShadow() throws IOException {
+    // cdiProducerAnnotation consults the scanner (the inherited
+    // namesake and cross-file conjuncts); both arms build one through
+    // the quarkusContext helper. The synthetic fixtures declare no
+    // superclass and no same-package namesake, so the consults
+    // contribute nothing and the unit arms pin exactly the
+    // import/shadow parsing.
+    SourceMetadataScanner scanner = new SourceMetadataScanner(
+        quarkusContext("ws-produces-shadow", java.util.Map.of(
+            "demo/Nothing.java", "package demo;\nclass Nothing {}\n")));
     // No top-level Produces namesake: the spaced wildcard import arms.
     assertTrue(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+        scanner,
         syntheticSource("import jakarta . enterprise . inject . *;\n"
             + "class C {}\n"),
         "demo.C", "@Produces"),
@@ -1494,6 +1504,7 @@ final class WsQualifiedAnnotationNameTest {
     // one (the bot's regression: pre-fix the spaced import never armed
     // the guard, misclassifying a lookalike as a CDI producer).
     assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+        scanner,
         syntheticSource("import jakarta . enterprise . inject . *;\n"
             + "@interface Produces {}\nclass C {}\n"),
         "demo.C", "@Produces"),
