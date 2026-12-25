@@ -92,7 +92,13 @@ final class MintArbitrationImportGuards {
     String source = file.source();
     // CodeRabbit round 1 (thread 5001512362): the forward scan TRACKS
     // the current backslash-run parity — no backward re-walk (the
-    // former runStart loop was quadratic on long backslash runs). A
+    // runStart loop of the #357-era detector was quadratic on long
+    // backslash runs). FIX_39 provenance correction (the ensemble
+    // round-2's L4): the code the revert-and-decline rework replaced
+    // — the delegation to the deleted Jls33UnicodeEscapes
+    // .eligibleEscapePresent — was ALREADY this single-pass scan
+    // (moved verbatim by FIX batch M9's drift rule); the loop here is
+    // that twin restored verbatim, never a re-derivation. A
     // run of even length is all escaped-backslash pairs; a run of odd
     // length leaves one plain escape whose char sits at the run's end.
     int index = 0;

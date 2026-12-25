@@ -25192,7 +25192,7 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void b3BenignEscapeNowDeclinesTheWildcardAdmit() throws IOException {
-    Path root = quarkusRoot("quarkus-b3exotic-escape-admits/src/main/java");
+    Path root = quarkusRoot("quarkus-b3exotic-escape-declines/src/main/java");
     writeJakartaStubs(root);
     write(root, "demo/WidgetB3.java", """
         package demo;

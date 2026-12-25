@@ -53,6 +53,15 @@ import java.util.Optional;
  * releaseClamped — the {@link MintArbitration#mirrorCompiledStateOf}
  * gate) degrades to the textual table, keeping flag-off deployments
  * byte-identical (the DD-001 accepted consequence; the c3 pin).
+ * ESCAPE FAIL-CLOSE (the DECLINE CORRECTION, at the head of
+ * {@link #methods}): an escape-bearing file ALSO degrades to the
+ * textual table — the mirror's positions are faithful (javac
+ * DECODES the escape) but the SLICER's locating scans read the raw
+ * masked source, so an escape-spelled header boundary or name
+ * token could slice the WRONG window (the m1d/m1e/m1g/m1g2/m1i/m1j
+ * receipts); the textual table is the decline direction (FIX batch
+ * M9 / the DECLINE CORRECTION — the receipted over-decline leaves
+ * the escaped members with NO row at all, never a fabricated one).
  *
  * <p>Per-member degradation (probe W2 receipts): synthetic members
  * (enum {@code values}/{@code valueOf}) carry a {@code null} position
