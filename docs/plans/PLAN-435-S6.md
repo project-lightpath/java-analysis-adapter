@@ -108,6 +108,33 @@ the provider DEFINITE ladder, the quartz facts lane, the Spring
 route-facts chain [cross-slice contract review with S4c before S6c
 lands], the reflection correlation lane)
 
+## Option-selection audit (REUSE > EXTEND > NEW > owner-gated-DECLINE)
+
+1. S6a: REUSE — the mirror conjunct reuses errors()/failure() and
+   FILE_SCOPED_MEMO verbatim; no new machinery. The retained textual
+   guards and unicodeEscapePresent are REUSE of the degradation layer.
+2. S6b: the textual machinery PROVABLY CANNOT express tree-exact
+   scope (its own receipts: whole-body supersets, braceless-body
+   abstentions, switch/lambda token conflation). Tree facts are
+   required. Carrier analysis BEFORE new machinery: EXTEND
+   PermitsAstIndex (the existing parse-only facts index) with
+   correlation record types (expression sites, lambda ownership
+   spans, for-header extents) IF its unit-keying/memoization/
+   error-attribution fits expression-level facts; NEW
+   ParseTreeCorrelationIndex only on a stated misfit (its index is
+   scoped per-type-declaration, not per-unit expression traversal).
+   The extend-first probe: sketch the record types against
+   PermitsAstIndex's shape at plan-review; misfit = the why, stated.
+3. S6c: EXTEND — the mirror's index-build tree scan already visits
+   every MethodInvocationTree; recording the reflection argument/
+   receiver facts extends that scan, not a new pass. The
+   REQUEST_METHOD change extends the annotation-values schema
+   (split c1/c2 if the schema ripples past AnnotationInfo's
+   consumers).
+4. No declines are autonomous: the quartz JAVAC_BOUND migration
+   question and any exceeds-cap finding escalate to the owner in
+   the PR thread.
+
 ## Gates + probes
 
 Per AGENTS on every slice (JDK pinned 17.0.21.1+2; sorted-key
