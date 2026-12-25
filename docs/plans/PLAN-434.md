@@ -27,6 +27,14 @@ S1    Qualified-name resolution ladder:     #403 import-matchers          —
       facts-first/textual-fallback,         package-access check
       parsedFactsAt plumbing)               #413 head's own-superclass
                                            check (tailWalk owner check)
+                                           The four #264-ledger residuals
+                                           (PR #381 discussion 5022453498):
+                                           single-type-import head check,
+                                           matchedClauseToken dead-path
+                                           revisit, interface-occurrence
+                                           over-decline, JLS 6.5.2/6.4.1
+                                           import/inherited-shadow/cross-file
+                                           head resolution
                                            Tests: QNR matrix (77 cells,
                                            zero filler)
 S2    Sealed/permits kind gates +           #383 PermitsAstIndex          S1
@@ -82,6 +90,28 @@ the owning successor; every deferral-receipted thread's issue closes
 by IMPLEMENTATION in the successor named in the cut table (#383, #399,
 #400, #401, #402, #403, #404-#408, #413-#416). When a successor
 merges, its issues close with the PR hash as the receipt.
+
+## Main baseline (the #368 chain reconciliation)
+
+Current main (f33d3858) ALREADY CONTAINS the #381 merge (0b15126d):
+the permits family, PermitsAstIndex/PermitsTypeDeclarations parse-only
+facts, the 52-cell WildcardSameCompilationUnitExtendsTest. Successors
+rebase over it natively — consumable, not conflicting. The R4 standing
+receipt (the two Suppliers census blocks left TEXTUAL) is inherited
+surface: S2 re-verifies and migrates or refreshes per its charter.
+
+## Harness cautions (the #368 chain receipts)
+
+1. Pin JAVA_HOME to Temurin 17.0.21.1+2 on EVERY gate run —
+   make adapter-test does not pin it (PR #367's local JDK-27 lint
+   divergence is the same receipt).
+2. Name in-memory parse units after the FILE — a 25+ JVM synthesizes
+   a compact-unit wrapper named after the unit.
+3. The java-lint baseline re-derivation uses the sorted-key
+   canonical-JSON fingerprint recipe (PR #381 ac20cf5e's three-wrong-
+   digest receipts; PR #367's FpTool reconciliation independently
+   confirmed both quirks: ORDER_MAP_ENTRIES_BY_KEYS + repo-root
+   relativization).
 
 ## Process per successor
 
