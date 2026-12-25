@@ -143,11 +143,10 @@ class SpringDataDelegationLadderTest {
 
   /**
    * S1a (#403, PLAN-434-S1 §1.1): ConfigurationLayer's inline on-demand
-   * regex is facts-first — the WHITESPACE-spelled
-   * {@code import dep . pkg . * ;} is legal Java the regex cannot see,
-   * so the fragment resolves on the dependency classpath and NO
-   * unresolved diagnostic fires (the compact control proves the
-   * classpath arm is live, not vacuously absent).
+   * regex is facts-first. The whitespace spelling resolves only on the
+   * facts lane (the regex cannot see it); the compact spelling resolves
+   * on both lanes — each must resolve NowhereFragment from the
+   * dependency classpath with NO unresolved diagnostic.
    */
   @Test
   void whitespaceSpelledOnDemandImportResolvesOnDependencyClasspath()
@@ -173,9 +172,6 @@ class SpringDataDelegationLadderTest {
               item.code().equals("spring_data_repository_fragment_unresolved")),
           "the " + spelling + " spelling resolves NowhereFragment: "
               + facts.diagnostics());
-      // The ScannerExtractionCache reuse contract: same path, changed
-      // content must miss — the second spelling re-runs the extraction.
-      write(sourceRoot.resolve("demo/Repository.java"), "package demo;\n");
     }
   }
 

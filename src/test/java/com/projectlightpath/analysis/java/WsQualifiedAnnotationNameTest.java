@@ -345,10 +345,11 @@ final class WsQualifiedAnnotationNameTest {
    * probe): the textual arm's regex cannot match a static import line
    * at all (the capture stalls at {@code static}); the facts lane's
    * deliberate !staticImport skip closes that blindness in the
-   * DECLINE direction. Both lanes return false for every static
-   * shape — pinned here so a future lane change cannot silently
-   * admit static imports (probe: javac parses isStatic=true,
-   * qid=com.example.Produces; the decision stays false).
+   * DECLINE direction. Both lanes return false for the pinned
+   * static shapes (foreign and canonical) — a future lane change
+   * cannot silently admit static imports (probe: javac parses
+   * isStatic=true, qid=com.example.Produces; the decision stays
+   * false).
    */
   @Test
   void staticImportsNeverAdmitTheProducerOnEitherLane() {
