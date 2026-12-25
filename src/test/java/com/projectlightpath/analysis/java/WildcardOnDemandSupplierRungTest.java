@@ -2232,7 +2232,7 @@ final class WildcardOnDemandSupplierRungTest {
   @Test
   void sameCompilationUnitOmittedPermitsStaysClear() throws IOException {
     Path root = root("q17-same-cu-permits");
-    write(root, "p/Both.java",
+    write(root, "p/Child.java",
         "package p;\n"
             + "sealed class Base {\n"
             + "}\n"
@@ -2500,9 +2500,9 @@ final class WildcardOnDemandSupplierRungTest {
   void sameFileNonSealedOverOrdinarySuperclassRetains()
       throws IOException {
     Path root = root("q17-samefile-non-sealed-ordinary");
-    write(root, "p/Both.java",
+    write(root, "p/Child.java",
         "package p;\n"
-            + "public class Base {\n"
+            + "class Base {\n"
             + "}\n"
             + "public non-sealed class Child extends Base {\n"
             + "}\n");
@@ -2734,7 +2734,7 @@ final class WildcardOnDemandSupplierRungTest {
   void sameFileFinalSuperclassBehindDirectMemberRetains()
       throws IOException {
     Path root = root("q17v-samefile-final");
-    write(root, "p/Both.java",
+    write(root, "p/Child.java",
         "package p;\n"
             + "final class Base {\n"
             + "}\n"
@@ -2766,9 +2766,9 @@ final class WildcardOnDemandSupplierRungTest {
   void sameFileNestedFinalSuperclassRetains()
       throws IOException {
     Path root = root("q17w-samefile-nested-final");
-    write(root, "p/Outer.java",
+    write(root, "p/Child.java",
         "package p;\n"
-            + "public class Outer {\n"
+            + "class Outer {\n"
             + "  public static final class Base {\n"
             + "  }\n"
             + "}\n"
@@ -2799,9 +2799,9 @@ final class WildcardOnDemandSupplierRungTest {
   void sameFileSealedSuperinterfaceShapes()
       throws IOException {
     Path plainRoot = root("q17x-plain-samefile-sealed");
-    write(plainRoot, "p/Both.java",
+    write(plainRoot, "p/PlainChild.java",
         "package p;\n"
-            + "public sealed interface I permits GoodChild {\n"
+            + "sealed interface I permits GoodChild {\n"
             + "}\n"
             + "public class PlainChild implements I {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
@@ -2815,9 +2815,9 @@ final class WildcardOnDemandSupplierRungTest {
             + " is javac-rejected — retains");
 
     Path goodRoot = root("q17x-nonsealed-samefile-sealed");
-    write(goodRoot, "p/Both.java",
+    write(goodRoot, "p/GoodChild.java",
         "package p;\n"
-            + "public sealed interface I permits GoodChild {\n"
+            + "sealed interface I permits GoodChild {\n"
             + "}\n"
             + "public non-sealed class GoodChild implements I {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
@@ -2845,13 +2845,13 @@ final class WildcardOnDemandSupplierRungTest {
     // names cleanly; the shapes retain (the sealed interface
     // admits only by permits list; these do not name it).
     Path root = root("q17y-implements-parse-boundary");
-    write(root, "p/Types.java",
+    write(root, "p/GoodChild.java",
         "package p;\n"
-            + "public sealed interface I permits GoodChild {\n"
+            + "sealed interface I permits GoodChild {\n"
             + "}\n"
-            + "public interface Box<T> {\n"
+            + "interface Box<T> {\n"
             + "}\n"
-            + "public interface Pair<A, B> {\n"
+            + "interface Pair<A, B> {\n"
             + "}\n"
             + "public class GoodChild implements I {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
@@ -2884,9 +2884,9 @@ final class WildcardOnDemandSupplierRungTest {
   void mutualPermitsImplementsReferenceClearsWithoutOverflow()
       throws IOException {
     Path root = root("q17z-mutual-reference");
-    write(root, "p/Both.java",
+    write(root, "p/Child.java",
         "package p;\n"
-            + "public sealed interface I permits Child {\n"
+            + "sealed interface I permits Child {\n"
             + "}\n"
             + "public non-sealed class Child implements I {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
@@ -3963,11 +3963,11 @@ final class WildcardOnDemandSupplierRungTest {
   void sameFilePermitsOnOrdinarySuperclassRetains()
       throws IOException {
     Path root = root("q17bl-samefile-permits-ordinary");
-    write(root, "p/Both.java",
+    write(root, "p/Child.java",
         "package p;\n"
-            + "public class Base permits Allowed {\n"
+            + "class Base permits Allowed {\n"
             + "}\n"
-            + "public class Allowed {\n"
+            + "class Allowed {\n"
             + "}\n"
             + "public class Child extends Base {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
@@ -4140,11 +4140,11 @@ final class WildcardOnDemandSupplierRungTest {
   @Test
   void sameFilePlainSealedSuperinterfaceRetains() throws IOException {
     Path root = root("q17af-samefile-plain-sealed");
-    write(root, "p/Both.java",
+    write(root, "p/PlainChild.java",
         "package p;\n"
-            + "public class Ordinary {\n"
+            + "class Ordinary {\n"
             + "}\n"
-            + "public sealed interface I permits GoodChild {\n"
+            + "sealed interface I permits GoodChild {\n"
             + "}\n"
             + "public class PlainChild extends Ordinary implements I {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
@@ -4206,11 +4206,11 @@ final class WildcardOnDemandSupplierRungTest {
   @Test
   void multiNameExtendsKindsAdjudicate() throws IOException {
     Path ifaceRoot = root("q17ah-iface-multiname");
-    write(ifaceRoot, "p/Kinds.java",
+    write(ifaceRoot, "p/Holder.java",
         "package p;\n"
-            + "public interface I {\n"
+            + "interface I {\n"
             + "}\n"
-            + "public interface J {\n"
+            + "interface J {\n"
             + "}\n"
             + "public interface Holder extends I, J {\n"
             + "  @interface Path { String value() default \"\"; }\n"
@@ -4230,11 +4230,11 @@ final class WildcardOnDemandSupplierRungTest {
             + " per-name gates clear and the member Path binds");
 
     Path classRoot = root("q17ah-class-multiname");
-    write(classRoot, "p/Kinds.java",
+    write(classRoot, "p/Holder.java",
         "package p;\n"
-            + "public class Base {\n"
+            + "class Base {\n"
             + "}\n"
-            + "public interface J {\n"
+            + "interface J {\n"
             + "}\n"
             + "public class Holder extends Base, J {\n"
             + "  public static @interface Path { String value() default \"\"; }\n"
@@ -4261,9 +4261,9 @@ final class WildcardOnDemandSupplierRungTest {
             + classAdjudication.reasons());
 
     Path annotRoot = root("q17ah-annot-extends");
-    write(annotRoot, "p/Kinds.java",
+    write(annotRoot, "p/Holder.java",
         "package p;\n"
-            + "public interface I {\n"
+            + "interface I {\n"
             + "}\n"
             + "public @interface Holder extends I {\n"
             + "  public static class Head {\n"

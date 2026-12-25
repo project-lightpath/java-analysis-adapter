@@ -1512,6 +1512,13 @@ final class WildcardBindingSkeletonTest {
         + " public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
+    // The round-26 fold (thread 5043574373): the non-empty check alone
+    // cannot distinguish the METHOD row from the CLASS-only /api row
+    // (a dropped escaped method value would still pass it) — the
+    // complete-path pin (the 6q-k round-19 pattern, thread
+    // 5023133831) closes the gap; the raw spelling is the canonical
+    // fallback's actual behavior (the recall-11 receipt).
+    assertRoutePaths(facts, CALLEE, List.of("/api/a\\u0040b"));
     assertFalse(routes(facts, CALLEE).isEmpty(),
         "the explicitly-imported row still mints its route");
     assertEquals("", routeAbstentionCode(facts, CALLEE),
@@ -1907,6 +1914,11 @@ final class WildcardBindingSkeletonTest {
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     declinedRowKeepsMarker(facts);
+    // The round-26 fold (thread 5043574364): the marker alone cannot
+    // prove the declined METHOD VALUE stayed out — a placeholder
+    // retaining the rejected /a\u0022b value beside the class /api
+    // would pass the helper — the exact path pin closes it.
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
     // The round-21 B3 fold: the 5023740787 placeholder pin MIGRATES
     // here (6q-n un-declines) — the terminator-arm decline must ride
     // the unicode reason explicitly, and the consult's R3 gate
