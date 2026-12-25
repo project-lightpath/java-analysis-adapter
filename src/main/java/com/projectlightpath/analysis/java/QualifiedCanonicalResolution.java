@@ -58,12 +58,16 @@ final class QualifiedCanonicalResolution {
    *
    * <p>RESIDUALS, each decline-direction or receipted: an on-demand root
    * supply and local-class roots (closure: #409). The escape decline is
-   * abstention for evidence consumers (a missed fact, never a fabricated
-   * one) but can DROP a genuine qualified veto on an escape-bearing file
-   * for the veto consumer — a lost veto can mint a bean (the one
-   * false-DEFINITE direction in this consult; the pre-slice textual veto
-   * was itself unprovable on such a file). Receipt: PLAN-418 §6;
-   * closure: #409. The shadow-side name lookups (importedTypes,
+   * abstention for evidence consumers (a missed fact, never a
+   * fabricated one). For the VETO consumers (ArcVetoScanning
+   * .isArcVetoed and isArcVetoedProducerMethod) it would drop a
+   * genuine qualified veto and mint a bean — the one false-DEFINITE
+   * direction in this consult — so those sites carry a fail-armed
+   * RAW fallback re-asserting the qualified veto (the qualified
+   * spelling always applies, their own contract); the residual is the
+   * over-veto on an escape file whose root is genuinely shadowed (a
+   * decline direction). Receipt: PLAN-418 §6; closure: #409. The
+   * shadow-side name lookups (importedTypes,
    * samePackageTypeCandidates, typeDeclarations) compare RAW names, so
    * an ignorable control inside a shadowing name (\u0001-class, legal
    * Java to javac, the k198 no-collapse family) is invisible to them —

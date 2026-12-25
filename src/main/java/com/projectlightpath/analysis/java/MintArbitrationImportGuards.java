@@ -96,10 +96,11 @@ final class MintArbitrationImportGuards {
    * run scans in ~2ms, probed). Memoized per (scanner, file) under
    * the file-scoped key — O(1) per occurrence through the per-arm
    * consults; a NULL scanner is accepted (the memo's WeakHashMap
-   * takes the null key and the guard still fail-closes), and there is
-   * no re-entry. Probed boundaries: position 0, lone-{@code \} EOF,
-   * odd/even backslash runs, multi-{@code u}, truncated and empty
-   * digit runs.
+   * takes the null key and the guard still fail-closes). A re-entrant
+   * consult computes directly (the {@link #fileScoped} sentinel).
+   * Probed boundaries: position 0, lone-{@code \} EOF, odd/even
+   * backslash runs, multi-{@code u}, truncated and empty digit
+   * runs.
    */
   static boolean unicodeEscapePresent(
       SourceMetadataScanner scanner,

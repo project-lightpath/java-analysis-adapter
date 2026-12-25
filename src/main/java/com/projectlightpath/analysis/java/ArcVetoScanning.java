@@ -96,11 +96,37 @@ final class ArcVetoScanning {
     if (qualified) {
       return true;
     }
+    // The qualified spelling is self-identifying and ALWAYS applies
+    // (the class contract) — the root-shadow consult declines
+    // qualified occurrences on escape-bearing files, so this RAW
+    // fallback re-arms the veto there: a kept veto abstains evidence,
+    // a lost one fabricates a bean (the fail-armed direction; the
+    // over-veto on an escape file whose root is genuinely shadowed
+    // is the accepted decline-direction residual, closure: #409).
+    if (!qualified
+        && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
+        && annotationQualifiedVetoedPresent(block)) {
+      return true;
+    }
     return simple
         && !SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
             file, "Vetoed", declaringType)
         && !InheritedSuperclassResolution.inheritedMemberTypeShadowsImport(
             scanner, file, "Vetoed", declaringType);
+  }
+
+  /**
+   * Whether an argument-masked block textually carries a QUALIFIED
+   * canonical {@code @Vetoed} occurrence — the escape-file fallback's
+   * raw probe (the qualified spelling needs no import resolution, so
+   * the raw view suffices for the fail-armed direction).
+   */
+  private static boolean annotationQualifiedVetoedPresent(String block) {
+    return SourceMetadataScanner.annotationOccurrences(block, "Vetoed")
+        .stream()
+        .map(occurrence -> SourceMetadataScanner.annotationType(
+            occurrence.source()))
+        .anyMatch(VETOED_CANONICAL_NAMES::contains);
   }
 
   /**
@@ -135,7 +161,17 @@ final class ArcVetoScanning {
             file, owner, block, "VetoedProducer",
             VETOED_PRODUCER_CANONICAL, false)
             .isEmpty();
-    if (canonicalVeto) {
+    // The same fail-armed fallback as the class-level veto: a
+    // qualified canonical VetoedProducer occurrence on an
+    // escape-bearing file vetoes (the method's evidence is withheld,
+    // never fabricated); closure: #409.
+    if (canonicalVeto
+        || (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
+            && SourceMetadataScanner.annotationOccurrences(block, "VetoedProducer")
+                .stream()
+                .map(occurrence -> SourceMetadataScanner.annotationType(
+                    occurrence.source()))
+                .anyMatch(VETOED_PRODUCER_CANONICAL::contains))) {
       return true;
     }
     return MintArbitration.wildcardSimpleNameAdmitted(

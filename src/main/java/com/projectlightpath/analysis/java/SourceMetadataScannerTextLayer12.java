@@ -408,7 +408,8 @@ static boolean hasModifier(String block, String modifier) {
     // fire, the admit keeps its prior answer — never fabrication).
     // Multi-level and implements-clause namesakes stay the
     // FLPATH-5124 residual.
-    boolean shadowed = memberTypeShadowsImportFor(file, "Produces", ownerTypeName)
+    boolean shadowed = (ownerTypeName != null
+        && memberTypeShadowsImportFor(file, "Produces", ownerTypeName))
         || (wildcardCdiImporter && topLevelProduces)
         // The CROSS-FILE same-package arm — wildcard-only (an explicit
         // canonical import stays authoritative over the namesake, the

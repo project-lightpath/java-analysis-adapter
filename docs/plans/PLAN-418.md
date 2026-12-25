@@ -473,13 +473,18 @@ hit outside a one-line decision-record pointer (`Receipts:` /
 - Budget note: the ArcVeto 1a delta measures ≈51 lines (GREEN_01's
   shape) against the issue's ~60 figure — a ceiling, not a target;
   every other §1 budget line matches the measured reference delta.
-- LOST-VETO DIRECTION (owner-ruling flag, pre-push reviews finding):
-  the QCR escape decline can drop a GENUINE qualified @Vetoed on an
-  escape-bearing file — a lost veto can mint a bean, the one
-  false-DEFINITE direction in the consult (the pre-slice textual veto
-  was itself unprovable on such a file). Receipted in the QCR
-  javadoc; closure #409; filed as a follow-up issue unless the owner
-  rules the veto site fail-armed instead.
+- LOST-VETO DIRECTION (synthesis finding, FIXED in-slice): the QCR
+  escape decline drops a GENUINE qualified @Vetoed on an
+  escape-bearing file — pre-slice the qualified veto held (the
+  canonical filter had no root-shadow guard), so the lost veto + bean
+  mint was a 1a-introduced false-DEFINITE regression, NOT an
+  inherited residual (the synthesis corrected the first receipt's
+  premise). Fix: fail-armed RAW fallbacks at both veto consumers
+  (isArcVetoed, isArcVetoedProducerMethod) re-assert the qualified
+  veto per their own "the qualified spelling always applies"
+  contract; k44c is the discriminating cell (RED confirmed against
+  the regression). Residual: the over-veto on an escape file whose
+  root is genuinely shadowed — decline-direction; closure: #409.
 - IGNORABLE-BLIND SHADOW LOOKUPS (pre-existing main asymmetry the new
   guards inherit): importedTypes/samePackageTypeCandidates/
   typeDeclarations compare RAW names, so an ignorable control inside

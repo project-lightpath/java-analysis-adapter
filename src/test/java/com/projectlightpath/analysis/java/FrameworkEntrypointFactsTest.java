@@ -24006,6 +24006,36 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * An escape-bearing file keeps its QUALIFIED header veto: the
+   * qualified spelling is self-identifying and ALWAYS applies (the
+   * isArcVetoed contract) — dropping it would fabricate a bean on a
+   * file javac compiles clean and vetoes. The escape is a benign
+   * local-variable spelling (the over-decline class); the control
+   * twin without the escape holds the veto identically.
+   */
+  @Test
+  void k44cEscapedQualifiedHeaderVetoStillVetoes() throws IOException {
+    Path root = quarkusRoot("quarkus-k44c-escaped-qualified-vetoed/src/main/java");
+    write(root, "demo/QualifiedHeaderVetoedEsc.java", """
+        package demo;
+        import io.quarkus.vertx.ConsumeEvent;
+        @jakarta.enterprise.inject.Vetoed
+        public class QualifiedHeaderVetoedEsc {
+          int \\u0061ux = 1;
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(0, entrypointFactCount(facts),
+        "the qualified veto holds on an escape-bearing file — the "
+            + "consumer never registers; facts: " + facts.frameworkFacts());
+  }
+
+  /**
    * The IMPORTED-root arms: a single-type import of a type named like
    * the root ({@code import other.jakarta;}) binds the qualified
    * spelling's root to the TYPE (JLS 6.5.2/7.5.1) — no producer
