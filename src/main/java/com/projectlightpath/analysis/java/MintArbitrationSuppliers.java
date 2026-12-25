@@ -118,27 +118,29 @@ final class MintArbitrationSuppliers {
         return true;
       }
     }
-    // S1a (#403, PLAN-434-S1 §1.1): facts-first — the Authority's
-    // ImportFacts replace the STATIC_ON_DEMAND capture (the holder
-    // spelling is exact; the single-static form and sentinels are
-    // excluded by the onDemand/static flags — k202b pins the vacuous
-    // on-demand arm); the holder consult itself is unchanged. The
-    // possessive regex below stays the degradation lane,
-    // byte-identical.
+    return staticOnDemandHolderSupplies(scanner, file, simpleName);
+  }
+
+  /**
+   * Conjunct (g)'s static-on-demand holders arm (the S1a extraction;
+   * PMD placement receipt): the {@code import static p.Holder.*;}
+   * prefixes come facts-first from the Authority's ImportFacts (the
+   * folded spelling exact; the single-static form and sentinels
+   * excluded by the onDemand/static flags — k202b pins the vacuous
+   * on-demand arm), the possessive regex the degradation lane,
+   * byte-identical; the holder consult itself is unchanged.
+   */
+  private static boolean staticOnDemandHolderSupplies(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName) {
     java.util.List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (facts != null) {
       for (PermitsAstIndex.ImportFact fact : facts) {
-        if (fact.staticImport() && fact.onDemand() && !fact.errorSentinel()) {
-          String holder = fact.qualifiedName();
-          java.util.Optional<String> resolvedHolder =
-              scanner.resolveReferenceType(holder, file);
-          String matchName = resolvedHolder.isEmpty()
-              ? holder : resolvedHolder.orElseThrow();
-          if (MintArbitrationHolders.holderMemberTypeCanBind(
-                  scanner, file, matchName, simpleName)) {
-            return true;
-          }
+        if (fact.staticImport() && fact.onDemand() && !fact.errorSentinel()
+            && holderSupplies(scanner, file, fact.qualifiedName(), simpleName)) {
+          return true;
         }
       }
       return false;
@@ -146,23 +148,31 @@ final class MintArbitrationSuppliers {
     java.util.regex.Matcher matcher = STATIC_ON_DEMAND_IMPORT.matcher(
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     while (matcher.find()) {
-      String holder = SourceMetadataScannerState.normalizeAnnotationText(
-          matcher.group(1));
-      // OCR round 8 (finding 4): a SIMPLE holder spelling
-      // ({@code import static Holder.*;} bound by a single-type or
-      // on-demand import) is legal — resolve it CONTEXTUALLY like the
-      // single-static caller (JLS 6.5.5.1); an unresolvable spelling
-      // contributes nothing (the out-of-scan residual).
-      java.util.Optional<String> resolvedHolder =
-          scanner.resolveReferenceType(holder, file);
-      String matchName = resolvedHolder.isEmpty()
-          ? holder : resolvedHolder.orElseThrow();
-      if (MintArbitrationHolders.holderMemberTypeCanBind(
-              scanner, file, matchName, simpleName)) {
+      if (holderSupplies(scanner, file,
+              SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1)),
+              simpleName)) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * One holder's supply consult (the shared body of both lanes): the
+   * holder spelling resolves CONTEXTUALLY from the requesting unit
+   * (JLS 6.5.5.1 — OCR round 8, finding 4); an unresolvable spelling
+   * contributes nothing (the out-of-scan residual).
+   */
+  private static boolean holderSupplies(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String holder, String simpleName) {
+    java.util.Optional<String> resolvedHolder =
+        scanner.resolveReferenceType(holder, file);
+    String matchName = resolvedHolder.isEmpty()
+        ? holder : resolvedHolder.orElseThrow();
+    return MintArbitrationHolders.holderMemberTypeCanBind(
+        scanner, file, matchName, simpleName);
   }
 
   /**

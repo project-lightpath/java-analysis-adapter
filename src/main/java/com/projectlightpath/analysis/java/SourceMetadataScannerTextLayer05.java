@@ -88,7 +88,6 @@ static boolean importsCdiProducer(SourceFile file) {
    * for the tolerance receipts).
    */
   private static CdiProducerImports cdiProducerImports(SourceFile file) {
-    String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     // S1a (#403, PLAN-434-S1 §1.1): facts-first — the Authority's
     // ImportFacts are the primary parse (folded spellings exact; a
     // SENTINEL fact is the file's own malformed-presence refusal —
@@ -101,29 +100,9 @@ static boolean importsCdiProducer(SourceFile file) {
     List<PermitsAstIndex.ImportFact> importFacts =
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (importFacts != null) {
-      boolean explicitCdi = false;
-      boolean explicitOther = false;
-      boolean cdiWildcard = false;
-      boolean sentinel = false;
-      for (PermitsAstIndex.ImportFact fact : importFacts) {
-        if (fact.errorSentinel()) {
-          sentinel = true;
-        } else if (!fact.staticImport()) {
-          if (!fact.onDemand()) {
-            if (CDI_PRODUCER_ANNOTATIONS.contains(fact.qualifiedName())) {
-              explicitCdi = true;
-            } else if (fact.qualifiedName().endsWith(".Produces")) {
-              explicitOther = true;
-            }
-          } else if (fact.qualifiedName().equals("jakarta.enterprise.inject")
-              || fact.qualifiedName().equals("javax.enterprise.inject")) {
-            cdiWildcard = true;
-          }
-        }
-      }
-      return new CdiProducerImports(
-          explicitCdi, explicitOther || sentinel, cdiWildcard);
+      return cdiProducerImportsFromFacts(importFacts);
     }
+    String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     // PR #366 CR1 (thread 4994833894): REFUSAL-ONLY malformed arm —
     // any malformed import line refuses the producer admit (never
     // explicitCdi, never cdiWildcard: a non-compiling file's bindings
@@ -171,6 +150,33 @@ static boolean importsCdiProducer(SourceFile file) {
    */
   static boolean wildcardCdiImporter(SourceFile file) {
     return cdiProducerImports(file).cdiWildcard();
+  }
+
+  /** The facts lane of {@link #cdiProducerImports} (the S1a extraction; PMD placement receipt). */
+  private static CdiProducerImports cdiProducerImportsFromFacts(
+      List<PermitsAstIndex.ImportFact> importFacts) {
+    boolean explicitCdi = false;
+    boolean explicitOther = false;
+    boolean cdiWildcard = false;
+    boolean sentinel = false;
+    for (PermitsAstIndex.ImportFact fact : importFacts) {
+      if (fact.errorSentinel()) {
+        sentinel = true;
+      } else if (!fact.staticImport()) {
+        if (!fact.onDemand()) {
+          if (CDI_PRODUCER_ANNOTATIONS.contains(fact.qualifiedName())) {
+            explicitCdi = true;
+          } else if (fact.qualifiedName().endsWith(".Produces")) {
+            explicitOther = true;
+          }
+        } else if (fact.qualifiedName().equals("jakarta.enterprise.inject")
+            || fact.qualifiedName().equals("javax.enterprise.inject")) {
+          cdiWildcard = true;
+        }
+      }
+    }
+    return new CdiProducerImports(
+        explicitCdi, explicitOther || sentinel, cdiWildcard);
   }
 
   /**

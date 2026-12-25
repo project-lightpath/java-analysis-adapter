@@ -83,8 +83,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "616e854224e48928cd2c5a1d123db51629a6a3c4ebded4e60324a912fb004fde",
-        "rationale": "#320 round-2 refresh: the WBR GodClass entry (WMC=93) — the all-static ladder seam at the identity-collapse metrics; the degenerate TCC class (0.000%), the #244 precedent; the predecessors' receipts carried forward. Re-derived at WMC=94 after the #363 B6 anonymous-owner short-circuit (the one-branch entry guard in interleavedOwnerChain). Re-derived at WMC=95 after the #363 B9 ambiguous-render fallback suppression (the AMBIGUOUS bit and the adjudicateRaw branch)."
+        "fingerprint": "68de3030793acc2a8f63ac2bb6ca8d49a79d0b725e5799b8e3bc42d747ff9720",
+        "rationale": "#320 round-2 refresh: the WBR GodClass entry (WMC=93) — the all-static ladder seam at the identity-collapse metrics; the degenerate TCC class (0.000%), the #244 precedent; the predecessors' receipts carried forward. Re-derived at WMC=94 after the #363 B6 anonymous-owner short-circuit (the one-branch entry guard in interleavedOwnerChain). Re-derived at WMC=95 after the #363 B9 ambiguous-render fallback suppression (the AMBIGUOUS bit and the adjudicateRaw branch). Re-derived at WMC=101 after the S1a #403 facts-first singleTypeImportFqns arm (PLAN-434-S1 §1.1: the folded-spelling lane + the sentinel exclusions; the textual regex stays the degradation lane)."
       },
       {
         "classification": "maintainability",
@@ -98,8 +98,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "750d950f564198d58d43aba9bc4a2387f524600bd0b3534b2e98709d4ce9a9b7",
-        "rationale": "#320 9h refresh: the WBS class-CC entry (225, was the 11b-merge 201) — the 9h folds' helpers (outsideBraceBodies, the ::-form openers, the forward lookahead) joined the kind gate's consult surface; measured at the fold head, the 9e-9g precedents."
+        "fingerprint": "963c73dc6bd0687693ce99603a432597b8938c2057ce8a71b97e15dbe1b8e41e",
+        "rationale": "#320 9h refresh: the WBS class-CC entry (225, was the 11b-merge 201) — the 9h folds' helpers (outsideBraceBodies, the ::-form openers, the forward lookahead) joined the kind gate's consult surface; measured at the fold head, the 9e-9g precedents. Re-derived at 231 after the S1a #403 facts-first staticOnDemandSupplierReasons arm (PLAN-434-S1 §1.1: the folded holder prefix; the possessive regex stays the degradation lane)."
       },
       {
         "classification": "maintainability",
@@ -178,8 +178,8 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "e11d8b0a5e2b56bcc25f904b350a07797eee5d8859f0323840c92b011aaba182",
-        "rationale": "#368 item-5: PermitsAstIndex — the GodClass metric fires on this all-static parse-only index solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%; the MavenEvidenceJson/ MavenProjectPoms precedent). The class is the javac-first ruling's SINGLE syntax-fact source: one JavacTask.parse() pass producing the declaration facts, the permits/supertype clean-name entries (tree descent through annotations and generics), the locallyEnclosed walk, the dotted-name chain, and the literal-masked, paren-shielded header-window error attribution — one index over one parse, not separable state machines; every extraction shape is probe-receipted under the pinned JDKs and cell-pinned in PermitsAstIndexTest. Measured at WMC=71 after the item-6 unit-name threading and the review-round window hardening."
+        "fingerprint": "cb97cbb72405604d6eec44649bb103b39375c593b5f17a3a5f8a7d64a13b4588",
+        "rationale": "#368 item-5: PermitsAstIndex — the GodClass metric fires on this all-static parse-only index solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%; the MavenEvidenceJson/ MavenProjectPoms precedent). The class is the javac-first ruling's SINGLE syntax-fact source: one JavacTask.parse() pass producing the declaration facts, the permits/supertype clean-name entries (tree descent through annotations and generics), the locallyEnclosed walk, the dotted-name chain, and the literal-masked, paren-shielded header-window error attribution — one index over one parse, not separable state machines; every extraction shape is probe-receipted under the pinned JDKs and cell-pinned in PermitsAstIndexTest. Measured at WMC=71 after the item-6 unit-name threading and the review-round window hardening. Re-derived at WMC=85 after the S1a #403 recovery-render fail-closed conjunct in importFact (a rendered ‘<’ in the qualified name is a sentinel — probed via the ‘foreign.<error>’ shape)."
       },
       {
         "classification": "intentional",
