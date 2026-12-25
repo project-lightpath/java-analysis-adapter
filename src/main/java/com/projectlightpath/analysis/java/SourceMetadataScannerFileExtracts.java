@@ -354,15 +354,41 @@ final class SourceMetadataScannerFileExtracts {
 
   synchronized List<String> importedNames() {
     if (importedNames == null) {
-      importedNames = SourceMetadataScannerTextLayer06.extractImportedNames(literalMaskedSource);
+      // S1a (#403, PLAN-434-S1 §2.2): facts-first when the index is
+      // authoritative — static imports and sentinels stay out (the
+      // textual arms never admit them; a sentinel is never a name).
+      PermitsTypeDeclarations.Authority authority = typeDeclarationAuthority();
+      importedNames = authority.indexUsed()
+          ? authority.imports().stream()
+              .filter(fact -> !fact.staticImport() && !fact.onDemand()
+                  && !fact.errorSentinel())
+              .map(PermitsAstIndex.ImportFact::qualifiedName)
+              .toList()
+          : SourceMetadataScannerTextLayer06.extractImportedNames(
+              literalMaskedSource);
     }
     return importedNames;
   }
 
   synchronized Set<String> onDemandImportPackages() {
     if (onDemandImportPackages == null) {
-      onDemandImportPackages =
-          SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(literalMaskedSource);
+      // S1a (#403): the on-demand twin — static on-demand imports
+      // (import static p.C.*) import MEMBERS, never the package's
+      // types, so they must not become package facts.
+      PermitsTypeDeclarations.Authority authority = typeDeclarationAuthority();
+      if (authority.indexUsed()) {
+        Set<String> packages = new java.util.LinkedHashSet<>();
+        for (PermitsAstIndex.ImportFact fact : authority.imports()) {
+          if (fact.onDemand() && !fact.staticImport() && !fact.errorSentinel()) {
+            packages.add(fact.qualifiedName());
+          }
+        }
+        onDemandImportPackages = Collections.unmodifiableSet(packages);
+      } else {
+        onDemandImportPackages =
+            SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(
+                literalMaskedSource);
+      }
     }
     return onDemandImportPackages;
   }
