@@ -327,8 +327,22 @@ final class MirrorMemberExtraction {
       return end;
     }
     while (true) {
-      while (index < end && (Character.isJavaIdentifierPart(masked.charAt(index))
-          || masked.charAt(index) == '.')) {
+      // FIX_24 (the restored FIX_09 A2 hunk, bot thread r5045013105):
+      // the name loop consumes IDENTIFIER characters ONLY — never a
+      // '.' WITH the component. A dot consumed inside the loop ends
+      // the skip before the annotation's arguments on the
+      // dot-adjacent spelling (`@ demo. make("tag")`): the join
+      // branch below never ran, the caller's name scan matched the
+      // ANNOTATION's own `make(` as the declaration site, and the
+      // ("tag") group was sliced into the parameters window (the m1c
+      // RED receipt). The join branch owns every dot spelling —
+      // compact, dot-adjacent, and ws-dot-ws. ESCAPED spellings
+      // never reach this loop: the whole-file decline upstream
+      // (MirrorMemberExtraction.methods, the DECLINE CORRECTION)
+      // returns the textual table for escape-bearing files, so this
+      // raw-text skip runs only on escape-free views.
+      while (index < end
+          && Character.isJavaIdentifierPart(masked.charAt(index))) {
         index++;
       }
       int next = skipWhitespace(masked, index, end);
@@ -345,9 +359,12 @@ final class MirrorMemberExtraction {
       }
       index = afterDot;
     }
-    if (index < 0) {
-      return end;
-    }
+    // FIX_24 (R10, the rework's OCR pass finding 1): the pre-FIX_24
+    // `index < 0` sentinel here was UNREACHABLE — every assignment to
+    // index on the paths reaching this point is skipWhitespace's
+    // in-range answer (>= 0), its `end` boundary fallback, or the
+    // loop's own in-range advances; removed (the boundary cells
+    // m1c/m1e/m1g exercise the span-end shapes green post-removal).
     if (index < end && masked.charAt(index) == '(') {
       return closeParen(masked, index, end);
     }

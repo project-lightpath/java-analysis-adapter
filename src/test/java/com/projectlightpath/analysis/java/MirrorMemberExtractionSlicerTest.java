@@ -243,10 +243,14 @@ final class MirrorMemberExtractionSlicerTest {
    * {@code parameters="tag"} mirror row (the M1 defect class: a
    * fabricated-parameter mint window). The spaced QUALIFIED spelling
    * `@ demo . make ("tag")` mis-slices the same way (the skip stops
-   * at the space; the scan hits the last segment). Controls: the
-   * compact {@code @make("tag")} spelling was consumed whole pre-fix
-   * (keep-behavior), and every mis-sliced member keeps its empty
-   * parameter list post-fix.
+   * at the space; the scan hits the last segment). FIX_24 restored
+   * the DOT-ADJACENT spelling `@ demo. make ("tag")` to the same
+   * contract (the FIX_09 A2 hunk, bot thread r5045013105): the name
+   * loop consumes identifier characters only and the ws-dot-ws join
+   * branch owns every dot spelling — compact, dot-adjacent, and
+   * spaced. Controls: the compact {@code @make("tag")} spelling was
+   * consumed whole pre-fix (keep-behavior), and every mis-sliced
+   * member keeps its empty parameter list post-fix.
    */
   @Test
   void m1cSpacedAnnotationsNamedLikeTheMemberAreConsumedWhole()
@@ -265,6 +269,8 @@ final class MirrorMemberExtractionSlicerTest {
           public int compact(int ok) { return ok; }
           @ demo . make ("tag")
           public int make(int x) { return x; }
+          @ demo. make ("tag")
+          public int make(int x, int y) { return x + y; }
         }
         """);
     SourceMetadataScanner scanner = scannerFor(root, "m1c");
@@ -293,9 +299,23 @@ final class MirrorMemberExtractionSlicerTest {
     assertEquals("", parametersOf(merged, "make", 0));
     assertEquals("int ok", parametersOf(merged, "compact", 0));
     assertEquals("int x", parametersOf(merged, "make", 1));
-    assertEquals(3, merged.size(),
-        "make() + compact(int) + make(int) — one row each; merged: "
-            + merged);
+    // FIX_24 (the restored FIX_09 A2 ask, bot thread r5045013105 —
+    // reclassified surgical after the revert-and-decline rework's
+    // charter had folded it into the decoder path): the name loop
+    // consumed the '.' WITH the component, so the ws-dot-ws join
+    // never ran and the skip ended before the arguments — the
+    // annotation's own `make(` was selected as the declaration site
+    // and the ("tag") group sliced into the parameters window (the
+    // pre-FIX_24 RED receipt: parameters="tag" for the (int x, int y)
+    // member). The dot-adjacent, space-after qualified spelling is a
+    // NON-escape shape: no fail-close covers it, so the skip itself
+    // must consume it whole.
+    assertEquals("int x, int y", parametersOf(merged, "make", 2),
+        "the dot-adjacent, space-after qualified spelling is consumed "
+            + "whole by the annotation skip (the ws-dot-ws join)");
+    assertEquals(4, merged.size(),
+        "make() + compact(int) + make(int) + make(int,int) — one row "
+            + "each; merged: " + merged);
     // The spaced rows must ALSO keep the annotation in the annotation
     // BLOCK (the pre-fix mis-slice moved the name site INTO the
     // annotation, leaving the block a prefix fragment).
