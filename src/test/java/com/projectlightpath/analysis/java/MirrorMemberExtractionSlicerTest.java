@@ -896,6 +896,63 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
+   * FIX_39 (the ensemble round-2's T3): the m1f2 cell's javadoc and
+   * assertion cite a PROBE RECEIPT — "the mid-line
+   * {@code \\{ foo(a, b); \\}} shape never matched the textual regex
+   * (probe v1: the call row was absent from the textual table
+   * itself)" — that no cell pinned. This control cell pins it: the
+   * SAME fixture shape with the call spelled MID-LINE (inside
+   * braces on one line) produces NO textual call-match row — the
+   * textual table carries exactly the REAL foo, and the merged
+   * table likewise (no over-merge to receipt). The line-start
+   * spelling (m1f2 above) is the only over-merge carrier.
+   */
+  @Test
+  void m1f2bMidLineStatementMatchNeverMatchesTheTextualRegex()
+      throws IOException {
+    Path root = temp.resolve("m1f2b/src/main/java");
+    write(root, "demo/HostM1f2b.java", """
+        package demo;
+        public class HostM1f2b {
+          int a = 1;
+          int b = 2;
+          public void outer() {
+            Runnable r = new Runnable() {
+              @Override
+              public void run() { foo(a, b); }
+            };
+            r.run();
+          }
+          public void foo(int x, int y) { }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "m1f2b");
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.HostM1f2b").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the control fixture compiles CLEAN");
+    List<SourceMetadataScannerState.MethodInfo> textual =
+        SourceMetadataScanner.methods(file);
+    assertEquals(1, textual.stream()
+            .filter(row -> row.name().equals("foo")).count(),
+        "PROBE v1 PINNED: the mid-line `{ foo(a, b); }` shape never "
+            + "matched the textual regex — the call row is absent from "
+            + "the textual table itself (only the REAL foo remains); "
+            + "textual: " + textual);
+    List<SourceMetadataScannerState.MethodInfo> merged =
+        MirrorMemberExtraction.methods(scanner, file);
+    assertEquals(1, merged.stream()
+            .filter(row -> row.name().equals("foo")).count(),
+        "no over-merge on the mid-line shape — the merged table "
+            + "carries exactly the real foo's row; merged: " + merged);
+    assertTrue(merged.stream().anyMatch(row -> row.name().equals("run")),
+        "the anonymous member's textual row survives as in m1f");
+  }
+
+  /**
    * The parameters of the nth overload-named row (the m1c overloaded
    * members: two rows named {@code make}).
    */

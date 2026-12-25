@@ -26100,15 +26100,26 @@ final class FrameworkEntrypointFactsTest {
    * this cell pins that claim against QCR's ACTUAL arms. A
    * QUALIFIED canonical {@code @jakarta.enterprise.inject.Produces}
    * on an escape-bearing COMPILED_CLEAN file (the same benign
-   * local-variable escape as m2c) reaches the contains arm with no
-   * wildcard dependency at all; QCR's always-run escape guard
-   * (FIRST conjunct of the root-shadow consult, before every import
-   * arm) answers shadowed and the contains arm's {@code !} conjunct
+   * escape CLASS as m2c — here the CLASS-HEADER annotation
+   * spelling {@code \u0040ApplicationScoped}, decoding to
+   * {@code @ApplicationScoped}, JLS 3.3; the fixture escapes the
+   * header annotation rather than a local variable so the cell
+   * exercises a DIFFERENT benign carrier than m2c's
+   * {@code \u0061ux}) reaches the contains arm with no wildcard
+   * dependency at all; QCR's always-run escape guard (FIRST
+   * conjunct of the root-shadow consult, before every import arm)
+   * answers shadowed and the contains arm's {@code !} conjunct
    * declines the producer admit. Over-decline receipted (the S2a
    * residual (a) class — the explicit-import admit stays ungated per
    * m2b's contract, but the QUALIFIED spelling declines with the
    * file); the probe verifies the coverage claim TRUE, so the
-   * comment stands.
+   * comment stands. FIX_38 (the ensemble round-2's T2): the
+   * javadoc previously claimed "the same benign local-variable
+   * escape as m2c" — the fixture carries no local-variable escape
+   * ({@code int aux = 1;} is escape-free); the prose now names the
+   * carrier the fixture actually escapes. The fixture and the
+   * TL12:566 coverage claim are UNCHANGED (load-bearing; the RED
+   * probe receipt survives).
    */
   @Test
   void m2dQualifiedProducesOnEscapeBearingFileDeclinesViaQcr()
