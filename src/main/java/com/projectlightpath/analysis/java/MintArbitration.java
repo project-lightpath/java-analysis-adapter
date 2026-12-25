@@ -376,8 +376,10 @@ final class MintArbitration {
     // compile error) — the file does not compile, bindings
     // unprovable, decline (PLAN-302 :513-521). Inert wildcards (no
     // in-scan same-named supplier) do not veto; the canonical
-    // packages are EXCLUDED from the candidate set (k222/k230/k202/
-    // k202b/k203b regression guards). Open-world residual: a wildcard
+    // packages are EXCLUDED from the TYPE-on-demand candidate set
+    // (k222/k230/k202/k202b/k203b regression guards; the static
+    // holders arm is unfiltered — the Suppliers class receipt).
+    // Open-world residual: a wildcard
     // whose package/holder is not in the scan cannot be proven to
     // supply — the marker stays (tracker #302, the scan-coverage
     // class). Canonical-vs-canonical double supply

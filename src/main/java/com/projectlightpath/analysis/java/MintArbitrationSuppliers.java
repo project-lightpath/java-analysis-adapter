@@ -65,10 +65,15 @@ final class MintArbitrationSuppliers {
    *     both forms share the declaring-file scan, the
    *     duplicate-match fail-closed, and the hiding finality.
    * </ul>
-   * The canonical FQNs' packages are EXCLUDED before any supplier
-   * check (k222/k230/k202/k202b/k203b regression guards). Open-world
-   * residual: a wildcard whose package/holder is not in the scan
-   * cannot be proven to supply — the marker stays (tracker #302).
+   * The canonical FQNs' packages are EXCLUDED before the two
+   * TYPE-on-demand supplier checks (k222/k230/k202/k202b/k203b
+   * regression guards); the STATIC-on-demand arm consults its
+   * holders UNFILTERED — canonical FQNs resolve against the
+   * classpath only (no in-scan declaring file), and excluding them
+   * there would REMOVE a fail-closed veto — the tracker-#302
+   * open-world residual governs: a wildcard whose package/holder
+   * is not in the scan cannot be proven to supply, so the marker
+   * stays.
    */
   static boolean competingWildcardSupplierPresent(
       SourceMetadataScanner scanner,
@@ -129,6 +134,8 @@ final class MintArbitrationSuppliers {
    * excluded by the onDemand/static flags — k202b pins the vacuous
    * on-demand arm), the possessive regex the degradation lane,
    * byte-identical; the holder consult itself is unchanged.
+   * Canonical FQNs are NOT filtered on this arm (the class javadoc
+   * receipt above: excluding them would remove a fail-closed veto).
    */
   private static boolean staticOnDemandHolderSupplies(
       SourceMetadataScanner scanner,

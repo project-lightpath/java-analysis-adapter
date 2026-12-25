@@ -390,6 +390,15 @@ suite default; heap receipted in EVIDENCE.
     comment-resident lookalikes invisible, body-error/R3 separation
     for IMPORTS — no in-tree receipt exists; same harness as (c)).
 
+11. Balanced count-guard shortfall (2026-12-25 MEDIUM-triage,
+    probed: an escaped `import` keyword parses as a real fact with
+    zero textual `import` tokens): one recovery-dropped import
+    beside one folded-keyword import masks the shortfall — the
+    facts lane serves incomplete imports and the degradation
+    oracle never fires. Receipted residual (the GREEN_s1a_5d
+    carrier-hardening receipt, contrived shape); a follow-up
+    tracker is owner-gated.
+
 ## 8. Pre-implementation adversarial-review charter
 
 1. A fresh-context subagent reviews THIS plan against the seven

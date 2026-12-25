@@ -366,7 +366,11 @@ final class SourceMetadataScannerFileExtracts {
    * The count comparison is directional — facts may legitimately
    * EXCEED the token count (a folded keyword spelling is no textual
    * token); the contrived balanced shortfall (one dropped import
-   * beside one folded-keyword import) is a receipted residual.
+   * beside one folded-keyword import) is a receipted residual
+   * (PLAN-434-S1 §7 risk 11; probed premise: a folded {@code import}
+   * keyword parses as a real fact with zero textual tokens, so the
+   * masked shortfall serves incomplete facts — a follow-up tracker
+   * is owner-gated).
    */
   static List<PermitsAstIndex.ImportFact> importFacts(SourceFile file) {
     return of(file).coveredImportFacts();

@@ -66,6 +66,21 @@ class PermitsAstIndexTest {
   }
 
   @Test
+  void ignorableCharImportNameIsCanonical() {
+    // MEDIUM-triage probe receipt (2026-12-25): javac itself drops
+    // identifier-ignorable controls during lexing — the tree name is
+    // already canonical, so the facts arm needs no
+    // normalizeAnnotationText pass (the textual lane's normalization
+    // covers ITS raw-capture spelling, which keeps the escape text).
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "import jakart\\u0000a.b.C;\nclass C {}");
+    assertEquals(1, facts.imports().size());
+    assertEquals("jakarta.b.C", facts.imports().get(0).qualifiedName());
+    assertFalse(facts.imports().get(0).errorSentinel());
+    assertFalse(facts.parseFailed());
+  }
+
+  @Test
   void keywordDotImportYieldsErrorSentinel() {
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
         "import static.other.*;\nclass C {}");

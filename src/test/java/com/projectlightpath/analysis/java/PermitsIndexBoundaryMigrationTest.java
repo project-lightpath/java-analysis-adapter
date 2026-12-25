@@ -319,7 +319,7 @@ final class PermitsIndexBoundaryMigrationTest {
             + "@jakarta.ws.rs.Path(\"/api\") public non-se\\u0061led"
             + " interface Usage extends Base {\n"
             + "  @Path(\"/items\") @jakarta.ws.rs.GET"
-            + " public String h(String r) { return r; }\n"
+            + " public default String h(String r) { return r; }\n"
             + "}\n"
             + "sealed interface Base permits Usage {\n"
             + "  public @interface Path { String value() default \"\"; }\n"
