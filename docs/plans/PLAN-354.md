@@ -1015,6 +1015,10 @@ supply-chain, license all green).
 
 ### 5.9 Rev 16 (2026-12-24) — FIX_23: the escaped-brace header bound (bot 5048797255)
 
+> **SUPERSEDED by rev 17 (the owner's revert-and-decline ruling):** the
+> FIX_09-FIX_23 decoder family this section receipts was REVERTED; see
+> §5.10.
+
 The round-2 residual the plan left for the parent (r5045013102,
 "not marking this finding as addressed"), fixed preemptively as
 FIX_23. The probe confirmed the bot's shape end-to-end: a member
@@ -1060,6 +1064,62 @@ equally escape-blind as the textual regex it mirrors — the parity
 assert in m1j; `annotationNameEnd`'s escape tolerance stays pinned by
 m1e/m1g/m1g2/m1i. The m1 suite regression: all 12 cells green.
 
+
+### 5.10 Rev 17 (2026-12-24) — the revert-and-decline rework (owner ruling; REVERT_M9 fcc15614 + DECLINE_M9 40a425b6)
+
+**OWNER RULING:** the ~2k-line textual-lexer fix layer the CodeRabbit
+rounds built for the JLS 3.3 escape findings (the FIX_09-FIX_23 decoder
+family) is a scope violation — the correct fix for the escape findings
+was the DECLINE option, not the translate option. Executed as
+REVERT_M9 (fcc15614, the RED cells) + DECLINE_M9 (40a425b6, GREEN).
+
+**Classification.** KEEP: FIX_11 (tier-2 root-shadow guard), FIX_12
+(scanner gate + site scope), FIX_13 (E1 containment — VERIFIED
+decoder-independent; E2 kind-before-name reorder), FIX_14 (k353c
+discriminating arm, the d7 whitespace consult), FIX_15's non-decoder
+items (the JavacScopeConsult safety note, the b15 stray-`/**`), FIX_19
+(the K119 route cut), FIX_21 (flag-off guards + @Isolated). REVERT:
+Jls33UnicodeEscapes + its test (deleted); importMatchingSource at
+every site; the MirrorMemberExtraction escape grammar (headerEnd, the
+escape-group consumption, escapedAtSignAt, encodedDotAt, the FIX_09
+dot-join); FIX_18/FIX_22's decoded view at declaresQueryType; FIX_20's
+normalizeAnnotationText threading (the NUL-import SHADOWED verdict is
+PRE-EXISTING on origin/main — FIX_20's own probe receipt); the
+FIX_16/23 grammar additions; m1c's FIX_09 arm.
+
+**The DECLINE correction (five sites, the GREEN commit):** (1)
+`wildcardSimpleNameAdmitted`'s `unicodeEscapePresent` guard is
+ALWAYS-RUN — removed from the COMPILED_CLEAN skip set (a clean mirror
+verdict proves the DECODED semantics, not the textual layer's ability
+to see the imports); (2) QCR's root-shadow consult declines
+escape-bearing requesting files wholesale; (3) the producer admit's
+wildcard arm; (4) the repository layer's wildcard @Query admission
+(requesting file AND the extended-interface super file); (5) the
+slicer's mirror table (the merged table IS the textual degradation
+table for escape-bearing files).
+
+**RED receipts (14 cells, run against the REVERT_M9 tree):** b15 (the
+bot's round-1 fixture — the false DEFINITE declines), b3 (PROBED: a
+local-variable escape now declines the file's admits — the over-decline
+RECEIPTED, the S2a residual (a) class; the cell pins the direction
+change), m2c, the QCR predicate cell, the two delegation cells
+(fixtures made DISCRIMINATING — plain wildcard + escaped declaration;
+the pushed fixtures' escaped wildcard imports passed vacuously through
+raw-view blindness), and the eight slicer cells m1d/m1e/m1g/m1g2/m1i/
+m1j/m1j2/m1j3. All green post-correction; the full three-lane suite
+green with ZERO flips outside the rewritten cells (the k368/k369/k370
+battery declines through the always-run guard — same verdicts).
+
+**Interim defects receipted (closed by the follow-ups):** the
+`@ demo. make("tag")` non-escape dot-join fabrication and the
+ignorable-character import capture return to their pre-existing
+textual behavior.
+
+**Follow-ups filed:** #409 (the javac-first import-resolution consult
+— the DECLINE's proper closure, cross-ref #403), #410 (the TOCTOU
+snapshot fence at JavacSourceSymbolIndex:291), #411 (the local/
+anonymous binary-name divergence at JavacScopeConsult:387), #412 (the
+QCR unresolved-holder veto policy question).
 
 ### 5.4 Phase ordering and cross-phase invariants
 
