@@ -57,25 +57,17 @@ final class AnnotationSurfaceWildcard {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock,
       SourceMetadataScannerState.MethodInfo method) {
-    // The comment-aware sentinel runs FIRST, ABOVE THE VERDICT GATE —
-    // a comment escape makes the block's textual parse untrustworthy,
-    // so the trusted extraction declines (EMPTY) under EVERY verdict
-    // and the canonical fallback is never reached with the wrapper's
-    // argument in it. Since the round-21 B3 fold (thread 5028898969)
-    // the decline is the CONSULT's structural re-adjudication, not
-    // the raw sentinel — grammar-neutral escapes un-decline
-    // (cells 6q-g/j/n). The nested-wrapper check below keeps its
-    // post-verdict position (value-equivalent fallback, cell 6o).
-    if (UnicodeEscapeStructureConsult.declinesAtSeam(file, rawBlock)) {
-      return List.of();
-    }
-    // The fresh-eyes 6q-i fold: the in-literal second view is ALSO
-    // hoisted above the verdict gate — a non-PROVEN adjudication
-    // must not fall through to the null contract with an escaped
-    // VALUE in the canonical arguments (the raw spelling would
-    // re-mint); the A7 wildcard-bound guard keeps the explicit
-    // lane's rows flowing (cell 6q-f).
-    if (inLiteralEscapeInRowValues(row, file, rawBlock)) {
+    // The escape-decline composition runs FIRST, ABOVE THE VERDICT
+    // GATE: the CONSULT's structural decline (round-21 B3, thread
+    // 5028898969 — grammar-neutral escapes un-decline, cells 6q-g/j/n)
+    // OR the in-literal second view (fresh-eyes 6q-i: a non-PROVEN
+    // adjudication must not fall through to the null contract with an
+    // escaped VALUE in the canonical arguments, cell 6q-f) declines
+    // (EMPTY) under EVERY verdict, so the canonical fallback is never
+    // reached with the wrapper's argument in it. The nested-wrapper
+    // check below keeps its post-verdict position (value-equivalent
+    // fallback, cell 6o).
+    if (rowEscapeDeclined(row, file, rawBlock)) {
       return List.of();
     }
     WildcardBindingResolution.Adjudication adjudication = ladderVerdict(
@@ -113,6 +105,21 @@ final class AnnotationSurfaceWildcard {
       }
     }
     return result;
+  }
+
+  /**
+   * The escape-decline composition (the round-27 consolidation):
+   * TRUE when EITHER direct escape seam declines the row — the
+   * CONSULT's structural decline OR the in-literal second view.
+   * Both lanes (trust gate, ambiguity evidence) fire the SAME
+   * predicate so the R18-4 ordering cannot drift between them.
+   */
+  private static boolean rowEscapeDeclined(
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScannerState.SourceFile file,
+      String rawBlock) {
+    return UnicodeEscapeStructureConsult.declinesAtSeam(file, rawBlock)
+        || inLiteralEscapeInRowValues(row, file, rawBlock);
   }
 
   /**
@@ -190,16 +197,12 @@ final class AnnotationSurfaceWildcard {
         .simpleOccurrenceNestedInWrapperValue(
             rawBlock, row.simpleName(),
             AnnotationSurfaceRegistry.canonicalSet(row));
-    boolean blockEscaped = UnicodeEscapeStructureConsult
-        .declinesAtSeam(file, rawBlock);
+    boolean escaped = rowEscapeDeclined(row, file, rawBlock);
     // Round-18 R18-4 (thread 5020841224): the escaped computation
-    // mirrors the TRUST's hoisted order — sentinel and in-literal
-    // view fire before the nested check, so a nested wrapper beside
-    // an escaped value carries the unicode reason (the decline's
-    // actual cause). Round-21 B3: blockEscaped rides the CONSULT —
-    // the same predicate the trust gates on.
-    boolean escaped = blockEscaped
-        || inLiteralEscapeInRowValues(row, file, rawBlock);
+    // mirrors the TRUST's hoisted order — the composed predicate
+    // fires before the nested check, so a nested wrapper beside an
+    // escaped value carries the unicode reason (the decline's
+    // actual cause).
     if (escaped) {
       List<String> reasons = new ArrayList<>(
           List.of("unicode_escaped_annotation_head:" + row.simpleName()));
