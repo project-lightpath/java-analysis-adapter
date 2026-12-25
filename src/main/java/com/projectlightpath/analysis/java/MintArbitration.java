@@ -355,7 +355,8 @@ final class MintArbitration {
     // the terminated/unterminated passes behind
     // unparsedImportMentions — javac parsed the file, so those
     // parser-limit fail-closes are moot; the UNICODE-ESCAPE guard is
-    // NO LONGER skipped — see the always-run conjunct below); NOT_COMPILED / an unusable mirror (buildFailed,
+    // NO LONGER skipped — see the always-run conjunct below);
+    // NOT_COMPILED / an unusable mirror (buildFailed,
     // releaseClamped — R4) DEGRADES to the textual guards, exactly
     // today's behavior. Per-FILE, never scan-global (b1's clean
     // sibling keeps its admit).
