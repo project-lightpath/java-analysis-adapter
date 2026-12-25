@@ -181,6 +181,41 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
+   * Q17ca (RED, thread 5052243161): a `final interface` direct
+   * subinterface of a sealed interface is javac-illegal ("illegal
+   * combination of modifiers: interface and final" — probed); the
+   * sealed-hierarchy modifier gate accepted Child's final flag and
+   * the dotted resolution minted p.Child$Head$Tail over the invalid
+   * hierarchy. The gate must be declaration-kind-aware: an interface
+   * requires sealed or non-sealed; final stays valid for classes.
+   */
+  @Test
+  void finalInterfaceSubinterfaceAbstains() throws IOException {
+    Path root = root("q17ca-final-interface");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public final interface Child extends I {\n"
+            + "  class Head {\n"
+            + "    public static class Tail {\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Child.*;\n"
+            + "public class Usage extends Head.Tail {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        scanner("q17ca-final-interface", root);
+    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
+        "Head.Tail");
+  }
+
+  /**
    * The recall pass's SIXTH-reader cell (the third recall's MEDIUM):
    * an ESCAPED extends spelling on the prefix — `Child extends
    * \u0046ather` — folds before lexing (parseErrorsInHeader == 0)
