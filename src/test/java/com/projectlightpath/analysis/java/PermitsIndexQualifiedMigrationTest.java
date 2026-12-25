@@ -32,8 +32,7 @@ import org.junit.jupiter.api.io.TempDir;
  * T-4 qualified-entry form end-to-end.
  *
  * <p>The 52 pinned cells of
- * {@code WildcardSameCompilationUnitExtendsTest} (the contract grew
- * 51 -> 52 with this PR's cell-48 round-2 addition; including the
+ * {@code WildcardSameCompilationUnitExtendsTest} (including the
  * member-shadow render pair and the qualified-entry identity cells)
  * run UNCHANGED as the zero-flip contract — the §7 member-shadow
  * re-probe.
@@ -174,8 +173,8 @@ final class PermitsIndexQualifiedMigrationTest {
   @Test
   void typeQualifiedPermitsTargetStaysVisibleInDefaultPackage()
       throws IOException {
-    // The fresh-eyes MAJOR on the round-6 fix (the sibling cell of
-    // r5021599090 in the UNNAMED package): when the candidate file has
+    // The UNNAMED-package arm of the type-qualified allowance: when
+    // the candidate file has
     // NO package, dotted == relative, so the valid type-qualified
     // token (`extends Top.Base` inside package-less Top) always took
     // the token.equals(dotted) branch — relativeFormMatch=false — and
@@ -211,18 +210,17 @@ final class PermitsIndexQualifiedMigrationTest {
 
   @Test
   void crossFileRelativeFormMatchDeclines() throws IOException {
-    // The fresh-eyes MINOR boundary pin (the conservative decline),
-    // REBUILT per CodeRabbit round 7 (discussion 5022524632): the
-    // earlier fixture used a QUALIFIED occurrence edge
-    // (`Usage extends Top.Base`) that abstained at the walk-edge
-    // boundary BEFORE the permits validation ran — removing the
-    // samePhysicalFile conjunct left the assertion unchanged
-    // (pins-nothing). This rebuild carries the bot's prescribed
-    // shape: an UNQUALIFIED occurrence edge in the sealed
-    // declaration's own file, and the disputed qualified spelling on
-    // ANOTHER explicitly permitted candidate in a DIFFERENT file —
-    // the cell reaches the guard's conjunct directly (the
-    // revert-trace receipt: removing the conjunct flips this cell).
+    // The conservative-decline boundary pin. The fixture shape is
+    // load-bearing: an earlier fixture used a QUALIFIED occurrence
+    // edge (`Usage extends Top.Base`) that abstained at the
+    // walk-edge boundary BEFORE the permits validation ran — removing
+    // the samePhysicalFile conjunct left the assertion unchanged
+    // (pins-nothing). This cell carries an UNQUALIFIED occurrence
+    // edge in the sealed declaration's own file, and the disputed
+    // qualified spelling on ANOTHER explicitly permitted candidate in
+    // a DIFFERENT file — the cell reaches the guard's conjunct
+    // directly (the revert-trace receipt: removing the conjunct
+    // flips this cell).
     Path root = root("qualified-cross-file-relative-decline");
     write(root, "demo/Top.java",
         "package demo;\n"
@@ -242,8 +240,8 @@ final class PermitsIndexQualifiedMigrationTest {
             + "}\n");
     // The decoy file declares its OWN top-level Top (the duplicate the
     // javac run rejects either way) and NO enclosing-level member — so
-    // the samePhysicalFile conjunct alone carries the decline (with
-    // the round-7 refinement, an enclosing-level member shape would be
+    // the samePhysicalFile conjunct alone carries the decline (an
+    // enclosing-level member shape would be
     // subsumed and the conjunct would not discriminate).
     write(root, "demo/Zed.java",
         "package demo;\n"
@@ -265,8 +263,8 @@ final class PermitsIndexQualifiedMigrationTest {
   }
 
   /**
-   * The recall-run FAIL-CLOSED pin (the OCR recall's MEDIUM): the
-   * walk's former unconditional fall-through granted the
+   * The walk's FAIL-CLOSED pin: the
+   * former unconditional fall-through granted the
    * type-qualified allowance whenever no enclosing-level member named
    * as the head existed — WITHOUT verifying a top-level head-named
    * declaration encloses the match (the fail-open direction the fix
@@ -316,17 +314,17 @@ final class PermitsIndexQualifiedMigrationTest {
 
   @Test
   void literalDollarEnclosingLevelNeverPhantoms() throws IOException {
-    // The round-7 fan-out F1 fix (the fresh-eyes HIGH): the render-
-    // string $-stripping level walk treated a LITERAL $ inside a
-    // simple name as a nesting join — a candidate inside `class A$B`
-    // walked the PHANTOM level `demo.A` and its member check decided
-    // the entry from an out-of-scope type (the typeContainingJoins
-    // discipline, PLAN-342 §9). The positional walk (spans over the
-    // served list) never phantoms: A$B is the only enclosing level,
+    // A LITERAL $ inside a simple name is not a nesting join: the
+    // render-string $-stripping level walk treated it as one — a
+    // candidate inside `class A$B` walked the PHANTOM level `demo.A`
+    // and its member check decided the entry from an out-of-scope
+    // type (the typeContainingJoins discipline, PLAN-342 §9). The
+    // positional walk (spans over the served list) never phantoms:
+    // A$B is the only enclosing level,
     // it declares no member named Top, the head resolves to the
     // top-level Top, and the LEGAL type-qualified binding survives —
-    // SHADOWED (pre-fix: the phantom-level member A$Top declined a
-    // legal hierarchy — the over-decline direction).
+    // SHADOWED (the phantom-level member A$Top declined a legal
+    // hierarchy — the over-decline direction).
     Path root = root("qualified-literal-dollar-level");
     write(root, "demo/Top.java",
         "package demo;\n"
@@ -365,11 +363,11 @@ final class PermitsIndexQualifiedMigrationTest {
 
   @Test
   void ownMembersNeverShadowTheHeaderClause() throws IOException {
-    // The round-7 fan-out F2 pin (the javac probe receipt: javac
-    // compiles `class Mid extends head.Base { static class head { } }`
+    // The javac probe receipt: javac compiles `class Mid extends
+    // head.Base { static class head { } }`
     // CLEANLY — the extends clause binds the top-level head, the
-    // candidate's own members are not in scope in its own header,
-    // JLS 6.5.1): a candidate declaring its OWN member named as the
+    // candidate's own members are not in scope in its own header
+    // (JLS 6.5.1). A candidate declaring its OWN member named as the
     // head still names the top-level head's nested sealed type — the
     // binding is legal and stays SHADOWED. Pins the exclusion against
     // a future fix that wrongly walks the candidate's own level.
@@ -407,15 +405,16 @@ final class PermitsIndexQualifiedMigrationTest {
 
   @Test
   void enclosingScopeHeadShadowDeclines() throws IOException {
-    // CodeRabbit round 7 (discussion 5022524614): the round-6
-    // allowance accepted ANY same-file relative-form match when the
-    // head shadows — but the candidate's ENCLOSING SCOPE may resolve
+    // The same-file allowance must not accept a relative-form match
+    // when the head shadows: the
+    // candidate's ENCLOSING SCOPE may resolve
     // the head to a DIFFERENT declaration (JLS 6.4.1: a member type
     // of an enclosing level shadows the top-level name). Inside
     // Host, the simple name Top denotes Host.Top — `Top.@Deprecated
     // Base` names Host.Top.Base, never the sealed Top.Base — the
-    // CU is error-typed and the entry must decline. Pre-fix the
-    // allowance returned the sealed declaration — SHADOWED over the
+    // CU is error-typed and the entry must decline. Without the
+    // enclosing-scope check the allowance returned the sealed
+    // declaration — SHADOWED over the
     // javac-rejected CU (the false DEFINITE).
     Path root = root("qualified-enclosing-scope-shadow");
     write(root, "demo/Top.java",
@@ -447,15 +446,16 @@ final class PermitsIndexQualifiedMigrationTest {
         "the candidate's enclosing scope resolves the head to"
             + " Host.Top (JLS 6.4.1) — the spelling names"
             + " Host.Top.Base, never the sealed Top.Base, and the"
-            + " entry must decline (pre-fix: the round-6 allowance"
+            + " entry must decline (pre-check: the allowance"
             + " minted SHADOWED over the javac-rejected CU)");
   }
 
   @Test
   void typeQualifiedPermitsTargetStaysVisible() throws IOException {
-    // CodeRabbit round 6 (discussion 5021599090, the regression the
-    // round-3 head check introduced): a TYPE-qualified spelling whose
-    // head identifies the matched target's ENCLOSING declaration
+    // The TYPE-qualified spelling is the VALID form that must survive
+    // the in-file head check: a
+    // TYPE-qualified spelling whose head identifies the matched
+    // target's ENCLOSING declaration
     // (`extends Top.Base` inside Top, naming the nested Top$Base) is
     // the VALID form — the pre-check two-form lookup resolved it and
     // the legal explicit permits list stayed SHADOWED. The
@@ -495,19 +495,18 @@ final class PermitsIndexQualifiedMigrationTest {
 
   @Test
   void inFileHeadShadowsPackageQualifiedMatch() throws IOException {
-    // The CodeRabbit round-3 finding, OWNER-RULED option A (the
-    // conservative in-file head check): a candidate whose clause names
+    // The conservative in-file head check (owner-ruled option A): a
+    // candidate whose clause names
     // the sealed declaration through a QUALIFIED spelling whose FIRST
     // SEGMENT names a type declared in the candidate's OWN FILE
     // (JLS 6.5.2: the lexical scope shadows the package) must NOT
     // match the package-level declaration — the candidate is not a
     // subtype of the sealed superclass and the CU is error-typed, so
     // the permits entry never validates — UNPROVABLE. Both spellings
-    // are pinned: the ANNOTATED form (the PR's widening — the parsed
-    // clean spelling `demo.Base` strips the mid-qualification
-    // annotation) and the PLAIN form (the pre-existing variant, the
-    // finding's own concession that the plain spelling already
-    // reached the same lookup at the base revision). Full JLS 6.5.2
+    // are pinned: the ANNOTATED form (the parsed clean spelling
+    // `demo.Base` strips the mid-qualification annotation) and the
+    // PLAIN form (the pre-existing variant that already reached the
+    // same lookup at the base revision). Full JLS 6.5.2
     // scope resolution (imports, inherited shadowing, cross-file
     // heads) stays T-6 territory per the standing deferral.
     Path annotatedRoot = root("qualified-head-shadow-annotated");

@@ -22,8 +22,8 @@ class PermitsAstIndexTest {
   // ------------------------------------------------------------------
 
   /**
-   * The recall pass's fold fixes, probed directly (the third recall's
-   * three bugs): (i) CASE-INSENSITIVE hex — an uppercase 000A spelling
+   * The fold's three disciplines, probed directly: (i)
+   * CASE-INSENSITIVE hex — an uppercase 000A spelling
    * is the same escape to javac (JLS 3.3) and must fold; (ii) the
    * 00da FALSE POSITIVE — a non-terminator escape must stay verbatim;
    * (iii) the MULTI-U length preservation — the replacement must match
@@ -92,12 +92,12 @@ class PermitsAstIndexTest {
 
   @Test
   void unicodeEscapedSealedKeywordIsSealed() {
-    // The round-21 F2 fold: the DOUBLED backslash — the single escape
-    // folded at TEST-compile time (the string reaching parse() was
-    // already plain "sealed interface U1 permits V {}" — the cell
-    // pinned NOTHING about javac folding; the recall run's MEDIUM).
-    // The doubled form delivers the literal backslash-u to javac,
-    // which folds it per JLS 3.3 — the real coverage the cell claims.
+    // The DOUBLED backslash is load-bearing: a single escape folds at
+    // TEST-compile time (the string reaching parse() would already be
+    // plain "sealed interface U1 permits V {}" and pin nothing about
+    // javac folding). The doubled form delivers the literal
+    // backslash-u to javac, which folds it per JLS 3.3 — the coverage
+    // the cell claims.
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
         "\\u0073ealed interface U1 permits V {}");
     assertTrue(facts.types().get(0).sealed());
@@ -245,7 +245,7 @@ class PermitsAstIndexTest {
 
   @Test
   void anonymousBodyEnclosureIsLocallyEnclosed() {
-    // The review F-1 pin (the M1 widening's load-bearing divergence): a
+    // The M1 widening's load-bearing divergence: a
     // class declared inside an ANONYMOUS body parses locallyEnclosed=TRUE
     // (an unnamed ClassTree with LOCAL nesting sits in its parent chain)
     // while the textual named-type containment walk can never see the
@@ -334,9 +334,9 @@ class PermitsAstIndexTest {
 
   @Test
   void semicolonPermitsIsMalformed() {
-    // PLAN-368 §6's named shape, individually pinned (the review F7
-    // closure): `permits ;` recovers an empty/malformed entry the
-    // malformed gate declines on.
+    // PLAN-368 §6's named shape, individually pinned: `permits ;`
+    // recovers an empty/malformed entry the malformed gate declines
+    // on.
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
         "sealed interface I permits ; {}");
     List<PermitsAstIndex.PermitsEntry> permits = facts.types().get(0).permits();
@@ -348,10 +348,10 @@ class PermitsAstIndexTest {
 
   @Test
   void braceTailPermitsIsMalformed() {
-    // PLAN-368 §6's named shape, individually pinned (the review F7
-    // closure): `permits {` — the recovery must never produce a clean
-    // validated list (the textual malformedPermitsIndex's own
-    // raison d'être, the R351-6 receipt).
+    // PLAN-368 §6's named shape, individually pinned: `permits {` —
+    // the recovery must never produce a clean validated list (the
+    // textual malformedPermitsIndex's own raison d'être, the R351-6
+    // receipt).
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
         "sealed interface I permits {");
     List<PermitsAstIndex.PermitsEntry> permits = facts.types().get(0).permits();
@@ -363,9 +363,9 @@ class PermitsAstIndexTest {
 
   @Test
   void stringLiteralBracesNeverTerminateTheHeaderWindow() {
-    // The review F1 closure (the fresh-eyes M2 hardening): braces and
-    // semicolons inside a header ANNOTATION's string literals — and
-    // the unbalanced parens inside them — never terminate or poison
+    // Braces and semicolons inside a header ANNOTATION's string
+    // literals — and the unbalanced parens inside them — never
+    // terminate or poison
     // the header window; the recovery error of a broken extends
     // clause stays INSIDE the window and the attribution declines
     // (probe receipts: the paren-shield alone covered the
@@ -385,7 +385,7 @@ class PermitsAstIndexTest {
 
   @Test
   void commentParenNeverElevatesTheHeaderShield() {
-    // CodeRabbit r5019256419 (the retained second finding): for
+    // A comment parenthesis must never elevate the header shield: for
     // `class Base /* ( */ { void m() { x = ; } }` the comment
     // parenthesis kept parenDepth above zero, the window ran past the
     // body into the method, and the BODY diagnostic became a header
@@ -406,10 +406,10 @@ class PermitsAstIndexTest {
 
   @Test
   void commentBraceNeverTerminatesTheHeaderWindow() {
-    // The r5019256419 mirror direction: a `{` INSIDE a comment at
-    // paren depth zero pre-fix TERMINATED the window early (the
-    // annotation-style truncation the M2 receipt pinned for string
-    // literals, on the comment carrier) — a header recovery error
+    // The mirror direction: a `{` INSIDE a comment at paren depth zero
+    // pre-fix TERMINATED the window early (the annotation-style
+    // truncation pinned for string literals, on the comment carrier) —
+    // a header recovery error
     // landed OUTSIDE the truncated window and flowed the error-typed
     // CU toward a definite verdict. Post-fix the comment is gone
     // before the scan and the window ends at the real brace.
@@ -461,8 +461,8 @@ class PermitsAstIndexTest {
     assertEquals("B", u.extendsClause());
     assertTrue(u.parseErrorsInHeader() > 0);
     // The header window is declaration start to clause end (the clauseEnd
-    // discipline), NOT the extends tree extent: the round-3 receipt pins the
-    // error at position 17, exactly AT the extent boundary [16..17] but
+    // discipline), NOT the extends tree extent: the error lands at
+    // position 17, exactly AT the extent boundary [16..17] but
     // inside the window [0..19).
     assertTrue(u.headerWindow().start() < 17 && 17 < u.headerWindow().end(),
         "window=" + u.headerWindow());
@@ -481,18 +481,13 @@ class PermitsAstIndexTest {
   @Test
   void noUsableTreesMeansParseFailedNotSilent() {
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse("%%%%%%");
-    // The recall-4 strengthening: the former isEmpty disjunct
-    // rescued the cell whenever javac recovered to an unnamed tree
-    // (anyTree true, types empty) — the parseFailed side was never
-    // pinned. Assert BOTH: the parse is unusable (failed OR
-    // tree-less) AND yields no named types — the fail-closed
-    // contract discriminated on both arms.
-    // The recall-4 correction (the probe receipt): javac RECOVERS this
-    // input (no usable trees, no named classes) with parseFailed=FALSE
-    // — the former `parseFailed || isEmpty` disjunct let the isEmpty
-    // arm silently carry the cell, and the class javadoc overstated
-    // "yields parseFailed rather than silently empty facts". The ACTUAL
-    // contract: the recovered-but-empty parse yields ZERO named types,
+    // Both arms of the fail-closed contract are pinned separately:
+    // the former isEmpty disjunct rescued the cell whenever javac
+    // recovered to an unnamed tree (anyTree true, types empty) — the
+    // parseFailed side was never pinned.
+    // Probe receipt: javac RECOVERS this input (no usable trees, no
+    // named classes) with parseFailed=FALSE. The ACTUAL contract: the
+    // recovered-but-empty parse yields ZERO named types,
     // so the index is INERT for the file and the textual R3 fallback
     // owns it — fail-closed by emptiness, never by the flag.
     assertFalse(facts.parseFailed(),
