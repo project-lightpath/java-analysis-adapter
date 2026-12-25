@@ -26092,6 +26092,71 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * M2-D (the ensemble-union round's R1 probe — the TL12 coverage
+   * comment's claim pinned): the DECLINE CORRECTION comment at the
+   * wildcard arm states "the QUALIFIED contains arm is covered by the
+   * same decline inside
+   * QualifiedCanonicalResolution.qualifiedCanonicalRootShadows" —
+   * this cell pins that claim against QCR's ACTUAL arms. A
+   * QUALIFIED canonical {@code @jakarta.enterprise.inject.Produces}
+   * on an escape-bearing COMPILED_CLEAN file (the same benign
+   * local-variable escape as m2c) reaches the contains arm with no
+   * wildcard dependency at all; QCR's always-run escape guard
+   * (FIRST conjunct of the root-shadow consult, before every import
+   * arm) answers shadowed and the contains arm's {@code !} conjunct
+   * declines the producer admit. Over-decline receipted (the S2a
+   * residual (a) class — the explicit-import admit stays ungated per
+   * m2b's contract, but the QUALIFIED spelling declines with the
+   * file); the probe verifies the coverage claim TRUE, so the
+   * comment stands.
+   */
+  @Test
+  void m2dQualifiedProducesOnEscapeBearingFileDeclinesViaQcr()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-m2d-qualified-producer-escape-declines/src/main/java");
+    writeCdiProducerStubs(root);
+    write(root, "demo/WidgetM2d.java", """
+        package demo;
+        public class WidgetM2d { }
+        """);
+    write(root, "demo/ProducerM2d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \\u0040ApplicationScoped
+        public class ProducerM2d {
+          int aux = 1;
+          @jakarta.enterprise.inject.Produces
+          WidgetM2d make() { return null; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 17);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.ProducerM2d").orElseThrow();
+    JavacSourceSymbolIndex mirror = mirrorGuarded(scanner.context);
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the escaped ApplicationScoped DECODES (JLS 3.3) "
+            + "and the stubs close the dependency gap — the file is "
+            + "COMPILED_CLEAN; codes: "
+            + mirror.errorCodesFor(file.path().toAbsolutePath().normalize()));
+    String block = MirrorMemberExtraction.methods(scanner, file).stream()
+        .filter(method -> method.name().equals("make"))
+        .findFirst().orElseThrow().annotationBlock();
+    assertTrue(block.contains("jakarta.enterprise.inject.Produces"),
+        "the textual degradation table keeps the qualified spelling "
+            + "in the annotation block (the whole-file mirror decline); "
+            + "block: " + block);
+    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            scanner, file, "demo.ProducerM2d", block),
+        "the QUALIFIED contains arm declines on an escape-bearing file "
+            + "through QCR's always-run guard — the TL12 coverage "
+            + "comment's claim, pinned (a false DEFINITE producer fact "
+            + "is the primary bug class)");
+  }
+
+  /**
    * M3 (FIX_19 — round 2, bot 5048758160): a CONSTRUCTOR row from the
    * mirror-primary member table never produces a ROUTE. The mirror
    * indexes constructors as kind "constructor" carrying the owner's
