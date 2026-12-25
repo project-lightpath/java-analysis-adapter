@@ -2148,13 +2148,12 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " (javac rejects the edge); the identity compare"
             + " abstains where a simple-name suffix match SHADOWED");
 
-    // (5) the QUALIFIED permits entry (CodeRabbit round 9: the
-    // clause permits qualified type names, JLS 8.1.6) —
-    // `permits demo.Usage` must not double-prefix.
-    // (The round-21 A3 audit, 5028899068: KEEP — Base and Usage
-    // are already in ONE package (demo); the qualified spelling is
-    // deliberate JLS 8.1.6 spelling coverage, not a cross-package
-    // sealed violation.)
+    // (5) the QUALIFIED permits entry (the clause permits qualified
+    // type names, JLS 8.1.6) — `permits demo.Usage` must not
+    // double-prefix. (KEEP: Base and Usage are already in ONE
+    // package (demo); the qualified spelling is deliberate JLS
+    // 8.1.6 spelling coverage, not a cross-package sealed
+    // violation.)
     Path eRoot = root("permits-qualified");
     write(eRoot, "demo/Usage.java",
         "package demo;\n"
@@ -2302,12 +2301,12 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " receipt) — the locallyEnclosed form catches what"
             + " isLocalType missed");
 
-    // (10) the round-14 pin: a method-local namesake in an
-    // OTHER-package PACKAGED file (Holder.m's local Base — excluded
-    // by the package-equality filter BEFORE the local filter ever
-    // sees it; NOT a compact-unit shape, which is cell 48's
-    // territory under the release-25 context) never blocks a valid
-    // same-CU superclass.
+    // (10) a method-local namesake in an OTHER-package PACKAGED
+    // file (Holder.m's local Base — excluded by the
+    // package-equality filter BEFORE the local filter ever sees
+    // it; NOT a compact-unit shape, which is cell 48's territory
+    // under the release-25 context) never blocks a valid same-CU
+    // superclass.
     Path jRoot = root("other-file-local-namesake");
     write(jRoot, "other/Holder.java",
         "package other;\n"
@@ -3232,9 +3231,9 @@ final class WildcardSameCompilationUnitExtendsTest {
    * the entry equals the candidate's DOTTED FORM (nesting joins
    * become dots, literal {@code $} preserved) or that form minus its
    * package prefix (the package-relative spelling).
-   * The round-21 A3 audit (5028899068): KEEP — every hierarchy in
-   * this family is already in ONE package (demo: the sealed Base
-   * and the member Top.Usage); the QUALIFIED `demo.Top.Usage` /
+   * KEEP: every hierarchy in this family is already in ONE
+   * package (demo: the sealed Base and the member Top.Usage); the
+   * QUALIFIED `demo.Top.Usage` /
    * `Top.Usage` / `demo.Top$Usage` spellings are the cell's
    * deliberate subject (dotted-form identity matching), not
    * cross-package sealed violations. Arms (3)-(5) remain
@@ -3381,12 +3380,11 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * Cell 30-cr13 (RED, the round-13 thread 5009206418): the
-   * QUALIFIED back edge — A extends p.B, B extends p.A in one
-   * file; the raw-token pre-check misses the qualified spelling
-   * and the walk mints SHADOWED over the cyclic pair (javac:
-   * cyclic inheritance, the r11-8 family). The tri-state
-   * identity mapping (§29.5): the qualified back edge resolving
+   * Cell 30-cr13 (RED): the QUALIFIED back edge — A extends p.B, B
+   * extends p.A in one file; the raw-token pre-check misses the
+   * qualified spelling and the walk mints SHADOWED over the cyclic
+   * pair (javac: cyclic inheritance). The tri-state identity
+   * mapping (PLAN-321 §2.7): the qualified back edge resolving
    * to the occurrence declaration ⇒ CYCLIC.
    */
   @Test
@@ -3412,7 +3410,7 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * Cell 30-cr13b (control, the §29.5 classpath shape): the
+   * Cell 30-cr13b (control — the classpath shape): the
    * qualified back edge resolving NONE-OF — the classpath type
    * is provably not the occurrence declaration (the occurrence
    * IS a walked source); the verdict is unchanged (the
@@ -3441,24 +3439,18 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * Cell 30-r20b (RED, thread 5023540997 — the superclass's scope):
-   * `interface A<Outer> extends B` and `interface B extends
-   * Outer.Face` in one file — the back-edge names come from B's
-   * clause, resolved in B's scope; the occurrence's type parameter
-   * Outer must NOT apply to them. The pre-fix consult passed the
-   * occurrence's level and the Outer head matched A's type
-   * parameter — the lookup abstained and the valid inherited
-   * member degraded UNPROVABLE. Must keep its SHADOWED. The
-   * recall-run legality probe (registered residual): making the
-   * clause LEGAL (a same-file `class Other` holding an interface
-   * Face, B extends Other.Face) flips the verdict UNPROVABLE —
-   * the canonical dotted consult abstains on the resolvable
-   * same-file qualified shape, an over-decline residual of the
-   * tri-state back-edge family that predates this PR. REGISTERED
-   * for follow-up; the cell keeps its receipted subject over the
-   * thread-5023540997 shape (the error-typed fixture's fragility
-   * noted — its parse-error gates could independently alter the
-   * verdict).
+   * Cell 30-r20b (RED — the superclass's scope): `interface
+   * A<Outer> extends B` and `interface B extends Outer.Face` in one
+   * file — the back-edge names come from B's clause, resolved in
+   * B's scope; the occurrence's type parameter Outer must NOT
+   * apply to them. Must keep its SHADOWED. REGISTERED residual
+   * (probe-grounded): making the clause LEGAL (a same-file `class
+   * Other` holding an interface Face, B extends Other.Face) flips
+   * the verdict UNPROVABLE — the canonical dotted consult abstains
+   * on the resolvable same-file qualified shape, an over-decline
+   * residual of the tri-state back-edge family; the cell keeps its
+   * subject over the error-typed shape (whose parse-error gates
+   * could independently alter the verdict).
    */
   @Test
   void backEdgeResolvesAtSuperclassLevelNotOccurrenceLevel()
@@ -3485,13 +3477,13 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * Cell 30-r20c (RED, thread 5023541010 — the retry gate): the
-   * original scoped lookup RESOLVES `Outer.Face` through a
-   * single-type import; the package-relative retry still
-   * scope-resolved `p.Outer.Face`, and a same-file class `p`
-   * without member `Outer` made that lookup abstain — the valid
-   * inherited edge degraded UNPROVABLE. The retry's scoped
-   * consult runs only on an original MISS; must keep SHADOWED.
+   * Cell 30-r20c (RED — the retry gate): the original scoped lookup
+   * RESOLVES `Outer.Face` through a single-type import; the
+   * package-relative retry must never re-consult the scope over a
+   * resolved original (a same-file class `p` without member
+   * `Outer` would make that lookup abstain and degrade the valid
+   * inherited edge UNPROVABLE). The retry's scoped consult runs
+   * only on an original MISS; must keep SHADOWED.
    */
   @Test
   void resolvedOriginalScopedLookupSkipsRetryScopeConsult()
@@ -3527,11 +3519,11 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * Cell 30-r20f (PROBE, the synthesis F5 — the unnamed-package
-   * type-qualified back edge): a same-file cycle in the UNNAMED
-   * package where B extends the type-qualified spelling — the
-   * package-relative retry skips (blank package) and the main
-   * identity path must still catch the cycle. Expected: UNPROVABLE.
+   * Cell 30-r20f (PROBE — the unnamed-package type-qualified back
+   * edge): a same-file cycle in the UNNAMED package where B
+   * extends the type-qualified spelling — the package-relative
+   * retry skips (blank package) and the main identity path must
+   * still catch the cycle. Expected: UNPROVABLE.
    */
   @Test
   void unnamedPackageQualifiedBackEdgeStillCyclic() throws IOException {
@@ -3558,13 +3550,13 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * Cell 30-r20d (RED, thread 5025386929 — the scoped identity):
-   * `import imp.p;` shadows the package qualifier — the name
-   * `p.A` scoped-resolves to `imp.p`'s member A while the
-   * canonical lookup binds the occurrence itself; the identity
-   * check comparing the CANONICAL target reported a false cycle.
-   * The identity consult uses the scoped target when it resolves;
-   * the acyclic inherited member keeps its verdict.
+   * Cell 30-r20d (RED — the scoped identity): `import imp.p;`
+   * shadows the package qualifier — the name `p.A` scoped-resolves
+   * to `imp.p`'s member A while the canonical lookup binds the
+   * occurrence itself; an identity check comparing the CANONICAL
+   * target reports a false cycle. The identity consult uses the
+   * scoped target when it resolves; the acyclic inherited member
+   * keeps its verdict.
    */
   @Test
   void cycleIdentityUsesScopeResolvedTarget() throws IOException {
@@ -3596,12 +3588,12 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * Cell 30-cr15 (RED, the round-15 thread 5010190269): the
-   * PACKAGE-RELATIVE qualified back edge — `Outer.A` in package p
-   * names `p.Outer.A` (the same-package qualified form); the
-   * canonical noneOf miss read as "provably not the occurrence"
-   * and the cyclic pair escaped the guard. The retry resolves
-   * the package-prefixed spelling through the same tri-state.
+   * Cell 30-cr15 (RED): the PACKAGE-RELATIVE qualified back edge —
+   * `Outer.A` in package p names `p.Outer.A` (the same-package
+   * qualified form); a canonical noneOf miss read as "provably not
+   * the occurrence" lets the cyclic pair escape the guard. The
+   * retry resolves the package-prefixed spelling through the same
+   * tri-state.
    */
   @Test
   void packageRelativeBackEdgeCycleAbstains() throws IOException {
@@ -3629,14 +3621,13 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * Cell 30-cr16 (RED, the missed round-15 thread 5009969273):
-   * the MIXED CLAUSE — `interface B extends A, p.Outer.A` with an
-   * UNRELATED imp.A imported: the simple name A matches the
-   * unrelated import, the simple-name fast path fired, and the
-   * qualified cyclic edge p.Outer.A was never scanned (the
-   * qualified loop sat INSIDE the not-contains branch). The
-   * qualified scan now runs unconditionally. javac: the hierarchy
-   * is cyclic ("cyclic inheritance").
+   * Cell 30-cr16 (RED): the MIXED CLAUSE — `interface B extends
+   * A, p.Outer.A` with an UNRELATED imp.A imported: the simple
+   * name A matches the unrelated import, the simple-name fast
+   * path fires, and the qualified cyclic edge p.Outer.A is never
+   * scanned (a qualified loop sitting INSIDE the not-contains
+   * branch). The qualified scan runs unconditionally. javac: the
+   * hierarchy is cyclic ("cyclic inheritance").
    */
   @Test
   void mixedClauseQualifiedCycleAbstains() throws IOException {
@@ -3667,17 +3658,17 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * Cell 30-cr17 (thread 5011238104, PLAN-321 §33.5): the QUALIFIED
-   * back-edge arm resolves a same-package qualified spelling and
-   * checks only DECLARATION IDENTITY — it never validates the KIND
-   * of the resolved edge. Here B's back edge `p.Face` resolves to a
-   * source INTERFACE; a CLASS cannot extend an interface (JLS 8.1.4),
-   * so the hierarchy is error-typed and the consult must fail closed
-   * (reject/return-true per the A2 amendment, matching the existing
-   * kind gates at the tail loop and D3-T8) — never SHADOWED from
-   * B.Path over the error-typed CU. Pre-fix the identity check (Face
-   * is not A) returns not-cyclic and the inherited member mints
-   * SHADOWED.
+   * Cell 30-cr17 (PLAN-321 §2.7): the QUALIFIED back-edge arm
+   * resolves a same-package qualified spelling and checks only
+   * DECLARATION IDENTITY — it never validates the KIND of the
+   * resolved edge. Here B's back edge `p.Face` resolves to a
+   * source INTERFACE; a CLASS cannot extend an interface (JLS
+   * 8.1.4), so the hierarchy is error-typed and the consult must
+   * fail closed (reject/return-true per the A2 amendment, matching
+   * the existing kind gates at the tail loop and D3-T8) — never
+   * SHADOWED from B.Path over the error-typed CU (the identity
+   * check alone — Face is not A — would return not-cyclic and
+   * mint SHADOWED).
    */
   @Test
   void qualifiedBackEdgeKindGateRejectsClassExtendsInterface() throws IOException {
@@ -3696,7 +3687,7 @@ final class WildcardSameCompilationUnitExtendsTest {
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         seam("qualified-kind-gate", root, "p.A", "Path").verdict(),
-        "R17-5: the resolved qualified edge B extends p.Face is"
+        "the resolved qualified edge B extends p.Face is"
             + " kind-INCOMPATIBLE (class extends interface) — the"
             + " consult rejects (cyclic/abstain), never SHADOWED"
             + " over the error-typed CU");
@@ -3725,7 +3716,7 @@ final class WildcardSameCompilationUnitExtendsTest {
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.SHADOWED,
         seam("qualified-kind-gate-class-control", root, "p.A", "Path").verdict(),
-        "R17-5 control (b): a compatible class-to-class qualified edge"
+        "a compatible class-to-class qualified edge"
             + " keeps the inherited-member SHADOWED verdict unchanged");
   }
 
@@ -3752,18 +3743,16 @@ final class WildcardSameCompilationUnitExtendsTest {
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.SHADOWED,
         seam("qualified-kind-gate-interface-control", root, "p.A", "Path").verdict(),
-        "R17-5 control (c): a compatible interface-to-interface"
+        "a compatible interface-to-interface"
             + " qualified edge keeps the inherited-member SHADOWED"
             + " verdict unchanged");
   }
 
   /**
    * Cell 30-cr17 (d): the PACKAGE-RELATIVE RETRY gets the same kind
-   * gate (the bot's spec: "Apply the same validation to the
-   * package-relative retry"). B's back edge `Outer.Face` misses the
-   * canonical lookup and the R15-2 retry resolves `p.Outer.Face` —
-   * an interface — so the class-to-interface edge rejects: cyclic/
-   * abstain, never SHADOWED.
+   * gate. B's back edge `Outer.Face` misses the canonical lookup and
+   * the retry resolves `p.Outer.Face` — an interface — so the
+   * class-to-interface edge rejects: cyclic/abstain, never SHADOWED.
    */
   @Test
   void packageRelativeRetryKindGateRejectsClassExtendsInterface() throws IOException {
@@ -3784,13 +3773,13 @@ final class WildcardSameCompilationUnitExtendsTest {
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         seam("retry-kind-gate", root, "p.A", "Path").verdict(),
-        "R17-5 (d): the package-relative retry resolves Outer.Face to"
+        "the package-relative retry resolves Outer.Face to"
             + " p.Outer.Face (an interface) — the kind-incompatible"
             + " edge rejects the consult, never SHADOWED");
   }
 
   /**
-   * Cell 30-cr17 (e), the A2 mixed-clause probe: a MIXED extends
+   * Cell 30-cr17 (e) — the mixed-clause probe: a MIXED extends
    * clause carrying a COMPATIBLE simple edge (Valid) beside an
    * INCOMPATIBLE qualified edge (p.SomeClass — interface extends a
    * class). The kind gate must REJECT THE CONSULT (return true), not
@@ -3819,19 +3808,18 @@ final class WildcardSameCompilationUnitExtendsTest {
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         seam("mixed-kind-gate", root, "p.A", "Path").verdict(),
-        "R17-5 (e): the mixed clause's kind-incompatible qualified"
+        "the mixed clause's kind-incompatible qualified"
             + " edge (interface B extends class p.SomeClass) rejects"
             + " the WHOLE consult — not-cyclic fall-through must not"
             + " mint SHADOWED over the error-typed CU");
   }
 
   /**
-   * Cell 30-cr18b (RED, thread 5020841265 — the bot's exact
-   * fixture, same-file): A and B in ONE compilation unit; B's
-   * dotted back edge `Outer.Face` binds the IMPORTED interface
-   * in scope while the canonical lookup binds the unrelated
-   * package-Outer CLASS Face — the kind gate must consult the
-   * SCOPE-resolved target; the legal hierarchy keeps SHADOWED.
+   * Cell 30-cr18b (RED, same-file): A and B in ONE compilation
+   * unit; B's dotted back edge `Outer.Face` binds the IMPORTED
+   * interface in scope while the canonical lookup binds the
+   * unrelated package-Outer CLASS Face — the kind gate must consult
+   * the SCOPE-resolved target; the legal hierarchy keeps SHADOWED.
    */
   @Test
   void backEdgeKindGateUsesScopeResolutionSameFile() throws IOException {
@@ -3866,13 +3854,12 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * Cell 30-cr18 (RED, thread 5020841265 — the back-edge import
-   * scope): a dotted back edge whose IN-SCOPE bind (via the file's
-   * import) is kind-COMPATIBLE while the canonical lookup binds an
-   * unrelated same-named CLASS in another package — the kind gate
-   * must consult the SCOPE-resolved target; the legal hierarchy
-   * keeps its SHADOWED verdict (was: UNPROVABLE from the
-   * unrelated canonical bind).
+   * Cell 30-cr18 (RED — the back-edge import scope): a dotted back
+   * edge whose IN-SCOPE bind (via the file's import) is
+   * kind-COMPATIBLE while the canonical lookup binds an unrelated
+   * same-named CLASS in another package — the kind gate must consult
+   * the SCOPE-resolved target; the legal hierarchy keeps its
+   * SHADOWED verdict.
    */
   @Test
   void backEdgeKindGateUsesScopeResolution() throws IOException {
@@ -4542,8 +4529,8 @@ final class WildcardSameCompilationUnitExtendsTest {
    * "Top.Usage has private access"), and an entry whose supertype
    * resolves to a DIFFERENT same-CU Base (the nested Top.Base)
    * rejects (the probes21-t4 receipt: "invalid permits clause").
-   * The round-21 A3 audit (5028899068): KEEP — every hierarchy in
-   * this family is already in ONE package (demo); the QUALIFIED
+   * KEEP: every hierarchy in this family is already in ONE
+   * package (demo); the QUALIFIED
    * `demo.Top.Usage` spellings are deliberate dotted-form
    * coverage, not cross-package sealed violations. Arm (1) is
    * deliberately non-compiling with a non-definite assertion (the
@@ -6224,21 +6211,22 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * Cell 48 — the CodeRabbit round-2 finding on PR #381: the
-   * enclosing-edge deeper-hierarchy fallback read the resolved
-   * parent's header for LITERAL `extends` — an escaped spelling
-   * (`\u0065xtends`, JLS 3.3) read as CLEAR, the consult returned
-   * noneOf, and the outward rung selected the same-package top-level
-   * namesake (the false binding — the walk edge already read the
-   * parsed clause presence since round 1). The enclosing edge now
-   * reads the same parsed presence ({@code deeperHierarchyAbstains})
-   * and the escaped further hierarchy abstains.
+   * Cell 48 — the escaped enclosing-edge further-hierarchy cell: the
+   * enclosing-edge deeper-hierarchy fallback must read the resolved
+   * parent's header for LITERAL `extends` only if it cannot read the
+   * parsed clause presence — an escaped spelling (`\u0065xtends`,
+   * JLS 3.3) reads as CLEAR to the literal reader, the consult
+   * returns noneOf, and the outward rung selects the same-package
+   * top-level namesake (the false binding). The enclosing edge
+   * reads the same parsed presence
+   * ({@code deeperHierarchyAbstains}) and the escaped further
+   * hierarchy abstains.
    */
   @Test
   void escapedEnclosingDeeperHierarchyAbstains() throws IOException {
     // (1) the discriminator: Usage's further hierarchy is spelled with
-    // the escaped keyword — the literal fallback missed it and the
-    // resolution fell to the top-level namesake demo.M (a false
+    // the escaped keyword — a literal reader misses it and the
+    // resolution falls to the top-level namesake demo.M (a false
     // binding over an unenumerable inherited set); the parsed read
     // abstains.
     Path escapedRoot = root("enclosing-escaped-deeper");
@@ -6262,13 +6250,11 @@ final class WildcardSameCompilationUnitExtendsTest {
         abstains(escapedRoot, "demo.Top", "demo.Top$Outer$Deep", "M"),
         "an escaped extends in the enclosing parent still declares a"
             + " further hierarchy — the unenumerable inherited set"
-            + " abstains, never the outward namesake win (pre-fix:"
-            + " the literal fallback missed it and demo.M was"
-            + " selected)");
+            + " abstains, never the outward namesake win");
 
-    // (2) the plain-spelling control: the literal fallback catches it
-    // — abstains pre-fix and post-fix alike (the discriminator is the
-    // escape, not the shape).
+    // (2) the plain-spelling control: either reader catches it —
+    // abstains through both (the discriminator is the escape, not
+    // the shape).
     Path plainRoot = root("enclosing-plain-deeper");
     write(plainRoot, "demo/Top.java",
         "package demo;\n"
@@ -6310,9 +6296,8 @@ final class WildcardSameCompilationUnitExtendsTest {
    * control (the member stays the only same-CU Base — the i16-sameCU
    * javac receipt: the exclusion is CROSS-FILE only). Both arms run
    * under the release-25 context (compact units are a Java-25
-   * feature; the cell-22 builder pattern). PROBE CENSUS (the
-   * pre-push fresh-eyes round, run with each gate individually
-   * disabled via a scratch flag-gate): the SAME-PACKAGE gate is
+   * feature; the cell-22 builder pattern). PROBE CENSUS (run with
+   * each gate individually disabled via a scratch flag-gate): the SAME-PACKAGE gate is
    * PINNED by arm 1 (reds exactly arm 1 when disabled); the
    * crossCuBinaryCollision, permitsEntrySources,
    * qualifiedSupertypeIdentity, and resolveDotted gates are
@@ -6325,8 +6310,7 @@ final class WildcardSameCompilationUnitExtendsTest {
   void compactFileMemberNeverResolvesAcrossFiles() throws Exception {
     // (1) RED: the unnamed-package pair — the compact X.java member
     // beside an unnamed-package Usage.java. javac: "cannot find
-    // symbol" (i16c) — no binding exists; the pre-fix tree resolved
-    // X$Base and PROVEN'd over it.
+    // symbol" (i16c) — no binding exists.
     Path pairRoot = root("compact-pair");
     write(pairRoot, "X.java",
         "void main() {}\n"
@@ -6351,9 +6335,7 @@ final class WildcardSameCompilationUnitExtendsTest {
         "B5 (item 16): a compact unit's depth-zero member has no"
             + " package-level standing (JEP 512; i16c: 'cannot find"
             + " symbol') — the same-package consult must NOT resolve"
-            + " it; the unresolvable superclass abstains the walk"
-            + " (the pre-fix tree hit X$Base and PROVEN'd a"
-            + " fabricated hierarchy)");
+            + " it; the unresolvable superclass abstains the walk");
 
     // (2) the same-CU control: ONE compact unit holding main, the
     // member Base, and the Usage — the member is the only same-CU
@@ -6384,7 +6366,7 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " exclusion never fires same-file; the member-free"
             + " hierarchy clears and the arm's PROVEN stands");
 
-    // (3) the PACKAGE-UNFILTERED dotted arm (round-1 F11): a PACKAGED
+    // (3) the PACKAGE-UNFILTERED dotted arm: a PACKAGED
     // observer static-importing the compact member's dotted render —
     // javac cannot resolve X.Base at all (the compact member has no
     // canonical standing, JEP 512); the consult ABSTAINS through the
@@ -6436,8 +6418,8 @@ final class WildcardSameCompilationUnitExtendsTest {
    * short-circuits the walk on the marker: collect-abstain, skip —
    * the bit flows through {@code chain.abstained()} into
    * {@code clauseAbstained} and degrades the arm's PROVEN at
-   * WBR:393-399, and (round-2 finding 1) never walks UNRELATED
-   * anonymous bodies' levels. Arm 2 is the outside-body control;
+   * WBR:393-399, and never walks UNRELATED anonymous bodies'
+   * levels. Arm 2 is the outside-body control;
    * arm 3 the RECEIPTED over-abstention residual (no member holder:
    * javac binds the import — the blanket abstain over-declines it;
    * safe direction, pinned visible).
@@ -6447,7 +6429,7 @@ final class WildcardSameCompilationUnitExtendsTest {
     // (1) RED: the annotation DIRECTLY in the anonymous body (the
     // declaring-free shape — the marker-keyed chain matches nothing)
     // — javac binds the inherited Holder.Base member Path
-    // (R351-17); the pre-fix tree PROVEN'd the jakarta canonical.
+    // (R351-17).
     Path holderRoot = root("anonymous-holder");
     write(holderRoot, "demo/Usage.java",
         "package demo;\n"
@@ -6482,8 +6464,7 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " degrades (javac binds the INHERITED Holder.Base member"
             + " — R351-17, the final-top-level control compiles inside"
             + " the body and fails outside — never the jakarta"
-            + " canonical; the pre-fix tree PROVEN'd the fabricated"
-            + " binding over the empty marker-keyed chain)");
+            + " canonical)");
 
     // (2) the outside-body control: the SAME extends outside the
     // body binds the top-level Base (javac-legal) — the member
@@ -6563,8 +6544,8 @@ final class WildcardSameCompilationUnitExtendsTest {
 
     // (4) the born-green DECLARING pin: the body DECLARES a class —
     // the marker-keyed chain matches it and the local-class guard
-    // already abstains (pre and post; the short-circuit only makes
-    // the abstention unconditional).
+    // abstains (the short-circuit only makes the abstention
+    // unconditional).
     Path declaringRoot = root("anonymous-declaring");
     write(declaringRoot, "demo/Usage.java",
         "package demo;\n"
@@ -6585,9 +6566,8 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "}\n");
     SourceMetadataScanner declaringScanner =
         scanner("anonymous-declaring", declaringRoot);
-    // The nested-containment render receipt (the pre-push fresh-eyes
-    // round): the annotation inside U (a type DECLARED in the
-    // anonymous body) renders the MARKER through the scanner's own
+    // The nested-containment render receipt: the annotation inside U
+    // (a type DECLARED in the anonymous body) renders the MARKER through the scanner's own
     // computeContainingName — the nested shape cannot bypass the
     // short-circuit under a demo.Usage$1$U-style render.
     SourceMetadataScannerState.SourceFile declaringFile =
@@ -6716,17 +6696,16 @@ final class WildcardSameCompilationUnitExtendsTest {
    * with a literal-{@code $} top-level name
    * ({@code class Top$1L} beside a local {@code L} in Top — the
    * R351-15 family; javac renames the local's binary, so the pair is
-   * LEGAL, the round-6 probe). The retargeted readers themselves are
+   * LEGAL, probed). The retargeted readers themselves are
    * DEFENSE-IN-DEPTH (probe-verified behavior-identical on reachable
    * inputs: every caller null-checks the chain first). The seam arm
    * is the RED FLIP of the B9 AMBIGUOUS-bit fallback suppression:
-   * the pre-fix post-loop fallback member consult
-   * (memberTypeShadowsImportFor) is render-keyed and minted a
+   * the post-loop fallback member consult
+   * (memberTypeShadowsImportFor) is render-keyed and would mint a
    * definite SHADOWED over the top-level Top$1L's member at a site
-   * inside the unrelated local L (RED receipt, e698b5bb: expected
-   * UNPROVABLE but was SHADOWED); with the AMBIGUOUS bit only the
-   * render-keyed member lookup is suppressed (CodeRabbit round 1 on
-   * #369: the explicit-import arm stays reachable so its PROVEN
+   * inside the unrelated local L; with the AMBIGUOUS bit only the
+   * render-keyed member lookup is suppressed (the explicit-import
+   * arm stays reachable so its PROVEN
    * degrades before the same-package rungs — the cross-file
    * namesake arm pins that precedence) and the render-independent
    * rungs answer.
@@ -6784,8 +6763,8 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " abstains — never a first-match header's fabricated"
             + " clear over the collision");
 
-    // The CROSS-FILE NAMESAKE regression arm (CodeRabbit round 1 on
-    // #369, comment 4996330679): a separate same-package file
+    // The CROSS-FILE NAMESAKE regression arm: a separate
+    // same-package file
     // declaring demo.Path beside the EXPLICIT canonical import. The
     // ambiguous-owner suppression must skip ONLY the render-keyed
     // member lookup — the explicit-import arm still runs and its

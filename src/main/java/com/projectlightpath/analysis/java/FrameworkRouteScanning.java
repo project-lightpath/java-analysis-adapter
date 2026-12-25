@@ -278,7 +278,7 @@ final class FrameworkRouteScanning {
         return List.of();
       }
       List<String> methodPaths;
-      // The null sentinel's contract (the recall-9 doc): null means
+      // The null sentinel's contract: null means
       // the non-Quarkus arm never computed the trusted list — the
       // mint-guard's first conjunct encodes "non-Quarkus drops"; a
       // future framework joining this ladder must scope the variable
@@ -372,14 +372,14 @@ final class FrameworkRouteScanning {
             || !quarkusExplicitPath
             || !methodPaths.isEmpty()
             || !request.quarkusClassPath()
-            // Recall-8: the discriminator is the CONSULT's decline,
+            // The discriminator is the CONSULT's decline,
             // not the raw block sentinel — only the consult's decline
             // guarantees the decline-shaped empty list.
             || !UnicodeEscapeStructureConsult.declinesAtSeam(
                 request.file(), method.annotationBlock())) {
           return List.of();
         }
-        // Recall-9 no-op guard: an empty classPaths mints ZERO routes
+        // No-op guard: an empty classPaths mints ZERO routes
         // and the decline's marker never reaches the output — pin the
         // class slot the same way the method slot is pinned.
         if (classPaths.isEmpty()) {

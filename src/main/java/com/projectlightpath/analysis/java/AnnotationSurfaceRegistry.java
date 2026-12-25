@@ -275,9 +275,8 @@ final class AnnotationSurfaceRegistry {
   }
 
   /**
-   * Round 17 (CodeRabbit thread 5039303628): the MARKER-SPECIFIC
-   * owner-aware Resource consult — the enrichment's canonical
-   * decision. NOT {@link #injectionAnnotationDeclared} (marker-
+   * The MARKER-SPECIFIC owner-aware Resource consult — the
+   * enrichment's canonical decision. NOT {@link #injectionAnnotationDeclared} (marker-
    * agnostic: it ORs Inject/Autowired/Resource and would admit an
    * unshadowed {@code @Inject} in a mixed block, re-fabricating the
    * default through the back door). Carries the owner-scoped shadow

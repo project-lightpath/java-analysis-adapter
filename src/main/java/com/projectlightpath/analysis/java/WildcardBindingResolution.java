@@ -756,7 +756,7 @@ final class WildcardBindingResolution {
     // abstention, skip the walk (the degrade channel). Deliberate
     // over-abstention, a documented residual.
     if (SourceMetadataScanner.isAnonymousOwner(owner)) {
-      // The 5-arg merge: chainEstablished=TRUE preserves
+      // chainEstablished=TRUE preserves
       // main's semantics — the abstained bit is the degrade channel
       // for this shape; the rung-8 gate's flag stays out of it.
       return new InterleavedState(false, true, false, true, false);

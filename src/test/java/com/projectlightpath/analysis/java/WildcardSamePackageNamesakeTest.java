@@ -221,11 +221,9 @@ final class WildcardSamePackageNamesakeTest {
     write(root, "custom/Path.java",
         "package custom;\npublic @interface Path { String value() default \"\"; }\n");
     write(root, "custom/Usage.java", customUsage());
-    // PRIMARY half (the T-6 flip, #321 — PLAN-321 §3's sanctioned
-    // inventory): the namesake's resolved FQN IS the canonical —
+    // PRIMARY half: the namesake's resolved FQN IS the canonical —
     // the ladder CONTINUES past rung 3 and rung 8's PROVEN baseline
-    // trusts the wildcard (a wrong rung 3 mints SHADOWED here; the
-    // T-3 interim pin flipped).
+    // trusts the wildcard (a wrong rung 3 mints SHADOWED here).
     WildcardBindingResolution.Adjudication canonical = seamCustom(
         "canonical-identity", root, Set.of("custom.Path"), null);
     Assertions.assertEquals(
@@ -566,11 +564,10 @@ final class WildcardSamePackageNamesakeTest {
   }
 
   /**
-   * Cell 11 (the T-6 flip, #321 — PLAN-321 §3's audit): a MEMBER
-   * namesake ALONE (no top-level namesake anywhere) never shadows
-   * from another CU — rung 3 does not over-reach, every rung
-   * clears, and rung 8's PROVEN baseline trusts the wildcard
-   * binding (the interim-pin flip receipted in the GREEN commit).
+   * Cell 11 (the rung-8 baseline pin): a MEMBER namesake ALONE (no
+   * top-level namesake anywhere) never shadows from another CU —
+   * rung 3 does not over-reach, every rung clears, and the
+   * rung-8 PROVEN baseline trusts the wildcard binding.
    */
   @Test
   void nestedOnlyNamesakeDoesNotShadow() throws IOException {

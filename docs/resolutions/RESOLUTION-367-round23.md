@@ -93,3 +93,34 @@ pass — recorded in the rules repo's README at d78d393).
 Registered follow-ups: the wildcard-present flag on SupertypeEntry
 (issue filed), the declaration-identity duplicate-supertype family
 (issue filed).
+
+## Rounds 24-27 — rescued receipts (the plan-trim rescue scan)
+
+Items load-bearing at the PLAN-321 trim (2026-12-25) and not carried
+by the git history, the PR thread, or a code comment — one line each:
+
+1. The withdrawn private-head pin cell (Q3k): the self-nested
+   private-head shape never REACHES the (a) head gate (JLS 6.3 — the
+   class header is outside its members' scope; javac's own reading is
+   "package Hidden does not exist"); the gate's private arm is
+   defense-in-depth for imported-head shapes only (cited by
+   WildcardQualifiedNameResolutionTest:1109).
+2. The block-local sensor's `@Name` token scan is a hand-rolled
+   Java-syntax probe on the javac-first ruling's spirit-border; a
+   parse-based occurrence-scope subsumes its shapes by construction —
+   owner flag, joins #383's scope.
+3. #383's migration-scope enumeration of comment-stripped readers:
+   TextLayer16.hasExplicitMappingPath, JavacFrameworkQualifier
+   Families.qualifiers, TextLayer18.qualifierNames, the Universe
+   extends-header window; method-block comment escapes (the class
+   header got the raw threading, the method block did not).
+4. The hierarchy-admission rewrite's GREEN gate was RUN-AND-DIFF:
+   the 371 wildcard cells rerun, every verdict flip receipted; the
+   four deliberate flips were the composition (5023297648), the
+   same-file permits-on-ordinary reject (5023133773), the
+   permits-bounded implements slice (5023133790), and the
+   walkedSources scope (5023133723).
+5. The self-nested `@Path(value = @Path("/x"))` shape is a non-cell:
+   javac rejects it at compile time for a String-valued Path —
+   error-typed input, outside the adapter's compilable-site contract
+   (the wrapper-family hygiene receipt).

@@ -52,16 +52,9 @@ class BindingRulesLaneTest {
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
-  // The recall-run dedup: the shared list (the five
-  // private copies could drift when a seventh harness
-  // file lands — AGENTS: every HARNESS-listing lane
-  // carries ALL SIX; one constant, one edit).
-  private static final List<Path> HARNESS =
-      CaptureLaneSupport.HARNESS_SOURCES;
-
   private static CaptureLaneSupport.Fixture harnessFixture() {
     return new CaptureLaneSupport.Fixture()
-        .harnessSource(HARNESS.toArray(Path[]::new));
+        .harnessSource(CaptureLaneSupport.HARNESS_SOURCES.toArray(Path[]::new));
   }
 
   /** Runs the harness and parses the written envelope; asserts success. */

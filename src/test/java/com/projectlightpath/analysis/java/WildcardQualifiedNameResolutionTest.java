@@ -35,13 +35,13 @@ import org.junit.jupiter.api.io.TempDir;
  * <p>CHANNEL DISCIPLINE: every cell asserts at the
  * {@code fullUniverseTypeFile} SEAM (the {@code TypeResolution}
  * tri-state — hit identity, abstain, or provable none; the seam
- * has NO reason channel, the PLAN-321 §10 R3-1 receipt). The
+ * has NO reason channel, the PLAN-321 §2.2 seam receipt). The
  * javac ground truth is probed separately (P-q1..P-q12, the
  * pinned 17.0.21.1+2) — never dispositioned by inspection.
  *
  * <p>Every cell is deterministic and fires under any user. Zero
- * edits to existing cells; the PLAN-321 §3 sanctioned inventory
- * is receipted in the GREEN commits.
+ * edits to existing cells outside PLAN-321 §3's sanctioned
+ * inventory.
  */
 final class WildcardQualifiedNameResolutionTest {
 
@@ -57,7 +57,7 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   // ------------------------------------------------------------------
-  // Q17bz — the inherited-member head binding (thread 4995385584).
+  // Q17bz — the inherited-member head binding.
   // ------------------------------------------------------------------
 
   /**
@@ -141,14 +141,13 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * The recall pass's DEDUP cell (the third recall's HIGH): TWO
-   * on-demand imports supplying the SAME inherited member type —
-   * `import p.Parent.*;` (the declared side) and `import p.Child.*;`
-   * (Child inherits Head from Parent) — resolve the IDENTICAL
-   * declaration p.Parent.Head. JLS 6.5.5.1's ambiguity rule fires
-   * only on DIFFERENT types; the former candidate join double-counted
-   * the same declaration and abstained a legal, unambiguous binding.
-   * Must HIT.
+   * The DEDUP cell: TWO on-demand imports supplying the SAME
+   * inherited member type — `import p.Parent.*;` (the declared side)
+   * and `import p.Child.*;` (Child inherits Head from Parent) —
+   * resolve the IDENTICAL declaration p.Parent.Head. JLS 6.5.5.1's
+   * ambiguity rule fires only on DIFFERENT types; the candidate join
+   * must dedup by declaration identity or it double-counts the same
+   * declaration and abstains a legal, unambiguous binding. Must HIT.
    */
   @Test
   void duplicateInheritedCandidateDeduplicatesToHit() throws IOException {
@@ -177,17 +176,15 @@ final class WildcardQualifiedNameResolutionTest {
             "Head.Tail"),
         "both imports supply the SAME declaration — the join dedups"
             + " by (file, declarationStart) and the unique binding"
-            + " HITS (pre-fix: the double-count abstained)");
+            + " HITS");
   }
 
   /**
-   * Q17ca (RED, thread 5052243161): a `final interface` direct
-   * subinterface of a sealed interface is javac-illegal ("illegal
-   * combination of modifiers: interface and final" — probed); the
-   * sealed-hierarchy modifier gate accepted Child's final flag and
-   * the dotted resolution minted p.Child$Head$Tail over the invalid
-   * hierarchy. The gate must be declaration-kind-aware: an interface
-   * requires sealed or non-sealed; final stays valid for classes.
+   * Q17ca (RED): a `final interface` direct subinterface of a sealed
+   * interface is javac-illegal ("illegal combination of modifiers:
+   * interface and final" — probed); the sealed-hierarchy modifier
+   * gate must be declaration-kind-aware: an interface requires
+   * sealed or non-sealed; final stays valid for classes.
    */
   @Test
   void finalInterfaceSubinterfaceAbstains() throws IOException {
@@ -289,14 +286,13 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * The recall pass's SIXTH-reader cell (the third recall's MEDIUM):
-   * an ESCAPED extends spelling on the prefix — `Child extends
-   * \u0046ather` — folds before lexing (parseErrorsInHeader == 0)
-   * and read as a clause-less prefix by the textual reader; the
-   * inherited-head consult fell to the package reading, which minted
-   * the unrelated-package FALSE HIT. The facts-first arm reads the
-   * folded clause name; the binding resolves through Father's member
-   * — never the package Head.
+   * The ESCAPED-extends cell: an escaped extends spelling on the
+   * prefix — `Child extends \u0046ather` — folds before lexing
+   * (parseErrorsInHeader == 0) and reads as a clause-less prefix by
+   * the textual reader; the inherited-head consult would fall to the
+   * package reading and mint the unrelated-package FALSE HIT. The
+   * facts-first arm reads the folded clause name; the binding
+   * resolves through Father's member — never the package Head.
    */
   @Test
   void escapedExtendsOnPrefixBindsInheritedHead() throws IOException {
@@ -329,21 +325,19 @@ final class WildcardQualifiedNameResolutionTest {
             "Head.Tail"),
         "the escaped extends spelling folds to Father — the inherited"
             + " head resolves through the facts arm, never the"
-            + " unrelated package Head (pre-fix: the textual reader"
-            + " saw no clause and the package reading minted"
-            + " Head.Tail)");
+            + " unrelated package Head");
   }
 
   /**
-   * The round-23 arm-2 gate cell (the validation-run-3 finding): a
-   * SPLIT PACKAGE — {@code demo} a walked source package,
-   * {@code demo.extra} a real package on the binary media — is legal
-   * Java; the arm-2 abstain's javac-error justification ("the
-   * spelling resolves nowhere") required the package absent from the
-   * BINARY inputs too. The prefix is a GENUINE MISS (continue), so
-   * the OTHER import's head still resolves — the old arm-2 abstain
-   * terminated the WHOLE resolution (the M2 propagation rule) over a
-   * CU javac compiles cleanly. Must HIT via p.Head.Tail.
+   * The arm-2 gate cell: a SPLIT PACKAGE — {@code demo} a walked
+   * source package, {@code demo.extra} a real package on the binary
+   * media — is legal Java; the arm-2 abstain's javac-error
+   * justification ("the spelling resolves nowhere") requires the
+   * package absent from the BINARY inputs too. The prefix is a
+   * GENUINE MISS (continue), so the OTHER import's head still
+   * resolves — an arm-2 abstain here terminates the WHOLE
+   * resolution (the M2 propagation rule) over a CU javac compiles
+   * cleanly. Must HIT via p.Head.Tail.
    */
   @Test
   void splitPackageOnBinaryMediaIsGenuineMiss() throws IOException {
@@ -368,20 +362,20 @@ final class WildcardQualifiedNameResolutionTest {
         hit(scanner, file(scanner, "demo.Usage"), "demo.Usage",
             "Head.Tail"),
         "the split-package import is a GENUINE MISS — the p.* head"
-            + " still resolves; the old arm-2 abstain terminated the"
-            + " whole resolution over legal Java");
+            + " still resolves (an arm-2 abstain here would terminate"
+            + " the whole resolution over legal Java)");
   }
 
   /**
-   * The round-24 premise cell (thread 5048582060): the split-package
-   * fixture's media package must be JAVAC-REAL — javac marks a
-   * package as existing only when its directory holds a class or
-   * source file (probe r24-1 against the pinned 17.0.21.1: an EMPTY
+   * The split-package premise cell: the split-package fixture's
+   * media package must be JAVAC-REAL — javac marks a package as
+   * existing only when its directory holds a class or source file
+   * (probe r24-1 against the pinned 17.0.21.1: an EMPTY
    * demo/extra directory javac-errors "package demo.extra does not
    * exist" at exit 1; a planted Marker.class compiles at exit 0; a
    * STUB classfile also satisfies existence, which is why the
    * q4-binary/q5-binary-found sibling fixtures — every one plants a
-   * file — never shared this defect). The split-package cell's
+   * file — never share this defect). The split-package cell's
    * premise ("a CU javac compiles cleanly") is FALSE against an
    * empty directory; this cell re-establishes it by compiling the
    * fixture's import shape against the fixture's own media.
@@ -409,14 +403,14 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * The round-24 control premise pin (thread 5048582060): the media
-   * control's justification ("the media cannot hold the full
-   * spelling — the javac-error premise holds") is pinned against the
-   * UNAMBIGUOUS planted form — p/Real.class compiled into the media,
-   * so p/ is a javac-real package, and javac STILL errors
-   * "package p.Missing does not exist" over `import p.Missing.*`
-   * (probe r24-1d: exit 1 in both the empty and planted forms; the
-   * planted form removes the empty-dir ambiguity entirely).
+   * The media-control premise pin: the media control's
+   * justification ("the media cannot hold the full spelling — the
+   * javac-error premise holds") is pinned against the UNAMBIGUOUS
+   * planted form — p/Real.class compiled into the media, so p/ is a
+   * javac-real package, and javac STILL errors "package p.Missing
+   * does not exist" over `import p.Missing.*` (probe r24-1d: exit 1
+   * in both the empty and planted forms; the planted form removes
+   * the empty-dir ambiguity entirely).
    */
   @Test
   void mediaControlPlantedPackageStillJavacErrors() throws IOException {
@@ -442,10 +436,9 @@ final class WildcardQualifiedNameResolutionTest {
   /**
    * The Q17bz-c control with the media: the p.Missing shape where p
    * exists in source AND p/ exists on the media (a JAVAC-REAL
-   * package since round 24 — p/Real.class planted per thread
-   * 5048582060) — but p/Missing/ does NOT. The media cannot hold the
-   * full spelling, so the javac-error justification holds and the
-   * arm-2 abstain STILL fires.
+   * package — p/Real.class planted) — but p/Missing/ does NOT. The
+   * media cannot hold the full spelling, so the javac-error
+   * justification holds and the arm-2 abstain STILL fires.
    */
   @Test
   void unresolvablePrefixWithMediaStillAbstains() throws IOException {
@@ -475,15 +468,15 @@ final class WildcardQualifiedNameResolutionTest {
    * Q17bz-c (control): an UNRESOLVABLE on-demand prefix ABSTAINS —
    * never the package binding over the missing type (javac errors
    * "package Missing does not exist" when the first segment names a
-   * real package — the bot's inconclusive rule).
+   * real package).
    */
   @Test
   void unresolvableOnDemandPrefixAbstains() throws IOException {
     Path root = root("q17bz-inconclusive-control");
-    // The p package EXISTS (the bot's fixture shape) — the import
-    // `p.Missing.*` names a real package's missing member: javac
-    // errors the CU ("package Missing does not exist"), the
-    // error-typed shape — ABSTAIN, never the package binding.
+    // The p package EXISTS — the import `p.Missing.*` names a real
+    // package's missing member: javac errors the CU ("package
+    // Missing does not exist"), the error-typed shape — ABSTAIN,
+    // never the package binding.
     write(root, "p/Real.java",
         "package p;\n"
             + "public class Real {\n"
@@ -717,8 +710,7 @@ final class WildcardQualifiedNameResolutionTest {
    * Q2c (pin): a BLOCK-LOCAL head shadows the candidates below the
    * inner level — the lexical abstention carries into the qualified
    * path (never a package-reading fallback over the shadow). The
-   * occurrence level is the LOCAL-class render (the #349 CR-r3
-   * shape).
+   * occurrence level is the LOCAL-class render (the #349 shape).
    */
   @Test
   void blockLocalHeadAbstains() throws IOException {
@@ -833,13 +825,13 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   // ------------------------------------------------------------------
-  // Q3-cr5 — the round-5 health-gate family (the bot's thread
-  // 4995032514): the (a) head consult's same-package-unique mint is
-  // UNIQUENESS-DEPENDENT — under an unhealthy declared universe (a
-  // declared-but-missing source root can hide the duplicate
-  // namesake) the qualified spelling ABSTAINS, never a definite
-  // tail-walked HIT; the import-based definite exits, the same-CU
-  // mint, and the healthy universe keep the HIT (PLAN-321 §21.1).
+  // Q3-cr5 — the health-gate family: the (a) head consult's
+  // same-package-unique mint is UNIQUENESS-DEPENDENT — under an
+  // unhealthy declared universe (a declared-but-missing source root
+  // can hide the duplicate namesake) the qualified spelling
+  // ABSTAINS, never a definite tail-walked HIT; the import-based
+  // definite exits, the same-CU mint, and the healthy universe keep
+  // the HIT (PLAN-321 §2.2).
   // ------------------------------------------------------------------
 
   /**
@@ -873,12 +865,11 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * Q3e (RED, the bot's exact trigger): the unique same-package
-   * qualified head under the unhealthy universe — the missing
-   * declared root can hide a duplicate namesake, so the
-   * count-based mint is unprovable ⇒ ABSTAIN, never the definite
-   * tail-walked HIT (the M-2 propagation rule carried into the
-   * (a) head stage).
+   * Q3e (RED): the unique same-package qualified head under the
+   * unhealthy universe — the missing declared root can hide a
+   * duplicate namesake, so the count-based mint is unprovable ⇒
+   * ABSTAIN, never the definite tail-walked HIT (the M-2
+   * propagation rule carried into the (a) head stage).
    */
   @Test
   void qualifiedSamePackageHeadUnhealthyAbstains() throws IOException {
@@ -899,8 +890,7 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * Q3f (control, the bot's "a healthy, unique demo.Outer must
-   * still resolve"): the same fixture under the HEALTHY universe —
+   * Q3f (control): the same fixture under the HEALTHY universe —
    * the same builder shape minus the missing declared root.
    */
   @Test
@@ -924,11 +914,10 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * Q3g (control, the bot's "preserve import-based definite
-   * exits"): the single-type import of the head keeps the HIT under
-   * the unhealthy universe — the import rung mints it (JLS 6.4.1,
-   * ahead of the same-package rung), the uniqueness gate never
-   * fires.
+   * Q3g (control): the single-type import of the head keeps the HIT
+   * under the unhealthy universe — the import rung mints it (JLS
+   * 6.4.1, ahead of the same-package rung), the uniqueness gate
+   * never fires.
    */
   @Test
   void qualifiedImportHeadUnhealthyStaysDefinite() throws IOException {
@@ -952,27 +941,21 @@ final class WildcardQualifiedNameResolutionTest {
             + " unhealthy universe (GROUP D)");
   }
 
-  /**
-   * Q3h was the plan-review amendment-2 co-existence control; the
-   * RED run showed the shape is UNREACHABLE as a HIT at this seam —
-   * the #346 same-CU rung's own co-presence guard abstains a
-   * same-CU top-level head beside a same-package namesake
-   * (fail-closed, more conservative than javac's 6.4.1 same-CU
-   * wins). Receipted in PLAN-321 §21.6: the identity
-   * discriminator's same-CU protection is therefore vacuously
-   * satisfied; its load-bearing halves are pinned by Q3e (the
-   * gate), Q3f (the healthy control), and Q3g (the import-based
-   * exclusion).
-   */
+  // Q3h withdrawn: the co-existence control shape is UNREACHABLE as
+  // a HIT at this seam — the #346 same-CU rung's co-presence guard
+  // abstains a same-CU top-level head beside a same-package
+  // namesake (fail-closed, more conservative than javac's 6.4.1
+  // same-CU wins). The live halves are Q3e (the gate), Q3f (the
+  // healthy control), Q3g (the import-based exclusion).
 
   /**
-   * Q4-cr7 (pin, the §23.6 scoping receipt): the (b) candidate
+   * Q4-cr7 (pin, PLAN-321 §2.2 scoping receipt): the (b) candidate
    * loop's noneOf means CONTINUE — `import other.Outer.*;` (a
    * declared type lacking the member) beside `import p2.*;` with
    * `p2.Head` declared is LEGAL Java (the javac probe, exit 0 —
    * p2.Head binds); the site keeps its DEFINITE resolution (the
-   * round-7 missing-member gate is scoped to the (c) package
-   * reading, where noneOf is trusted as proven absence).
+   * missing-member gate is scoped to the (c) package reading, where
+   * noneOf is trusted as proven absence).
    */
   @Test
   void memberlessTypeOnDemandCandidateKeepsDefinite() throws IOException {
@@ -999,18 +982,17 @@ final class WildcardQualifiedNameResolutionTest {
             "Head.Tail"),
         "the memberless type-on-demand candidate CONTINUES past the"
             + " noneOf — the missing-member gate never reaches the (b)"
-            + " loop (the §23.6 scoping receipt)");
+            + " loop (PLAN-321 §2.2)");
   }
 
   /**
-   * Q3-cr11 (RED, the round-11 thread 5005389859): the PRIVATE
-   * head under the render collision — the local L renders
-   * `p.Holder$1L` (the first local's ordinal) with a public
-   * member X; the top-level `Holder$1L` declares its own PRIVATE
-   * X with the nested Base. `import p.Holder$1L.X;` resolves the
-   * PRIVATE X (the local is locally-enclosed-excluded), and the
-   * accessibility gate must check THAT declaration — the first
-   * render match (the public local) is the WRONG one. javac
+   * Q3-cr11 (RED): the PRIVATE head under the render collision —
+   * the local L renders `p.Holder$1L` (the first local's ordinal)
+   * with a public member X; the top-level `Holder$1L` declares its
+   * own PRIVATE X with the nested Base. `import p.Holder$1L.X;`
+   * resolves the PRIVATE X (the local is locally-enclosed-excluded),
+   * and the accessibility gate must check THAT declaration — the
+   * first render match (the public local) is the WRONG one. javac
    * errors the import; the adapter must abstain.
    */
   @Test
@@ -1042,13 +1024,13 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   // ------------------------------------------------------------------
-  // Q3-cr6 — the round-6 (a) head accessibility family (the bot's
-  // thread 4996439510): a single-type import of an INACCESSIBLE
-  // head is a compile error at the use site (javac ground truth
-  // probed: "Hidden is not public in p; cannot be accessed from
-  // outside package" — ON THE IMPORT LINE); the (a) head gate
-  // applies the same prefixAccessibleToImporter discipline as the
-  // (b)/(c) stages before the tail walk (PLAN-321 §22.2).
+  // Q3-cr6 — the (a) head accessibility family: a single-type
+  // import of an INACCESSIBLE head is a compile error at the use
+  // site (javac ground truth probed: "Hidden is not public in p;
+  // cannot be accessed from outside package" — ON THE IMPORT LINE);
+  // the (a) head gate applies the same prefixAccessibleToImporter
+  // discipline as the (b)/(c) stages before the tail walk
+  // (PLAN-321 §2.2).
   // ------------------------------------------------------------------
 
   /**
@@ -1101,14 +1083,11 @@ final class WildcardQualifiedNameResolutionTest {
             + " mirror)");
   }
 
-  /**
-   * Q3k was the §22.5 amendment-1 pin cell (the self-nested
-   * private head); WITHDRAWN at the GREEN run — the shape never
-   * reaches the head gate: the class header is outside its own
-   * members' scope (JLS 6.3), the (a) consult returns noneOf, and
-   * javac's own reading is "package Hidden does not exist" (the
-   * probed ground truth). Receipted in PLAN-321 §22.5.
-   */
+  // Q3k withdrawn: the self-nested private head never reaches the
+  // head gate — the class header is outside its own members' scope
+  // (JLS 6.3), the (a) consult returns noneOf, and javac's own
+  // reading is "package Hidden does not exist" (the probed ground
+  // truth; receipted in docs/resolutions/RESOLUTION-367-round23.md).
 
   // ------------------------------------------------------------------
   // Q4 — the on-demand head family.
@@ -1214,13 +1193,12 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * Q4e (RED, thread 5023297635 — the round-19 direct-head edge
-   * validation): the prefix DIRECTLY declares the head, but its own
+   * Q4e (RED): the prefix DIRECTLY declares the head, but its own
    * hierarchy edge is INVALID — `p.Child extends p.Base` with a
    * FINAL Base is javac-rejected ("cannot inherit from final
    * Base"); the direct-head hit must ABSTAIN before the (b)
    * candidate stage, never a HIT over the error-typed supplier
-   * hierarchy. Was: a clean `p.Child$Head$Tail` hit.
+   * hierarchy.
    */
   @Test
   void onDemandHeadDirectOverInvalidEdgeAbstains() throws IOException {
@@ -1330,14 +1308,13 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * Q5d (RED, the round-7 thread 5001444511's sibling thread
-   * 5001444513): a MISSING MEMBER of a RESOLVED type prefix —
+   * Q5-cr7 (RED): a MISSING MEMBER of a RESOLVED type prefix —
    * `other.Outer` is a declared type, `other.Outer.Missing` has
    * no declaration; javac ground truth (probed): "cannot find
    * symbol" at the extends site (a member-miss, JLS 6.5 — never
    * a package miss, whose oracle is "package ... does not
    * exist"). The adapter must ABSTAIN, never mint the noneOf
-   * provable absence the M2 callers trust (PLAN-321 §23.2).
+   * provable absence the M2 callers trust (PLAN-321 §2.2).
    */
   @Test
   void missingMemberOfResolvedPrefixAbstains() throws IOException {
@@ -1356,12 +1333,11 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * R12-cr12 (RED, the round-12 thread 5008593755): the
-   * blank-package gate at the (b) ON-DEMAND candidate stage —
-   * the unnamed-package `a` renders the dotted form `a.Head`,
-   * masquerading as a package-qualified candidate under
-   * `import a.*;`; javac errors the import line ("package a does
-   * not exist" — the R1-8 oracle) and the adapter must abstain,
+   * R12-cr12 (RED): the blank-package gate at the (b) ON-DEMAND
+   * candidate stage — the unnamed-package `a` renders the dotted
+   * form `a.Head`, masquerading as a package-qualified candidate
+   * under `import a.*;`; javac errors the import line ("package a
+   * does not exist" — the R1-8 oracle) and the adapter must abstain,
    * never mint the definite tail-walked HIT. The sibling of
    * {@link #blankPackageMatchInvisibleFromPackagedCu} (the (c)
    * shape).
@@ -1387,12 +1363,12 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * R12.5a (RED, the §28.5 strengthening): the BLANK-OCCURRENCE
-   * mirror — `import a.*;` is illegal from ANY occurrence package
-   * (javac 17.0.21.1+2: "package a does not exist", exit 1, from a
-   * default-package CU too — an on-demand import can never legally
-   * name an unnamed-package type); the strengthened (b) gate
-   * abstains UNCONDITIONALLY on a blank-package candidate.
+   * R12.5a (RED): the BLANK-OCCURRENCE mirror — `import a.*;` is
+   * illegal from ANY occurrence package (javac 17.0.21.1+2:
+   * "package a does not exist", exit 1, from a default-package CU
+   * too — an on-demand import can never legally name an
+   * unnamed-package type); the strengthened (b) gate abstains
+   * UNCONDITIONALLY on a blank-package candidate (PLAN-321 §2.2).
    */
   @Test
   void blankPackageOnDemandFromDefaultOccurrenceAbstains()
@@ -1416,11 +1392,11 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * R12.5b (pin, the bot's dotted-prefix shape): `import
-   * Outer.Inner.*;` naming an unnamed-package type — the prefix
-   * resolution finds the member, the (b) candidate consult reaches
-   * the blank-package candidate, and the strengthened gate
-   * abstains (the same javac oracle: the import line errors).
+   * R12.5b (pin): `import Outer.Inner.*;` naming an
+   * unnamed-package type — the prefix resolution finds the member,
+   * the (b) candidate consult reaches the blank-package candidate,
+   * and the strengthened gate abstains (the same javac oracle: the
+   * import line errors).
    */
   @Test
   void blankPackageDottedPrefixOnDemandAbstains() throws IOException {
@@ -1446,14 +1422,13 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * Q5c (RED, the round-6 thread 4996439511): the DUPLICATE
-   * INTERMEDIATE QUALIFIER — two sources declaring `other.Outer`,
-   * one carrying the nested `Base`; the full-spelling match is
-   * unique (only one renders `other.Outer.Base`) but the site is
-   * javac-error-typed ("duplicate class: p.Outer" — the probed
-   * ground truth); the type-bearing-prefix consult abstains before
-   * the leaf is accepted (PLAN-321 §22.3). Q5a is the unique-prefix
-   * control.
+   * Q5-cr6 (RED): the DUPLICATE INTERMEDIATE QUALIFIER — two
+   * sources declaring `other.Outer`, one carrying the nested
+   * `Base`; the full-spelling match is unique (only one renders
+   * `other.Outer.Base`) but the site is javac-error-typed
+   * ("duplicate class: p.Outer" — the probed ground truth); the
+   * type-bearing-prefix consult abstains before the leaf is
+   * accepted (PLAN-321 §2.2). Q5a is the unique-prefix control.
    */
   @Test
   void duplicatePrefixPackageReadingAbstains() throws IOException {
@@ -1478,41 +1453,13 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * Q5b (pin): the duplicate FULL spelling — two declarations
-   * rendering the same dotted form abstain (R19-1) BEFORE any
-   * binary consult.
-   */
-  @Test
-  void duplicateFullSpellingAbstains() throws IOException {
-    Path root = root("q5-duplicate");
-    write(root, "other/Outer.java",
-        "package other;\n"
-            + "public class Outer {\n"
-            + "  public static class Base {\n"
-            + "  }\n"
-            + "}\n");
-    write(root, "other/Second.java",
-        "package other;\n"
-            + "public class Outer {\n"
-            + "  public static class Base {\n"
-            + "  }\n"
-            + "}\n");
-    write(root, "demo/Usage.java",
-        "package demo;\n"
-            + "public class Usage extends other.Outer.Base {\n"
-            + "}\n");
-    SourceMetadataScanner scanner = scanner("q5-duplicate", root);
-    abstains(scanner, file(scanner, "demo.Usage"), "demo.Usage",
-        "other.Outer.Base");
-  }
-
-  /**
    * Q18c (pin): the R3-1 SEAM ordering pin — the duplicate full
    * spelling under a HEALTHY universe with the binary provably
    * ABSENT answers the ABSTENTION where the conflating
    * implementation (duplicates ⇒ miss ⇒ binary ABSENT ⇒
    * {@code noneOf()}) would answer the provable miss: the
-   * abstain-vs-none discrimination that exists at the seam.
+   * abstain-vs-none discrimination that exists at the seam (the
+   * R19-1 duplicate-before-binary ordering).
    */
   @Test
   void duplicateFullSpellingAbstainsBeforeBinaryLookup() throws IOException {
@@ -1864,8 +1811,8 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   // ------------------------------------------------------------------
-  // The CodeRabbit round-1 cells (PLAN-321 §17/§18) — one per fold,
-  // each RED against the pre-fold tree.
+  // The stage-gate cells (PLAN-321 §2.2) — one per gate, each RED
+  // against the pre-gate tree.
   // ------------------------------------------------------------------
 
   /**
@@ -2106,11 +2053,11 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * R1-10 round-2 (the bot's probe shape): a protected member of a
-   * CLASS NESTED IN AN INTERFACE is NOT implicitly public — only
-   * members declared DIRECTLY in the interface are (JLS 9.5); the
-   * class's own modifiers govern its members, so the cross-package
-   * extends still errors at javac and the adapter abstains.
+   * R1-10b: a protected member of a CLASS NESTED IN AN INTERFACE is
+   * NOT implicitly public — only members declared DIRECTLY in the
+   * interface are (JLS 9.5); the class's own modifiers govern its
+   * members, so the cross-package extends still errors at javac and
+   * the adapter abstains.
    */
   @Test
   void tailProtectedInInterfaceNestedClassAbstains() throws IOException {
@@ -2144,9 +2091,9 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * R1-10 round-2 CONTROL: a member declared DIRECTLY in an
-   * interface IS implicitly public (JLS 9.5) — the cross-package
-   * extends resolves.
+   * R1-10b CONTROL: a member declared DIRECTLY in an interface IS
+   * implicitly public (JLS 9.5) — the cross-package extends
+   * resolves.
    */
   @Test
   void tailInterfaceOwnedMemberResolves() throws IOException {
@@ -2177,59 +2124,11 @@ final class WildcardQualifiedNameResolutionTest {
             : resolution.resolved().declaredName());
   }
 
-  /**
-   * Round-3 finding 1 (the bot's inline), SUPERSEDED at the round-21
-   * E2 fold (thread 4995385584): an INHERITED member head through a
-   * type-on-demand import (`import p.Child.*;` with Child inheriting
-   * Head from Parent) — javac binds the inherited `p.Parent.Head`.
-   * The pre-E2 receipt abstained (the safe direction over the
-   * package-reading false HIT); the E2 fold resolves the inherited
-   * path — the binding is p.Parent.Head.Tail, never the unrelated
-   * package Head. The over-decline receipt RETIRED.
-   */
-  @Test
-  void inheritedHeadThroughTypeOnDemandBindsParent() throws IOException {
-    Path root = root("r3-inherited-head");
-    write(root, "p/Parent.java",
-        "package p;\n"
-            + "public class Parent {\n"
-            + "  public static class Head {\n"
-            + "    public static class Tail {\n"
-            + "    }\n"
-            + "  }\n"
-            + "}\n");
-    write(root, "p/Child.java",
-        "package p;\n"
-            + "public class Child extends Parent {\n"
-            + "}\n");
-    // The unrelated package the package reading would bind.
-    write(root, "Head/Tail.java",
-        "package Head;\n"
-            + "public class Tail {\n"
-            + "}\n");
-    write(root, "demo/Usage.java",
-        "package demo;\n"
-            + "import p.Child.*;\n"
-            + "public class Usage extends Head.Tail {\n"
-            + "}\n");
-    SourceMetadataScanner scanner = WildcardTestHarness.scanner(
-        "r3-inherited-head", root, temp);
-    SourceMetadataScannerState.SourceFile file =
-        scanner.sourceFile("demo.Usage").orElseThrow();
-    WildcardBindingUniverse.TypeResolution resolution =
-        WildcardBindingUniverse.fullUniverseTypeFile(
-            scanner, file, "demo.Usage", "Head.Tail");
-    Assertions.assertFalse(resolution.abstain(),
-        "the inherited-member head RESOLVES through the inherited"
-            + " path — the pre-E2 abstention receipt retired");
-    Assertions.assertNotNull(resolution.resolved(),
-        "the inherited binding is a HIT, never noneOf");
-    Assertions.assertEquals("p.Parent$Head$Tail",
-        resolution.resolved().declaredName(),
-        "javac binds the inherited p.Parent.Head — the superclass"
-            + " is p.Parent.Head.Tail, never the unrelated package"
-            + " Head");
-  }
+  // The inherited-member head through a type-on-demand import
+  // (`import p.Child.*;` with Child inheriting Head from Parent)
+  // binds the inherited p.Parent.Head, never the unrelated package
+  // Head — pinned by inheritedHeadFromOnDemandImportBindsParent
+  // (the Q17bz cell above).
 
   /**
    * Round-4 MAJOR-1: a DUPLICATE type-on-demand prefix (two files
@@ -2718,8 +2617,7 @@ final class WildcardQualifiedNameResolutionTest {
   }
 
   /**
-   * Q17n (RED, thread 5011238098's resolution-lane manifestation,
-   * PLAN-321 §33.4): a `non-sealed` class whose direct supertype is
+   * Q17n (RED, PLAN-321 §2.7): a `non-sealed` class whose direct supertype is
    * ORDINARY (invalid Java) consulted as a STATIC-ON-DEMAND head
    * supplier — `import static p.Child.*` beside `import p2.*` with
    * `Usage extends Head.Tail`. Today the member-free Base clears

@@ -49,16 +49,10 @@ final class CaptureLaneSupport {
    *  target/test-classes tree (AGENTS #231 stale-fixture lesson). */
   private static final Path STUB_ROOT = Path.of("src/test/resources/capture/stubs");
 
-  /** The recall pass's helper dedup (one spelling, one edit — the two
-   *  lanes' private copies had diverged: AssemblyLaneTest counted
-   *  matches inline while FactoryProductLaneTest built a list).
-   *  BootAndCandidateLaneTest's own copy is ROUTED through here too
-   *  (the recall-4 sweep), so every lane shares one spelling. */
-  static List<JsonNode> candidateRows(
-      JsonNode envelope, String id) {
+  /** All candidates rows carrying the given id. */
+  static List<JsonNode> candidateRows(JsonNode envelope, String id) {
     List<JsonNode> rows = new ArrayList<>();
-    for (JsonNode row
-        : envelope.path("candidates")) {
+    for (JsonNode row : envelope.path("candidates")) {
       if (id.equals(row.path("id").asText())) {
         rows.add(row);
       }
@@ -66,10 +60,9 @@ final class CaptureLaneSupport {
     return rows;
   }
 
-  static JsonNode candidateRow(
-      JsonNode envelope, String id) {
-    List<JsonNode> rows =
-        candidateRows(envelope, id);
+  /** The single candidates row carrying the given id. */
+  static JsonNode candidateRow(JsonNode envelope, String id) {
+    List<JsonNode> rows = candidateRows(envelope, id);
     if (rows.size() != 1) {
       throw new AssertionError(
           "exactly one candidates row expected for '" + id + "' but found "
@@ -78,8 +71,8 @@ final class CaptureLaneSupport {
     return rows.get(0);
   }
 
-  static JsonNode onlyBinding(
-      JsonNode envelope) {
+  /** The single resolved binding of an envelope. */
+  static JsonNode onlyBinding(JsonNode envelope) {
     if (envelope.path("resolvedBindings").size() != 1) {
       throw new AssertionError(
           "exactly one binding row expected but found "
@@ -89,13 +82,9 @@ final class CaptureLaneSupport {
   }
 
   /**
-   * The SIX capture-harness sources (AGENTS: every HARNESS-listing
-   * lane must carry ALL SIX — an empty-classpath compile fails any
-   * missing file; the mechanical enforcement). THE SHARED CONSTANT
-   * (the recall-run dedup): five lanes carried this list as private
-   * copies in lockstep — a seventh harness file would have needed
-   * five synchronized edits. One constant, one edit. Read from the
-   * SOURCE tree (the #231 stale-fixture lesson).
+   * The SIX capture-harness sources, read from the SOURCE tree (AGENTS:
+   * every HARNESS-listing lane must carry ALL SIX — an empty-classpath
+   * compile fails any missing file; the #231 stale-fixture lesson).
    */
   static final List<Path> HARNESS_SOURCES = List.of(
       Path.of("tools/capture/CaptureMain.java"),
@@ -104,7 +93,6 @@ final class CaptureLaneSupport {
       Path.of("tools/capture/BindingScanner.java"),
       Path.of("tools/capture/GenericQualifierMatcher.java"),
       Path.of("tools/capture/FactoryProductRules.java"));
-
 
   private CaptureLaneSupport() {}
 

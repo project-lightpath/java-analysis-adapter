@@ -62,9 +62,9 @@ final class PermitsAstIndex {
   /**
    * One extends/implements clause entry: the
    * CLEAN NAME — annotations and generic arguments stripped by TREE
-   * DESCENT, never string surgery (probe receipts, pinned Temurin
-   * 17.0.21.1+2). Non-name recovery shapes ({@code ErroneousTree},
-   * empty) are not extractable — the #264 sibling-side residual.
+   * DESCENT, never string surgery. Non-name recovery shapes ({@code
+   * ErroneousTree}, empty) are not extractable — the #264
+   * sibling-side residual.
    */
   record SupertypeEntry(
       boolean simple, String spelling, String dottedForm, long start,
@@ -98,7 +98,7 @@ final class PermitsAstIndex {
 
   /**
    * Parses one source string (a whole compilation unit); never returns
-   * null. Fail-closed contract is EMPTINESS (the recall-4 receipt):
+   * null. Fail-closed contract is EMPTINESS:
    * javac recovers unusable sources to tree-less units with
    * {@code parseFailed == false}, so the index is INERT for the file
    * and the textual R3 fallback owns it; {@code parseFailed} marks
@@ -107,10 +107,9 @@ final class PermitsAstIndex {
    */
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   static UnitFacts parse(String source) {
-    // TEST-SEAM-ONLY default: the fixed name is the phantom-wrapper
-    // name the item-6 fix removed; production threads the FILE name
+    // TEST-SEAM-ONLY default: production threads the FILE name
     // (SourceMetadataScannerFileExtracts.unitNameOf) and never lands
-    // here. Receipt: the recall run's LOW.
+    // here — a fixed unit name mints a phantom wrapper (#368 item 6).
     return parse(source, "PermitsAstIndexSyntheticUnit");
   }
 
@@ -120,8 +119,7 @@ final class PermitsAstIndex {
    * synthesizes the compact-unit implicit class NAMED AFTER THE UNIT,
    * so a fixed name minted phantom {@code class PermitsAstIndex}
    * wrappers; named after the file, the wrapper is identifiable and
-   * the members' permits facts survive (probe receipts, pinned
-   * Temurin 25.0.5.1+2).
+   * the members' permits facts survive.
    */
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   static UnitFacts parse(String source, String unitName) {
@@ -183,8 +181,7 @@ final class PermitsAstIndex {
     // comments are folded first (JLS 3.3: translation precedes
     // comment recognition, so the folded terminator REALLY ends the
     // comment) — the fold is LENGTH-PRESERVING, so all offsets stay
-    // valid against the raw source (recall-run escape-awareness
-    // fold).
+    // valid against the raw source.
     String masked = JavaSourceText.maskStringLiterals(
         JavaSourceText.stripComments(foldLineTerminatorEscapes(source)));
     new TreePathScanner<Void, Void>() {
@@ -280,11 +277,11 @@ final class PermitsAstIndex {
       SourcePositionsSpans spans, Tree t) {
     Tree name = cleanNameTree(t);
     if (name instanceof IdentifierTree id && !id.getName().isEmpty()
-        // The recall-run fail-closed guard: javac recovery produces
-        // IDENTIFIER trees named "<error>" — never validated as a
-        // clean supertype naming (the permitsEntry sentinel rule; the
-        // recall-6 twin: a legal identifier can never contain the
-        // sentinel's angle brackets, so contains is exact).
+        // Fail-closed: javac recovery produces IDENTIFIER trees named
+        // "<error>" — never validated as a clean supertype naming
+        // (the permitsEntry sentinel rule: a legal identifier can
+        // never contain the sentinel's angle brackets, so contains
+        // is exact).
         && !id.getName().toString().contains("<error>")) {
       String spelling = id.getName().toString();
       return new SupertypeEntry(true, spelling, spelling,
@@ -298,9 +295,9 @@ final class PermitsAstIndex {
         && !memberSelect.getIdentifier().isEmpty()
         && !"<error>".contentEquals(memberSelect.getIdentifier())) {
       String qualifier = dottedQualifier(memberSelect.getExpression());
-      // The recall-6 sibling sweep: the sentinel can sit in the MIDDLE
-      // of a rebuilt chain ("p.<error>.A") — the substring check is
-      // exact ('<' and '>' are never identifier parts).
+      // The sentinel can sit in the MIDDLE of a rebuilt chain
+      // ("p.<error>.A") — the substring check is exact ('<'
+      // and '>' are never identifier parts).
       if (qualifier != null && !qualifier.isEmpty()
           && !qualifier.contains("<error>")) {
         String spelling = qualifier + "." + memberSelect.getIdentifier();
@@ -391,8 +388,7 @@ final class PermitsAstIndex {
       // Only NON-NAME tree shapes fall back to the raw render (the
       // malformed arm below flags them); name-tree shapes get "" and
       // route into the malformed arm — a member-select bottoming out
-      // at a non-name expression must not validate the raw slice
-      // (recall-6).
+      // at a non-name expression must not validate the raw slice.
       folded = t instanceof IdentifierTree || t instanceof MemberSelectTree
           ? "" : spelling;
     }
@@ -402,13 +398,13 @@ final class PermitsAstIndex {
         // The "<error>" sentinel identifier is never validated (the
         // R3 fail-closed rule).
         || "<error>".contentEquals(folded)
-        // Mid-chain sentinel (recall-6): "p.<error>.A" is non-empty
-        // and not content-equal to the sentinel, so the substring
-        // check is exact ('<' and '>' are never identifier parts).
+        // Mid-chain sentinel: "p.<error>.A" is non-empty and not
+        // content-equal to the sentinel, so the substring check is
+        // exact ('<' and '>' are never identifier parts).
         || folded.contains("<error>")
         || (t instanceof IdentifierTree id && id.getName().isEmpty())
         // An empty-identifier member select (`permits p.`): the raw
-        // spelling "p." would validate clean (recall run's LOW).
+        // spelling "p." would validate clean.
         || (t instanceof MemberSelectTree ms
             && ms.getIdentifier().isEmpty());
     return new PermitsEntry(simple, folded, folded, start, end,
@@ -429,19 +425,19 @@ final class PermitsAstIndex {
         trees.getSourcePositions().getStartPosition(cut, path.getLeaf());
     long end = trees.getSourcePositions().getEndPosition(cut, path.getLeaf());
     // Scans the COMMENT-STRIPPED, literal-masked source and skips
-    // braces at paren depth (fresh-eyes M2, r5019256419): annotation
-    // argument braces and literal/comment content never terminate the
-    // window or poison the paren depth.
+    // braces at paren depth: annotation argument braces and
+    // literal/comment content never terminate the window or poison
+    // the paren depth.
     long body = bodyOpening(maskedSource, start);
     if (body >= 0 && (end < 0 || body <= end)) {
       end = body;
     }
     if (end < 0) {
-      // Fires only for a truncated/unterminated declaration
-      // (recall-4): the unbounded end attributes trailing unit errors
-      // to this header — fail-closed (clause reads turn malformed,
-      // never fabricated). Wrapper shapes never reach here (NOPOS
-      // starts return earlier; countInside guards start < 0).
+      // Fires only for a truncated/unterminated declaration: the
+      // unbounded end attributes trailing unit errors to this header
+      // — fail-closed (clause reads turn malformed, never
+      // fabricated). Wrapper shapes never reach here (NOPOS starts
+      // return earlier; countInside guards start < 0).
       end = maskedSource.length();
     }
     return new Span(start, end);
@@ -450,10 +446,9 @@ final class PermitsAstIndex {
   /**
    * The position of the body's opening brace (or a top-level
    * {@code ;}), PAREN-SHIELDED: braces at paren depth > 0
-   * (annotation-array braces) never terminate the header — the
-   * unshielded first-brace scan left header recovery errors
-   * unattributed (fresh-eyes M2 receipt, the false-DEFINITE
-   * direction).
+   * (annotation-array braces) never terminate the header — an
+   * unshielded first-brace scan leaves header recovery errors
+   * unattributed (the false-DEFINITE direction).
    */
   private static long bodyOpening(String source, long start) {
     // NOPOS start (-1, synthesized/recovered trees): charAt(-1)
@@ -503,10 +498,10 @@ final class PermitsAstIndex {
   /**
    * Folds every javac-eligible line-terminator escape (backslash,
    * one or more {@code u}s, then 000a/000d, case-insensitive) to a
-   * real terminator plus padding spaces — LENGTH-PRESERVING (the
-   * multi-u fix), so downstream offsets stay valid. JLS 3.3
+   * real terminator plus padding spaces — LENGTH-PRESERVING, so
+   * downstream offsets stay valid. JLS 3.3
    * translates these BEFORE comment recognition, so the comment
-   * stripper must see the terminator (recall-run fold).
+   * stripper must see the terminator.
    */
   static String foldLineTerminatorEscapes(String source) {
     // The CPD dedup: the shared odd-run scan (JavaSourceText) with
@@ -540,8 +535,8 @@ final class PermitsAstIndex {
   /**
    * True when the eligible escape's hex digits are exactly the LINE
    * TERMINATOR values 000a/000d (JLS 3.3 hex digits are
-   * CASE-INSENSITIVE; the looser per-digit pattern accepted the
-   * non-terminator 00da — the recall-pass fix).
+   * CASE-INSENSITIVE; a looser per-digit pattern would accept the
+   * non-terminator 00da).
    */
   private static boolean isLineTerminatorHex(String source, int hexStart) {
     char third = Character.toLowerCase(source.charAt(hexStart + 2));
@@ -558,9 +553,8 @@ final class PermitsAstIndex {
    */
   private static int countInside(List<long[]> errors, Span span) {
     // A NOPOS-start span (synthesized wrappers) counts NOTHING,
-    // never every unit error (recall-run neutralization; the G5
-    // receipt — mapped() filters the wrappers today, but a future
-    // direct reader gets the guarded 0).
+    // never every unit error; mapped() filters the wrappers, but a
+    // future direct reader gets the guarded 0.
     if (span.start() < 0) {
       return 0;
     }

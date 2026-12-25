@@ -768,9 +768,7 @@ final class WildcardBinaryUniverseTest {
    * ABSENT on an EXISTING classes dir — rung 5 continues to the
    * guard and rung 8's PROVEN baseline trusts the wildcard binding
    * (every rung cleared; the route carries the wildcard-bound value
-   * with NO marker — the T-2 interim-pin flip receipted in the
-   * GREEN commit; the cell name keeps the T-2 anchor, the §3
-   * receipt documents it).
+   * with NO marker).
    */
   @Test
   void allAbsentNeverMintsProven() throws IOException {
@@ -814,7 +812,7 @@ final class WildcardBinaryUniverseTest {
     // shadows (P16), the identity exclusion keeps the canonical
     // package's binary supplier from reasoning against itself, and
     // rung 8's PROVEN baseline trusts the wildcard binding (a wrong
-    // rung 5 mints SHADOWED here; the T-2 interim pin flipped).
+    // rung 5 mints SHADOWED here).
     WildcardBindingResolution.Adjudication adjudication = seam(
         "canonical-identity", root, classes, null, "jakarta.ws.rs");
     Assertions.assertEquals(
@@ -831,17 +829,15 @@ final class WildcardBinaryUniverseTest {
     SemanticCallFacts facts = scan("canonical-identity", root,
         classes, null, null);
     if (!routes(facts, "jakarta.ws.rs.Usage#h").isEmpty()) {
-      // The round-5 path pin (the bot's thread 4995032527): the
-      // route-observable arm also pins the TRUSTED EXTRACTION —
-      // the class /api composed with the wildcard-bound method
-      // /items (a consumer dropping /items cannot pass; kept
+      // The route-observable path pin: the arm also pins the TRUSTED
+      // EXTRACTION — the class /api composed with the wildcard-bound
+      // method /items (a consumer dropping /items cannot pass; kept
       // separate from the permitted marker alternatives below).
       assertRoutePaths(facts, "jakarta.ws.rs.Usage#h",
           List.of("/api/items"));
-      // The T-6 fold (#321): the PROVEN baseline trusts the
-      // wildcard-bound value — no marker (the mirror lane's
-      // authoritative answer bypasses the ladder entirely; an
-      // empty code is the ladder's own).
+      // The PROVEN baseline trusts the wildcard-bound value — no
+      // marker (the mirror lane's authoritative answer bypasses the
+      // ladder entirely; an empty code is the ladder's own).
       String code = routeAbstentionCode(facts, "jakarta.ws.rs.Usage#h");
       Assertions.assertTrue(
           code.equals("") || code.equals("route_values_mirror_unattributed"),
@@ -1020,8 +1016,7 @@ final class WildcardBinaryUniverseTest {
         WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
         absent.verdict(),
         "all ABSENT ⇒ continue to rung 8: the PROVEN baseline"
-            + " trusts the wildcard binding (the T-2 interim-pin"
-            + " flip)");
+            + " trusts the wildcard binding");
     Assertions.assertTrue(absent.reasons().isEmpty(),
         "the PROVEN baseline carries no reasons; got "
             + absent.reasons());

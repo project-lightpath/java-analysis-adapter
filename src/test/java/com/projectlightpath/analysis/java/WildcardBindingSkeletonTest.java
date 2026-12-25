@@ -29,9 +29,9 @@ import org.junit.jupiter.api.io.TempDir;
  * wiring (an entry-gate abstention degrades every definite exit and
  * its reason rides the fact-level {@code
  * javacRouteAbstentionDiagnostics} slot); the leak-under-wildcard
- * family declines across all four route arms (the round-5
- * re-decline — a wrapper's nested value is never the member's
- * metadata); the marker riding the AFFECTED
+ * family declines across all four route arms (a wrapper's nested
+ * value is never the member's metadata); the marker riding the
+ * AFFECTED
  * fact's evidence (callee-scoped, never a global findFirst).
  *
  * <p>The fixtures follow the #288 R18-5 specification shape: the
@@ -125,15 +125,14 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The R17-7 discriminating checks, pinned at the SEAM (thread
-   * 5011238109's nitpick): the trust result is NULL (the sentinel
-   * declines the row) and the ladder's ambiguity evidence carries
-   * the unicode-escape reason. Pinned here because a declined
-   * CLASS-HEADER row emits NO framework fact at all — the class
-   * gate suppresses the route — so the facts channel cannot
-   * observe the decline and the isEmpty assertion alone is
-   * satisfiable without the sentinel ever firing (the round-17
-   * observability fold; the plan's A8 amendment).
+   * The R17-7 discriminating checks, pinned at the SEAM: the trust
+   * result is NULL (the sentinel declines the row) and the ladder's
+   * ambiguity evidence carries the unicode-escape reason. Pinned
+   * here because a declined CLASS-HEADER row emits NO framework
+   * fact at all — the class gate suppresses the route — so the
+   * facts channel cannot observe the decline and the isEmpty
+   * assertion alone is satisfiable without the sentinel ever
+   * firing (the observability fold; the plan's A8 amendment).
    */
   private void escapedTrustDeclinesAtSeam(Path fixtureRoot)
       throws IOException {
@@ -181,11 +180,11 @@ final class WildcardBindingSkeletonTest {
         : file.source();
     List<String> trusted = AnnotationSurfaceWildcard.ladderTrustedArguments(
         row, scanner, file, "demo.Usage", rawBlock, null);
-    // The round-20 strengthening (thread 5023740794): only the EMPTY
-    // LIST suppresses the canonical fallback in trustedOrDefault —
-    // a NULL enables it, so the null-tolerant form let an incorrect
-    // null pass while the evidence check still held. The production
-    // return is the empty list; the strict assertion pins it.
+    // Only the EMPTY LIST suppresses the canonical fallback in
+    // trustedOrDefault — a NULL enables it, so a null-tolerant form
+    // would let an incorrect null pass while the evidence check
+    // still held. The production return is the empty list; the
+    // strict assertion pins it.
     assertEquals(List.of(), trusted,
         "the trust result is the EMPTY LIST (never null — null"
             + " enables the canonical fallback in"
@@ -202,12 +201,12 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The B3 un-decline discriminator at the seam (round-21, thread
-   * 5028898969): the trust is NOT the empty list (the consult
-   * un-declined the row — a NULL is the nested-wrapper canonical
-   * fallback, also un-declined) and the evidence carries NO unicode
-   * reason. The grammar-neutral escape class (cells 6q-g/6q-j/6q-n)
-   * must satisfy BOTH — never the R15-1 decline.
+   * The B3 un-decline discriminator at the seam: the trust is NOT
+   * the empty list (the consult un-declined the row — a NULL is the
+   * nested-wrapper canonical fallback, also un-declined) and the
+   * evidence carries NO unicode reason. The grammar-neutral escape
+   * class (cells 6q-g/6q-j/6q-n) must satisfy BOTH — never a
+   * decline.
    */
   private void escapedTrustUnDeclinesAtSeam(Path fixtureRoot, boolean classRow)
       throws IOException {
@@ -253,8 +252,7 @@ final class WildcardBindingSkeletonTest {
             .indexDiagnostics()
             .contains("unicode_escaped_annotation_head:Path"),
         "the ladder's ambiguity evidence carries NO unicode reason —"
-            + " the R15-1 receipt is retired for the grammar-neutral"
-            + " escape class");
+            + " the grammar-neutral escape class never declines");
   }
 
   /**
@@ -270,10 +268,9 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The round-20 row+marker discipline (thread 5023740787): a
-   * sentinel-declined method row EXISTS with its abstention — the
-   * empty-path placeholder carries the marker, never the silent
-   * List.of() drop the early return once made (the
+   * The row+marker discipline: a sentinel-declined method row EXISTS
+   * with its abstention — the empty-path placeholder carries the
+   * marker, never a silent List.of() drop (the
    * incomplete-scan-visibility defect class). The decline itself is
    * unchanged: no trusted value mints; the marker records WHY.
    */
@@ -755,9 +752,7 @@ final class WildcardBindingSkeletonTest {
   // ------------------------------------------------------------------
   // Cells 6a-6d — the leak-under-wildcard family: a value-nested
   // wildcard-bound simple occurrence under a wrapper annotation.
-  // The T-6 rung-8 PROVEN briefly trusted it (the round-4 flip);
-  // the CodeRabbit round-5 fold (thread 4995032534, PLAN-321 §21.3)
-  // RE-DECLINES the whole row with the marker — a nested value is
+  // The whole row RE-DECLINES with the marker (PLAN-321 §2.6):
   // the WRAPPER's metadata, never the class's or method's, and
   // proving the nested binding canonical does not make its value
   // route metadata. The direct wildcard-bound annotations keep
@@ -780,14 +775,12 @@ final class WildcardBindingSkeletonTest {
         + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    // The round-5 fold: the wrapper's nested value declines with
-    // the marker (the pre-T-6 behavior restored); the canonical
-    // fallback still extracts the qualified class path.
+    // The wrapper's nested value declines with the marker; the
+    // canonical fallback still extracts the qualified class path.
     assertRoutePaths(facts, CALLEE, List.of("/api"));
     assertEquals("route_values_wildcard_ambiguous",
         routeAbstentionCode(facts, CALLEE),
-        "the class-arm leak declines under the abstention guard"
-            + " (the round-5 re-decline)");
+        "the class-arm leak declines under the abstention guard");
   }
 
   @Test
@@ -807,13 +800,12 @@ final class WildcardBindingSkeletonTest {
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    // The round-5 fold: the method-arm leak declines with the
-    // marker; the class path alone carries the route.
+    // The method-arm leak declines with the marker; the class path
+    // alone carries the route.
     assertRoutePaths(facts, CALLEE, List.of("/api"));
     assertEquals("route_values_wildcard_ambiguous",
         routeAbstentionCode(facts, CALLEE),
-        "the method-arm leak declines under the abstention guard"
-            + " (the round-5 re-decline)");
+        "the method-arm leak declines under the abstention guard");
   }
 
   @Test
@@ -833,12 +825,12 @@ final class WildcardBindingSkeletonTest {
         + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    // The round-5 fold: the media leak declines with the marker.
+    // The class-arm media leak declines with the marker.
     assertRouteProduces(facts, CALLEE, List.of());
     assertEquals("route_values_wildcard_ambiguous",
         routeAbstentionCode(facts, CALLEE),
         "the class-arm media leak declines under the abstention"
-            + " guard (the round-5 re-decline)");
+            + " guard");
   }
 
   @Test
@@ -858,21 +850,19 @@ final class WildcardBindingSkeletonTest {
         + " { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    // The round-5 fold: the method-arm media leak declines with
-    // the marker.
+    // The method-arm media leak declines with the marker.
     assertRouteConsumes(facts, CALLEE, List.of());
     assertEquals("route_values_wildcard_ambiguous",
         routeAbstentionCode(facts, CALLEE),
         "the method-arm media leak declines under the abstention"
-            + " guard (the round-5 re-decline)");
+            + " guard");
   }
 
   /**
-   * Cell 6e (the plan-review amendment 3, the round-5 mixed
-   * shape): a DIRECT wildcard-bound {@code @Path("/items")} BESIDE
-   * the wrapper leak on the same block — the decline is PER-ROW
-   * (the pre-T-6 parity): the whole row's trust declines, the
-   * canonical fallback extracts only the qualified class path,
+   * Cell 6e (the mixed shape): a DIRECT wildcard-bound
+   * {@code @Path("/items")} BESIDE the wrapper leak on the same
+   * block — the decline is PER-ROW: the whole row's trust declines,
+   * the canonical fallback extracts only the qualified class path,
    * and the leak never reaches the route.
    */
   @Test
@@ -902,14 +892,13 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6g (RED, the round-6 thread 4996439504): a FOREIGN
-   * QUALIFIED wrapper — `@other.Path(@Path("/leak"))` — the outer
-   * name ends in `.Path` but is NOT the row's own spelling; the
-   * predicate must scan it (the skip narrows to the simple name +
-   * the canonical set), the nested simple occurrence fires the
-   * decline, and the leak never reaches the route. The wrapper is
-   * used QUALIFIED (no `import other.*` — the simple `@Path` binds
-   * the canonical, the bot's exact fixture).
+   * Cell 6g (RED): a FOREIGN QUALIFIED wrapper —
+   * `@other.Path(@Path("/leak"))` — the outer name ends in `.Path`
+   * but is NOT the row's own spelling; the predicate must scan it
+   * (the skip narrows to the simple name + the canonical set), the
+   * nested simple occurrence fires the decline, and the leak never
+   * reaches the route. The wrapper is used QUALIFIED (no
+   * `import other.*` — the simple `@Path` binds the canonical).
    */
   @Test
   void foreignQualifiedWrapperLeakDeclines() throws IOException {
@@ -932,18 +921,18 @@ final class WildcardBindingSkeletonTest {
     assertEquals("route_values_wildcard_ambiguous",
         routeAbstentionCode(facts, CALLEE),
         "the foreign qualified wrapper is scanned: its nested value"
-            + " declines with the marker (the round-6 narrowing)");
+            + " declines with the marker");
   }
 
   /**
-   * Cell 6h (RED, the round-7 thread 5001444480): a QUALIFIED
-   * FOREIGN nested spelling — `@PathGroup(@PathGroup.Path("/ignored"))`
-   * — the nested occurrence's text starts with `@Path` but its
-   * parsed TYPE (`PathGroup.Path`) is not the row name; the
-   * nested check must compare the parsed type (annotationType),
-   * never the raw prefix, so the DIRECT `@Path("/items")` beside
-   * it keeps the PROVEN trust (the trust loop never collects the
-   * qualified foreign occurrence's value — nothing is lost).
+   * Cell 6h (RED): a QUALIFIED FOREIGN nested spelling —
+   * `@PathGroup(@PathGroup.Path("/ignored"))` — the nested
+   * occurrence's text starts with `@Path` but its parsed TYPE
+   * (`PathGroup.Path`) is not the row name; the nested check must
+   * compare the parsed type (annotationType), never the raw
+   * prefix, so the DIRECT `@Path("/items")` beside it keeps the
+   * PROVEN trust (the trust loop never collects the qualified
+   * foreign occurrence's value — nothing is lost).
    */
   @Test
   void foreignQualifiedNestedValueDoesNotDeclineTheRow()
@@ -970,17 +959,17 @@ final class WildcardBindingSkeletonTest {
     assertEquals("", routeAbstentionCode(facts, CALLEE),
         "a qualified foreign nested value never declines the row:"
             + " the direct wildcard-bound @Path keeps the PROVEN"
-            + " trust (the round-7 annotationType narrowing)");
+            + " trust");
   }
 
   /**
-   * Cell 6i (RED, the round-8 thread 5002107392): a QUALIFIED
-   * namesake annotation in the body — `@Path.Marker` on a local
-   * variable, the Marker @interface nested in a local class Path —
-   * is NOT a simple `@Path` occurrence (the `.` continuation);
-   * javac permits the shape (the local's nested annotation, Java
-   * 17) and the canonical method @Path outside the body binds —
-   * the sensor must not block the PROVEN.
+   * Cell 6i (RED): a QUALIFIED namesake annotation in the body —
+   * `@Path.Marker` on a local variable, the Marker @interface
+   * nested in a local class Path — is NOT a simple `@Path`
+   * occurrence (the `.` continuation); javac permits the shape (the
+   * local's nested annotation, Java 17) and the canonical method
+   * @Path outside the body binds — the sensor must not block the
+   * PROVEN.
    */
   @Test
   void qualifiedNamesakeAnnotationInBodyDoesNotBlockProven()
@@ -1005,14 +994,14 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6j (RED, the round-9 thread 5003807124): the malformed
-   * STATIC WILDCARD — `import static.other.*;` (`static` is a
-   * reserved keyword, never a package; javac errors the CU) — the
-   * on-demand extractor accepts `static.other` as a package, and
-   * the malformed-static patterns match only the `;`-terminated
-   * single-type forms, so the reason slot stays empty and the
-   * rung-8 baseline PROVENs an error-typed file. The third
-   * pattern records the reason; the gate abstains.
+   * Cell 6j (RED): the malformed STATIC WILDCARD —
+   * `import static.other.*;` (`static` is a reserved keyword, never
+   * a package; javac errors the CU) — the on-demand extractor
+   * accepts `static.other` as a package, and the malformed-static
+   * patterns match only the `;`-terminated single-type forms, so
+   * the reason slot stays empty and the rung-8 baseline would
+   * PROVEN an error-typed file. The third pattern records the
+   * reason; the gate abstains.
    */
   @Test
   void malformedStaticWildcardImportAbstains() throws IOException {
@@ -1033,12 +1022,11 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6k (RED, the round-9 thread 5003807152): the SPACED
-   * qualified namesake — `@Path . Marker` (whitespace before the
-   * qualification dot; JLS 3: whitespace does not change the
-   * qualified name) — the round-8 dot exclusion reads
-   * charAt(after) directly and the space slips past; the sensor
-   * must inspect the next NON-WHITESPACE token.
+   * Cell 6k (RED): the SPACED qualified namesake — `@Path . Marker`
+   * (whitespace before the qualification dot; JLS 3: whitespace
+   * does not change the qualified name) — a charAt(after) dot
+   * exclusion lets the space slip past; the sensor must inspect
+   * the next NON-WHITESPACE token.
    */
   @Test
   void spacedQualifiedNamesakeInBodyDoesNotBlockProven()
@@ -1063,16 +1051,15 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6l (RED, the round-9 thread 5003807142, the supplier
-   * seam): the render collision at the type-on-demand consult —
-   * a top-level literal-`$` type `p.Holder$1L` (NO members) and
-   * a LOCAL class in `Holder.m()` whose render is ALSO
-   * `p.Holder$1L` (the first local's ordinal) with a nested
-   * `Path`; `import p.Holder$1L.*;` imports the TOP-LEVEL's
-   * members (javac: none — the local is inside Holder, not
-   * Holder$1L) so the wildcard site stays PROVEN — but
-   * memberTypesOfName matches the local's member by RENDER and
-   * mints a false supplier reason.
+   * Cell 6l (RED, the supplier seam): the render collision at the
+   * type-on-demand consult — a top-level literal-`$` type
+   * `p.Holder$1L` (NO members) and a LOCAL class in `Holder.m()`
+   * whose render is ALSO `p.Holder$1L` (the first local's ordinal)
+   * with a nested `Path`; `import p.Holder$1L.*;` imports the
+   * TOP-LEVEL's members (javac: none — the local is inside Holder,
+   * not Holder$1L) so the wildcard site stays PROVEN — but
+   * memberTypesOfName matching the local's member by RENDER would
+   * mint a false supplier reason.
    */
   @Test
   void localMemberRenderCollisionDoesNotSupplyOnDemand()
@@ -1114,7 +1101,7 @@ final class WildcardBindingSkeletonTest {
    */
 
   /**
-   * Cell 6n moved to the Q13b seam family (the §25.5 control): the
+   * Cell 6n moved to the Q13b seam family: the
    * space-before-paren form — simple before and after the
    * whitespace skip; the pin guards the skip against future
    * see-a-paren regressions. See
@@ -1122,15 +1109,15 @@ final class WildcardBindingSkeletonTest {
    */
 
   /**
-   * Cell 6o (RED, the round-10 thread 5004770223): the EXPLICIT
-   * single-type import — `import jakarta.ws.rs.Path;` binds the
-   * occurrence definitely (JLS 6.4.1); the nested-wrapper marker
-   * branch fires the WILDCARD-ambiguity label over a definite
-   * binding. The marker must stay EMPTY for the explicit
-   * provenance (ladderTrustedArguments still declines the row —
-   * the wrapper value is never trusted under either provenance;
-   * the canonical-channel handling of the nested value is the
-   * #262 residual family).
+   * Cell 6o (RED): the EXPLICIT single-type import —
+   * `import jakarta.ws.rs.Path;` binds the occurrence definitely
+   * (JLS 6.4.1); the nested-wrapper marker branch must never fire
+   * the WILDCARD-ambiguity label over a definite binding. The
+   * marker stays EMPTY for the explicit provenance
+   * (ladderTrustedArguments still declines the row — the wrapper
+   * value is never trusted under either provenance; the
+   * canonical-channel handling of the nested value is the #262
+   * residual family).
    */
   @Test
   void explicitImportNestedWrapperCarriesNoMarker()
@@ -1151,26 +1138,23 @@ final class WildcardBindingSkeletonTest {
         + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    // The round-11 R11-4 fold (thread 5005389885): the route-existence
-    // guard — a dropped route would make the empty-code assertion
-    // pass vacuously.
+    // The route-existence guard — a dropped route would make the
+    // empty-code assertion pass vacuously.
     assertFalse(routes(facts, CALLEE).isEmpty(),
         "the route exists — the marker assertion never passes on a"
             + " dropped route");
     assertEquals("", routeAbstentionCode(facts, CALLEE),
         "the wildcard-ambiguity label never fires over an"
-            + " explicit-import definite binding (the round-10"
-            + " wildcard-bound condition)");
+            + " explicit-import definite binding");
   }
 
   /**
-   * Cell 6p (RED, the round-13 thread 5009206388): the UNICODE-
-   * ESCAPED annotation head — `\u0040WrapPath(@Path("/leak"))` —
-   * JLS 3.3 translates the escape to @ before lexing, so javac
-   * reads the wrapper; the text-layer guard matches only the
-   * literal @ and trusts the nested value as the class route.
-   * The masked-view sentinel declines the row (the marker fires
-   * through the round-5 exception arm).
+   * Cell 6p (RED): the UNICODE-ESCAPED annotation head —
+   * `\u0040WrapPath(@Path("/leak"))` — JLS 3.3 translates the
+   * escape to @ before lexing, so javac reads the wrapper; the
+   * text-layer guard matches only the literal @ and would trust
+   * the nested value as the class route. The masked-view sentinel
+   * declines the row (the marker fires through the exception arm).
    */
   @Test
   void unicodeEscapedWrapperHeadDeclines() throws IOException {
@@ -1197,15 +1181,14 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6q (REBUILT, thread 5011238109, PLAN-321 §33.6 — the
-   * owner-default DECLINE): an escape INSIDE the string-literal
-   * VALUE of a WILDCARD-BOUND Path — javac translates the escape
-   * to an at-sign inside the literal (JLS 3.3), so the value javac
-   * reads is {@code /a@b}; the trusted extraction copies the
-   * textual argument unchanged and previously pinned the RAW
-   * spelling under PROVEN. The in-literal second view (scoped to
-   * the annotation argument, wildcard-bound rows only) DECLINES
-   * the row: no route, the unicode-escape reason, the marker. The
+   * Cell 6q (RED, PLAN-321 §2.6 — the owner-default DECLINE): an
+   * escape INSIDE the string-literal VALUE of a WILDCARD-BOUND
+   * Path — javac translates the escape to an at-sign inside the
+   * literal (JLS 3.3), so the value javac reads is
+   * {@code /a@b}; the trusted extraction copies the textual
+   * argument unchanged. The in-literal second view (scoped to the
+   * annotation argument, wildcard-bound rows only) DECLINES the
+   * row: no route, the unicode-escape reason, the marker. The
    * DECODE alternative is owner-overridable.
    */
   @Test
@@ -1228,26 +1211,13 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6q-b (RED, the R17-6 first-char boundary): the escape at
-   * the VALUE's first character — same decline.
-   */
-  /**
-   * The round-23 parity cell (the bot's 5028899039 follow-up): a
-   * LITERAL backslash followed by the text u0041 ("\\u0041" — an
-   * escaped backslash, legal Java, NO Unicode escape) must MINT on
-   * the wildcard-bound ladder — the in-literal matcher formerly
-   * matched it unfiltered and declined the row.
-   */
-  /**
-   * The round-23 named-argument cell (the bot's 5043574301): a nested
-   * annotation head through a NAMED argument —
-   * {@code @Wrap(value = @N\u0065sted("/y"))} — folds to Nested while
-   * the neutralized view reads Nxsted; the recall-8 render handled
-   * only the positional case (it mirrored the review's suggestion;
-   * the round-23 probe derives the full grammar: AssignmentTree wraps
-   * named values, NewArrayTree wraps arrays). Same arity, different
-   * nested head — a STRUCTURAL disagreement that must DECLINE with
-   * the marker.
+   * The named-argument nested-head cell: a nested annotation head
+   * through a NAMED argument — {@code @Wrap(value =
+   * @N\u0065sted("/y"))} — folds to Nested while the neutralized
+   * view reads Nxsted; the consult's structural grammar must cover
+   * the named form (AssignmentTree wraps named values, NewArrayTree
+   * wraps arrays). Same arity, different nested head — a
+   * STRUCTURAL disagreement that must DECLINE with the marker.
    */
   @Test
   void namedArgumentNestedHeadDisagreementDeclines() throws IOException {
@@ -1274,18 +1244,16 @@ final class WildcardBindingSkeletonTest {
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertNotEquals("", routeAbstentionCode(facts, CALLEE),
         "the named-argument nested head flips between the views — the"
-            + " structural disagreement declines the row (pre-fix: the"
-            + " render skipped AssignmentTree and both signatures were"
-            + " identical)");
+            + " structural disagreement declines the row");
   }
 
   /**
-   * The round-23 6q-i control: an escape in the nested annotation's
-   * VALUE only — the folded and raw heads both read Nested, the
-   * values differ — the row MINTS (values stay excluded from the
-   * structural signature; the explicit-import row keeps the in-literal
-   * second view out of scope per the A7 guard — the wildcard-bound
-   * variant declines there instead, 6q-f).
+   * The 6q-i control: an escape in the nested annotation's VALUE
+   * only — the folded and raw heads both read Nested, the values
+   * differ — the row MINTS (values stay excluded from the
+   * structural signature; the explicit-import row keeps the
+   * in-literal second view out of scope per the A7 guard — the
+   * wildcard-bound variant declines there instead, 6q-f).
    */
   @Test
   void namedArgumentNestedValueEscapeMints() throws IOException {
@@ -1317,12 +1285,10 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The round-25 refactor cells (the escape family closed at the
-   * root): the three CodeRabbit shapes the hand-rolled arms missed —
-   * the string-literal 0x5c interaction (5048972771), the hidden
-   * boundary disagreement (5048972788) — plus the rescan (5048972780,
-   * deleted by construction). The consult owns every decision now:
-   * the folded parse errors the illegal shapes (R3 declines) and the
+   * The consult-owned cells for the shapes the hand-rolled arms
+   * missed: the string-literal 0x5c interaction and the hidden
+   * boundary disagreement. The consult owns every decision: the
+   * folded parse errors the illegal shapes (R3 declines) and the
    * legal shapes parse clean and symmetric (un-decline).
    */
   @Test
@@ -1354,15 +1320,13 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The round-25 refactor's RED cell (the E1 validation finding,
-   * CodeRabbit 5048972771): the ILLEGAL shape — a lone
-   * {@code \u005c} folding to a backslash that escapes the string's
-   * closing quote (javac: "unclosed string literal", probed at the
-   * pinned 17.0.21.1+2). The OLD sentinel never fired (the escape is
-   * mask-blanked; 0x5c is not a terminator) — the consult never ran
-   * — the row minted a false DEFINITE over javac-rejected source.
-   * The refactored sentinel fires on the raw regex match; the
-   * consult's R3 gate declines.
+   * The ILLEGAL 0x5c shape: a lone {@code \u005c} folding to a
+   * backslash that escapes the string's closing quote (javac:
+   * "unclosed string literal", probed at the pinned 17.0.21.1+2).
+   * The mask-blanked sentinel alone never fires (0x5c is not a
+   * terminator); the refactored sentinel fires on the raw regex
+   * match and the consult's R3 gate declines — never a false
+   * DEFINITE over javac-rejected source.
    */
   @Test
   void loneFoldedBackslashInStringDeclines() throws IOException {
@@ -1377,11 +1341,16 @@ final class WildcardBindingSkeletonTest {
     SemanticCallFacts facts2 = quarkusRoutes(temp, root2);
     assertTrue(routes(facts2, CALLEE).isEmpty(),
         "the lone folded backslash breaks the string (javac rejects)"
-            + " — the consult's R3 gate declines the row (pre-refactor:"
-            + " the false DEFINITE mint)");
+            + " — the consult's R3 gate declines the row");
   }
 
 
+  /**
+   * Cell 6q-b2: a LITERAL backslash followed by the text u0041
+   * ("\\u0041" — an escaped backslash, legal Java, NO Unicode
+   * escape) must MINT on the wildcard-bound ladder — the in-literal
+   * matcher must not match it unfiltered.
+   */
   @Test
   void inLiteralEscapedBackslashNeverDeclines() throws IOException {
     Path root = root("in-literal-escaped-backslash");
@@ -1393,18 +1362,21 @@ final class WildcardBindingSkeletonTest {
             + " public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    // The raw-value residual (the recall-11 /api/a\\u0040b twin): the
-    // adapter mints the RAW argument text (both backslashes); javac
-    // folds the escaped backslash and deploys /api/a\\u0041b with one
-    // — the value-folding gap is the registered textual-channel
-    // residual. The cell pins the MINT (the decline is gone), not the
-    // folded value.
+    // The raw-value residual: the adapter mints the RAW argument
+    // text (both backslashes); javac folds the escaped backslash and
+    // deploys /api/a\u0041b with one — the value-folding gap is the
+    // registered textual-channel residual. The cell pins the MINT,
+    // not the folded value.
     assertRoutePaths(facts, CALLEE, List.of("/api/a\\\\u0041b"));
     assertEquals("", routeAbstentionCode(facts, CALLEE),
         "an escaped backslash is not an escape — the row mints with"
-            + " no marker (pre-fix: the unfiltered matcher declined it)");
+            + " no marker");
   }
 
+  /**
+   * Cell 6q-b (RED): the escape at the VALUE's first character —
+   * same decline.
+   */
   @Test
   void inLiteralEscapeAtValueFirstCharDeclines() throws IOException {
     Path root = root("escaped-value-first-char");
@@ -1442,11 +1414,10 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6q-d (RED, the R17-6 text-block form): the escape inside a
-   * WELL-FORMED text block value (content on the line after the
-   * opening delimiter — javac rejects the same-line form, the
-   * fresh-eyes T2 probe) — a text block is a string literal; the
-   * decline must cover the form.
+   * Cell 6q-d (RED): the escape inside a WELL-FORMED text block
+   * value (content on the line after the opening delimiter — javac
+   * rejects the same-line form, probed) — a text block is a string
+   * literal; the decline must cover the form.
    */
   @Test
   void inLiteralEscapeInTextBlockValueDeclines() throws IOException {
@@ -1512,12 +1483,11 @@ final class WildcardBindingSkeletonTest {
         + " public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    // The round-26 fold (thread 5043574373): the non-empty check alone
-    // cannot distinguish the METHOD row from the CLASS-only /api row
-    // (a dropped escaped method value would still pass it) — the
-    // complete-path pin (the 6q-k round-19 pattern, thread
-    // 5023133831) closes the gap; the raw spelling is the canonical
-    // fallback's actual behavior (the recall-11 receipt).
+    // The non-empty check alone cannot distinguish the METHOD row
+    // from the CLASS-only /api row (a dropped escaped method value
+    // would still pass it) — the complete-path pin closes the gap;
+    // the raw spelling is the canonical fallback's actual behavior
+    // (the raw-value residual).
     assertRoutePaths(facts, CALLEE, List.of("/api/a\\u0040b"));
     assertFalse(routes(facts, CALLEE).isEmpty(),
         "the explicitly-imported row still mints its route");
@@ -1528,16 +1498,14 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6q-g (REWRITTEN by the round-21 B3 fold, thread 5028898969
-   * — the owner's OPTION-A ruling): a LEGAL comment escape in the
-   * CLASS-HEADER region of an EXPLICITLY-IMPORTED row. The B3
-   * consult re-adjudicates the sentinel's decline against javac's
-   * own parse in BOTH views: the folded translation and the
-   * raw-neutralized parse carry IDENTICAL annotation structure (the
-   * © folds inside a comment — grammar-neutral), so the row
-   * UN-DECLINES and mints normally. The R15-1 receipt is RETIRED
-   * for this shape: the decline was the raw-text sentinel's
-   * over-reach, never a real translation disagreement.
+   * Cell 6q-g: a LEGAL comment escape in the CLASS-HEADER region of
+   * an EXPLICITLY-IMPORTED row. The consult re-adjudicates the
+   * sentinel's decline against javac's own parse in BOTH views: the
+   * folded translation and the raw-neutralized parse carry
+   * IDENTICAL annotation structure (the © folds inside a comment —
+   * grammar-neutral), so the row UN-DECLINES and mints normally —
+   * the decline was the raw-text sentinel's over-reach, never a
+   * real translation disagreement.
    */
   @Test
   void legalCommentEscapeOnExplicitRowMints()
@@ -1554,24 +1522,23 @@ final class WildcardBindingSkeletonTest {
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of("/api/items"));
     assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "no marker on the un-declined row — the R15-1 receipt is"
-            + " retired for the grammar-neutral escape class; facts: "
+        "no marker on the un-declined row — the grammar-neutral"
+            + " escape class never declines; facts: "
             + routes(facts, CALLEE));
     escapedTrustUnDeclinesAtSeam(root, true);
   }
 
   /**
-   * The recall-run char-literal RED cell (the OCR recall's MEDIUM,
-   * the neutralize fix): the 6q-g grammar-neutral comment escape
-   * PLUS a legal char-literal escape elsewhere in the file. The
-   * former backslash-doubling neutralization broke the CHAR literal
-   * ({@code '\u0062'} became a five-character literal javac
-   * rejects), the RAW view of the whole file errored, and R3
-   * spuriously declined the row whose raw and folded annotation
-   * structures are symmetric — defeating the B3 un-decline for the
-   * grammar-neutral class whenever such a literal coexisted. The
-   * one-char replacement keeps every literal kind well-formed; the
-   * row un-declines and mints.
+   * The char-literal RED cell: the 6q-g grammar-neutral comment
+   * escape PLUS a legal char-literal escape elsewhere in the file.
+   * A backslash-doubling neutralization would break the CHAR
+   * literal ({@code '\u0062'} becomes a five-character literal
+   * javac rejects), the RAW view of the whole file would error, and
+   * R3 would spuriously decline the row whose raw and folded
+   * annotation structures are symmetric — defeating the un-decline
+   * for the grammar-neutral class whenever such a literal
+   * coexisted. The one-char replacement keeps every literal kind
+   * well-formed; the row un-declines and mints.
    */
   @Test
   void charLiteralEscapeDoesNotBlockTheUnDecline() throws IOException {
@@ -1589,23 +1556,21 @@ final class WildcardBindingSkeletonTest {
     assertRoutePaths(facts, CALLEE, List.of("/api/items"));
     assertEquals("", routeAbstentionCode(facts, CALLEE),
         "a legal char-literal escape anywhere in the file must not"
-            + " error the raw view and R3-decline the symmetric row"
-            + " (pre-fix: the doubled backslash broke the literal)");
+            + " error the raw view and R3-decline the symmetric row");
     escapedTrustUnDeclinesAtSeam(root, true);
   }
 
   /**
-   * The round-24 folded-backslash RED cell (thread 5048582032): the
-   * one-char neutralize breaks an escape that folds to a BACKSLASH.
-   * javac folds {@code \u005c} BEFORE escape processing, so
-   * {@code '\u005cn'} is the legal char literal {@code '\n'} in the
-   * folded view — but the neutralized 'x' replacement reads
-   * {@code 'xn'}, a two-character literal javac rejects, and R3
-   * spuriously declined the symmetric row (the same false-decline
-   * class the recall-run one-char fix closed for {@code '\u0062'}).
-   * The backslash-fold replacement is ONE backslash — the source's
-   * own next character pairs with it, making the neutralized view
-   * locally identical to the folded view; javac receipts r24-5.
+   * The folded-backslash char-literal cell: the one-char neutralize
+   * breaks an escape that folds to a BACKSLASH. javac folds
+   * {@code \u005c} BEFORE escape processing, so {@code '\u005cn'}
+   * is the legal char literal {@code '\n'} in the folded view —
+   * but the neutralized 'x' replacement reads {@code 'xn'}, a
+   * two-character literal javac rejects, and R3 would spuriously
+   * decline the symmetric row. The backslash-fold replacement is
+   * ONE backslash — the source's own next character pairs with it,
+   * making the neutralized view locally identical to the folded
+   * view (javac probe r24-5).
    */
   @Test
   void foldedBackslashCharLiteralNeverDeclines() throws IOException {
@@ -1624,29 +1589,23 @@ final class WildcardBindingSkeletonTest {
     assertEquals("", routeAbstentionCode(facts, CALLEE),
         "an escape folding to a backslash keeps the neutralized"
             + " literal well-formed ('\\n', never 'xn') — the row"
-            + " un-declines and mints (pre-fix: the one-char 'x'"
-            + " replacement broke the char literal)");
+            + " un-declines and mints");
     escapedTrustUnDeclinesAtSeam(root, true);
   }
 
   /**
-   * The recall-run multi-line-text-block pin (the OCR recall's
-   * MEDIUM, the walk-back fix): a legal escape folding to a newline
-   * on a LATER line of a multi-line text block inside the row's
-   * method. The masker PRESERVES line terminators inside literal
-   * interiors, so the former walk-back (nearest non-blank char)
-   * stopped at the preserved newline, misread the opener as a
-   * STRING, and treated the folded newline as a string terminator
-   * — the over-decline class the B2 fold claims to have revised.
-   * The walk-back now skips preserved terminators and finds the
-   * text-block opener. THE REACHABILITY RECEIPT (the revert trace):
-   * this shape mints under BOTH sides of the walk-back fix — the
-   * consult re-adjudicates the gate's misclassification (both
-   * parses are clean; the folded newline is legal text-block
-   * content), so the fix is defense-in-depth for the gate's own
-   * classification and any non-consulted consumer of the sentinel.
-   * The cell pins the MINT so a future consult or gate change
-   * cannot silently re-decline a legal shape.
+   * The multi-line-text-block pin: a legal escape folding to a
+   * newline on a LATER line of a multi-line text block inside the
+   * row's method. The masker PRESERVES line terminators inside
+   * literal interiors, so a walk-back that stops at the nearest
+   * non-blank char stops at the preserved newline, misreads the
+   * opener as a STRING, and treats the folded newline as a string
+   * terminator — an over-decline of a legal shape. The walk-back
+   * must skip preserved terminators and find the text-block opener;
+   * the folded newline is legal text-block content and both parses
+   * are clean, so the consult re-adjudicates any gate
+   * misclassification. The cell pins the MINT so a future consult
+   * or gate change cannot silently re-decline a legal shape.
    */
   @Test
   void multilineTextBlockEscapeOnSecondLineMints() throws IOException {
@@ -1672,14 +1631,12 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6q-k (RED, thread 5021041763): a FULLY-QUALIFIED escaped
-   * annotation with NO imports at all — the row is not
-   * wildcard-bound (no single-type import AND no on-demand import
-   * of the canonical package), so the in-literal second view must
-   * NOT fire: the guard's Option-A semantics (§34.7) gate on the
-   * onDemand containment, which is empty here. The value keeps the
-   * canonical fallback. Pre-fix: the no-import guard conflation
-   * declines it.
+   * Cell 6q-k (RED): a FULLY-QUALIFIED escaped annotation with NO
+   * imports at all — the row is not wildcard-bound (no single-type
+   * import AND no on-demand import of the canonical package), so
+   * the in-literal second view must NOT fire: the Option-A guard
+   * (PLAN-321 §2.6) gates on the onDemand containment, which is
+   * empty here. The value keeps the canonical fallback.
    */
   @Test
   void fullyQualifiedEscapedAnnotationWithNoImportsKeepsValue()
@@ -1692,20 +1649,19 @@ final class WildcardBindingSkeletonTest {
         + " public String h(String r) { return r; }\n"
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    // The round-19 fold (thread 5023133831): the non-empty check
-    // alone cannot distinguish the METHOD row from the CLASS-only
-    // /api row (a dropped method value would still pass it) — the
-    // complete path pin (the canonical fallback's composed
-    // class+raw-method value) closes the gap; the empty-marker
-    // assertion stays.
-    // The recall-11 receipt (the raw-value residual): javac folds the
-    // escape before lexing, so the DEPLOYED route is /api/a@b — the
-    // canonical fallback mints the RAW spelling because the textual
-    // channel does not fold escapes (the javac mirror folds when
-    // attributed; this row rides the fallback). The value-folding
-    // gap is the registered textual-channel residual (the #383
-    // sweep's value-fold question); the pin keeps the fallback's
-    // actual behavior visible rather than codifying it as correct.
+    // The non-empty check alone cannot distinguish the METHOD row
+    // from the CLASS-only /api row (a dropped method value would
+    // still pass it) — the complete path pin (the canonical
+    // fallback's composed class+raw-method value) closes the gap;
+    // the empty-marker assertion stays.
+    // The raw-value residual: javac folds the escape before lexing,
+    // so the DEPLOYED route is /api/a@b — the canonical fallback
+    // mints the RAW spelling because the textual channel does not
+    // fold escapes (the javac mirror folds when attributed; this
+    // row rides the fallback). The value-folding gap is the
+    // registered textual-channel residual (the #383 sweep's
+    // value-fold question); the pin keeps the fallback's actual
+    // behavior visible rather than codifying it as correct.
     assertRoutePaths(facts, CALLEE, List.of("/api/a\\u0040b"));
     assertFalse(routes(facts, CALLEE).isEmpty(),
         "the not-wildcard-bound qualified row keeps its route");
@@ -1715,15 +1671,15 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6q-r21 (RED pair, the round-21 B1+B2 folds — the parity and
-   * kind dimensions): (a) B1 — an escaped-backslash pseudo-escape in
-   * a COMMENT (`// caf\\u0041`) never declines (legal Java, no
-   * escape; the block-level scan lacked the parity check); (b) B2 —
-   * the kind matrix: a folded apostrophe in a STRING and a folded
-   * quote in a CHAR keep their rows (legal — javac reads them as
-   * ordinary characters); a folded quote in a STRING still declines;
-   * a folded newline in a text block keeps (text blocks break on
-   * none of the four terminators — the F7 receipt REVISED).
+   * Cell 6q-r21 (RED pair — the parity and kind dimensions):
+   * (a) an escaped-backslash pseudo-escape in a COMMENT
+   * (`// caf\\u0041`) never declines (legal Java, no escape; the
+   * block-level scan needs the parity check); (b) the kind matrix:
+   * a folded apostrophe in a STRING and a folded quote in a CHAR
+   * keep their rows (legal — javac reads them as ordinary
+   * characters); a folded quote in a STRING still declines; a
+   * folded newline in a text block keeps (text blocks break on
+   * none of the four terminators).
    */
   @Test
   void parityAndKindDimensionsOnEscapes() throws IOException {
@@ -1741,13 +1697,9 @@ final class WildcardBindingSkeletonTest {
     SemanticCallFacts parityFacts = quarkusRoutes(temp, parityRoot);
     assertRoutePaths(parityFacts, CALLEE, List.of("/api/items"));
 
-    // (b) B2: the kind matrix.
-    // The recall-11 legality fix: the s2 field formerly carried the
-    // string-breaking escape, error-typing the WHOLE CU under the
-    // three mint cells' feet (the stringQuote row's own annotation
-    // literal is the decline shape — moved there at recall-2); s2 is
-    // now legal so the kind matrix tests each literal kind over a CU
-    // that is legal except for the one shape under decline.
+    // (b) the kind matrix. The s2 field stays legal so the kind
+    // matrix tests each literal kind over a CU that is legal except
+    // for the one shape under decline.
     Path kindRoot = root("b2-kind-matrix");
     write(kindRoot, "demo/Usage.java",
         "package demo;\n"
@@ -1773,18 +1725,15 @@ final class WildcardBindingSkeletonTest {
         List.of("/api/a"));
     assertRoutePaths(kindFacts, "demo.Usage#charQuote",
         List.of("/api/b"));
-    // The round-23 in-row kind cell (the bot's 5028899026 coverage
-    // claim verified CORRECT — the legal escapes lived only in fields,
-    // so no row exercised the per-kind terminator legality in its own
-    // block): the STRING+apostrophe shape now rides its OWN row's
-    // annotation value. TWO STRUCTURAL RECEIPTS (the round-23 probes):
-    // the CHAR kind cannot be an annotation value (unreachable through
-    // the row channel; the c1 field covers it under the sentinel
-    // exclusion, the charQuote control pins the mint), and the
-    // TEXT-BLOCK kind is channel-unreachable too — a plain text-block
-    // route value (no escape at all) mints NO route, probed — so the
-    // s3 field's coverage under the sentinel exclusion is the kind's
-    // only surface, receipted.
+    // The in-row kind dimension: the STRING+apostrophe shape rides
+    // its OWN row's annotation value. TWO STRUCTURAL RECEIPTS
+    // (probed): the CHAR kind cannot be an annotation value
+    // (unreachable through the row channel; the c1 field covers it
+    // under the sentinel exclusion, the charQuote control pins the
+    // mint), and the TEXT-BLOCK kind is channel-unreachable too —
+    // a plain text-block route value (no escape at all) mints NO
+    // route, probed — so the s3 field's coverage under the sentinel
+    // exclusion is the kind's only surface, receipted.
     write(kindRoot, "demo/Usage2.java",
         "package demo;\n"
             + "import jakarta.ws.rs.Path;\n"
@@ -1800,14 +1749,9 @@ final class WildcardBindingSkeletonTest {
         "a folded apostrophe in a STRING annotation value is legal — the"
             + " row mints with no marker (the per-kind terminator)");
 
-// The recall-run fix, both halves: (i) the former `!= null`
-    // disjunct was tautological (routeAbstentionCode returns "" —
-    // never null), so the cell pinned nothing; (ii) the probe showed
-    // the FIELD-escape fixture never gated this row (the block-scoped
-    // sentinel) — the row minted /api/c all along. The escape now
-    // rides the row's OWN annotation literal, so the B2 string
-    // terminator declines it with the marker, and the strict
-    // assertion matches the declinedRowKeepsMarker discipline.
+    // The strict stringQuote assertion: the escape rides the row's
+    // OWN annotation literal, so the string terminator declines it
+    // with the marker (the declinedRowKeepsMarker discipline).
     assertNotEquals("",
         routeAbstentionCode(kindFacts, "demo.Usage#stringQuote"),
         "a folded quote in a STRING breaks the literal — the row"
@@ -1818,16 +1762,14 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6q-n (REWRITTEN by the round-21 B3 fold, thread 5023740787
-   * + 5028898969 — the explicit-lane comment escape): a unicode
-   * escape in a COMMENT inside the method's annotation block, under
-   * an EXPLICIT single-type import. The consult shows NO structural
-   * disagreement (the é folds inside a comment — grammar-neutral),
-   * so the row UN-DECLINES and the method value mints /api/x with
-   * NO marker and NO placeholder. The 5023740787 placeholder pin
-   * MIGRATES to 6q-m and the designed
+   * Cell 6q-n: a unicode escape in a COMMENT inside the method's
+   * annotation block, under an EXPLICIT single-type import. The
+   * consult shows NO structural disagreement (the é folds inside a
+   * comment — grammar-neutral), so the row UN-DECLINES and the
+   * method value mints /api/x with NO marker and NO placeholder.
+   * The placeholder-path decline survives in
    * {@code foldedNewlineCommentAfterMethodAnnotationsDeclinesWithMarker}
-   * cell — the two declines that survive the B3 predicate.
+   * (6q-s) — the two declines that survive the consult predicate.
    */
   @Test
   void explicitImportCommentEscapeMints() throws IOException {
@@ -1843,27 +1785,26 @@ final class WildcardBindingSkeletonTest {
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of("/api/x"));
     assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "no marker — the grammar-neutral comment escape un-declines"
-            + " (the R15-1 receipt retired for the shape); facts: "
+        "no marker — the grammar-neutral comment escape un-declines;"
+            + " facts: "
             + routes(facts, CALLEE));
     escapedTrustUnDeclinesAtSeam(root, false);
   }
 
   /**
-   * The recall-6 mint-guard cell (the two empty-list producers): a
-   * Quarkus method whose ONLY @Path occurrence is SHADOW-SKIPPED (its
-   * simpleName names an inherited member type — the #301 CR-round-3
-   * skip) and whose mirror supplies no value, leaves the trusted list
-   * EMPTY with NO escape decline — the same empty-list shape the
-   * sentinel decline produces. The block-sentinel conjunct
-   * discriminates the two producers (the escape decline always fires
-   * it; the shadow skip never does). THE REACHABILITY RECEIPT (the
-   * revert trace): this fixture's row is dropped by an EARLIER
-   * conjunct on both sides of the fix — the cell pins the OUTCOME
-   * (the row must stay dropped) rather than discriminating the
-   * conjunct; a future guard change that lets this shape reach the
-   * mint branch fails it. The conjunct itself is defense-in-depth
-   * for the discrimination, receipted in-code at the guard.
+   * The mint-guard cell (the two empty-list producers): a Quarkus
+   * method whose ONLY @Path occurrence is SHADOW-SKIPPED (its
+   * simpleName names an inherited member type — the #301
+   * shadow skip) and whose mirror supplies no value, leaves the
+   * trusted list EMPTY with NO escape decline — the same empty-list
+   * shape the sentinel decline produces. The block-sentinel
+   * conjunct discriminates the two producers (the escape decline
+   * always fires it; the shadow skip never does). The cell pins
+   * the OUTCOME (the row must stay dropped, never mint the
+   * empty-path placeholder); a future guard change that lets this
+   * shape reach the mint branch fails it. The conjunct itself is
+   * defense-in-depth for the discrimination, receipted in-code at
+   * the guard.
    */
   @Test
   void shadowSkippedOccurrenceDoesNotMintPlaceholder() throws IOException {
@@ -1890,17 +1831,16 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6q-m (RED, the fresh-eyes round-1 terminator fold — JLS
-   * 3.3.2): a LITERAL-TERMINATING escape ({@code \u0022}) inside a
-   * NOT-WILDCARD-BOUND qualified annotation value — javac
-   * translates the escape before lexing, the literal breaks
-   * ("unclosed string literal"), the CU is error-typed; the
-   * block-level sentinel masks literal interiors so the escape was
-   * invisible, the in-literal second view is scoped to
-   * wildcard-bound rows only, and the canonical fallback minted a
-   * PROVEN over the rejected source (the fail-OPEN direction,
-   * unreceipted — the R15-1/R17-1 receipts cover only
-   * over-declines). The terminator fold declines the row.
+   * Cell 6q-m (RED, JLS 3.3.2): a LITERAL-TERMINATING escape
+   * ({@code \u0022}) inside a NOT-WILDCARD-BOUND qualified
+   * annotation value — javac translates the escape before lexing,
+   * the literal breaks ("unclosed string literal"), the CU is
+   * error-typed; the block-level sentinel masks literal interiors
+   * so the escape is invisible, the in-literal second view is
+   * scoped to wildcard-bound rows only, and the canonical fallback
+   * would mint a PROVEN over the rejected source (the fail-OPEN
+   * direction — the over-decline receipts cover only the other
+   * direction). The terminator fold declines the row.
    */
   @Test
   void literalTerminatingEscapeInUnrelatedLiteralDeclines()
@@ -1914,26 +1854,24 @@ final class WildcardBindingSkeletonTest {
         + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     declinedRowKeepsMarker(facts);
-    // The round-26 fold (thread 5043574364): the marker alone cannot
-    // prove the declined METHOD VALUE stayed out — a placeholder
-    // retaining the rejected /a\u0022b value beside the class /api
-    // would pass the helper — the exact path pin closes it.
+    // The marker alone cannot prove the declined METHOD VALUE stayed
+    // out — a placeholder retaining the rejected /a\u0022b value
+    // beside the class /api would pass the helper — the exact path
+    // pin closes it.
     assertRoutePaths(facts, CALLEE, List.of("/api"));
-    // The round-21 B3 fold: the 5023740787 placeholder pin MIGRATES
-    // here (6q-n un-declines) — the terminator-arm decline must ride
-    // the unicode reason explicitly, and the consult's R3 gate
-    // CONFIRMS it (the folded parse is the javac-error shape: the
-    // literal breaks at the folded quote).
+    // The terminator-arm decline rides the unicode reason
+    // explicitly, and the consult's R3 gate CONFIRMS it (the folded
+    // parse is the javac-error shape: the literal breaks at the
+    // folded quote).
     assertTrue(routeDiagnostics(facts, CALLEE)
             .contains("unicode_escaped_annotation_head:Path"),
         "the terminator-arm decline rides the unicode reason to the"
-            + " row — the 5023740787 pin's surviving anchor");
+            + " row");
     escapedTrustDeclinesAtSeam(root, false);
   }
 
   /**
-   * Cell 6q-s (RED, the round-21 B3 DESIGNED PIN — the preflight's
-   * verified placeholder-path shape, thread 5028898969): the escape
+   * Cell 6q-s (RED — the designed placeholder-path pin): the escape
    * line AFTER the method's annotations — {@code @GET @Path("/x")}
    * then a line comment whose {@code \u000a} folds to a newline.
    * Javac ends the comment at the translated newline, so the folded
@@ -1941,8 +1879,7 @@ final class WildcardBindingSkeletonTest {
    * header — a STRUCTURAL disagreement the raw view cannot see (the
    * comment stays a comment, the method parses normally). The
    * consult declines; the row keeps the empty-path placeholder with
-   * the unicode marker (the 5023740787 discipline's new anchor
-   * beside 6q-m).
+   * the unicode marker (the 6q-m discipline's sibling anchor).
    */
   @Test
   void foldedNewlineCommentAfterMethodAnnotationsDeclinesWithMarker()
@@ -1970,21 +1907,21 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6q-j (REWRITTEN by the round-21 B3 fold, thread 5028898969):
-   * a VISIBLE wrapper (nested) BESIDE a comment escape, under an
-   * EXPLICIT import. The consult's raw-vs-folded comparison shows
-   * NO annotation disagreement (the wrapper is raw-visible, the ©
-   * folds inside a comment — grammar-neutral), so the class row
-   * UN-DECLINES and the evidence carries NO unicode reason — the
-   * R15-1 receipt is retired for the shape. The un-declined row now
-   * behaves EXACTLY like its non-escaped twin (cell 6o's fixture):
-   * the class value channel carries BOTH the canonical /api and the
-   * wrapper's nested /leak — the canonical-channel VALUE-nested
-   * leak, the RESIDUAL_PINNED boundary (AnnotationSurfaceRegistry's
-   * adapter 2, ledger entry 10: occurrences carry no positions; the
-   * exclusion is the raw-slicing redesign's charter, NOT the escape
-   * predicate's). B3's goal is translation-state-independence: the
-   * escape no longer changes the verdict; the leak predates it.
+   * Cell 6q-j: a VISIBLE wrapper (nested) BESIDE a comment escape,
+   * under an EXPLICIT import. The consult's raw-vs-folded
+   * comparison shows NO annotation disagreement (the wrapper is
+   * raw-visible, the © folds inside a comment — grammar-neutral),
+   * so the class row UN-DECLINES and the evidence carries NO
+   * unicode reason. The un-declined row behaves EXACTLY like its
+   * non-escaped twin (cell 6o's fixture): the class value channel
+   * carries BOTH the canonical /api and the wrapper's nested
+   * /leak — the canonical-channel VALUE-nested leak, the
+   * RESIDUAL_PINNED boundary (AnnotationSurfaceRegistry's
+   * adapter 2, ledger entry 10: occurrences carry no positions;
+   * the exclusion is the raw-slicing redesign's charter, NOT the
+   * escape predicate's). The consult's goal is
+   * translation-state-independence: the escape no longer changes
+   * the verdict; the leak predates it.
    */
   @Test
   void explicitRowWithWrapperAndCommentEscapeMintsClassPath()
@@ -2017,12 +1954,11 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6q-h (probe, the fresh-eyes F3 wrapper shape on the
-   * explicit lane): a COMMENT-ACTIVATED wrapper on an
-   * explicitly-imported row — the R17-1 defect class is
-   * import-mode-independent (javac ends the comment at the
-   * translated newline regardless of how Path is imported), so
-   * the /leak wrapper argument must never mint here either.
+   * Cell 6q-h (probe): a COMMENT-ACTIVATED wrapper on an
+   * explicitly-imported row — the comment-activated wrapper defect
+   * class is import-mode-independent (javac ends the comment at the
+   * translated newline regardless of how Path is imported), so the
+   * /leak wrapper argument must never mint here either.
    */
   @Test
   void commentActivatedWrapperOnExplicitRowNeverMints()
@@ -2043,7 +1979,6 @@ final class WildcardBindingSkeletonTest {
             + "  @jakarta.ws.rs.GET public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    System.out.println("PROBE-EXPLICIT routes=" + routes(facts, CALLEE));
     assertTrue(routes(facts, CALLEE).isEmpty()
             || routes(facts, CALLEE).stream()
                 .noneMatch(route -> route.selectionCriteria()
@@ -2054,11 +1989,11 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6q-i (pin, the fresh-eyes class-row cell): the in-literal
-   * escape in the CLASS-HEADER value of a wildcard-bound row — the
-   * ROUTE_CLASS_VALUE consult receives the same second view; the
-   * class value declines and the Quarkus class gate suppresses
-   * the whole callee, never a route at the raw spelling.
+   * Cell 6q-i (pin): the in-literal escape in the CLASS-HEADER
+   * value of a wildcard-bound row — the ROUTE_CLASS_VALUE consult
+   * receives the same second view; the class value declines and the
+   * Quarkus class gate suppresses the whole callee, never a route
+   * at the raw spelling.
    */
   @Test
   void inLiteralEscapeInClassValueSuppressesRoute() throws IOException {
@@ -2080,12 +2015,11 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6r (RED, the round-15 thread 5009969255): the ESCAPED
-   * PARENTHESIS — `\u0028` before the nested annotation; JLS 3.2
-   * translates the escape before tokenization, javac reads the
-   * wrapper's argument list, but the text layer sees no `(`. The
-   * round-13 sentinel matched only \u0040; the round-15 widening
-   * declines the row on ANY Unicode escape in the masked view.
+   * Cell 6r (RED): the ESCAPED PARENTHESIS — `\u0028` before the
+   * nested annotation; JLS 3.2 translates the escape before
+   * tokenization, javac reads the wrapper's argument list, but the
+   * text layer sees no `(`. The widened sentinel declines the row
+   * on ANY Unicode escape in the masked view.
    */
   @Test
   void escapedParenthesisWrapperDeclines() throws IOException {
@@ -2111,8 +2045,8 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6s (RED, the round-15 \u0020 spelling): the escaped
-   * WHITESPACE before the parenthesis — same class, same decline.
+   * Cell 6s (RED): the escaped WHITESPACE before the parenthesis —
+   * same class, same decline.
    */
   @Test
   void escapedSpaceWrapperDeclines() throws IOException {
@@ -2138,8 +2072,8 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6t (RED, the round-15 \u0057 spelling): the escaped NAME
-   * CHARACTER in the wrapper head — same class, same decline.
+   * Cell 6t (RED): the escaped NAME CHARACTER in the wrapper head —
+   * same class, same decline.
    */
   @Test
   void escapedNameCharWrapperDeclines() throws IOException {
@@ -2165,16 +2099,16 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6u (RED, thread 5011238084): a Unicode escape INSIDE a
-   * line comment that javac translates to a NEWLINE — JLS 3.3
-   * translates {@code \\u000a} before comment recognition, so the
-   * comment ENDS at the escape and the following {@code @WrapPath(}
-   * becomes active syntax with {@code @Path("/leak")} as its
-   * argument. Both guards search the comment-STRIPPED view, so
-   * today neither fires and {@code /leak} is trusted as a
-   * class-level Path value. The comment-aware sentinel view
-   * (PLAN-321 §33.10 A1) sees the escape in the comment interior
-   * and declines the row.
+   * Cell 6u (RED): a Unicode escape INSIDE a line comment that javac
+   * translates to a NEWLINE — JLS 3.3 translates {@code \\u000a}
+   * before comment recognition, so the comment ENDS at the escape
+   * and the following {@code @WrapPath(} becomes active syntax with
+   * {@code @Path("/leak")} as its argument. Both guards search the
+   * comment-STRIPPED view, so neither fires without the consult and
+   * {@code /leak} would be trusted as a class-level Path value. The
+   * escape consult (PLAN-321 §2.6) sees the escape in the comment
+   * interior (the raw-vs-folded parse disagreement) and declines
+   * the row.
    */
   @Test
   void unicodeEscapeInCommentActivatingWrapperDeclines()
@@ -2203,8 +2137,7 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6u-b (probe, the bot's EXACT F1 fixture on the wildcard
-   * lane — the clean class @Path("/api") beside the
+   * Cell 6u-b (probe — the clean class @Path("/api") beside the
    * comment-activated wrapper): the /leak wrapper argument must
    * never mint; the clean /api class value carries the row.
    */
@@ -2238,14 +2171,13 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6v (pin, the A1 comment-quote probe): a QUOTE inside a
-   * line comment before a REAL out-of-literal escaped wrapper head.
-   * The current strip-then-mask pipeline handles this; the
-   * comment-aware masker must keep handling it — a comment-blind
-   * literal mask would enter string mode at the comment's quote and
-   * blank the real escape (the false-exempt fabrication direction
-   * the round-1 plan review proved against the withdrawn pre-strip
-   * design). Green before and after the masker change.
+   * Cell 6v (pin): a QUOTE inside a line comment before a REAL
+   * out-of-literal escaped wrapper head. The current strip-then-mask
+   * pipeline handles this; the comment-aware masker must keep
+   * handling it — a comment-blind literal mask would enter string
+   * mode at the comment's quote and blank the real escape (the
+   * false-exempt fabrication direction). Green before and after the
+   * masker change.
    */
   @Test
   void commentQuoteBeforeEscapedWrapperStillDeclines()
@@ -2273,10 +2205,9 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6w (pin, the A1 comment-apostrophe probe): an APOSTROPHE
-   * inside a line comment (`// don't`) before a real escaped
-   * wrapper head — the char-literal corruption shape. Green before
-   * and after the masker change.
+   * Cell 6w (pin): an APOSTROPHE inside a line comment (`// don't`)
+   * before a real escaped wrapper head — the char-literal corruption
+   * shape. Green before and after the masker change.
    */
   @Test
   void commentApostropheBeforeEscapedWrapperStillDeclines()
@@ -2304,11 +2235,11 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6x (pin, the A1 text-block-precedence probe): a {@code
-   * "engine"} inside a line comment before a REAL string literal in
-   * the wrapper argument — the {@code """}-before-{@code "} and
-   * in-literal escape-flag precedences (the round-2 minor folds)
-   * must survive the masker change. Green before and after.
+   * Cell 6x (pin): a {@code "engine"} inside a line comment before
+   * a REAL string literal in the wrapper argument — the
+   * {@code """}-before-{@code "} and in-literal escape-flag
+   * precedences must survive the masker change. Green before and
+   * after.
    */
   @Test
   void textBlockSequenceInCommentBeforeRealLiteralStillDeclines()
@@ -2336,9 +2267,9 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6y (pin, the A1 multi-u form): {@code \\uu0040} — JLS 3.3
-   * allows the multiple-u form; the R15-1 {@code \\u++} pattern
-   * already matches it. Green before and after.
+   * Cell 6y (pin): {@code \\uu0040} — JLS 3.3 allows the
+   * multiple-u form; the {@code \\u++} pattern already matches it.
+   * Green before and after.
    */
   @Test
   void multiUEscapeFormStillDeclines() throws IOException {
@@ -2364,16 +2295,15 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6z (pin, the R15-1 grammar-neutral over-decline receipt,
-   * prose corrected per the fresh-eyes T1 javac probe): a
+   * Cell 6z (pin — the grammar-neutral over-decline receipt): a
    * DOUBLE-backslash {@code \\\\u0040} outside a literal is
    * javac-ILLEGAL ("illegal character: '\\'") — the CU is
    * error-typed, and the decline is fail-closed over it. The
-   * receipt's class is the backslash-u lookalike over-decline
-   * (the R15-1 family): the sentinel cannot cheaply separate a
-   * translated escape from lookalike text, so the whole row
-   * declines; this cell pins the decline, never a wrapper trusted
-   * over the shape. Green before and after.
+   * receipt's class is the backslash-u lookalike over-decline: the
+   * sentinel cannot cheaply separate a translated escape from
+   * lookalike text, so the whole row declines; this cell pins the
+   * decline, never a wrapper trusted over the shape. Green before
+   * and after.
    */
   @Test
   void doubleBackslashNonEscapeOverDeclinesReceipted()
@@ -2401,10 +2331,10 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * Cell 6f (the round-5 control, the bot's keep clause): the
-   * DIRECT wildcard-bound {@code @Path} with NO wrapper present —
-   * the rung-8 PROVEN trust stands, the value extracts, no marker
-   * (the predicate must stay silent when nothing wraps).
+   * Cell 6f (the control): the DIRECT wildcard-bound {@code @Path}
+   * with NO wrapper present — the rung-8 PROVEN trust stands, the
+   * value extracts, no marker (the predicate must stay silent when
+   * nothing wraps).
    */
   @Test
   void directWildcardPathExtractsUnderProven() throws IOException {

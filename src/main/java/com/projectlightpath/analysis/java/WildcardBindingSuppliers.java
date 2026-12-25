@@ -150,7 +150,7 @@ final class WildcardBindingSuppliers {
     // the facts == null fallback.
     ExtendsClauseParse clause = clauseOfFactsOrTextual(prefixType);
     if (!clause.hasExtends()) {
-      // The review-B A.4 fold: an unnamed-package prefix makes the
+      // An unnamed-package prefix makes the
       // import javac-invalid (JLS 7.5.1/7.5.3) — the kind consult
       // answers UNKNOWN, never a TYPE mint.
       if (prefixType.file().packageName().isBlank()) {
@@ -324,10 +324,8 @@ final class WildcardBindingSuppliers {
    * accessible to the importer (each level through the
    * importableToImporter discipline — the P-k22 receipt).
    */
-  // Widened private → package-private — a
-  // visibility-only change so WildcardBindingUniverse's qualified
-  // head consult REUSES this lane-tested discipline (the P-k22
-  // gate; behavior identical; the placement documented per AGENTS).
+  // Package-private: WildcardBindingUniverse's qualified head consult
+  // reuses this lane-tested discipline (the P-k22 gate).
   static boolean prefixAccessibleToImporter(
       SourceMetadataScannerState.SourceFile file,
       int declarationStart,
@@ -440,14 +438,14 @@ final class WildcardBindingSuppliers {
       if (statementEnd < 0) {
         continue;
       }
-      // fold-4: the field name with JAVA-IDENTIFIER boundaries (the
+      // The field name with JAVA-IDENTIFIER boundaries (the
       // same lookarounds as the keyword — `x$Path` is one identifier).
       Matcher fieldName = Pattern
           .compile("(?<![\\p{javaJavaIdentifierPart}])"
               + Pattern.quote(simpleName)
               + "(?![\\p{javaJavaIdentifierPart}])")
           .matcher(masked.substring(staticAt, statementEnd));
-      // The fresh-eyes round: EVERY occurrence of the name in the
+      // EVERY occurrence of the name in the
       // statement is a declarator candidate — the first may be a
       // TYPE position (`static Path Path;`), and a later declarator
       // (`static Path x = 1, Path;`) must not be lost to it.
@@ -464,19 +462,16 @@ final class WildcardBindingSuppliers {
       if (!declaratorFound) {
         continue;
       }
-      // A qualifying declarator ends the consult affirmatively
-      // (the fresh-eyes extraction's missing return — restored).
       return true;
     }
     return false;
   }
 
   /**
-   * The per-occurrence declarator check (the fresh-eyes extraction
-   * — behavior identical to the former inline tail): the candidate
-   * must carry a clean segment prefix, sit on the declared level at
-   * member depth, and read an accessibility modifier TOKEN list
-   * that admits the importer.
+   * The per-occurrence declarator check: the candidate must carry a
+   * clean segment prefix, sit on the declared level at member depth,
+   * and read an accessibility modifier TOKEN list that admits the
+   * importer.
    */
   private static boolean declaratorCandidateQualifies(
       String masked,
@@ -530,7 +525,7 @@ final class WildcardBindingSuppliers {
     if (stripped.indexOf('<') >= 0 || stripped.indexOf('>') >= 0) {
       return false;
     }
-    // P-k24 + the verifier round: the `static` token and the
+    // P-k24: the `static` token and the
     // candidate must share ONE field declaration — a declaration
     // BODY's `{` never follows `=`, `{`, `,`, `]`, or `)`, so any
     // brace from a class body or initializer block rejects here (a
@@ -835,7 +830,7 @@ final class WildcardBindingSuppliers {
    * The depth-0 text of one window — every BRACE BODY (an
    * initializer's array braces, an anonymous-class body) is
    * dropped, keeping the declaration's own modifiers and the
-   * declarator structure (the 4991316015 fold: an inner method's
+   * declarator structure (an inner method's
    * modifiers never read as the field's).
    */
   private static String outsideBraceBodies(String masked, int from, int to) {
@@ -858,7 +853,7 @@ final class WildcardBindingSuppliers {
 
   /**
    * Walks back over a QUALIFIED type name — each whitespace-and-
-   * dot-separated identifier segment (the fresh-eyes P24 fix:
+   * dot-separated identifier segment (P24:
    * {@code new other.Triple<...>} walks {@code Triple} ->
    * {@code other} and lands on the {@code new} keyword; the legal
    * spaced form {@code new a . b<} included) — returning the
@@ -955,7 +950,7 @@ final class WildcardBindingSuppliers {
       }
       close++;
     }
-    // Fresh-eyes round on the 9f fold: an UNTERMINATED group (`@Foo(`
+    // An UNTERMINATED group (`@Foo(`
     // to EOF) is clamped — the group blanks to EOF and every
     // position stays aligned (fail-closed, the candidate degrades
     // to UNPROVABLE).
@@ -978,7 +973,7 @@ final class WildcardBindingSuppliers {
         && Character.isWhitespace(masked.charAt(after))) {
       after++;
     }
-    // P-k25 + the verifier round: trailing dimensions tolerate
+    // P-k25: trailing dimensions tolerate
     // whitespace inside the pair; a COMMA ends a declarator. The
     // segment checks guard the qualifiers. P-k33: JLS 8.3 permits
     // ANNOTATED dimensions — the shared helper
@@ -1188,8 +1183,7 @@ final class WildcardBindingSuppliers {
    * type spelled by a suffix of the prefix (splits s=0..n-1:
    * {@code pkg/type$...$name.class}). Bounded at n+1 probes.
    * Package-private: the qualified head ladder's (b) arms (the
-   * WildcardBindingUniverse consults) consume it — the placement
-   * documented per AGENTS.
+   * WildcardBindingUniverse consults) consume it.
    */
   static List<String> memberClassfiles(String prefix,
       String name) {
@@ -1286,13 +1280,10 @@ final class WildcardBindingSuppliers {
       // No declared supplier: the binary tri-state, supplier-
       // relative — probed at EVERY reading (R1-2, bounded at n+1
       // probes).
-      BinaryProbes probes = probeClassfiles(scanner,
-          memberClassfiles(importedPackage, simpleName));
-      // The probed-spelling list is loop-invariant over the
-      // canonical FQNs — hoisted.
+      List<String> spellings = memberClassfiles(importedPackage, simpleName);
+      BinaryProbes probes = probeClassfiles(scanner, spellings);
       java.util.Set<String> probedSpellings =
-          new java.util.HashSet<>(
-              memberClassfiles(importedPackage, simpleName));
+          new java.util.HashSet<>(spellings);
       if (probes.found() || probes.unreadable()) {
         // R10-7 (the R1-4 fold): found and unreadable flags carry
         // SEPARATELY — an unreadable entry can never prove the
@@ -1764,7 +1755,7 @@ final class WildcardBindingSuppliers {
         ? factsImplementsNames(prefixFacts)
         : WildcardBindingUniverse.implementsNames(prefixType,
             preparedHeader);
-    // OCR post-refactor HIGH fold: on the facts path the CLAUSE
+    // On the facts path the CLAUSE
     // READS are facts-first — a legal escaped {@code \u0065xtends}
     // spelling reaches the extends gates instead of reading as a
     // clause-less prefix. The illegal shapes produce header parse
@@ -1864,12 +1855,9 @@ final class WildcardBindingSuppliers {
     List<String> names = new ArrayList<>();
     for (PermitsAstIndex.SupertypeEntry entry : entries) {
       if (entry.extractable()) {
-        // The recall-run uniformity fold: spelling(), the same
-        // accessor every Universe-side facts reader consumes
-        // (identical to dottedForm for SupertypeEntry by
-        // construction — both rebuilt from the tree parts — but ONE
-        // accessor across the lanes keeps the claimed R3-fallback
-        // parity checkable).
+        // spelling(), the same accessor every Universe-side facts
+        // reader consumes — ONE accessor across the lanes keeps the
+        // textual-fallback parity checkable.
         names.add(entry.spelling());
       }
     }
@@ -1899,8 +1887,8 @@ final class WildcardBindingSuppliers {
     for (PermitsAstIndex.SupertypeEntry entry
         : facts.implementsEntries()) {
       if (entry.extractable()) {
-        // The recall-run uniformity fold (the factsExtendsClause
-        // sibling): spelling(), never dottedForm().
+        // spelling(), never dottedForm() — the factsExtendsClause
+        // accessor discipline.
         names.add(entry.spelling());
       }
     }
@@ -1940,7 +1928,7 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The F1 flag, extracted at the REFACTOR pass: a resolved sealed
+   * A resolved sealed
    * direct SUPERCLASS (the single-name class extends target; a
    * multi-name clause is interface-only and never carries a
    * superclass — the flag stays false there). The scope discipline
@@ -1949,10 +1937,9 @@ final class WildcardBindingSuppliers {
    */
   private static boolean sealedSuperclassPresent(
       WildcardBindingUniverse.TypeResolution superResolution) {
-    // The G7 fold: the resolution-taking form — the caller hoists
-    // ONE consult and threads it (the former 4-arg form re-ran the
-    // identical consult directMemberEdgeNameValid had just
-    // performed on the resolveDotted hot path).
+    // The caller hoists ONE consult and threads it — this predicate
+    // sits on the resolveDotted hot path, so the identical consult
+    // must never run twice.
     if (superResolution == null || superResolution.abstain()
         || superResolution.resolved() == null) {
       return false;
@@ -1981,7 +1968,7 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The G7 resolution-taking form: the caller may hoist ONE consult
+   * The resolution-taking form: the caller may hoist ONE consult
    * (the single-name tail threads it to both the name gate and the
    * sealedSuperclassPresent flag — never a second identical
    * resolution on the hot path).

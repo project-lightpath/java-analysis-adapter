@@ -12,12 +12,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Issue #321 — T-6's acceptance cells for the value-lane rungs
- * (PLAN-321 §3 Q9-Q18): rung 6's remaining supplier consults (the
- * TYPE-ON-DEMAND {@code import p.Outer.*;} arm, JLS 7.5.2, and the
- * PACKAGE-ON-DEMAND {@code import other.*;} arm with the
- * IDENTITY-BASED canonical exclusion — a supplier reasons only when
- * it is NOT the one binding the wildcard would make, or when a
+ * The value-lane rung acceptance cells: rung 6's remaining supplier
+ * consults (the TYPE-ON-DEMAND {@code import p.Outer.*;} arm, JLS
+ * 7.5.2, and the PACKAGE-ON-DEMAND {@code import other.*;} arm with
+ * the IDENTITY-BASED canonical exclusion — a supplier reasons only
+ * when it is NOT the one binding the wildcard would make, or when a
  * SECOND supplier exists: the jakarta+javax parity pair is
  * javac-ambiguous and BOTH reason, while a jar-supplied canonical
  * never reasons against itself, keeping rung 8 reachable on the
@@ -28,19 +27,16 @@ import org.junit.jupiter.api.io.TempDir;
  * PROVEN_CANONICAL, no marker. Every degradation source blocks it:
  * the slot, the clause/chain abstentions, the unresolved-owner
  * window (blank owner or empty chain), the block-local sensor, and
- * the health gate (the unhealthy-walk clear-window closure, the
- * #264 register item 1). GROUP D stays: import-based definites and
- * positive rung-5 hits never consult the gate.
+ * the health gate (the unhealthy-walk clear-window closure). GROUP
+ * D stays: import-based definites and positive rung-5 hits never
+ * consult the gate.
  *
- * <p>RED discipline (PLAN-321 §7): the PROVEN-expecting and
- * reason-expecting cells are the true REDs (the head's stub
- * abstains with empty reasons); the abstention pins are post-GREEN
- * anti-regression cells whose discrimination is fault-injection,
- * receipted at the EVIDENCE commit.
+ * <p>RED discipline: the PROVEN-expecting and reason-expecting
+ * cells are the true REDs (the head's stub abstains with empty
+ * reasons); the abstention pins are post-GREEN anti-regression
+ * cells whose discrimination is fault-injection.
  *
- * <p>Every cell is deterministic and fires under any user. Zero
- * edits to existing cells; the PLAN-321 §3 sanctioned inventory is
- * receipted in the GREEN commits.
+ * <p>Every cell is deterministic and fires under any user.
  */
 final class WildcardOnDemandSupplierRungTest {
 
@@ -239,8 +235,7 @@ final class WildcardOnDemandSupplierRungTest {
             "jakarta.ws.rs")),
         "the legacy view agrees on the non-static shapes: " + legacy);
 
-    // The static-form divergence (the receipted m8 pin): the
-    // KEYWORD-BOUNDARY shape is invisible to the ladder's grammar
+    // The static-form divergence: the KEYWORD-BOUNDARY shape is invisible to the ladder's grammar
     // (the name group cannot cross the keyword's trailing space),
     // while the legacy extractor captures the pseudo-package.
     Path staticRoot = root("view-static");
@@ -308,11 +303,11 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * R1-1 (the CodeRabbit round-1 fold): a DECLARED DUPLICATE import
-   * prefix (two files declaring `a.Outer`) is the ambiguity's own
-   * supplier — the type consult abstains BEFORE the binary probe
-   * (the conflating null of the two-valued wrapper let a canonical
-   * wildcard site lose the signal).
+   * A DECLARED DUPLICATE import prefix (two files declaring
+   * `a.Outer`) is the ambiguity's own supplier — the type consult
+   * abstains BEFORE the binary probe (the conflating null of the
+   * two-valued wrapper would let a canonical wildcard site lose
+   * the signal).
    */
   @Test
   void typeOnDemandDuplicatePrefixReasons() throws IOException {
@@ -340,8 +335,7 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * R1-2 (the type-consult site): a NESTED BINARY type prefix —
-   * `import p.Outer.Holder.*;` with a binary-only
+   * A NESTED BINARY type prefix — `import p.Outer.Holder.*;` with a binary-only
    * `p/Outer$Holder.class` — the $-join split probes find it; the
    * supplier-UNKNOWN reason rides (the dotted-path probe
    * `p/Outer/Holder.class` was ABSENT).
@@ -476,16 +470,10 @@ final class WildcardOnDemandSupplierRungTest {
    */
   @Test
   void onDemandBinaryNestedHeadAmbiguityAbstains() throws IOException {
-    // Site 4 (the no-candidate arm): import a.* with a binary
-    // a/Outer$Base.class — wait: the head is top-level in the
-    // package reading; the $-join reading makes the head a MEMBER
-    // of a binary type spelled by the package's suffix. Shape:
-    // import a.*; extends Outer.Base with a binary `a/Outer.class`
-    // is the simple top-level probe; the $-join probe covers a
-    // binary type `a` (package) with member Outer... which is the
-    // same classfile. The distinguishing shape for the (b) arms:
-    // import p.*; extends Outer.Base where a binary `p$Outer.class`
-    // exists — the s=0 whole-prefix-as-type reading.
+    // The no-candidate arm: import p.*; extends Outer.Base where a
+    // binary `p$Outer.class` exists — the s=0 whole-prefix-as-type
+    // reading makes the head a member of a binary type spelled by
+    // the package's suffix.
     Path root = root("r1-nested-head");
     Path classes = temp.resolve("r1-nested-head/classes");
     Files.createDirectories(classes);
@@ -530,11 +518,10 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Round-3 finding 2 (the bot's outside-diff): a NON-STATIC
-   * inherited member type through a type-on-demand import is now
-   * recorded as a supplier — the inherited branch's staticEligible
-   * gate mirrors the direct-member branch's staticRequired
-   * conditional.
+   * A NON-STATIC inherited member type through a type-on-demand
+   * import is recorded as a supplier — the inherited branch's
+   * staticEligible gate mirrors the direct-member branch's
+   * staticRequired conditional.
    */
   @Test
   void typeOnDemandInheritedNonStaticSuppliesReason() throws IOException {
@@ -787,9 +774,9 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q10g (RED, the bot's thread 4995195870 — the round-5
-   * per-spelling fold): the canonical classfile spelling ABSENT
-   * while a NESTED $-join spelling is FOUND
+   * Q10g (RED, the per-spelling canonical-exclusion state): the
+   * canonical classfile spelling ABSENT while a NESTED $-join
+   * spelling is FOUND
    * (`jakarta/ws$rs$Path.class`, the split=1 reading of
    * memberClassfiles("jakarta.ws.rs","Path")) — the aggregate
    * `probes.found()` marks the supplier canonical and the wildcard
@@ -1014,10 +1001,9 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q13b-cr9 (the §25.5 control): the SPACE-BEFORE-PAREN form of
-   * the in-scope occurrence — simple before and after the round-9
-   * whitespace skip; the pin guards the skip against future
-   * see-a-paren regressions.
+   * Q13b-cr9 (the boundary control): the SPACE-BEFORE-PAREN form
+   * of the in-scope occurrence — the whitespace skip must stop at
+   * the paren; the pin guards against see-a-paren regressions.
    */
   @Test
   void spaceBeforeParenStaysASimpleOccurrence() throws IOException {
@@ -1094,14 +1080,13 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q13b-cr10 (RED, the round-10 thread 5004770248): the BARE
-   * MARKER followed by whitespace and a declaration —
-   * `@Path` + newline + `public String call()` — the round-9
-   * whitespace skip moved the identifier-part test onto the
-   * post-skip char, rejecting the marker occurrence as a prefix
-   * namesake (a FALSE DEFINITE over a shadowed site). The
-   * two-stage boundary: the identifier test on the DIRECT char,
-   * the whitespace skip only for the dot check.
+   * Q13b-cr10 (RED): the BARE MARKER followed by whitespace and a
+   * declaration —
+   * `@Path` + newline + `public String call()` — a whitespace skip
+   * applied before the identifier-part test would reject the
+   * marker occurrence as a prefix namesake (a FALSE DEFINITE over
+   * a shadowed site). The two-stage boundary: the identifier test
+   * on the DIRECT char, the whitespace skip only for the dot check.
    */
   @Test
   void bareMarkerFollowedByDeclarationFiresTheSensor()
@@ -1127,8 +1112,8 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q-cr10 (RED, the round-10 thread 5004770234, the guard
-   * seam): the AMBIGUOUS OWNER render — the local L renders
+   * Q-cr10 (RED, the guard seam): the AMBIGUOUS OWNER render — the
+   * local L renders
    * `p.Holder$1L` (the first local's ordinal) colliding with the
    * literal-`$` top-level, AND L declares a member class `C`
    * rendering `p.Holder$1L$C` (the owner name now ambiguous);
@@ -1178,12 +1163,11 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q13b-cr11 (RED, the round-11 thread 5005389872): the SPACED
-   * HEAD — `@ Path("/items")` (JLS: whitespace between @ and the
-   * name is legal; the occurrence reader normalizes it) — the
-   * sensor's contiguous token search misses the spelling and a
-   * shadowed site PROVENs. The scan searches the @, skips
-   * whitespace, and matches the identifier.
+   * Q13b-cr11 (RED): the SPACED HEAD — `@ Path("/items")` (JLS:
+   * whitespace between @ and the name is legal; the occurrence
+   * reader normalizes it) — the sensor's contiguous token search
+   * misses the spelling and a shadowed site PROVENs. The scan
+   * searches the @, skips whitespace, and matches the identifier.
    */
   @Test
   void spacedHeadMarkerFiresTheSensor() throws IOException {
@@ -1206,14 +1190,13 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q13-cr13a (RED, the round-13 thread 5009206408): the
-   * ONE-SEGMENT blank-package TYPE prefix — `import a.*;` where
-   * `a` is an unnamed-package type (with the nested @interface
-   * Path); javac errors the import line ("package a does not
-   * exist" — the on-demand oracle, run at §29.5) and the CU is
-   * error-typed: every row abstains. Both consults skip the
-   * prefix today with no reason — the type-supplier consult now
-   * resolves the one-segment prefix and retains the reason.
+   * Q13-cr13a (RED): the ONE-SEGMENT blank-package TYPE prefix —
+   * `import a.*;` where `a` is an unnamed-package type (with the
+   * nested @interface Path); javac errors the import line ("package
+   * a does not exist") and the CU is error-typed: every row
+   * abstains. Both consults skip the prefix with no reason — the
+   * type-supplier consult must resolve the one-segment prefix and
+   * retain the reason.
    */
   @Test
   void blankPackageOneSegmentTypePrefixReasons() throws IOException {
@@ -1257,10 +1240,9 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q13-cr13b (control, the §29.5 no-member shape): the
-   * blank-package one-segment type WITHOUT the member — the
-   * reason is UNCONDITIONAL (the import line is error-typed
-   * regardless of the member).
+   * Q13-cr13b (control): the blank-package one-segment type WITHOUT
+   * the member — the reason is UNCONDITIONAL (the import line is
+   * error-typed regardless of the member).
    */
   @Test
   void blankPackageOneSegmentTypeWithoutMemberStillReasons()
@@ -1300,13 +1282,12 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q14-cr14 (RED, the round-14 outside-diff finding): the
-   * FINAL-superclass gate on the supplier paths — `p.Holder
-   * extends other.Base` with Base FINAL (javac rejects the
-   * hierarchy; the edge gates treat it as error-typed); the
-   * supplier consults cleared the reason and PROVEN'd over the
-   * illegal hierarchy. The gate now records the supplier-UNKNOWN
-   * (the reason rides) and the kind gate answers UNKNOWN.
+   * Q14-cr14 (RED): the FINAL-superclass gate on the supplier
+   * paths — `p.Holder extends other.Base` with Base FINAL (javac
+   * rejects the hierarchy; the edge gates treat it as error-typed);
+   * a supplier clear would PROVEN over the illegal hierarchy. The
+   * gate records the supplier-UNKNOWN (the reason rides) and the
+   * kind gate answers UNKNOWN.
    */
   @Test
   void finalSuperclassSupplierReasons() throws IOException {
@@ -1356,13 +1337,12 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q15-cr15a (RED, the round-15 thread 5010190278): the
-   * INACCESSIBLE imported superclass — a public p2.Child
-   * extending the PACKAGE-PRIVATE p3.Base is a compile error at
-   * the extends site ("Base is not public in p3"); the supplier
-   * consult read "no supplier" and PROVEN'd over the error-typed
-   * hierarchy. The gate (wired against the PREFIX's package per
-   * the plan-review amendment 1) records the supplier-UNKNOWN.
+   * Q15-cr15a (RED): the INACCESSIBLE imported superclass — a
+   * public p2.Child extending the PACKAGE-PRIVATE p3.Base is a
+   * compile error at the extends site ("Base is not public in
+   * p3"); a supplier clear would PROVEN over the error-typed
+   * hierarchy. The gate (wired against the PREFIX's package)
+   * records the supplier-UNKNOWN.
    */
   @Test
   void inaccessibleSuperclassSupplierReasons() throws IOException {
@@ -1408,11 +1388,11 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q15-cr15b (control, the plan-review amendment-1 cell): the
-   * LEGAL same-package superclass — a public p2.Child extending
-   * its OWN package-private p2.Base, imported cross-package by
-   * demo — legal Java (the same-package access at the extends
-   * site); the prefix-package gate must NOT fire.
+   * Q15-cr15b (control): the LEGAL same-package superclass — a
+   * public p2.Child extending its OWN package-private p2.Base,
+   * imported cross-package by demo — legal Java (the same-package
+   * access at the extends site); the prefix-package gate must NOT
+   * fire.
    */
   @Test
   void samePackageSuperclassStaysClear() throws IOException {
@@ -1457,11 +1437,10 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q15-cr15c (RED, the round-15 thread 5010190287): the
-   * interface EXTENDS target — `public class p.Child extends
-   * p.Face` with Face an INTERFACE is a compile error ("no
-   * interface expected here"); the supplier cleared and the
-   * package reading could select an unrelated Head.Tail. The
+   * Q15-cr15c (RED): the interface EXTENDS target — `public class
+   * p.Child extends p.Face` with Face an INTERFACE is a compile
+   * error ("no interface expected here"); a supplier clear would
+   * let the package reading select an unrelated Head.Tail. The
    * symmetric kind gate records the supplier.
    */
   @Test
@@ -1695,17 +1674,15 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q13g (the fresh-eyes MAJOR-1 NOT-REPRODUCED pin): a namesake
-   * class declared inside a LAMBDA (or anonymous) body within the
-   * occurrence's method — javac binds it at an occurrence after
-   * the declaration (the reviewer's pinned-JDK probe:
-   * "incompatible types: Path cannot be converted to Annotation").
-   * The plain-local scope check SENSES the shape by construction —
-   * `isLocalType`'s brace-depth classification covers lambda- and
-   * anonymous-body classes (scratch-probed on the pinned JDK, both
-   * variants fire; the PLAN-321 §6 M6 receipt corrected) — so the
-   * sensor blocks the PROVEN, never a PROVEN over a
-   * possibly-shadowed occurrence.
+   * Q13g (pin): a namesake class declared inside a LAMBDA (or
+   * anonymous) body within the occurrence's method — javac binds
+   * it at an occurrence after the declaration ("incompatible
+   * types: Path cannot be converted to Annotation" under the
+   * pinned JDK). The plain-local scope check SENSES the shape by
+   * construction — `isLocalType`'s brace-depth classification
+   * covers lambda- and anonymous-body classes — so the sensor
+   * blocks the PROVEN, never a PROVEN over a possibly-shadowed
+   * occurrence.
    */
   @Test
   void blockLocalLambdaBodyNamesakeBlocksProven() throws IOException {
@@ -1744,9 +1721,9 @@ final class WildcardOnDemandSupplierRungTest {
    * Q14 (pin): the rung-8 health gate — a declared root that is
    * MISSING (the walk cannot prove absence; a decoy unique match may
    * hide a second namesake behind it) blocks the PROVEN: UNPROVABLE
-   * with the health reason riding the marker (the register's
-   * closure — never a clear-path health consult, per the PLAN-319
-   * §6 warning).
+   * with the health reason riding the marker. The closure never
+   * adds a clear-path health consult (it would flip the
+   * import-based-definite pins).
    */
   @Test
   void unhealthyWalkDecoyBlocksProven() throws IOException {
@@ -1770,8 +1747,8 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   // ------------------------------------------------------------------
-  // Q15/Q16 — the GROUP D carry-overs (anti-regression for the
-  // PLAN-319 §6 warning).
+  // Q15/Q16 — the GROUP D carry-overs (a definite is a definite:
+  // the rung-8 gate never fires over one).
   // ------------------------------------------------------------------
 
   /**
@@ -1898,19 +1875,20 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   // ------------------------------------------------------------------
-  // Q17 — the round-17 supplier-validator family (threads
-  // 5011238089 / 5011238093 / 5011238098, PLAN-321 §33.2-33.4).
+  // Q17 — the supplier-validator family (hierarchy-validity
+  // admission over the supplier and kind lanes).
   // ------------------------------------------------------------------
 
   /**
-   * Q17a (RED, thread 5011238089): the DIRECT-MEMBER branch clears
-   * the supplier BEFORE the superclass-edge validation — a public
+   * Q17a (RED): the DIRECT-MEMBER branch must not clear the
+   * supplier BEFORE the superclass-edge validation — a public
    * p.Child extending a FINAL other.Base while declaring a PRIVATE
-   * Path member clears via importability alone (a private member
-   * supplies nothing cross-package), and the consult PROVENs over
-   * the error-typed hierarchy. The shared immediate-edge validator
-   * must run BEFORE the direct-member clear: the final-superclass
-   * edge is invalid, the supplier retains, and the row abstains.
+   * Path member would clear via importability alone (a private
+   * member supplies nothing cross-package), and the consult would
+   * PROVEN over the error-typed hierarchy. The shared
+   * immediate-edge validator runs BEFORE the direct-member clear:
+   * the final-superclass edge is invalid, the supplier retains,
+   * and the row abstains.
    */
   @Test
   void directMemberClearOverFinalSuperclassRetains() throws IOException {
@@ -1944,11 +1922,9 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17b (control, the bot's "preserve private-member hiding when
-   * the superclass edge is valid" clause): the same shape with Base
-   * NOT final — the edge is valid, the private member legitimately
-   * hides, and the clear keeps today's PROVEN_CANONICAL. Green
-   * before and after the fix.
+   * Q17b (control): the same shape with Base NOT final — the edge
+   * is valid, the private member legitimately hides, and the clear
+   * keeps the PROVEN_CANONICAL.
    */
   @Test
   void directMemberClearOverValidEdgeKeepsPrivateHiding()
@@ -1977,13 +1953,11 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17c (control, the A6 exemption): a BINARY superclass —
-   * p.Child extends java.lang.Thread (not on any probe medium) with
-   * a direct private Path member. The validator EXEMPTS
-   * source-unresolvable superclasses (the same decidable scope the
-   * R15 inherited-arm gates carry): the clear keeps its verdict, no
-   * mass abstention over the common legal shape. Green before and
-   * after the fix.
+   * Q17c (control): a BINARY superclass — p.Child extends
+   * java.lang.Thread (not on any probe medium) with a direct
+   * private Path member. The validator EXEMPTS source-unresolvable
+   * superclasses: the clear keeps its verdict, no mass abstention
+   * over the common legal shape.
    */
   @Test
   void directMemberClearOverBinarySuperclassStaysClear()
@@ -2037,13 +2011,12 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17e (RED, thread 5011238093): the SEALED-PERMITS gate — a
-   * public sealed other.Base permitting ONLY Allowed, with public
-   * final p.Child extending Base uninvited: javac rejects the
-   * edge ("Child is not a permitted subclass"); the supplier lanes
-   * never consult permits and the member-free superclass cleared
-   * the supplier, PROVENing over the illegal hierarchy. The
-   * validator reuses the edge-lane permits predicate and retains.
+   * Q17e (RED): the SEALED-PERMITS gate — a public sealed
+   * other.Base permitting ONLY Allowed, with public final p.Child
+   * extending Base uninvited: javac rejects the edge ("Child is not
+   * a permitted subclass"); a member-free-superclass clear would
+   * PROVEN over the illegal hierarchy. The validator reuses the
+   * edge-lane permits predicate and retains.
    */
   @Test
   void unpermittedSealedSuperclassRetainsSupplier() throws IOException {
@@ -2079,9 +2052,8 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17f (control, the bot's preserve clause): the PERMITTED,
-   * final, member-free subclass — sealed Base permits Child; the
-   * clear result is preserved. Green before and after the fix.
+   * Q17f (control): the PERMITTED, final, member-free subclass —
+   * sealed Base permits Child; the clear result is preserved.
    */
   @Test
   void permittedFinalMemberFreeSubclassStaysClear() throws IOException {
@@ -2109,8 +2081,7 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Q17g (control): the NON-SEALED modifier on a PERMITTED subclass
    * of a sealed base — legal Java (JLS 8.1.1.2); the modifier
-   * check passes and the clear keeps its verdict. Green before and
-   * after the fix.
+   * check passes and the clear keeps its verdict.
    */
   @Test
   void nonSealedPermittedSubclassStaysClear() throws IOException {
@@ -2227,7 +2198,6 @@ final class WildcardOnDemandSupplierRungTest {
    * OMITTING the permits clause with the subclass in the SAME
    * compilation unit — the subclass is inferred-permitted; the
    * validator admits the edge and the clear keeps its verdict.
-   * Green before and after the fix.
    */
   @Test
   void sameCompilationUnitOmittedPermitsStaysClear() throws IOException {
@@ -2250,12 +2220,10 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17i (RED, the Universe:2986 receipt shape against the reused
-   * predicate): a permits clause on a NON-sealed superclass is
-   * error-typed ("invalid permits clause", the r16-3 receipt) —
-   * Child's edge into it is invalid, the supplier retains. Today
-   * the member-free Base clears the supplier and the consult
-   * PROVENs over the illegal hierarchy.
+   * Q17i (RED): a permits clause on a NON-sealed superclass is
+   * error-typed ("invalid permits clause") — Child's edge into it
+   * is invalid, the supplier retains. A member-free Base clear
+   * would PROVEN over the illegal hierarchy.
    */
   @Test
   void permitsOnNonSealedSuperclassRetainsSupplier() throws IOException {
@@ -2281,13 +2249,12 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17j (RED, thread 5011238098, the type-on-demand lane): a
-   * `non-sealed` class whose direct supertype is ORDINARY — invalid
-   * Java ("non-sealed modifier not allowed here", the bot's
-   * finding); the modifier check fails closed and the supplier
-   * retains across all four caller lanes. This is the type-lane
-   * reason cell; Q17k is the static-lane reason cell, and the
-   * extends-resolution lane lives in
+   * Q17j (RED, the type-on-demand lane): a `non-sealed` class whose
+   * direct supertype is ORDINARY — invalid Java ("non-sealed
+   * modifier not allowed here"); the modifier check fails closed
+   * and the supplier retains across all four caller lanes. This is
+   * the type-lane reason cell; Q17k is the static-lane reason cell,
+   * and the extends-resolution lane lives in
    * WildcardQualifiedNameResolutionTest (Q17m).
    */
   @Test
@@ -2320,10 +2287,10 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17k (RED, thread 5011238098, the static lane): the same
-   * invalid `non-sealed` Child consulted through `import static
-   * p.Child.*` — the static-on-demand reason lane (the Suppliers
-   * :1240 caller) records the retained supplier too.
+   * Q17k (RED, the static lane): the same invalid `non-sealed`
+   * Child consulted through `import static p.Child.*` — the
+   * static-on-demand reason lane records the retained supplier
+   * too.
    */
   @Test
   void nonSealedOverOrdinarySupertypeRetainsStaticLane()
@@ -2356,10 +2323,9 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17l (control, the bot's preserve clause): a plain
-   * Child-extends-Base declaration — no modifiers, ordinary base:
-   * the modifier check no-ops and today's verdict is unchanged.
-   * Green before and after the fix.
+   * Q17l (control): a plain Child-extends-Base declaration — no
+   * modifiers, ordinary base: the modifier check no-ops and the
+   * verdict is unchanged.
    */
   @Test
   void plainChildExtendsBaseStaysClear() throws IOException {
@@ -2384,11 +2350,10 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17m (RED, thread 5011238098's resolution-lane manifestation,
-   * the A3(ii) no-extends shape): `non-sealed` with NO extends
-   * clause at all — the `extendsIndex < 0` clear at :1750-1751
-   * bypassed every gate today; the modifier check must run even
-   * without an edge and fail closed.
+   * Q17m (RED, the no-extends shape): `non-sealed` with NO extends
+   * clause at all — the `extendsIndex < 0` clear bypasses every
+   * gate; the modifier check must run even without an edge and
+   * fail closed.
    */
   @Test
   void nonSealedWithoutExtendsClauseFailsClosed() throws IOException {
@@ -2418,13 +2383,12 @@ final class WildcardOnDemandSupplierRungTest {
    * can never denote a CROSS-PACKAGE subclass (javac resolves it
    * in the SUPERCLASS's CU context), so the tightened cross-file
    * match retains — never a PROVEN over the unpermitted edge (the
-   * fabrication direction the pre-tightening match admitted).
-   * The round-21 A3 audit (5028899068): KEEP — the fixture is
-   * DELIBERATELY non-compiling and asserts non-definite behavior:
-   * the CROSS-PACKAGE shape IS the point (the simple permits entry
-   * resolves in the superclass's CU context and can never denote
-   * the p.Child namesake), so moving the hierarchy into one
-   * package would delete the cell's subject.
+   * fabrication direction a loose match would admit). The fixture
+   * is DELIBERATELY non-compiling and asserts non-definite
+   * behavior: the CROSS-PACKAGE shape IS the point (the simple
+   * permits entry resolves in the superclass's CU context and can
+   * never denote the p.Child namesake), so moving the hierarchy
+   * into one package would delete the cell's subject.
    */
   @Test
   void crossPackageNamesakePermitsEntryRetains() throws IOException {
@@ -2486,13 +2450,10 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17p (RED-then-green, the OCR round-17 HIGH finding — the
-   * same-file R17-4 gap): a NON-SEALED prefix over an ORDINARY
-   * superclass in the SAME compilation unit — javac "non-sealed
-   * modifier not allowed here"; the same-file delegation to
-   * sealedPermitsOccurrence checked only the permits clause and
-   * admitted the edge while the cross-file arm correctly retained.
-   * The pre-delegation R17-4 guard closes it; the same-file
+   * Q17p (RED): a NON-SEALED prefix over an ORDINARY superclass in
+   * the SAME compilation unit — javac "non-sealed modifier not
+   * allowed here"; the same-file delegation must apply the same
+   * modifier rule the cross-file arm carries, and the same-file
    * permitted-non-sealed shape (the Q17g class, same-file variant)
    * must keep its clear.
    */
@@ -2519,20 +2480,16 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17r (RED, thread 5021041776 — the FALSE-DEFINITE sibling): a
+   * Q17r (RED — the FALSE-DEFINITE sibling): a
    * PLAIN (modifier-less) prefix implementing a SEALED interface
    * that permits it — javac rejects ("sealed, non-sealed or final
    * modifiers expected"); the !sealedSuperclass branch answers
    * true today and the direct-member path mints a DEFINITE over
-   * the error-typed hierarchy. The supplier must RETAIN.
-   * The round-21 A3 restructure (5028899068): the sealed hierarchy
-   * moves into ONE package (an unnamed module requires permitted
-   * subtypes in the sealed type's package — the cross-package
-   * original was javac-INVALID beside the intended modifier
-   * defect); the permits spelling becomes the simple name Child.
-   * The verdict re-derived: the plain modifier is still
-   * javac-rejected — UNPROVABLE holds over the single-defect
-   * shape.
+   * the error-typed hierarchy. The supplier must RETAIN. The
+   * sealed hierarchy sits in ONE package with simple permits
+   * spellings (an unnamed module requires permitted subtypes in
+   * the sealed type's package), so the missing modifier is the
+   * fixture's ONLY defect.
    */
   @Test
   void plainPrefixImplementingSealedInterfaceRetains()
@@ -2565,20 +2522,13 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17s (RED, thread 5021041776 — the bot's fixture): a
+   * Q17s (RED): a
    * NON-SEALED prefix extending an ordinary class while
    * implementing a sealed interface that permits it — LEGAL
    * Java (JLS 8.1.1.2: the sealed direct supertype may be a
-   * superinterface); the !sealedSuperclass branch rejects it
-   * today (the R17-4 rule saw only the superclass edge). The
-   * supplier must CLEAR.
-   * The round-21 A3 restructure (5028899068): the sealed hierarchy
-   * moves into ONE package (the cross-package original was
-   * javac-INVALID, the bot's finding); the permits spelling
-   * becomes the simple name Child. The verdict re-derived: the
-   * non-sealed prefix with its admitting sealed superinterface is
-   * now LEGAL Java in full — PROVEN_CANONICAL holds over the
-   * legal shape.
+   * superinterface); the modifier rule must read the COMPLETE
+   * supertype list, never the superclass edge alone. The supplier
+   * must CLEAR.
    */
   @Test
   void nonSealedPrefixImplementingSealedInterfaceClears()
@@ -2723,7 +2673,7 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17v (RED, thread 5021041788 — the same-CU rejected edge): a
+   * Q17v (RED — the same-CU rejected edge): a
    * same-file FINAL superclass behind a direct member — the
    * rung's final gate abstains (rungGuardsAbstain), the A6
    * exemption maps the abstention to unresolvable-binary and
@@ -2873,8 +2823,7 @@ final class WildcardOnDemandSupplierRungTest {
    * The consult resolves the mutual reference without a stack
    * overflow (the inProgress guard bounds the recursion) and the
    * non-sealed prefix with its admitting sealed superinterface
-   * clears. RESIDUAL (receipted, the implements-clause family on
-   * #264/FLPATH-5124): a TRUE cyclic implements pair (I extends
+   * clears. RESIDUAL: a TRUE cyclic implements pair (I extends
    * Child, Child implements I) is javac-rejected; the implements
    * consult does not run the cycle consult over implements edges
    * — the same residual class as the inherited-member
@@ -2904,21 +2853,16 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17ba (RED, 5023133708 — the INTERFACE-EXTENDS form, the
-   * round-19 plan review's restructure): a NON-SEALED interface
+   * Q17ba (RED, the INTERFACE-EXTENDS form): a NON-SEALED interface
    * extending an ordinary interface beside a SEALED interface
-   * that permits it — legal Java; implementsNames never read an
-   * interface's extends list, so the supertype was INVISIBLE and
-   * the kind consult answered UNKNOWN instead of TYPE. The
-   * single-static import of the member Path binds (SHADOWED).
-   * The round-21 A3 restructure (5028899068): the sealed hierarchy
-   * moves into ONE package — Sealed joins Holder's package p (the
-   * cross-package original was javac-INVALID, the bot's finding)
-   * and the permits spelling becomes the simple name Holder; the
-   * ordinary Ordinary stays cross-package (an ordinary supertype
-   * carries no package constraint, and the edge keeps its import).
-   * The verdict re-derived: the same-package admission matches the
-   * simple spelling — SHADOWED holds, now over legal Java.
+   * that permits it — legal Java; a consult that reads only
+   * implementsNames never sees an interface's extends list, so
+   * the supertype is INVISIBLE and the kind consult would answer
+   * UNKNOWN instead of TYPE. The single-static import of the
+   * member Path binds (SHADOWED). The sealed hierarchy sits in
+   * ONE package with a simple permits spelling; the ordinary
+   * Ordinary stays cross-package (an ordinary supertype carries
+   * no package constraint, and the edge keeps its import).
    */
   @Test
   void nonSealedInterfaceExtendsSealedSuperinterfaceClears()
@@ -2958,17 +2902,11 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Q17bb (RED, 5023133820): a resolved CLASS target in the
-   * implements list — javac rejects; the consult skips it today
-   * and the sealed-admitting I beside it clears. Must retain.
-   * The round-21 A3 restructure (5028899068): the sealed hierarchy
-   * moves into ONE package — I joins Child's package p (the
-   * cross-package original was javac-INVALID beside the intended
-   * class-target defect); the permits spelling becomes the simple
-   * name Child. Bad stays cross-package (an ordinary class target
-   * carries no package constraint — the class-in-implements reject
-   * is the point). The verdict re-derived: the class target is
-   * still javac-rejected — UNPROVABLE holds over the
-   * single-defect shape.
+   * implements list — javac rejects; the consult must retain over
+   * the rejected target, never clear on the sealed-admitting I
+   * beside it. The class-in-implements reject is the fixture's
+   * only defect (Bad stays cross-package — an ordinary class
+   * target carries no package constraint).
    */
   @Test
   void classTargetInImplementsListRetains() throws IOException {
@@ -2997,15 +2935,9 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17bc (RED, 5023133803): a RECORD with a line break after
-   * the keyword — implicitly final, legal; the startsWith kind
-   * read misses the newline today. Must clear.
-   * The round-21 A3 restructure (5028899068): the sealed hierarchy
-   * moves into ONE package (the cross-package original was
-   * javac-INVALID, the bot's finding); the permits spelling
-   * becomes the simple name R. The verdict re-derived: the
-   * newline-separated record is now LEGAL Java in full —
-   * PROVEN_CANONICAL holds over the legal shape.
+   * Q17bc (RED): a RECORD with a line break after the keyword —
+   * implicitly final, legal; a startsWith kind read misses the
+   * newline. Must clear.
    */
   @Test
   void newlineRecordImplementingSealedClears() throws IOException {
@@ -3030,23 +2962,17 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17bd (RED, 5023133790): the implements slice bounded by a
-   * permits clause — legal Java; the slice swallows
-   * "I permits Grand" as one garbage name today.
+   * Q17bd (RED): the implements slice bounded by a permits clause
+   * — legal Java; the slice must end before "permits", never
+   * swallow "I permits Grand" as one garbage name.
    */
   @Test
   void implementsSliceEndsBeforePermitsClause() throws IOException {
     Path root = root("q17bd-implements-permits-slice");
-    // The round-21 A3+A4 restructure (5028899068 + 5028899075): the
-    // sealed hierarchy moves into ONE package (an unnamed module
-    // requires permitted subtypes in the sealed type's package — the
-    // cross-package original was javac-INVALID, the bot's finding),
-    // and Grand EXTENDS Child (a permitted class must directly extend
-    // the sealed class listing it) while keeping implements I (I also
-    // permits Grand). The permits spellings become simple names
-    // (same-package, the A13 matching). The verdict re-derived: the
-    // slice grammar under test is unchanged — PROVEN_CANONICAL holds,
-    // now over legal Java.
+    // The sealed hierarchy sits in ONE package with simple permits
+    // spellings, and Grand EXTENDS Child (a permitted class must
+    // directly extend the sealed class listing it) while keeping
+    // implements I (I also permits Grand).
     write(root, "p/I.java",
         "package p;\n"
             + "public sealed interface I permits Child, Grand {\n"
@@ -3071,19 +2997,15 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17be (pin, §35.5 1(b), strengthened by 5023133839): an
-   * @interface with an implements clause — javac-rejected; NO
-   * member supplier mints over it. The round-19 fold: the
-   * imported member is named Path (the queried name — the
-   * original Head import never reached the Path verdict), so the
-   * kind gate over Holder's implements clause is genuinely ON the
+   * Q17be (pin): an @interface with an implements clause —
+   * javac-rejected; NO member supplier mints over it. The
+   * imported member is named Path (the queried name), so the kind
+   * gate over Holder's implements clause is genuinely ON the
    * adjudication path: a wrongly-accepting implementation binds
    * the single-static import first (SHADOWED); the reject leaves
    * the kind UNKNOWN and the collected reason degrades the row
    * (UNPROVABLE — the fail-closed family discipline over the
-   * errored import line). The isAnnotationType startsWith defect
-   * this cell exposed (the @ outside the header window) is fixed
-   * in the same fold.
+   * errored import line).
    */
   @Test
   void annotationTypeWithImplementsClauseRetains() throws IOException {
@@ -3120,12 +3042,6 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Q17bf (pin): an ENUM implementing an admitting sealed
    * interface — implicitly final, legal; clears.
-   * The round-21 A3 restructure (5028899068): the sealed hierarchy
-   * moves into ONE package (the cross-package original was
-   * javac-INVALID, the bot's finding); the permits spelling
-   * becomes the simple name E. The verdict re-derived: the
-   * implicitly-final enum is a legal permitted subtype in full —
-   * PROVEN_CANONICAL holds over the legal shape.
    */
   @Test
   void enumImplementingAdmittingSealedClears() throws IOException {
@@ -3150,13 +3066,12 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Q17bg (pin): a record implementing a NON-admitting sealed
-   * interface — javac rejects; retains.
-   * The round-21 A3 audit (5028899068): KEEP — the sealed
-   * hierarchy (I permits Dummy) is already in ONE package (other);
-   * R living in p is deliberate (a permitted subtype is the only
-   * package-constrained role, and R is NOT permitted — the
-   * non-admission is the point; the CU's only invalidity is the
-   * intended reject at R's declaration).
+   * interface — javac rejects; retains. The sealed hierarchy (I
+   * permits Dummy) sits in ONE package (other); R living in p is
+   * deliberate (a permitted subtype is the only package-
+   * constrained role, and R is NOT permitted — the non-admission
+   * is the point; the CU's only invalidity is the intended
+   * reject at R's declaration).
    */
   @Test
   void recordImplementingNonAdmittingSealedRetains()
@@ -3186,11 +3101,11 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17bh (pin, §35.5 1(d) — the slice probes): generic strips
-   * and resolves; the annotation-qualified arm carries the A5
-   * TYPE_USE fixture annotation (5028899084) — the facts path
-   * strips it and resolves (the over-decline receipt retired on
-   * the facts path, kept on the textual fallback).
+   * Q17bh (pin — the slice probes): generic strips and resolves;
+   * the annotation-qualified arm carries a TYPE_USE fixture
+   * annotation — the facts path strips it and resolves (the
+   * over-decline stays scoped to the textual fallback, whose
+   * slice cannot strip the annotation).
    */
   @Test
   void sliceProbeGenericAndAnnotationQualifiedNames()
@@ -3232,18 +3147,14 @@ final class WildcardOnDemandSupplierRungTest {
             + "}\n");
     write(annotRoot, "demo/Usage.java",
         usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
-    // The OCR post-refactor fold: the over-decline receipt RETIRES
-    // on the facts path — `implements @TypeUseMarker I` is LEGAL
-    // Java (the round-21 A5 restructure, 5028899084: the fixture
-    // annotation carries @Target(ElementType.TYPE_USE) — the former
-    // @Deprecated has no TYPE_USE target, so the type-use placement
-    // was javac-INVALID beside the shape under test; the probe
-    // receipt: the family compiles clean under the pinned JDK),
-    // and the parse-only index's
+    // `implements @TypeUseMarker I` is LEGAL Java (the fixture
+    // annotation carries @Target(ElementType.TYPE_USE) — the
+    // type-use placement must compile; the family compiles clean
+    // under the pinned JDK), and the parse-only index's
     // implementsEntries strip the annotation by TREE DESCENT, so
     // the entry resolves and the legal shape clears. The TEXTUAL
     // fallback path keeps the over-decline (its slice cannot strip
-    // the annotation) — the receipt is now fallback-scoped.
+    // the annotation) — the decline is fallback-scoped.
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
         seam("q17bh-annot-qualified-implements", annotRoot)
@@ -3256,19 +3167,12 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17bi (RED, 5023297648 — the composition): a sealed
-   * SUPERCLASS admitting beside a sealed SUPERINTERFACE NOT
-   * admitting — javac rejects; the sealed-superclass branches
-   * skip the implements check today and clear. Must retain.
-   * The round-21 A3 restructure (5028899068): the sealed Base
-   * joins Child's package p (the cross-package original was
-   * javac-INVALID beside the intended non-admitting defect); the
-   * permits spelling becomes the simple name Child. I and its
-   * permitted Dummy stay in other (that hierarchy is already
-   * single-package; Child's non-admission by I is the point).
-   * The verdict re-derived: the non-admitting superinterface is
-   * still javac-rejected — UNPROVABLE holds over the
-   * single-defect shape.
+   * Q17bi (RED — the composition): a sealed SUPERCLASS admitting
+   * beside a sealed SUPERINTERFACE NOT admitting — javac rejects;
+   * a consult that checks only the superclass branches would clear.
+   * Must retain. The sealed Base sits in Child's package; I and its
+   * permitted Dummy stay in other (Child's non-admission by I is
+   * the point).
    */
   @Test
   void sealedSuperclassAdmittingWithNonAdmittingSuperinterfaceRetains()
@@ -3303,15 +3207,9 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17bj (control, the both-admitting twin): both admit —
-   * legal; the composition clears.
-   * The round-21 A3 restructure (5028899068): the sealed
-   * hierarchy moves into ONE package — Base and I join Child's
-   * package p (the cross-package original was javac-INVALID, the
-   * bot's finding); the permits spellings become the simple name
-   * Child. The verdict re-derived: the both-admitting composition
-   * is now LEGAL Java in full — PROVEN_CANONICAL holds over the
-   * legal shape.
+   * Q17bj (control, the both-admitting twin): both admit — legal;
+   * the composition clears. The sealed hierarchy sits in ONE
+   * package with simple permits spellings.
    */
   @Test
   void sealedSuperclassAndSuperinterfaceBothAdmittingClear()
@@ -3340,16 +3238,13 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17bk (RED, 5023297625): a BINARY superclass with a source
-   * sealed superinterface and NO modifier — the A6 exemption
-   * clears without consulting the implements today. Must retain.
-   * The round-21 A3 audit (5028899068): KEEP — the sealed
-   * hierarchy is already in ONE package (p); the QUALIFIED
+   * Q17bk (RED): a BINARY superclass with a source sealed
+   * superinterface and NO modifier — the binary exemption must not
+   * bypass the implements validation. Must retain. The QUALIFIED
    * permits spelling (`permits p.Child`) is deliberate and stays:
    * it is the same-package qualified-entry spelling-coverage arm
-   * (JLS 8.1.6 admits qualified names; the H3 both-spellings
-   * probe), the counterpart to the simple spellings the
-   * restructured families carry.
+   * (JLS 8.1.6 admits qualified names), the counterpart to the
+   * simple spellings the other families carry.
    */
   @Test
   void binarySuperclassWithSealedSuperinterfaceRetains()
@@ -3376,11 +3271,10 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17bo (RED, the OCR round-2 HIGH — the dropped empty-names
-   * guard): an INTERFACE prefix with a parseable-but-EMPTY extends
-   * slice (`extends {}`) — javac-rejected; the multi-name branch
-   * skipped the loop over zero names and cleared on the
-   * implements half's plain-prefix fallback. Must retain.
+   * Q17bo (RED): an INTERFACE prefix with a parseable-but-EMPTY
+   * extends slice (`extends {}`) — javac-rejected; a branch that
+   * skips the loop over zero names would clear on the implements
+   * half's plain-prefix fallback. Must retain.
    */
   @Test
   void interfaceWithEmptyExtendsSliceRetains() throws IOException {
@@ -3408,12 +3302,11 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17bp (RED, the OCR round-2 MEDIUM — JLS 9.1.4): a plain
-   * INTERFACE with an IMPLEMENTS clause — javac-rejected (an
-   * interface has no implements clause); implementsNames reads
-   * the extends clause for interface prefixes, so the illegal
-   * entries were silently dropped and the edge cleared. Must
-   * retain.
+   * Q17bp (RED — JLS 9.1.4): a plain INTERFACE with an IMPLEMENTS
+   * clause — javac-rejected (an interface has no implements
+   * clause); a consult that reads the extends clause for interface
+   * prefixes would silently drop the illegal entries and clear the
+   * edge. Must retain.
    */
   @Test
   void plainInterfaceWithImplementsClauseRetains() throws IOException {
@@ -3444,23 +3337,17 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17bq (REBUILT, thread 5028899092 — the javac probe receipt):
-   * a class implementing an ANNOTATION interface — the SUPERTYPE
-   * relationship is LEGAL (javac's Attr.checkBase requires only the
-   * INTERFACE flag, which @interface carries; the probe: a concrete
-   * class fails ONLY on the unimplemented annotationType() — an
-   * abstract-method completeness check the adapter does not model,
-   * the receipted residual). The former target-side guard rejected
-   * this LEGAL edge; removed at the round-21 fold. The member binds.
+   * Q17bq (pin): a class implementing an ANNOTATION interface —
+   * the SUPERTYPE relationship is LEGAL (javac's Attr.checkBase
+   * requires only the INTERFACE flag, which @interface carries; a
+   * CONCRETE class fails ONLY on the unimplemented
+   * annotationType() — an abstract-method completeness check the
+   * adapter does not model, a registered residual). ABSTRACT
+   * Holder silences the completeness check while keeping the
+   * supertype under test, so the bind rests on compilable source.
+   * The member binds (SHADOWED).
    */
   @Test
-    // The recall-11 legality fix: a CONCRETE class implementing an
-    // annotation interface fails javac's abstract-method completeness
-    // check (annotationType() unimplemented), error-typing the CU
-    // under the SHADOWED assertion; ABSTRACT Holder silences the
-    // completeness check while keeping the supertype under test —
-    // the bind now rests on compilable source (the family's
-    // fail-closed discipline, Q17be verbatim).
   void classImplementingAnnotationTypeClears() throws IOException {
     Path root = root("q17bq-implements-annotation");
     write(root, "p/Anno.java",
@@ -3490,11 +3377,10 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17br (REBUILT, thread 5028899092 — the javac probe receipt):
-   * an interface EXTENDING an annotation interface — LEGAL Java
-   * (the probe compiles clean; JLS 9.1: an annotation interface
-   * IS an interface). The former target-side guard rejected this
-   * legal edge; removed at the round-21 fold. The member binds.
+   * Q17br (pin): an interface EXTENDING an annotation interface —
+   * LEGAL Java (JLS 9.1: an annotation interface IS an interface;
+   * the family compiles clean under the pinned JDK). The member
+   * binds.
    */
   @Test
   void interfaceExtendingAnnotationTypeClears() throws IOException {
@@ -3524,16 +3410,16 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17bv (RED, the OCR pass-3 MEDIUM — the kind-paired mapping):
-   * an INTERFACE prefix whose extends target is BINARY-ONLY (no
-   * source declaration anywhere — the A6 exemption shape). javac's
-   * InterfaceTree carries the extends list in getImplementsClause,
-   * so the parse index's implementsEntries hold the extends names;
-   * the first facts-clause draft read extendsEntries (EMPTY for
-   * interfaces) — the extends half silently skipped, the extends
-   * names rode the implements half, and the unresolvable target
-   * retained via sawUndecidable where the extends half's A6
-   * exemption clears. Must keep the member bind (the A6 clear).
+   * Q17bv (RED — the kind-paired mapping): an INTERFACE prefix
+   * whose extends target is BINARY-ONLY (no source declaration
+   * anywhere — the binary-exemption shape). javac's InterfaceTree
+   * carries the extends list in getImplementsClause, so the parse
+   * index's implementsEntries hold the extends names; a clause
+   * reader that reads extendsEntries (EMPTY for interfaces)
+   * silently skips the extends half, lets the extends names ride
+   * the implements half, and retains via sawUndecidable where the
+   * extends half's exemption clears. Must keep the member bind
+   * (the exemption's clear).
    */
   @Test
   void interfaceExtendsBinaryOnlyTargetClearsViaA6() throws IOException {
@@ -3561,14 +3447,13 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17by (RED pair, the round-21 A2 — declaresNonSealed's facts arm,
-   * the doubled-backslash discipline per the plan's M3): an escaped
-   * {@code non-sealed} modifier spelling (JLS 3.3 folds before lexing
-   * — legal Java the textual NON_SEALED_WORD match cannot see). TWO
+   * Q17by (RED pair — the escaped modifier spelling, JLS 3.3 folds
+   * before lexing): an escaped {@code non-sealed} modifier spelling
+   * is legal Java a textual NON_SEALED_WORD match cannot see. TWO
    * arms: (a) the REJECT — an escaped non-sealed prefix over an
-   * ORDINARY superclass retains (the R17-4 reject now through the
-   * facts arm); (b) the POSITIVE — an escaped non-sealed prefix over
-   * a legal admitting sealed superinterface clears.
+   * ORDINARY superclass retains; (b) the POSITIVE — an escaped
+   * non-sealed prefix over a legal admitting sealed superinterface
+   * clears.
    */
   @Test
   void escapedNonSealedModifierReachesFactsArm() throws IOException {
@@ -3597,8 +3482,9 @@ final class WildcardOnDemandSupplierRungTest {
             + " javac-rejected — the facts arm retains");
 
     Path positiveRoot = root("q17by-escaped-nonsealed-positive");
-    // The A3 residual fix (the sweep's flag): the sealed hierarchy in
-    // ONE package — the cross-package original was javac-invalid.
+    // The sealed hierarchy sits in ONE package (a cross-package
+    // permitted subtype would be javac-invalid beside the shape
+    // under test).
     write(positiveRoot, "p/Sealed.java",
         "package p;\n"
             + "public sealed interface Sealed permits Holder {\n"
@@ -3624,26 +3510,26 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17bv2 (RED, the recall-run G1 — the vacuous guard missing in the
-   * composition arms): the Q17bv multi-name shape through the SUPPLIER
-   * lane — `non-sealed interface Holder extends Ordinary, Sealed` with
-   * Ordinary a binary-only interface (the A6 shape, no source
-   * declaration anywhere) and Sealed an admitting sealed source
-   * interface. The extends half's per-name loop clears Ordinary via
-   * the A6 exemption and admits Sealed; the composition arms then
-   * re-fed the extends names to sealedSuperinterfaceAdmits, where the
-   * unresolved Ordinary set sawUndecidable and the whole edge
-   * retained — a false-UNPROVABLE over legal Java through
-   * supplierSealedEdgeAdmits (the extends-half tail). The guard
-   * restores the vacuous rule: the superclass admission alone decides.
+   * Q17bv2 (RED — the vacuous-guard rule on the composition arms):
+   * the Q17bv multi-name shape through the SUPPLIER lane —
+   * `non-sealed interface Holder extends Ordinary, Sealed` with
+   * Ordinary a binary-only interface (no source declaration
+   * anywhere) and Sealed an admitting sealed source interface.
+   * The extends half's per-name loop clears Ordinary via the
+   * binary exemption and admits Sealed; the composition arms must
+   * not re-feed the extends names to sealedSuperinterfaceAdmits,
+   * where the unresolved Ordinary sets sawUndecidable and retains
+   * the whole edge — a false-UNPROVABLE over legal Java through
+   * supplierSealedEdgeAdmits. The superclass admission alone
+   * decides.
    */
   @Test
   void interfaceCompositionArmsDoNotReadjudicateExtends()
       throws IOException {
     Path root = root("q17bv2-composition-vacuous");
-    // The A3 residual fix (the sweep's flag): the sealed hierarchy in
-    // ONE package; Ordinary stays the dangling binary-only name (the
-    // A6 shape under test — the cell's point).
+    // The sealed hierarchy sits in ONE package; Ordinary stays the
+    // dangling binary-only name (the exemption shape under test —
+    // the cell's point).
     write(root, "p/Sealed.java",
         "package p;\n"
             + "public sealed interface Sealed permits Holder {\n"
@@ -3672,17 +3558,15 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Round-24 (RED, thread 5048582039): javac rejects a REPEATED
-   * direct supertype — "repeated interface" (probe r24-2 against
-   * the pinned 17.0.21.1: `class C implements Iface, p.Iface` exit
-   * 1; the same-spelling and interface-extends forms both reject
-   * identically). The admission loop resolved BOTH spellings to the
-   * SAME declaration and admitted twice — the edge cleared over a
-   * hierarchy javac rejects (the fail-open direction). The fix
-   * rejects on a duplicate resolved identity — the (file,
-   * declarationStart) key, the E2 candidate join's dedup
-   * discipline. Expected: the edge RETAINS (UNPROVABLE), never the
-   * SHADOWED clear.
+   * R24 (RED): javac rejects a REPEATED direct supertype —
+   * "repeated interface" (under the pinned 17.0.21.1 the
+   * same-spelling and interface-extends forms both reject
+   * identically). An admission loop that resolves BOTH spellings
+   * to the SAME declaration and admits twice clears over a
+   * hierarchy javac rejects (the fail-open direction). The reject
+   * keys on the duplicate resolved identity — the (file,
+   * declarationStart) key. Expected: the edge RETAINS
+   * (UNPROVABLE), never the SHADOWED clear.
    */
   @Test
   void implementsDuplicateSupertypeRetains() throws IOException {
@@ -3714,16 +3598,14 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Round-24 (RED, thread 5048582052): the A6 carve-out accepted a
+   * R24b (RED): the binary-exemption carve-out must not accept a
    * TYPE-VARIABLE superclass — `class Child&lt;T&gt; extends T` —
-   * but javac rejects it ("unexpected type", probe r24-3a; the
-   * qualified form "cannot select from a type variable", r24-3c —
-   * the T4 receipts). The exemption is for the BINARY-ONLY miss
-   * (extends Thread); a type parameter is an error-typed edge the
-   * tp guard already abstains on — the abstention must be
-   * PRESERVED, not exempted. The gate reuses T4's
-   * scopedAbstentionTracesTypeParameter predicate. Expected:
-   * UNPROVABLE, never the A6 clear.
+   * javac rejects it ("unexpected type"; the qualified form
+   * "cannot select from a type variable"). The exemption is for
+   * the BINARY-ONLY miss (extends Thread); a type parameter is an
+   * error-typed edge the tp guard already abstains on — the
+   * abstention is PRESERVED, not exempted. Expected: UNPROVABLE,
+   * never the exemption's clear.
    */
   @Test
   void typeVariableSuperclassIsNotBinaryOnlyMiss() throws IOException {
@@ -3756,12 +3638,11 @@ final class WildcardOnDemandSupplierRungTest {
    * 32-char bound), a comment between the @ and the keyword, and
    * the contiguous fast path; the controls: an annotated PLAIN
    * interface (@Deprecated — the nearest token is the annotation's
-   * argument), an empty prefix, and the receipted unterminated-
-   * comment residual. The fallback-path probe receipt: even an
-   * unterminated-comment unit stays parse-owned (javac recovery
-   * yields usable trees, the facts arm answers ANNOTATION_TYPE) —
-   * the walk serves only genuinely facts-null files, hence the
-   * direct unit pin.
+   * argument), an empty prefix, and the registered
+   * unterminated-comment residual. Even an unterminated-comment
+   * unit stays parse-owned (javac recovery yields usable trees,
+   * the facts arm answers ANNOTATION_TYPE) — the walk serves only
+   * genuinely facts-null files, hence the direct unit pin.
    */
   @Test
   void wideSeparatedAtInterfaceWalkPins() {
@@ -3800,21 +3681,16 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17bx (PROBE, the synthesis F3 — the escaped interface keyword
-   * with a sealed supertype and NO modifier): a legal
+   * Q17bx (PROBE — the escaped interface keyword with a sealed
+   * supertype and NO modifier): a legal
    * {@code \\u0069nterface Holder extends Sealed} where Sealed
    * permits Holder — javac REJECTS the missing modifier (a
    * permitted subtype must carry sealed/non-sealed/final). The
    * kind reads are textual on the fallback-adjacent paths; the
    * probe observes whether the escaped keyword reaches the
-   * modifier requirement. Expected: retain.
-   * The round-21 A3 restructure (5028899068): the sealed hierarchy
-   * moves into ONE package — Sealed joins Holder's package p (the
-   * cross-package original was javac-INVALID beside the intended
-   * missing-modifier defect); the permits spelling becomes the
-   * simple name Holder. The verdict re-derived: the missing
-   * modifier is still javac-rejected — UNPROVABLE holds over the
-   * single-defect shape.
+   * modifier requirement. Expected: retain. The sealed hierarchy
+   * sits in ONE package with a simple permits spelling, so the
+   * missing modifier is the fixture's only defect.
    */
   @Test
   void escapedInterfaceKeywordWithSealedParentRetains()
@@ -3886,13 +3762,12 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17bt (RED, thread 5025386883 — the present-but-EMPTY implements
-   * clause): `public class Child implements { }` — javac-rejected
-   * (an implements clause requires at least one interface);
-   * implementsNames dropped clause presence and returned the empty
-   * list, the predicate read it as an absent clause, and the plain
-   * prefix cleared — a PROVEN over the error-typed hierarchy. Must
-   * retain.
+   * Q17bt (RED — the present-but-EMPTY implements clause):
+   * `public class Child implements { }` — javac-rejected (an
+   * implements clause requires at least one interface); a
+   * clause-presence reader that returns the empty list would read
+   * it as an absent clause and clear — a PROVEN over the
+   * error-typed hierarchy. Must retain.
    */
   @Test
   void presentEmptyImplementsClauseRetains() throws IOException {
@@ -3919,12 +3794,12 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17bs (RED, the OCR round-3 MEDIUM — the escaped keyword): an
+   * Q17bs (RED — the escaped implements keyword): an
    * interface-implements clause spelled with a UNICODE-ESCAPED
    * keyword ({@code \u0069mplements}) — javac-rejected identically
    * to the literal spelling, but invisible to every textual read
-   * in the predicate (the extendsClauseOfFacts hazard class); the
-   * parse-only index's HEADER-ERROR fact retains. Must retain.
+   * in the predicate; the parse-only index's HEADER-ERROR fact
+   * retains. Must retain.
    */
   @Test
   void escapedInterfaceImplementsKeywordRetains() throws IOException {
@@ -3955,9 +3830,9 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17bl (RED, 5023133773): a same-file permits clause on an
-   * ordinary superclass — javac rejects (the r16-3 receipt); the
-   * same-file arm clears today. Must retain.
+   * Q17bl (RED): a same-file permits clause on an ordinary
+   * superclass — javac rejects it; the same-file arm must apply
+   * the cross-file arm's rule. Must retain.
    */
   @Test
   void sameFilePermitsOnOrdinarySuperclassRetains()
@@ -3982,12 +3857,12 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17ab (RED, thread 5020312307 — the blank-package dotted
-   * prefix): `import Outer.Inner.*` where Outer lives in the
-   * UNNAMED package — javac-invalid (JLS 7.5.1/7.5.3: the
-   * outermost declaring type must belong to a named package);
-   * the supplier consult retains (supplier-UNKNOWN), the verdict
-   * UNPROVABLE. Was: PROVEN_CANONICAL over the invalid import.
+   * Q17ab (RED — the blank-package dotted prefix): `import
+   * Outer.Inner.*` where Outer lives in the UNNAMED package —
+   * javac-invalid (JLS 7.5.1/7.5.3: the outermost declaring type
+   * must belong to a named package); the supplier consult retains
+   * (supplier-UNKNOWN), the verdict UNPROVABLE — never a PROVEN
+   * over the invalid import.
    */
   @Test
   void blankPackageDottedImportPrefixRetains() throws IOException {
@@ -4010,21 +3885,14 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17ac (RED, the OCR round-18 any/all finding): a prefix
-   * implementing TWO sealed superinterfaces where only ONE
+   * Q17ac (RED — every sealed direct supertype must admit): a
+   * prefix implementing TWO sealed superinterfaces where only ONE
    * permits it — javac rejects (JLS 8.1.1.2: the prefix must be
-   * a permitted subtype of EVERY sealed direct supertype); the
-   * any-match early clear was a false DEFINITE. The all-match
-   * consult retains.
-   * The round-21 A3 restructure (5028899068): the sealed Good
-   * joins Child's package p (the cross-package original was
-   * javac-INVALID beside the intended non-admission defect); the
-   * permits spelling becomes the simple name Child. Bad and its
-   * permitted Dummy stay in other (that hierarchy is already
-   * single-package; Child's non-admission by Bad is the point).
-   * The verdict re-derived: the non-admitting second sealed
-   * superinterface is still javac-rejected — UNPROVABLE holds
-   * over the single-defect shape.
+   * a permitted subtype of EVERY sealed direct supertype); an
+   * any-match early clear would be a false DEFINITE. The
+   * all-match consult retains. The sealed Good sits in Child's
+   * package; Bad and its permitted Dummy stay in other (Child's
+   * non-admission by Bad is the point).
    */
   @Test
   void nonAdmittingSecondSealedSuperinterfaceRetains()
@@ -4061,16 +3929,10 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17ad (pin, the review-B B.2 + javac probe exit 0): a RECORD
-   * implementing a sealed interface that permits it — implicitly
-   * final, LEGAL Java; the modifier requirement reads records as
-   * modifier-present and the consult clears.
-   * The round-21 A3 restructure (5028899068): the sealed hierarchy
-   * moves into ONE package (the cross-package original was
-   * javac-INVALID, the bot's finding); the permits spelling
-   * becomes the simple name R. The verdict re-derived: the
-   * implicitly-final record is a legal permitted subtype in
-   * full — PROVEN_CANONICAL holds over the legal shape.
+   * Q17ad (pin): a RECORD implementing a sealed interface that
+   * permits it — implicitly final, LEGAL Java; the modifier
+   * requirement reads records as modifier-present and the consult
+   * clears.
    */
   @Test
   void recordImplementingSealedInterfaceClears() throws IOException {
@@ -4095,18 +3957,13 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17ae (pin, the review-B D2 shape — undecidable-then-admit): a
-   * non-sealed prefix implementing an ADMITTING sealed interface
-   * beside an UNRESOLVABLE one — javac rejects the CU (cannot find
-   * symbol); the sawUndecidable check retains even after an
-   * admission. (Verified fixed by the any/all fold's ordering.)
-   * The round-21 A3 restructure (5028899068): the sealed Good
-   * joins Child's package p (the cross-package original was
-   * javac-INVALID beside the intended unresolvable-symbol defect);
-   * the permits spelling becomes the simple name Child. The
-   * verdict re-derived: the unresolvable Missing beside the
-   * admitting Good is still javac-rejected — UNPROVABLE holds
-   * over the single-defect shape.
+   * Q17ae (pin — undecidable-then-admit): a non-sealed prefix
+   * implementing an ADMITTING sealed interface beside an
+   * UNRESOLVABLE one — javac rejects the CU (cannot find symbol);
+   * the sawUndecidable check retains even after an admission.
+   * The sealed Good sits in Child's package, so the unresolvable
+   * Missing beside the admitting Good is the fixture's only
+   * defect.
    */
   @Test
   void undecidableSuperinterfaceBesideAdmittingRetains()
@@ -4164,11 +4021,11 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17ag (pin, the review-B B.3 shape — the comment-fabrication
-   * guard): a COMMENTED implements name beside the real one —
-   * `implements /* SealedI *&#47; Ordinary` — the comment-stripped
-   * slice never feeds the consult; the ordinary-only shape keeps
-   * the plain-clear/non-sealed-retain semantics.
+   * Q17ag (pin — the comment-fabrication guard): a COMMENTED
+   * implements name beside the real one — a commented-out
+   * interface name inside the implements list never feeds the
+   * consult (the comment-stripped slice); the ordinary-only shape
+   * keeps the plain-clear semantics.
    */
   @Test
   void commentedImplementsNameNeverFeedsTheConsult()
@@ -4193,20 +4050,18 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17ah (pin, the fold-7 family): the interface multi-name
-   * allowance — an INTERFACE prefix extending multiple interfaces
-   * (legal Java, JLS 9.1.3) supplies the member Path (SHADOWED);
-   * a CLASS prefix's multi-name clause retains (UNPROVABLE with the
+   * Q17ah (pin): the interface multi-name allowance — an INTERFACE
+   * prefix extending multiple interfaces (legal Java, JLS 9.1.3)
+   * supplies the member Path (SHADOWED); a CLASS prefix's
+   * multi-name clause retains (UNPROVABLE with the
    * kind-unresolved reason — the contrast proves the consult
    * rejected the TYPE answer); an @interface prefix with ANY
-   * extends clause retains (the javac probe: 'extends' not
-   * allowed) — the round-27 fold (5023133839): the @interface arm
-   * imports the member it adjudicates (Path), so the errored
-   * import lane degrades the row (UNPROVABLE with the kind-
-   * unresolved reason), never a clean jakarta PROVEN over the
-   * errored import (the Q17be fail-closed family discipline).
-   * The imports name the PATH member — the kind consult's
-   * binding-observable.
+   * extends clause retains (javac: 'extends' not allowed) — the
+   * @interface arm imports the member it adjudicates (Path), so
+   * the errored import lane degrades the row, never a clean
+   * jakarta PROVEN over the errored import (the Q17be fail-closed
+   * family discipline). The imports name the PATH member — the
+   * kind consult's binding-observable.
    */
   @Test
   void multiNameExtendsKindsAdjudicate() throws IOException {
@@ -4259,9 +4114,9 @@ final class WildcardOnDemandSupplierRungTest {
         classAdjudication.verdict(),
         "a class prefix's multi-name extends is javac-rejected —"
             + " the consult retains (the supplier reason rides)");
-    // The round-27 ensemble fold: the loose static_ prefix matches two
-    // distinct reason families (static_import_kind_unresolved vs
-    // static_on_demand_supplier) — pin the specific marker.
+    // The loose static_ prefix matches two distinct reason families
+    // (static_import_kind_unresolved vs static_on_demand_supplier) —
+    // pin the specific marker.
     Assertions.assertTrue(
         classAdjudication.reasons().stream()
             .anyMatch(reason ->
@@ -4286,10 +4141,9 @@ final class WildcardOnDemandSupplierRungTest {
             + "  @Path(\"/items\") @jakarta.ws.rs.GET"
             + " public String h(String r) { return r; }\n"
             + "}\n");
-    // The round-27 fold (thread 5023133839): the imported member is now
-    // the adjudicated name (Path), mirroring the Q17be implements
-    // flavor — the Head import never reached the Path verdict, so the
-    // kind gate was never on the adjudication path. Per Q17be's
+    // The imported member is the adjudicated name (Path), mirroring
+    // the Q17be implements flavor — a decorative import naming an
+    // unrelated member never reaches the Path verdict. Per Q17be's
     // fail-closed family discipline, the errored import lane degrades
     // the row (UNPROVABLE with the collected reason), never a clean
     // jakarta PROVEN over the errored import.
@@ -4311,12 +4165,11 @@ final class WildcardOnDemandSupplierRungTest {
             + " over the error-typed @interface prefix: "
             + annotAdjudication.reasons());
 
-    // The fresh-eyes round-27 fold (finding 3): the old annot-arm shape
-    // pinned the COMPLEMENT of the fail-closed discipline — a
-    // decorative import (Head) naming a member the row does NOT
-    // adjudicate, over a javac-errored holder, must NOT degrade the
-    // unrelated jakarta row. That coverage was silently lost when the
-    // arm was re-pointed at Path; this sibling cell restores it.
+    // The COMPLEMENT of the fail-closed discipline: a decorative
+    // import (Head) naming a member the row does NOT adjudicate,
+    // over a javac-errored holder, must NOT degrade the unrelated
+    // jakarta row — the fail-closed discipline scopes to the
+    // adjudicated import, not the whole file.
     Path decoRoot = root("q17ah-decorative-errored-import");
     write(decoRoot, "p/Holder.java",
         "package p;\n"
@@ -4345,11 +4198,12 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17ai (pin, the D1 divergence cell): a BINARY superclass whose
-   * simple name matches an unrelated SOURCE type in another
-   * package — the anySource criterion retains (the §34.9-
-   * receipted over-abstention: the wrapper would clear; the
-   * anySource scan is the decided criterion, the safe direction).
+   * Q17ai (pin — the anySource criterion): a BINARY superclass
+   * whose simple name matches an unrelated SOURCE type in another
+   * package — the anySource criterion retains (a wrapper that
+   * would clear is rejected: the anySource scan is the decided
+   * criterion, the safe direction — a registered
+   * over-abstention).
    */
   @Test
   void binarySuperclassWithSourceNamesakeRetains() throws IOException {
@@ -4374,20 +4228,12 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Q17aj (pin, the review-B B.8 — the inherited-arm asymmetry):
-   * the INHERITED arm retains unconditionally on an implements
-   * clause — the member-free legal non-sealed+sealed-superinterface
-   * shape that the direct arm clears stays UNKNOWN here (the
-   * receipted asymmetry, PLAN-321 §34.9).
-   * The round-21 A3 restructure (5028899068): the sealed Good
-   * joins Child's package p — the cross-package original was
-   * javac-INVALID, which MASKED the cell's own claim that the
-   * shape is legal ("the member-free legal non-sealed+
-   * sealed-superinterface shape"); the permits spelling becomes
-   * the simple name Child. The verdict re-derived: the fixture is
-   * now LEGAL Java in full, and the inherited arm's unconditional
-   * retention still holds — UNPROVABLE stands on the asymmetry
-   * alone, never on an error-typed crutch.
+   * Q17aj (pin — the inherited-arm asymmetry): the INHERITED arm
+   * retains unconditionally on an implements clause — the
+   * member-free legal non-sealed+sealed-superinterface shape that
+   * the direct arm clears stays UNKNOWN here (a registered
+   * asymmetry). The fixture is LEGAL Java in full — the UNPROVABLE
+   * stands on the asymmetry alone, never on an error-typed crutch.
    */
   @Test
   void inheritedArmImplementsAsymmetryRetains() throws IOException {
@@ -4412,8 +4258,8 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * R23-T3 (RED, thread 5043574304 — the bot's fixture): the
-   * inherited member through a LEGAL escaped extends keyword.
+   * R23-T3 (RED): the inherited member through a LEGAL escaped
+   * extends keyword.
    * {@code Child \u0065xtends Parent} — JLS 3.3 folds the escape
    * before lexing, so this is LEGAL Java with NO header parse
    * error; the kind consult's clause read was TEXTUAL
@@ -4490,7 +4336,7 @@ final class WildcardOnDemandSupplierRungTest {
    * The kind consult must RETAIN (UNKNOWN), never a NON_TYPE
    * clear over the error-typed header — a facts arm returning
    * NON_TYPE over parseErrorsInHeader &gt; 0 would be a NEW
-   * fail-open (the thread's own warning).
+   * fail-open.
    */
   @Test
   void headerErrorRetainsNeverNonTypeClear() throws IOException {

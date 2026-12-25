@@ -142,12 +142,11 @@ final class WildcardStaticImportKindGateTest {
   }
 
   /**
-   * Cell 3 (the T-6 flip, #321 — PLAN-321 §3's sanctioned inventory):
-   * the wildcard-only shape with a field import — the NON_TYPE kind
-   * resolves, nothing supplies, every rung clears, and rung 8's
-   * PROVEN baseline stands: EMPTY diagnostics, the wildcard-bound
-   * value TRUSTED (javac binds the canonical — the interim-pin
-   * flip receipted in the GREEN commit).
+   * Cell 3 (the rung-8 baseline pin): the wildcard-only shape with
+   * a field import — the NON_TYPE kind resolves, nothing supplies,
+   * every rung clears, and rung 8's PROVEN baseline stands: EMPTY
+   * diagnostics, the wildcard-bound value TRUSTED (javac binds the
+   * canonical).
    */
   @Test
   void fieldOnlyStaticImportUnpoisonsTheGuardShape() throws IOException {
@@ -1717,8 +1716,8 @@ final class WildcardStaticImportKindGateTest {
             reason.startsWith("duplicate_single_type_import")),
         "no conflict over the legal pair: " + adjudication.reasons());
     SemanticCallFacts facts = scan("mixed-pair-collapse", root);
-    // The round-11 R11-4 fold: the route-existence guard (a dropped
-    // route can never make the empty-code assertions pass vacuously).
+    // Route-existence guard: a dropped route can never make the
+    // empty-code assertions pass vacuously.
     Assertions.assertFalse(routes(facts, CALLEE).isEmpty(),
         "the route exists — the code assertions never pass on a"
             + " dropped route");
@@ -2534,9 +2533,9 @@ final class WildcardStaticImportKindGateTest {
 
   /**
    * Cell 33 (GREEN-guard — born green; the reason-absence assertion
-   * guards a spurious-supplier regression; the T-6 flip, #321): a
-   * FIELD-only base never supplies type names, so with every rung
-   * clear the rung-8 PROVEN baseline stands.
+   * guards a spurious-supplier regression): a FIELD-only base never
+   * supplies type names, so with every rung clear the rung-8 PROVEN
+   * baseline stands.
    */
   @Test
   void staticOnDemandFieldOnlyNeverSupplies() throws IOException {

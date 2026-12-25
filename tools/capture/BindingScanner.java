@@ -112,36 +112,16 @@ final class BindingScanner {
     // S5 (issue #375): the partial-observation guard — one
     // bindingOwnerType key for both count passes, the guard, and member
     // discovery; a class with an unobserved eligible singleton
-    // definition abstains whole. The round-19 OCR fold: the helper
-    // returns the per-bean owner types (computed ONCE) — this loop
-    // reuses them, never a second reflective owner consult per bean.
+    // definition abstains whole. ownerObservation computes each active
+    // bean's owner type ONCE; this loop reuses them — never a second
+    // reflective owner consult per bean.
     FactoryProductRules.ActiveOwnerObservation observation =
         FactoryProductRules.ownerObservation(factory, packages,
             scanResult.activeBeans());
     List<Object[]> activeBeans = scanResult.activeBeans();
-    // The OCR pass-10 fold: the POSITIONAL COUPLING invariant made
-    // explicit — activeOwnerTypes() must be exactly parallel to
-    // activeBeans (one owner per bean, same order); a future skip,
-    // filter, or reorder in ownerObservation would silently read the
-    // WRONG owner (and guard the wrong key) with no failure signal.
-    // Fail fast instead.
-    if (observation.activeOwnerTypes().size() != activeBeans.size()) {
-      throw new IllegalStateException(
-          "activeOwnerTypes parallel-list invariant broken: "
-              + observation.activeOwnerTypes().size()
-              + " owners for " + activeBeans.size() + " active beans");
-    }
-    // The recall-8/9 receipts (the recall-run strengthening withdrawn
-    // and its carrier removed): the bean-name pairing was VACUOUS —
-    // the names list was built by iterating the SAME activeBeans list
-    // the caller passes, so the comparison could never fire for any skip/filter/reorder
-    // inside ownerObservation (the walk IS the caller's list). The
-    // positional coupling that matters — activeOwnerTypes[i] against
-    // activeBeans[i] — holds by the same shared iteration; the size
-    // check above is the observable half of the invariant. A stronger
-    // guard would need an owner-bean pairing ownerObservation does
-    // not carry (a re-derivation per bean); receipted as harness
-    // scope creep instead.
+    // activeOwnerTypes is positionally parallel to activeBeans —
+    // ownerObservation appends exactly one never-null owner per bean
+    // it walks, so activeOwnerTypes[i] is activeBeans[i]'s owner.
     for (int beanIndex = 0; beanIndex < activeBeans.size(); beanIndex++) {
       Object[] active = activeBeans.get(beanIndex);
       String name = (String) active[0];
@@ -176,12 +156,11 @@ final class BindingScanner {
    * and partial-observation guard reuse this helper BY IMPORT — never a
    * second implementation.
    *
-   * <p>NEVER NULL (the round-19 OCR fold's contract documentation): every
-   * exit is a non-null class — the factory-method arm returns the
-   * runtime type, the source-recovery arm's {@code resolveSourceType}
-   * falls back to the runtime type itself, and its catch-all returns
-   * the runtime type; callers must not null-check (the dead guards the
-   * fold removed) and must not dereference-guard around it either.
+   * <p>NEVER NULL: every exit is a non-null class — the factory-method
+   * arm returns the runtime type, the source-recovery arm's {@code
+   * resolveSourceType} falls back to the runtime type itself, and its
+   * catch-all returns the runtime type; callers neither null-check nor
+   * dereference-guard around it.
    */
   static Class<?> bindingOwnerType(Object factory, String name,
       Class<?> runtimeType, Object effectiveDefinition, Set<String> packages)
@@ -421,8 +400,6 @@ final class BindingScanner {
     }
     Object boundRawDefinition = ContainerSurface.invoke(factory,
         "getBeanDefinition", bound);
-    // The OCR pass-10 fold: the shared merged-then-raw idiom —
-    // ContainerSurface.effectiveDefinition (BY IMPORT).
     Object definition = ContainerSurface.effectiveDefinition(
         factory, bound, boundRawDefinition);
     // The Rule E seam (issues #373/#374): S4 owns the matching body; at

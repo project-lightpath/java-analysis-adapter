@@ -59,13 +59,12 @@ final class UnicodeEscapeStructureConsult {
         .containsUnicodeEscapedAnnotationHead(rawBlock)) {
       return false;
     }
-    // Recall-run memoization: the verdict is a per-FILE fact (the
-    // consult parses the WHOLE unit) — the weak value-keyed memo
-    // runs both parses at most once per live SourceFile. Recall-8
-    // mutex fix: never computeIfAbsent on a synchronizedMap (the
-    // mapping function runs UNDER THE GLOBAL MUTEX) —
-    // check-compute-put; under contention a benign duplicate parse
-    // may run (the verdict is a pure function of the fields).
+    // Memoized: the verdict is a per-FILE fact (the consult parses
+    // the WHOLE unit) — the weak value-keyed memo runs both parses at
+    // most once per live SourceFile. Never computeIfAbsent on a
+    // synchronizedMap (the mapping function runs UNDER THE GLOBAL
+    // MUTEX) — check-compute-put; under contention a benign duplicate
+    // parse may run (the verdict is a pure function of the fields).
     Boolean cached = CONSULT_MEMO.get(file);
     if (cached != null) {
       return cached;
@@ -99,19 +98,18 @@ final class UnicodeEscapeStructureConsult {
    * even runs too and silently inverts 6z); lookalikes are
    * untouched. The replacement keeps EVERY literal kind
    * well-formed: ONE benign character by default, or ONE backslash
-   * when the escape folds to a backslash (hex 005c, thread
-   * 5048582032 — the backslash pairs with the source's own next
+   * when the escape folds to a backslash (hex 005c — the backslash
+   * pairs with the source's own next
    * character, making the neutralized view locally identical to
    * the folded view).
    */
   static String neutralize(String source) {
-    // The CPD dedup: the shared odd-run scan with the
-    // well-formedness-preserving transform; the changed value never
-    // reaches the structure-only signature. Round-24 (thread
-    // 5048582032): the backslash replacement keeps the neutralized
+    // The shared odd-run scan with the well-formedness-preserving
+    // transform; the changed value never reaches the structure-only
+    // signature. The backslash replacement keeps the neutralized
     // view well-formed; the illegal folded-backslash shapes stay
     // declined through the FOLDED view's own parse errors — R3
-    // requires BOTH parses clean (probes r24-5c/d/e).
+    // requires BOTH parses clean.
     return JavaSourceText.transformEligibleUnicodeEscapes(
         source, (text, hexStart) -> text
             .substring(hexStart, hexStart + 4)
@@ -143,8 +141,8 @@ final class UnicodeEscapeStructureConsult {
           List.of(new MemSource(source, unitName)));
       // PARSE-ONLY — never task.analyze() (the AGENTS gate).
       for (CompilationUnitTree cut : task.parse()) {
-        // TreePathScanner, never TreePath.getPath (the NPE risk on
-        // recovered trees — the spike receipt).
+        // TreePathScanner, never TreePath.getPath (NPE risk on
+        // recovered trees).
         new TreePathScanner<Void, Void>() {
           @Override
           public Void visitClass(ClassTree node, Void unused) {
@@ -152,9 +150,8 @@ final class UnicodeEscapeStructureConsult {
             render(node.getModifiers().getAnnotations(), struct);
             struct.append(']');
             Void result = super.visitClass(node, unused);
-            // Recall-11 injectivity fix: the closing sentinel
-            // encodes NESTING — without it a nesting-only
-            // disagreement un-declined.
+            // The closing sentinel encodes NESTING — without it a
+            // nesting-only disagreement un-declined.
             struct.append('}');
             return result;
           }
@@ -163,8 +160,7 @@ final class UnicodeEscapeStructureConsult {
           public Void visitMethod(MethodTree node, Void unused) {
             struct.append("method ").append(node.getName()).append('[');
             render(node.getModifiers().getAnnotations(), struct);
-            // Recall-12: parameter annotations are annotation
-            // structure too.
+            // Parameter annotations are annotation structure too.
             for (com.sun.source.tree.VariableTree param
                 : node.getParameters()) {
               struct.append("param ").append(param.getName())

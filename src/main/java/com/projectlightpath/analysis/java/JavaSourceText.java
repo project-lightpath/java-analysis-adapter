@@ -20,18 +20,18 @@ final class JavaSourceText {
   }
 
   /**
-   * The parse unit name of one raw file name (the recall pass's
-   * shared sanitization — PermitsAstIndex's extracts and the B3
-   * consult carried divergent rules for the SAME file, so the two
-   * javac parse units synthesized differently-named phantom classes
-   * on error recovery): strip the extension, then require a non-empty
+   * The parse unit name of one raw file name — the SHARED
+   * sanitization (PermitsAstIndex's extracts and the B3 consult
+   * must derive the SAME unit name from the SAME file: divergent
+   * rules synthesized differently-named phantom classes on error
+   * recovery): strip the extension, then require a non-empty
    * (max 64), valid ASCII identifier — non-ASCII identifiers would
-   * break {@code URI.create} in the in-memory file object (the
-   * fresh-eyes Minor 7 receipt). The FALLBACK is per-channel (the
-   * compact-unit lane pins "PermitsAstIndex"; the consult pins
-   * "SyntheticUnit") — the rule is shared, the pinned spellings are
-   * not, so no cell moves; the "one name serves both parses"
-   * discipline is per-consult and unaffected.
+   * break {@code URI.create} in the in-memory file object. The
+   * FALLBACK is per-channel (the compact-unit lane pins
+   * "PermitsAstIndex"; the consult pins "SyntheticUnit") — the rule
+   * is shared, the pinned spellings are not, so no cell moves; the
+   * "one name serves both parses" discipline is per-consult and
+   * unaffected.
    */
   static String parseUnitName(String rawName, String fallback) {
     String candidate = rawName == null ? "" : rawName;

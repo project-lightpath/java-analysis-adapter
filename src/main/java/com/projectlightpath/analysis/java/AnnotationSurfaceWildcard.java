@@ -103,10 +103,11 @@ final class AnnotationSurfaceWildcard {
   }
 
   /**
-   * The escape-decline composition: TRUE when EITHER direct escape seam declines the row — the
-   * CONSULT's structural decline OR the in-literal second view.
-   * Both lanes (trust gate, ambiguity evidence) fire the SAME
-   * predicate so the R18-4 ordering cannot drift between them.
+   * The escape-decline composition: TRUE when EITHER direct escape
+   * seam declines the row — the CONSULT's structural decline OR the
+   * in-literal second view. Both lanes (trust gate, ambiguity
+   * evidence) fire the SAME predicate so the row-level-first
+   * ordering (PLAN-321 §2.6) cannot drift between them.
    */
   private static boolean rowEscapeDeclined(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
@@ -163,7 +164,7 @@ final class AnnotationSurfaceWildcard {
 
   /**
    * The ladder-gated ambiguity evidence for one value-arm site
-   * (PLAN-321 §21.3):
+   * (PLAN-321 §2.6):
    * 1. the per-kind marker fires on the seam's UNPROVABLE verdict
    *    and on the ESCAPED decline under EVERY verdict (never a
    *    silent value change);
@@ -182,19 +183,13 @@ final class AnnotationSurfaceWildcard {
       SourceMetadataScannerState.MethodInfo method) {
     WildcardBindingResolution.Adjudication adjudication = ladderVerdict(
         row, scanner, file, owner, rawBlock, method);
-    // The F1 visibility twin (6q-g): when the sentinel or in-literal
-    // view declines the value, the evidence carries the unicode reason
-    // under EVERY verdict; the adjudication's own reasons ride
-    // alongside (deduplicated).
-    boolean nested = SourceMetadataScanner
-        .simpleOccurrenceNestedInWrapperValue(
-            rawBlock, row.simpleName(),
-            AnnotationSurfaceRegistry.canonicalSet(row));
+    // The escape decline fires under EVERY verdict (the visibility
+    // twin, 6q-g): the evidence carries the unicode reason with the
+    // adjudication's own reasons alongside (deduplicated). The
+    // composed predicate runs BEFORE the nested check, mirroring the
+    // TRUST's order, so a nested wrapper beside an escaped value
+    // carries the unicode reason (the decline's actual cause).
     boolean escaped = rowEscapeDeclined(row, file, rawBlock);
-    // The escaped computation mirrors the TRUST's hoisted order — the composed predicate
-    // fires before the nested check, so a nested wrapper beside an
-    // escaped value carries the unicode reason (the decline's
-    // actual cause).
     if (escaped) {
       List<String> reasons = new ArrayList<>(
           List.of("unicode_escaped_annotation_head:" + row.simpleName()));
@@ -216,8 +211,13 @@ final class AnnotationSurfaceWildcard {
       return JavacAbstentionEvidence.NONE;
     }
     // The NESTED-only branch keeps the EXPLICIT-IMPORT gate
-    // (cell 6o): an explicit-import PROVEN's fallback is value-equivalent and the label never
-    // fires; a not-wildcard-bound row (6q-k) is NOT gated here.
+    // (cell 6o): an explicit-import PROVEN's fallback is
+    // value-equivalent and the label never fires; a
+    // not-wildcard-bound row (6q-k) is NOT gated here.
+    boolean nested = SourceMetadataScanner
+        .simpleOccurrenceNestedInWrapperValue(
+            rawBlock, row.simpleName(),
+            AnnotationSurfaceRegistry.canonicalSet(row));
     if (nested
         && WildcardBindingResolution.singleTypeImportFqns(
             file, row.simpleName()).isEmpty()) {

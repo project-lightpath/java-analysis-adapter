@@ -107,11 +107,9 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
-   * The seam with planted application classes (the round-7 R7-4
-   * fold, the Q10d seamBinary pattern): the qualified-superclass
-   * arm's classfile is PRESENT, so the binary probe runs and
-   * abstains present-but-unenumerable — the description the cell
-   * always carried.
+   * The seam with planted application classes: the qualified-superclass
+   * arm's classfile is PRESENT, so the binary probe runs and abstains
+   * present-but-unenumerable.
    */
   private WildcardBindingResolution.Adjudication seamBinary(String id,
       Path sourceRoot, Path applicationClasses, String owner,
@@ -121,11 +119,10 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
-   * The seamBinary consult with its scanner and file exposed (the
-   * round-18 R18-4 fold, thread 5021041802): the resolver-seam
-   * assertion needs the same scanner the adjudication used — the
-   * present-but-unenumerable ABSTAIN is distinguishable from the
-   * absent-classfile noneOf only at the fullUniverseTypeFile
+   * The seamBinary consult with its scanner and file exposed: the
+   * resolver-seam assertion needs the same scanner the adjudication
+   * used — the present-but-unenumerable ABSTAIN is distinguishable
+   * from the absent-classfile noneOf only at the fullUniverseTypeFile
    * seam, not through the verdict (both map to UNPROVABLE).
    */
   private record SeamBinaryConsult(
@@ -427,8 +424,8 @@ final class WildcardInheritedMemberRungTest {
    * wrong noneOf⇒CLEAR implementation mints the false DEFINITE).
    * SECOND half, labeled: the QUALIFIED shape abstains through
    * the binary-only superclass (the classfile is
-   * present-but-unenumerable since T-6, #321 — the head
-   * resolves the declared miss, the binary probe abstains;
+   * present-but-unenumerable since the head qualification landed —
+   * the head resolves the declared miss, the binary probe abstains;
    * independently pinned by cell 19's permits.Base arm).
    */
   @Test
@@ -445,12 +442,10 @@ final class WildcardInheritedMemberRungTest {
             + " noneOf arm abstains, never a fabricated clear");
 
     Path qualifiedRoot = root("qualified-superclass");
-    // The round-7 R7-4 fold (thread 5001444541): the classfile is
-    // PLANTED — the superclass is present-but-unenumerable (the
-    // description this cell always carried), the binary probe
-    // runs and abstains; the absent-classfile shape was a
-    // different (also-UNPROVABLE) arm the description never
-    // claimed.
+    // The classfile is PLANTED — the superclass is
+    // present-but-unenumerable, the binary probe runs and abstains;
+    // the absent-classfile shape is a different (also-UNPROVABLE)
+    // arm this cell does not claim.
     Path qualifiedClasses =
         temp.resolve("qualified-superclass/classes");
     Files.createDirectories(qualifiedClasses.resolve("some/binary"));
@@ -458,11 +453,10 @@ final class WildcardInheritedMemberRungTest {
         qualifiedClasses.resolve("some/binary/Only.class"), "stub");
     write(qualifiedRoot, "demo/Usage.java",
         usageWithImport("Usage extends some.binary.Only"));
-    // The round-18 R18-4 fold (thread 5021041802): the resolver-seam
-    // assertion distinguishes the PRESENT-but-unenumerable abstain
-    // from the absent-classfile noneOf — both map to UNPROVABLE
-    // through the verdict, so the verdict alone cannot detect
-    // binary-probe removal.
+    // The resolver-seam assertion distinguishes the
+    // PRESENT-but-unenumerable abstain from the absent-classfile
+    // noneOf — both map to UNPROVABLE through the verdict, so the
+    // verdict alone cannot detect binary-probe removal.
     SeamBinaryConsult consult = seamBinaryConsult("qualified-superclass",
         qualifiedRoot, qualifiedClasses, "demo.Usage", false, "Path");
     WildcardBindingUniverse.TypeResolution presentResolution =
@@ -496,8 +490,9 @@ final class WildcardInheritedMemberRungTest {
             + " the control distinguishing the abstain arm");
     Assertions.assertNull(absentResolution.resolved(),
         "the absent-classfile noneOf carries no resolved type");
-    // The round-11 R11-4 fold: the route-existence guard — this is
-    // a seam cell; the route observable asserts only when scanned.
+    // Route-existence guard: a dropped route can never make the
+    // empty-code assertions pass vacuously. This is a seam cell;
+    // the route observable asserts only when scanned.
     Assertions.assertFalse(
         routes(scan("qualified-superclass", qualifiedRoot), "demo.Usage#h")
             .isEmpty(),
@@ -551,7 +546,7 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
-   * Cell r20-a (RED, thread 5025386917 - the binary-FOUND back edge):
+   * Cell r20-a (RED — the binary-FOUND back edge):
    * a same-file `B extends some.lib.Real` with the classfile
    * PLANTED in the application classes — the scoped consult's
    * source miss followed by the binary probe's FOUND abstains, and
@@ -590,13 +585,12 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
-   * Cell r23-t4 (RED, thread 5025386917 reply 5028685617 — the
-   * UNRELATED scoped abstention): the r20-a shape plus a type
-   * parameter named the qualified head — `class B<some> extends
-   * some.lib.Real` (javac receipts r23t4-1/2: "cannot select from a
-   * type variable" on the qualified form, "unexpected type" on the
-   * simple form — the site is ERROR-TYPED, the same CR-2 discipline
-   * the tp guard at the scoped consult receipts). The planted
+   * Cell r23-t4 (RED — the UNRELATED scoped abstention): the
+   * r20-a shape plus a type parameter named the qualified head —
+   * `class B<some> extends some.lib.Real` (javac: "cannot select
+   * from a type variable" on the qualified form, "unexpected type"
+   * on the simple form — the site is ERROR-TYPED, the same CR-2
+   * discipline as the tp guard at the scoped consult). The planted
    * some/lib/Real.class satisfies the binary-FOUND probe, but the
    * scoped abstention here is NOT a source miss — it traces to the
    * tp guard — so the carve-out must NOT flip it: the abstention

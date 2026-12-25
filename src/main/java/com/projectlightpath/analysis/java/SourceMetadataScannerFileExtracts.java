@@ -182,14 +182,13 @@ final class SourceMetadataScannerFileExtracts {
    * is a valid ASCII identifier (the implicit wrapper a 25+ JVM
    * synthesizes for compact units is named after it; non-ASCII
    * identifiers would break {@code URI.create} in the in-memory file
-   * object — the fresh-eyes Minor 7 receipt — so they fall back to
+   * object — so they fall back to
    * the fixed name and keep the R3 routing), never the retained
    * {@link Path} (the retention contract).
    */
   private static String unitNameOf(Path path) {
     Path fileName = path == null ? null : path.getFileName();
-    // The recall pass's shared sanitization (JavaSourceText
-    // .parseUnitName — the consult's divergent rule unified).
+    // Shared rule: JavaSourceText.parseUnitName.
     return JavaSourceText.parseUnitName(
         fileName == null ? "" : fileName.toString(), "PermitsAstIndex");
   }

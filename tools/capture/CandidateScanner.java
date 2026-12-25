@@ -86,11 +86,9 @@ final class CandidateScanner {
     // can be a getBean("&name") factory dereference (the #315 residual),
     // which the non-creating cache read inside factoryProductRow
     // resolves.
-    // The recall-run hoist: ONE merged-definition pass shared by the
-    // edge scan and the main loop (the former shape merged every name
-    // TWICE — once per pass — and the two independent merges could
-    // theoretically read different views; the shared map guarantees
-    // the merged-view consistency the pass-8 fold claims).
+    // ONE merged-definition pass shared by the edge scan and the main
+    // loop: every producer-fact read consults the same merged view,
+    // merged once per name — never two independent merges.
     Map<String, Object> mergedDefs = new LinkedHashMap<>();
     for (String name : names) {
       Object raw = ContainerSurface.invoke(factory, "getBeanDefinition", name);
@@ -98,35 +96,12 @@ final class CandidateScanner {
     }
     Set<String> inboundEdges = new LinkedHashSet<>();
     for (String edgeSource : names) {
-      // The OCR round-4 MEDIUM fold: an ABSTRACT template never
-      // instantiates (it supplies metadata only — Spring 5.3.31) and
-      // therefore records NO dependency edges through dereference;
-      // excluding its (mini-stub-registered) dependencies keeps the
-      // proven-creation leg's Spring semantics — an abstract template
-      // naming a factory bean must not falsely satisfy it (the
-      // false-DEFINITE class).
-      // The OCR pass-8 consistency fold: the producer-fact reads go
-      // through the MERGED definition (the pass's own contract — the
-      // child-inheriting shapes read the merged view, never the raw);
-      // the shared mergedDefs map supplies it (merged once, above).
-      Object edgeDefinition = mergedDefs.get(edgeSource);
-      Boolean edgeAbstract = edgeDefinition == null ? null
-          : ContainerSurface.reflectivelyInvokeBoolean(edgeDefinition,
-              "isAbstract");
-      // The recall-8 consistency fix (scanDetailed's main-loop twin at
-      // :259-265): an UNREADABLE isAbstract surface falls back to the
-      // Java-modifier check — an abstract template whose definition
-      // surface lacks the accessor must not record edges here either
-      // (the round-4 fold's rationale: an abstract template never
-      // instantiates, so no dereference edges exist).
-      if (edgeAbstract == null) {
-        Class<?> edgeBeanClass = (Class<?>) ContainerSurface.invoke(
-            factory, "getType", edgeSource, Boolean.FALSE);
-        edgeAbstract = edgeBeanClass != null
-            && !edgeBeanClass.isInterface()
-            && Modifier.isAbstract(edgeBeanClass.getModifiers());
-      }
-      if (edgeAbstract.booleanValue()) {
+      // An ABSTRACT template never instantiates (Spring 5.3.31) — it
+      // records NO dependency edges through dereference, so its
+      // (mini-stub-registered) dependencies must not falsely satisfy
+      // the proven-creation leg (the false-DEFINITE class).
+      if (ContainerSurface.abstractTemplate(factory,
+          mergedDefs.get(edgeSource), edgeSource)) {
         continue;
       }
       for (String dep : (String[]) ContainerSurface.invoke(factory,

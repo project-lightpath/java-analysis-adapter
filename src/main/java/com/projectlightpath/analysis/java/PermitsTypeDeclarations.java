@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The #368 item-2 kind/name authority (PLAN-368 §5 item 2): the
+ * The #368 item-2 kind/name authority: the
  * type-declaration memo slot's source of {@code TypeInfo} facts becomes
  * the parse-only {@link PermitsAstIndex} — the javac-first ruling's
  * PARSE discipline — with a FAIL-CLOSED authority rule that preserves
@@ -25,8 +25,8 @@ import java.util.List;
  * javac trims at the first recovery boundary, so those files keep the
  * text layer whole-file.
  *
- * <p>POSITION CONVENTION (the #368 consumption audit's hard requirement,
- * probe-receipted under pinned Temurin 17.0.21.1+2): {@code start} is
+ * <p>POSITION CONVENTION (#368's consumption-audit requirement):
+ * {@code start} is
  * the KIND KEYWORD position — {@code headerAtDeclaration},
  * {@code declarationPrefix} and {@code typeAnnotationBlock} index off
  * it — computed as {@code skipWhitespace(masked, modifiersEnd)}: the
@@ -64,11 +64,10 @@ final class PermitsTypeDeclarations {
   private PermitsTypeDeclarations() {}
 
   /** The authority view for one file (parse + rule in one pass). */
-  // RECEIPTED TEST-SEAM HAZARD (the recall-11 twin of the parse(String)
-  // warning): this overload's fixed in-memory unit name must NEVER
-  // ride the scanner path — javac synthesizes a class from the unit
-  // name and the phantom leaks (the item-6 lesson); the production
-  // path threads the source-file name. Test-seam only.
+  // TEST-SEAM ONLY: the fixed in-memory unit name must NEVER ride the
+  // scanner path — javac synthesizes a class from the unit name and
+  // the phantom leaks (#368 item 6); production threads the
+  // source-file name.
   static Authority authority(
       String rawSource, String maskedSource, boolean implicitClass) {
     return authority(rawSource, maskedSource, implicitClass,
@@ -77,8 +76,7 @@ final class PermitsTypeDeclarations {
 
   /**
    * The authority view with the in-memory unit named after the FILE
-   * (the #368 item-6 phantom-wrapper defect fix threaded from the
-   * scanner's per-file extracts).
+   * (the #368 item-6 phantom-wrapper fix).
    */
   static Authority authority(
       String rawSource, String maskedSource, boolean implicitClass,
@@ -217,20 +215,16 @@ final class PermitsTypeDeclarations {
 
   /**
    * Folds one unicode escape at {@code position}: backslash, one or
-   * more LOWERCASE {@code u}s, then exactly four hex digits. RECEIPTED
-   * DEVIATION (the recall-9 LOW): this position-based fold does not
-   * apply the odd-backslash-run eligibility rule the shared scan
+   * more LOWERCASE {@code u}s (unbounded — JLS 3.3; javac never folds
+   * {@code \\U0063} spellings), then exactly four hex digits.
+   * KNOWN DEVIATION: this position-based fold does not apply the
+   * odd-backslash-run eligibility rule the shared scan
    * (JavaSourceText.transformEligibleUnicodeEscapes) enforces — an
    * escaped-backslash prefix ({@code \\u0063}) folds here where JLS 3.3
-   * leaves it literal. Not observable as a false declaration today
-   * (a mis-spelled keyword yields no ClassTree, so {@code mapped}
-   * never sees it; the wrapper's computed start lands past the run);
-   * migrating to the shared scan is registered with the #383
-   * sibling sweep. (JLS 3.3
-   * — the {@code u} run is UNBOUNDED and lowercase-only; the round-19
-   * OCR pass removed the former {@code us < 8} cap, and the round-7
-   * pass removed the {@code U} acceptance, which deviated from the
-   * spec — javac does not fold {@code \\U0063} spellings). Returns
+   * leaves it literal. Not observable as a false declaration (a
+   * mis-spelled keyword yields no ClassTree, so {@code mapped} never
+   * sees it; the wrapper's computed start lands past the run); the
+   * migration to the shared scan is registered with #383. Returns
    * {@code {value, consumed}} or null when malformed.
    */
   private static int[] foldUnicodeEscape(String maskedSource, int position) {

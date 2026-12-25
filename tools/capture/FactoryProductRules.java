@@ -1,4 +1,3 @@
-import java.lang.reflect.Modifier;
 import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
@@ -96,12 +95,10 @@ final class FactoryProductRules {
     // whose runtime product is a lambda KEEPS its row (the S2 h33d
     // receipt); the generated-name and package checks stay conditional
     // on the classes differing.
-    // The recall-7 receipt (mirroring ContainerSurface.isGeneratedName's
-    // $ProxyN twin): the bare $$Lambda substring ABSTAINS a legitimate
-    // class whose binary name merely contains it (a user-written
-    // Outer$$LambdaHolder) — the SAFE-direction over-match, receipted
-    // residual; HotSpot's actual shape is $$Lambda$N (digits after the
-    // final $).
+    // The bare $$Lambda substring also abstains a legitimate class
+    // whose binary name merely contains it (a user-written
+    // Outer$$LambdaHolder) — the SAFE-direction over-match; HotSpot's
+    // actual shape is $$Lambda$N (digits after the final $).
     if (rowIdentity.getName().contains("$$Lambda")
         || (rowIdentity != productType
             && (ContainerSurface.isGeneratedName(rowIdentity.getName())
@@ -271,15 +268,11 @@ final class FactoryProductRules {
   }
 
   /**
-   * The round-19 OCR folds (the compute-once + never-null findings):
-   * the per-active-bean bindingOwnerType results ride back to the
-   * caller - BindingScanner's main loop reuses them instead of
-   * recomputing the reflective owner per bean (the in-method
-   * comment's compute-once invariant now holds across the WHOLE
-   * pass), and the never-null contract (documented on
-   * bindingOwnerType) removed the dead null guards. The Java-8
-   * file tree forbids a record - the carrier is a plain static
-   * nested class.
+   * The active beans' owner observation: each bean's bindingOwnerType
+   * result (computed ONCE — the binding loop reuses them instead of a
+   * second reflective consult per bean) plus the partial-observation
+   * owner keys. A plain static nested class — the Java-8 harness
+   * cannot use records.
    */
   static final class ActiveOwnerObservation {
     private final Set<String> partialOwnerKeys;
@@ -339,15 +332,14 @@ final class FactoryProductRules {
    * follow-up (it would need a second factory-return resolver surface,
    * which the ownership contract forbids).
    *
-   * <p>Receipted residual #2 (safe direction, the recall-8 receipt): an
-   * INSTANTIATED singleton whose product type is generated or
-   * out-of-package is absent from activeBeans (the row-side identity
-   * gates drop it) yet present in definedTypeCounts (only the
-   * singleton/abstract pre-filters apply here) — a key collision with
-   * an active owner then abstains the whole owner class even though
-   * the definition was fully observed. Aligning the two filters would
-   * couple the row-side identity gates into the guard's denominator;
-   * receipted instead, same class as the factory-shaped case below.
+   * <p>Safe-direction residual: an INSTANTIATED singleton whose product
+   * type is generated or out-of-package is absent from activeBeans
+   * (the row-side identity gates drop it) yet present in
+   * definedTypeCounts (only the singleton/abstract pre-filters apply
+   * here) — a key collision with an active owner then abstains the
+   * whole owner class even though the definition was fully observed;
+   * aligning the two filters would couple the row-side identity gates
+   * into the guard's denominator.
    *
    * <p>Receipted residual (safe direction): a factory-shaped definition
    * counts under the bindingOwnerType key of its factory class when
@@ -387,30 +379,16 @@ final class FactoryProductRules {
     for (String definedName : names) {
       Object rawDefinition = ContainerSurface.invoke(factory,
           "getBeanDefinition", definedName);
-      // The OCR pass-10 fold: the shared merged-then-raw idiom —
-      // ContainerSurface.effectiveDefinition (BY IMPORT, never a
-      // second implementation).
       Object definition = ContainerSurface.effectiveDefinition(
           factory, definedName, rawDefinition);
       if (definition == null
           || !((Boolean) ContainerSurface.invoke(definition, "isSingleton"))) {
         continue;
       }
-      Boolean definitionAbstract = ContainerSurface.reflectivelyInvokeBoolean(
-          definition, "isAbstract");
-      // The recall-8 sibling sweep (the CandidateScanner twin): an
-      // UNREADABLE isAbstract surface falls back to the Java-modifier
-      // check — the same fallback scanDetailed's main loop applies,
-      // so the defined-count pass and the active pass agree on
-      // abstract template-ness.
-      if (definitionAbstract == null) {
-        Class<?> fallbackType = (Class<?>) ContainerSurface.invoke(
-            factory, "getType", definedName, Boolean.FALSE);
-        definitionAbstract = fallbackType != null
-            && !fallbackType.isInterface()
-            && Modifier.isAbstract(fallbackType.getModifiers());
-      }
-      if (definitionAbstract.booleanValue()) {
+      // The same abstract-template classification the candidate pass
+      // applies, so the defined-count pass and the active pass agree.
+      if (ContainerSurface.abstractTemplate(factory, definition,
+          definedName)) {
         continue;
       }
       Class<?> type = (Class<?>) ContainerSurface.invoke(factory, "getType",
@@ -419,14 +397,10 @@ final class FactoryProductRules {
         // Thread 5021624651: an eligible definition whose product type
         // cannot be read is never silently dropped — the classes it can
         // produce are unobservable, so every active owner abstains.
-        // The active-set containment check is REMOVED (the OCR round-4
-        // dead-guard fold): a bean in the active set always has a
-        // non-null type (CandidateScanner.scanDetailed abstains on a
-        // null getType BEFORE adding to activeBeans, and both passes
-        // invoke the same non-initializing getType on the same merged
-        // definition), so type==null here implies the bean is not
-        // active — the flag is unconditional and the invariant is
-        // documented rather than guarded.
+        // A bean in the active set always has a non-null type
+        // (CandidateScanner.scanDetailed abstains on a null getType
+        // BEFORE adding to activeBeans), so type==null here implies
+        // the bean is not active — the flag is unconditional.
         unobservableProductType = true;
         continue;
       }
@@ -463,11 +437,6 @@ final class FactoryProductRules {
         }
       }
     }
-    // The recall-9 carrier removal: the bean-name list was the
-    // withdrawn recall-run strengthening's carrier — BindingScanner's
-    // guard is the size check only (the recall-8 receipt); the dead
-    // field, its overstated invariant javadoc, and the parallel
-    // population all go.
     return new ActiveOwnerObservation(partial, activeOwnerTypes);
   }
 

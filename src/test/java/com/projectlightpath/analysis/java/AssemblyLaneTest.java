@@ -1,5 +1,7 @@
 package com.projectlightpath.analysis.java;
 
+import static com.projectlightpath.analysis.java.CaptureLaneSupport.candidateRow;
+import static com.projectlightpath.analysis.java.CaptureLaneSupport.onlyBinding;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -42,18 +44,16 @@ class AssemblyLaneTest {
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
-  /** The six harness files (the landed S5 surface, d8668ee2). */
-  // The recall-run dedup: the shared list (the five
-  // private copies could drift when a seventh harness
-  // file lands — AGENTS: every HARNESS-listing lane
-  // carries ALL SIX; one constant, one edit).
-  private static final List<Path> HARNESS =
-      CaptureLaneSupport.HARNESS_SOURCES;
+  /** One capture's outcome: the RAW envelope file bytes (what the
+   *  harness wrote — embedded into context documents VERBATIM, so the
+   *  strict loader MAPPER faces the writer's bytes, never a test-side
+   *  re-serialization) and the parsed envelope for expected-side
+   *  assertions. */
   private record Captured(String raw, JsonNode envelope) {}
 
   private static CaptureLaneSupport.Fixture harnessFixture() {
     return new CaptureLaneSupport.Fixture()
-        .harnessSource(HARNESS.toArray(Path[]::new));
+        .harnessSource(CaptureLaneSupport.HARNESS_SOURCES.toArray(Path[]::new));
   }
 
   /** The happy-path application: one repository bean, one service with
@@ -95,7 +95,7 @@ class AssemblyLaneTest {
   @Test
   void h1HappyPathEmitsRepositoryCandidateAndSelectedBinding() throws Exception {
     JsonNode envelope = capture(happyPathFixture()).envelope();
-    JsonNode repositoryRow = CaptureLaneSupport.candidateRow(envelope, "accountRepository");
+    JsonNode repositoryRow = candidateRow(envelope, "accountRepository");
     assertEquals("demo.AccountRepository",
         repositoryRow.path("candidateType").asText(),
         "the repository bean's candidates row carries the interface identity");
@@ -106,10 +106,10 @@ class AssemblyLaneTest {
         "the primary flag is always serialized");
     // The service bean's own row exists too — the happy path's candidate
     // surface is both app beans; the REPOSITORY row is the join target.
-    CaptureLaneSupport.candidateRow(envelope, "accountService");
+    candidateRow(envelope, "accountService");
     assertEquals(2, envelope.path("candidates").size(),
         "both app beans emit their candidates rows");
-    JsonNode binding = CaptureLaneSupport.onlyBinding(envelope);
+    JsonNode binding = onlyBinding(envelope);
     assertEquals("demo.AccountService",
         binding.path("injectionOwner").asText());
     assertEquals("accountRepository", binding.path("injectionMember").asText());
@@ -208,13 +208,6 @@ class AssemblyLaneTest {
    *  would reject the file names, not the escaping. */
   @Test
   void h12bContextDocumentEscapesPathsWithQuotes() throws Exception {
-    // The recall pass's platform guard: the quote/control directory
-    // spellings are illegal on Windows — an unguarded createDirectories
-    // would ERROR (not skip), making the environment limitation
-    // indistinguishable from an escaping regression.
-    org.junit.jupiter.api.Assumptions.assumeFalse(
-        System.getProperty("os.name").toLowerCase().contains("win"),
-        "quote/control directory spellings are illegal on Windows");
     Path quoteRoot = Files.createDirectories(temp.resolve("we\"ird"));
     Path controlClasses =
         Files.createDirectories(quoteRoot.resolve("con\ntrol"));
@@ -231,11 +224,9 @@ class AssemblyLaneTest {
         "the control-character-bearing applicationClasses must round-trip");
     assertEquals(quoteSource, context.sourceRoots().get(0).path(),
         "the quote-bearing source root path must round-trip");
-    // The recall-4 fix: the former assertEquals(weirdName, ...candidateId())
-    // re-checked the filter predicate after orElseThrow — tautological.
-    // The round-trip's actual content is the ROW'S PRESENCE plus its
-    // shape; assert a different property of the found row.
-    org.junit.jupiter.api.Assertions.assertEquals(
+    // The round-trip's content is the ROW'S PRESENCE plus its shape —
+    // assert the row's TYPE, not the id the filter already matched.
+    assertEquals(
         "demo.Bean",
         context.frameworkBindingMetadata().candidates().stream()
             .filter(candidate -> weirdName.equals(candidate.candidateId()))
@@ -272,9 +263,7 @@ class AssemblyLaneTest {
         "the @CLS@-named path must round-trip — its value contains the"
             + " @CLS@ token literal, which a sequential SRC-then-CLS"
             + " chain would have rewritten");
-    // The recall-5 fix (the h12b pattern's sibling): the former
-    // assertEquals re-checked the filter predicate after orElseThrow —
-    // tautological; assert the row's TYPE instead.
+    // The row's TYPE, not the id the filter already matched.
     assertEquals("demo.AccountRepository",
         context.frameworkBindingMetadata().candidates().stream()
             .filter(candidate -> "accountRepository".equals(candidate.candidateId()))
@@ -326,12 +315,12 @@ class AssemblyLaneTest {
       assertFalse(Files.exists(marker),
           "the lazy bean's static initializer must never run during a"
               + " full capture");
-      JsonNode lazyRow = CaptureLaneSupport.candidateRow(envelope, "lazyRepository");
+      JsonNode lazyRow = candidateRow(envelope, "lazyRepository");
       assertEquals("demo.LazyStatic", lazyRow.path("candidateType").asText());
       assertFalse(lazyRow.path("active").asBoolean(),
           "a defined-but-never-requested lazy bean is an inactive"
               + " candidate — still OBSERVED without initialization");
-      JsonNode binding = CaptureLaneSupport.onlyBinding(envelope);
+      JsonNode binding = onlyBinding(envelope);
       assertEquals("accountRepository", binding.path("candidateId").asText(),
           "the selected binding is emitted over the same non-initializing"
               + " capture");
