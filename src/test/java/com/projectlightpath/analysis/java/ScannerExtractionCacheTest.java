@@ -17,6 +17,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -430,6 +431,134 @@ class ScannerExtractionCacheTest {
     assertFalse(SourceMetadataScannerTextLayer06.hasOnDemandImport(file, "java.util"));
     assertTrue(SourceMetadataScannerTextLayer06.hasOnDemandImport(file, "a$b"),
         "a '$' package is outside the cached capture pattern and must still match");
+  }
+
+  // ------------------------------------------------------------------
+  // S1a (#403, PLAN-434-S1 §2.2): the FileExtracts import slots are
+  // FACTS-FIRST — the index-used Authority's ImportFacts derive them
+  // (the textual arms stay the degradation lane, byte-identical).
+  // ------------------------------------------------------------------
+
+  /**
+   * The folded-name cell (the increment's primary RED): JLS 3.3 folds
+   * the escape before lexing, so javac imports {@code p.Holder} while
+   * the textual regex sees NO import (backslash is not an identifier
+   * part — the regex fails the whole line, observed pre-GREEN).
+   */
+  @Test
+  void importedNamesFoldTheEscapedSpellingWhenIndexUsed() {
+    SourceFile file = importLaneSource("import p.Hold\\u0065r;\nclass Sample { }", false);
+    SourceMetadataScannerFileExtracts extracts =
+        SourceMetadataScannerFileExtracts.of(file);
+    assertTrue(extracts.typeDeclarationAuthority().indexUsed());
+    assertEquals(List.of("p.Holder"), extracts.importedNames());
+    assertTrue(extracts.onDemandImportPackages().isEmpty());
+  }
+
+  /** Parity pin: the whitespace-spelled on-demand import on both arms. */
+  @Test
+  void whitespaceSpelledOnDemandImportIsParityOnBothArms() {
+    SourceFile file = importLaneSource("import java . util . *;\nclass Sample { }", false);
+    SourceMetadataScannerFileExtracts extracts =
+        SourceMetadataScannerFileExtracts.of(file);
+    assertTrue(extracts.typeDeclarationAuthority().indexUsed());
+    assertEquals(Set.of("java.util"), extracts.onDemandImportPackages());
+    assertTrue(extracts.importedNames().isEmpty());
+  }
+
+  /**
+   * The sentinel-kept-separately cell (emptiness-as-proof): a
+   * javac-rejected import line yields an {@code errorSentinel} fact
+   * visible in {@code Authority.imports()} but gains NO entry in the
+   * clean slots — the keyword-dot shape's textual on-demand twin
+   * mints the FALSE package {@code static.other} today, and the
+   * malformed-whitespace shape's textual arm adds the raw
+   * {@code "a b.c"} entry — both strictly-more-exact drops
+   * (the contract's enumerated changes, PLAN-434-S1 §3). The
+   * static-on-demand shape pins that a STATIC import never reaches
+   * either slot (the textual arms never admit one; the facts arm
+   * must not either).
+   */
+  @Test
+  void sentinelImportsStayOutOfTheCleanImportSlots() {
+    SourceFile keywordDot =
+        importLaneSource("import static.other.*;\nclass Sample { }", false);
+    SourceMetadataScannerFileExtracts keywordDotExtracts =
+        SourceMetadataScannerFileExtracts.of(keywordDot);
+    assertTrue(keywordDotExtracts.typeDeclarationAuthority().indexUsed());
+    assertEquals(1,
+        keywordDotExtracts.typeDeclarationAuthority().imports().size());
+    assertTrue(keywordDotExtracts.typeDeclarationAuthority()
+        .imports().get(0).errorSentinel());
+    assertTrue(keywordDotExtracts.importedNames().isEmpty());
+    assertTrue(keywordDotExtracts.onDemandImportPackages().isEmpty());
+
+    SourceFile malformedWhitespace =
+        importLaneSource("import a b.c;\nclass Sample { }", false);
+    SourceMetadataScannerFileExtracts malformedExtracts =
+        SourceMetadataScannerFileExtracts.of(malformedWhitespace);
+    assertTrue(malformedExtracts.typeDeclarationAuthority().indexUsed());
+    assertEquals(1,
+        malformedExtracts.typeDeclarationAuthority().imports().size());
+    assertTrue(malformedExtracts.typeDeclarationAuthority()
+        .imports().get(0).errorSentinel());
+    assertTrue(malformedExtracts.importedNames().isEmpty());
+    assertTrue(malformedExtracts.onDemandImportPackages().isEmpty());
+
+    SourceFile staticOnDemand =
+        importLaneSource("import static p.Util.*;\nclass Sample { }", false);
+    SourceMetadataScannerFileExtracts staticExtracts =
+        SourceMetadataScannerFileExtracts.of(staticOnDemand);
+    assertTrue(staticExtracts.typeDeclarationAuthority().indexUsed());
+    assertTrue(staticExtracts.importedNames().isEmpty());
+    assertTrue(staticExtracts.onDemandImportPackages().isEmpty());
+  }
+
+  /**
+   * The degradation-lane contract clause 3: through a fallback channel
+   * (implicitClass here) the SAME fixtures keep the textual arms
+   * byte-identical — the folded spelling stays invisible and the
+   * malformed shapes keep their raw entries.
+   */
+  @Test
+  void importSlotsKeepTheTextualArmsOnTheDegradationLane() {
+    for (String raw : List.of(
+        "import p.Hold\\u0065r;\nclass Sample { }",
+        "import static.other.*;\nclass Sample { }",
+        "import a b.c;\nclass Sample { }",
+        "import java.util.List;\nimport a.b.*;\nclass Sample { }")) {
+      SourceFile file = importLaneSource(raw, true);
+      SourceMetadataScannerFileExtracts extracts =
+          SourceMetadataScannerFileExtracts.of(file);
+      assertFalse(extracts.typeDeclarationAuthority().indexUsed());
+      assertEquals(
+          SourceMetadataScannerTextLayer06.extractImportedNames(
+              JavaSourceText.maskStringLiterals(file.structuralSource())),
+          extracts.importedNames(),
+          "byte-identical textual arm: " + raw);
+      assertEquals(
+          SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(
+              JavaSourceText.maskStringLiterals(file.structuralSource())),
+          extracts.onDemandImportPackages(),
+          "byte-identical textual arm: " + raw);
+    }
+  }
+
+  /** A synthetic file for the import-lane cells (implicitClass varies). */
+  private static SourceFile importLaneSource(String source, boolean implicitClass) {
+    String structural = JavaSourceText.stripComments(source);
+    return new SourceFile(
+        Path.of("import-lane-" + Math.abs(source.hashCode()) + "-"
+            + SYNTHETIC.incrementAndGet() + ".java"),
+        "synthetic.java",
+        source,
+        structural,
+        "demo",
+        "demo.Synthetic",
+        "Synthetic",
+        0,
+        false,
+        implicitClass);
   }
 
   private static List<String> methodNames(SourceFile file) {
