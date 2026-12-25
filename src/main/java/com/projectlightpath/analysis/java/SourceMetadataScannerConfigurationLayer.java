@@ -110,10 +110,24 @@ abstract class SourceMetadataScannerConfigurationLayer
   private boolean resolvableOnDependencyClasspath(String simpleType, SourceFile file) {
     Set<String> packages = new LinkedHashSet<>();
     packages.add(file.packageName());
-    Matcher onDemand = Pattern.compile("import\\s+([\\w.]+)\\.\\*\\s*;").matcher(
-        maskStringLiterals(file.structuralSource()));
-    while (onDemand.find()) {
-      packages.add(onDemand.group(1));
+    // S1a (#403, PLAN-434-S1 §1.1): facts-first — the Authority's
+    // ImportFacts carry the on-demand packages structurally (static
+    // on-demand imports import members, never the package's types);
+    // the inline regex stays the degradation lane, byte-identical.
+    List<PermitsAstIndex.ImportFact> importFacts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (importFacts != null) {
+      for (PermitsAstIndex.ImportFact fact : importFacts) {
+        if (fact.onDemand() && !fact.staticImport() && !fact.errorSentinel()) {
+          packages.add(fact.qualifiedName());
+        }
+      }
+    } else {
+      Matcher onDemand = Pattern.compile("import\\s+([\\w.]+)\\.\\*\\s*;").matcher(
+          maskStringLiterals(file.structuralSource()));
+      while (onDemand.find()) {
+        packages.add(onDemand.group(1));
+      }
     }
     for (String packageName : packages) {
       if (packageName.isBlank()) {
