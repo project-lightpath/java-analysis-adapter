@@ -4196,8 +4196,8 @@ final class WildcardOnDemandSupplierRungTest {
    * Q17ah (pin, the fold-7 family): the interface multi-name
    * allowance — an INTERFACE prefix extending multiple interfaces
    * (legal Java, JLS 9.1.3) supplies the member Path (SHADOWED);
-   * a CLASS prefix's multi-name clause retains (the jakarta
-   * wildcard wins, PROVEN — the contrast proves the consult
+   * a CLASS prefix's multi-name clause retains (UNPROVABLE with the
+   * kind-unresolved reason — the contrast proves the consult
    * rejected the TYPE answer); an @interface prefix with ANY
    * extends clause retains (the javac probe: 'extends' not
    * allowed) — the round-27 fold (5023133839): the @interface arm
@@ -4259,6 +4259,9 @@ final class WildcardOnDemandSupplierRungTest {
         classAdjudication.verdict(),
         "a class prefix's multi-name extends is javac-rejected —"
             + " the consult retains (the supplier reason rides)");
+    // The round-27 ensemble fold: the loose static_ prefix matches two
+    // distinct reason families (static_import_kind_unresolved vs
+    // static_on_demand_supplier) — pin the specific marker.
     Assertions.assertTrue(
         classAdjudication.reasons().stream()
             .anyMatch(reason ->
@@ -4266,9 +4269,6 @@ final class WildcardOnDemandSupplierRungTest {
         "the retained kind consult records the kind-unresolved reason"
             + " over the errored multi-name class prefix: "
             + classAdjudication.reasons());
-    // The round-27 ensemble fold: the loose static_ prefix matches two
-    // distinct reason families (static_import_kind_unresolved vs
-    // static_on_demand_supplier) — pin the specific marker.
 
     Path annotRoot = root("q17ah-annot-extends");
     write(annotRoot, "p/Holder.java",
@@ -4286,7 +4286,7 @@ final class WildcardOnDemandSupplierRungTest {
             + "  @Path(\"/items\") @jakarta.ws.rs.GET"
             + " public String h(String r) { return r; }\n"
             + "}\n");
-    // The round-26 fold (thread 5023133839): the imported member is now
+    // The round-27 fold (thread 5023133839): the imported member is now
     // the adjudicated name (Path), mirroring the Q17be implements
     // flavor — the Head import never reached the Path verdict, so the
     // kind gate was never on the adjudication path. Per Q17be's
@@ -4310,6 +4310,38 @@ final class WildcardOnDemandSupplierRungTest {
         "the retained kind consult records the kind-unresolved reason"
             + " over the error-typed @interface prefix: "
             + annotAdjudication.reasons());
+
+    // The fresh-eyes round-27 fold (finding 3): the old annot-arm shape
+    // pinned the COMPLEMENT of the fail-closed discipline — a
+    // decorative import (Head) naming a member the row does NOT
+    // adjudicate, over a javac-errored holder, must NOT degrade the
+    // unrelated jakarta row. That coverage was silently lost when the
+    // arm was re-pointed at Path; this sibling cell restores it.
+    Path decoRoot = root("q17ah-decorative-errored-import");
+    write(decoRoot, "p/Holder.java",
+        "package p;\n"
+            + "interface I {\n"
+            + "}\n"
+            + "public @interface Holder extends I {\n"
+            + "  public static class Head {\n"
+            + "  }\n"
+            + "}\n");
+    write(decoRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Head;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seam("q17ah-decorative-errored-import", decoRoot).verdict(),
+        "a decorative import over an error-typed holder is NOT on the"
+            + " Path adjudication path — the jakarta wildcard supplies"
+            + " the row and the errored lane never poisons it (the"
+            + " fail-closed discipline scopes to the adjudicated"
+            + " import, not the whole file)");
   }
 
   /**
