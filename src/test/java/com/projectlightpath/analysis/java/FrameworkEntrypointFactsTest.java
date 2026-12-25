@@ -18788,6 +18788,49 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K202c (S1a #403, PLAN-434-S1 §1.1): the arbiter's single-static
+   * conjunct is facts-first — the degradation-parity pin. A
+   * javac-REJECTED line ({@code import static.other.*;} — the
+   * keyword-dot sentinel) must NEVER reach the single-static veto
+   * (emptiness-as-proof: a sentinel is never a name); the wildcard
+   * admit stands exactly as the textual matcher's blind spot kept
+   * it. Passes by stub pre-wiring (the textual arm); pins the facts
+   * arm against sentinel over-collection. The on-demand and
+   * member-static vacuity arms stay pinned by k202b/k202.
+   */
+  @Test
+  void k202cKeywordDotSentinelNeverVetoesTheStaticImportConjunct()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-k202c/src/main/java");
+    write(root, "demo/Widget202c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget202c { }
+        """);
+    write(root, "demo/Host202c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static.other.*;
+        \u0040ApplicationScoped
+        public class Host202c {
+          \u0040Inject Widget202c widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host202c#widget"))
+            .count(),
+        "the keyword-dot sentinel never vetoes the single-static conjunct"
+            + " (a sentinel is never a name); facts: " + injections);
+  }
+
+  /**
    * K202 (#302 D1, RED on main — the member-static arm): `import static x.Inject.REGION;` imports the
    * NAME REGION, never the type Inject (JLS 7.5.3) — it neither shadows
    * nor conflicts on the simple name, and the wildcard-bound `@Inject`
