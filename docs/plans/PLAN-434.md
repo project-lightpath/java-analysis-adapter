@@ -100,6 +100,41 @@ rebase over it natively — consumable, not conflicting. The R4 standing
 receipt (the two Suppliers census blocks left TEXTUAL) is inherited
 surface: S2 re-verifies and migrates or refreshes per its charter.
 
+## The regex deprecation ledger (javac-first, per the AGENTS parser-selection ruling)
+
+Every textual matcher that parses Java SYNTAX migrates to javac-parse
+facts in the successor that owns it. Textual fallbacks retire when the
+parse index owns the file; guards become degradation-only (DD-001).
+
+```
+Textual site                                    Replaced by                  Lands in
+────────────────────────────────────────────────────────────────────────────────────────
+Import matchers: onDemandImportedPackages,       ImportTree (probe           S1 (#403)
+singleTypeImportFqns,                            receipts in the issue)
+staticOnDemandSupplierReasons' possessive
+regex (Suppliers:1710, Resolution:133/90)
+The two Suppliers census blocks                  extendsClauseOfFacts +       S2 (#383)
+(headerAtDeclaration/topLevelKeywordIndex/        the supertypes-ride-
+clauseEnd — the R4 receipt)                       implementsClause fact
+The modifier-boundary regex family (x7 in        parsedFactsAt coverage —     S2
+Universe: 4094, 5099, 5138, 5258, 5291,           the textual fallbacks
+5936, 5942)                                       die when the index owns
+                                                  the file (extend ownership,
+                                                  do not patch the regex)
+The escaped-keyword blindspots (permits,     the parse index's            S2
+escaped extends/implements spellings)             already-folded facts
+Annotation-surface wrapper/occurrence            javac annotation trees        S4 (#383's
+matchers (ANNOTATION_OCCURRENCE etc.)                                           seam tail)
+Malformed-import textual guards                  degradation-only              S1 (DD-001)
+                                                  signals, never silence
+```
+
+DELIBERATELY TEXTUAL (no migration — they feed javac or gate it):
+the unicode-escape sentinel (presence gate; the consult owns every
+decision), JavaSourceText's transforms (they CONSTRUCT the view javac
+parses), comment/hyphen boundary handling inside fallbacks that remain
+after index coverage (each carries a one-line #264-residual receipt).
+
 ## Harness cautions (the #368 chain receipts)
 
 1. Pin JAVA_HOME to Temurin 17.0.21.1+2 on EVERY gate run —
