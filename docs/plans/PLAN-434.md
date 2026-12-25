@@ -66,16 +66,15 @@ S4    Route/annotation surface:             #402 marker plumbing +        S2, S3
 S5    Capture-harness touches:              (none — untouched by the      —
       tools/capture (~200 lines)            #367 findings)
                                            Tests: six capture lanes
-S6    The C-class javac migration            (the 32-site inventory    S1 (the
-      (32 sites): MintArbitration            is the plan; binary-       import
-      import guards → the DD-001 mirror     name algebra stays         matchers
-      compile-error check (wiring, not        receipted — non-          feed its
-      parsing); ServiceLoader/Registration    migrating)                 guards)
-      call-site scanning → parse-only
-      trees (JavacRegistrationCallSite-
-      Resolver's discipline); the javac-
-      mirror's own text helpers → read
-      ExpressionTree nodes directly
+S6    SPLIT at plan-expansion (the option-    PLAN-435-S6 is the      S1 for the
+      (b) escape hatch invoked; the            validated plan:          ImportTree
+      validated plan is PLAN-435-S6):          binary-name algebra      conjuncts
+      S6a  mirror compile-error check          stays receipted          only — the
+           (~1k, wiring-only)                  (non-migrating);         mirror
+      S6b  parse-only SL/Registration          the degradation-lane    conjunct and
+           correlation (~2k, splits            contract is the         S6b/S6c are
+           again if needed)                    S1 checkpoint           S1-independent
+      S6c  mirror text helpers (~800)          artifact
 ```
 
 Sequencing rationale: S1 first (the substrate); S2 and S3 parallelize
