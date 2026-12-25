@@ -1,3 +1,24 @@
+**Revision 18 (2026-12-25) — the pre-push refactor gate receipts (the owner's
+expanded-gate ruling: helper consolidation + saga-comment compression, its
+OWN commits).** REFACTOR_20 (e1d3839f): the escape-decline consolidation —
+one canonical contract javadoc on MintArbitrationImportGuards
+.unicodeEscapePresent replacing the ~21 pasted DECLINE-CORRECTION saga
+blocks (11 src/main sites collapsed, -151 lines, comment-only); receipts
+moved to the commit message per the 2026-12-25 comment rules. REFACTOR_21
+(3de7713d) + REFACTOR_22 (dca8d4b4): the saga-comment compression across
+34 files (src/main -98 net, src/test -124 net) — every remaining
+detector hit is a one-line decision-record pointer or a kept residual /
+vacuous-arm declaration (346 -> 115 src hits, zero unclassified). All
+line-number cross-references rewritten to stable method names. Verifier:
+lexer-stripped code byte-identical across all 37 touched files; fresh-eyes
+review verdict SHIP. Six gates at dca8d4b4, all EXIT 0: adapter-test
+3,027+1+335/0 failures; java-lint PMD 45=baseline 45, new 0;
+adapter-coverage floor met (18/18 java25 in-phase, digest guards clean);
+java25-e2e 18/18; supply-chain EXIT 0; license inventory current. The
+full site census, per-family dispositions, and acceptance criteria:
+docs/plans/plan-397-refactor-gate register (the EVIDENCE commit's
+companion, the working plan is receipted in the closing-session records).
+
 **Revision 3 (2026-12-23) — adversarial review round 1 folded (12 findings,
 6 Major; confidence 35% → target >90%).** The round's verified-positive
 Phase-A preflight is receipted (finding 12); the Phase B/C/D corrections:
