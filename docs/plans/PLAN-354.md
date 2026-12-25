@@ -950,6 +950,69 @@ continues per the standing discipline (round-count watch armed). The
 owner-facing follow-ups stand as documented (WBU site-3, the
 bandMethodParamsShadow residual, the #355/#356 inheritance notes).
 
+### 5.8 Rev 15 (2026-12-24) — the CodeRabbit round-2 fix round (FIX_16-FIX_22)
+
+The bot's re-review at c56a5878 returned 9 open threads (the round-1
+escaped-import thread 5045013096 still awaiting the bot's own
+acknowledgment of the FIX_10 reply, plus 8 new). All 8 new findings
+triaged per the (a)-(e) discipline — every one verified against the
+tree and probed empirically before any fix; none refuted:
+
+- **FIX_16 (5048660472)** — the JLS 3.3 translated-backslash run
+  parity: a backslash produced by a translation counts in the parity
+  of the raw run that follows it (the bot's `// \u005c\\u000a`
+  fixture); the detector's fast path proven safe by construction (any
+  translated backslash implies a prior odd-run translation the
+  detector sees first).
+- **FIX_17 (5048660480 + 5048660487)** — skipAnnotation advances past
+  the COMPLETE escaped-@ group before its whitespace skip, and an
+  escape group decoding to `.` takes the qualified-name separator
+  path (exactly four hex digits consumed; the tail stays name
+  characters). The PMD lint gate then forced a behavior-identical
+  extraction (annotationNameEnd, FIX_16b) — the cc-17/cognitive-21
+  findings were the round's only lint deltas.
+- **FIX_18 (5048660493)** — both declaresQueryType shadow checks read
+  the decoded view, closing the fail-open window the FIX_10 decoded
+  wildcard check had opened against the raw declaration check; the
+  M9 receipt that deliberately kept them raw is superseded (the
+  supersession receipted in the code comment and the commit).
+- **FIX_19 (5048758160)** — the constructor-shape cut in the route
+  loop (the K119 identification rule at its third consumer site; the
+  kind-precise alternative rejected as a mid-review contract change —
+  the MethodInfo record stays untouched). Two probe iterations were
+  needed to reach the bot's code path (the @Target stub, then the
+  qualified spellings past the DD-001 wildcard-on-errors decline);
+  both siblings probed: injection already declines twice (k352c), the
+  beans returnType gate holds (a @Produces constructor mints nothing
+  beside a minting control).
+- **FIX_20 (5048758172)** — normalizeAnnotationText at the three
+  import-group captures; the NUL-import SHADOWED verdict is PRE-EXISTING
+  (the regex/capture/strip byte-identical on origin/main — probed
+  against the main ref), re-derived by the bot through the decoded-view
+  lens; fixed regardless as a fabricated DEFINITE.
+- **FIX_21 (5048758188 + 5048758205)** — the flag-off assumption guards
+  (mirrorFor + a mirrorGuarded helper for the six direct lookups; RED:
+  all seven cells errored flag-off, GREEN: all seven skip) and
+  @Isolated + SAME_THREAD on ScannerFreeDegradationGateTest.
+- **FIX_22** — the OCR pass over the round-2 diff: 2 findings, both
+  LOW maintainability on the FIX_18 file (the `masked`-now-`decoded`
+  rename; the single memoized local for the same-view contract), both
+  fixed; the samePackageQuery sibling classified settled per the
+  background file's receipted escape-blindness residual.
+
+Pushed at a16a5a91 (c56a5878..a16a5a91, 7 commits). The old thread
+(5045013096) needs only the bot's acknowledgment — FIX_16 extends its
+translate-option coverage; the parent's reply cites the parity fix.
+The escaped-brace point the bot raised in the resolved thread
+5045013102 (r5048797255: an escaped `{` in headerEnd) remains
+unaddressed by round 2 — the thread shows resolved in GraphQL; left
+for the parent to confirm the owner's disposition.
+
+Gates at the final HEAD: the six-lane serial sequence, all EXIT 0
+(adapter-test zero failures across the three lanes; lint zero new
+findings after FIX_16b; the JaCoCo floor met natively; java25-e2e,
+supply-chain, license all green).
+
 ### 5.4 Phase ordering and cross-phase invariants
 
 - A first (independent, fully specified); B second (C and D consume its
