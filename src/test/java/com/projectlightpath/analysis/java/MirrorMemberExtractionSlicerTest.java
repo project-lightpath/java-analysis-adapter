@@ -804,6 +804,98 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
+   * M1-F2 (the rework's OCR pass finding 2 — the E1 over-merge, KEPT
+   * and PINNED; owner-delegated decision 2026-12-24): the M9
+   * nested-body exemption un-covers EVERY textual row whose start
+   * sits inside a nested type body — including STATEMENT-MATCH false
+   * positives. A {@code foo(a, b);} call inside an ANONYMOUS body
+   * (inside a mirror-rowed enclosing member) merges as an extra foo
+   * row carrying the call's argument window — the over-merge. PINNED
+   * as decline-acceptable, not narrowed: (a) the surviving row is the
+   * TEXTUAL layer's own row — the pre-hybrid textual table carried
+   * the same false positive to every consumer, so the merged table is
+   * at no worse than pre-hybrid noise parity (the M9 exemption
+   * restored nested-body parity; it did not introduce the noise);
+   * (b) a narrowing would need a statement-vs-member discriminator
+   * the textual regex does not have ({@code run() \{ \}} and
+   * {@code foo(a, b);} both match its grammar — the m1f anonymous
+   * member's ONLY row is the same textual shape), re-risking the m1f
+   * loss class the exemption receipts; (c) the direction is
+   * decline-safe: an extra candidate row, never a lost one. The
+   * OUTSIDE-nested-body statement match stays covered (the m1f
+   * control); only the nested-body spelling merges. PROBE receipts
+   * (2026-12-24): the over-merge fires ONLY at the line-start
+   * spelling — the mid-line {@code \{ foo(a, b); \}} shape never
+   * matched the textual regex (probe v1: the call row was absent
+   * from the textual table itself); the line-start spelling inside
+   * the anonymous body produced the call row and it MERGED (probe
+   * v2: the merged table carries both foo rows).
+   */
+  @Test
+  void m1f2StatementMatchInsideAnonymousBodyMergesOverMergeReceipted()
+      throws IOException {
+    Path root = temp.resolve("m1f2/src/main/java");
+    write(root, "demo/HostM1f2.java", """
+        package demo;
+        public class HostM1f2 {
+          int a = 1;
+          int b = 2;
+          public void outer() {
+            Runnable r = new Runnable() {
+              @Override
+              public void run() {
+                foo(a, b);
+              }
+            };
+            r.run();
+          }
+          public void foo(int x, int y) { }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "m1f2");
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.HostM1f2").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the fixture compiles CLEAN — the over-merge is "
+            + "reachable on a CLEAN file");
+    List<SourceMetadataScannerState.MethodInfo> textual =
+        SourceMetadataScanner.methods(file);
+    assertEquals(2, textual.stream()
+            .filter(row -> row.name().equals("foo")).count(),
+        "PROBE receipt: the textual layer DOES produce the nested-body "
+            + "call-match row (foo, parameters=\"a, b\") — but ONLY at the "
+            + "line-start spelling; the mid-line `{ foo(a, b); }` shape "
+            + "never matched (probe v1). textual: " + textual);
+    List<SourceMetadataScannerState.MethodInfo> merged =
+        MirrorMemberExtraction.methods(scanner, file);
+    assertTrue(merged.stream().anyMatch(row -> row.name().equals("run")),
+        "the m1f contract holds: the anonymous member's textual row "
+            + "SURVIVES the enclosing mirror row; merged: " + merged);
+    // The E1 over-merge, observed and PINNED: the foo(a, b) CALL match
+    // inside the anonymous body merges as an extra row.
+    List<SourceMetadataScannerState.MethodInfo> foos =
+        merged.stream().filter(row -> row.name().equals("foo")).toList();
+    assertEquals(2, foos.size(),
+        "the over-merge PIN: the REAL foo's mirror row AND the "
+            + "nested-body call match's textual row both survive — the "
+            + "M9 exemption cannot discriminate them (decline-acceptable "
+            + "per the cell javadoc; the pre-hybrid textual table carried "
+            + "the same false positive); merged: " + merged);
+    assertTrue(foos.stream().anyMatch(row -> row.parameters().equals("int x, int y")),
+        "the real foo keeps its mirror row");
+    assertTrue(foos.stream().anyMatch(row -> row.parameters().equals("a, b")),
+        "the call-match row carries the CALL's argument window (a, b) — "
+            + "the textual layer's own row, never a mirror fabrication; "
+            + "merged: " + merged);
+    assertEquals(1, merged.stream()
+            .filter(row -> row.name().equals("outer")).count(),
+        "the enclosing member keeps exactly its mirror row");
+  }
+
+  /**
    * The parameters of the nth overload-named row (the m1c overloaded
    * members: two rows named {@code make}).
    */
