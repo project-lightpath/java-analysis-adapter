@@ -204,7 +204,13 @@ abstract class SourceMetadataScannerRepositoryLayer
    * starts with Query. An identifier-ignorable control INSIDE the
    * declared name ({@code Que\u0001ry}, legal Java to javac) is
    * invisible to this raw scan — the pre-existing declaration-side
-   * gap, a missed shadow; closure: #409.
+   * gap, a missed shadow; closure: #409. Two more pre-existing gaps
+   * of the same raw scan, both decline-direction (fixture-probed at
+   * base and at HEAD): a supplementary-plane identifier adjacent to
+   * the name (the char-based lookahead fires where JLS 3.8's
+   * codepoint semantics would not) and a Query declaration inside an
+   * enum-constant body (scope-blind, JLS 6.3/8.9.1 — out of scope at
+   * the interface's methods); closure: #409/#417.
    */
   private static boolean declaresQueryType(String maskedSource) {
     return java.util.regex.Pattern

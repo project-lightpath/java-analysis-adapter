@@ -753,7 +753,10 @@ final class WildcardBindingResolution {
       // normalizeAnnotationText strips \\s AND
       // \\p{javaIdentifierIgnorable} (a superset of the former
       // whitespace-only strip, byte-identical for ignorable-free
-      // captures).
+      // captures). A SEGMENT-LEADING ignorable still never enters the
+      // capture (the segment class requires identifier-Start) — that
+      // line falls to the loose/unparsed guards and fails closed;
+      // closure: #409/#417.
       String imported =
           SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       int dot = imported.lastIndexOf('.');
