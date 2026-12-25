@@ -118,6 +118,31 @@ final class MintArbitrationSuppliers {
         return true;
       }
     }
+    // S1a (#403, PLAN-434-S1 §1.1): facts-first — the Authority's
+    // ImportFacts replace the STATIC_ON_DEMAND capture (the holder
+    // spelling is exact; the single-static form and sentinels are
+    // excluded by the onDemand/static flags — k202b pins the vacuous
+    // on-demand arm); the holder consult itself is unchanged. The
+    // possessive regex below stays the degradation lane,
+    // byte-identical.
+    java.util.List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts != null) {
+      for (PermitsAstIndex.ImportFact fact : facts) {
+        if (fact.staticImport() && fact.onDemand() && !fact.errorSentinel()) {
+          String holder = fact.qualifiedName();
+          java.util.Optional<String> resolvedHolder =
+              scanner.resolveReferenceType(holder, file);
+          String matchName = resolvedHolder.isEmpty()
+              ? holder : resolvedHolder.orElseThrow();
+          if (MintArbitrationHolders.holderMemberTypeCanBind(
+                  scanner, file, matchName, simpleName)) {
+            return true;
+          }
+        }
+      }
+      return false;
+    }
     java.util.regex.Matcher matcher = STATIC_ON_DEMAND_IMPORT.matcher(
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     while (matcher.find()) {

@@ -472,38 +472,85 @@ final class MintArbitration {
   static boolean staticImportShadowsSimpleName(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String simpleName) {
+    // S1a (#403, PLAN-434-S1 §1.1): facts-first — the Authority's
+    // ImportFacts replace the SINGLE_STATIC_IMPORT capture (the
+    // folded spelling is exact; the on-demand form and sentinels are
+    // excluded exactly like the capture's tail shapes — k202b/k202c
+    // pin those arms); the per-import verdict is SHARED with the
+    // textual arm below (the drift rule). The escaped shapes are
+    // pre-neutralized at the mint by the #353 unicode-escape
+    // fail-closed — this lane's strictly-more-exact class is empty;
+    // parity is the contract.
+    java.util.List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts != null) {
+      boolean unresolvedShadows = false;
+      for (PermitsAstIndex.ImportFact fact : facts) {
+        if (!fact.staticImport() || fact.onDemand() || fact.errorSentinel()) {
+          continue;
+        }
+        Boolean verdict = singleStaticImportVerdict(
+            scanner, file, fact.qualifiedName(), simpleName);
+        if (verdict == Boolean.TRUE) {
+          return true;
+        }
+        unresolvedShadows |= verdict == Boolean.FALSE;
+      }
+      return unresolvedShadows;
+    }
     java.util.regex.Matcher matcher = SINGLE_STATIC_IMPORT.matcher(
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     boolean unresolvedShadows = false;
     while (matcher.find()) {
       String imported = SourceMetadataScannerState.normalizeAnnotationText(
           matcher.group(1));
-      if (!imported.endsWith("." + simpleName)) {
-        // The member-static form imports a member NAME — vacuous.
-        continue;
-      }
-      String holder =
-          imported.substring(0, imported.length() - simpleName.length() - 1);
-      // OCR round 6 (finding 1): the holder spelling resolves
-      // CONTEXTUALLY from the requesting unit (JLS 6.5.5.1) — the
-      // resolved name feeds BOTH the bind walk and the resolution
-      // check, so a same-package or on-demand-resolved simple holder
-      // gets the TRUE verdict instead of the raw-name veto.
-      java.util.Optional<String> resolvedHolder =
-          scanner.resolveReferenceType(holder, file);
-      String matchName = resolvedHolder.isEmpty()
-          ? holder : resolvedHolder.orElseThrow();
-      if (MintArbitrationHolders.holderMemberTypeCanBind(
-              scanner, file, matchName, simpleName)) {
+      Boolean verdict = singleStaticImportVerdict(
+          scanner, file, imported, simpleName);
+      if (verdict == Boolean.TRUE) {
         return true;
       }
-      if (!MintArbitrationHolders.typeResolvesInScan(scanner, matchName)) {
-        unresolvedShadows = true;
-      }
-      // A resolved holder with no type member of the name is the
-      // FIELD form — no veto from this line.
+      unresolvedShadows |= verdict == Boolean.FALSE;
     }
     return unresolvedShadows;
+  }
+
+  /**
+   * One single-static import's shadow verdict (the shared body of the
+   * facts and textual arms): TRUE when the holder binds a type member
+   * of the name, FALSE when the holder is textually indistinguishable
+   * from the type form (the receipted decline-direction residual),
+   * null when the import is vacuous (the member-static form) or a
+   * resolved holder with no type member of the name (the FIELD form).
+   */
+  private static java.lang.Boolean singleStaticImportVerdict(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String imported, String simpleName) {
+    if (!imported.endsWith("." + simpleName)) {
+      // The member-static form imports a member NAME — vacuous.
+      return null;
+    }
+    String holder =
+        imported.substring(0, imported.length() - simpleName.length() - 1);
+    // OCR round 6 (finding 1): the holder spelling resolves
+    // CONTEXTUALLY from the requesting unit (JLS 6.5.5.1) — the
+    // resolved name feeds BOTH the bind walk and the resolution
+    // check, so a same-package or on-demand-resolved simple holder
+    // gets the TRUE verdict instead of the raw-name veto.
+    java.util.Optional<String> resolvedHolder =
+        scanner.resolveReferenceType(holder, file);
+    String matchName = resolvedHolder.isEmpty()
+        ? holder : resolvedHolder.orElseThrow();
+    if (MintArbitrationHolders.holderMemberTypeCanBind(
+            scanner, file, matchName, simpleName)) {
+      return true;
+    }
+    if (!MintArbitrationHolders.typeResolvesInScan(scanner, matchName)) {
+      return false;
+    }
+    // A resolved holder with no type member of the name is the
+    // FIELD form — no veto from this line.
+    return null;
   }
 
   /**
