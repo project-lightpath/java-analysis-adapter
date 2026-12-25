@@ -1242,6 +1242,14 @@ modifiers. The ruling's javac-first discipline governs any
 future syntax-parsing work this tier's residuals might spawn
 (the classfile-reflective tail walk, the CU-level clash sensor).
 
+> **SUPERSEDED (owner ruling, 2026-12-24, receipted in AGENTS.md and
+> #403):** the import-line exemption above is REVOKED. Import facts
+> also derive from javac parse (`ImportTree`); the textual import
+> matchers named here are migration candidates (#403 carries the
+> ImportTree probe receipts and the migration scope). This section is
+> a HISTORICAL receipt of the tier's original compliance reading —
+> do not apply it to new work.
+
 The #342 `typeContaining` change is behavior-preserving for this
 tier's consumers (the ContainingName record is additive; the
 rendering construction is unchanged), and the new
