@@ -165,7 +165,29 @@ abstract class SourceMetadataScannerRepositoryLayer
     }
     for (String canonical : SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS) {
       String packageName = canonical.substring(0, canonical.lastIndexOf('.'));
-      if (masked.contains("import " + packageName + ".*;")) {
+      if (queryPackageImported(packageName, masked, file)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * S1a (#403, PLAN-434-S1 §1.1): facts-first — the canonical
+   * on-demand membership reads the Authority's ImportFacts (whitespace
+   * spellings exact by construction); the masked-contains probe stays
+   * the degradation lane, byte-identical.
+   */
+  private static boolean queryPackageImported(
+      String packageName, String masked, SourceFile file) {
+    List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts == null) {
+      return masked.contains("import " + packageName + ".*;");
+    }
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      if (fact.onDemand() && !fact.staticImport() && !fact.errorSentinel()
+          && fact.qualifiedName().equals(packageName)) {
         return true;
       }
     }
