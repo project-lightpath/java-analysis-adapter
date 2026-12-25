@@ -218,6 +218,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "f65306e4f014ececb135707f10f20629f5fb7dcf5041df944a4e7634d647813f",
+        "rationale": "#397 FIX_41 (the closing ensemble's U1): resolveReferenceType's on-demand admit gained the DECLINE CORRECTION escape guard \u2014 the sibling fail-close of TextLayer21's resolveOwnerType/resolveParentType and TextLayer09's knownOwnerProxy conjunct (+1 decision point) \u2014 re-deriving the method CC 14 \u2192 15 across the methodReportLevel=15 boundary; the guard is a one-line fail-close whose removal re-opens the last unguarded wildcard-dependent admit, extracting it changes nothing (the FIX_40 WBU precedent)."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "f692877b0b761b163cccd4aa3517f8a1ac6af883a772b50e0382430da74f6635",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
