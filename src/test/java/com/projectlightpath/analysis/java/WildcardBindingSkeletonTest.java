@@ -205,26 +205,39 @@ final class WildcardBindingSkeletonTest {
 
   /**
    * FIX_27 (the ensemble-union round's R8 probe — the raw-view
-   * restore's sibling-parity question): an ESCAPE-SPELLED
-   * single-static import ({@code import static com.other.\u0050ath;},
-   * decoding to a legal TYPE import, JLS 3.3 — the file is
-   * COMPILED_CLEAN) shadows the on-demand import (JLS 6.4.1: a
-   * single-static import of a type ranks with a single-type import),
-   * so the wildcard-bound {@code @Path} binds com.other.Path — but
-   * the raw-view static scan (wellFormedSingleStaticPrefixes) is
-   * blind to the escape. The fail-close must own the shape: an
-   * escape-bearing requesting file's wildcard-bound adjudication
-   * declines (never a fabricated PROVEN_CANONICAL route value).
-   * The decline's VISIBILITY rides the adjudication reason
-   * snapshot ({@code unicode_escape_present}); the fact-bound #209
-   * marker has NO carrier here — the QUALIFIED class-level
-   * {@code @jakarta.ws.rs.Path("/api")} also declines (QCR's
-   * always-run escape guard, the m2d receipt class), so no route
-   * fact mints at all (the receipted S2a residual (a) over-decline:
-   * a missed route, never a fabricated value).
+   * restore's sibling-parity question; PREMISE CORRECTED by FIX_36
+   * after the ensemble round-2's H1 probe, javac receipts under the
+   * pinned 17.0.21.1+2): an ESCAPE-SPELLED single-static import
+   * ({@code import static com.other.\u0050ath;}) beside the canonical
+   * single-type import. The original COMPILED_CLEAN premise is
+   * FALSE — the combination is a compile error twice over:
+   * javac rejects the fixture's own import ("cannot find symbol:
+   * class other" + "static import only from classes and interfaces"
+   * — com.other is a PACKAGE, never a static-import holder), and
+   * even the LEGAL nested-type spelling ({@code import static
+   * holder.Holder.\u0050ath;}) beside {@code import
+   * jakarta.ws.rs.Path;} errors per JLS 7.5 ("a type with the same
+   * simple name is already defined by the single-type-import of
+   * Path") — so NO compile-clean escape shape exists for the
+   * combination, and the CU is COMPILED_ERRORS with no javac
+   * binding for the wildcard-bound name. The seam's import arm is
+   * COMPILE-STATE-BLIND (the static-prefix and single-type scans
+   * read the raw masked source and consult no mirror verdict), so
+   * PRE-GUARD the arm minted PROVEN_CANONICAL over a file javac
+   * rejects — a fabricated DEFINITE route value, the primary bug
+   * class (RED receipt, re-derived against the current tree by
+   * disabling the FIX_27 guard 2026-12-24: {@code expected:
+   * <UNPROVABLE> but was: <PROVEN_CANONICAL>}). The fail-close owns
+   * the shape. The decline's VISIBILITY rides the adjudication
+   * reason snapshot ({@code unicode_escape_present}); the
+   * fact-bound #209 marker has NO carrier here — the QUALIFIED
+   * class-level {@code @jakarta.ws.rs.Path("/api")} also declines
+   * (QCR's always-run escape guard, the m2d receipt class), so no
+   * route fact mints at all (the receipted S2a residual (a)
+   * over-decline: a missed route, never a fabricated value).
    */
   @Test
-  void escapeSpelledStaticImportShadowDeclinesAtTheSeam()
+  void escapedStaticImportBesideSingleTypeDeclinesAtTheSeam()
       throws IOException {
     Path root = root("escaped-static-import");
     write(root, "com/other/Path.java",
@@ -240,9 +253,10 @@ final class WildcardBindingSkeletonTest {
     assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
         adjudication.verdict(),
         "PROBE receipt: without the FIX_27 guard this shape answered "
-            + "PROVEN_CANONICAL — a fabricated DEFINITE route value over "
-            + "the escape-spelled static import (the RED run, stash "
-            + "probe 2026-12-24)");
+            + "PROVEN_CANONICAL over a COMPILED_ERRORS file — a "
+            + "fabricated DEFINITE route value (the RED run "
+            + "re-derived 2026-12-24 by disabling the guard: "
+            + "expected UNPROVABLE, was PROVEN_CANONICAL)");
     assertTrue(adjudication.reasons().contains("unicode_escape_present"),
         "the decline is VISIBLE at the adjudication channel — the "
             + "name-independent escape reason rides the reason snapshot; "
