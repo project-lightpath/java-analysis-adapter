@@ -7,16 +7,6 @@
   "pmd": {
     "findings": [
       {
-        "classification": "maintainability",
-        "fingerprint": "023c197c09b319c8a30346f7eab0d95bd548b0c852f332e041da25ef42a2bdad",
-        "rationale": "#320 round-2 refresh: adjudicateRaw's NPath (18337) — the ladder's composition matrix; the interaction surface the review rounds re-derived cell-by-cell. Re-derived at NPath 24289 after the #363 B9 ambiguous branch. Round-6 round-trip: the surgical fold restored the PRE-#363 measurement (NPath 18337) — the whole-call suppression had raised it to 24289."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "035af4482f77446df97903ce00315ea772378fc3f82efb9c2e886e0915bf3044",
-        "rationale": "#320 round-2 refresh: adjudicateRaw's cyclomatic complexity (26) — same shape as the cognitive entry. Re-derived at cyclomatic 27 after the #363 B9 ambiguous branch. Round-6 round-trip: the surgical fold restored the PRE-#363 measurement (cyclomatic 26) — the whole-call suppression had raised it to 27."
-      },
-      {
         "classification": "intentional",
         "fingerprint": "0392fcd6b56be88c3355218dece1413e28b7dd1aa8f553f133671562a3e61aa6",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
@@ -30,11 +20,6 @@
         "classification": "config-noise",
         "fingerprint": "0d67f4b69e26f6450fd69c0124b8da61f210e9223ae2964f48998be86cb9e56a",
         "rationale": "#244 MavenEvidenceJson: the GodClass metric fires on this all-static JSON codec solely through its degenerate TCC term (static methods share no instance state, TCC 0.654%); the codec was split per REFACTOR_244 (Grammar/Fields extracted) and hardened by REVIEW_244_3 (the F4 surrogate guard lives in the grammar, string-token decoding behind two sentinel branches); the remaining parse+canonical-writer pair is the smallest cohesive unit - a JSON codec halved further would be artificial shards."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "1ef2ad44504e3890aad86c83db09ad5872f4f23f5232d2f178990f8e184930ba",
-        "rationale": "#320 round-2 refresh: adjudicateRaw's cognitive complexity (36, reduced from 56 by the importConflictState extraction — the AGENTS PMD-placement fold, behavior identical): the ladder rung sequence plus the kind-aware entry gate in one reviewable method; the orderings are javadoc-pinned and cell-pinned. Re-derived at cognitive 38 after the #363 B9 ambiguous branch. Round-6 round-trip: the CodeRabbit surgical fold (suppress only the render-keyed member lookup) restored the PRE-#363 measurement (cognitive 36) — the whole-call suppression had raised it to 38."
       },
       {
         "classification": "maintainability",
@@ -80,11 +65,6 @@
         "classification": "maintainability",
         "fingerprint": "59d240457912d6548f1980c6ae62b3436b2350725838b4acaf796404db8396b8",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "616e854224e48928cd2c5a1d123db51629a6a3c4ebded4e60324a912fb004fde",
-        "rationale": "#320 round-2 refresh: the WBR GodClass entry (WMC=93) — the all-static ladder seam at the identity-collapse metrics; the degenerate TCC class (0.000%), the #244 precedent; the predecessors' receipts carried forward. Re-derived at WMC=94 after the #363 B6 anonymous-owner short-circuit (the one-branch entry guard in interleavedOwnerChain). Re-derived at WMC=95 after the #363 B9 ambiguous-render fallback suppression (the AMBIGUOUS bit and the adjudicateRaw branch)."
       },
       {
         "classification": "maintainability",
@@ -215,6 +195,41 @@
         "classification": "maintainability",
         "fingerprint": "ff0d310eb329c3c0bdde6167a68d6d5f9aa90ebc3e40f79b0b94f43ccf0851d3",
         "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers is the PMD-forced split of the kind gate from WildcardBindingUniverse (the reference ISR split precedent) - the single-static-import tri-state, the prefix/hierarchy/inherited consults, and the field-declarator grammar are one consult surface over one input shape; the metrics are the class's creation measurements."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "081feab0828de4c669017fba05ac65725010939efe61580305a08533cc7d3b85",
+        "rationale": "#320 round-2 refresh: the WBR GodClass entry (WMC=93) — the all-static ladder seam at the identity-collapse metrics; the degenerate TCC class (0.000%), the #244 precedent; the predecessors' receipts carried forward. Re-derived at WMC=94 after the #363 B6 anonymous-owner short-circuit, WMC=95 after the B9 ambiguous-render fallback. Re-derived at WMC=97 after the #418 import-arm escape guard (the PROVEN_CANONICAL poison branch, one decision point, no method-level finding)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "a0728efdd35e5698568ac0dd99fe3ce08638b567c219c37758af24d6ed906d24",
+        "rationale": "The TextLayer21 GodClass metric (WMC=48): the on-demand owner/parent resolution ladder's all-static seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent). Re-derived at WMC=48 after the #418 escape fail-closes at the owner/parent on-demand admits (+2 decision points, no method-level finding)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "c16184ff98beaa2c51069ab19ff90a6d4bca834a01b3b02aca0ad0c4410d61af",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's NPath — the ladder's composition matrix; the interaction surface the review rounds re-derived cell-by-cell. Re-derived at NPath 30625 after the #418 import-arm escape guard (the PROVEN_CANONICAL poison branch ahead of the clauseAbstained degrade; NPath multiplies the guard against the ladder's existing branch product)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "c6f9cfb103c33af21a161553decd5d37f0afbf67c21b93d612c267e56caa1381",
+        "rationale": "knownOwnerType's cyclomatic complexity (15): the Proxy/java.lang on-demand admit ladder — one resolution pass per simple name, every boundary probe-pinned. Re-derived at 15 after the #418 escape fail-close on the Proxy arm (+1 decision point)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "dfb332594394062a0ec40c409072247f6625f27d8bc391a6f190f6275e1693cb",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's cognitive complexity (36, reduced from 56 by the importConflictState extraction — the AGENTS PMD-placement fold, behavior identical): the ladder rung sequence plus the kind-aware entry gate in one reviewable method; the orderings are javadoc-pinned and cell-pinned. Re-derived at cognitive 39 after the #418 import-arm escape guard (+3: the guard, its reason-collection placement, the UNPROVABLE exit)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "e6587465fa2d9b627cf870a90a35cb38aedce5fd93026a9fb0a8a15a56c9587a",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's cyclomatic complexity (26) — same shape as the cognitive entry. Re-derived at 28 after the #418 import-arm escape guard (+2 decision points)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "f65306e4f014ececb135707f10f20629f5fb7dcf5041df944a4e7634d647813f",
+        "rationale": "resolveReferenceType's cyclomatic complexity (15): the on-demand type-admit ladder (explicit, same-package, declared, on-demand, java.lang) — one resolution pass per simple name. Re-derived at 15 after the #418 escape fail-close ahead of the on-demand arm (+1 decision point)."
       }
     ],
     "includeTests": false,
