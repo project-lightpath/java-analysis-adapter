@@ -725,7 +725,8 @@ final class WildcardBindingResolution {
    * {@code import static P.N;} with N == simpleName and a DOT
    * present, whitespace-tolerant around every dot (the identifier
    * classes keep {@code other.$Holder.Query} legal — P5), the
-   * captured prefix whitespace-stripped. The one-segment shape
+   * captured prefix normalized (whitespace AND identifier-ignorable
+   * controls stripped). The one-segment shape
    * never reaches this scan (the malformed branch owns it); the
    * keyword-dot form never matches (a dot follows the keyword, the
    * name group cannot start); {@code import static P.*;} never

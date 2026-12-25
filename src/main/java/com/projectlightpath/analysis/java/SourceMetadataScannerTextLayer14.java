@@ -136,7 +136,7 @@ static List<String> values(List<String> arguments, String attribute) {
     // side gap's resolution twin; probed and pinned CURRENT by
     // escapeShadowedSamePackageReferenceResolutionAdmitsCurrent
     // Behavior; closure: #409. WHY UNGATED where the TL21
-    // resolveSimpleTypeName twin is gated: the escape-hybrid matrix
+    // resolveContractType twin is gated: the escape-hybrid matrix
     // cells resolve same-package names through escape-bearing
     // candidate files VIA THIS ARM (a blanket hoist regressed them,
     // probed) while the TL21 arm has no escape-bearing legitimate
