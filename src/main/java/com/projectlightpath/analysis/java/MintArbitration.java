@@ -448,25 +448,12 @@ final class MintArbitration {
     if (!mirrorClean && unparsedImportMentions(scanner, file, simpleName)) {
       return false;
     }
-    // The unicode-escape fail-closed (the class javadoc's drop): a
-    // requesting file whose raw source carries an eligible escape has
-    // unmatchable-raw import lines — decline the whole wildcard path.
-    // DECLINE CORRECTION (owner ruling 2026-12-24, the revert-and-decline
-    // rework of the FIX_10 decoded-view layer): the guard runs
-    // REGARDLESS of compiled state — REMOVED from the COMPILED_CLEAN
-    // skip set. The guard's own premise: an eligible JLS 3.3 escape in
-    // the REQUESTING file makes its import lines unmatchable-raw; a
-    // clean mirror verdict proves the DECODED semantics, not the
-    // textual layer's ability to see the imports (the b15 receipt: an
-    // escape-spelled explicit import decodes to a legal single-type
-    // import that provably wins the binding over the wildcard, and the
-    // raw import arms are blind to it — a false DEFINITE on a
-    // COMPILED_CLEAN verdict). The over-decline is receipted (the S2a
-    // residual (a)): a benign escape — a string literal, a local
-    // variable spelling — now declines the file's wildcard admits (b3
-    // pins the direction change); a missed wildcard admit, never a
-    // false DEFINITE. The proper closure is the javac-first
-    // import-resolution consult (the filed follow-up).
+    // An escape-bearing requesting file declines the whole wildcard
+    // path: its import lines are unmatchable-raw REGARDLESS of
+    // compiled state — a clean mirror verdict proves the DECODED
+    // semantics, never the textual layer's ability to see the
+    // imports. The over-decline is the accepted direction (PLAN-354;
+    // closure: the filed follow-up #403).
     return !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file);
   }
 

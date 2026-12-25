@@ -398,59 +398,21 @@ final class WildcardBindingResolution {
       // over a cross-file namesake — the 4996330679 finding).
       definite = namesakeOrArmVerdict(site, view, simpleName,
           canonicalFqns, sameTypeCollapse, chain.ambiguous());
-      // FIX_27 (the ensemble-union round's R8 — the DECLINE
-      // CORRECTION's sixth site, the ladder's own wildcard-dependent
-      // admit; NARROWED by FIX_33 after the gate-round sibling
-      // sweep; PREMISE CORRECTED by FIX_36 after the ensemble
-      // round-2's H1 probe): an eligible JLS 3.3 escape in the
-      // requesting file's raw source makes its import lines
-      // unmatchable-raw — the static-prefix and single-type scans
-      // above are blind to an escape-spelled import (the registered
-      // PLAN-250 §10.3 residual family). The R8 receipt's TRUE
-      // mechanism (javac receipts under the pinned 17.0.21.1+2,
-      // probed 2026-12-24): the fixture's escaped static import is
-      // ILLEGAL Java twice over — `import static com.other.\u0050ath;`
-      // imports from a PACKAGE ("cannot find symbol: class other" +
-      // "static import only from classes and interfaces"), and even
-      // the legal nested-type spelling beside a single-type import
-      // of the same simple name is a JLS 7.5 compile error ("a type
-      // with the same simple name is already defined by the
-      // single-type-import of Path") — so NO compile-clean escape
-      // shape exists for the combination, and the CU is
-      // COMPILED_ERRORS with NO javac binding for the wildcard-bound
-      // name. The import arm is COMPILE-STATE-BLIND (the raw scans
-      // consult no mirror verdict), so pre-guard it minted
-      // PROVEN_CANONICAL over a file javac rejects (the RED receipt
-      // in WildcardBindingSkeletonTest, re-derived against the
-      // current tree by disabling this guard 2026-12-24) — a
-      // fabricated DEFINITE, the primary bug class. The guard
-      // poisons ONLY the import arm's PROVEN_CANONICAL — the one
-      // exit minted from the escape-blind raw scans. The STRUCTURAL
-      // answers above and below stay untouched: the interleaved
-      // walk's SHADOWED consults the mirror, which DECODES the
-      // escape (javac parsed it) — the entry-level placement wrongly
-      // declined the three PermitsIndex unicode-escaped sealed
-      // cells, whose pinned SHADOWED comes from the faithful
-      // structural read (gate-round receipt 2026-12-24:
-      // PermitsIndexBoundaryMigrationTest
-      // unicodeEscapedSealedSuperclassAdmits /
-      // unicodeEscapedFinalSiblingAdmitsInferred,
-      // PermitsIndexQualifiedMigrationTest
-      // unicodeEscapedCandidateClauseValidatesEntry); and every
-      // SHADOWED verdict is decline-direction anyway (a missed shadow
-      // costs an admit, never fabricates a DEFINITE). Fail closed
-      // like the five DECLINE CORRECTION sites on the mint side: an
-      // escape-bearing requesting file's import-arm PROVEN collects
-      // the name-independent reason and answers UNPROVABLE
-      // (over-decline receipted, the S2a residual (a) class; the
-      // proper closure is the javac-first import-resolution consult,
-      // the filed follow-up). REASON VISIBILITY (FIX_36, the
-      // ensemble round-2's L2): the reason is collected BEFORE the
-      // clauseAbstained degrade below, so the COMBINED case (an
-      // unestablishable clause scope AND an eligible escape) still
-      // surfaces unicode_escape_present on the reason snapshot —
-      // the pre-fix order let the clauseAbstained return fire
-      // first and the escape leg of the decline went invisible.
+      // An escape-bearing requesting file answers UNPROVABLE on the
+      // import arm's PROVEN_CANONICAL — the one exit minted from the
+      // escape-blind raw scans. NO compile-clean escape shape exists
+      // for the combination: the escaped static import is illegal
+      // Java twice over, javac rejects the CU and binds nothing, and
+      // the import arm consults no mirror verdict — so the unguarded
+      // mint would answer PROVEN_CANONICAL over a file javac rejects
+      // (a fabricated DEFINITE). The STRUCTURAL answers above and
+      // below stay untouched: the interleaved walk's SHADOWED
+      // consults the mirror, which DECODES the escape, and every
+      // SHADOWED verdict is decline-direction anyway. The reason is
+      // collected BEFORE the clauseAbstained degrade below, so the
+      // COMBINED case (unestablishable clause scope AND an eligible
+      // escape) still surfaces unicode_escape_present. Closure: the
+      // filed follow-up #403.
       if (definite == Verdict.PROVEN_CANONICAL
           && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
         addDeduplicated(scanner.wildcardEntryGateAbstentionReasons,

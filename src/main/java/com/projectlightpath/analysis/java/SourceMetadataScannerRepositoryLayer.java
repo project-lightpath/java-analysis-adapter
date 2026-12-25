@@ -156,18 +156,13 @@ abstract class SourceMetadataScannerRepositoryLayer
     }
     boolean samePackageQuery = files().stream()
         .filter(candidate -> candidate.packageName().equals(file.packageName()))
-        // FIX_26 (the ensemble-union round's R2 — the DECLINE
-        // CORRECTION's cross-file sweep gap, the same-package arm):
-        // an escape-bearing same-package sibling can hide a Query
+        // An escape-bearing same-package sibling can hide a Query
         // declaration the raw simpleTypeName comparison never sees
         // (JLS 3.3 decodes before tokens; the file is COMPILED_CLEAN)
-        // — fail closed exactly like the super-file arm in
+        // — fail closed like the super-file arm in
         // inheritedQueryMemberType. The REQUESTING file is
         // escape-free in this shape, so the requesting-file guard
-        // below cannot cover it. Over-decline receipted (the S2a
-        // residual (b) class — a missed admit, never a false
-        // DEFINITE); the proper closure is the javac-first
-        // import-resolution consult (the filed follow-up).
+        // below cannot cover it. Closure: the filed follow-up #403.
         .anyMatch(candidate -> candidate.simpleTypeName().equals("Query")
             || MintArbitrationImportGuards.unicodeEscapePresent(
                 (SourceMetadataScanner) this, candidate));
@@ -217,12 +212,9 @@ abstract class SourceMetadataScannerRepositoryLayer
           .filter(candidate -> candidate.typeName().equals(superType))
           .findFirst();
       if (superFile.isPresent()
-          // DECLINE CORRECTION (cross-file arm, the reverted FIX_18's
-          // decoded super-file check): an escape-spelled declaration in
-          // the EXTENDED interface is invisible to the raw-view
-          // declaresQueryType scan below — fail closed for an
-          // escape-bearing super file (the S2a residual (b) class,
-          // closed in the decline direction at this site).
+          // An escape-spelled declaration in the EXTENDED interface
+          // is invisible to the raw-view declaresQueryType scan
+          // below — fail closed for an escape-bearing super file.
           && (MintArbitrationImportGuards.unicodeEscapePresent(
                   (SourceMetadataScanner) this, superFile.get())
               || declaresQueryType(

@@ -72,29 +72,18 @@ final class QualifiedCanonicalResolution {
       return false;
     }
     String root = qualifiedName.substring(0, dot);
-    // DECLINE CORRECTION (owner ruling 2026-12-24, the revert-and-decline
-    // rework of the FIX_10 decoded-view layer): an eligible JLS 3.3
-    // escape in the REQUESTING file's raw source makes its import lines
-    // unmatchable-raw — the single-type and static-import arms below
-    // are blind to an escape-spelled import naming the root (a clean
-    // mirror verdict proves the DECODED semantics, not this textual
-    // layer's ability to see the imports), so a MISSED shadow could
-    // admit a non-canonical spelling as canonical — a false DEFINITE,
-    // the primary bug class. Fail closed: an escape-bearing requesting
-    // file declines the whole root-shadow consult (every consumer —
-    // the registry canonical arm, the producer contains arm, both ASW
-    // value collectors, and the TextLayer16 tier-2 capture — treats
-    // the spelling as shadowed: identity-preserving abstention, never
-    // a simple-key mint). Over-decline receipted (the S2a residual
-    // (a) class); the proper closure is the javac-first
-    // import-resolution consult (the filed follow-up). NULL CONTRACT
-    // (the ensemble round-2's M1 sibling sweep): the guard runs
-    // UNGUARDED on the scanner parameter by design — the memo's
-    // WeakHashMap accepts the null key, so a NULL-SCANNER call shape
-    // still fail-closes (pinned by
-    // WsQualifiedAnnotationNameTest
-    // .qualifiedCanonicalConsultDeclinesEscapeBearingFiles, which
-    // passes null); the CR3 arms below keep their own scanner gates.
+    // An escape-bearing requesting file declines the whole root-shadow
+    // consult: the single-type and static-import arms below are blind
+    // to an escape-spelled import naming the root (a clean mirror
+    // verdict proves the DECODED semantics, not this textual layer's
+    // imports), so a MISSED shadow could admit a non-canonical
+    // spelling as canonical — a false DEFINITE. Every consumer (the
+    // registry canonical arm, the producer contains arm, both ASW
+    // value collectors, the TextLayer16 tier-2 capture) treats the
+    // spelling as shadowed: identity-preserving abstention, never a
+    // simple-key mint. The guard runs UNGUARDED on the scanner
+    // parameter BY DESIGN — the memo accepts a null key and still
+    // fail-closes; the CR3 arms below keep their own scanner gates.
     if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
       return true;
     }

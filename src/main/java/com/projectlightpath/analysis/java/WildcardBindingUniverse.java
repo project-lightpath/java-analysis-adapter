@@ -1139,48 +1139,19 @@ final class WildcardBindingUniverse {
         || sameCompilationUnit.resolved() != null) {
       return sameCompilationUnit;
     }
-    // FIX_35 (the ensemble round-2's H2 — the DECLINE CORRECTION's
-    // missed consumer family, the ladder's import-minted exits): the
-    // two rungs below (the single-type-import consult and the
-    // same-package fallback) are minted from, or precedence-dependent
-    // on, the escape-blind raw import scans restored by the
-    // revert-and-decline rework (singleTypeImportFqns reads the raw
-    // masked view — an escape-spelled import is invisible to it):
-    //
-    // (a) the MISSED IMPORT window — javac binds the escaped
-    // single-type import (JLS 6.4.1: a single-type import beats the
-    // same-package namesake; the fixture COMPILES CLEAN, probed
-    // under the pinned 17.0.21.1+2) while the raw scan sees no
-    // import, so the same-package rung minted the WRONG binding — a
-    // fabricated DEFINITE on a clean file, the primary bug class;
-    //
-    // (b) the ESCAPED-MALFORMED window — an escaped keyword
-    // (`import stat\u0069c.other.*;`) decodes to the keyword-dot
-    // malformed form javac errors on (the #403 case-4 class), while
-    // the malformed-static abstain inside the static consult is
-    // escape-blind — the same-package HIT minted over the
-    // error-typed CU.
-    //
-    // Fail closed like FIX_27 at the wildcard ladder's arm: an
-    // escape-bearing requesting file abstains both import-minted
-    // rungs (ALWAYS-RUN — a null scanner keeps the fail-close; the
-    // guard reads the FILE's raw source; over-decline receipted, the
-    // S2a residual (a) class). The STRUCTURAL answers ABOVE (the
-    // tp-clause, lexical, static-noneOf, and same-CU rungs — the
-    // latter parse-backed, javac-decoded) stay untouched: the FIX_33
-    // narrowing receipt (the PermitsIndex unicode-escaped sealed
-    // cells pin their faithful structural reads over escape-bearing
-    // files — an always-run guard at the ladder's ENTRY flipped all
-    // three to UNPROVABLE in the FIX_35 probe run, 2026-12-24), and
-    // a same-CU hit outranks any import regardless (JLS 6.4.1).
-    // RESIDUAL (receipted, the cell-22 one-segment blindness class):
-    // an escaped import CLASHING with a same-CU namesake still lets
-    // the same-CU hit stand over the error-typed CU — the rung's
-    // import-clash veto is escape-blind, and javac's recovery binds
-    // the same-CU declaration (the import is the rejected side, the
-    // error caret's own position); the proper closure is the
-    // javac-first import-resolution consult (the filed follow-up,
-    // #403).
+    // An escape-bearing requesting file abstains BOTH import-minted
+    // rungs below: they are minted from the escape-blind raw import
+    // scans, so an invisible escape-spelled single-type import (JLS
+    // 6.4.1: it beats the same-package namesake) or an escaped
+    // malformed keyword could mint a fabricated DEFINITE on a clean
+    // or error-typed CU. ALWAYS-RUN — a null scanner keeps the
+    // fail-close. The STRUCTURAL rungs above stay ungated: a same-CU
+    // hit outranks any import regardless (JLS 6.4.1), and the
+    // PermitsIndex unicode-escaped sealed cells pin their faithful
+    // structural reads. RESIDUAL (#403): an escaped import CLASHING
+    // with a same-CU namesake still lets the same-CU hit stand —
+    // the rung's import-clash veto is escape-blind and javac's
+    // recovery binds the same-CU declaration.
     if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
       return TypeResolution.abstainOf();
     }
@@ -2009,22 +1980,12 @@ final class WildcardBindingUniverse {
           file, spelling)) {
         return TypeResolution.abstainOf();
       }
-      // FIX_35 (the ensemble round-2's H2 — the DECLINE CORRECTION's
-      // missed consumer family): this HIT is minted from the raw
-      // import scans (wellFormedSingleStaticPrefixes + the
-      // co-presence scanned list above, both restored to the
-      // escape-blind raw masked view by the revert-and-decline
-      // rework), so an invisible escape-spelled sibling import could
-      // conflict with it (JLS 7.5 — the CU errors) and the
-      // co-presence check cannot see it. Fail closed like FIX_27 at
-      // the wildcard ladder's arm: an escape-bearing requesting file
-      // abstains the import-minted HIT (over-decline receipted, the
-      // S2a residual (a) class; ALWAYS-RUN — a null scanner keeps
-      // the fail-close, the guard reads the FILE's raw source). The
-      // noneOf fall-through is ungated: the structural rungs below
-      // answer faithfully regardless (the FIX_33 narrowing receipt).
-      // The proper closure is the javac-first import-resolution
-      // consult (the filed follow-up, #403).
+      // An escape-bearing requesting file abstains this import-minted
+      // HIT: the raw scans cannot see an escape-spelled sibling
+      // import that JLS 7.5 makes the CU error on. ALWAYS-RUN — a
+      // null scanner keeps the fail-close. The noneOf fall-through
+      // is ungated: the structural rungs below answer faithfully.
+      // Closure: the filed follow-up #403.
       if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
         return TypeResolution.abstainOf();
       }

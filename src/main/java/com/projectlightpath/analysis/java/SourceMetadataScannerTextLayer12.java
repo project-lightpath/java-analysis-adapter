@@ -549,31 +549,19 @@ static boolean hasModifier(String block, String modifier) {
                 && !(wildcardDependentAdmit
                     && mirrorState
                         == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS)
-                // DECLINE CORRECTION (owner ruling 2026-12-24, the
-                // revert-and-decline rework of the FIX_10 decoded-view
-                // layer): the wildcard-dependent admit ALSO declines on
-                // an escape-bearing requesting file, REGARDLESS of
-                // compiled state — an eligible JLS 3.3 escape makes the
-                // file's import lines unmatchable-raw, so the wildcard
-                // arm's shadow checks (the explicit-import gate, the
-                // single-static veto, the unparsed conjunct) are blind
-                // to escape-spelled imports and could admit a shadowed
-                // simple @Produces (a false DEFINITE; a clean mirror
-                // verdict proves the DECODED semantics, not the textual
-                // layer's ability to see the imports). Over-decline
-                // receipted (the S2a residual (a) class); the proper
-                // closure is the javac-first import-resolution consult
-                // (the filed follow-up). The QUALIFIED contains arm is
-                // covered by the same decline inside
-                // QualifiedCanonicalResolution.qualifiedCanonicalRootShadows.
-                // ALWAYS-RUN per the DECLINE CORRECTION ruling (the
-                // ensemble round-2's M1): the conjunct carries NO
-                // scanner-null gate — the guard reads the FILE's raw
-                // source, never the scanner, so the NULL-SCANNER
-                // degradation call shape still fail-closes (the memo's
-                // WeakHashMap accepts the null key; pre-fix the
-                // `scanner != null` gate made the null shape ADMIT the
-                // escape-bearing producer — the m2e RED receipt).
+                // The wildcard-dependent admit declines on an
+                // escape-bearing requesting file REGARDLESS of
+                // compiled state: the file's import lines are
+                // unmatchable-raw, so the wildcard arm's shadow
+                // checks are blind to escape-spelled imports (a
+                // clean mirror verdict proves the DECODED semantics,
+                // never the textual layer's imports). The QUALIFIED
+                // contains arm is covered by the same decline inside
+                // QualifiedCanonicalResolution
+                // .qualifiedCanonicalRootShadows. The conjunct
+                // carries NO scanner-null gate: the guard reads the
+                // FILE's raw source, so the NULL-SCANNER degradation
+                // call shape still fail-closes.
                 && !(wildcardDependentAdmit
                     && MintArbitrationImportGuards.unicodeEscapePresent(
                         scanner, file)));

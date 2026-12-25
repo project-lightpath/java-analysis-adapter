@@ -56,29 +56,22 @@ final class MintArbitrationImportGuards {
   }
 
   /**
-   * The unicode-escape fail-closed detector (#357 rounds 5-7; PLAN-302
-   * (e)): TRUE when the RAW source contains an eligible JLS 3.3
-   * unicode escape — a backslash run of ODD length whose last
-   * {@code \} is followed by one-or-more {@code u} and ZERO-OR-MORE
-   * hex digits (an empty digit run COUNTS: a {@code \}+{@code u} with
-   * no digits is a non-compiling file whose bindings are unprovable).
-   * A single left-to-right pass — no regex, no backtracking; each
-   * character is visited once (a 100k-backslash run scans in ~2ms,
-   * probed). Probed boundaries
-   * (PLAN-353 §5): position 0, lone-{@code \} EOF, odd/even backslash
-   * runs, multi-{@code u}, truncated and empty digit runs.
-   * DECLINE CORRECTION (owner ruling 2026-12-24, the revert-and-decline
-   * rework of the FIX_10 decoded-view layer): the guard is ALWAYS-RUN
-   * at the mint ({@code wildcardSimpleNameAdmitted}) — no longer a
-   * COMPILED_CLEAN-skip member (a clean mirror verdict proves the
-   * DECODED semantics, never the textual layer's ability to see the
-   * imports), and newly consulted at the OTHER escape-sensitive import
-   * sites (QualifiedCanonicalResolution's root-shadow consult, the
-   * producer admit's wildcard arm, the repository layer's wildcard
-   * @Query admission, and the MirrorMemberExtraction slicer's mirror
-   * table). The over-decline stays receipted (the S2a residual (a)): a
-   * benign escape anywhere in the file declines its wildcard-dependent
-   * admits; never a false DEFINITE.
+   * TRUE when the file's RAW source contains an eligible JLS 3.3
+   * unicode escape: a backslash run of ODD length whose last
+   * {@code \} is followed by one-or-more {@code u} and zero-or-more
+   * hex digits (an empty digit run counts — a non-compiling file
+   * whose bindings are unprovable). An escape-bearing file's import
+   * lines and declared-type scans are unmatchable-raw, so every
+   * wildcard-dependent admit consulting this guard FAILS CLOSED: a
+   * missed admit, never a false DEFINITE (the accepted over-decline;
+   * receipts in PLAN-354, closure in the filed follow-up #403).
+   *
+   * <p>Mechanism: a single left-to-right pass, no regex, no
+   * backtracking; each character is visited once. Memoized per
+   * (scanner, file); a NULL scanner is accepted — the memo's
+   * WeakHashMap takes the null key and the guard still fail-closes.
+   * Probed boundaries: position 0, lone-{@code \} EOF, odd/even
+   * backslash runs, multi-{@code u}, truncated and empty digit runs.
    */
   static boolean unicodeEscapePresent(
       SourceMetadataScanner scanner,
