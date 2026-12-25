@@ -408,6 +408,11 @@ static boolean hasModifier(String block, String modifier) {
     // fire, the admit keeps its prior answer — never fabrication).
     // Multi-level and implements-clause namesakes stay the
     // FLPATH-5124 residual.
+    // The owner null-guard is the wrapper residual's direction: a
+    // null owner keeps the pre-guard admit (the guard is SKIPPED,
+    // the same skip memberTypeShadowsImportFor's callers always had
+    // for ownerless blocks; the null path is unreachable through
+    // ownerTypeFor today).
     boolean shadowed = (ownerTypeName != null
         && memberTypeShadowsImportFor(file, "Produces", ownerTypeName))
         || (wildcardCdiImporter && topLevelProduces)
@@ -448,7 +453,11 @@ static boolean hasModifier(String block, String modifier) {
                 // ABOVE the on-demand import (JLS 6.4.1) — decline the
                 // CDI admit (a resolved static FIELD named Produces
                 // does not veto, JLS 6.5.2; the qualified spelling is
-                // the contains arm above and never reaches here).
+                // the contains arm above and never reaches here). A
+                // single-type import of the same simple name beside
+                // the static form is a JLS 7.5.1 compile-time error,
+                // so the conjunct never sees a legal explicit-import
+                // shape it could over-veto (k190's own receipt).
                 && !(scanner != null
                     && MintArbitration.staticImportShadowsSimpleName(
                         scanner, file, "Produces"))

@@ -151,8 +151,9 @@ final class ArcVetoScanning {
    * {@code io.quarkus.arc.VetoedProducer} — the METHOD-level producer
    * veto: ArC excludes a vetoed producer method before the findBeans
    * add, so such a method grants its declaring class NO bean
-   * evidence. The canonical set is the single FQN (no javax spelling
-   * exists); a simple spelling binds through the canonical
+   * evidence. The canonical set is the single FQN — javax has no
+   * VetoedProducer (the annotation is ArC-specific, introduced
+   * jakarta-only; javax.enterprise.inject never carried it); a simple spelling binds through the canonical
    * single-type import (the first arm's canonical occurrences) or,
    * without one, through the shared wildcard-shadow consult
    * ({@code wildcardSimpleNameAdmitted}, the drift rule). The
