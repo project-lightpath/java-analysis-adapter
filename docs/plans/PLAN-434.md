@@ -77,14 +77,11 @@ the issue, not just the umbrella line.
 
 ## Thread disposition
 
-Verified-fixed threads carry with their code into the owning successor.
-Deferral-receipted threads live at: #383 (escaped permits/annotation
-seam), #399 (wildcard-present flag), #400 (duplicate-supertype sibling
-shapes), #401 (structural-signature blindness — incl. the type-use and
-literal-boundary cases), #402 (marker plumbing + probe specs),
-#404-#407 (permits-on-ordinary, prefix accessibility, E2 inheritance,
-binary-FOUND abstention), #408 (archive memoization), #413-#416 (the
-four round-27 resolution-logic findings).
+Nothing is deferred. Verified-fixed threads carry with their code into
+the owning successor; every deferral-receipted thread's issue closes
+by IMPLEMENTATION in the successor named in the cut table (#383, #399,
+#400, #401, #402, #403, #404-#408, #413-#416). When a successor
+merges, its issues close with the PR hash as the receipt.
 
 ## Process per successor
 
