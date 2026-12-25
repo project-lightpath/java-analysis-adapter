@@ -17,6 +17,12 @@ Chunk instead:
   predecessor has merged.
 - Never split a PR mid-review-loop: the bot's thread resolutions and
   receipts are anchored to the PR and cannot move.
+- REVERT TRIAGE CHECKS THREAD ANCHORING FIRST (owner receipt
+  2026-12-25): a change that answers a live CodeRabbit thread is never
+  classifiable as revertible grammar-engine content, regardless of code
+  family — the over-revert class (receipt instances: the FIX_20
+  identifier-ignorable family, the m1c A2 dot-boundary shape). Run this
+  check BEFORE classification in any rework pass.
 - The repo squash-merges: a PR branch's commit count is reviewable
   history only, but every extra round on a big PR re-reads the whole
   diff against the bot's per-PR Fair-Usage budget.

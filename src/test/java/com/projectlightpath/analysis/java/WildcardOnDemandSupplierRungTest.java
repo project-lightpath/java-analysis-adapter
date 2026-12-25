@@ -4266,24 +4266,38 @@ final class WildcardOnDemandSupplierRungTest {
             + "interface I {\n"
             + "}\n"
             + "public @interface Holder extends I {\n"
-            + "  public static class Head {\n"
-            + "  }\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
     write(annotRoot, "demo/Usage.java",
         "package demo;\n"
             + "import jakarta.ws.rs.*;\n"
-            + "import static p.Holder.Head;\n"
+            + "import static p.Holder.Path;\n"
             + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
             + "  @Path(\"/items\") @jakarta.ws.rs.GET"
             + " public String h(String r) { return r; }\n"
             + "}\n");
+    // The round-26 fold (thread 5023133839): the imported member is now
+    // the adjudicated name (Path), mirroring the Q17be implements
+    // flavor — the Head import never reached the Path verdict, so the
+    // kind gate was never on the adjudication path. Per Q17be's
+    // fail-closed family discipline, the errored import lane degrades
+    // the row (UNPROVABLE with the collected reason), never a clean
+    // jakarta PROVEN over the errored import.
+    WildcardBindingResolution.Adjudication annotAdjudication =
+        seam("q17ah-annot-extends", annotRoot);
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
-        seam("q17ah-annot-extends", annotRoot).verdict(),
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        annotAdjudication.verdict(),
         "an @interface prefix with an extends clause is javac-"
             + "rejected — the consult retains and NO member-type"
-            + " supplier mints over the error-typed declaration"
-            + " (the jakarta wildcard wins)");
+            + " supplier mints over the error-typed declaration;"
+            + " the errored import lane degrades the row (the"
+            + " Q17be fail-closed family discipline)");
+    Assertions.assertTrue(
+        annotAdjudication.reasons().stream()
+            .anyMatch(reason -> reason.startsWith("static_")),
+        "the retained kind consult records the reason: "
+            + annotAdjudication.reasons());
   }
 
   /**
