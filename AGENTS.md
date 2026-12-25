@@ -116,6 +116,22 @@ Import facts also derive from javac parse (`ImportTree`); the
 former import-line exemption is revoked (owner ruling, 2026-12-24 —
 receipts and migration scope in issue #403).
 
+## Line-level economy (owner ruling, 2026-12-25; receipt: the PR #367 audits — 51-53% of added production lines were comments, mostly round-narration)
+Every added line — code, comment, javadoc, commit message, doc — must
+trace to a named demand (a finding, probe, gate requirement, or owner
+directive); a line that answers nothing is a defect whether or not it
+is correct. Comments are review surface and liability: one-line
+receipts in code (ID + decision), history in docs/, iteration notes in
+an ephemeral transient document outside the tree. Comment style is
+ADHD-discipline: the decision in the FIRST line, no preamble, no
+history, no tangent; number multiple thoughts; >6-line blocks must
+cite a decision record. No cosmetic-churn riders (normalization rides
+only with a change that demands it). Guard cells need receipts naming
+the failure mode they discriminate. A review round whose delta is
+>1/3 process-artifact lines is the loop-shape signal: STOP and route
+new findings to issues. De-bloat is its own REFACTOR commit under
+green tests, never mixed into a fix.
+
 ## What this codebase must not do
 - The adapter's purpose is accurate call facts with explicit certainty. A
   false DEFINITE (a fabricated provider/framework fact) is the primary bug
