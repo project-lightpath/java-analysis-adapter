@@ -191,6 +191,81 @@ final class WildcardBindingSkeletonTest {
         "the seam returns PROVEN_CANONICAL for the canonical single-type import");
   }
 
+  /**
+   * An identifier-ignorable control character inside the canonical
+   * import is the SAME import to javac (JLS 3.8: the lexer skips
+   * identifier-ignorable characters; the file is compile-clean), so
+   * the normalized capture must identify the canonical explicit
+   * import — PROVEN, never a fabricated SHADOWED verdict from the
+   * unnormalized FQN comparison.
+   */
+  @Test
+  void identifierIgnorableImportNormalizesToProvenCanonical()
+      throws IOException {
+    Path root = root("ignorable-import");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import jakarta.ws.rs\u0000.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+            + " { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the ignorable-bearing canonical import binds the site — "
+            + "PROVEN, no marker; facts: "
+            + AnnotationSurfaceMatrixSupport.routes(facts, CALLEE));
+    assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seamVerdict(root),
+        "the normalized capture identifies the canonical import");
+  }
+
+  /**
+   * The qualified-canonical value arm through the annotation-surface
+   * collectors: a member type named {@code jakarta} in scope at the
+   * method body binds the qualified {@code @jakarta.ws.rs.Path}
+   * spelling's root through itself (JLS 6.5.2/6.5.5.1) — javac binds
+   * the lookalike member annotation, so the qualified METHOD value
+   * never contributes trusted route data; the CLASS-HEADER occurrence
+   * keeps the row alive (the member type is not in scope at its own
+   * header, JDK-4901280). Control: without the namesake the qualified
+   * value keeps the wildcard route.
+   */
+  @Test
+  void qualifiedCanonicalRootShadowDropsTheTrustedValueArm()
+      throws IOException {
+    Path root = root("qualified-root-shadow");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  public static class jakarta {\n"
+            + "    public static class ws {\n"
+            + "      public static class rs {\n"
+            + "        public @interface Path { String value() default \"\"; }\n"
+            + "        public @interface GET { }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "  @jakarta.ws.rs.Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    Path controlRoot = root("qualified-root-shadow-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @jakarta.ws.rs.Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts control = quarkusRoutes(temp, controlRoot);
+    assertRoutePaths(control, CALLEE, List.of("/api/items"));
+  }
+
   @Test
   void nonCanonicalSingleTypeImportShadowsUnmarked() throws IOException {
     Path root = root("noncanonical-single-type");

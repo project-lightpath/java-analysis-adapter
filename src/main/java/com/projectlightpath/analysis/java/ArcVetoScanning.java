@@ -112,5 +112,17 @@ final class ArcVetoScanning {
     return VETOED_CANONICAL_NAMES.contains(capture);
   }
 
+  /**
+   * RED-phase compile stub for the method-level {@code @VetoedProducer}
+   * veto: returns FALSE so its cell compiles and fails on behavior.
+   * Replaced by the consult-wired body in GREEN.
+   */
+  static boolean isArcVetoedProducerMethod(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock) {
+    return false;
+  }
+
   private ArcVetoScanning() {}
 }

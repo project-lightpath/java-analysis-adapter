@@ -503,6 +503,110 @@ class SpringDataDelegationLadderTest {
         "a same-compilation-unit Query type shadows the on-demand import (JLS 6.4.1)");
   }
 
+  /**
+   * A same-unit type named {@code Query$Other} is NOT a Query
+   * declaration: {@code $} is a Java identifier part (JLS 3.8), so the
+   * names are distinct and the canonical wildcard {@code @Query} binds
+   * — the delegation takes the query-backed route. A regex word
+   * boundary {@code \b} fires between {@code y} and {@code $} because
+   * {@code $} is not a word character — the boundary must be an
+   * identifier-part lookahead instead. Controls: a real
+   * {@code Query} declaration still declines; {@code Query_Other}
+   * never matched either way.
+   */
+  @Test
+  void dollarSuffixedSameUnitQueryNamesakeKeepsTheWildcardAdmit()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        @interface Query$Other { String value(); }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        findAll.callee(),
+        "Query$Other is a DISTINCT type name (JLS 3.8: $ is an "
+            + "identifier part), so no same-unit Query shadow exists and "
+            + "the canonical @Query admit stands");
+
+    SemanticCallFacts factsShadow = analyze(List.of("""
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        @interface Query { String value(); }
+        """));
+    SemanticCallFacts.Fact shadowFindAll =
+        delegationFact(factsShadow, "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        shadowFindAll.callee(),
+        "a genuine same-unit Query declaration still shadows the "
+            + "wildcard admit — the identifier boundary never weakens "
+            + "the exact-name decline");
+
+    SemanticCallFacts factsUnderscore = analyze(List.of("""
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        @interface Query_Other { String value(); }
+        """));
+    SemanticCallFacts.Fact underscoreFindAll =
+        delegationFact(factsUnderscore, "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        underscoreFindAll.callee(),
+        "Query_Other is a distinct name under BOTH boundaries — the "
+            + "control never flips");
+  }
+
+  /**
+   * The inherited arm of the {@code Query$Other} shape: an extended
+   * interface declaring a member type named {@code Query$Other} is not
+   * a Query supplier, so the inherited check must not decline the
+   * wildcard admit (both arms route through the same
+   * {@code declaresQueryType} predicate).
+   */
+  @Test
+  void dollarSuffixedInheritedQueryNamesakeKeepsTheWildcardAdmit()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package repo;
+        public interface BaseRepository {
+          @interface Query$Other { String value(); }
+        }
+        """, """
+        package demo;
+        import repo.BaseRepository;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository extends BaseRepository,
+            org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        findAll.callee(),
+        "the extended interface's Query$Other member type is NOT a "
+            + "Query supplier (JLS 3.8), so the inherited check keeps "
+            + "the canonical @Query admit");
+  }
+
   @Test
   void inheritedQueryMemberTypeShadowsTheWildcardImport() throws IOException {
     SemanticCallFacts facts = analyze(List.of("""

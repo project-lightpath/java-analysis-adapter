@@ -351,6 +351,15 @@ static boolean hasModifier(String block, String modifier) {
    * wildcard-import producer (the DDbGR inversion, K143's first half).
    */
   static boolean cdiProducerAnnotation(
+      SourceMetadataScanner scanner, SourceFile file,
+      String ownerTypeName, String block) {
+    // RED-phase compile stub: delegates to the pre-change 3-arg body
+    // so cells calling the scanner-carrying surface compile and fail
+    // on behavior. Replaced by the consult-wired body in GREEN.
+    return cdiProducerAnnotation(file, ownerTypeName, block);
+  }
+
+  static boolean cdiProducerAnnotation(
       SourceFile file, String ownerTypeName, String block) {
     // #246 §CR1 P4 (CR-6): ONE import parser for both decisions —
     // importsCdiProducer tolerates whitespace before the ';' (its

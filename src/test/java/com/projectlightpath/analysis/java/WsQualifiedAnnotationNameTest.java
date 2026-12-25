@@ -56,6 +56,45 @@ final class WsQualifiedAnnotationNameTest {
         SourceMetadataScanner.stripComments(source));
   }
 
+  /**
+   * The tier-2 qualified-canonical capture: a same-CU TOP-LEVEL type
+   * named {@code jakarta} binds the qualified
+   * {@code @jakarta.enterprise.inject.Vetoed} through itself (JLS
+   * 6.5.2/6.5.5.1) — javac binds no annotation, so the capture must
+   * take tier 3's identity-preserving FULL-NAME family, never the
+   * simple-key {@code Vetoed} family. The control block with no
+   * namesake keeps the simple-key family (the canonical path).
+   */
+  @Test
+  void qualifiedCanonicalRootShadowsTheTierTwoQualifierCapture() {
+    SourceFile shadowed = syntheticSource("""
+        package demo;
+        class jakarta {
+          static class enterprise {
+            static class inject {
+              public @interface Vetoed { }
+            }
+          }
+        }
+        class Synthetic { void m() {} }
+        """);
+    List<String> shadowedFamilies = SourceMetadataScannerTextLayer18
+        .qualifierNames(shadowed, "@jakarta.enterprise.inject.Vetoed void m();");
+    assertEquals(List.of("jakarta.enterprise.inject.Vetoed"), shadowedFamilies,
+        "the same-CU jakarta namesake binds the qualified root through "
+            + "itself — tier 3's full-name identity family, never the "
+            + "simple-key Vetoed family; families: " + shadowedFamilies);
+    SourceFile control = syntheticSource("""
+        package demo;
+        class Synthetic { void m() {} }
+        """);
+    List<String> controlFamilies = SourceMetadataScannerTextLayer18
+        .qualifierNames(control, "@jakarta.enterprise.inject.Vetoed void m();");
+    assertEquals(List.of("Vetoed"), controlFamilies,
+        "the canonical path keeps the simple-key family; families: "
+            + controlFamilies);
+  }
+
   // ------------------------------------------------------------------
   // S1 — the occurrence matcher (TextLayer09.annotationOccurrences)
   // ------------------------------------------------------------------
