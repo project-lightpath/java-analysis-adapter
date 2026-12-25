@@ -229,9 +229,12 @@ final class PermitsTypeDeclarations {
   private static int[] foldUnicodeEscape(String maskedSource, int position) {
     int cursor = position + 1;
     int us = 0;
+    // JLS 3.3: only a lowercase 'u' — javac rejects \U0063 as an
+    // illegal escape (probed 17.0.21.1+2/25.0.5.1+2), so the fold
+    // mirrors javac exactly and never validates a keyword over an
+    // escape javac would not translate (the ImportGuards discipline).
     while (cursor < maskedSource.length()
-        && (maskedSource.charAt(cursor) == 'u'
-            || maskedSource.charAt(cursor) == 'U')
+        && maskedSource.charAt(cursor) == 'u'
         && us < 8) {
       cursor++;
       us++;

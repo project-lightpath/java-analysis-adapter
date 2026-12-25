@@ -455,9 +455,16 @@ class ScannerExtractionCacheTest {
     assertTrue(extracts.onDemandImportPackages().isEmpty());
   }
 
-  /** Parity pin: the whitespace-spelled on-demand import on both arms. */
+  /**
+   * The whitespace-spelled on-demand import folds on the FACTS lane
+   * (JLS 3.3 tokenization: javac ignores inter-token whitespace, so
+   * the parse sees {@code java.util.*}); the textual degradation lane
+   * is blind to the spaced spelling — the sanctioned strictly-more-
+   * exact divergence, pinned here so the facts arm cannot regress to
+   * the regex's blindness.
+   */
   @Test
-  void whitespaceSpelledOnDemandImportIsParityOnBothArms() {
+  void whitespaceSpelledOnDemandImportFoldsOnTheFactsLane() {
     SourceFile file = importLaneSource("import java . util . *;\nclass Sample { }", false);
     SourceMetadataScannerFileExtracts extracts =
         SourceMetadataScannerFileExtracts.of(file);
@@ -526,6 +533,7 @@ class ScannerExtractionCacheTest {
         "import p.Hold\\u0065r;\nclass Sample { }",
         "import static.other.*;\nclass Sample { }",
         "import a b.c;\nclass Sample { }",
+        "import java . util . *;\nclass Sample { }",
         "import java.util.List;\nimport a.b.*;\nclass Sample { }")) {
       SourceFile file = importLaneSource(raw, true);
       SourceMetadataScannerFileExtracts extracts =
@@ -544,11 +552,14 @@ class ScannerExtractionCacheTest {
     }
   }
 
-  /** A synthetic file for the import-lane cells (implicitClass varies). */
+  /** A synthetic file for the import-lane cells (implicitClass varies).
+   * The path is an ASCII-identifier base name so unitNameOf derives a
+   * REAL per-file unit name (a '-' would route every cell to the
+   * fixed fallback and leave the threading unpinned). */
   private static SourceFile importLaneSource(String source, boolean implicitClass) {
     String structural = JavaSourceText.stripComments(source);
     return new SourceFile(
-        Path.of("import-lane-" + Math.abs(source.hashCode()) + "-"
+        Path.of("importlane" + Math.abs(source.hashCode())
             + SYNTHETIC.incrementAndGet() + ".java"),
         "synthetic.java",
         source,

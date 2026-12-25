@@ -153,9 +153,11 @@ final class PermitsAstIndex {
 
   /**
    * Parses one source string (a whole compilation unit). Never returns
-   * null; a source javac cannot make usable trees of yields
-   * {@code parseFailed} rather than silently empty facts (the
-   * incomplete-scan-visibility rule).
+   * null; {@code parseFailed} is set ONLY when javac yields NO tree at
+   * all (a throwing parse degrades here too). Partial recovery is NOT
+   * parseFailed — it stays visible through the per-fact error sentinels
+   * and the per-declaration header-error counts, never silently dropped
+   * (the incomplete-scan-visibility rule).
    */
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   static UnitFacts parse(String source) {

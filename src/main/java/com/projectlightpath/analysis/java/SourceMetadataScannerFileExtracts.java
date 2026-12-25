@@ -212,9 +212,10 @@ final class SourceMetadataScannerFileExtracts {
    * is a valid ASCII identifier (the implicit wrapper a 25+ JVM
    * synthesizes for compact units is named after it; non-ASCII
    * identifiers would break {@code URI.create} in the in-memory file
-   * object — the fresh-eyes Minor 7 receipt — so they fall back to
-   * the fixed name and keep the R3 routing), never the retained
-   * {@link Path} (the retention contract).
+   * object — the fresh-eyes Minor 7 receipt — and an empty base, a
+   * name over 64 chars, or one starting with a digit likewise fall
+   * back to the fixed name and keep the R3 routing), never the
+   * retained {@link Path} (the retention contract).
    */
   private static String unitNameOf(Path path) {
     Path fileName = path == null ? null : path.getFileName();

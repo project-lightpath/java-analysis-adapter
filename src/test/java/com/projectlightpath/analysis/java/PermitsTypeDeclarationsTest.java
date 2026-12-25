@@ -141,6 +141,20 @@ class PermitsTypeDeclarationsTest {
   }
 
   @Test
+  void uppercaseUEscapeIsRejectedNeverFolded() {
+    // JLS 3.3: only lowercase 'u' folds — javac reports \U0063 as an
+    // illegal escape (probed) yet synthesizes a recovered ClassTree;
+    // the pin holds the end-to-end outcome: the erroneous spelling
+    // yields NO declaration on any path (today the body check drops
+    // the recovered tree before kindSpelledAt; the fold itself now
+    // refuses the uppercase spelling too — guard against a future
+    // admission route).
+    String raw = "\\U0063lass U { }";
+    String masked = masked(raw);
+    assertEquals(List.of(), PermitsTypeDeclarations.of(raw, masked, false));
+  }
+
+  @Test
   void commentedOutDeclarationIsInvisibleOnBothLayers() {
     // Through the PRODUCTION chain the comment is stripped before the
     // regex runs, so the text layer does not see the ghost either — the

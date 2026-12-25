@@ -2444,9 +2444,9 @@ final class FrameworkEntrypointFactsTest {
   /**
    * S1a (#403) strictly-more-exact pin (contract §3's lookalike class):
    * a STRING-RESIDENT lookalike ("import static x.String;" inside a
-   * literal) false-shadowed on the textual arm (the regex read the RAW
-   * source); the parse never sees it — the classic main keeps its
-   * launchability.
+   * literal) is not an import — the parse never sees string contents,
+   * and the textual arm's LINE-ANCHORED regex cannot match this
+   * mid-line literal either — the classic main keeps its launchability.
    */
   @Test
   void j25cStringResidentImportLookalikeDoesNotShadow() throws IOException {
@@ -13453,7 +13453,8 @@ final class FrameworkEntrypointFactsTest {
         .map(candidate -> candidate.candidateId())
         .toList();
   }
-    // ------------------------------------------------------------------
+
+  // ------------------------------------------------------------------
   // K105-K106b (#238 item 1, R2): the PER-SIGNATURE witness channel.
   // ------------------------------------------------------------------
 
@@ -23485,9 +23486,10 @@ final class FrameworkEntrypointFactsTest {
    * Fix: the captured body ends before a following
    * {@code import} keyword (a keyword is never a segment of a
    * qualified name) — the relevance check fires, the veto runs.
-   * Control: the well-formed twin (both imports terminated) keeps
-   * the unshadowed admit — the relevant static import is captured
-   * and vetoes.
+   * Control: the well-formed twin (both imports terminated) — the
+   * relevant static import is captured and vetoes the wildcard there
+   * too (DECLINE, for the right reason: a clean capture, not a
+   * keyword-joined body).
    */
   @Test
   void k425SecondImportKeywordDoesNotJoinTheBody() throws IOException {
