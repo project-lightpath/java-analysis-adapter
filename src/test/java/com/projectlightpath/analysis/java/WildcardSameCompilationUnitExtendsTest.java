@@ -2461,9 +2461,10 @@ final class WildcardSameCompilationUnitExtendsTest {
    * verdict is unchanged. LOAD-BEARING EXCLUSION (mutation-probed,
    * #363): the WBU same-package scans' PACKAGE-EQUALITY filter — the
    * compact sibling is unnamed-package and a packaged observer never
-   * sees it; the ISR compact gates (ISR:130/245) in the resolution
-   * path are NOT load-bearing here (probed: the cell passes with both
-   * disabled). The B5 WBU compact exclusion proper is pinned by cell
+   * sees it; the compact-unit gates in the resolution path
+   * (InheritedSuperclassResolution.samePackageTypeName and
+   * DeclaringFileResolution) are NOT load-bearing here (probed: the
+   * cell passes with both disabled). The B5 WBU compact exclusion proper is pinned by cell
    * 48 (the unnamed-package pair).
    */
   @Test
@@ -5883,12 +5884,14 @@ final class WildcardSameCompilationUnitExtendsTest {
    * born-green pin, arm 4); when the body declares NOTHING (an
    * annotated method directly in the body — the RED shape), the
    * chain matches nothing, the walk collects no abstention, and the
-   * arm PROVENs a fabricated canonical binding (WBR:601-605) where
+   * arm PROVENs a fabricated canonical binding
+   * (WildcardBindingResolution.namesakeOrArmVerdict) where
    * javac binds the inherited Holder.Base member. The fix
    * short-circuits the walk on the marker: collect-abstain, skip —
    * the bit flows through {@code chain.abstained()} into
-   * {@code clauseAbstained} and degrades the arm's PROVEN at
-   * WBR:393-399, and (round-2 finding 1) never walks UNRELATED
+   * {@code clauseAbstained} and degrades the arm's PROVEN before the
+   * same-package rungs (see the namesakeOrArmVerdict call site), and
+   * never walks UNRELATED
    * anonymous bodies' levels. Arm 2 is the outside-body control;
    * arm 3 the RECEIPTED over-abstention residual (no member holder:
    * javac binds the import — the blanket abstain over-declines it;
@@ -6290,31 +6293,22 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * C4 (PLAN-354 §5.2 Phase C — WBU raw-split site 1, :2721-2726 +
-   * the {@code replace('$','.')} construction at :2726; the
-   * charter's load-bearing FAIL-OPEN receipt, probe W1): a sibling
-   * that NAMES a {@code $}-named sealed declaration escapes the
-   * sibling sweep today. The site derives {@code superSimpleName}
-   * from {@code resolved.declaredName()} by the raw
-   * {@code Math.max(lastIndexOf('$'), lastIndexOf('.'))} split —
-   * {@code "A$B"} mis-segments to {@code "B"} (probe W1-ref receipt:
-   * declaredName=A$B, superSimpleName=B, superDotted=A.B) — so
-   * {@code siblingNamingKind} returns NONE for a TRUE namer (probe:
-   * NONE with the mis-segmented inputs, LEGAL with the correct ones),
-   * the sibling silently escapes, and
+   * C4 — WildcardBindingUniverse.everyNamingSiblingAdmits: a sibling
+   * that NAMES a {@code $}-named sealed declaration must not escape
+   * the sibling sweep. The site derives {@code superSimpleName} from
+   * {@code resolved.declaredName()}; a raw
+   * {@code Math.max(lastIndexOf('$'), lastIndexOf('.'))} split
+   * mis-segments {@code "A$B"} to {@code "B"} (declaredName=A$B,
+   * superSimpleName=B, superDotted=A.B), so {@code siblingNamingKind}
+   * returns NONE for a TRUE namer, the sibling silently escapes, and
    * {@code everyNamingSiblingAdmits} returns TRUE past a
-   * NON-admitting namer (probe W1-ref: true with a false predicate
-   * while Rogue extends A$B is present). The end-to-end lane cannot
-   * discriminate this site today — the occurrence's own
-   * {@code extends A$B} spelling abstains at the full-universe
-   * resolution boundary before the sealed gate fires (probe W1-c
-   * receipt: the COMPILING permitted-only shape is UNPROVABLE, not
-   * the plain lane's SHADOWED) — so the cell pins the PREDICATE
-   * directly (the b8 predicate-precedent). RED today (the sweep
-   * admits past the namer); the Phase-C GREEN's join-aware
-   * normalization (the typeContainingJoins /
-   * DeclaringFileResolution.matchInFile pattern) makes the naming
-   * LEGAL and the sweep REJECT — false.
+   * NON-admitting namer. The end-to-end lane cannot discriminate this
+   * site — the occurrence's own {@code extends A$B} spelling abstains
+   * at the full-universe resolution boundary before the sealed gate
+   * fires — so the cell pins the PREDICATE directly (the b8
+   * predicate-precedent). The join-aware normalization
+   * (JoinAwareSegmentation) makes the naming LEGAL and the sweep
+   * REJECT — false. Fixture provenance: PLAN-354.
    */
   @Test
   void c4DollarSealedSiblingSweepRejectsNonAdmittingNamer()
@@ -6366,19 +6360,19 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * C5 (PLAN-354 §5.2 Phase C — WBU raw-split site 2, :2883-2886 +
-   * the {@code replace('$','.')} construction at :2886; probe W1
-   * receipts): the resolution gate's OWN mis-segmentation is
+   * C5 — WildcardBindingUniverse.siblingResolvesTo: the resolution
+   * gate's OWN mis-segmentation is
    * fail-CLOSED. With the mis-segmented {@code superSimpleName "B"}
    * the matched-clause-token extract finds no token for a true namer
    * ({@code Rogue extends A$B}) and the site returns TRUE
    * (keep-flipping, fail-closed) — the SAME answer the correct
    * segmentation produces (the token resolves to the sealed
    * declaration, a same-file same-start hit). The site is also
-   * unreachable in the sweep loop without site 1's naming gate (the
-   * escape at c4 gates first). Keep-behavior PIN, expected PASS pre-
-   * and post-fix; the direction receipt (fail-closed, never
-   * fail-open) is the reason no RED cell exists for this site.
+   * unreachable in the sweep loop without the everyNamingSiblingAdmits
+   * naming gate (the escape at c4 gates first). Keep-behavior PIN,
+   * expected PASS pre- and post-fix; the fail-closed direction is
+   * the reason no RED cell exists for this site. Fixture provenance:
+   * PLAN-354.
    */
   @Test
   void c5SiblingResolvesToKeepsFlippingOnDollarSealed() throws Exception {
@@ -6428,30 +6422,27 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * C6 (PLAN-354 §5.2 Phase C — WBU raw-split site 3, :3591-3596 +
-   * the {@code replace('$','.') } construction at :3596; probe W1
-   * receipts): the permits-entry identity's mis-segmented
-   * {@code superSimpleName}/{@code superDotted} spellings are
-   * DEFENDED by the D5-3 declared-literal-{@code $} carry — the
-   * candidate-spelling match ({@code entryMatchesCandidate}, the
-   * R351-A7a/b/c receipts) and the validated-identity spelling set
+   * C6 — WildcardBindingUniverse.permitsEntryIdentity (KEPT RAW, see
+   * the site comment): the permits-entry identity's
+   * mis-segmented {@code superSimpleName}/{@code superDotted}
+   * spellings are DEFENDED by the D5-3 declared-literal-{@code $}
+   * carry — the candidate-spelling match ({@code entryMatchesCandidate})
+   * and the validated-identity spelling set
    * ({@code entriesNameSpellings}) both also receive the RAW
-   * {@code declaredName "A$B"}. SITE-3 KEPT-RAW RECEIPT (the
-   * :3599-3619 site comment; superseding the W1-e
-   * unreachability-and-decoy receipt, which the push-time probe
-   * REFUTED): the permits gate IS reachable for the $-sealed
-   * permitted-only shape, and the MIS-SEGMENTED spellings are
-   * themselves the fail-closed mechanism behind the pinned
-   * abstention (the raw {@code superSimpleName "B"} resolves
+   * {@code declaredName "A$B"}. The permits gate IS reachable for
+   * the $-sealed permitted-only shape, and the MIS-SEGMENTED
+   * spellings are themselves the fail-closed mechanism behind the
+   * pinned abstention (the raw {@code superSimpleName "B"} resolves
    * nothing, the entry rejects fail-closed — UNPROVABLE; either
    * join-aware arm would flip arm (b) to SHADOWED, the plain twin's
    * cell-20(3) answer, exactly the silent UNPROVABLE→SHADOWED flip
-   * this pin forbids — probed both arms independently). The cell
-   * pins the end-to-end ABSTENTION on exactly the two arms the body
-   * exercises — (a) the non-permitted-Rogue error-typed CU and (b)
-   * the compiling permitted-only twin — with the kept-raw
-   * disposition receipted at the site; the owner follow-up (the
-   * join-aware fix plus this pin's re-ratification) rides together.
+   * this pin forbids). The cell pins the end-to-end ABSTENTION on
+   * exactly the two arms the body exercises — (a) the
+   * non-permitted-Rogue error-typed CU and (b) the compiling
+   * permitted-only twin — with the kept-raw disposition receipted at
+   * the site; the owner follow-up (the join-aware fix plus this
+   * pin's re-ratification) rides together. Fixture provenance:
+   * PLAN-354.
    */
   @Test
   void c6DollarSealedPermitsShapesAbstain() throws IOException {
@@ -6507,22 +6498,18 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * C7 (PLAN-354 §5.2 Phase C — WBU raw-split site 4, :4469-4472;
-   * the charter's FAIL-OPEN receipt, probe W1-f END-TO-END): the
-   * cyclic-pair guard splits the OCCURRENCE LEVEL rendering
-   * ({@code level}, not declaredName) by the raw
-   * {@code Math.max(lastIndexOf('$'), lastIndexOf('.'))} — for a
-   * top-level occurrence named {@code A$B} the level
-   * {@code demo.A$B} mis-segments to {@code "B"}, the back-edge
-   * name {@code A$B} never equals it, the guard answers NOT-CYCLIC
-   * (probe W1-ref: cyclicPairWithOccurrence(level=demo.A$B, resolved
-   * =Usage extends A$B) is FALSE), and the walk flows to the member
-   * hit over the javac error-typed cyclic CU — a FALSE SHADOWED
-   * definite (probe W1-f: verdict SHADOWED; the plain control W1-g:
-   * UNPROVABLE, the r6-1 lane precedent). RED today; the GREEN's
-   * join-aware level segmentation recovers the cycle — and the
+   * C7 — WildcardBindingUniverse.cyclicPairWithOccurrence (the
+   * END-TO-END FAIL-OPEN arm): the cyclic-pair guard splits the
+   * OCCURRENCE LEVEL rendering ({@code level}, not declaredName);
+   * for a top-level occurrence named {@code A$B} a raw
+   * {@code Math.max(lastIndexOf('$'), lastIndexOf('.'))} split
+   * mis-segments {@code demo.A$B} to {@code "B"}, the back-edge
+   * name {@code A$B} never equals it, and the guard answers
+   * NOT-CYCLIC — the walk then flows to the member hit over the
+   * javac error-typed cyclic CU, a FALSE SHADOWED definite. The
+   * join-aware level segmentation recovers the cycle, and the
    * back-edge resolution of the {@code $}-spelling then fails
-   * CLOSED (the R351-A8b polarity) — UNPROVABLE.
+   * CLOSED — UNPROVABLE. Fixture provenance: PLAN-354.
    */
   @Test
   void c7DollarNamedOccurrenceCyclicPairAbstains() throws IOException {
@@ -6561,25 +6548,21 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * FIX batch M9 (consolidated round, family E2 — bot 5045119987's
-   * cousin, the 3-shape fixture): the back-edge KIND check runs
-   * BEFORE the occurrence-name early return in
-   * {@code cyclicPairWithOccurrence}. The Phase-C join-aware
+   * The back-edge KIND check runs BEFORE the occurrence-name early
+   * return in {@code cyclicPairWithOccurrence}. The join-aware
    * occurrence name reads the DECLARATION ({@code B$X}), so a
    * back-edge clause spelling {@code extends B} no longer name-matches
-   * it — the pre-fix order hit the name gate first and answered
-   * not-cyclic before the kind gate could reject a javac-invalid
+   * it — a name gate running first would answer not-cyclic before
+   * the kind gate can reject a javac-invalid
    * {@code interface Base extends B} with a CLASS-valued B ("interface
    * expected here"). Pinned at the GUARD itself (the c5
    * reflection precedent for private WBU statics; the VERDICT-level
-   * twin was probed and abstains earlier through the rung's own kind
-   * guard for unrelated reasons — the honest reachability caveat this
-   * pin carries): class-valued B ⇒ TRUE (fail-closed; pre-fix RED
-   * receipt: FALSE — the name gate fired first on the join-aware
-   * B$X ≠ B mismatch); interface-valued B ⇒ FALSE (kind-compatible,
-   * the name gate keeps its answer); the PLAIN-NAMED occurrence
-   * control (level {@code B}, matching the back edge) ⇒ TRUE under
-   * BOTH orders (the kind loop ran after the name match pre-fix).
+   * twin abstains earlier through the rung's own kind guard for
+   * unrelated reasons — the honest reachability caveat this
+   * pin carries): class-valued B ⇒ TRUE (fail-closed); interface-valued
+   * B ⇒ FALSE (kind-compatible, the name gate keeps its answer); the
+   * PLAIN-NAMED occurrence control (level {@code B}, matching the
+   * back edge) ⇒ TRUE under BOTH orders.
    */
   @Test
   void c8KindGatePrecedesTheOccurrenceNameEarlyReturn() throws Exception {
@@ -6730,39 +6713,32 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * FIX_35 (the ensemble round-2's H2 — the DECLINE CORRECTION's
-   * missed consumer family, the Universe type-resolution ladder's
-   * import consults): the revert-and-decline rework restored the RAW
-   * masked view in every WildcardBindingResolution import scan
+   * The Universe type-resolution ladder's import consults
    * ({@code singleTypeImportFqns}, {@code
    * malformedStaticImportReasons}, {@code
-   * wellFormedSingleStaticPrefixes}), and the correction's guard
-   * sweep placed the fail-close at the WILDCARD ladder's arm
-   * (FIX_27) — but the EXTENDS-resolution ladder consumes the same
-   * escape-blind scans and minted DEFINITE TypeResolution HITs with
-   * NO guard anywhere in this file. Three probed windows (all
-   * probed against the pre-fix tree 2026-12-24; javac receipts
-   * under the pinned 17.0.21.1+2):
+   * wellFormedSingleStaticPrefixes}) read the RAW masked view and are
+   * escape-blind; the EXTENDS-resolution ladder consumes the same
+   * scans, so its import-minted rungs (the single-type consult and
+   * the same-package fallback) must ABSTAIN on an escape-bearing
+   * requesting file, ALWAYS-RUN, per the DECLINE CORRECTION ruling —
+   * the guard reads the FILE's raw source, never the scanner.
+   * Three windows (javac receipts under the pinned 17.0.21.1+2):
    *
    * <p>(1) the MISSED IMPORT: {@code import com.other.\u0050ath;}
    * beside a same-package {@code Path} — javac COMPILES CLEAN and
    * binds {@code com.other.Path} (a single-type import beats the
    * same-package namesake, JLS 6.4.1); the raw scan is blind to the
-   * escape, so the ladder fell through to the same-package rung and
-   * minted {@code demo.Path} — a fabricated DEFINITE binding on a
+   * escape, so a ladder that falls through to the same-package rung
+   * mints {@code demo.Path} — a fabricated DEFINITE binding on a
    * COMPILED_CLEAN file, the primary bug class. (2) the ESCAPED
    * MALFORMED STATIC IMPORT: {@code import stat\u0069c.other.*;}
    * decodes to the keyword-dot malformed form — javac errors the CU
    * ("&lt;identifier&gt; expected", the #403 case-4 class) — while
    * the malformed-static abstain at the ladder's static consult is
-   * escape-blind, so the HIT minted over the error-typed CU. Both
-   * windows close at the ladder's import-minted rungs (the
-   * single-type consult and the same-package fallback): an
-   * escape-bearing requesting file abstains them ALWAYS-RUN, per the
-   * DECLINE CORRECTION ruling — the guard reads the FILE's raw
-   * source, never the scanner.
+   * escape-blind, so the HIT must not mint over the error-typed CU.
    *
-   * <p>(3) the ESCAPED IMPORT CLASH — the RECEIPTED RESIDUAL, pinned
+   * <p>(3) the ESCAPED IMPORT CLASH — the REGISTERED RESIDUAL
+   * (follow-up #403), pinned
    * as such (the cell-22 one-segment blindness class):
    * {@code import com.other.\u0050ath;} beside a same-CU
    * {@code class Path} — javac errors the CU ("Path is already
@@ -6772,11 +6748,11 @@ final class WildcardSameCompilationUnitExtendsTest {
    * the FAITHFUL structural read (parse-backed declarations, javac
    * DECODES the escape — and javac's error recovery binds the
    * same-CU declaration, the import being the rejected side), and
-   * the FIX_33 narrowing receipt forbids declining the structural
-   * rungs on escape-bearing files (the PermitsIndex unicode-escaped
+   * the structural rungs are NEVER declined on escape-bearing files
+   * (the PermitsIndex unicode-escaped
    * sealed cells pin their faithful structural reads — an always-run
-   * guard at the ladder's entry flipped all three to UNPROVABLE in
-   * the FIX_35 probe run). The proper closure is the javac-first
+   * guard at the ladder's entry flipped all three to UNPROVABLE).
+   * The proper closure is the javac-first
    * import-resolution consult (the filed follow-up, #403).
    */
   @Test
@@ -6868,13 +6844,14 @@ final class WildcardSameCompilationUnitExtendsTest {
                 malformedRoot.resolve("demo/Usage.java").toAbsolutePath()
                     .normalize()));
 
-    // (3) the escaped import clash — the RECEIPTED RESIDUAL: javac
-    // errors the CU ("Path is already defined in this compilation
-    // unit", the JLS 7.5.1 conflict) while the same-CU rung's clash
-    // veto is escape-blind; the structural same-CU hit STANDS (the
-    // FIX_33 narrowing receipt — an always-run guard at the ladder's
-    // entry flipped the PermitsIndex unicode-escaped sealed cells to
-    // UNPROVABLE in the FIX_35 probe run).
+    // (3) the escaped import clash — the REGISTERED RESIDUAL (#403):
+    // javac errors the CU ("Path is already defined in this
+    // compilation unit", the JLS 7.5.1 conflict) while the same-CU
+    // rung's clash veto is escape-blind; the structural same-CU hit
+    // STANDS (the structural rungs are never declined on
+    // escape-bearing files — an always-run guard at the ladder's
+    // entry flips the PermitsIndex unicode-escaped sealed cells to
+    // UNPROVABLE).
     Path clashRoot = root("universe-escaped-clash");
     write(clashRoot, "com/other/Path.java",
         "package com.other;\npublic class Path { }\n");

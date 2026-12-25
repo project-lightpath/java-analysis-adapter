@@ -16,13 +16,13 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.Test;
 
 /**
- * Issue #342 — the consumer direction cells (PLAN-342 §5.2). A wrong
- * resolved-type candidate feeds the javac-correlation owner resolution
- * ({@code declaredOwnerCandidates}) and the inheritance surfaces
- * ({@code resolveParentTypes}) — both are false-DEFINITE surfaces, so
- * the literal-`$` conflation must ABSTAIN there (javac rejects the
- * dotted spelling of a literal-`$` name: PLAN-342 probes P4/P5c/P13c)
+ * The consumer direction cells. A wrong resolved-type candidate feeds
+ * the javac-correlation owner resolution ({@code declaredOwnerCandidates})
+ * and the inheritance surfaces ({@code resolveParentTypes}) — both are
+ * false-DEFINITE surfaces, so the literal-`$` conflation must ABSTAIN
+ * there (javac rejects the dotted spelling of a literal-`$` name)
  * while the verbatim and nesting spellings keep resolving.
+ * Fixture provenance: PLAN-342.
  */
 final class DeclaredCandidateLiteralDollarTest {
 
@@ -137,22 +137,14 @@ final class DeclaredCandidateLiteralDollarTest {
   }
 
   /**
-   * FIX_26 (the ensemble-union round's R7 — the DECLINE CORRECTION's
-   * sibling-sweep gap, the bare {@code Proxy} on-demand admit): the
-   * wildcard-dependent owner resolution in
-   * {@code resolveOwnerType}'s on-demand tail (and the
-   * {@code knownOwnerType} Proxy arm it falls through to) admits a
-   * bare simple name through an on-demand import — but an
-   * ESCAPE-SPELLED single-type import of the same simple name
-   * ({@code import com.acme.\u0050roxy;}, decoding to Proxy, JLS 3.3
-   * — the file is COMPILED_CLEAN) shadows the on-demand import (JLS
-   * 6.4.1) and is invisible to every raw-view import scan, so the
-   * admit minted {@code java.lang.reflect.Proxy} — a fabricated
-   * DEFINITE owner (the primary bug class). Fail closed like the
-   * DECLINE CORRECTION's five guarded sites: an escape-bearing
-   * requesting file declines the on-dependent admit (over-decline
-   * receipted, the S2a residual (a) class; proper closure is the
-   * javac-first import-resolution consult).
+   * An ESCAPE-SPELLED single-type import (JLS 3.3, file COMPILED_CLEAN)
+   * shadows an on-demand import (JLS 6.4.1) and is invisible to every
+   * raw-view import scan — so {@code resolveOwnerType}'s on-demand tail
+   * (and the {@code knownOwnerType} Proxy arm) would mint
+   * {@code java.lang.reflect.Proxy}, a fabricated DEFINITE owner.
+   * Fail closed: an escape-bearing requesting file declines the
+   * on-demand admit. The over-decline is the S2a residual (a) class;
+   * closure is the javac-first import-resolution consult (#403).
    */
   @Test
   void escapeShadowedBareProxyOnDemandOwnerResolutionDeclines()
@@ -344,7 +336,7 @@ final class DeclaredCandidateLiteralDollarTest {
   }
 
   // ------------------------------------------------------------------
-  // CR-2 (CodeRabbit round 2; PLAN-342 §9)
+  // The test-fixture drift guard cells (see PLAN-342 §9).
   // ------------------------------------------------------------------
 
   /**

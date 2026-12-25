@@ -544,16 +544,16 @@ class SpringDataDelegationLadderTest {
    * call site, the super-file check). The REQUESTING file is
    * escape-free — the decline fires on the SUPER-FILE's escape (the
    * same shape and receipts as the same-unit cell, the S2a residual
-   * (b) cross-file class). FIX_37 (the ensemble round-2's T1): the
-   * super-file arm is made DISCRIMINATING — BaseRepository lives in
+   * (b) cross-file class). The
+   * super-file arm is DISCRIMINATING — BaseRepository lives in
    * package {@code repo} (imported by the requesting file), so the
    * same-package arm's escape clause (which fires on ANY escape-
    * bearing same-package candidate, queryAnnotated's same-package
    * arm) cannot reach it and the SUPER-FILE guard (in
    * inheritedQueryMemberType) is the
-   * sole fail-close path. Pre-fix both files sat in package demo
-   * and the same-package arm owned the decline — the cell passed
-   * with the super-file guard deleted (the run-1 finding).
+   * sole fail-close path. If both files sit in one package the
+   * same-package arm owns the decline and the cell would pass
+   * with the super-file guard deleted.
    */
   @Test
   void escapedInheritedQueryMemberTypeDeclinesTheWildcardImport()
@@ -587,8 +587,7 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * FIX_26 (the ensemble-union round's R2 probe — the DECLINE
-   * CORRECTION's cross-file sweep gap): the same-package arm of the
+   * The same-package arm of the
    * wildcard @Query admission. A same-package TOP-LEVEL type named
    * Query shadows the on-demand import (JLS 6.4.1/6.5 — the
    * {@code samePackageQuery} check), but an ESCAPE-SPELLED
@@ -596,13 +595,13 @@ class SpringDataDelegationLadderTest {
    * JLS 3.3 — the file is COMPILED_CLEAN) is invisible to the raw
    * simpleTypeName comparison, and the REQUESTING file is
    * escape-free, so the requesting-file guard cannot cover it. The
-   * cross-file fail-close mirrors the super-file arm the DECLINE
-   * CORRECTION already guards: an escape-bearing same-package
-   * sibling declines the admission (the over-decline is the receipted
+   * cross-file fail-close mirrors the super-file arm:
+   * an escape-bearing same-package
+   * sibling declines the admission (the over-decline is the
    * S2a residual (b) class — a missed admit, never a false
    * DEFINITE).
    *
-   * <p>FIX_37 (the ensemble round-2's T1): the arm's ACTUAL
+   * <p>The arm's ACTUAL
    * mechanism is the UNCONDITIONAL cross-file escape over-decline —
    * {@code unicodeEscapePresent(candidate)} fires on ANY
    * escape-bearing same-package sibling, whether or not it declares
@@ -645,11 +644,11 @@ class SpringDataDelegationLadderTest {
             + "escape-bearing same-package sibling (the S2a over-decline "
             + "receipt class)");
 
-    // FIX_37's BENIGN-ESCAPE CONTROL: the sibling declares NO Query
+    // BENIGN-ESCAPE CONTROL: the sibling declares NO Query
     // type — its only escape is a local variable spelling — and the
     // arm declines IDENTICALLY (the unconditional over-decline,
     // pinned; javac would admit the canonical @Query here, the
-    // receipted S2a residual (b) missed-admit).
+    // S2a residual (b) missed-admit).
     SemanticCallFacts benign = analyze(List.of("""
         package demo;
         class SiblingHolder { int \\u0061ux = 1; }

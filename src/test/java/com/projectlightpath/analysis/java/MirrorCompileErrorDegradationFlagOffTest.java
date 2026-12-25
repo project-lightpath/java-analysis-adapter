@@ -17,29 +17,25 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.api.parallel.Isolated;
 
 /**
- * S2b Phase B (PLAN-354 §5.1) — the FLAG-OFF arms of the b-cell
- * matrix: b2, b4, b6-off, b5-off. The suite's test methods run
- * CONCURRENTLY (junit-platform.properties), so a
- * {@code flpath.java.symbolindex} flip is safe only inside an
+ * The FLAG-OFF arms of the b-cell matrix: b2, b4, b6-off, b5-off.
+ * The suite's test methods run CONCURRENTLY (junit-platform.properties),
+ * so a {@code flpath.java.symbolindex} flip is safe only inside an
  * {@code @Isolated} + {@code SAME_THREAD} class — the
- * Jep512LaunchProtocolFlagOffTest precedent; the flag-ON cells and
- * their receipts live in FrameworkEntrypointFactsTest (b1/b3/b5/b6/
- * b7/b8/b9/b10/b11/b12/b13/b14 — FIX batch M8: the rev-8
- * coverage-preserving decline pins b12/b13/b14 complete the
- * enumeration).
+ * Jep512LaunchProtocolFlagOffTest precedent; the flag-ON cells live in
+ * FrameworkEntrypointFactsTest (b1/b3/b5/b6/b7/b8/b9/b10/b11/b12/b13/b14).
+ * Fixture provenance: PLAN-354.
  *
- * <p>Every cell follows the plan's R7 flag hygiene: a FRESH root and
- * context per cell, the property saved and restored around the run
- * ({@code JSSI.of} reads the property per call; the arbiter memos are
- * keyed per scanner instance, so each cell's scanner is fresh too).
- * FIX batch M8 (the C7vvk discipline): the save/restore is REAL —
- * the incoming property value is captured in {@code optOut()} and
- * restored in {@code restoreFlag()}, never cleared blindly (a
- * {@code clearProperty} would destroy an externally-set value the
- * suite borrowed the flag from).
+ * <p>Flag hygiene: a FRESH root and context per cell, the property
+ * saved and restored around the run ({@code JSSI.of} reads the
+ * property per call; the arbiter memos are keyed per scanner
+ * instance, so each cell's scanner is fresh too). The save/restore
+ * is REAL — the incoming property value is captured in
+ * {@code optOut()} and restored in {@code restoreFlag()}, never
+ * cleared blindly (a {@code clearProperty} would destroy an
+ * externally-set value the suite borrowed the flag from).
  *
  * <p>All four cells are keep-behavior PINS (the k353c/WsQ precedent):
- * they pin TODAY's textual-path verdicts, which the Phase-B GREEN must
+ * they pin TODAY's textual-path verdicts, which Phase B must
  * preserve byte-identically for flag-off deployments (the DD-001
  * accepted consequence). Expected PASS pre- and post-fix.
  */
@@ -115,13 +111,12 @@ final class MirrorCompileErrorDegradationFlagOffTest {
   }
 
   /**
-   * B2 (PLAN-354 §5.1 b2, keep-behavior PIN — the flag-off twin of
-   * b1): with the mirror opted out, the COMPILED_ERRORS-shaped file
-   * (an undefined symbol beside the wildcard {@code @Inject}) MINTS
-   * through the TEXTUAL degradation path — flag-off deployments keep
-   * TODAY's behavior byte-identically (the DD-001 accepted
-   * consequence). Expected PASS pre- and post-fix; guards the GREEN
-   * consult's degradation branch.
+   * B2 (the flag-off twin of b1): with the mirror opted out, the
+   * COMPILED_ERRORS-shaped file (an undefined symbol beside the
+   * wildcard {@code @Inject}) MINTS through the TEXTUAL degradation
+   * path — flag-off deployments keep TODAY's behavior
+   * byte-identically (the DD-001 accepted consequence). Expected PASS
+   * pre- and post-fix; guards the consult's degradation branch.
    */
   @Test
   void b2FlagOffErrorFileMintsThroughTheDegradationPath() throws IOException {
@@ -151,12 +146,11 @@ final class MirrorCompileErrorDegradationFlagOffTest {
   }
 
   /**
-   * B4 (PLAN-354 §5.1 b4, keep-behavior PIN — the flag-off twin of
-   * b3): with the mirror opted out, the benign-escape shape (a
-   * javac-clean file whose raw source carries an eligible JLS 3.3
-   * escape) DECLINES through the ARMED textual guard — the
-   * degradation layer keeps the fail-closed veto the mirror would
-   * retire on COMPILED_CLEAN (probe P4b: escapePresent=true,
+   * B4 (the flag-off twin of b3): with the mirror opted out, the
+   * benign-escape shape (a javac-clean file whose raw source carries
+   * an eligible JLS 3.3 escape) DECLINES through the ARMED textual
+   * guard — the degradation layer keeps the fail-closed veto the
+   * mirror would retire on COMPILED_CLEAN (escapePresent=true,
    * wildcardSimpleNameAdmitted=false). Expected PASS pre- and
    * post-fix.
    */
@@ -189,8 +183,8 @@ final class MirrorCompileErrorDegradationFlagOffTest {
   }
 
   /**
-   * B6-off (PLAN-354 §5.1 b6, flag-off arm): the escape battery
-   * (k368/k369/k370 shapes) DECLINES with the mirror opted out —
+   * B6-off (flag-off arm): the escape battery (k368/k369/k370
+   * shapes) DECLINES with the mirror opted out —
    * the armed textual guards own the verdicts in degradation.
    * Expected PASS pre- and post-fix.
    */
@@ -243,20 +237,18 @@ final class MirrorCompileErrorDegradationFlagOffTest {
   }
 
   /**
-   * B5-off (PLAN-354 §5.1 b5, flag-off arm): with the mirror opted
-   * out, the {@code javacCompileErrorDegradedFiles} section is
-   * ABSENT — no mirror, no degradation rows (the section fires only
-   * when the mirror reported errors; the #108 byte-identity class:
-   * no output may gain a key). Expected PASS pre- and post-fix.
+   * B5-off (flag-off arm): with the mirror opted out, the
+   * {@code javacCompileErrorDegradedFiles} section is ABSENT — no
+   * mirror, no degradation rows (the section fires only when the
+   * mirror reported errors; the #108 byte-identity class: no output
+   * may gain a key). Expected PASS pre- and post-fix.
    *
-   * <p>FIX_05 (OCR rounds 2-3, the R10/S4 disposition — house-style
-   * receipt): the {@code Files.createTempFile} temp JSON is
-   * deliberate, matching the k156b precedent
-   * (FrameworkEntrypointFactsTest:12356/12389 uses
-   * Files.createTempFile identically); @TempDir-scoped cells own
+   * <p>The {@code Files.createTempFile} temp JSON is deliberate,
+   * matching the k156b precedent
+   * (FrameworkEntrypointFactsTest.k156bDeclinedDeclarationsWriterSurface
+   * uses Files.createTempFile identically); @TempDir-scoped cells own
    * their trees, createTempFile rows ride the JUnit temp-root
-   * cleanup. Re-derivations of the leak shape are receipts, not
-   * findings.
+   * cleanup.
    */
   @Test
   void b5OffNoDegradationRowsWithoutTheMirror() throws IOException {
@@ -286,25 +278,23 @@ final class MirrorCompileErrorDegradationFlagOffTest {
   }
 
   // ------------------------------------------------------------------
-  // PLAN-354 §5.1.2 rev 8 (commit 9f22d128): the k421/k429/k430
-  // RELOCATIONS — the degradation-layer arms that pinned flag-on
-  // admits/declines on deliberately non-compiling fixtures. Under
-  // Phase B's mirror-first consult those fixtures decline flag-on
-  // (DD-001: never keep a wildcard-dependent fact on an
-  // un-compilable file), so the guard/P3 precision these cells pin
-  // runs ONLY in this flag-off lane; the flag-on decline side is
-  // pinned by b12/b13/b14 in FrameworkEntrypointFactsTest (the
-  // coverage-preserving strengthening). Fixtures and assertions are
-  // byte-identical to the originals EXCEPT the relocation additions
-  // every cell in this class carries (the fixture-local jakarta
-  // stubs the GREEN_02 pre-sanction added, and the \u0040 escape
-  // spellings the shared text blocks required) — receipted in the
-  // rev-8 record; the ASSERTIONS are unchanged.
+  // The k421/k429/k430 RELOCATION cells — the degradation-layer arms
+  // that pinned flag-on admits/declines on deliberately
+  // non-compiling fixtures. Under the mirror-first consult those
+  // fixtures decline flag-on (DD-001: never keep a
+  // wildcard-dependent fact on an un-compilable file), so the
+  // guard/P3 precision these cells pin runs ONLY in this flag-off
+  // lane; the flag-on decline side is pinned by b12/b13/b14 in
+  // FrameworkEntrypointFactsTest (the coverage-preserving
+  // strengthening). Fixtures and assertions are byte-identical to
+  // the originals EXCEPT the relocation additions every cell in
+  // this class carries (the fixture-local jakarta stubs and the
+  // \u0040 escape spellings the shared text blocks required); the
+  // ASSERTIONS are unchanged. Relocation record: PLAN-354 §5.1.2.
   // ------------------------------------------------------------------
 
   /**
-   * K421-degradation (CodeRabbit thread 5026561209, relocated per
-   * PLAN-354 §5.1.2 rev 8 — option (b)): a BARE marker import
+   * K421-degradation: a BARE marker import
    * ({@code import Inject} — no qualifier, no terminator) is a
    * dropped relevant line the suffix check missed: the body has no
    * dot, {@code endsWith(".Inject")} is false, and the exact-equals
@@ -383,10 +373,8 @@ final class MirrorCompileErrorDegradationFlagOffTest {
   }
 
   /**
-   * K429-degradation (fresh-eyes re-review finding 2 — the P3 arm at
-   * a {@code $}-bearing level, relocated per PLAN-354 §5.1.2 rev 8 —
-   * option (b)): the k428 fix made the k422 P3 early-return newly
-   * LIVE at {@code $}-bearing levels. The shape: a nested holder's
+   * K429-degradation (the P3 arm at a {@code $}-bearing level): the
+   * P3 early-return is LIVE at {@code $}-bearing levels. The shape: a nested holder's
    * in-scope qualifier ({@code Host.Outer}) declares NO full spelling
    * ({@code Host.Outer.Markers} does not exist — a compile error)
    * while a MEMBER-BEARING top-level {@code Outer.Markers} namesake
@@ -441,8 +429,7 @@ final class MirrorCompileErrorDegradationFlagOffTest {
   }
 
   /**
-   * K430-degradation (delta-review finding 2 — the \$-free P3
-   * sibling, relocated per PLAN-354 §5.1.2 rev 8 — option (b)): the
+   * K430-degradation (the \$-free P3 sibling): the
    * same owner-side-skip ADMIT as k429, but the declared qualifier
    * lives at a \$-FREE level ({@code demo.Container} — the original
    * k422 residual shape). The holder's own level (dotted
@@ -495,8 +482,8 @@ final class MirrorCompileErrorDegradationFlagOffTest {
   }
 
   /**
-   * C3 (PLAN-354 §5.2 Phase C — the k424 no-mint preserved flag-off,
-   * the degradation twin of FrameworkEntrypointFactsTest.c1): with
+   * C3 (the k424 no-mint preserved flag-off, the degradation twin of
+   * FrameworkEntrypointFactsTest.c1): with
    * the mirror opted out, the TEXTUAL member extraction keeps
    * dropping every {@code $}-containing method name (the CR14 F1
    * refutation receipt) — a legal method named {@code A$B} with a
@@ -548,11 +535,11 @@ final class MirrorCompileErrorDegradationFlagOffTest {
   }
 
   /**
-   * D2 (PLAN-354 §5.3 Phase D, cell d2 — the degradation contract):
-   * the COMPACT-UNIT DOTTED shape under FLAG-OFF — the walk is today's
+   * D2 (the degradation contract): the COMPACT-UNIT DOTTED shape
+   * under FLAG-OFF — the walk is today's
    * only path and stays the DEGRADATION layer after the Phase-D GREEN,
-   * so its answer must hold byte-identically. P16 (k433's residual,
-   * probed D1: the binding is legal Java — the implicit class owns its
+   * so its answer must hold byte-identically. P16 (k433's residual:
+   * the binding is legal Java — the implicit class owns its
    * members, binary rendering {@code Compact$Outer$Markers}): the
    * implicit name is not source-referenceable, so the unit records
    * EMPTY joins, the root {@code $} never converts, and the holder
@@ -562,8 +549,8 @@ final class MirrorCompileErrorDegradationFlagOffTest {
    * ({@code demo.Outer$Markers}, the k412 answer — degradation
    * preserved) and the compact SIMPLE shape resolves by rendering
    * ({@code Compact$Markers434}, the k433 mechanism). Keep-behavior
-   * PIN: expected PASS pre- and post-fix (the d1 fixture is built
-   * fresh per the plan's provenance receipt).
+   * PIN: expected PASS pre- and post-fix. Fixture provenance:
+   * PLAN-354.
    */
   @Test
   void d2CompactUnitDottedShapeWalkStaysEmptyFlagOff() throws IOException {

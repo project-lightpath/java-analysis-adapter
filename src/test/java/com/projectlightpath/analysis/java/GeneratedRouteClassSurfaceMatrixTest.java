@@ -144,10 +144,10 @@ final class GeneratedRouteClassSurfaceMatrixTest {
       // runner rule survives) and the quartz axis-6 cell (a GENUINE
       // top-level conflict stays declining); the wildcard arm
       // delegates to the same shared helper
-      // (AnnotationSurfaceWildcard:187, compile-time verified). The
-      // PLAN §10.1 CR-m6 text asked for a probe cell here — this
-      // justification is the receipted deviation, recorded in the
-      // GREEN commit message.
+      // (AnnotationSurfaceWildcard.trustedArguments, compile-time
+      // verified). The
+      // PLAN §10.1 CR-m6 text asked for a probe cell here — the
+      // deviation is recorded in the GREEN commit message.
       if (row.kind() == Kind.ROUTE_CLASS_GATE) {
         tests.add(cell(row, "nested-value-gate-decline", () -> {
           Path root = root(row, "nested-value");

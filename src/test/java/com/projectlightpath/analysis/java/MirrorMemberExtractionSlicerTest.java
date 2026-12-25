@@ -12,46 +12,33 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * FIX batch M1 (PLAN-354 §5.5, the MirrorMemberExtraction slicer
- * defects): the {@code closeParen} unbalanced-sentinel conflation and
- * the merge anchor-overlap drop, pinned at the
- * {@code MirrorMemberExtraction.methods} seam (the W4 mint-path table;
- * package-private — the c-cell harness precedent). Cells are RED-first
- * per the standing loop (pre-fix receipts in the FIX_01 commit
- * message).
+ * Pins the {@code MirrorMemberExtraction.methods} seam (the W4
+ * mint-path table; package-private — the c-cell harness precedent)
+ * against the {@code closeParen} unbalanced-sentinel conflation and
+ * the merge anchor-overlap drop. Fixture provenance: PLAN-354.
  *
- * <p>Boundary probes receipted alongside (scratch, deleted): the
- * {@code charAt(-1)} sentinel shapes — a member whose name token ends
- * its span — are UNREACHABLE through javac-provided positions (both
- * EOF-truncation variants probed: javac assigns the recovered member
- * a {@code null} position, caught by the existing null guard); the
- * one-char boundary guards in {@code declarationNameStart} /
- * {@code skipAnnotation} are defensive hardening, not a
- * reachable-crash fix.
+ * <p>The {@code charAt(-1)} sentinel shapes — a member whose name
+ * token ends its span — are UNREACHABLE through javac-provided
+ * positions: javac assigns the recovered member a {@code null}
+ * position, caught by the existing null guard. The one-char boundary
+ * guards in {@code declarationNameStart} / {@code skipAnnotation}
+ * are defensive hardening, not a reachable-crash fix.
  *
- * <p>FIX_05 (OCR round 3, S5 — the residual-sentinel-conflation
- * claim, REFUTED by the extended probe): eight unbalanced shapes
- * probed (the m1a body-recovery shape; an unbalanced annotation
- * argument inside the parameter list; a generics header with a stray
- * paren; a stray {@code )} at the recovery resync point; a nested
- * call at the span end; an annotation-argument paren spilling onto
- * the method header; a header-only malformed member; an interface
- * malformed member). In EVERY shape javac's recovered member span
- * ends at a {@code '}' (full-body recovery) or at the stray
- * {@code '(' (truncation-at-error) — never at an unbalanced
+ * <p>Eight unbalanced shapes probed; in EVERY shape javac's recovered
+ * member span ends at a {@code '}' (full-body recovery) or at the
+ * stray {@code '(' (truncation-at-error) — never at an unbalanced
  * {@code ')'} — so the sentinel {@code close = endOffset - 1} fails
- * {@code charAt(close) == ')'} and the guard DROPS the row; the
- * EOF variants carry null/-1 positions caught upstream. The garbage
+ * {@code charAt(close) == ')'} and the guard DROPS the row; the EOF
+ * variants carry null/-1 positions caught upstream. The garbage
  * {@code parameters} windows that DO appear in merged tables on
  * these fixtures are the TEXTUAL rows' own pre-existing regex
- * truncation — out of scope per the m1a receipt, unchanged by this
- * PR. The merge path cannot mint the conflation either: covering a
- * textual row requires a garbage MIRROR row first, and no probed
- * shape produces one.
+ * truncation — out of scope, unchanged here. The merge path cannot
+ * mint the conflation either: covering a textual row requires a
+ * garbage MIRROR row first, and no probed shape produces one.
  *
- * <p>Lane wiring (M7): the fixtures are plain Java and run at
- * javaRelease 17 so the mirror drives in EVERY lane (the pinned JDK
- * 17 coverage lane included — no release clamp).
+ * <p>Lane wiring: the fixtures are plain Java and run at javaRelease
+ * 17 so the mirror drives in EVERY lane (the pinned JDK 17 coverage
+ * lane included — no release clamp).
  */
 final class MirrorMemberExtractionSlicerTest {
   @TempDir
@@ -227,30 +214,25 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
-   * M1-C (FIX_06, OCR round 4 T2 — the whitespace-intolerant
-   * annotation skip): a SPACED annotation whose own NAME equals the
-   * member's name is LEGAL Java (JLS 3.5 token separation — the
-   * masker family's TextLayer07:152-169 receipts the same tolerance
-   * for `@ <ws> Qualified . Name` spellings), and the slicer's
+   * A SPACED annotation whose own NAME equals the member's name is
+   * LEGAL Java (JLS 3.5 token separation — TextLayer07's
+   * maskStringLiterals family receipts the same tolerance for
+   * `@ <ws> Qualified . Name` spellings), and the slicer's
    * {@code declarationNameStart} runs over the LITERAL-masked source
    * (comments and literals blanked — the annotation-argument masker
    * is NOT in this view), so the raw annotation spellings reach
-   * {@code skipAnnotation} on COMPILED_CLEAN files. The pre-fix skip
-   * accepted only identifier parts and dots IMMEDIATELY after the
-   * '@', so `@ make ("tag")` stopped the skip at the space and the
-   * name scan below matched the ANNOTATION's {@code make(} token as
-   * the member's declaration site — a fabricated
-   * {@code parameters="tag"} mirror row (the M1 defect class: a
-   * fabricated-parameter mint window). The spaced QUALIFIED spelling
-   * `@ demo . make ("tag")` mis-slices the same way (the skip stops
-   * at the space; the scan hits the last segment). FIX_24 restored
-   * the DOT-ADJACENT spelling `@ demo. make ("tag")` to the same
-   * contract (the FIX_09 A2 hunk, bot thread r5045013105): the name
-   * loop consumes identifier characters only and the ws-dot-ws join
-   * branch owns every dot spelling — compact, dot-adjacent, and
-   * spaced. Controls: the compact {@code @make("tag")} spelling was
-   * consumed whole pre-fix (keep-behavior), and every mis-sliced
-   * member keeps its empty parameter list post-fix.
+   * {@code skipAnnotation} on COMPILED_CLEAN files. The skip must
+   * accept identifier parts and dots in EVERY spacing — compact,
+   * dot-adjacent (`@ demo. make`), and fully spaced (`@ demo . make`)
+   * — else it stops at the space and the name scan below matches the
+   * ANNOTATION's {@code make(} token as the member's declaration
+   * site, a fabricated {@code parameters="tag"} mirror row (the M1
+   * defect class: a fabricated-parameter mint window). The name loop
+   * consumes identifier characters only; the ws-dot-ws join branch
+   * owns every dot spelling. Controls: the compact
+   * {@code @make("tag")} spelling was consumed whole pre-fix
+   * (keep-behavior), and every mis-sliced member keeps its empty
+   * parameter list post-fix.
    */
   @Test
   void m1cSpacedAnnotationsNamedLikeTheMemberAreConsumedWhole()
@@ -299,15 +281,13 @@ final class MirrorMemberExtractionSlicerTest {
     assertEquals("", parametersOf(merged, "make", 0));
     assertEquals("int ok", parametersOf(merged, "compact", 0));
     assertEquals("int x", parametersOf(merged, "make", 1));
-    // FIX_24 (the restored FIX_09 A2 ask, bot thread r5045013105 —
-    // reclassified surgical after the revert-and-decline rework's
-    // charter had folded it into the decoder path): the name loop
-    // consumed the '.' WITH the component, so the ws-dot-ws join
-    // never ran and the skip ended before the arguments — the
-    // annotation's own `make(` was selected as the declaration site
-    // and the ("tag") group sliced into the parameters window (the
-    // pre-FIX_24 RED receipt: parameters="tag" for the (int x, int y)
-    // member). The dot-adjacent, space-after qualified spelling is a
+    // The name loop must NOT consume the '.' with the component:
+    // that bypasses the ws-dot-ws join and ends the skip before the
+    // arguments, so the annotation's own `make(` is selected as the
+    // declaration site and the ("tag") group sliced into the
+    // parameters window (the wrong answer: parameters="tag" for the
+    // (int x, int y) member).
+    // The dot-adjacent, space-after qualified spelling is a
     // NON-escape shape: no fail-close covers it, so the skip itself
     // must consume it whole.
     assertEquals("int x, int y", parametersOf(merged, "make", 2),
@@ -332,18 +312,15 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
-   * M1-F (FIX batch M9, family E1 — bot 5045119987; KEPT through the
-   * revert-and-decline rework — the containment fix has no dependency
-   * on the reverted escape grammar): an anonymous-class method inside
-   * an enclosing method that HAS a mirror row. The mirror skips
-   * anonymous members (the nameless owner), so the textual row is
-   * their ONLY row — but the pre-fix merge's overlap test DROPPED it
-   * through the ENCLOSING member's mirror span (the span covers the
-   * anonymous body), violating the merge's own contract ("never loses
-   * a row the textual layer had"). Post-fix a row whose start sits
-   * inside a NESTED TYPE BODY of the mirror member is not covered by
-   * it. Controls (probe-receipted shapes): the {@code new Runnable()
-   * {} } statement match and the {@code foo(a, b);} call match — both
+   * An anonymous-class method inside an enclosing method that HAS a
+   * mirror row. The mirror skips anonymous members (the nameless
+   * owner), so the textual row is their ONLY row — but a merge
+   * overlap test that drops it through the ENCLOSING member's mirror
+   * span (the span covers the anonymous body) violates the merge's
+   * own contract ("never loses a row the textual layer had"). A row
+   * whose start sits inside a NESTED TYPE BODY of the mirror member
+   * is not covered by it. Controls: the {@code new Runnable() { }}
+   * statement match and the {@code foo(a, b);} call match — both
    * inside the enclosing member's span but OUTSIDE every nested type
    * body — STAY dropped (covered), and the plain sibling keeps its
    * mirror row.
@@ -411,15 +388,12 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
-   * M1-D (the DECLINE CORRECTION, owner ruling 2026-12-24 — rewritten
-   * from the reverted FIX_09 header-bound fix): the mirror's member
-   * name is the JLS 3.3 DECODED spelling, so a declaration token
-   * spelled with an escape ({@code g\\u0065t}) never matches it in a
-   * RAW-text search and the pre-revert slicer fell through the header
-   * into the member BODY, FABRICATING a row from the
-   * {@code get("call")} call (the m1d RED class). The reverted
-   * escape-grammar layer was ruled a scope violation; the DECLINE is
-   * the answer: an escape-bearing file's MIRROR table declines
+   * The mirror's member name is the JLS 3.3 DECODED spelling, so a
+   * declaration token spelled with an escape ({@code g\u0065t}) never
+   * matches it in a RAW-text search and a header-bound slicer falls
+   * through the header into the member BODY, FABRICATING a row from
+   * the {@code get("call")} call (the m1d defect class). The DECLINE
+   * is the answer: an escape-bearing file's MIRROR table declines
    * wholesale and the merged table IS the textual degradation table.
    */
   @Test
@@ -463,11 +437,10 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
-   * M1-E (the DECLINE CORRECTION — rewritten from the reverted FIX_09
-   * escape-tolerant skip): {@code @ dem\\u006f.make("tag")} decodes to a
-   * legal qualified annotation, but the reverted raw-view skip stops
-   * at the backslash and exposes the annotation's argument tokens —
-   * the DECLINE is the answer: the mirror table declines wholesale.
+   * {@code @ dem\\u006f.make("tag")} decodes to a legal qualified
+   * annotation, but the raw-view skip stops at the backslash and
+   * exposes the annotation's argument tokens — the DECLINE is the
+   * answer: the mirror table declines wholesale.
    */
   @Test
   void m1eEscapedAnnotationQualifierDeclinesTheMirrorTable()
@@ -513,8 +486,7 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
-   * M1-G (the DECLINE CORRECTION — rewritten from the reverted FIX_15
-   * escaped-@ fix): JLS 3.3 permits escaping the @ sign itself
+   * JLS 3.3 permits escaping the @ sign itself
    * ({@code \\u0040make({1, 2})} decodes to a legal annotation); the
    * DECLINE is the answer — the mirror table declines wholesale.
    */
@@ -562,9 +534,8 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
-   * M1-G2 (the DECLINE CORRECTION — rewritten from the reverted FIX_17
-   * whitespace-spelling fix): the WHITESPACE-separated escaped-@
-   * spelling {@code \\u0040 make({1, 2})} — the DECLINE is the answer.
+   * The WHITESPACE-separated escaped-@ spelling
+   * {@code \\u0040 make({1, 2})} — the DECLINE is the answer.
    */
   @Test
   void m1g2EscapedAtSignWithWhitespaceDeclinesTheMirrorTable()
@@ -610,8 +581,7 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
-   * M1-I (the DECLINE CORRECTION — rewritten from the reverted FIX_17
-   * encoded-dot fix): the ENCODED-DOT qualified spelling
+   * The ENCODED-DOT qualified spelling
    * {@code @demo\\u002e make("tag")} decodes to the qualified
    * {@code demo.make} — the DECLINE is the answer.
    */
@@ -661,8 +631,7 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
-   * M1-J (the DECLINE CORRECTION — rewritten from the reverted FIX_23
-   * escaped-brace header bound): {@code void g\\u0065t(int real)
+   * {@code void g\\u0065t(int real)
    * \\u007b get("call"); \\u007d} decodes to legal CLEAN-compiling
    * Java whose body brace is invisible to the raw-view header scan —
    * the DECLINE is the answer: the mirror table declines wholesale
@@ -708,13 +677,12 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
-   * M1-J2 (the DECLINE CORRECTION control — the over-decline
-   * receipt): a PLAIN-named member whose body braces are escaped also
+   * A PLAIN-named member whose body braces are escaped also
    * loses its MIRROR row under the whole-file decline — the member is
    * plain and its declaration would slice correctly, but the file
    * carries an eligible escape, so the mirror table declines
    * wholesale and the member keeps only its TEXTUAL row. The
-   * over-decline is the receipted S2a residual (a) class (a missed
+   * over-decline is the S2a residual (a) class (a missed
    * mirror row, never a fabrication); pinned here so the direction
    * change stays visible.
    */
@@ -762,8 +730,7 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
-   * M1-J3 (the DECLINE CORRECTION — rewritten from the reverted
-   * FIX_23 sibling-sweep pin): the escaped CLOSE PAREN
+   * The escaped CLOSE PAREN
    * ({@code public void m(int x\\u0029 \\u007b taken(); \\u007d})
    * decodes to legal Java; under the whole-file decline the mirror
    * table never sees the shape at all.
@@ -896,15 +863,10 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
-   * FIX_39 (the ensemble round-2's T3): the m1f2 cell's javadoc and
-   * assertion cite a PROBE RECEIPT — "the mid-line
-   * {@code \\{ foo(a, b); \\}} shape never matched the textual regex
-   * (probe v1: the call row was absent from the textual table
-   * itself)" — that no cell pinned. This control cell pins it: the
-   * SAME fixture shape with the call spelled MID-LINE (inside
+   * The SAME fixture shape with the call spelled MID-LINE (inside
    * braces on one line) produces NO textual call-match row — the
    * textual table carries exactly the REAL foo, and the merged
-   * table likewise (no over-merge to receipt). The line-start
+   * table likewise (no over-merge to pin). The line-start
    * spelling (m1f2 above) is the only over-merge carrier.
    */
   @Test

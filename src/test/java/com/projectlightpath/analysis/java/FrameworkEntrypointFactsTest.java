@@ -8550,18 +8550,17 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * FIX batch M9 (consolidated round, family D2 — bot 5045119970): the
-   * QUALIFIED {@code @jakarta.enterprise.inject.Vetoed} at a CLASS
+   * The QUALIFIED {@code @jakarta.enterprise.inject.Vetoed} at a CLASS
    * HEADER whose class declares a MEMBER type named {@code jakarta}.
    * JLS 6.5.2/6.5.5.1: the qualified root binds THROUGH an in-scope
    * type — but at the class's OWN header the member type is NOT yet
    * in scope (JDK-4901280), so javac binds the annotation to the
-   * package spelling and the veto HOLDS. Pre-fix the qualified-root
-   * guard read the caller's {@code headerScoped=false} (the frozen
-   * #226-legacy SIMPLE-name boundary) instead of the SITE scope, ran
-   * the body-scoped member-shadow arm, and BLANKED the qualified
-   * occurrence — the veto was lost and the consumer registered (a
-   * fabricated bean, the RED receipt). The fix reads the site scope;
+   * package spelling and the veto HOLDS. A qualified-root
+   * guard that reads the caller's {@code headerScoped=false} (the frozen
+   * #226-legacy SIMPLE-name boundary) instead of the SITE scope runs
+   * the body-scoped member-shadow arm and BLANKS the qualified
+   * occurrence — the veto is lost and the consumer registers (a
+   * fabricated bean). The guard must read the site scope;
    * the simple-name guards keep {@code headerScoped} (k78/k79/k80
    * unchanged — the frozen boundary is untouched).
    */
@@ -12715,16 +12714,15 @@ final class FrameworkEntrypointFactsTest {
     write(wildcardRoot, "Widget163.java", """
         public class Widget163 { }
         """);
-    // FIX batch M2 (the GREEN_02 pre-sanction discipline, producer-side;
-    // probe-receipted): the stubs turn the dependency gap CLEAN, and the
+    // The stubs turn the dependency gap CLEAN, and the
     // anon-contained namesake becomes the CLASS spelling its
     // explicit-import twin (Namespace162) already uses — an @interface
     // declaration inside an anonymous body is ILLEGAL Java
-    // ([compiler.err.annotation.decl.not.allowed.here], probed), so the
-    // pre-M2 cell only passed as a TEXTUAL admit on a non-compiling
-    // file; the class spelling exercises the IDENTICAL anon-exclusion
-    // boundary in legal Java, keeping the cell flag-on with mirror
-    // authority (the assertion is unchanged).
+    // ([compiler.err.annotation.decl.not.allowed.here], probed), so a
+    // namesake spelled that way only passes as a TEXTUAL admit on a
+    // non-compiling file; the class spelling exercises the IDENTICAL
+    // anon-exclusion boundary in legal Java, keeping the cell flag-on
+    // with mirror authority (the assertion is unchanged).
     write(wildcardRoot, "NamespaceWildcard163.java", """
         import jakarta.enterprise.inject.*;
         \u0040Produces
@@ -16348,8 +16346,10 @@ final class FrameworkEntrypointFactsTest {
    * `Outer4$Nested#real`, RED): a NESTED type inside a non-candidate
    * abstract outer whose ONLY bean-defining evidence is the carrier
    * VALUE, with a REAL `@Inject` member. Today the nested arm admits
-   * through the raw `cdiBeanDeclared` (FIS:223 → FES:572-578 →
-   * cdiBeanDeclared:594-597) and the resolved-callee injection fact
+   * through the raw `cdiBeanDeclared` (FrameworkInjectionScanning's
+   * member bean gate →
+   * FrameworkEntrypointScanning.isQuarkusBeanCandidateDeclared →
+   * cdiBeanDeclared) and the resolved-callee injection fact
    * mints. Post-GREEN the nested type is not a candidate, the
    * fallback @Path arm declines, and the fact-level filter drops it.
    */
@@ -16389,13 +16389,16 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K250i (E-add-2, inherited-observer arm, RED — every IOS:154-168
-   * conjunct spelled: class kind, NOT vetoed (IOS:162-163 returns
-   * true before cdiBeanDeclared), abstract modifier, a canonical
+   * K250i (E-add-2, inherited-observer arm, RED — every
+   * InheritedObserverScanning.isAbstractObservesBeanBase
+   * conjunct spelled: class kind, NOT vetoed (the veto arm of
+   * isAbstractObservesBeanBase returns true before cdiBeanDeclared),
+   * abstract modifier, a canonical
    * @Observes method, and the base's ONLY bean-defining evidence =
    * the carrier VALUE — on the CLASS-level block cdiBeanDeclared reads
-   * (file.classAnnotationBlock, FES:592; the first draft put it on the
-   * method and pinned nothing — folded from the RED-probe run)): today `cdiBeanDeclared` (IOS:167 → FES:592)
+   * (file.classAnnotationBlock, FrameworkEntrypointScanning.cdiBeanDeclared)):
+   * today `cdiBeanDeclared` (the cdiBeanDeclared consult inside
+   * isAbstractObservesBeanBase)
    * counts the VALUE, the base witnesses, and the CONCRETE @ApplicationScoped
    * subclass gains the inherited-observer entrypoint fact. Post-GREEN
    * the base is not bean-evidenced and the witness declines. The #172
@@ -19195,10 +19198,9 @@ final class FrameworkEntrypointFactsTest {
   /**
    * K204 (#302 D1 — the WILDCARD-IMPORT ADMIT-CONTROL arm the issue
    * routes here; the reject arm's IGNORABLE_TOLERANT_TAIL production
-   * is #300's — the k226 pattern, RECEIPTED not pinned): the
+   * is #300's — the k226 pattern, documented not pinned): the
    * ignorable-INTERIOR on-demand import {@code import
-   * jakarta.inject\u200C.*;} (the #340 CR1 spelling per thread
-   * 4980952702 — U+200C INSIDE the identifier, stripped by JLS 3.3
+   * jakarta.inject\u200C.*;} (#340 CR1 — U+200C INSIDE the identifier, stripped by JLS 3.3
    * before lexing) normalizes to the row's canonical package (the
    * #302 D5-widened classes) and the arbiter's on-demand arm fires —
    * the wildcard-bound simple {@code @Inject} ADMITS (this PR's
@@ -19216,16 +19218,15 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k204IgnorableTailedWildcardImportAdmitControl() throws IOException {
     Path root = quarkusRoot("quarkus-k204/src/main/java");
-    // FIX batch M4 (probe-receipted, scratch run 2026-12-24): the
-    // former jakarta/inject\u200C stub is REMOVED — javac strips
-    // U+200C (JLS 3.3) before lexing, so Host204's
+    // javac strips U+200C (JLS 3.3) before lexing, so Host204's
     // `import jakarta.inject\u200C.*;` resolves against the PLAIN
     // jakarta/inject stub writeJakartaStubs already provides (probed:
     // Host204 compiles CLEAN with codes=[] either way, the admit
-    // stands). The extra stub was redundant AND harmful: after the
+    // stands — no \u200C-suffixed stub is needed). Such an extra stub
+    // is actively harmful: after the
     // strip its package declaration `package jakarta.inject\u200C;`
-    // denoted the SAME package as the plain stub, and its file
-    // carried [compiler.err.duplicate.class] (probed) — an un-receipted
+    // denotes the SAME package as the plain stub, and its file
+    // carries [compiler.err.duplicate.class] (probed) — an
     // COMPILED_ERRORS row in every scan using this fixture, and a
     // degradation-row source (the Phase-B channel) with no bearing on
     // the cell's arm.
@@ -19849,8 +19850,7 @@ final class FrameworkEntrypointFactsTest {
    * (the import cannot bind an inaccessible type — JLS 6.6.1 — so
    * it never shadows). Control: the sub-500-char shape is pinned by
    * the k349/k350 pair; this cell owns only the past-floor shape.
-   * SHAPE-SHIFT DISCLOSURE (FIX batch M5, the GREEN_02 field
-   * surgery): {@code Outer} also declares {@code public static
+   * SHAPE-SHIFT DISCLOSURE (the field surgery): {@code Outer} also declares {@code public static
    * final int Inject = 1}, so {@code import static
    * holder.Outer.Inject;} now RESOLVES to that FIELD — a field-form
    * import binds no member type and never shadows the on-demand
@@ -20427,13 +20427,12 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K378 (CodeRabbit round 1, thread 500151624689): a NON-STATIC
+   * K378: a NON-STATIC
    * inherited member class is not importable through a single-static
-   * import — the round-1 name-set consult vetoed the wildcard admit
-   * (a false decline on a compiling-or-not file) and the
-   * declaration-level recheck (staticImportableMemberType) restored
-   * it. SHAPE-SHIFT DISCLOSURE (FIX batch M5, the GREEN_02 field
-   * surgery): {@code Holder378} also declares {@code public static
+   * import — a name-set consult that vetoes the wildcard admit here
+   * is a false decline on a compiling-or-not file; the
+   * declaration-level recheck (staticImportableMemberType) restores
+   * the admit. SHAPE-SHIFT DISCLOSURE (the field surgery): {@code Holder378} also declares {@code public static
    * final int Inject = 1}, so {@code import static
    * x.Holder378.Inject;} now RESOLVES to that FIELD — the pre-surgery
    * prose said the import "fails to import from demo"; with the field
@@ -20491,12 +20490,11 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K379 (CodeRabbit round 1, thread 500151624689): a PROTECTED
+   * K379: a PROTECTED
    * inherited member type inaccessible across packages binds nothing
    * through a single-static import — the protected {@code @interface
    * Inject} inside x.Parent379 is inherited into x.Holder379 but NOT
-   * accessible from demo.Host379's unit. SHAPE-SHIFT DISCLOSURE (FIX
-   * batch M5, the GREEN_02 field surgery): {@code Holder379} also
+   * accessible from demo.Host379's unit. SHAPE-SHIFT DISCLOSURE (the field surgery): {@code Holder379} also
    * declares {@code public static final int Inject = 1}, so the
    * static import now RESOLVES to that FIELD — the pre-surgery prose
    * said "the import fails"; with the field present it succeeds as a
@@ -20592,13 +20590,12 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K381 (CodeRabbit round 5, thread 5004921034): the holder's OWN
+   * K381: the holder's OWN
    * member type of the simple name HIDES the inherited one (JLS 8.1)
    * — a non-static own {@code class Inject} inside
    * {@code x.Holder381} hides {@code Parent381}'s public
    * {@code @interface Inject}, and the single-static import can never
-   * bind the hidden type form. SHAPE-SHIFT DISCLOSURE (FIX batch M5,
-   * the GREEN_02 field surgery): {@code Holder381} also declares
+   * bind the hidden type form. SHAPE-SHIFT DISCLOSURE (the field surgery): {@code Holder381} also declares
    * {@code public static final int Inject = 1}, so {@code import
    * static x.Holder381.Inject;} now RESOLVES to that FIELD — the
    * pre-surgery prose said the import "binds the holder's own
@@ -22183,18 +22180,17 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K411 (CodeRabbit thread 5026446848): a NESTED superclass's dotted
+   * K411: a NESTED superclass's dotted
    * resolved spelling ({@code p.Outer.Parent}) must carry the matched
    * declaration RENDERING into the inherited-member arithmetic — the
    * scanner renders member identities {@code $}-joined
-   * ({@code p.Outer$Parent$Inject}), so the dotted comparison never
-   * matched and the inherited annotation type never vetoed (a false
+   * ({@code p.Outer$Parent$Inject}), so a dotted comparison never
+   * matches and the inherited annotation type never vetoes (a false
    * DEFINITE; javac-probed P1b: the shape compiles with the
    * inherited type winning the binding, no ambiguity error). The
    * holder resolves, has no own {@code Inject} member, and INHERITS
    * the interface-owned member type (implicitly public static, JLS
-   * §9) — DECLINE. SHAPE-SHIFT DISCLOSURE (FIX batch M5, the GREEN_02
-   * field surgery): the control holder {@code HolderInert} ALSO
+   * §9) — DECLINE. SHAPE-SHIFT DISCLOSURE (the field surgery): the control holder {@code HolderInert} ALSO
    * declares {@code public static final int Inject = 1}, so
    * Host411b's static import now RESOLVES to that FIELD — the
    * pre-surgery prose called the control a "member-free nested
@@ -22906,22 +22902,18 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K424 (CodeRabbit round 16, thread 5033862008 — REFUTED BY
-   * PROBE pre-S2b, REPLACED by the mirror-table mechanism in S2b
-   * Phase C, PLAN-354 §5.2): the finding claimed a nested class
+   * K424: a nested class
    * named {@code A$B} with a wildcard-bound constructor
-   * {@code A$B(Store)} bypasses the constructor-shape guard (the raw
-   * {@code $}-split yields segment {@code B}) and mints a METHOD
-   * point. Pre-Phase-C probe (scratch, deleted): the TEXTUAL member
-   * extraction never emitted ANY method whose name contains
-   * {@code $} — the constructor never reached the shape guard or the
-   * arbiter, and no fact of any type minted; the bot's harm did not
-   * reproduce THROUGH THE TEXTUAL LANE. Post-Phase-C (the
-   * mirror-primary {@code methods} table, the k424 coupling receipt):
+   * {@code A$B(Store)} must not mint a METHOD
+   * point. The TEXTUAL member
+   * extraction never emits ANY method whose name contains
+   * {@code $} — the constructor never reaches the shape guard or the
+   * arbiter, and no fact of any type mints through the textual lane.
+   * Under the mirror-primary {@code methods} table (S2b Phase C)
    * the constructor DOES surface (javac parses {@code $}-names
    * natively; the member name is the owner's simple name
-   * {@code A$B}), and the guard — now join-aware in its receipted
-   * over-approximation direction — CUTS the constructor shape
+   * {@code A$B}), and the join-aware guard — over-approximating in
+   * its decline direction — CUTS the constructor shape
    * ({@code demo.Host424$A$B} admits {@code A$B} as a possible
    * simple-name segment), so the WILDCARD arm declines and no fact
    * mints under the NEW mechanism either: the constructor mint stays
@@ -22929,7 +22921,7 @@ final class FrameworkEntrypointFactsTest {
    * pinning the no-mint; c2 (the predicate arm) pins the guard's
    * flip. Control: a genuine wildcard-bound METHOD (no
    * {@code $} in name) in the same class keeps its admit — the
-   * class's members ARE scanned.
+   * class's members ARE scanned. Fixture provenance: PLAN-354.
    */
   @Test
   void k424DollarNameNestedConstructorStaysRegistryOnly() throws IOException {
@@ -23238,7 +23230,7 @@ final class FrameworkEntrypointFactsTest {
   // MirrorCompileErrorDegradationFlagOffTest.
 
   /**
-   * D3 (PLAN-354 §5.3, cell d3 — the k412/k427 top-level arms of the
+   * D3 (cell d3 — the k412/k427 top-level arms of the
    * d3-d5 regression battery): the consult's answers on shapes the
    * walk answers today, pinning that the mirror-primary path yields
    * the IDENTICAL rendering (a divergence is a finding, not an
@@ -23248,8 +23240,8 @@ final class FrameworkEntrypointFactsTest {
    * ({@code interface Outer$Markers} inside {@code Container}) renders
    * the same RAW string the walk once cross-wired — javac never sees
    * it (no in-scope {@code Outer} at the holder), the dotted spelling
-   * resolves the true TOP-LEVEL {@code demo.Outer$Markers}. RED today:
-   * the consult stub answers empty.
+   * resolves the true TOP-LEVEL {@code demo.Outer$Markers}. Fixture
+   * provenance: PLAN-354.
    */
   @Test
   void d3TopLevelDottedBatteryAnswersMatchTheWalk() throws IOException {
@@ -23301,14 +23293,14 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * D4 (PLAN-354 §5.3, cell d4 — the k422 arm of the d3-d5 regression
+   * D4 (cell d4 — the k422 arm of the d3-d5 regression
    * battery): the ENCLOSING-SCOPE shape — a nested holder whose
    * in-scope member {@code Outer.Markers} (declaring the member
    * {@code @interface Inject}) shadows the member-free TOP-LEVEL
    * namesake (JLS 6.3/6.4.1, javac-probed D1). The consult must answer
    * {@code demo.Container$Outer$Markers} — byte-identical to the
    * walk's k422 answer. Controls: the top-level holder resolves the
-   * top-level namesake. RED today: the consult stub answers empty.
+   * top-level namesake. Fixture provenance: PLAN-354.
    */
   @Test
   void d4EnclosingScopeBatteryAnswerMatchesTheWalk() throws IOException {
@@ -23361,13 +23353,13 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * D5 (PLAN-354 §5.3, cell d5 — the k428 arm of the d3-d5 regression
+   * D5 (cell d5 — the k428 arm of the d3-d5 regression
    * battery): the NESTED-HOLDER OWN-MEMBER shape — the holder's own
    * {@code $}-bearing level declares the dotted spelling's qualifier
    * and full rendering ({@code demo.Container$Outer$Markers}, the
    * member {@code @interface Inject} inside). The consult must answer
-   * it — byte-identical to the walk's post-k428 answer. RED today: the
-   * consult stub answers empty.
+   * it — byte-identical to the walk's post-k428 answer. Fixture
+   * provenance: PLAN-354.
    */
   @Test
   void d5NestedHolderOwnMemberBatteryAnswerMatchesTheWalk() throws IOException {
@@ -23410,24 +23402,24 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * D6 (PLAN-354 pre-push area-chartered fixture pass, FIX_07): a
+   * D6: a
    * TYPE_USE-ANNOTATED qualified superinterface —
    * {@code implements @Tag Outer.Markers} — is UNWRAPPED STRUCTURALLY
-   * per the consult's own javadoc contract (the k420 receipt: the
+   * per the consult's own javadoc contract (the k420 rule: the
    * match is on the tree structure, never on source text). javac
    * models the annotated clause as a MEMBER_SELECT whose QUALIFIER is
-   * the AnnotatedTypeTree — {@code (@Tag Outer).Markers} — so the
-   * pre-fix unwrap loop (which fires only when the CLAUSE ITSELF is
-   * an AnnotatedTypeTree) never ran, {@code dottedNameOf} hit the
-   * annotated qualifier and answered null, and the consult returned
+   * the AnnotatedTypeTree — {@code (@Tag Outer).Markers} — so an
+   * unwrap loop that fires only when the CLAUSE ITSELF is
+   * an AnnotatedTypeTree never runs, {@code dottedNameOf} hits the
+   * annotated qualifier and answers null, and the consult returns
    * EMPTY on a clean compiling unit: a wrong UNPROVABLE where javac
-   * proves the binding (probe receipts, scratch: compact
+   * proves the binding (javac rejects nothing here — compact
    * {@code @Tag Outer.Markers}, spaced {@code @ Tag Outer.Markers},
-   * and a same-file tag spelling ALL answered empty pre-fix, while a
-   * replica pass showed {@code getElement} on the clause resolves
+   * and a same-file tag spelling must ALL resolve; a replica pass
+   * shows {@code getElement} on the clause resolves
    * {@code demo.Outer$Markers} with a same-CU elementPath — the fix
    * is the qualifier-recursive unwrap in {@code dottedNameOf}).
-   * RED pre-fix: Optional.empty.
+   * Fixture provenance: PLAN-354.
    */
   @Test
   void d6AnnotatedQualifiedClauseBindsThroughTheConsult() throws IOException {
@@ -23550,7 +23542,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K432 (round 17, thread 5039303628): a member-declared
+   * K432: a member-declared
    * {@code @interface Resource} shadows the canonical single-type
    * import (JLS 6.4.1) — the enrichment's canonical decision was
    * the SHADOW-BLIND {@code hasCanonicalResourceAnnotation}
@@ -23859,23 +23851,23 @@ final class FrameworkEntrypointFactsTest {
             + "namesake — the unshadowed wildcard admit stands; facts: "
             + injections);
   }  // ------------------------------------------------------------------
-  // S2b slice #354 (PLAN-354 §4.2 RED): producer-arm consult / QCR
+  // S2b slice #354: producer-arm consult / QCR
   // reference cells transplanted from the #340 reference tree
   // (1cfc22a3): k182b, k190, k353u (the qualified-canonical
   // cross-file-namesake producer decline), plus the scannerFor helper
   // they consult. The k351/k353/k357 family and the injection-lane
   // cells (k203, k203u, k346, k347, k352, k356) were held out of
-  // RED_01 — see the RED receipts in the PR record.
+  // the first RED batch — see the RED receipts in the PR record.
   // ------------------------------------------------------------------
 
 
   /**
-   * K182b (#302 D4, RED on main): an INHERITED member
+   * K182b (#302 D4): an INHERITED member
    * {@code @interface Produces} shadows the canonical single-type
    * import at the producer admit (JLS 6.4.1 — inherited member types
    * sit ABOVE a single-type import; the #301 D5 discipline applied to
-   * the producer walk). Pre-fix the producer arm consults only the
-   * same-file member shadow — {@code Base182b.Produces} is inherited
+   * the producer walk). A producer arm that consults only the
+   * same-file member shadow misses {@code Base182b.Produces} (inherited)
    * and the simple spelling false-admits a non-CDI producer (a false
    * DEFINITE feeding producerEvidenceOwners under C7vvC). The
    * CLEAN control (same package, no inheritance) keeps its candidate —
@@ -23952,15 +23944,15 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K190 (#302 D4, de-mis-routed from #301): the QUALIFIED spelling
+   * K190 (#302 D4): the QUALIFIED spelling
    * {@code @jakarta.enterprise.inject.Produces} always names the real
    * annotation — a member-scope or INHERITED namesake shadows only the
    * SIMPLE spelling (per-occurrence, the K196 both-spellings lesson;
    * a single-type + single-static pair would be the compile conflict,
    * never shadowing). Host190 extends ShadowBase190 so the
    * inherited-Produces shadow is probed on the simple spelling only:
-   * the simple method declines, the qualified method emits. RED on
-   * main for the simple arm (the inherited conjunct is k182b's fix).
+   * the simple method declines, the qualified method emits (the
+   * inherited conjunct is k182b's fix).
    */
   @Test
   void k190QualifiedProducesBypassesInheritedShadow() throws IOException {
@@ -24001,8 +23993,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K353u (#340 CR2, thread 4981606956 — the bot's own spelling, at
-   * the helper level): the tolerantly-parsed
+   * K353u (#340 CR2): the tolerantly-parsed
    * {@code import jakart\\u200Ca.enterprise.inject.*;} IS the CDI
    * wildcard (wildcardCdiImporter, the parser-recognition PIN), and
    * the producer predicate declines its simple {@code @Produces}
@@ -24011,19 +24002,15 @@ final class FrameworkEntrypointFactsTest {
    * end-to-end emission for the whole root, so the pipeline-level
    * arm lives in k353's plain spelling).
    *
-   * <p>FIX_06 (OCR round 4, T1 — the pins-nothing receipt): the
-   * original fixture built a USABLE mirror, and the illegal
+   * <p>The illegal
    * {@code \u200C} spelling makes {@code Host353u} COMPILED_ERRORS
    * — so the M2 wildcard-dependent wholesale decline
    * ({@code !(wildcardDependentAdmit && COMPILED_ERRORS)}, the
-   * admit's LAST conjunct) fired FIRST and masked the namesake arm.
-   * Mutation-probed: neutralizing
-   * {@code crossFileSamePackageNamesakeShadowsWildcard} kept the
-   * cell green (pins-nothing); neutralizing BOTH conjuncts flipped
-   * it — the M2 decline was the sole operative decline. The RED
-   * receipt reconciles: pre-slice BOTH the namesake arm and the M2
-   * decline were absent, so RED never discriminated which arm
-   * flipped it. The fix runs the cell on the MIRROR-DEGRADED
+   * admit's LAST conjunct) would fire FIRST and mask the namesake arm
+   * (mutation-probed: neutralizing
+   * {@code crossFileSamePackageNamesakeShadowsWildcard} alone kept the
+   * cell green — pins-nothing; neutralizing BOTH conjuncts flipped
+   * it). The cell therefore runs on the MIRROR-DEGRADED
    * scanner shape (an extra declared source root that does not
    * exist on disk trips {@code missing_source_root} — a
    * build-failed javac index — so {@code mirrorCompiledStateOf}
@@ -24032,7 +24019,7 @@ final class FrameworkEntrypointFactsTest {
    * consults — wildcardCdiImporter, samePackageTypeCandidates —
    * are mirror-independent). There the namesake arm is the ONLY
    * decline: the cell flips under the namesake-neutralizing
-   * mutation (probe-verified RED) and pins the JLS 6.4.1 shadow
+   * mutation and pins the JLS 6.4.1 shadow
    * semantics in the textual-degradation lane. The M2
    * COMPILED_ERRORS decline lane stays pinned by B1 (its clean
    * sibling control).
@@ -24059,7 +24046,7 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject Gadget353u dep;
         }
         """);
-    // FIX_06: the missing extra root degrades the mirror to
+    // The missing extra root degrades the mirror to
     // NOT_COMPILED (missing_source_root => buildFailed index), so the
     // M2 COMPILED_ERRORS wholesale decline cannot mask the namesake
     // arm — the mutation-derived discriminator.
@@ -24076,8 +24063,8 @@ final class FrameworkEntrypointFactsTest {
     SourceMetadataScannerState.MethodInfo make =
         SourceMetadataScanner.methods(host).stream()
             .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
-    // The scanner rides the GREEN signature change (PLAN-354 §4.1
-    // hunk (i)).
+    // The scanner rides the cdiProducerAnnotation signature change
+    // (scanner-carrying, the k182b inherited-namesake conjunct).
     assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
             scanner, host, scanner.ownerTypeFor(host, make), make.annotationBlock()),
         "the cross-file same-package namesake shadows the tolerantly "
@@ -24085,7 +24072,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K351 (#340 CR2, thread 4981606934): a member type named
+   * K351 (#340 CR2): a member type named
    * {@code jakarta} makes the qualified
    * {@code @jakarta.enterprise.inject.Produces} spelling NON-CDI (JLS
    * 6.5.2/6.5.5.1 — the qualified name's ROOT resolves to the member
@@ -24093,7 +24080,7 @@ final class FrameworkEntrypointFactsTest {
    * NO producer evidence and the {@code @Inject} member does not mint.
    * Controls: the same chain named {@code net} keeps the qualified
    * spelling canonical (k351b); a member named {@code Produces} does
-   * NOT disable the qualified spelling (k351c — the bot's
+   * NOT disable the qualified spelling (k351c — the
    * keep-behavior cell, the K142/K81 family); the ROOT arms fire for
    * a same-CU TOP-LEVEL namesake (k351e), a cross-FILE same-package
    * namesake (k351f), an INHERITED member namesake (k351g), and the
@@ -24102,23 +24089,21 @@ final class FrameworkEntrypointFactsTest {
    * field mint declines under the same root shadow while the
    * out-of-scope control keeps minting.
    *
-   * <p>Fixture adaptation (PLAN-354 rev 5): {@code @ApplicationScoped}
-   * on the nested owners — the reference's non-strict-mode bean channel
-   * depends on the S3a (#356) member-gate arm; the
-   * annotation-resolution arms under test are independent of
-   * bean-defining mode.
+   * <p>{@code @ApplicationScoped} sits on the nested owners for the
+   * non-strict-mode bean channel, which depends on the S3a (#356)
+   * member-gate arm; the annotation-resolution arms under test are
+   * independent of bean-defining mode.
    *
-   * <p>Fixture correction (PLAN-354 rev 6): {@code @ApplicationScoped}
-   * lives on the clean controls only — a bean-defining annotation on
-   * the shadowed owners would satisfy the e2e zero-asserts through
-   * the bean-defining route forever. The shadowed owners
-   * (Factory351/351e/351f/351g/351h) keep reference fidelity (no
-   * bean-defining annotation): these e2e zero-asserts pass VACUOUSLY
-   * until #356 (S3a) lands the member-gate producer-evidence arm,
-   * whereupon they become discriminating — the receipted
+   * <p>{@code @ApplicationScoped} lives on the clean controls ONLY —
+   * a bean-defining annotation on the shadowed owners would satisfy
+   * the e2e zero-asserts through the bean-defining route forever. The
+   * shadowed owners (Factory351/351e/351f/351g/351h) keep reference
+   * fidelity (no bean-defining annotation): these e2e zero-asserts
+   * pass VACUOUSLY until #356 (S3a) lands the member-gate
+   * producer-evidence arm, whereupon they become discriminating — the
    * interim-deadness pattern; #356's plan inherits these asserts.
    * This slice's discriminating arms are the helper-level predicate
-   * pins below (probe-verified green, PLAN-354 §4.2 rev 6).
+   * pins below (probe-verified green). Fixture provenance: PLAN-354.
    */
   @Test
   void k351MemberTypeNamedJakartaShadowsQualifiedProduces() throws IOException {
@@ -24246,8 +24231,7 @@ final class FrameworkEntrypointFactsTest {
     // The CROSS-FILE same-package arm rides its OWN root: a top-level
     // demo/jakarta.java namesake binds the root for EVERY same-package
     // CU (JLS 6.4.1/6.5.2), so sharing a root with the net/Produces
-    // controls would shadow those controls' qualified spellings too —
-    // the first RED run's entanglement, receipted.
+    // controls would shadow those controls' qualified spellings too.
     Path crossFileRoot = quarkusRoot("quarkus-k351f/src/main/java");
     write(crossFileRoot, "demo/Widget351f.java", """
         package demo;
@@ -24332,7 +24316,7 @@ final class FrameworkEntrypointFactsTest {
     // comment): the file name deliberately mismatches the factory's
     // name so the member gate's producer-evidence arm (the NESTED
     // route; a top-level producer-only owner is declined by the
-    // 4950954399 ruling, follow-up #338) still serves the factory.
+    // componentOrPath rule, follow-up #338) still serves the factory.
     SemanticCallFacts topLevelFacts = analyze(
         AnalysisContext.Framework.QUARKUS, topLevelRoot,
         List.of(metadata("quarkus-cdi-annotations")));
@@ -24357,13 +24341,13 @@ final class FrameworkEntrypointFactsTest {
         "a cross-FILE same-package top-level jakarta shadows the ROOT "
             + "(JLS 6.4.1/6.5.2 — the namesake binds the root for every "
             + "same-package CU); facts: " + crossFileInjections);
-    // The helper-level predicate receipts: every root-shadow arm flips
-    // cdiProducerAnnotation TRUE -> FALSE with the fix (probe-receipted
-    // TRUE today), and the net-named control keeps admitting. The
+    // The helper-level predicate pins: every root-shadow arm flips
+    // cdiProducerAnnotation TRUE -> FALSE under the guard (probed
+    // TRUE without it), and the net-named control keeps admitting. The
     // end-to-end zeros above are guards; note the members ride the
     // NESTED producer-evidence arm of the member gate — a TOP-LEVEL
-    // producer-only owner is declined by the 4950954399 ruling
-    // (componentOrPath, follow-up #338), which is why these factories
+    // producer-only owner is declined by the componentOrPath rule
+    // (follow-up #338), which is why these factories
     // are nested.
     SourceMetadataScanner scanner = scannerFor(
         AnalysisContext.Framework.QUARKUS, root,
@@ -24385,8 +24369,8 @@ final class FrameworkEntrypointFactsTest {
       SourceMetadataScannerState.MethodInfo make = SourceMetadataScanner.methods(file)
           .stream().filter(m -> m.name().equals("make")).findFirst().orElseThrow();
       String owner = active.ownerTypeFor(file, make);
-      // The scanner rides the GREEN signature change (PLAN-354 §4.1
-      // hunk (i)).
+      // The scanner rides the cdiProducerAnnotation signature change
+      // (scanner-carrying, the k182b inherited-namesake conjunct).
       boolean producer = SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
           active, file, owner, make.annotationBlock());
       if (fileName.equals("Outer351b.java")) {
@@ -24405,16 +24389,16 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K351d (#340 CR2, thread 4981606934 — the registry-lane sibling):
+   * K351d (#340 CR2 — the registry-lane sibling):
    * the qualified {@code @jakarta.inject.Inject} FIELD spelling
    * declines under the same jakarta-member root shadow (the registry
    * consult's canonical arm), while a class OUTSIDE the member's
    * enclosing scope keeps minting the qualified spelling — and the
    * SIMPLE spelling is untouched (no root shadow for it).
    *
-   * <p>Fixture adaptation (PLAN-354 rev 5): {@code @ApplicationScoped}
-   * on the nested owners — the reference's non-strict-mode bean channel
-   * depends on the S3a (#356) member-gate arm; the
+   * <p>{@code @ApplicationScoped} sits on the nested owners for the
+   * non-strict-mode bean channel, which depends on the S3a (#356)
+   * member-gate arm; the
    * annotation-resolution arms under test are independent of
    * bean-defining mode.
    */
@@ -24482,35 +24466,36 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K353 (#340 CR2, thread 4981606956): a same-package TOP-LEVEL
+   * K353 (#340 CR2): a same-package TOP-LEVEL
    * {@code Produces} declaration in ANOTHER selected compilation
    * unit shadows the on-demand CDI wildcard (JLS 6.4.1) — a simple
    * {@code @Produces} in the package binds to the namesake, and the
    * method grants its owner NO producer evidence. This cell uses the
    * PLAIN wildcard spelling end-to-end; the explicit-import control
-   * stays AUTHORITATIVE over the cross-file namesake. (The bot's
+   * stays AUTHORITATIVE over the cross-file namesake. (The
    * {@code jakart\\u200Ca} spelling is probed at the helper level in
    * k353u — an illegal-character source suppresses the whole root's
-   * end-to-end emission, probe-receipted, so the end-to-end arm
+   * end-to-end emission, so the end-to-end arm
    * cannot discriminate there.)
    *
-   * <p>Fixture adaptation (PLAN-354 rev 5): {@code @ApplicationScoped}
-   * on the nested owners — the reference's non-strict-mode bean channel
-   * depends on the S3a (#356) member-gate arm; the
+   * <p>{@code @ApplicationScoped} sits on the nested owners for the
+   * non-strict-mode bean channel, which depends on the S3a (#356)
+   * member-gate arm; the
    * annotation-resolution arms under test are independent of
    * bean-defining mode.
    *
-   * <p>Fixture correction (PLAN-354 rev 6): {@code @ApplicationScoped}
-   * lives on the clean controls only — a bean-defining annotation on
-   * the shadowed owner would satisfy the e2e zero-assert through the
-   * bean-defining route forever. The shadowed owner (Host353b) keeps
-   * reference fidelity (no bean-defining annotation): this e2e
+   * <p>{@code @ApplicationScoped} lives on the clean controls ONLY —
+   * a bean-defining annotation on the shadowed owner would satisfy
+   * the e2e zero-assert through the bean-defining route forever. The
+   * shadowed owner (Host353b) keeps reference fidelity (no
+   * bean-defining annotation): this e2e
    * zero-assert passes VACUOUSLY until #356 (S3a) lands the
    * member-gate producer-evidence arm, whereupon it becomes
-   * discriminating — the receipted interim-deadness pattern; #356's
+   * discriminating — the interim-deadness pattern; #356's
    * plan inherits this assert. This slice's discriminating arms are
    * the wildcard-vs-namesake arms (k353u pins the same predicate at
-   * the helper level, probe-verified green, PLAN-354 §4.2 rev 6).
+   * the helper level, probe-verified green). Fixture provenance:
+   * PLAN-354.
    */
   @Test
   void k353SamePackageNamesakeShadowsTheCdiWildcard() throws IOException {
@@ -24573,26 +24558,26 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K353c (#340 CR2, thread 4981606956 — the no-namesake PIN): with
+   * K353c (#340 CR2 — the no-namesake PIN): with
    * NO same-package namesake the wildcard positive stands — the
    * simple {@code @Produces} admits through the on-demand import and
    * grants owner evidence (the K143/K222 family).
    *
-   * <p>Fixture adaptation (PLAN-354 rev 5): {@code @ApplicationScoped}
-   * on the nested owners — the reference's non-strict-mode bean channel
-   * depends on the S3a (#356) member-gate arm; the
+   * <p>{@code @ApplicationScoped} sits on the nested owners for the
+   * non-strict-mode bean channel, which depends on the S3a (#356)
+   * member-gate arm; the
    * annotation-resolution arms under test are independent of
    * bean-defining mode.
    */
   @Test
   void k353cWildcardWithoutNamesakeStillAdmits() throws IOException {
     Path root = quarkusRoot("quarkus-k353c/src/main/java");
-    // FIX batch M9 (family F1 — bot 5045119993): the CDI producer stubs
-    // (the M2 writeCdiProducerStubs discipline). PROBED: WITHOUT the
+    // The CDI producer stubs
+    // (the writeCdiProducerStubs discipline): WITHOUT the
     // stubs the wildcard import jakarta.enterprise.inject.* leaves the
     // unit COMPILED_ERRORS (the empty test classpath's dependency-gap
     // shape), the compiled-state consult declines the WILDCARD producer
-    // admit, and the cell's positive arm — which asserted only
+    // admit, and the cell's positive arm — which asserts only
     // Host353c#dep, an EXPLICIT-IMPORT injection independent of the
     // producer admit — could pass VACUOUSLY. WITH the stubs the unit is
     // COMPILED_CLEAN (the mirror pin below) and the wildcard @Produces
@@ -24666,7 +24651,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K357 (#340 CR3, thread 4982254440): the qualified-canonical ROOT
+   * K357 (#340 CR3): the qualified-canonical ROOT
    * shadow gains the IMPORTED-root arms — a single-type import of a
    * type named like the root ({@code import other.jakarta;}) binds
    * the root to the TYPE (JLS 6.5.2/7.5.1), never the package, so the
@@ -24678,23 +24663,22 @@ final class FrameworkEntrypointFactsTest {
    * keeps the spelling canonical (the arm cannot self-shadow). The
    * registry lane rides the same helper.
    *
-   * <p>Fixture adaptation (PLAN-354 rev 5): {@code @ApplicationScoped}
-   * on the nested owners — the reference's non-strict-mode bean channel
-   * depends on the S3a (#356) member-gate arm; the
+   * <p>{@code @ApplicationScoped} sits on the nested owners for the
+   * non-strict-mode bean channel, which depends on the S3a (#356)
+   * member-gate arm; the
    * annotation-resolution arms under test are independent of
    * bean-defining mode.
    *
-   * <p>Fixture correction (PLAN-354 rev 6): {@code @ApplicationScoped}
-   * lives on the clean controls only — a bean-defining annotation on
-   * the shadowed owners would satisfy the e2e zero-asserts through
-   * the bean-defining route forever. The shadowed owners
+   * <p>{@code @ApplicationScoped} lives on the clean controls ONLY —
+   * a bean-defining annotation on the shadowed owners would satisfy
+   * the e2e zero-asserts through the bean-defining route forever. The shadowed owners
    * (Factory357/357c) keep reference fidelity (no bean-defining
    * annotation): these e2e zero-asserts pass VACUOUSLY until #356
    * (S3a) lands the member-gate producer-evidence arm, whereupon they
-   * become discriminating — the receipted interim-deadness pattern;
+   * become discriminating — the interim-deadness pattern;
    * #356's plan inherits these asserts. This slice's discriminating
    * arms are the helper-level predicate pins below (probe-verified
-   * green, PLAN-354 §4.2 rev 6).
+   * green). Fixture provenance: PLAN-354.
    */
   @Test
   void k357ImportedRootShadowsQualifiedCanonical() throws IOException {
@@ -24810,7 +24794,7 @@ final class FrameworkEntrypointFactsTest {
         "a single-static import resolving to a MEMBER TYPE named like "
             + "the root shadows the qualified spelling; facts: "
             + injections);
-    // #340 CR4 (thread 4983002823): the fixture now RESOLVES — the
+    // The fixture RESOLVES — the
     // imported Holder357c.jakarta carries the same nested
     // enterprise.inject.Produces chain as the ordinary-import
     // fixture — so the zero-count asserts a rejected VALID non-CDI
@@ -24826,8 +24810,8 @@ final class FrameworkEntrypointFactsTest {
     SourceMetadataScannerState.MethodInfo make357c =
         SourceMetadataScanner.methods(outer357c).stream()
             .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
-    // The scanner rides the GREEN signature change (PLAN-354 §4.1
-    // hunk (i)).
+    // The scanner rides the cdiProducerAnnotation signature change
+    // (scanner-carrying, the k182b inherited-namesake conjunct).
     assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
             scanner357, outer357c,
             scanner357.ownerTypeFor(outer357c, make357c),
@@ -24895,9 +24879,9 @@ final class FrameworkEntrypointFactsTest {
   }
 
   // ------------------------------------------------------------------
-  // S2b Phase B (PLAN-354 §5.1): the arbiter mirror compile-error
-  // check + the degraded-results model — the b-cell matrix. Pre-probe
-  // receipts (P0-P5, scratch run 2026-12-23, this lane's runtime JDK
+  // S2b Phase B: the arbiter mirror compile-error
+  // check + the degraded-results model — the b-cell matrix. Probe
+  // facts (this lane's runtime JDK
   // feature 27): the mirror DOES run in this harness;
   // errorCodesFor(Path) attributes per file (absolute normalized
   // key), returning e.g. [compiler.err.cant.resolve.location.args]
@@ -24938,9 +24922,8 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * FIX batch M2 (the GREEN_02 pre-sanction discipline, producer-side):
-   * the jakarta stubs PLUS the {@code Produces} stub the producer-admit
-   * cells' wildcard imports resolve — the M2 compiled-state consult
+   * The jakarta stubs PLUS the {@code Produces} stub the producer-admit
+   * cells' wildcard imports resolve — the compiled-state consult
    * declines wildcard admits on COMPILED_ERRORS files, so the
    * admit-precision cells' fixtures must be COMPILED_CLEAN to keep
    * pinning the ADMIT with mirror authority (assertions unchanged; the
@@ -24955,8 +24938,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * GREEN_02 (PLAN-354 §5.1.1 pre-sanction, the R9 dependency-gap
-   * surgery): the SPRING-side extension of the P0b stub discipline —
+   * The SPRING-side extension of the P0b stub discipline —
    * the annotations the flipped spring cells' fixtures import
    * (org.springframework.stereotype.Component,
    * jakarta.annotation.Resource, org.springframework.beans.factory
@@ -24995,7 +24977,7 @@ final class FrameworkEntrypointFactsTest {
 
   /** The release-parameterized form (b10's clamp arm). */
   private JavacSourceSymbolIndex mirrorFor(int release, Path sourceRoot) {
-    // FIX_21 (round 2, bot 5048758188): every mirror-dependent cell
+    // Every mirror-dependent cell
     // skips when the JVM has opted out of the index — the same guard
     // K116 receipts (the opt-out arm is K122's partition; these cells
     // pin the FLAG-ON behavior and orElseThrow would otherwise fail
@@ -25020,15 +25002,15 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * FIX_21 (round 2, bot 5048758188): the direct-lookup guard — the
+   * The direct-lookup guard — the
    * mirror-dependent cells that call {@code JavacSourceSymbolIndex.of}
    * directly (d6, d7, k353c, m2a, m2b, m3) skip when the JVM has
    * opted out of the index, the same K116 guard
    * {@link #mirrorFor(int, Path)} now receipts: the orElseThrow would
    * otherwise FAIL the cell under a process-wide
-   * {@code flpath.java.symbolindex=false} instead of skipping it (the
-   * RED receipt: all six errored with NoSuchElementException on the
-   * flag-off run). The dedicated flag-off cells (K122's partition) do
+   * {@code flpath.java.symbolindex=false} instead of skipping it (all
+   * six errored with NoSuchElementException on the flag-off run). The
+   * dedicated flag-off cells (K122's partition) do
    * not route through this helper and stay active.
    */
   private static JavacSourceSymbolIndex mirrorGuarded(AnalysisContext context) {
@@ -25042,14 +25024,14 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * B1 (PLAN-354 §5.1 b1, RED): a wildcard-bound {@code @Inject} on
+   * B1 (cell b1): a wildcard-bound {@code @Inject} on
    * a file the javac mirror reports COMPILED_ERRORS (an undefined
    * symbol in an unrelated method) must DECLINE the mint — the
    * import set of a non-compiling file is unprovable (DD-001 roadmap
-   * row 1; the consult's first conjunct). Pre-fix the mint never
-   * consults compiled state: the error file MINTS today (probe P0a
+   * row 1; the consult's first conjunct). A mint that never
+   * consults compiled state MINTS on the error file (javac
    * receipt: the injection fact formed with
-   * errorCodesFor=[compiler.err.cant.resolve.location.args]) — RED.
+   * errorCodesFor=[compiler.err.cant.resolve.location.args]).
    * The CLEAN control keeps its admit: the compiled-state verdict is
    * PER-FILE, never a scan-global degradation (the AGENTS
    * blast-radius rule pinned from the start).
@@ -25103,24 +25085,21 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * B15 (the DECLINE CORRECTION, owner ruling 2026-12-24 — rewritten
-   * from the reverted FIX_10 decoded-view fix; bot 5045013096 +
-   * validation 2, the CLEAN-file delegation blind spot): a CLEAN file
+   * B15 (the CLEAN-file delegation blind spot): a CLEAN file
    * with {@code import jakarta.inject.*;} AND an ESCAPE-SPELLED
    * explicit import {@code import other.\u0049nject;} — the escaped
    * import decodes (JLS 3.3) to a legal single-type import of the
    * simple name that provably wins the binding over the wildcard
    * (JLS 6.4.1), but every textual import arm is blind to it — the
    * foreign {@code @Inject} admitted as canonical (a false DEFINITE,
-   * the primary bug class). The decoded-view fix layer was ruled a
-   * scope violation; the DECLINE is the answer: the
+   * the primary bug class). The DECLINE is the answer: the
    * {@code unicodeEscapePresent} guard runs REGARDLESS of compiled
    * state (removed from the COMPILED_CLEAN skip set — a clean mirror
    * verdict proves the DECODED semantics, not the textual layer's
    * ability to see the imports), so the escape-bearing file declines
-   * the whole wildcard path. The over-decline is receipted (the S2a
-   * residual (a) class); the proper closure is the javac-first
-   * import-resolution consult (the filed follow-up). NOTE (the b3
+   * the whole wildcard path. The over-decline is the S2a
+   * residual (a) class; the proper closure is the javac-first
+   * import-resolution consult (the filed follow-up, #403). NOTE (the b3
    * harness convention): the text block's {@code \u0040} sequences
    * decode in the TEST's own source, so the fixture carries REAL
    * @ApplicationScoped/@Inject occurrences — only the IMPORT line is
@@ -25170,23 +25149,22 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * B3 (PLAN-354 §5.1 b3; the DECLINE CORRECTION flips the cell's
-   * direction, owner ruling 2026-12-24): a javac-CLEAN file carrying
+   * B3 (cell b3): a javac-CLEAN file carrying
    * a benign unicode escape (an escaped LOCAL VARIABLE spelling that
-   * JLS 3.3 decodes before tokenization — the file compiles). The
-   * Phase-B R1 skip-set admitted this file (COMPILED_CLEAN skipped
-   * the escape guard); the DECLINE CORRECTION removes the escape
-   * guard from that skip set — the guard's own premise (an eligible
+   * JLS 3.3 decodes before tokenization — the file compiles). A
+   * skip-set that admits this file on COMPILED_CLEAN misses the
+   * escape guard; the escape guard is NOT in that skip set — the
+   * guard's own premise (an eligible
    * escape in the REQUESTING file makes its import lines
    * unmatchable-raw; a clean mirror verdict proves the DECODED
    * semantics, not the textual layer's ability to see the imports)
    * holds for benign escapes too, so the file's wildcard admit now
-   * DECLINES. The over-decline is RECEIPTED (the S2a residual (a)
-   * class: a missed wildcard admit, never a false DEFINITE); the
+   * DECLINES. The over-decline is the S2a residual (a)
+   * class: a missed wildcard admit, never a false DEFINITE; the
    * proper closure is the javac-first import-resolution consult (the
-   * filed follow-up). The cell pins the DIRECTION CHANGE.
+   * filed follow-up, #403). The cell pins the DIRECTION CHANGE.
    *
-   * <p>GREEN FIXTURE SURGERY (receipted, GREEN_02): the occurrence is
+   * <p>The occurrence is
    * a REAL {@code @Inject} (decoded at test-compile time) with only
    * {@code \u0061ux} arming the guard — the b3 harness convention.
    */
@@ -25229,13 +25207,12 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * B5 (PLAN-354 §5.1 b5, RED): the non-blocking degradation
+   * B5 (cell b5): the non-blocking degradation
    * channel — a {@code javacCompileErrorDegradedFiles} section on
    * the facts output (the declinedDeclarations discipline,
-   * SemanticCallFacts:557-571 / the k156b writer-surface pattern:
+   * SemanticCallFacts' section builders / the k156b writer-surface pattern:
    * NEVER in diagnostics(), rendered ONLY when non-empty, one row
-   * per mirror error file). RED pre-fix: no such section exists —
-   * the error root's document lacks the key. Controls: the CLEAN
+   * per mirror error file). The CLEAN
    * root's document must keep the key ABSENT (the #108
    * byte-identity class: no output may gain a key). The flag-off
    * absence arm is b5-off in MirrorCompileErrorDegradationFlagOffTest.
@@ -25300,11 +25277,11 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * B6 (PLAN-354 §5.1 b6, keep-behavior PIN — the k353c/WsQ
+   * B6 (cell b6, keep-behavior PIN — the k353c/WsQ
    * precedent: pins CURRENT behavior, expected PASS pre- and
    * post-fix): the S2a escape-cell battery (k368/k369/k370) under a
    * RESOLVABLE root — the hosts' ONLY mirror errors are the escaped
-   * imports' unresolved targets (probe P6 receipt:
+   * imports' unresolved targets (javac receipt:
    * errorCodesFor=[compiler.err.doesnt.exist,
    * compiler.err.static.imp.only.classes.and.interfaces] on the
    * k368 host). Today the declines fire through the escape guard;
@@ -25313,7 +25290,8 @@ final class FrameworkEntrypointFactsTest {
    * transition observable: the error state exists NOW, so the
    * post-fix decline has mirror authority rather than vacuously
    * passing. The flag-off arm (guards still armed) is b6-off in
-   * MirrorCompileErrorDegradationFlagOffTest.
+   * MirrorCompileErrorDegradationFlagOffTest. Fixture provenance:
+   * PLAN-354.
    */
   @Test
   void b6EscapeBatteryDeclinesCarryMirrorErrors() throws IOException {
@@ -25375,12 +25353,12 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * B7 (PLAN-354 §5.1 b7 / R1, keep-behavior PIN — expected PASS
+   * B7 (cell b7, keep-behavior PIN — expected PASS
    * pre- and post-fix): a same-CU top-level {@code @interface
    * Inject} namesake plus the on-demand {@code jakarta.inject.*}
    * COMPILES CLEAN (the namesake is an annotation type — the
    * {@code @Inject} occurrence binds to it) and still DECLINES
-   * through the SHADOWING conjuncts: R1's skip-set is ONLY the
+   * through the SHADOWING conjuncts: the skip-set is ONLY the
    * malformed-import predicates — the always-run shadowing conjuncts
    * (same-package, single-static, competing supplier, plus
    * canonicalAmbiguity's same-CU arm) are NEVER skipped on a clean
@@ -25390,7 +25368,7 @@ final class FrameworkEntrypointFactsTest {
    * discriminating: the decline must survive the clean-file branch,
    * not ride an error-decline.
    *
-   * <p>FIX_06 (OCR round 4, the sibling-sweep receipt): the cell
+   * <p>The cell
    * discriminates the shadowing-conjunct FAMILY, not any single arm.
    * Mutation-probed: neutralizing canonicalAmbiguity's same-CU arm
    * (b) alone kept the cell green — the (d) same-package walk
@@ -25437,22 +25415,20 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * B8 (PLAN-354 §5.1 b8 / R2, predicate-level PIN — expected PASS
-   * pre- and post-fix, per the P5 probe): a wildcard-bound
+   * B8 (cell b8, predicate-level PIN — expected PASS
+   * pre- and post-fix): a wildcard-bound
    * {@code @VetoedProducer} on a COMPILED_ERRORS file must keep the
    * VETO ARMED — at the veto site the mirror's unprovable state
    * means the producer fact's wildcard dependence is UNPROVABLE, so
    * the veto consult must NOT consume the shared boolean (a
    * mirror-errors decline there would DISARM the veto and keep a
    * wildcard-dependent producer fact on an un-compilable file). The
-   * veto site calls the compiled-state consult ITSELF (R2's chosen
-   * design). INTERIM-DEADNESS RECEIPT (probe P5 + the ArcVetoScanning
-   * javadoc): {@code isArcVetoedProducerMethod} has NO production
+   * veto site calls the compiled-state consult ITSELF. INTERIM-DEADNESS: {@code isArcVetoedProducerMethod} has NO production
    * caller in this tree — its consumer (the member gate's
    * producer-evidence arm) rides S3a (#356) — so the end-to-end arm
-   * CANNOT be exercised here; this cell pins R2's semantics at the
-   * predicate level and #356's plan inherits the e2e arm. Probe P5
-   * receipts: veto=TRUE on the error file with
+   * CANNOT be exercised here; this cell pins the semantics at the
+   * predicate level and #356's plan inherits the e2e arm. Probe
+   * receipt: veto=TRUE on the error file with
    * errorCodesFor=[compiler.err.cant.resolve.location.args] and the
    * wildcard arm admitting the marker.
    */
@@ -25499,23 +25475,22 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * B8b (FIX_05, OCR round 3 finding S1 — predicate-level PIN, the
+   * B8b (predicate-level PIN, the
    * b8 interim-deadness precedent): the veto site's compiled-state
    * pre-check is NULL-SCANNER-TOLERANT. The method's FIRST consult
    * ({@code canonicalAnnotationOccurrences}) is documented
    * null-tolerant, and the producer-path sibling
    * ({@code cdiProducerAnnotation}) guards its mirror consult with
    * {@code null -> NOT_COMPILED} — "the degradation call shape" —
-   * but the pre-fix pre-check dereferenced the scanner
-   * unconditionally, so a null-scanner call THREW at the consult for
+   * but a pre-check that dereferences the scanner
+   * unconditionally makes a null-scanner call THROW at the consult for
    * the very shapes main completed without ever touching the scanner
    * (the no-occurrence short-circuit and the canonical-qualified
-   * hit). RED receipt (pre-fix, probed):
-   * {@code NullPointerException} at
-   * {@code MintArbitration.mirrorCompiledStateOf} reading
-   * {@code scanner.context} through the
-   * {@code ArcVetoScanning.isArcVetoedProducerMethod} pre-check, on
-   * the no-occurrence shape. Post-fix the null degrades to
+   * hit; probed: NullPointerException at
+   * MintArbitration.mirrorCompiledStateOf reading
+   * scanner.context through the
+   * ArcVetoScanning.isArcVetoedProducerMethod pre-check, on
+   * the no-occurrence shape). The null must degrade to
    * NOT_COMPILED (the sibling contract) and the predicate keeps
    * today's textual answers. RESIDUAL (the WILDCARD-occurrence shape
    * with a null scanner): it falls through to the shared predicate,
@@ -25577,24 +25552,24 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * B9 (PLAN-354 §5.1 b9 / R3, keep-behavior PINs — expected PASS
+   * B9 (cell b9, keep-behavior PINs — expected PASS
    * pre- and post-fix): the conflation cells. (a) A clean but
    * TYPE-LESS unit — {@code package-info.java} — returns EMPTY from
    * BOTH {@code errorCodesFor} and {@code typesIn}: indistinguishable
-   * from an absent file (probe P3 receipt), so the compiled-state
+   * from an absent file, so the compiled-state
    * accessor must classify it from the compiled-unit set, never from
    * these two lookups; the sibling wildcard host keeps its admit (the
    * package-info unit neither errors nor shadows — the analyze arm
    * runs). (b) A PARSE-COLLAPSED unit carries per-file errors
    * ([compiler.err.expected, compiler.err.illegal.start.of.type,
-   * compiler.err.premature.eof, ...] — probe P3 receipt) and an
+   * compiler.err.premature.eof, ...], probed) and an
    * error-typed entry in {@code typesIn}. Its e2e arm is UNREACHABLE
    * TODAY: the TEXTUAL pipeline refuses a top-level-type-less unit
-   * wholesale (TextLayer07:93 {@code IllegalStateException: Java
-   * source has no top-level type} — RED-run receipt, analyze()
-   * throws), so the collapsed unit can never reach a consult in this
+   * wholesale (SourceMetadataScannerTextLayer07 throws
+   * {@code IllegalStateException: Java source has no top-level type},
+   * analyze() throws), so the collapsed unit can never reach a consult in this
    * harness; the arm stays MIRROR-LEVEL (per-file errors present) and
-   * the per-file isolation receipt rides b1's clean-sibling control.
+   * the per-file isolation pin rides b1's clean-sibling control.
    */
   @Test
   void b9TypelessAndCollapsedUnitsDegradePerFile() throws IOException {
@@ -25632,9 +25607,10 @@ final class FrameworkEntrypointFactsTest {
             .filter(item -> item.caller().contains("HostB9#widget")).count(),
         "the package-info sibling is degradation-neutral — the clean "
             + "host keeps its admit; facts: " + injections);
-    // The parse-collapsed arm (see the javadoc receipt): MIRROR-LEVEL
+    // The parse-collapsed arm: MIRROR-LEVEL
     // ONLY — the textual pipeline refuses the unit wholesale
-    // (TextLayer07:93), so no analyze() over this root is possible.
+    // (SourceMetadataScannerTextLayer07's no-top-level-type throw), so
+    // no analyze() over this root is possible.
     Path collapsedRoot =
         quarkusRoot("quarkus-b9collapsed-sibling/src/main/java");
     writeJakartaStubs(collapsedRoot);
@@ -25660,10 +25636,10 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * B10 (PLAN-354 §5.1 b10 / R4, keep-behavior PIN — expected PASS
+   * B10 (cell b10, keep-behavior PIN — expected PASS
    * pre- and post-fix): a RELEASE-CLAMPED index (the estate's
-   * javaRelease above the analysis runtime's feature — probe P1
-   * receipt: release_clamped in diagnostics(), buildFailed=false)
+   * javaRelease above the analysis runtime's feature; javac receipt:
+   * release_clamped in diagnostics(), buildFailed=false)
    * DEGRADES, never declines estate-wide: the legal wildcard host
    * keeps its admit, and the clamp NEVER poisons per-file error
    * codes (errorCodesFor stays EMPTY for legal files — the clamp is
@@ -25710,16 +25686,16 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * B11 (PLAN-354 §5.1 b11 / R9, RED): the dependency gap — a legal
+   * B11 (cell b11): the dependency gap — a legal
    * file whose jakarta imports are NOT on the (empty) harness
    * classpath (the k230-family shape) is COMPILED_ERRORS in the
    * mirror ([compiler.err.doesnt.exist, compiler.err.cant.resolve.
-   * location] — probe P0b receipt, attributed to the REQUESTING
-   * file), so its wildcard admit declines post-fix — the RECEIPTED
-   * over-decline (R9: over-decline is the safe direction; a false
+   * location], attributed to the REQUESTING
+   * file), so its wildcard admit declines — the
+   * over-decline (the safe direction; a false
    * DEFINITE is the primary bug class) — and the degradation row
-   * fires for it (the b5 channel). Pre-fix the file MINTS today
-   * (probe P0b receipt: the injection fact formed) — RED.
+   * fires for it (the b5 channel). A mint that never consults
+   * compiled state forms the injection fact here (javac receipt).
    */
   @Test
   void b11DependencyGapDeclinesSafeAndEmitsTheRow() throws IOException {
@@ -25764,7 +25740,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * B12 (PLAN-354 §5.1.2 rev 8 — the coverage-preserving
+   * B12 (the coverage-preserving
    * strengthening): the bare-unterminated-import shape of relocated
    * k421's Host421b control ({@code import XInject} with no
    * qualifier and no terminator — an IRRELEVANT body by the guard's
@@ -25773,11 +25749,11 @@ final class FrameworkEntrypointFactsTest {
    * the wildcard admit WHOLESALE, even for a body the armed guard
    * would have called irrelevant (DD-001: the import set of a
    * non-compiling file is unprovable — never a wildcard-dependent
-   * DEFINITE; the b1 receipt class, per-file never scan-global).
-   * RECEIPTED POST-FIX PIN (the k353c/WsQ precedent): the production
-   * consult is already staged in this tree, so there is NO RED phase
-   * — the cell pins the NEW mirror-primary behavior; pre-Phase-B the
-   * file admitted through the armed guard (the k421 receipt).
+   * DEFINITE; the b1 decline class, per-file never scan-global).
+   * Keep-behavior pin (the k353c/WsQ precedent): the production
+   * consult is already staged in this tree; the cell pins the NEW
+   * mirror-primary behavior; pre-Phase-B the
+   * file admitted through the armed guard (the k421 decline class).
    */
   @Test
   void b12BareUnterminatedImportDeclinesFlagOn() throws IOException {
@@ -25818,17 +25794,17 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * B13 (PLAN-354 §5.1.2 rev 8 — the coverage-preserving
+   * B13 (the coverage-preserving
    * strengthening): the unresolvable-implements shape of relocated
    * k429 ({@code implements Outer.Markers} where the in-scope
    * {@code $}-bearing-level {@code Outer} declares no
-   * {@code Markers} — the P3 receipt's own compile error) is
+   * {@code Markers} — the P3 arm's own compile error) is
    * reported by the mirror on the requesting file — flag-on the
    * compiled-state consult declines the wildcard admit (DD-001; the
-   * b1 receipt class). RECEIPTED POST-FIX PIN (the k353c/WsQ
-   * precedent): no RED phase — the production consult is already
+   * b1 decline class). Keep-behavior pin (the k353c/WsQ
+   * precedent): the production consult is already
    * staged; pre-Phase-B the owner-side-skip policy admitted the
-   * file (the k429 receipt).
+   * file (the k429 decline class).
    */
   @Test
   void b13UnresolvableImplementsDeclinesFlagOn() throws IOException {
@@ -25873,14 +25849,14 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * B14 (PLAN-354 §5.1.2 rev 8 — the coverage-preserving
+   * B14 (the coverage-preserving
    * strengthening): the \$-free twin of b13 — the unresolvable-
    * implements shape of relocated k430 ({@code demo.Container}'s
    * declared {@code Outer} with no {@code Markers} member) —
-   * declines flag-on (DD-001; the b1 receipt class). RECEIPTED
-   * POST-FIX PIN (the k353c/WsQ precedent): no RED phase — the
+   * declines flag-on (DD-001; the b1 decline class). Keep-behavior
+   * pin (the k353c/WsQ precedent): the
    * production consult is already staged; pre-Phase-B the
-   * owner-side-skip policy admitted the file (the k430 receipt).
+   * owner-side-skip policy admitted the file (the k430 decline class).
    */
   @Test
   void b14UnresolvableImplementsDollarFreeDeclinesFlagOn() throws IOException {
@@ -25922,13 +25898,13 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * M2-a (FIX batch, PLAN-354 §5.5 — the producer-path sibling of the
+   * M2-a (the producer-path sibling of the
    * Phase-B consult): a simple {@code @Produces} bound through the
    * WILDCARD import on a COMPILED_ERRORS file must DECLINE the
    * producer admit — wildcard-dependent evidence on a non-compiling
    * file (the same DD-001 wholesale decline the injection mint
-   * applies; RED pre-fix: the admit stood, the unparsed-import
-   * conjunct was the arm's only degradation guard). Pinned at the
+   * applies; without the consult the unparsed-import
+   * conjunct is the arm's only degradation guard). Pinned at the
    * {@code cdiProducerAnnotation} seam (the b8 predicate-level
    * precedent); the e2e consumer (producerEvidenceOwners) rides S3a
    * (#356).
@@ -25978,7 +25954,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * M2-b (FIX batch, the ungated control): a simple {@code @Produces}
+   * M2-b (the ungated control): a simple {@code @Produces}
    * bound through an EXPLICIT canonical single-type import on the
    * same COMPILED_ERRORS shape KEEPS its admit — an explicit import
    * is provable textually and stays UNGATED by the mirror consult
@@ -26031,18 +26007,16 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * M2-C (the DECLINE CORRECTION, owner ruling 2026-12-24 — the
-   * revert-and-decline rework of the FIX_10 decoded-view layer): a
+   * M2-C: a
    * CLEAN-compiling, wildcard-importing producer file that carries a
    * benign eligible escape (an escaped LOCAL VARIABLE spelling — the
-   * S2a over-decline receipt class). The producer admit's
-   * wildcard-dependent arm now consults the ALWAYS-RUN
+   * S2a over-decline class). The producer admit's
+   * wildcard-dependent arm consults the ALWAYS-RUN
    * {@code unicodeEscapePresent} guard: an escape-bearing requesting
    * file declines the wildcard admit (a clean mirror verdict proves
    * the DECODED semantics, not the textual layer's ability to see the
    * imports; the raw import arms are blind to escape-spelled
-   * imports). RED pre-correction (the admit stood on a
-   * COMPILED_CLEAN verdict). The explicit-import admit stays
+   * imports). The explicit-import admit stays
    * ungated (m2b's contract).
    */
   @Test
@@ -26109,17 +26083,15 @@ final class FrameworkEntrypointFactsTest {
    * dependency at all; QCR's always-run escape guard (FIRST
    * conjunct of the root-shadow consult, before every import arm)
    * answers shadowed and the contains arm's {@code !} conjunct
-   * declines the producer admit. Over-decline receipted (the S2a
+   * declines the producer admit. The over-decline is the S2a
    * residual (a) class — the explicit-import admit stays ungated per
    * m2b's contract, but the QUALIFIED spelling declines with the
-   * file); the probe verifies the coverage claim TRUE, so the
-   * comment stands. FIX_38 (the ensemble round-2's T2): the
-   * javadoc previously claimed "the same benign local-variable
-   * escape as m2c" — the fixture carries no local-variable escape
-   * ({@code int aux = 1;} is escape-free); the prose now names the
-   * carrier the fixture actually escapes. The fixture and the
-   * TL12:566 coverage claim are UNCHANGED (load-bearing; the RED
-   * probe receipt survives).
+   * file. The cell escapes the HEADER annotation (a DIFFERENT
+   * benign carrier than m2c's {@code \u0061ux} local variable); the
+   * coverage claim at SourceMetadataScannerTextLayer12's producer
+   * wildcard-dependent-admit conjunct
+   * (QualifiedCanonicalResolution.qualifiedCanonicalRootShadows)
+   * still holds for this fixture (load-bearing).
    */
   @Test
   void m2dQualifiedProducesOnEscapeBearingFileDeclinesViaQcr()
@@ -26168,23 +26140,24 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * M2-E (the ensemble round-2's M1 — the null-scanner contract of
+   * M2-E (the null-scanner contract of
    * the producer admit's escape guard): the DECLINE CORRECTION ruling
    * makes an eligible JLS 3.3 escape fail-close REGARDLESS of scanner
    * state — the guard's inputs are the FILE's raw source, never the
    * scanner (the memo's WeakHashMap accepts a null key, so
    * {@code unicodeEscapePresent(null, file)} runs uncached and
-   * answers). Pre-fix the conjunct required {@code scanner != null},
-   * so the NULL-SCANNER degradation call shape SKIPPED the fail-close
-   * and admitted the escape-bearing file's wildcard producer (a
+   * answers). A conjunct that requires {@code scanner != null}
+   * makes the NULL-SCANNER degradation call shape SKIP the fail-close
+   * and admit the escape-bearing file's wildcard producer (a
    * fail-open window the QCR sibling never had — its always-run guard
    * passes the scanner through unguarded and the existing
    * {@code qualifiedCanonicalConsultDeclinesEscapeBearingFiles} cell
-   * already pins the null-scanner fail-close there). RED receipt:
-   * {@code cdiProducerAnnotation(null, ...)} returned TRUE pre-fix.
-   * Sibling-swept: every other unicodeEscapePresent call site either
-   * casts a non-null {@code this} or passes the parameter through —
-   * TL12:569 was the only null-gated conjunct.
+   * already pins the null-scanner fail-close there; probed:
+   * {@code cdiProducerAnnotation(null, ...)} returned TRUE under the
+   * null gate). Sibling-swept: every other unicodeEscapePresent call
+   * site either casts a non-null {@code this} or passes the parameter
+   * through — SourceMetadataScannerTextLayer12.cdiProducerAnnotation's
+   * escape conjunct is the only null-gated one.
    */
   @Test
   void m2eNullScannerEscapeBearingProducerAdmitDeclines() throws IOException {
@@ -26230,23 +26203,23 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * M3 (FIX_19 — round 2, bot 5048758160): a CONSTRUCTOR row from the
+   * M3: a CONSTRUCTOR row from the
    * mirror-primary member table never produces a ROUTE. The mirror
    * indexes constructors as kind "constructor" carrying the owner's
    * simple name (JavacSourceSymbolIndex.memberName), and a
    * COMPILED_ERRORS file's members are still indexed — an invalid
    * annotation target ({@code @GET} on a constructor) leaves the file
-   * in exactly that state. Pre-fix the route loop in
-   * FrameworkRouteScanning had no member-kind gate: the verb check
-   * read only the annotation block, so the constructor minted a route
-   * (RED receipt: one framework_entrypoint fact with caller
-   * {@code demo.UsageM3#UsageM3}). Post-fix the constructor-shape cut
+   * in exactly that state. A route loop in
+   * FrameworkRouteScanning with no member-kind gate reads only the
+   * annotation block, so the constructor mints a route
+   * (one framework_entrypoint fact with caller
+   * {@code demo.UsageM3#UsageM3}). The constructor-shape cut
    * (the K119 identification rule at the route site — the injection
    * loop's own twin) declines the row; the genuine method control in
-   * the same file keeps its route. Over-approximation receipted: a
+   * the same file keeps its route. Accepted over-approximation: a
    * METHOD sharing its owner's simple name declines its route too —
    * the same accepted decline-direction trade the injection site
-   * receipts (InjectionMemberScanning's K119 note).
+   * carries (InjectionMemberScanning's K119 note).
    */
   @Test
   void m3ConstructorMembersNeverProduceRoutes() throws IOException {
@@ -26301,22 +26274,21 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * C1 (PLAN-354 §5.2 Phase C — the k424 coupling's RED cell): a legal
+   * C1 (the k424 coupling's cell): a legal
    * METHOD named {@code A$B} in a plain-named class is JLS 3.8-legal
-   * and wildcard-injectable. Today the TEXTUAL METHOD extraction drops
-   * every {@code $}-containing method name (the CR14 F1 refutation
-   * receipt; the k424 cell above pins the constructor twin) so the
+   * and wildcard-injectable. The TEXTUAL METHOD extraction drops
+   * every {@code $}-containing method name (the k424 cell above pins
+   * the constructor twin) so the
    * method mints NOTHING — a false NEGATIVE (the safe direction per
    * AGENTS, but the "incomplete scans must be visible" class). Under
-   * the Phase-C GREEN (mirror-primary {@code methods(file)}), javac's
-   * parser surfaces the {@code $}-name member (probe W2-b receipt: the
+   * the mirror-primary {@code methods(file)}, javac's
+   * parser surfaces the {@code $}-name member (the
    * mirror yields {@code name=A$B kind=method} with a recoverable
    * annotation block, while the textual layer's row is absent), the
-   * constructor-shape guard does NOT cut it (probe W3 receipt:
-   * {@code wildcardAdmitsConstructorShape(false, "A$B", "demo.Host")}
+   * constructor-shape guard does NOT cut it
+   * ({@code wildcardAdmitsConstructorShape(false, "A$B", "demo.Host")}
    * is false — the owner's simple name differs), and the wildcard
-   * arbiter admits — the method MINTS. RED pre-fix (zero facts
-   * today); the GREEN flips it to one. Control: the plain-named
+   * arbiter admits — the method MINTS. Control: the plain-named
    * genuine method in the same class mints today and keeps minting.
    */
   @Test
@@ -26356,24 +26328,24 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * C2 (PLAN-354 §5.2 Phase C — the k424 coupling's guard cell, one
+   * C2 (the k424 coupling's guard cell, one
    * RED arm + one keep-behavior pin): a {@code $}-name CONSTRUCTOR in
    * a nested class named {@code A$B} (the k424 shape) must stay
    * REGISTRY-ONLY under the mirror table. The guard
-   * {@code wildcardAdmitsConstructorShape} (InjectionMemberScanning,
-   * the raw {@code Math.max(lastIndexOf('$'), lastIndexOf('.'))}
-   * split) mis-segments the owner today: probe W3 receipt —
-   * {@code wildcardAdmitsConstructorShape(false, "A$B",
-   * "demo.Dollar$A$B")} is FALSE today (the split yields "B", not
-   * "A$B"), i.e. once the Phase-C extraction surfaces the member the
-   * guard would NOT cut it and the constructor would mint through the
-   * WILDCARD path — the k424 coupling the plan receipts. The
-   * PREDICATE arm is RED today (asserts TRUE — the join-aware
-   * segmentation the GREEN lands): post-fix the owner's join-aware
+   * {@code wildcardAdmitsConstructorShape} (InjectionMemberScanning)
+   * must take the owner's JOIN-AWARE simple name: the raw
+   * {@code Math.max(lastIndexOf('$'), lastIndexOf('.'))}
+   * split mis-segments the owner (yields "B", not
+   * "A$B"), i.e. once the mirror table surfaces the member a
+   * raw-split guard would NOT cut it and the constructor would mint
+   * through the WILDCARD path — the k424 coupling. The
+   * PREDICATE arm asserts TRUE (the join-aware
+   * segmentation): the owner's join-aware
    * simple name is "A$B", the constructor shape matches, the wildcard
    * path cuts it. The e2e arm is a keep-behavior PIN: zero
-   * {@code A$B#A$B} wildcard facts TODAY (extraction blindness) and
-   * ZERO post-fix (the cut) — both directions no-mint, receipted.
+   * {@code A$B#A$B} wildcard facts via extraction blindness and
+   * ZERO via the cut — both directions no-mint. Fixture provenance:
+   * PLAN-354.
    */
   @Test
   void c2DollarNameConstructorStaysRegistryOnlyUnderMirror() throws Exception {
@@ -26434,25 +26406,24 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * C8 (PLAN-354 §5.2 Phase C — the k352c nested-constructor
+   * C8 (the k352c nested-constructor
    * disposition cell, rebuilt FRESH on this branch — the reference
-   * k352/k352c cells live only on the abandoned javac-ctor-gate tree
-   * (W5 receipt: grep of this file finds no Outer352c/Inner352c on
-   * main; the shape's provenance is PLAN-340-CR1 R26e). Pins the
+   * k352/k352c cells live only on the abandoned javac-ctor-gate tree;
+   * the shape's provenance is PLAN-340-CR1 R26e). Pins the
    * mirror-table disposition of the nested constructor:
    * <ul>
    * <li>the REGISTRY path (explicit {@code @Inject} import) keeps the
-   * method-shaped double-mint {@code Inner352c#Inner352c} — the R16c
-   * receipt — which REQUIRES the mirror-primary {@code methods(file)}
-   * to keep constructor-shaped rows visible to the registry path when
-   * the Phase-C GREEN lands (dropping them would silently delete this
+   * method-shaped double-mint {@code Inner352c#Inner352c} (the R16c
+   * ruling) — which REQUIRES the mirror-primary {@code methods(file)}
+   * to keep constructor-shaped rows visible to the registry path
+   * (dropping them would silently delete this
    * mint);</li>
    * <li>zero {@code #<init>} facts of either owner (the mint keys on
    * file.simpleTypeName() and does not fire for nested owners — the
-   * R26e probe receipt, the receipted latent defect escalated to
+   * R26e probe receipt: the latent defect escalated to
    * #344);</li>
    * <li>the WILDCARD twin (Inner352, on-demand import) declines the
-   * constructor shape — the S2a-wired guard cut (W3 receipt:
+   * constructor shape — the S2a-wired guard cut (probed:
    * {@code wildcardAdmitsConstructorShape(false, "Inner352c",
    * "demo.Outer352c$Inner352c")} is true) — while the genuine nested
    * METHOD keeps its wildcard admit.</li>
@@ -26529,9 +26500,9 @@ final class FrameworkEntrypointFactsTest {
 
   /**
    * A raw scanner over an analyze()-shaped context — the k158
-   * owner-set seam (CodeRabbit round 1 on #340, thread 4980952678:
-   * assert {@code FrameworkBeanScanning.producerEvidenceOwners}
-   * directly; both are package-private in this package).
+   * owner-set seam: assert
+   * {@code FrameworkBeanScanning.producerEvidenceOwners}
+   * directly; both are package-private in this package.
    */
   private SourceMetadataScanner scannerFor(
       AnalysisContext.Framework framework,
@@ -26542,7 +26513,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * FIX batch M7: the release-parameterized form — the mirror-
+   * The release-parameterized form — the mirror-
    * dependent cells whose fixtures are behavior-neutral below 21 run
    * at 17 so the mirror drives in EVERY lane (the pinned JDK 17
    * coverage lane included; a release above the lane JVM clamps the
@@ -26557,7 +26528,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * FIX_06 (OCR round 4, T1): the extra-root form — a NON-NULL
+   * The extra-root form — a NON-NULL
    * {@code extraRoot} that does not exist on disk trips
    * {@code missing_source_root} at the javac index (a build-failed
    * mirror), so {@code MintArbitration.mirrorCompiledStateOf}

@@ -81,8 +81,8 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The seam-level verdict for one fixture root (CodeRabbit round on
-   * PR #329): the direct {@code adjudicate} call beside the route
+   * The seam-level verdict for one fixture root: the direct
+   * {@code adjudicate} call beside the route
    * observables — pins the trichotomy itself, not only its route
    * behavior. The raw block is the whole file source (the entry
    * gate's occurrence scan is textual); the site is method-shaped
@@ -94,8 +94,8 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * FIX_27: the seam-level ADJUDICATION (verdict plus reason snapshot)
-   * — the visibility pin for the decline channel: the R8 guard collects
+   * The seam-level ADJUDICATION (verdict plus reason snapshot)
+   * — the visibility pin for the decline channel: the guard collects
    * its name-independent reason into the entry-gate abstention list,
    * so the decline is observable even when no route fact survives to
    * carry the fact-level marker (the whole-file decline below).
@@ -209,7 +209,7 @@ final class WildcardBindingSkeletonTest {
     assertEquals("", routeAbstentionCode(facts, CALLEE),
         "the canonical import binds the site — PROVEN, no marker");
     assertEquals("", routeDiagnostics(facts, CALLEE));
-    // The seam-level pin (CodeRabbit round on PR #329): the trichotomy
+    // The seam-level pin: the trichotomy
     // itself, beside the route observable.
     assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
         seamVerdict(root),
@@ -217,13 +217,10 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * FIX_27 (the ensemble-union round's R8 probe — the raw-view
-   * restore's sibling-parity question; PREMISE CORRECTED by FIX_36
-   * after the ensemble round-2's H1 probe, javac receipts under the
-   * pinned 17.0.21.1+2): an ESCAPE-SPELLED single-static import
+   * An ESCAPE-SPELLED single-static import
    * ({@code import static com.other.\u0050ath;}) beside the canonical
-   * single-type import. The original COMPILED_CLEAN premise is
-   * FALSE — the combination is a compile error twice over:
+   * single-type import. The combination is a compile error twice over
+   * (javac receipts under the pinned 17.0.21.1+2):
    * javac rejects the fixture's own import ("cannot find symbol:
    * class other" + "static import only from classes and interfaces"
    * — com.other is a PACKAGE, never a static-import holder), and
@@ -236,17 +233,16 @@ final class WildcardBindingSkeletonTest {
    * binding for the wildcard-bound name. The seam's import arm is
    * COMPILE-STATE-BLIND (the static-prefix and single-type scans
    * read the raw masked source and consult no mirror verdict), so
-   * PRE-GUARD the arm minted PROVEN_CANONICAL over a file javac
-   * rejects — a fabricated DEFINITE route value, the primary bug
-   * class (RED receipt, re-derived against the current tree by
-   * disabling the FIX_27 guard 2026-12-24: {@code expected:
-   * <UNPROVABLE> but was: <PROVEN_CANONICAL>}). The fail-close owns
+   * without the guard the arm mints PROVEN_CANONICAL over a file
+   * javac rejects — a fabricated DEFINITE route value, the primary
+   * bug class (javac rejects the CU twice-over — no compile-clean
+   * escape shape exists for this combination). The fail-close owns
    * the shape. The decline's VISIBILITY rides the adjudication
    * reason snapshot ({@code unicode_escape_present}); the
    * fact-bound #209 marker has NO carrier here — the QUALIFIED
    * class-level {@code @jakarta.ws.rs.Path("/api")} also declines
-   * (QCR's always-run escape guard, the m2d receipt class), so no
-   * route fact mints at all (the receipted S2a residual (a)
+   * (QCR's always-run escape guard, the m2d decline class), so no
+   * route fact mints at all (the S2a residual (a)
    * over-decline: a missed route, never a fabricated value).
    */
   @Test
@@ -298,10 +294,7 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * FIX_20 (round 2, bot 5048758172 — REINSTATED verbatim by FIX_25
-   * after the revert-and-decline rework reverted it alongside the
-   * decoder path it never depended on; +63/-3, thread r5048758172
-   * ANSWERED again): the IDENTIFIER-IGNORABLE character in an import
+   * The IDENTIFIER-IGNORABLE character in an import
    * capture. javac's lexer skips identifier-ignorable control
    * characters (JLS 3.8; Character.isIdentifierIgnorable — U+0000
    * among them), so {@code import jakarta.ws.rs<NUL>.Path;} is the
@@ -311,10 +304,10 @@ final class WildcardBindingSkeletonTest {
    * {@code [\\p{javaJavaIdentifierPart}]} class MATCHES the ignorable
    * char (isJavaIdentifierPart is true for it), so the capture keeps
    * it — and the whitespace-only normalization left it in the FQN,
-   * so the canonical-set comparison failed and a namesake-free
-   * canonical import produced the DEFINITE SHADOWED verdict (a
-   * fabricated fact — the primary bug class; pre-fix RED receipt).
-   * Post-fix the three import captures normalize with
+   * so the canonical-set comparison fails and a namesake-free
+   * canonical import produces the DEFINITE SHADOWED verdict (a
+   * fabricated fact — the primary bug class).
+   * The three import captures normalize with
    * normalizeAnnotationText (strips \\s AND
    * \\p{javaIdentifierIgnorable}) before the suffix checks, the
    * dedup, and the name lookups.

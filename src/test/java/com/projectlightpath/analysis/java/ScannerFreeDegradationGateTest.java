@@ -17,8 +17,7 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.api.parallel.Isolated;
 
 /**
- * FIX batch M9 (the consolidated round, family D1 — bot 5045013073):
- * the compile-error degradation sweep's SCANNER GATE. A scanner-free
+ * The compile-error degradation sweep's SCANNER GATE. A scanner-free
  * shape (BINARY_ARCHIVE input mode, a non-Spring framework, a
  * caller-supplied NON-BOUNDED model) read no scanner — but the sweep
  * called {@code JavacCompileErrorDegradation.files(context)}
@@ -28,7 +27,7 @@ import org.junit.jupiter.api.parallel.Isolated;
  * source files despite no scanner ever being constructed. The fix is
  * the null-guard ternary beside the declinedDeclarations sibling.
  *
- * <p>FIX_21 (round 2, bot 5048758205): the class is
+ * <p>The class is
  * {@code @Isolated} + {@code SAME_THREAD} (the JavacSourceSymbolIndexTest
  * / MirrorCompileErrorDegradationFlagOffTest precedent). The
  * CACHE-assertion cell below is the only check that detects a rebuilt
@@ -39,15 +38,15 @@ import org.junit.jupiter.api.parallel.Isolated;
  * assertion would pass VACUOUSLY (pinning nothing) if one of those
  * writes landed during the run. Isolation removes the race.
  *
- * <p>Observable (probed): BINARY_ARCHIVE contexts are FORBIDDEN source
+ * <p>Observable: BINARY_ARCHIVE contexts are FORBIDDEN source
  * roots (AnalysisContextInputModeValidator), so no degradation ROW
  * can ever render on this shape — the discriminating observable is
  * the mirror BUILD itself: the reflection probe over
  * {@code JavacSourceSymbolIndex.CACHE} (WeakHashMap, context key; the
- * test holds the strong reference, so the key survives). Pre-fix the
- * unconditional {@code files(context)} call populated the cache with
- * an EMPTY-but-BUILT index (the class-contract contradiction and the
- * wasted javac pass); post-fix the cache holds NO entry. The JSON
+ * test holds the strong reference, so the key survives). An
+  * unconditional {@code files(context)} call populates the cache with
+  * an EMPTY-but-BUILT index (the class-contract contradiction and the
+  * wasted javac pass); the cache must hold NO entry. The JSON
  * assert rides along as the row-free pin.
  */
 @Isolated

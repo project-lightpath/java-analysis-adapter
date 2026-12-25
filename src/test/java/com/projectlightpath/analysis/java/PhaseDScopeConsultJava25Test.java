@@ -11,26 +11,25 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * D1 (PLAN-354 §5.3 Phase D, cell d1; provenance: the PLAN-370-CR14 T4
- * receipt — planned as k434 in CR14:841 but never landed in any tree
- * (round-2 finding 8), built FRESH in the FIX batch; k433 is the
+ * D1 (Phase D, cell d1; k434, built fresh — k433 is the
  * landed SIMPLE twin): the COMPACT-UNIT DOTTED shape —
  * {@code implements Outer.Markers} where {@code Outer} is an
- * implicit-class member (javaRelease=25). Legal Java (javac-probed
- * D1: the implicit class owns its members; the binding's binary
+ * implicit-class member (javaRelease=25). Legal Java (the implicit
+ * class owns its members; the binding's binary
  * rendering is {@code Compact$Outer$Markers}) but the textual walk
  * falls through every arm (P16 empty-joins: the implicit name is not
  * source-referenceable, so the root {@code $} never converts — the
  * k433-javadoc residual), and the owner-side consult SKIPS on the
- * unresolved spelling — a false ADMIT (the T4/k429 receipt class).
+ * unresolved spelling — a false ADMIT (the k429 decline class).
  * The mirror-backed scope consult resolves it natively → the
  * rendering feeds the member check and the member
  * {@code @interface Inject} vetoes the wildcard — DECLINE.
  * Controls: a spelling the holder does not implement answers empty;
  * the rendering feeds {@code inheritedMemberDeclarationBinds} (the
  * member annotation binds — the veto chain, the k433 precedent).
+ * Fixture provenance: PLAN-354.
  *
- * <p>FIX batch M7 (lane wiring): the fixture's compact-source-file
+ * <p>Lane wiring: the fixture's compact-source-file
  * syntax needs a release-25 javac, so the cell lives in its OWN
  * {@code java25}-tagged class (the Java25ResolverAccuracyTest
  * precedent — the java25 lanes' {@code -Dtest} lists enumerate
@@ -38,8 +37,7 @@ import org.junit.jupiter.api.io.TempDir;
  * never run in the lane): it runs in {@code make adapter-coverage}'s
  * JDK-25 phase and {@code make java25-e2e}, and is EXCLUDED from the
  * JDK-17-pinned default execution, where the mirror would clamp and
- * the consult answer empty. RED_05 receipt: pre-GREEN_04 the consult
- * stub answered empty (the walk's world).
+ * the consult answer empty.
  */
 @Tag("java25")
 final class PhaseDScopeConsultJava25Test {
@@ -65,7 +63,7 @@ final class PhaseDScopeConsultJava25Test {
   }
 
   /**
-   * The Phase-D consult cells' holder-position helper (the RED_05
+   * The Phase-D consult cells' holder-position helper (the
    * {@code holderStart} test helper, verbatim): the declaration whose
    * {@code typeContaining} RENDERING equals the holder rendering.
    */

@@ -109,8 +109,7 @@ final class WsQualifiedAnnotationNameTest {
   }
 
   /**
-   * The DECLINE CORRECTION (owner ruling 2026-12-24, the
-   * revert-and-decline rework of the FIX_10 decoded-view layer): an
+   * An
    * escape-bearing requesting file declines the
    * qualified-canonical ROOT-shadow consult WHOLESALE — the
    * single-type and static-import arms read the raw masked view and
@@ -118,9 +117,9 @@ final class WsQualifiedAnnotationNameTest {
    * admit a non-canonical spelling as canonical (a false DEFINITE,
    * the primary bug class). Pinned at the predicate surface AND the
    * tier-2 capture: the escape-bearing twin (a benign LOCAL VARIABLE
-   * escape — the S2a over-decline receipt class) takes the
+   * escape — the S2a over-decline class) takes the
    * identity-preserving tier-3 FULL-NAME family exactly like the
-   * FIX_11 namesake shape; the escape-free control keeps the
+   * namesake shape; the escape-free control keeps the
    * simple-key family.
    */
   @Test
@@ -1542,9 +1541,8 @@ final class WsQualifiedAnnotationNameTest {
 
   @Test
   void spacedWildcardImportArmsAndDisarmsTheProducesShadow() throws IOException {
-    // #302 D4 (the sanctioned rework, landed with S2b/#354 GREEN —
-    // PLAN-354 §4.1 hunk (i)): cdiProducerAnnotation's signature gains
-    // the scanner (the #302 k182b inherited-namesake conjunct); both
+    // cdiProducerAnnotation's signature carries
+    // the scanner (the k182b inherited-namesake conjunct); both
     // arms build one through the quarkusContext helper. The synthetic
     // fixtures declare no superclass, so the inherited consult
     // contributes no names and the unit arms pin exactly what they
