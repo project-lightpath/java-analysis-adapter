@@ -1082,6 +1082,30 @@ class JavacAbstentionEvidenceTest {
         attribute(proxy, "javacCallerAbstentionMember"), proxy.evidence().toString());
   }
 
+  // S1a (#403, PLAN-434-S1 §1.1): the Class.forName/Proxy static-import
+  // lanes are facts-first — JLS 3.3 folds the escape before lexing, so
+  // the folded spelling arms both lanes through the Authority's
+  // ImportFacts while the textual regex sees no import at all (its
+  // blind shape; the missed dynamic site is the incomplete-scan class).
+  @Test
+  void staticImportLanesFoldTheEscapedSpelling() throws IOException {
+    SemanticCallFacts facts = analyzeDynamic(List.of("""
+        package demo;
+        import static java.lang.Class.forNam\\u0065;
+        import static java.lang.reflect.Proxy.newProxyInstanc\\u0065;
+        public class EscapedStaticImports {
+          Object load(String name) { return forName(name); }
+          Object wrap() { return newProxyInstance(null, null, null); }
+        }
+        """));
+    reflectionFactBySymbol(facts, "demo.EscapedStaticImports#load", "forName");
+    facts.providerFacts().stream()
+        .filter(item -> item.relationshipType().equals("proxy_dispatch"))
+        .filter(item -> item.caller().startsWith("demo.EscapedStaticImports#wrap"))
+        .findFirst()
+        .orElseThrow(() -> new AssertionError(facts.providerFacts().toString()));
+  }
+
   // D7 (CodeRabbit CR-1, finding 4709913078): a PARTIAL index — one
   // missing source root, another root indexed — carries an integrity
   // code but still holds usable members. The lookups must keep their
