@@ -511,13 +511,22 @@ class SpringDataDelegationLadderTest {
    * RAW masked view (the decoded-view layer was ruled a scope
    * violation), so an escape-spelled declaration is invisible — but
    * the DECLINE is the answer: an escape-bearing requesting file
-   * declines the wildcard-dependent @Query admission outright (the
-   * always-run unicodeEscapePresent guard at the repository layer),
+   * declines the wildcard-dependent @Query admission outright, so
+   * the method delegates to SimpleJpaRepository exactly as the
    * so the method delegates to SimpleJpaRepository exactly as the
    * shadowing would have (a missed canonical @Query admit, never a
    * false DEFINITE; the over-decline receipted, the S2a residual
    * (a) class). JLS 3.3 decodes before tokens, so the file is
    * COMPILED_CLEAN and the decline is the interim behavior.
+   * FIX_37 (the ensemble round-2's T1 companion): the decline
+   * actually fires at the SAME-PACKAGE arm's SELF-MATCH
+   * (RepositoryLayer:157-173) — the escape-bearing REQUESTING file
+   * is its own same-package candidate, and that arm runs BEFORE
+   * the dedicated requesting-file guard (RepositoryLayer:195,
+   * defense-in-depth behind it — unreachable for an escape-bearing
+   * requesting file by construction, since a file always shares
+   * its own package). The javadoc credits the arm that owns the
+   * decline; the verdict is unchanged.
    */
   @Test
   void escapedSameCompilationUnitQueryTypeDeclinesTheWildcardImport()
@@ -551,18 +560,27 @@ class SpringDataDelegationLadderTest {
    * call site, the super-file check). The REQUESTING file is
    * escape-free — the decline fires on the SUPER-FILE's escape (the
    * same shape and receipts as the same-unit cell, the S2a residual
-   * (b) cross-file class).
+   * (b) cross-file class). FIX_37 (the ensemble round-2's T1): the
+   * super-file arm is made DISCRIMINATING — BaseRepository lives in
+   * package {@code repo} (imported by the requesting file), so the
+   * same-package arm's escape clause (which fires on ANY escape-
+   * bearing same-package candidate, RepositoryLayer:157-173) cannot
+   * reach it and the SUPER-FILE guard (RepositoryLayer:230) is the
+   * sole fail-close path. Pre-fix both files sat in package demo
+   * and the same-package arm owned the decline — the cell passed
+   * with the super-file guard deleted (the run-1 finding).
    */
   @Test
   void escapedInheritedQueryMemberTypeDeclinesTheWildcardImport()
       throws IOException {
     SemanticCallFacts facts = analyze(List.of("""
-        package demo;
+        package repo;
         public interface BaseRepository {
           @interface \\u0051uery { String value(); }
         }
         """, """
         package demo;
+        import repo.BaseRepository;
         import org.springframework.data.jpa.repository.*;
         public interface AccountRepository extends BaseRepository,
             org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
@@ -573,10 +591,11 @@ class SpringDataDelegationLadderTest {
     SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
     assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
         "the escape-bearing SUPER-FILE (the extended interface's "
-            + "escaped \\u0051uery member type) declines the wildcard "
+            + "escaped \\u0051uery member type, cross-package so the "
+            + "same-package arm cannot reach it) declines the wildcard "
             + "admission — the requesting file is escape-free, so the "
-            + "super-file check owns the fail-close (the S2a over-decline "
-            + "receipt class)");
+            + "super-file check owns the fail-close SOLELY (the S2a "
+            + "over-decline receipt class)");
     assertEquals(
         "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
         findAll.callee());
@@ -597,6 +616,16 @@ class SpringDataDelegationLadderTest {
    * sibling declines the admission (the over-decline is the receipted
    * S2a residual (b) class — a missed admit, never a false
    * DEFINITE).
+   *
+   * <p>FIX_37 (the ensemble round-2's T1): the arm's ACTUAL
+   * mechanism is the UNCONDITIONAL cross-file escape over-decline —
+   * {@code unicodeEscapePresent(candidate)} fires on ANY
+   * escape-bearing same-package sibling, whether or not it declares
+   * a Query type (the javac-truth shadowing story is the fixture's
+   * motivation, never the detector). The BENIGN-ESCAPE CONTROL arm
+   * below pins that explicitly: a sibling whose escape lives in a
+   * local variable ({@code int \\u0061ux = 1;}) and declares no
+   * Query type declines identically.
    */
   @Test
   void escapedSamePackageQueryTypeDeclinesTheWildcardImport()
@@ -619,15 +648,44 @@ class SpringDataDelegationLadderTest {
         "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
         findAll.callee(),
         "the escape-bearing same-package sibling declines the wildcard "
-            + "admission — the escaped Query declaration shadows the "
-            + "on-demand import (JLS 6.4.1), so the method delegates to "
-            + "SimpleJpaRepository (pre-fix RED receipt: the "
+            + "admission — the arm fires on the sibling's escape PRESENCE "
+            + "(the unconditional cross-file over-decline; javac-truth: "
+            + "the escaped Query declaration also shadows the on-demand "
+            + "import, JLS 6.4.1, so the delegation direction is "
+            + "SimpleJpaRepository either way; pre-fix RED receipt: the "
             + "AbstractStringBasedJpaQuery delegation minted over the "
             + "invisible same-package namesake)");
     assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
         "the DECLINE is the repository layer's answer for an "
             + "escape-bearing same-package sibling (the S2a over-decline "
             + "receipt class)");
+
+    // FIX_37's BENIGN-ESCAPE CONTROL: the sibling declares NO Query
+    // type — its only escape is a local variable spelling — and the
+    // arm declines IDENTICALLY (the unconditional over-decline,
+    // pinned; javac would admit the canonical @Query here, the
+    // receipted S2a residual (b) missed-admit).
+    SemanticCallFacts benign = analyze(List.of("""
+        package demo;
+        class SiblingHolder { int \\u0061ux = 1; }
+        """, """
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact benignFindAll =
+        delegationFact(benign, "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        benignFindAll.callee(),
+        "the BENIGN-ESCAPE control: a same-package sibling with no "
+            + "Query declaration declines the admission too — the arm "
+            + "fires on escape PRESENCE, never on shadow detection "
+            + "(the over-decline pinned explicitly)");
   }
 
   @Test
