@@ -492,6 +492,15 @@ hit outside a one-line decision-record pointer (`Receipts:` /
   is invisible — a missed shadow. Decline-direction receipts added at
   JavacFrameworkQualifierFamilies:306, TextLayer07:64, the FIX_46
   javadoc, and QCR; closure #409/#417.
+- SAME-PACKAGE ADMIT ON ESCAPE FILES (pre-existing, probe-verified
+  and PINS CURRENT per the issue's own #409 pitfall rule): TL14's
+  same-package arm admits on escape-bearing files although an escaped
+  single-type import of the same name would shadow the namesake
+  (JLS 6.4.1) — the blanket hoist the OCR HIGH asked for regressed
+  the escape-hybrid matrix cells (legitimate same-package resolutions
+  through escape-bearing candidate files, probed), so the arm stays
+  ungated with the residual receipted at the site and pinned by the
+  inverted twin cell; closure: #409.
 - SILENT ESCAPE DECLINES: RepositoryLayer/TL09/TL14/TL21 return plain
   declines with no fact-level marker — visibility work receipted to
   #403. The WBR reason channel (unicode_escape_present) is the one

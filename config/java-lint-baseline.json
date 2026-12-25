@@ -38,6 +38,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "2d93488f5dc9b56268acab82c3118f94f5afcade9a86dde1d3a38fd8b945ead0",
+        "rationale": "The TextLayer21 GodClass metric (WMC=48): the on-demand owner/parent resolution ladder's all-static seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent). Re-derived at WMC=48 after the #418 escape fail-closes at the owner/parent on-demand admits, and at WMC=49 after the resolveSimpleTypeName same-package arm's twin fail-close (+1 decision point, no method-level finding)."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "378516911df4f727134031dbd69cd1426deaca6ead52662b91fa1762492e8539",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -123,11 +128,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "a0728efdd35e5698568ac0dd99fe3ce08638b567c219c37758af24d6ed906d24",
-        "rationale": "The TextLayer21 GodClass metric (WMC=48): the on-demand owner/parent resolution ladder's all-static seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent). Re-derived at WMC=48 after the #418 escape fail-closes at the owner/parent on-demand admits (+2 decision points, no method-level finding)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "b294be9831b992290c02e05d47461534a3469d5baae34b5a0a840b9db1a06331",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -158,11 +158,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "c6f9cfb103c33af21a161553decd5d37f0afbf67c21b93d612c267e56caa1381",
-        "rationale": "knownOwnerType's cyclomatic complexity (15): the Proxy/java.lang on-demand admit ladder — one resolution pass per simple name, every boundary probe-pinned. Re-derived at 15 after the #418 escape fail-close on the Proxy arm (+1 decision point)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "c9c5ed355e7a55e219c9d023eae28149ceb4a3d9e755e3959024493e51d1f689",
         "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at total CC=708 (highest method 16) after the #368 CodeRabbit round-7 refinement and its fan-out pass (the positional headResolvesToTargetEnclosure walk; no method-level finding survived)."
       },
@@ -170,6 +165,11 @@
         "classification": "intentional",
         "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
         "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 §2.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "d152b953989f40b1d0710d6afdb10f56b98ea8156c7497ccafe97951cab740cb",
+        "rationale": "knownOwnerType's cyclomatic complexity (15): the Proxy/java.lang on-demand admit ladder — one resolution pass per simple name, every boundary probe-pinned. Re-derived at 15 after the #418 escape fail-close on the Proxy arm, and at 16 after the implicit java.lang.Class arm's twin fail-close (+1 decision point)."
       },
       {
         "classification": "maintainability",

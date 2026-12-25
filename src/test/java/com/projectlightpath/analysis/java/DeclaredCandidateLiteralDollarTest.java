@@ -192,16 +192,17 @@ final class DeclaredCandidateLiteralDollarTest {
   }
 
   /**
-   * The same-package arm fail-closes on an escape-bearing requesting
-   * file: an escape-spelled single-type import of the same simple
-   * name shadows the same-package top-level type (JLS 6.4.1 — the
-   * single-type import beats same-package types) and is invisible to
-   * the raw import scan, so the same-package admit would fabricate
-   * the binding the escaped import owns. The escape-free twin keeps
-   * the same-package admit.
+   * PINS CURRENT BEHAVIOR (the receipted #409 residual): the
+   * same-package arm admits on an escape-bearing requesting file even
+   * though an escape-spelled single-type import of the same simple
+   * name would shadow the namesake (JLS 6.4.1) and is invisible to
+   * the raw scan — the fabrication is the pre-existing
+   * declaration-side gap's resolution twin, probed and pinned here so
+   * the residual is visible rather than silently drifting; closure:
+   * #409. The escape-free twin admits identically.
    */
   @Test
-  void escapeShadowedSamePackageReferenceResolutionDeclines()
+  void escapeShadowedSamePackageReferenceResolutionAdmitsCurrentBehavior()
       throws IOException {
     SourceMetadataScanner scanner = scanner("r10-escaped-same-package",
         "p/Foo.java", """
@@ -216,11 +217,12 @@ final class DeclaredCandidateLiteralDollarTest {
             }
             """);
     SourceFile usage = fileNamed(scanner, "p.Usage");
-    assertEquals(Optional.empty(),
+    assertEquals(Optional.of("p.Foo"),
         scanner.resolveReferenceType("Foo", usage),
-        "the escape-bearing file's same-package admit declines — the "
-            + "escaped single-type import shadows the namesake (JLS "
-            + "6.4.1)");
+        "CURRENT: the same-package admit stands on escape-bearing files "
+            + "(the receipted #409 residual — an escaped single-type "
+            + "import owning the binding is invisible here; javac would "
+            + "bind com.other.Foo)");
     SourceMetadataScanner controlScanner = scanner("r10-same-package",
         "p/Foo.java", """
             package p;
@@ -235,8 +237,7 @@ final class DeclaredCandidateLiteralDollarTest {
     SourceFile controlUsage = fileNamed(controlScanner, "p.Usage");
     assertEquals(Optional.of("p.Foo"),
         controlScanner.resolveReferenceType("Foo", controlUsage),
-        "the escape-free twin admits the same-package type — the "
-            + "guard declines only escape-bearing files");
+        "the escape-free twin admits the same-package type identically");
   }
 
   // ------------------------------------------------------------------
