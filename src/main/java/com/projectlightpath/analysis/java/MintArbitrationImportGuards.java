@@ -71,17 +71,20 @@ final class MintArbitrationImportGuards {
    * non-re-entrant paths; a re-entrant call computes directly. A
    * NULL scanner is a LIVE input (QualifiedCanonicalResolution's
    * tier-2 consumer, TextLayer16.canonicalQualifiedAnnotationName,
-   * passes one) and memoizes normally: the backing WeakHashMap uses
-   * the default Map.computeIfAbsent (get-then-put), whose maskNull
-   * handles the null key — null-scanner verdicts cache exactly like
-   * any other scanner's.
+   * passes one) and computes directly TOO: a null-key entry in the
+   * backing WeakHashMap has NO weak referent, so it is never
+   * expunged — memoizing under it retains every file the null path
+   * ever touched, for the map's lifetime. The null path's volume is
+   * one tier-2 capture per qualified occurrence (bounded, small);
+   * the uncached recomputation is the accepted trade against the
+   * retention.
    */
   static boolean fileScoped(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName, String conjunct,
       java.util.function.BooleanSupplier verdict) {
-    if (IN_PROGRESS.get()) {
+    if (scanner == null || IN_PROGRESS.get()) {
       return verdict.getAsBoolean();
     }
     FileConjunctKey key = new FileConjunctKey(
@@ -111,9 +114,10 @@ final class MintArbitrationImportGuards {
    * backtracking; each character is visited once (a 100k-backslash
    * run scans in ~2ms, probed). Memoized per (scanner, file) under
    * the file-scoped key — O(1) per occurrence through the per-arm
-   * consults; a NULL scanner is accepted and memoizes like any other
-   * (the {@link #fileScoped} null-key path); a re-entrant consult
-   * computes directly (the {@link #fileScoped} sentinel).
+   * consults; a NULL scanner is accepted and computes directly (the
+   * {@link #fileScoped} null routing — the retention trade); a
+   * re-entrant consult computes directly (the {@link #fileScoped}
+   * sentinel).
    * Probed boundaries: position 0, lone-{@code \} EOF, odd/even
    * backslash runs, multi-{@code u}, truncated and empty digit
    * runs.

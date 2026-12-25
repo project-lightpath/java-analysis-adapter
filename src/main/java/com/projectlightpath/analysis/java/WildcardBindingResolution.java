@@ -748,16 +748,25 @@ final class WildcardBindingResolution {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      // The IGNORABLE-CHARACTER normalization, per character class
-      // (both probed under javac): an ISO-CONTROL ignorable
-      // (\u0000-class) is DROPPED by javac's lexer inside an
-      // identifier (probed: `int a\u0000b` collides with `ab`), so a
-      // capture carrying one is the SAME import to javac; a FORMAT
-      // ignorable (\u200B-\u200F class) is KEPT as an identifier
-      // part (probed: `jakart\u200Ca` is a DISTINCT name whose
-      // package fails to resolve), so stripping it here RE-JOINS the
-      // capture to the canonical spelling the bounded parser matched
-      // — the tolerance family's boundary, k353u/k198.
+      // The IGNORABLE-CHARACTER normalization, matching javac's
+      // OBSERVED behavior (four-case compile battery under the
+      // pinned JDK 17.0.21.1 — the receipt; no mechanism is
+      // claimed: JLS 3.8's text alone predicts the other direction,
+      // and k198's collide probe already receipted that divergence):
+      // an import carrying an ISO-CONTROL ignorable (\u0000-class)
+      // anywhere in its name COMPILES AND RESOLVES to the
+      // un-ignorable spelling (probes: `jakarta.ws.rs.P\u0000ath`
+      // and segment-leading `jakarta.ws.rs.\u0000Path`, both exit
+      // 0); a FORMAT ignorable (\u200B-\u200F class, all
+      // isIdentifierIgnorable=true, probed) at a segment-leading
+      // position compiles and resolves too (probe:
+      // `jakarta.ws.rs.\u200CPath`, exit 0), while the same
+      // character MID-segment does NOT resolve (probe:
+      // `jakart\u200Ca`, package-does-not-exist). Stripping both
+      // classes therefore matches the observable bindings except
+      // the mid-segment FORMAT shape, which RE-JOINS a capture javac
+      // leaves unresolved — the tolerance family's deliberate
+      // boundary, pinned by k353u (the parser-recognition PIN), k198.
       // normalizeAnnotationText strips \\s AND
       // \\p{javaIdentifierIgnorable} (a superset of the former
       // whitespace-only strip, byte-identical for ignorable-free
@@ -894,13 +903,12 @@ final class WildcardBindingResolution {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      // The IGNORABLE-CHARACTER normalization: javac's lexer skips
-      // identifier-ignorable control characters (JLS 3.8), so a raw
-      // ignorable inside an import is the SAME import to javac —
-      // normalizeAnnotationText strips \\s AND
-      // \\p{javaIdentifierIgnorable} (a superset of the former
-      // whitespace-only strip, byte-identical for ignorable-free
-      // captures).
+      // The IGNORABLE-CHARACTER normalization — the four-case
+      // compile-battery receipt at the sibling capture above (no
+      // mechanism claimed): stripping \\s AND
+      // \\p{javaIdentifierIgnorable} matches javac's observable
+      // bindings except the mid-segment FORMAT shape (k353u's
+      // parser-recognition PIN, the deliberate tolerance boundary).
       String imported =
           SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       int dot = imported.lastIndexOf('.');

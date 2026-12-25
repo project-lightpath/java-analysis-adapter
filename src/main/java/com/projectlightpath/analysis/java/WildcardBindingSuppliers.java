@@ -1186,8 +1186,8 @@ final class WildcardBindingSuppliers {
         .matcher(masked);
     while (matcher.find()) {
       // The sibling capture — the same ignorable-character
-      // normalization (and the same four-case javac probe receipt)
-      // as the single-type import captures.
+      // normalization, with the same four-case compile-battery
+      // receipt, as the single-type import captures.
       String prefix =
           SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       if (onDemandSupplierPresent(scanner, file, prefix, simpleName)) {
