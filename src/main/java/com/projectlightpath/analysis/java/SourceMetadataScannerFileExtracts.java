@@ -72,7 +72,6 @@ final class SourceMetadataScannerFileExtracts {
   private final int[] braceDepths;
   private final Map<Integer, Integer> fieldInitializerEnds = new HashMap<>();
   private String declarationMaskedSource;
-  private String importMatchingSource;
   private List<TypeInfo> typeDeclarations;
   private PermitsTypeDeclarations.Authority typeDeclarationAuthority;
   private List<MethodInfo> methods;
@@ -143,36 +142,6 @@ final class SourceMetadataScannerFileExtracts {
   /** Whole-file structural source with string, char and text-block contents blanked. */
   String literalMaskedSource() {
     return literalMaskedSource;
-  }
-
-  /**
-   * FIX batch M9 (the consolidated round, family B): the
-   * IMPORT-MATCHING view — the view every import-line matcher reads
-   * (extractImportedNames, the on-demand twin, the static-import
-   * probes, the malformed-import arms). A file whose raw source
-   * carries NO eligible JLS 3.3 escape returns the EXISTING
-   * {@link #literalMaskedSource()} byte-identically (every current
-   * result for non-escaped names preserved by construction); a file
-   * WITH an eligible escape reads the DECODED pipeline —
-   * {@code maskStringLiterals(stripComments(decode(raw)))}, decode
-   * FIRST (javac's own order — an escape-formed comment decodes to a
-   * comment and is stripped, the k370 ordering receipt). Results are
-   * NAME SETS: this view's offsets are NOT shared with the raw source
-   * and must never feed position-coupled consumers (the
-   * MirrorMemberExtraction slicer, the reflection/proxy scans, the
-   * javac correlators keep the raw/masked views — receipted in the
-   * FIX_10 commit). See {@link Jls33UnicodeEscapes} for the design.
-   */
-  synchronized String importMatchingSource() {
-    if (importMatchingSource == null) {
-      importMatchingSource =
-          Jls33UnicodeEscapes.eligibleEscapePresent(rawSource)
-              ? JavaSourceText.maskStringLiterals(
-                  JavaSourceText.stripComments(
-                      Jls33UnicodeEscapes.decode(rawSource)))
-              : literalMaskedSource;
-    }
-    return importMatchingSource;
   }
 
   /** Whole-file source with annotation arguments and literal contents blanked. */
@@ -385,11 +354,7 @@ final class SourceMetadataScannerFileExtracts {
 
   synchronized List<String> importedNames() {
     if (importedNames == null) {
-      // FIX batch M9 (family B): the import-name extraction reads the
-      // DECODED view on escape-bearing files — an escape-spelled
-      // import (import other.\u0049nject;) is a legal shadow the raw
-      // matcher is blind to (the false-DEFINITE class).
-      importedNames = SourceMetadataScannerTextLayer06.extractImportedNames(importMatchingSource());
+      importedNames = SourceMetadataScannerTextLayer06.extractImportedNames(literalMaskedSource);
     }
     return importedNames;
   }
@@ -397,7 +362,7 @@ final class SourceMetadataScannerFileExtracts {
   synchronized Set<String> onDemandImportPackages() {
     if (onDemandImportPackages == null) {
       onDemandImportPackages =
-          SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(importMatchingSource());
+          SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(literalMaskedSource);
     }
     return onDemandImportPackages;
   }

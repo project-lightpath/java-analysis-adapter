@@ -265,8 +265,6 @@ final class MirrorMemberExtractionSlicerTest {
           public int compact(int ok) { return ok; }
           @ demo . make ("tag")
           public int make(int x) { return x; }
-          @ demo. make ("tag")
-          public int make(int x, int y) { return x + y; }
         }
         """);
     SourceMetadataScanner scanner = scannerFor(root, "m1c");
@@ -295,16 +293,9 @@ final class MirrorMemberExtractionSlicerTest {
     assertEquals("", parametersOf(merged, "make", 0));
     assertEquals("int ok", parametersOf(merged, "compact", 0));
     assertEquals("int x", parametersOf(merged, "make", 1));
-    // FIX batch M9 (family A2, the bot's `@ demo. make("tag")` ask):
-    // the dot consumed WITH the component ended the skip before the
-    // arguments pre-fix — the annotation's own `make(` was selected
-    // and the ("tag") group sliced into the parameters window.
-    assertEquals("int x, int y", parametersOf(merged, "make", 2),
-        "the dot-adjacent, space-after qualified spelling is consumed "
-            + "whole by the annotation skip (the ws-dot-ws join)");
-    assertEquals(4, merged.size(),
-        "make() + compact(int) + make(int) + make(int,int) — one row "
-            + "each; merged: " + merged);
+    assertEquals(3, merged.size(),
+        "make() + compact(int) + make(int) — one row each; merged: "
+            + merged);
     // The spaced rows must ALSO keep the annotation in the annotation
     // BLOCK (the pre-fix mis-slice moved the name site INTO the
     // annotation, leaving the block a prefix fragment).
@@ -321,120 +312,21 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
-   * M1-D (FIX batch M9, family A1 — the escaped member NAME): the
-   * mirror's member name is the JLS 3.3 DECODED spelling, so a
-   * declaration token spelled with an escape ({@code g\u0065t}) never
-   * matches the decoded name in a RAW-text name search. Pre-fix, the
-   * unbounded scan fell through the header into the member BODY and
-   * matched the {@code get("call")} CALL — a fabricated mirror row
-   * whose parameters window held the call's (literal-blanked)
-   * argument list and whose annotation block swallowed the header
-   * (the M1 defect class on a CLEAN file). Post-fix the name search
-   * is bounded to the member HEADER: the escaped member's row is
-   * DROPPED (decline direction — the textual table has no row for the
-   * escaped spelling either, so the merged table is byte-identical to
-   * the pre-Phase-C textual table for this member) and the PLAIN
-   * {@code get(String)} overload keeps its correct mirror row.
-   */
-  @Test
-  void m1dEscapedMemberNameNeverSlicesTheBodyCall() throws IOException {
-    Path root = temp.resolve("m1d/src/main/java");
-    write(root, "demo/HostM1d.java", """
-        package demo;
-        public class HostM1d {
-          public void g\\u0065t(int real) { get("call"); }
-          public void taken(int ok) { }
-          public void get(String s) { }
-        }
-        """);
-    SourceMetadataScanner scanner = scannerFor(root, "m1d");
-    SourceMetadataScannerState.SourceFile file =
-        scanner.sourceFile("demo.HostM1d").orElseThrow();
-    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
-        .orElseThrow();
-    assertTrue(mirror.errorCodesFor(
-            file.path().toAbsolutePath().normalize()).isEmpty(),
-        "mirror pin: the escaped declaration decodes to legal Java "
-            + "(JLS 3.3) — the fabricated row was reachable on a CLEAN "
-            + "file");
-    List<SourceMetadataScannerState.MethodInfo> merged =
-        MirrorMemberExtraction.methods(scanner, file);
-    List<SourceMetadataScannerState.MethodInfo> gets =
-        merged.stream().filter(row -> row.name().equals("get")).toList();
-    assertEquals(1, gets.size(),
-        "only the PLAIN get(String) overload is rowed — the escaped "
-            + "g\\u0065t member's row is dropped (its header never "
-            + "matches the decoded name), never fabricated from the "
-            + "body call; merged: " + merged);
-    assertEquals("String s", gets.get(0).parameters(),
-        "the surviving get row is the plain overload's own mirror row");
-    assertEquals(1, merged.stream()
-            .filter(row -> row.name().equals("taken")).count(),
-        "the untouched sibling keeps its row");
-  }
-
-  /**
-   * M1-E (FIX batch M9, family A1 — the escaped annotation QUALIFIER):
-   * {@code @ dem\u006f.make("tag")} decodes to the legal
-   * {@code @ demo.make("tag")}, but the pre-fix annotation skip
-   * stopped at the backslash, left the qualifier's tail and argument
-   * tokens exposed to the name scan, and the annotation's own
-   * {@code make(} was selected as the member's declaration site — the
-   * ("tag") group sliced into the parameters window. Post-fix the
-   * skip consumes escape groups as name characters and the annotation
-   * is consumed whole.
-   */
-  @Test
-  void m1eEscapedAnnotationQualifierIsConsumedWhole() throws IOException {
-    Path root = temp.resolve("m1e/src/main/java");
-    write(root, "demo/make.java", """
-        package demo;
-        public @interface make { String value() default ""; }
-        """);
-    write(root, "demo/HostM1e.java", """
-        package demo;
-        public class HostM1e {
-          @ dem\\u006f.make("tag")
-          public int make(int x) { return x; }
-        }
-        """);
-    SourceMetadataScanner scanner = scannerFor(root, "m1e");
-    SourceMetadataScannerState.SourceFile file =
-        scanner.sourceFile("demo.HostM1e").orElseThrow();
-    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
-        .orElseThrow();
-    assertTrue(mirror.errorCodesFor(
-            file.path().toAbsolutePath().normalize()).isEmpty(),
-        "mirror pin: the escaped qualifier decodes to the legal "
-            + "@demo.make(\"tag\") — the mis-slice was reachable on a "
-            + "CLEAN file");
-    List<SourceMetadataScannerState.MethodInfo> merged =
-        MirrorMemberExtraction.methods(scanner, file);
-    assertEquals(1, merged.size(),
-        "exactly the member's own row; merged: " + merged);
-    assertEquals("int x", merged.get(0).parameters(),
-        "the annotation's (\"tag\") group is consumed whole by the "
-            + "escape-tolerant annotation skip, never sliced into the "
-            + "parameters window (pre-fix RED receipt: "
-            + "parameters=\"tag\")");
-    assertTrue(merged.get(0).annotationBlock().contains("tag"),
-        "the annotation's argument lives in the annotation block");
-  }
-
-  /**
-   * M1-F (FIX batch M9, family E1 — bot 5045119987): an anonymous-class
-   * method inside an enclosing method that HAS a mirror row. The
-   * mirror skips anonymous members (the nameless owner), so the
-   * textual row is their ONLY row — but the pre-fix merge's overlap
-   * test DROPPED it through the ENCLOSING member's mirror span (the
-   * span covers the anonymous body), violating the merge's own
-   * contract ("never loses a row the textual layer had"). Post-fix a
-   * row whose start sits inside a NESTED TYPE BODY of the mirror
-   * member is not covered by it. Controls (probe-receipted shapes):
-   * the {@code new Runnable() {} } statement match and the
-   * {@code foo(a, b);} call match — both inside the enclosing
-   * member's span but OUTSIDE every nested type body — STAY dropped
-   * (covered), and the plain sibling keeps its mirror row.
+   * M1-F (FIX batch M9, family E1 — bot 5045119987; KEPT through the
+   * revert-and-decline rework — the containment fix has no dependency
+   * on the reverted escape grammar): an anonymous-class method inside
+   * an enclosing method that HAS a mirror row. The mirror skips
+   * anonymous members (the nameless owner), so the textual row is
+   * their ONLY row — but the pre-fix merge's overlap test DROPPED it
+   * through the ENCLOSING member's mirror span (the span covers the
+   * anonymous body), violating the merge's own contract ("never loses
+   * a row the textual layer had"). Post-fix a row whose start sits
+   * inside a NESTED TYPE BODY of the mirror member is not covered by
+   * it. Controls (probe-receipted shapes): the {@code new Runnable()
+   * {} } statement match and the {@code foo(a, b);} call match — both
+   * inside the enclosing member's span but OUTSIDE every nested type
+   * body — STAY dropped (covered), and the plain sibling keeps its
+   * mirror row.
    */
   @Test
   void m1fAnonymousMethodTextualRowSurvivesTheEnclosingMirrorRow()
@@ -499,19 +391,98 @@ final class MirrorMemberExtractionSlicerTest {
   }
 
   /**
-   * M1-G (FIX_15, the OCR pass's escaped-@ finding — family A1's own
-   * premise completed): JLS 3.3 also permits escaping the @ SIGN
-   * itself ({@code \u0040make({1, 2})} decodes to a legal annotation
-   * on a CLEAN file). The pre-fix '@' branches in
-   * declarationNameStart/headerEnd recognized only the LITERAL sign,
-   * so the annotation's argument tokens were exposed to the name
-   * scan — the member named {@code make} matched the ANNOTATION's own
-   * {@code make(} and the array initializer {1, 2} was sliced into
-   * the parameters window (the A1 fabrication class; RED receipt:
-   * parameters="{1, 2}").
+   * M1-D (the DECLINE CORRECTION, owner ruling 2026-12-24 — rewritten
+   * from the reverted FIX_09 header-bound fix): the mirror's member
+   * name is the JLS 3.3 DECODED spelling, so a declaration token
+   * spelled with an escape ({@code g\\u0065t}) never matches it in a
+   * RAW-text search and the pre-revert slicer fell through the header
+   * into the member BODY, FABRICATING a row from the
+   * {@code get("call")} call (the m1d RED class). The reverted
+   * escape-grammar layer was ruled a scope violation; the DECLINE is
+   * the answer: an escape-bearing file's MIRROR table declines
+   * wholesale and the merged table IS the textual degradation table.
    */
   @Test
-  void m1gEscapedAtSignAnnotationIsConsumedWhole() throws IOException {
+  void m1dEscapedMemberNameDeclinesTheMirrorTable() throws IOException {
+    Path root = temp.resolve("m1d/src/main/java");
+    write(root, "demo/HostM1d.java", """
+        package demo;
+        public class HostM1d {
+          public void g\\u0065t(int real) { get("call"); }
+          public void taken(int ok) { }
+          public void get(String s) { }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "m1d");
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.HostM1d").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the escaped declaration decodes to legal Java "
+            + "(JLS 3.3) — the fabricated row was reachable on a CLEAN "
+            + "file");
+    List<SourceMetadataScannerState.MethodInfo> merged =
+        MirrorMemberExtraction.methods(scanner, file);
+    assertEquals(SourceMetadataScanner.methods(file), merged,
+        "the DECLINE pin: an escape-bearing file's merged table IS the "
+            + "textual degradation table — the mirror table declined "
+            + "wholesale (pre-decline the fabricated mirror row carried "
+            + "parameters=\"call\" from the body call); merged: "
+            + merged);
+  }
+
+  /**
+   * M1-E (the DECLINE CORRECTION — rewritten from the reverted FIX_09
+   * escape-tolerant skip): {@code @ dem\\u006f.make("tag")} decodes to a
+   * legal qualified annotation, but the reverted raw-view skip stops
+   * at the backslash and exposes the annotation's argument tokens —
+   * the DECLINE is the answer: the mirror table declines wholesale.
+   */
+  @Test
+  void m1eEscapedAnnotationQualifierDeclinesTheMirrorTable()
+      throws IOException {
+    Path root = temp.resolve("m1e/src/main/java");
+    write(root, "demo/make.java", """
+        package demo;
+        public @interface make { String value() default ""; }
+        """);
+    write(root, "demo/HostM1e.java", """
+        package demo;
+        public class HostM1e {
+          @ dem\\u006f.make("tag")
+          public int make(int x) { return x; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(root, "m1e");
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.HostM1e").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the escaped qualifier decodes to the legal "
+            + "@demo.make(\"tag\") — the mis-slice was reachable on a "
+            + "CLEAN file");
+    List<SourceMetadataScannerState.MethodInfo> merged =
+        MirrorMemberExtraction.methods(scanner, file);
+    assertEquals(SourceMetadataScanner.methods(file), merged,
+        "the DECLINE pin: an escape-bearing file's merged table IS the "
+            + "textual degradation table (pre-decline the fabricated "
+            + "mirror row carried parameters=\"tag\"); merged: "
+            + merged);
+  }
+
+  /**
+   * M1-G (the DECLINE CORRECTION — rewritten from the reverted FIX_15
+   * escaped-@ fix): JLS 3.3 permits escaping the @ sign itself
+   * ({@code \\u0040make({1, 2})} decodes to a legal annotation); the
+   * DECLINE is the answer — the mirror table declines wholesale.
+   */
+  @Test
+  void m1gEscapedAtSignAnnotationDeclinesTheMirrorTable()
+      throws IOException {
     Path root = temp.resolve("m1g/src/main/java");
     write(root, "demo/make.java", """
         package demo;
@@ -536,30 +507,21 @@ final class MirrorMemberExtractionSlicerTest {
             + "a CLEAN file");
     List<SourceMetadataScannerState.MethodInfo> merged =
         MirrorMemberExtraction.methods(scanner, file);
-    assertEquals(1, merged.size(), "exactly the member's row; merged: " + merged);
-    assertEquals("int x", merged.get(0).parameters(),
-        "the annotation's array initializer is consumed whole by the "
-            + "escaped-@ annotation skip, never sliced into the "
-            + "parameters window (pre-fix RED receipt: "
-            + "parameters=\"{1, 2}\")");
-    assertTrue(merged.get(0).annotationBlock().contains("1, 2"),
-        "the annotation's array argument lives in the annotation block");
+    assertEquals(SourceMetadataScanner.methods(file), merged,
+        "the DECLINE pin: an escape-bearing file's merged table IS the "
+            + "textual degradation table (pre-decline the fabricated "
+            + "mirror row carried parameters=\"{1, 2}\"); merged: "
+            + merged);
   }
 
   /**
-   * M1-G2 (FIX_17 — bot 5048660480): the WHITESPACE-separated escaped-@
-   * spelling. Pre-fix {@code skipAnnotation} advanced from
-   * {@code atSign + 1} — INSIDE the escape group — so the name loop
-   * consumed {@code u0040} as name characters and stopped at the space
-   * before the annotation's own {@code make}; the caller's name scan
-   * then matched the ANNOTATION'S {@code make(} and sliced
-   * {@code ("tag")} into the parameters window (the M1 defect class on
-   * a CLEAN file — the mirror pins the escape decodes). Post-fix the
-   * skip advances past the COMPLETE escape group before skipping
-   * whitespace; a literal {@code @} keeps its one-character advance.
+   * M1-G2 (the DECLINE CORRECTION — rewritten from the reverted FIX_17
+   * whitespace-spelling fix): the WHITESPACE-separated escaped-@
+   * spelling {@code \\u0040 make({1, 2})} — the DECLINE is the answer.
    */
   @Test
-  void m1g2EscapedAtSignWithWhitespaceIsConsumedWhole() throws IOException {
+  void m1g2EscapedAtSignWithWhitespaceDeclinesTheMirrorTable()
+      throws IOException {
     Path root = temp.resolve("m1g2/src/main/java");
     write(root, "demo/make.java", """
         package demo;
@@ -584,29 +546,22 @@ final class MirrorMemberExtractionSlicerTest {
             + "CLEAN file");
     List<SourceMetadataScannerState.MethodInfo> merged =
         MirrorMemberExtraction.methods(scanner, file);
-    assertEquals(1, merged.size(), "exactly the member's row; merged: " + merged);
-    assertEquals("int x", merged.get(0).parameters(),
-        "the annotation's array initializer is consumed whole (pre-fix "
-            + "RED receipt: parameters=\"{1, 2}\")");
-    assertTrue(merged.get(0).annotationBlock().contains("1, 2"),
-        "the annotation's array argument lives in the annotation block");
+    assertEquals(SourceMetadataScanner.methods(file), merged,
+        "the DECLINE pin: an escape-bearing file's merged table IS the "
+            + "textual degradation table (pre-decline the fabricated "
+            + "mirror row carried parameters=\"{1, 2}\"); merged: "
+            + merged);
   }
 
   /**
-   * M1-I (FIX_17 — bot 5048660487): the ENCODED-DOT qualified spelling.
-   * Pre-fix the name loop consumed {@code \u002e} as name characters
-   * (the simplified escape-group adjacency), so the ws-dot-ws join
-   * branch never fired for it: the skip ended before the annotation's
-   * arguments and the caller's name scan matched the ANNOTATION'S
-   * {@code make(}, slicing {@code ("tag")} into the parameters window.
-   * Post-fix an escape group decoding to {@code .} IS the separator:
-   * the name loop stops before it and the join branch consumes the
-   * group (exactly four hex digits — {@code \u002ee} decodes to dot +
-   * the ordinary {@code e}, which stays a name character). The literal
-   * dot keeps its own path.
+   * M1-I (the DECLINE CORRECTION — rewritten from the reverted FIX_17
+   * encoded-dot fix): the ENCODED-DOT qualified spelling
+   * {@code @demo\\u002e make("tag")} decodes to the qualified
+   * {@code demo.make} — the DECLINE is the answer.
    */
   @Test
-  void m1iEncodedDotQualifiedAnnotationIsConsumedWhole() throws IOException {
+  void m1iEncodedDotQualifiedAnnotationDeclinesTheMirrorTable()
+      throws IOException {
     Path root = temp.resolve("m1i/src/main/java");
     write(root, "demo/make.java", """
         package demo;
@@ -633,50 +588,23 @@ final class MirrorMemberExtractionSlicerTest {
             + "CLEAN file");
     List<SourceMetadataScannerState.MethodInfo> merged =
         MirrorMemberExtraction.methods(scanner, file);
-    assertEquals(2, merged.size(), "one row per member; merged: " + merged);
-    assertEquals("int x", parametersOf(merged, "make", 0),
-        "the dot-adjacent encoded spelling is consumed whole (pre-fix "
-            + "RED receipt: parameters=\"tag\")");
-    assertEquals("int ok", parametersOf(merged, "spaced", 0),
-        "the ws-dot-ws encoded spelling is consumed whole");
-    for (SourceMetadataScannerState.MethodInfo row : merged) {
-      assertFalse(row.parameters().contains("tag"),
-          "member " + row.name() + " [" + row.parameters() + "]: the "
-              + "annotation's (\"tag\") group must never be sliced into "
-              + "the parameters window; merged: " + merged);
-    }
+    assertEquals(SourceMetadataScanner.methods(file), merged,
+        "the DECLINE pin: an escape-bearing file's merged table IS the "
+            + "textual degradation table (pre-decline the fabricated "
+            + "mirror rows carried parameters=\"tag\"); merged: "
+            + merged);
   }
 
   /**
-   * M1-J (FIX_23, round 2 residual — bot 5048797255 on thread
-   * r5045013102): the ESCAPED BODY BRACE defeats the M9 header bound.
-   * JLS 3.3 decodes {@code \\u007b} to the body-opening {@code {} BEFORE
-   * tokenization, so {@code void g\\u0065t(int real) \\u007b get("call"); \\u007d}
-   * is a CLEAN-compiling member whose body brace is INVISIBLE to the
-   * pre-fix {@code headerEnd} scan (the bound is computed on the
-   * RAW/masked view, where the escape does not look like a brace):
-   * the scan found NO literal {@code {} in the span and returned the
-   * member END, so the header-bounded name search's window SPILLED
-   * into the body — re-opening the m1d fabrication class the M9 bound
-   * closed. Pre-fix RED receipt: the escaped member's mirror row was
-   * FABRICATED from the body call — {@code parameters="call"} (the
-   * call's argument list sliced into the parameters window) and the
-   * annotation block swallowing the header and body prefix — and
-   * {@code gets.size()} was 2. Post-fix the bound lands AT the escape
-   * group (an escape group is atomic: skipped whole, decode-if-brace
-   * for the bound decision), the escaped name never matches the
-   * decoded spelling inside the header, the row is DROPPED (decline
-   * direction), and only the PLAIN {@code get(String)} overload is
-   * rowed — the m1d post-fix shape. The {@code taken} successor's
-   * row start is pinned against the TEXTUAL row: {@code taken}
-   * follows the escaped {@code \\u007d} close (not a {@code [;{}\\n]}
-   * delimiter on the raw view), so both layers take the NEWLINE
-   * anchor — the textualAnchor parity receipt (the rewind runs on the
-   * same masked view as the textual regex, which is equally
-   * escape-blind — parity holds by construction).
+   * M1-J (the DECLINE CORRECTION — rewritten from the reverted FIX_23
+   * escaped-brace header bound): {@code void g\\u0065t(int real)
+   * \\u007b get("call"); \\u007d} decodes to legal CLEAN-compiling
+   * Java whose body brace is invisible to the raw-view header scan —
+   * the DECLINE is the answer: the mirror table declines wholesale
+   * and the merged table IS the textual degradation table.
    */
   @Test
-  void m1jEscapedBodyBraceNeverDefeatsTheHeaderBound() throws IOException {
+  void m1jEscapedBodyBraceDeclinesTheMirrorTable() throws IOException {
     Path root = temp.resolve("m1j/src/main/java");
     write(root, "demo/HostM1j.java", """
         package demo;
@@ -698,47 +626,26 @@ final class MirrorMemberExtractionSlicerTest {
             + "file");
     List<SourceMetadataScannerState.MethodInfo> merged =
         MirrorMemberExtraction.methods(scanner, file);
-    List<SourceMetadataScannerState.MethodInfo> gets =
-        merged.stream().filter(row -> row.name().equals("get")).toList();
-    assertEquals(1, gets.size(),
-        "only the PLAIN get(String) overload is rowed — the escaped "
-            + "g\\u0065t member's header is bounded at the escaped "
-            + "\\u007b, its row is dropped (never fabricated from the "
-            + "body call); merged: " + merged);
-    assertEquals("String s", gets.get(0).parameters(),
-        "the surviving get row is the plain overload's own mirror row "
-            + "(pre-fix RED receipt: the fabricated row carried "
-            + "parameters=\"call\" — the body call's argument list)");
-    SourceMetadataScannerState.MethodInfo taken =
-        merged.stream().filter(row -> row.name().equals("taken"))
-            .findFirst().orElseThrow(() -> new AssertionError(
-                "the untouched sibling keeps its row; merged: " + merged));
-    SourceMetadataScannerState.MethodInfo textualTaken =
-        SourceMetadataScannerTextLayer13.methods(file).stream()
-            .filter(row -> row.name().equals("taken"))
-            .findFirst().orElseThrow();
-    assertEquals(textualTaken.start(), taken.start(),
-        "the successor of an escaped-close member keeps the textual "
-            + "anchor semantics (both layers take the NEWLINE anchor — "
-            + "the escaped \\u007d is not a [;{}\\n] delimiter on either "
-            + "view; the textualAnchor parity receipt)");
+    assertEquals(SourceMetadataScanner.methods(file), merged,
+        "the DECLINE pin: an escape-bearing file's merged table IS the "
+            + "textual degradation table (pre-decline the escaped "
+            + "member's mirror row was FABRICATED from the body call — "
+            + "parameters=\"call\"); merged: " + merged);
   }
 
   /**
-   * M1-J2 (FIX_23 control — no over-decline): a PLAIN-named member
-   * whose body braces are escaped slices CORRECTLY — the declaration
-   * name and parameter list live entirely in the header, so the
-   * bound landing at the escaped {@code \\u007b} (post-fix) or at the
-   * member end (pre-fix) both find the declaration site first. The
-   * fix must not drop rows it cannot fabricate. The second member
-   * pins the sibling direction: escaped braces INSIDE an annotation
-   * argument group ({@code \\u0040make(\\u007b1, 2\\u007d)} decodes to
-   * {@code @make({1, 2})}) are consumed by the ANNOTATION SKIP's
-   * balanced-paren scan — the encoded-brace bound never fires inside
-   * a skipped group (closeParen counts parens, not braces).
+   * M1-J2 (the DECLINE CORRECTION control — the over-decline
+   * receipt): a PLAIN-named member whose body braces are escaped also
+   * loses its MIRROR row under the whole-file decline — the member is
+   * plain and its declaration would slice correctly, but the file
+   * carries an eligible escape, so the mirror table declines
+   * wholesale and the member keeps only its TEXTUAL row. The
+   * over-decline is the receipted S2a residual (a) class (a missed
+   * mirror row, never a fabrication); pinned here so the direction
+   * change stays visible.
    */
   @Test
-  void m1j2PlainNameWithEscapedBodyBraceKeepsItsRow() throws IOException {
+  void m1j2PlainNameWithEscapedBodyBraceAlsoDeclines() throws IOException {
     Path root = temp.resolve("m1j2/src/main/java");
     write(root, "demo/make.java", """
         package demo;
@@ -764,39 +671,22 @@ final class MirrorMemberExtractionSlicerTest {
             + "annotation argument both decode to legal Java (JLS 3.3)");
     List<SourceMetadataScannerState.MethodInfo> merged =
         MirrorMemberExtraction.methods(scanner, file);
-    assertEquals("int ok", parametersOf(merged, "plain", 0),
-        "the plain-named escaped-body member keeps its correctly sliced "
-            + "mirror row (the decline direction is for members whose "
-            + "header never matches, never for plain ones); merged: "
+    assertEquals(SourceMetadataScanner.methods(file), merged,
+        "the over-decline receipt: even a plain-named member loses its "
+            + "mirror row on an escape-bearing file — the whole file "
+            + "declines, the textual degradation table stands; merged: "
             + merged);
-    assertEquals("int x", parametersOf(merged, "annotated", 0),
-        "the escaped-brace annotation argument is consumed whole by the "
-            + "annotation skip (its 1, 2 never reaches the parameters "
-            + "window); merged: " + merged);
-    assertFalse(parametersOf(merged, "annotated", 0).contains("1, 2"),
-        "the array initializer stays in the annotation block");
-    assertEquals(1, merged.stream()
-            .filter(row -> row.name().equals("helper")).count(),
-        "the literal-brace sibling keeps its row");
   }
 
   /**
-   * M1-J3 (FIX_23 sibling sweep — the escaped CLOSE PAREN): the
-   * sibling scanner {@code closeParen} counts only LITERAL parens, so
-   * {@code public void m(int x\\u0029 \\u007b taken(); \\u007d} — which
-   * DECODES to the legal {@code m(int x) { taken(); }} — never balances:
-   * the scan runs to the member end, the {@code closeParen} sentinel
-   * ({@code end}) lands the close guard on the span's last char
-   * ({@code \\u007d}'s {@code d}), the {@code charAt(close) == ')'}
-   * guard FAILS, and the row is DROPPED — the decline direction, the
-   * SAME verdict the m1a/FIX_05 unbalanced-shape probes receipted for
-   * literal shapes. The escaped-paren blindness can therefore never
-   * fabricate a parameters window (the sweep's disposition, pinned
-   * here so a future refactor of the guard cannot silently flip it);
-   * the textual degradation row survives the merge.
+   * M1-J3 (the DECLINE CORRECTION — rewritten from the reverted
+   * FIX_23 sibling-sweep pin): the escaped CLOSE PAREN
+   * ({@code public void m(int x\\u0029 \\u007b taken(); \\u007d})
+   * decodes to legal Java; under the whole-file decline the mirror
+   * table never sees the shape at all.
    */
   @Test
-  void m1j3EscapedCloseParenDeclinesNeverFabricates() throws IOException {
+  void m1j3EscapedCloseParenDeclinesTheMirrorTable() throws IOException {
     Path root = temp.resolve("m1j3/src/main/java");
     write(root, "demo/HostM1j3.java", """
         package demo;
@@ -813,26 +703,12 @@ final class MirrorMemberExtractionSlicerTest {
     assertTrue(mirror.errorCodesFor(
             file.path().toAbsolutePath().normalize()).isEmpty(),
         "mirror pin: the escaped close paren decodes to legal Java "
-            + "(JLS 3.3) — the decline was reachable on a CLEAN file");
+            + "(JLS 3.3) — the shape was reachable on a CLEAN file");
     List<SourceMetadataScannerState.MethodInfo> merged =
         MirrorMemberExtraction.methods(scanner, file);
-    List<SourceMetadataScannerState.MethodInfo> ms =
-        merged.stream().filter(row -> row.name().equals("m")).toList();
-    SourceMetadataScannerState.MethodInfo expected =
-        SourceMetadataScannerTextLayer13.methods(file).stream()
-            .filter(row -> row.name().equals("m"))
-            .findFirst().orElseThrow();
-    assertTrue(ms.size() <= 1,
-        "at most one row for m (the mirror row declines; only the "
-            + "textual degradation row may survive); merged: " + merged);
-    if (!ms.isEmpty()) {
-      assertEquals(expected.parameters(), ms.get(0).parameters(),
-          "the surviving m row is the TEXTUAL degradation row, never a "
-              + "mirror body-sliced parameters window; merged: " + merged);
-    }
-    assertEquals(1, merged.stream()
-            .filter(row -> row.name().equals("taken")).count(),
-        "the untouched sibling keeps its row; merged: " + merged);
+    assertEquals(SourceMetadataScanner.methods(file), merged,
+        "the DECLINE pin: an escape-bearing file's merged table IS the "
+            + "textual degradation table; merged: " + merged);
   }
 
   /**

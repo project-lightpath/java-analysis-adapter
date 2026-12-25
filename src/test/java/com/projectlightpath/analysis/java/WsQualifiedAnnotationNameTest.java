@@ -108,6 +108,52 @@ final class WsQualifiedAnnotationNameTest {
             + controlFamilies);
   }
 
+  /**
+   * The DECLINE CORRECTION (owner ruling 2026-12-24, the
+   * revert-and-decline rework of the FIX_10 decoded-view layer): an
+   * escape-bearing requesting file declines the
+   * qualified-canonical ROOT-shadow consult WHOLESALE — the
+   * single-type and static-import arms read the raw masked view and
+   * are blind to escape-spelled imports, so a missed shadow could
+   * admit a non-canonical spelling as canonical (a false DEFINITE,
+   * the primary bug class). Pinned at the predicate surface AND the
+   * tier-2 capture: the escape-bearing twin (a benign LOCAL VARIABLE
+   * escape — the S2a over-decline receipt class) takes the
+   * identity-preserving tier-3 FULL-NAME family exactly like the
+   * FIX_11 namesake shape; the escape-free control keeps the
+   * simple-key family.
+   */
+  @Test
+  void qualifiedCanonicalConsultDeclinesEscapeBearingFiles() {
+    SourceFile escaped = syntheticSource("""
+        package demo;
+        class Synthetic {
+          int \\u0061ux = 1;
+          void m() {}
+        }
+        """);
+    assertTrue(
+        QualifiedCanonicalResolution.qualifiedCanonicalRootShadows(
+            null, escaped, null, false, "jakarta.enterprise.inject.Vetoed"),
+        "the DECLINE pin at the predicate surface: an escape-bearing "
+            + "requesting file is treated as root-shadowed (fail closed)");
+    List<String> escapedFamilies = SourceMetadataScannerTextLayer18
+        .qualifierNames(escaped, "@jakarta.enterprise.inject.Vetoed void m();");
+    assertEquals(List.of("jakarta.enterprise.inject.Vetoed"), escapedFamilies,
+        "the escape-bearing file's qualified capture takes tier 3's "
+            + "identity-preserving FULL-NAME family, never the simple-key "
+            + "mint; families: " + escapedFamilies);
+    SourceFile control = syntheticSource("""
+        package demo;
+        class Synthetic { void m() {} }
+        """);
+    List<String> controlFamilies = SourceMetadataScannerTextLayer18
+        .qualifierNames(control, "@jakarta.enterprise.inject.Vetoed void m();");
+    assertEquals(List.of("Vetoed"), controlFamilies,
+        "the escape-free control keeps the simple-key family (the "
+            + "canonical path byte-identical); families: " + controlFamilies);
+  }
+
   // ------------------------------------------------------------------
   // S1 — the occurrence matcher (TextLayer09.annotationOccurrences)
   // ------------------------------------------------------------------

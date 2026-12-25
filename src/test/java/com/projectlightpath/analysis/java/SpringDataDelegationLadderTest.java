@@ -504,27 +504,27 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * FIX_18 (round 2, bot 5048660493): the ESCAPE-SPELLED same-unit
-   * Query member type. The wildcard-import presence check reads the
-   * DECODED import view (FIX batch M9), but both declaresQueryType
-   * checks still read the literal-masked source — so an escape-spelled
-   * declaration was invisible, the shadowing block never fired, and
-   * the method was admitted as a canonical Spring Data @Query method
-   * (a false DEFINITE delegation — the primary bug class; pre-fix RED
-   * receipt: the delegation minted POSSIBLE
-   * AbstractStringBasedJpaQuery#execute). Post-fix both declaration
-   * checks read the decoded view too; JLS 6.4.1 still binds the plain
-   * {@code @Query} occurrence to the same-unit member type, which
-   * shadows the on-demand import. Both spellings escaped, the use
-   * plain — javac decodes before tokens (JLS 3.3), so the file is
-   * COMPILED_CLEAN and the shadowing is real.
+   * The DECLINE CORRECTION (owner ruling 2026-12-24 — rewritten from
+   * the reverted FIX_18 decoded-view fix; bot 5048660493): the
+   * ESCAPE-SPELLED same-unit Query member type. The wildcard-import
+   * presence check and both declaresQueryType shadow checks read the
+   * RAW masked view (the decoded-view layer was ruled a scope
+   * violation), so an escape-spelled declaration is invisible — but
+   * the DECLINE is the answer: an escape-bearing requesting file
+   * declines the wildcard-dependent @Query admission outright (the
+   * always-run unicodeEscapePresent guard at the repository layer),
+   * so the method delegates to SimpleJpaRepository exactly as the
+   * shadowing would have (a missed canonical @Query admit, never a
+   * false DEFINITE; the over-decline receipted, the S2a residual
+   * (a) class). JLS 3.3 decodes before tokens, so the file is
+   * COMPILED_CLEAN and the decline is the interim behavior.
    */
   @Test
-  void escapedSameCompilationUnitQueryTypeShadowsTheWildcardImport()
+  void escapedSameCompilationUnitQueryTypeDeclinesTheWildcardImport()
       throws IOException {
     SemanticCallFacts facts = analyze(List.of("""
         package demo;
-        import org.springframework.data.jpa.repository.\\u002a;
+        import org.springframework.data.jpa.repository.*;
         public interface AccountRepository
             extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
           @interface \\u0051uery { String value(); }
@@ -536,23 +536,23 @@ class SpringDataDelegationLadderTest {
     assertEquals(
         "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
         findAll.callee(),
-        "the escape-spelled same-unit Query declaration blocks the "
-            + "wildcard admission (pre-fix RED receipt: the "
-            + "AbstractStringBasedJpaQuery delegation minted)");
+        "the escape-bearing file declines the wildcard admission — the "
+            + "method delegates to SimpleJpaRepository (pre-decline RED "
+            + "receipt: the AbstractStringBasedJpaQuery delegation minted "
+            + "over the invisible escaped declaration)");
     assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
-        "the escaped member type shadows the decoded wildcard import "
-            + "(JLS 6.4.1; the declaration check reads the same decoded "
-            + "view as the wildcard check)");
+        "the DECLINE is the repository layer's answer for escape-bearing "
+            + "files (the S2a over-decline receipt class)");
   }
 
   /**
-   * FIX_18 (round 2, bot 5048660493): the INHERITED twin — the
-   * extended interface's escape-spelled Query member type (the
-   * second declaresQueryType call site, the super-file check). Same
-   * shape and receipts as the same-unit cell.
+   * The DECLINE CORRECTION inherited twin: the extended interface's
+   * escape-spelled Query member type (the second declaresQueryType
+   * call site, the super-file check). Same shape and receipts as the
+   * same-unit cell.
    */
   @Test
-  void escapedInheritedQueryMemberTypeShadowsTheWildcardImport()
+  void escapedInheritedQueryMemberTypeDeclinesTheWildcardImport()
       throws IOException {
     SemanticCallFacts facts = analyze(List.of("""
         package demo;
@@ -561,7 +561,7 @@ class SpringDataDelegationLadderTest {
         }
         """, """
         package demo;
-        import org.springframework.data.jpa.repository.\\u002a;
+        import org.springframework.data.jpa.repository.*;
         public interface AccountRepository extends BaseRepository,
             org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
           @Query("select a from Account a")
@@ -570,8 +570,8 @@ class SpringDataDelegationLadderTest {
         """));
     SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
     assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
-        "the escape-spelled inherited Query member type blocks the "
-            + "wildcard admission (JLS 6.4.1)");
+        "the escape-bearing requesting file declines the wildcard "
+            + "admission (the S2a over-decline receipt class)");
     assertEquals(
         "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
         findAll.callee());

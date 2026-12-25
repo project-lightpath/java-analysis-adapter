@@ -703,9 +703,7 @@ final class WildcardBindingResolution {
   /**
    * The WELL-FORMED single-static prefixes naming {@code simpleName}
    * (T-5, #320: the kind gate's consult surface), read from the
-   * IMPORT-MATCHING view ({@code importMatchingSource} — the raw
-   * masked source on escape-free files, the JLS 3.3 DECODED pipeline
-   * when an eligible escape is present; FIX batch M9): every
+   * COMMENT-STRIPPED, LITERAL-MASKED source: every
    * {@code import static P.N;} with N == simpleName and a DOT
    * present, whitespace-tolerant around every dot (the identifier
    * classes keep {@code other.$Holder.Query} legal — P5), the
@@ -719,12 +717,8 @@ final class WildcardBindingResolution {
    */
   static List<String> wellFormedSingleStaticPrefixes(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
-    // FIX batch M9 (family B): the import-line scan reads the DECODED
-    // import view (an escape-spelled import is a legal line the raw
-    // matcher is blind to; the former "unicode-escape dot invisible"
-    // residual is CLOSED here).
     String masked =
-        SourceMetadataScannerFileExtracts.of(file).importMatchingSource();
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> prefixes = new ArrayList<>();
     Matcher matcher = Pattern
         // REVIEW_320: every quantifier POSSESSIVE (the deep-dotted
@@ -736,10 +730,7 @@ final class WildcardBindingResolution {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      // FIX_20 (round 2, bot 5048758172): the sibling capture — same
-      // ignorable-character normalization as singleTypeImportFqns.
-      String imported =
-          SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
+      String imported = matcher.group(1).replaceAll("\\s+", "");
       int dot = imported.lastIndexOf('.');
       if (dot < 0) {
         // The R18-5 one-segment malformed shape is the malformed
@@ -762,18 +753,14 @@ final class WildcardBindingResolution {
    * {@code import static.other.X;} (static is a keyword, never a
    * package — ALWAYS malformed, before the final name is
    * considered, the reason detail carrying the captured dot-joined
-   * remainder). FIX batch M9 (family B): the UNICODE-ESCAPE dot is
-   * now VISIBLE — this scan reads the DECODED import view, closing
-   * the PLAN-250 §10.3 escape arm of the former invisibility
-   * family; NON-ASCII WHITESPACE alone stays REGISTERED on the
-   * parent #264 residual register.
+   * remainder). The two invisibility shapes stay REGISTERED on the
+   * parent #264 residual register (the PLAN-250 §10.3 whitespace
+   * family): non-ASCII whitespace and the UNICODE-ESCAPE dot.
    */
   static List<String> malformedStaticImportReasons(
       SourceMetadataScannerState.SourceFile file) {
-    // FIX batch M9 (family B): the import-line scan reads the DECODED
-    // import view.
     String masked =
-        SourceMetadataScannerFileExtracts.of(file).importMatchingSource();
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> reasons = new ArrayList<>();
     Matcher oneSegment = Pattern
         .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
@@ -820,10 +807,8 @@ final class WildcardBindingResolution {
    */
   static List<String> malformedSingleTypeImportReasons(
       SourceMetadataScannerState.SourceFile file) {
-    // FIX batch M9 (family B): the import-line scan reads the DECODED
-    // import view.
     String masked =
-        SourceMetadataScannerFileExtracts.of(file).importMatchingSource();
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> reasons = new ArrayList<>();
     Matcher matcher = Pattern
         .compile("(?m)(?<![\\p{javaJavaIdentifierPart}])import(?![\\p{javaJavaIdentifierPart}])\\s+"
@@ -842,9 +827,7 @@ final class WildcardBindingResolution {
 
   /**
    * The ladder's single-type-import view of one simple name, read from
-   * the IMPORT-MATCHING view ({@code importMatchingSource} — the raw
-   * masked source on escape-free files, the JLS 3.3 DECODED pipeline
-   * when an eligible escape is present; FIX batch M9): every
+   * the COMMENT-STRIPPED, LITERAL-MASKED source: every
    * {@code import P.N;} with N == simpleName, whitespace-tolerant
    * around every dot (the shared legacy extractor cannot span those
    * spaces — a distinct duplicate escaped the abstention through the
@@ -855,18 +838,13 @@ final class WildcardBindingResolution {
    * is excluded ({@code static} is a keyword, never a package — the
    * static scan classifies the shape); a ONE-SEGMENT name (an illegal
    * type import) is excluded and the site falls to the abstention
-   * guard. FIX batch M9 (family B): the unicode-escape dot is VISIBLE
-   * here — the former PLAN-250 §10.3 escape residual is CLOSED by the
-   * decoded view.
+   * guard. The unicode-escape dot is invisible here (the registered
+   * PLAN-250 §10.3 residual family).
    */
   static List<String> singleTypeImportFqns(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
-    // FIX batch M9 (family B): the import-line scan reads the DECODED
-    // import view (an escape-spelled import is a legal line the raw
-    // matcher is blind to; the former "unicode-escape dot invisible"
-    // residual is CLOSED here).
     String masked =
-        SourceMetadataScannerFileExtracts.of(file).importMatchingSource();
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> result = new ArrayList<>();
     Matcher matcher = Pattern
         // REVIEW_320: every quantifier POSSESSIVE (the deep-dotted
@@ -876,18 +854,7 @@ final class WildcardBindingResolution {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      // FIX_20 (round 2, bot 5048758172): the IGNORABLE-CHARACTER
-      // normalization — the capture's identifier-part class MATCHES
-      // identifier-ignorable control characters (javac's lexer skips
-      // them, JLS 3.8; a raw NUL inside an import is the SAME import
-      // to javac), so the whitespace-only strip left them in the FQN
-      // and a namesake-free canonical import compared unequal — the
-      // fabricated SHADOWED verdict (the RED receipt in
-      // WildcardBindingSkeletonTest). normalizeAnnotationText strips
-      // \s AND \p{javaIdentifierIgnorable}: a superset of the old
-      // strip, byte-identical results for ignorable-free captures.
-      String imported =
-          SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
+      String imported = matcher.group(1).replaceAll("\\s+", "");
       int dot = imported.lastIndexOf('.');
       if (dot <= 0 || imported.startsWith("static.")) {
         // dot == -1: a one-segment (illegal) type import; dot == 0

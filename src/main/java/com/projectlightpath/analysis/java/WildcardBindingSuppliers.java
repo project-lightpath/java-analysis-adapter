@@ -1168,10 +1168,8 @@ final class WildcardBindingSuppliers {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName) {
-    // FIX batch M9 (family B): the import-line scan reads the
-    // DECODED import view.
     String masked =
-        SourceMetadataScannerFileExtracts.of(file).importMatchingSource();
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<String> reasons = new ArrayList<>();
     Matcher matcher = Pattern
         // REVIEW_320 (the adversarial round): every quantifier
@@ -1187,10 +1185,7 @@ final class WildcardBindingSuppliers {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+\\.\\s*+\\*\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      // FIX_20 (round 2, bot 5048758172): the sibling capture — same
-      // ignorable-character normalization as singleTypeImportFqns.
-      String prefix =
-          SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
+      String prefix = matcher.group(1).replaceAll("\\s+", "");
       if (onDemandSupplierPresent(scanner, file, prefix, simpleName)) {
         addDeduplicated(reasons, "static_on_demand_supplier:" + prefix);
       }

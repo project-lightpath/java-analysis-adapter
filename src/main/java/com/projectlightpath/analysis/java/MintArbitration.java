@@ -308,19 +308,6 @@ final class MintArbitration {
    * DECLINES the whole wildcard path for a requesting file whose RAW
    * source contains any eligible escape (fail-closed — the drop covers
    * all three shapes at once, k368/k369/k370 pin the declines).
-   * FIX batch M9 (family B): the IMPORT-matching arms now read the
-   * JLS 3.3 DECODED view ({@link SourceMetadataScannerFileExtracts
-   * #importMatchingSource} — decode first, javac's own order; the
-   * escaped keyword, the escaped body, and the escape-formed comment
-   * are all REAL lines there), so an escape-bearing CLEAN file's
-   * import facts are matched, not blind. The fail-close below REMAINS
-   * as the DEGRADATION-state backstop (flag-off /
-   * mirror-unavailable / NOT_COMPILED): it covers the residual
-   * vectors the decoded view does not touch (escaped same-CU type
-   * declarations — the tree-wide declared-type blindness — and the
-   * cross-file escape blindness below). k368/k369/k370 pin the
-   * declines (post-fix they decline through the DECODED matchers too
-   * — the correct mechanism, the same verdict).
    * Residuals, both decline-direction and receipted (PLAN-353 §7):
    * (a) the drop over-declines a file with an escape ANYWHERE (a string
    * literal, an even-backslash-escaped spelling) — a missed wildcard
@@ -454,12 +441,7 @@ final class MintArbitration {
     // DEGRADATION LAYER (S2b Phase B, #354): skipped on COMPILED_CLEAN
     // (the same R1 skip-set — a javac-clean escaped spelling is a
     // benign escape, b3); consulted only when the mirror verdict is
-    // unavailable. FIX batch M9 (family B): on every state, the
-    // IMPORT arms above already read the DECODED view (escaped import
-    // lines are matched, not blind); this conjunct is the backstop for
-    // the vectors the decoded view does not touch (escaped same-CU
-    // declarations, cross-file escapes — the class javadoc's FIX
-    // batch M9 receipt).
+    // unavailable.
     return mirrorClean
         || !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file);
   }
@@ -548,11 +530,8 @@ final class MintArbitration {
   static boolean staticImportShadowsSimpleName(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String simpleName) {
-    // FIX batch M9 (family B): the static-import probe reads the
-    // DECODED import view — an escape-spelled static import is a
-    // legal shadow the raw matcher is blind to.
     java.util.regex.Matcher matcher = SINGLE_STATIC_IMPORT.matcher(
-        SourceMetadataScannerFileExtracts.of(file).importMatchingSource());
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     boolean unresolvedShadows = false;
     while (matcher.find()) {
       String imported = SourceMetadataScannerState.normalizeAnnotationText(
@@ -634,11 +613,8 @@ final class MintArbitration {
 
   private static boolean unparsedImportMentionsUncached(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
-    // FIX batch M9 (family B): the parser-limit fail-close reads the
-    // DECODED import view (escaped import lines are matchable there —
-    // the guard's captures stay honest on escape-bearing files).
     String source = SourceMetadataScannerFileExtracts.of(file)
-        .importMatchingSource();
+        .literalMaskedSource();
     java.util.Set<String> explicit = new java.util.HashSet<>(
         SourceMetadataScannerTextLayer06.extractImportedNames(source));
     java.util.Set<String> statics = new java.util.HashSet<>();

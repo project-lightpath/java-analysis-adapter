@@ -191,49 +191,6 @@ final class WildcardBindingSkeletonTest {
         "the seam returns PROVEN_CANONICAL for the canonical single-type import");
   }
 
-  /**
-   * FIX_20 (round 2, bot 5048758172): the IDENTIFIER-IGNORABLE
-   * character in an import capture. javac's lexer skips
-   * identifier-ignorable control characters (JLS 3.8; Character.
-   * isIdentifierIgnorable — U+0000 among them), so
-   * {@code import jakarta.ws.rs<NUL>.Path;} is the CANONICAL explicit
-   * import and the file is COMPILED_CLEAN (probed independently: javac
-   * exit 0 with the NUL byte resolving to jakarta.ws.rs.Path). The
-   * import-line regex's {@code [\\p{javaJavaIdentifierPart}]} class
-   * MATCHES the ignorable char (isJavaIdentifierPart is true for it),
-   * so the capture keeps it — and the whitespace-only normalization
-   * left it in the FQN, so the canonical-set comparison failed and a
-   * namesake-free canonical import produced the DEFINITE
-   * SHADOWED verdict (a fabricated fact — the primary bug class;
-   * pre-fix RED receipt). Post-fix the three import captures normalize
-   * with normalizeAnnotationText (strips \\s AND
-   * \\p{javaIdentifierIgnorable}) before the suffix checks, the
-   * dedup, and the name lookups.
-   */
-  @Test
-  void identifierIgnorableImportNormalizesToProvenCanonical()
-      throws IOException {
-    Path root = root("ignorable-import");
-    write(root, "demo/Usage.java",
-        "package demo;\n"
-            + "import jakarta.ws.rs.*;\n"
-            + "import jakarta.ws.rs\u0000.Path;\n"
-            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
-            + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
-            + " { return r; }\n"
-            + "}\n");
-    SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
-    assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "the ignorable-bearing canonical import binds the site — "
-            + "PROVEN, no marker; facts: "
-            + AnnotationSurfaceMatrixSupport.routes(facts, CALLEE));
-    assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
-        seamVerdict(root),
-        "the normalized capture identifies the canonical import "
-            + "(pre-fix RED receipt: SHADOWED)");
-  }
-
   @Test
   void nonCanonicalSingleTypeImportShadowsUnmarked() throws IOException {
     Path root = root("noncanonical-single-type");

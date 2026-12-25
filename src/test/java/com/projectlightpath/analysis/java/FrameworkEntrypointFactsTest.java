@@ -25103,31 +25103,31 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * B15 (FIX batch M9, family B1 — bot 5045013096 + validation 2, the
-   * CLEAN-file delegation blind spot at the skip-set): a CLEAN file
+   * B15 (the DECLINE CORRECTION, owner ruling 2026-12-24 — rewritten
+   * from the reverted FIX_10 decoded-view fix; bot 5045013096 +
+   * validation 2, the CLEAN-file delegation blind spot): a CLEAN file
    * with {@code import jakarta.inject.*;} AND an ESCAPE-SPELLED
    * explicit import {@code import other.\u0049nject;} — the escaped
    * import decodes (JLS 3.3) to a legal single-type import of the
    * simple name that provably wins the binding over the wildcard
-   * (JLS 6.4.1), but every textual import arm was blind to it and the
-   * skipped guards (unicodeEscapePresent, the R1 clean-skip) would
-   * have caught it — the foreign {@code @Inject} was admitted as
-   * canonical (a false DEFINITE, the primary bug class). FIX batch
-   * M9: the import arms read the JLS 3.3 DECODED view
-   * ({@code importMatchingSource}), so the explicit-import arm of
-   * canonicalAmbiguity sees {@code other.Inject} and declines. RED
-   * pre-fix (probe receipt: the mint stood on a COMPILED_CLEAN
-   * verdict); GREEN post-fix. NOTE (the b3 harness convention): the
-   * text block's {@code \u0040} sequences decode in the TEST's own
-   * source (JLS 3.3 applies before the text block is materialized),
-   * so the fixture carries REAL @ApplicationScoped/@Inject
-   * occurrences — deliberate: the occurrence short-circuit must SEE
-   * the occurrence (an escaped occurrence spelling would make the
-   * cell dead for the wrong reason, the b3 GREEN-surgery receipt);
-   * only the IMPORT line is escape-spelled (doubled backslash).
+   * (JLS 6.4.1), but every textual import arm is blind to it — the
+   * foreign {@code @Inject} admitted as canonical (a false DEFINITE,
+   * the primary bug class). The decoded-view fix layer was ruled a
+   * scope violation; the DECLINE is the answer: the
+   * {@code unicodeEscapePresent} guard runs REGARDLESS of compiled
+   * state (removed from the COMPILED_CLEAN skip set — a clean mirror
+   * verdict proves the DECODED semantics, not the textual layer's
+   * ability to see the imports), so the escape-bearing file declines
+   * the whole wildcard path. The over-decline is receipted (the S2a
+   * residual (a) class); the proper closure is the javac-first
+   * import-resolution consult (the filed follow-up). NOTE (the b3
+   * harness convention): the text block's {@code \u0040} sequences
+   * decode in the TEST's own source, so the fixture carries REAL
+   * @ApplicationScoped/@Inject occurrences — only the IMPORT line is
+   * escape-spelled (doubled backslash).
    */
   @Test
-  void b15EscapedExplicitImportShadowsTheWildcardAdmit() throws IOException {
+  void b15EscapedExplicitImportDeclinesTheWildcardAdmit() throws IOException {
     Path root = quarkusRoot("quarkus-b15escaped-explicit-import/src/main/java");
     writeJakartaStubs(root);
     write(root, "other/Inject.java", """
@@ -25161,42 +25161,37 @@ final class FrameworkEntrypointFactsTest {
         .toList();
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("HostB15#widget")).count(),
-        "the DECODED explicit import other.Inject is matched by the "
-            + "explicit-import arm and provably wins the binding over the "
-            + "wildcard (JLS 6.4.1) — the foreign @Inject never admits; "
+        "the DECLINE pin: the escape-bearing file declines the whole "
+            + "wildcard path regardless of its COMPILED_CLEAN verdict — "
+            + "the always-run unicodeEscapePresent guard retires the "
+            + "clean-skip that admitted the foreign @Inject (pre-fix RED "
+            + "receipt: the mint stood on a COMPILED_CLEAN verdict); "
             + "facts: " + injections);
   }
 
   /**
-   * B3 (PLAN-354 §5.1 b3, RED): a javac-CLEAN file carrying a
-   * benign unicode escape (an escaped identifier spelling that JLS
-   * 3.3 decodes before tokenization — the file compiles) is
-   * VETOED today by the escape fail-closed guard (the whole-file
-   * drop, k368's family) — an over-decline the mirror retires: on
-   * COMPILED_CLEAN the malformed-import guards are SKIPPED and the
-   * wildcard admit stands. Pre-fix the guard declines (probe P4b
-   * receipt: escapePresent=true, wildcardSimpleNameAdmitted=false,
-   * NO injection minted, mirror errorCodesFor=[]), so the ADMIT
-   * assert is RED. Post-fix the file skips the guard family (R1's
-   * exact skip-set) and mints. (The plan's unterminated-body
-   * spelling was probed too: the terminated pass already admits
-   * the same-line and exotic-whitespace shapes — P4 receipts — so
-   * the escape shape is the discriminating fixture.)
+   * B3 (PLAN-354 §5.1 b3; the DECLINE CORRECTION flips the cell's
+   * direction, owner ruling 2026-12-24): a javac-CLEAN file carrying
+   * a benign unicode escape (an escaped LOCAL VARIABLE spelling that
+   * JLS 3.3 decodes before tokenization — the file compiles). The
+   * Phase-B R1 skip-set admitted this file (COMPILED_CLEAN skipped
+   * the escape guard); the DECLINE CORRECTION removes the escape
+   * guard from that skip set — the guard's own premise (an eligible
+   * escape in the REQUESTING file makes its import lines
+   * unmatchable-raw; a clean mirror verdict proves the DECODED
+   * semantics, not the textual layer's ability to see the imports)
+   * holds for benign escapes too, so the file's wildcard admit now
+   * DECLINES. The over-decline is RECEIPTED (the S2a residual (a)
+   * class: a missed wildcard admit, never a false DEFINITE); the
+   * proper closure is the javac-first import-resolution consult (the
+   * filed follow-up). The cell pins the DIRECTION CHANGE.
    *
-   * <p>GREEN FIXTURE SURGERY (receipted, GREEN_02): the RED
-   * fixture escaped BOTH the occurrence spelling
-   * ({@code \u0040Inject}) and the guard trigger
-   * ({@code \u0061ux}); the occurrence short-circuit never decodes,
-   * so the escaped occurrence made the cell dead for a DIFFERENT
-   * reason pre- and post-fix (no occurrence, not the guard). The
-   * occurrence is now a REAL {@code @Inject} (decoded at test-compile
-   * time) with only {@code \u0061ux} arming the guard — the cell's
-   * documented contract: pre-fix the ARMED escape guard declines the
-   * visible occurrence (RED), post-fix the COMPILED_CLEAN skip-set
-   * admits it. The assertion is unchanged.
+   * <p>GREEN FIXTURE SURGERY (receipted, GREEN_02): the occurrence is
+   * a REAL {@code @Inject} (decoded at test-compile time) with only
+   * {@code \u0061ux} arming the guard — the b3 harness convention.
    */
   @Test
-  void b3CleanFileSkipsTheEscapeGuard() throws IOException {
+  void b3BenignEscapeNowDeclinesTheWildcardAdmit() throws IOException {
     Path root = quarkusRoot("quarkus-b3exotic-escape-admits/src/main/java");
     writeJakartaStubs(root);
     write(root, "demo/WidgetB3.java", """
@@ -25223,11 +25218,14 @@ final class FrameworkEntrypointFactsTest {
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();
-    assertEquals(1, injections.stream()
+    assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("HostB3#widget")).count(),
-        "a COMPILED_CLEAN file skips the malformed-import guard family "
-            + "(R1) — the benign escape no longer over-declines the "
-            + "wildcard admit; facts: " + injections);
+        "the DECLINE pin: the always-run escape guard declines the "
+            + "wildcard admit even on a COMPILED_CLEAN file — the benign "
+            + "local-variable escape now costs the file its admit (the "
+            + "receipted over-decline, the S2a residual (a) class; "
+            + "pre-correction the R1 clean-skip admitted it); facts: "
+            + injections);
   }
 
   /**
@@ -26030,6 +26028,67 @@ final class FrameworkEntrypointFactsTest {
         "the EXPLICIT-import admit is provable and stays UNGATED on a "
             + "COMPILED_ERRORS file (only the wildcard-dependent admit "
             + "declines)");
+  }
+
+  /**
+   * M2-C (the DECLINE CORRECTION, owner ruling 2026-12-24 — the
+   * revert-and-decline rework of the FIX_10 decoded-view layer): a
+   * CLEAN-compiling, wildcard-importing producer file that carries a
+   * benign eligible escape (an escaped LOCAL VARIABLE spelling — the
+   * S2a over-decline receipt class). The producer admit's
+   * wildcard-dependent arm now consults the ALWAYS-RUN
+   * {@code unicodeEscapePresent} guard: an escape-bearing requesting
+   * file declines the wildcard admit (a clean mirror verdict proves
+   * the DECODED semantics, not the textual layer's ability to see the
+   * imports; the raw import arms are blind to escape-spelled
+   * imports). RED pre-correction (the admit stood on a
+   * COMPILED_CLEAN verdict). The explicit-import admit stays
+   * ungated (m2b's contract).
+   */
+  @Test
+  void m2cWildcardProducesOnEscapeBearingFileDeclinesTheAdmit()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-m2c-producer-escape-declines/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "jakarta/enterprise/inject/Produces.java", """
+        package jakarta.enterprise.inject;
+        public \u0040interface Produces { }
+        """);
+    write(root, "demo/WidgetM2c.java", """
+        package demo;
+        public class WidgetM2c { }
+        """);
+    write(root, "demo/ProducerM2c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        \u0040ApplicationScoped
+        public class ProducerM2c {
+          int \\u0061ux = 1;
+          \u0040Produces
+          WidgetM2c make() { return null; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 17);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.ProducerM2c").orElseThrow();
+    JavacSourceSymbolIndex mirror = mirrorGuarded(scanner.context);
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the producer file is COMPILED_CLEAN — the escape "
+            + "DECODES (JLS 3.3) and the stubs close the dependency gap; "
+            + "codes: "
+            + mirror.errorCodesFor(file.path().toAbsolutePath().normalize()));
+    String block = MirrorMemberExtraction.methods(scanner, file).stream()
+        .filter(method -> method.name().equals("make"))
+        .findFirst().orElseThrow().annotationBlock();
+    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            scanner, file, "demo.ProducerM2c", block),
+        "an escape-bearing file's WILDCARD-bound producer admit declines "
+            + "— the always-run escape guard (pre-correction RED receipt: "
+            + "the admit stood on a COMPILED_CLEAN verdict)");
   }
 
   /**
