@@ -19,6 +19,74 @@ import org.junit.jupiter.api.Test;
 class PermitsAstIndexTest {
 
   // ------------------------------------------------------------------
+  // import facts (the #403 receipt table — S1a)
+  // ------------------------------------------------------------------
+
+  @Test
+  void allFourImportFormsAreExact() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "import java.util.List;\n"
+            + "import java.util.*;\n"
+            + "import static p.Holder.CONST;\n"
+            + "import static p.Holder.*;\n"
+            + "class C {}");
+    List<PermitsAstIndex.ImportFact> imports = facts.imports();
+    assertEquals(4, imports.size());
+    assertEquals(new PermitsAstIndex.ImportFact(
+        false, "java.util.List", false, false), imports.get(0));
+    assertEquals(new PermitsAstIndex.ImportFact(
+        false, "java.util", true, false), imports.get(1));
+    assertEquals(new PermitsAstIndex.ImportFact(
+        true, "p.Holder.CONST", false, false), imports.get(2));
+    assertEquals(new PermitsAstIndex.ImportFact(
+        true, "p.Holder", true, false), imports.get(3));
+  }
+
+  @Test
+  void whitespaceSpelledImportParsesClean() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "import  p . Holder . * ;\nclass C {}");
+    assertEquals(1, facts.imports().size());
+    assertEquals("p.Holder", facts.imports().get(0).qualifiedName());
+    assertTrue(facts.imports().get(0).onDemand());
+    assertFalse(facts.parseFailed());
+  }
+
+  @Test
+  void keywordDotImportYieldsErrorSentinel() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "import static.other.*;\nclass C {}");
+    assertEquals(1, facts.imports().size());
+    assertTrue(facts.imports().get(0).errorSentinel());
+  }
+
+  @Test
+  void escapedKeywordImportYieldsErrorSentinel() {
+    // The regex layer was blind to this shape (JLS 3.3 folds before
+    // lexing) — the #403 ruling's motivating probe.
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "import stat\\u0069c.other.*;\nclass C {}");
+    assertEquals(1, facts.imports().size());
+    assertTrue(facts.imports().get(0).errorSentinel());
+  }
+
+  @Test
+  void commentResidentImportLookalikeNeverParses() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "// import static p.Holder.*;\nclass C {}");
+    assertEquals(0, facts.imports().size());
+  }
+
+  @Test
+  void bodyErrorRidesSeparatelyFromImportFacts() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "import p.Holder;\nclass C { int x = ; }");
+    assertEquals(1, facts.imports().size());
+    assertFalse(facts.imports().get(0).errorSentinel());
+    assertEquals("p.Holder", facts.imports().get(0).qualifiedName());
+  }
+
+  // ------------------------------------------------------------------
   // kind / name / modifiers
   // ------------------------------------------------------------------
 

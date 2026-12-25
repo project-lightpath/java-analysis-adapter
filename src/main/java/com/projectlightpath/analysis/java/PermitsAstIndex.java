@@ -127,7 +127,25 @@ final class PermitsAstIndex {
       String dottedName) {}
 
   /** The parsed facts of one compilation unit. */
-  record UnitFacts(List<TypeFacts> types, boolean parseFailed) {}
+  record UnitFacts(
+      List<TypeFacts> types, List<ImportFact> imports, boolean parseFailed) {
+    /** The pre-#403 two-arg shape (the test seams). */
+    UnitFacts(List<TypeFacts> types, boolean parseFailed) {
+      this(types, List.of(), parseFailed);
+    }
+  }
+
+  /**
+   * One import declaration, tree-extracted (the #403 migration):
+   * staticImport from ImportTree.isStatic(), qualifiedName from the
+   * folded qualified identifier, onDemand structural (the member-select
+   * is the star, never a string endsWith), errorSentinel true for the
+   * <error> shapes (keyword-dot, escaped keyword) — the fail-closed
+   * both-levels form.
+   */
+  record ImportFact(
+      boolean staticImport, String qualifiedName, boolean onDemand,
+      boolean errorSentinel) {}
 
   private PermitsAstIndex() {}
 
@@ -163,7 +181,7 @@ final class PermitsAstIndex {
       // RuntimeException included deliberately (the AdvisoryJavacPartitioner
       // containment discipline): javac's recovery can throw on pathological
       // input, and the whole unit must degrade, not the scan.
-      return new UnitFacts(List.of(), true);
+      return new UnitFacts(List.of(), List.of(), true);
     }
   }
 
@@ -184,7 +202,7 @@ final class PermitsAstIndex {
       anyTree = true;
       collect(cut, trees, source, collector, types);
     }
-    return new UnitFacts(List.copyOf(types), !anyTree);
+    return new UnitFacts(List.copyOf(types), List.of(), !anyTree);
   }
 
   /**
