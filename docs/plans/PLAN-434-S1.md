@@ -12,9 +12,10 @@ Suppliers:1450 inside the method, not 1782-1786).
 
 ## 0. Size verdict — OWNER RULED: SPLIT (2026-12-25)
 
-Honest estimate, measured density 38 lines/cell (QNR: 2699 lines /
-71 @Test cells; +4 pinned cells in other suites = 75, not 77):
-S1a ~1.5-1.8k (carrier + matcher census + degradation + tests).
+Honest estimate, measured density 36 lines/cell (QNR on the build
+base: 2699 lines / 75 @Test cells — counted on the base, not the
+reference): S1a ~1.5-1.8k (carrier + matcher census + degradation +
+tests).
 BREACHES the ~2k guard. The owner ruled the split (the S4/S6
 precedent):
 
@@ -51,8 +52,10 @@ Suppliers.staticOnDemandPrefixes, State's STATIC_FOR_NAME_IMPORT +
 STATIC_PROXY_IMPORT (:174/:273), ConfigurationLayer:112 (the inline
 on-demand regex), TL05:43 (the CDI twin),
 FrameworkMainMethodScanning:398 (the static-String import regex),
-RepositoryLayer:167 (the masked-contains import probe). Every site
-left textual carries an owner receipt per the parser-selection rule. "The per-consumer semantics stay
+RepositoryLayer:167 (the masked-contains import probe). MintArbitrationImportGuards:159/268 (the #353 arbiter guard) stays
+textual-with-receipt: out of scope per §2.3, routed to S6a per §5.9.
+Every other site left textual carries an owner receipt per the
+parser-selection rule. "The per-consumer semantics stay
 (entry-gate reasons, supplier prefixes, conflict sets) — only the
 EXTRACTION moves to the tree." "The parse-error channel replaces the
 malformed-import regex family."
@@ -184,7 +187,7 @@ branch: uniqueRenderDeclaration, firstNameVerdict, tailWalk, the
 (a)/(b)/(c) head-resolution stages, inheritedHeadSpelling,
 resolveDottedResolution, fullUniverseTypeFile, the E2 arm-1
 inherited-head half, the facts-first/textual-fallback frame,
-parsedFactsAt plumbing. The 77 QNR cells seed verbatim (audited: zero
+parsedFactsAt plumbing. The 75 QNR cells seed verbatim (audited: zero
 removable, zero filler).
 
 2.6 #413 — EXTEND tailWalk (REUSE hierarchyEdgesValid). Head gate:
@@ -248,7 +251,7 @@ cross-file < single-type import < same-CU + inherited member types <
 local class < in-scope variable < lambda param < catch param <
 instanceof pattern variable. Every cell + pairwise interactions.
 
-4.1 The 77 existing cells map onto the matrix (every cell names its
+4.1 The 75 existing cells map onto the matrix (every cell names its
 fixture class; the coverage audit at implementation): on-demand head
 cells (inheritedHeadFromOnDemandImportBindsParent,
 directHeadThroughTypeOnDemandResolves, onDemandHeadMultiSegment,
@@ -291,8 +294,11 @@ plan-sanctioned, JLS-cited).
 4.3 Pairwise interactions (AGENTS minimum): import×declaration,
 lambda×local head, catch×nested-type head, on-demand×same-package,
 inherited-member×single-type-import (NEW — the inherited head must
-not outrank a single-type import, JLS 6.4.1), escaped×on-demand. lambda×switch: N/A under the JDK-17 parse
-(switch patterns are Java 21) — receipted here per AGENTS' minimum.
+not outrank a single-type import, JLS 6.4.1), escaped×on-demand. lambda×switch: the CLASSIC-switch cell (a
+local declared in one switch arm vs a lambda body in another arm —
+JLS 6.3 scope interaction, Java-8-parseable; the round-2 N/A receipt
+was a premise error, pattern-variables conflated with switch
+statements — corrected).
 
 4.4 ImportTree migration cells: the #403 receipt table verbatim (six
 rows) + one primary/degradation parity cell per migrated consumer.
@@ -377,10 +383,11 @@ suite default; heap receipted in EVIDENCE.
     getQualifiedIdentifier shape; (d) all four fixture families
     javac-verified (#405's accessibility error attaches at USE, not
     the import line — probe the full fixture; #406, #413, the
-    5021599071 trigger); (e) the #403 receipt table IN-TREE (four
-    import forms exact, whitespace folding, escaped stat\u0069c →
-    CU-error + sentinel, body-error/R3 separation for IMPORTS — no
-    in-tree receipt exists; same harness as (c)).
+    5021599071 trigger); (e) the #403 receipt table IN-TREE — ALL SIX
+    rows (four import forms exact, whitespace folding, keyword-dot →
+    CU-error + sentinel, escaped stat\u0069c → CU-error + sentinel,
+    comment-resident lookalikes invisible, body-error/R3 separation
+    for IMPORTS — no in-tree receipt exists; same harness as (c)).
 
 ## 8. Pre-implementation adversarial-review charter
 
