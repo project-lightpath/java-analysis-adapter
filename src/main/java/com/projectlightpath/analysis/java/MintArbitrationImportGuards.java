@@ -25,9 +25,11 @@ final class MintArbitrationImportGuards {
    * 1): most of the arbiter's arms depend only on
    * (file, simpleName) — the whole-file passes re-ran per annotation
    * block — so their verdicts are memoized under that key (the
-   * scanner-keyed WeakHashMap precedent; no re-entry — the guarded
-   * computations never consult the memo). The block/owner-keyed
-   * admit memo in MintArbitration stays for the masked-view arms.
+   * scanner-keyed WeakHashMap precedent). A guarded verdict MAY
+   * consult another file-scoped guard mid-compute; the re-entrant
+   * call computes directly (the fileScoped sentinel). The
+   * block/owner-keyed admit memo in MintArbitration stays for the
+   * masked-view arms.
    */
   private static final Map<SourceMetadataScanner,
       Map<FileConjunctKey, Boolean>> FILE_SCOPED_MEMO =
@@ -39,20 +41,43 @@ final class MintArbitrationImportGuards {
       java.nio.file.Path file, String name, String conjunct) {}
 
   /**
+   * Re-entrancy sentinel for {@link #fileScoped}: a guarded verdict may
+   * consult another file-scoped guard WHILE the memo's compute is
+   * running on the same thread (an escape fail-close inside a consult
+   * that runs inside the arbiter's memo lambda). A nested
+   * {@code computeIfAbsent} on the same map can hit the bin the outer
+   * compute holds — ConcurrentHashMap's "Recursive update" failure —
+   * so a thread already inside a verdict computes nested verdicts
+   * DIRECTLY, never touching the map (the outer call still memoizes;
+   * verdicts are deterministic, so this only skips caching).
+   */
+  private static final ThreadLocal<java.util.Deque<FileConjunctKey>>
+      IN_PROGRESS = ThreadLocal.withInitial(java.util.ArrayDeque::new);
+
+  /**
    * Consults one file-scoped conjunct through the memo — the verdict
-   * supplier runs at most once per (scanner, file, name, conjunct).
+   * supplier runs at most once per (scanner, file, name, conjunct) on
+   * non-re-entrant paths; a re-entrant call computes directly.
    */
   static boolean fileScoped(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName, String conjunct,
       java.util.function.BooleanSupplier verdict) {
+    FileConjunctKey key = new FileConjunctKey(
+        file.path().toAbsolutePath().normalize(), simpleName, conjunct);
+    java.util.Deque<FileConjunctKey> stack = IN_PROGRESS.get();
+    if (!stack.isEmpty()) {
+      return verdict.getAsBoolean();
+    }
     Map<FileConjunctKey, Boolean> byScanner = FILE_SCOPED_MEMO.computeIfAbsent(
         scanner, ignored -> new java.util.concurrent.ConcurrentHashMap<>());
-    return byScanner.computeIfAbsent(
-        new FileConjunctKey(
-            file.path().toAbsolutePath().normalize(), simpleName, conjunct),
-        ignored -> verdict.getAsBoolean());
+    stack.push(key);
+    try {
+      return byScanner.computeIfAbsent(key, ignored -> verdict.getAsBoolean());
+    } finally {
+      stack.pop();
+    }
   }
 
   /**
