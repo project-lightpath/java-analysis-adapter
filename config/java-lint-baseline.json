@@ -23,23 +23,18 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "0828d609eb2ddc8ecd496811a161d7d86b4b57a96ce44b243d1412243ba41f4d",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at total CC=708 (highest method 16) after the #368 CodeRabbit round-7 refinement and its fan-out pass (the positional headResolvesToTargetEnclosure walk; no method-level finding survived). Re-derived at total CC=710 (highest 16) after S2b Phase C (PLAN-354 \u00a75.2, #354): the raw-split sibling/permits/cyclic sites carry the JOIN-AWARE segmentation call pair (JoinAwareSegmentation.simpleName/dotted - the helper bodies EXTRACTED from this class per the AGENTS placement rule, the JavacMemberDiagnostics precedent), +2 decision points, no method-level finding."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "0d67f4b69e26f6450fd69c0124b8da61f210e9223ae2964f48998be86cb9e56a",
         "rationale": "#244 MavenEvidenceJson: the GodClass metric fires on this all-static JSON codec solely through its degenerate TCC term (static methods share no instance state, TCC 0.654%); the codec was split per REFACTOR_244 (Grammar/Fields extracted) and hardened by REVIEW_244_3 (the F4 surrogate guard lives in the grammar, string-token decoding behind two sentinel branches); the remaining parse+canonical-writer pair is the smallest cohesive unit - a JSON codec halved further would be artificial shards."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "1850359e6d58c91361d956fa27afa09b789ad1d037c16bf673255f2311ae9457",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at WMC=708 after the #368 CodeRabbit round-7 refinement and its fan-out pass (the positional headResolvesToTargetEnclosure walk; no method-level finding survived). Re-derived at WMC=710 (ATFD 49 to 50) after S2b Phase C (PLAN-354 \u00a75.2, #354): the raw-split sibling/permits/cyclic sites carry the JOIN-AWARE segmentation call pair (JoinAwareSegmentation.simpleName/dotted - the helper bodies EXTRACTED from this class per the AGENTS placement rule, the JavacMemberDiagnostics precedent), +2 decision points, no method-level finding."
+        "fingerprint": "23b6ff2e7b77649ccd069c0ed61f936dcfa813369b4a93343d8a1df401c8d1d6",
+        "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath \u2014 the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "23b6ff2e7b77649ccd069c0ed61f936dcfa813369b4a93343d8a1df401c8d1d6",
-        "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath \u2014 the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
+        "fingerprint": "2a896b09eb2fe71fbcfdfd585c3a3c2dafaf1affceeee12f66c22e3a29500cb2",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at WMC=708 after the #368 CodeRabbit round-7 refinement and its fan-out pass (the positional headResolvesToTargetEnclosure walk; no method-level finding survived). Re-derived at WMC=710 (ATFD 49 to 50) after S2b Phase C (PLAN-354 \u00a75.2, #354): the raw-split sibling/permits/cyclic sites carry the JOIN-AWARE segmentation call pair (JoinAwareSegmentation.simpleName/dotted - the helper bodies EXTRACTED from this class per the AGENTS placement rule, the JavacMemberDiagnostics precedent), +2 decision points, no method-level finding. Re-derived at WMC=712 (ATFD 50) after the #397 ensemble round-2 FIX_35 (the H2 sibling-sweep closure: two ALWAYS-RUN escape guards at the ladder\u2019s import-minted exits \u2014 the single-type/same-package rung boundary and the static consult\u2019s hitOf \u2014 +2 decision points, no method-level finding)."
       },
       {
         "classification": "config-noise",
@@ -125,6 +120,11 @@
         "classification": "maintainability",
         "fingerprint": "967c95f53eb9da9a6fa86c88ec04b8c89218bc2ee0a88a4b4c534a797cd70f1f",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "9b0a4cc36dddedb9a3468f2145fb9ccfd1564e45a224f1f6af95205c756ebf50",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at total CC=708 (highest method 16) after the #368 CodeRabbit round-7 refinement and its fan-out pass (the positional headResolvesToTargetEnclosure walk; no method-level finding survived). Re-derived at total CC=710 (highest 16) after S2b Phase C (PLAN-354 \u00a75.2, #354): the raw-split sibling/permits/cyclic sites carry the JOIN-AWARE segmentation call pair (JoinAwareSegmentation.simpleName/dotted - the helper bodies EXTRACTED from this class per the AGENTS placement rule, the JavacMemberDiagnostics precedent), +2 decision points, no method-level finding. Re-derived at total CC=712 (highest 16) after the #397 ensemble round-2 FIX_35 (the H2 sibling-sweep closure: two ALWAYS-RUN escape guards at the ladder\u2019s import-minted exits \u2014 the single-type/same-package rung boundary and the static consult\u2019s hitOf \u2014 +2 decision points, no method-level finding)."
       },
       {
         "classification": "maintainability",
