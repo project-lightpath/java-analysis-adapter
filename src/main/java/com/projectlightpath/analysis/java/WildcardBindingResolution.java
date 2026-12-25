@@ -237,6 +237,27 @@ final class WildcardBindingResolution {
     if (decline != null) {
       return decline;
     }
+    // FIX_27 (the ensemble-union round's R8 — the DECLINE CORRECTION's
+    // sixth site, the ladder's own wildcard-dependent admit): an
+    // eligible JLS 3.3 escape in the requesting file's raw source
+    // makes its import lines unmatchable-raw — the static-prefix and
+    // single-type scans below are blind to an escape-spelled import
+    // (the registered PLAN-250 §10.3 residual family), so a MISSED
+    // shadow could mint PROVEN_CANONICAL over it (the RED receipt in
+    // WildcardBindingSkeletonTest: a canonical single-type import
+    // beside an escaped `import static com.other.\u0050ath;` answered
+    // PROVEN_CANONICAL — a fabricated DEFINITE route value, the
+    // primary bug class). Fail closed like the five DECLINE
+    // CORRECTION sites: an escape-bearing requesting file's
+    // wildcard-bound adjudication collects the name-independent
+    // reason and answers UNPROVABLE (over-decline receipted, the S2a
+    // residual (a) class; the proper closure is the javac-first
+    // import-resolution consult, the filed follow-up).
+    if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
+      addDeduplicated(scanner.wildcardEntryGateAbstentionReasons,
+          "unicode_escape_present");
+      return Verdict.UNPROVABLE;
+    }
     // The kind-aware single-static consult (T-5, #320): UNKNOWN
     // collects the kind reason (the vocabulary stays truthful — the
     // kind is still unresolved to the scanner); TYPE yields an

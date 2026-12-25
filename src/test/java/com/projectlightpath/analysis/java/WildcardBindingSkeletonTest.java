@@ -90,6 +90,18 @@ final class WildcardBindingSkeletonTest {
    */
   private WildcardBindingResolution.Verdict seamVerdict(Path fixtureRoot)
       throws IOException {
+    return seamAdjudication(fixtureRoot).verdict();
+  }
+
+  /**
+   * FIX_27: the seam-level ADJUDICATION (verdict plus reason snapshot)
+   * — the visibility pin for the decline channel: the R8 guard collects
+   * its name-independent reason into the entry-gate abstention list,
+   * so the decline is observable even when no route fact survives to
+   * carry the fact-level marker (the whole-file decline below).
+   */
+  private WildcardBindingResolution.Adjudication seamAdjudication(
+      Path fixtureRoot) throws IOException {
     Path repository = fixtureRoot.getParent().getParent();
     AnalysisContext.Builder builder = AnalysisContext.builder()
         .id("k316-seam")
@@ -115,7 +127,7 @@ final class WildcardBindingSkeletonTest {
     return WildcardBindingResolution.adjudicate(
         new WildcardBindingResolution.Site(
             scanner, file, "demo.Usage", file.source(), false, false, null),
-        "Path", AnnotationSurfaceRegistry.canonicalSet(row)).verdict();
+        "Path", AnnotationSurfaceRegistry.canonicalSet(row));
   }
 
   /**
@@ -189,6 +201,62 @@ final class WildcardBindingSkeletonTest {
     assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
         seamVerdict(root),
         "the seam returns PROVEN_CANONICAL for the canonical single-type import");
+  }
+
+  /**
+   * FIX_27 (the ensemble-union round's R8 probe — the raw-view
+   * restore's sibling-parity question): an ESCAPE-SPELLED
+   * single-static import ({@code import static com.other.\u0050ath;},
+   * decoding to a legal TYPE import, JLS 3.3 — the file is
+   * COMPILED_CLEAN) shadows the on-demand import (JLS 6.4.1: a
+   * single-static import of a type ranks with a single-type import),
+   * so the wildcard-bound {@code @Path} binds com.other.Path — but
+   * the raw-view static scan (wellFormedSingleStaticPrefixes) is
+   * blind to the escape. The fail-close must own the shape: an
+   * escape-bearing requesting file's wildcard-bound adjudication
+   * declines (never a fabricated PROVEN_CANONICAL route value).
+   * The decline's VISIBILITY rides the adjudication reason
+   * snapshot ({@code unicode_escape_present}); the fact-bound #209
+   * marker has NO carrier here — the QUALIFIED class-level
+   * {@code @jakarta.ws.rs.Path("/api")} also declines (QCR's
+   * always-run escape guard, the m2d receipt class), so no route
+   * fact mints at all (the receipted S2a residual (a) over-decline:
+   * a missed route, never a fabricated value).
+   */
+  @Test
+  void escapeSpelledStaticImportShadowDeclinesAtTheSeam()
+      throws IOException {
+    Path root = root("escaped-static-import");
+    write(root, "com/other/Path.java",
+        "package com.other;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static com.other.\\u0050ath;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    WildcardBindingResolution.Adjudication adjudication =
+        seamAdjudication(root);
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "PROBE receipt: without the FIX_27 guard this shape answered "
+            + "PROVEN_CANONICAL — a fabricated DEFINITE route value over "
+            + "the escape-spelled static import (the RED run, stash "
+            + "probe 2026-12-24)");
+    assertTrue(adjudication.reasons().contains("unicode_escape_present"),
+        "the decline is VISIBLE at the adjudication channel — the "
+            + "name-independent escape reason rides the reason snapshot; "
+            + "reasons: " + adjudication.reasons());
+    assertRoutePaths(facts, CALLEE, List.of());
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the whole-file decline receipt (the S2a residual (a) class, "
+            + "mirroring m2d): the QUALIFIED class-level "
+            + "@jakarta.ws.rs.Path(\"/api\") also declines through QCR's "
+            + "always-run escape guard, so NO route fact mints and the "
+            + "fact-bound #209 marker channel has no carrier — the "
+            + "decline's visibility rides the adjudication reason above, "
+            + "never a fabricated value; facts: "
+            + AnnotationSurfaceMatrixSupport.routes(facts, CALLEE));
   }
 
   /**
