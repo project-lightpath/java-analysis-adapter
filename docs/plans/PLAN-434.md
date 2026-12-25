@@ -12,38 +12,59 @@ demand-traced lines, one-line receipts in code, ADHD comment style,
 de-bloat as its own REFACTOR commit. A PR whose review delta exceeds
 1/3 process-artifact lines stops and routes new findings to issues.
 
-## The cut
+## The cut (with the follow-up issues baked in — they LAND here)
+
+Every follow-up issue filed from #367 lands in the successor that owns
+its code, implemented as part of that PR (not deferred again):
 
 ```
-PR    Scope (production)                    Tests (audited clean)      Depends on
-─────────────────────────────────────────────────────────────────────────────────
-S1    Qualified-name resolution ladder:     WildcardQualifiedName-     —
-      WildcardBindingUniverse's resolution  ResolutionTest (77 cells,
-      machinery (uniqueRenderDeclaration,   zero filler)
-      firstNameVerdict, tailWalk, the
-      facts-first/textual-fallback frame,
-      the parsedFactsAt index plumbing)
-S2    Sealed/permits kind gates: the        WildcardOnDemandSupplier-  S1
-      modifier-gate family + the            RungTest Q17 matrix
-      binary/supplier consults              (~30 cells) +
-      (WildcardBindingSuppliers)            WildcardSameCompilation-
-                                           UnitExtendsTest
-S3    Unicode-escape consult: the           WildcardBindingSkeleton-   S1
-      consult + sentinel + JavaSourceText   Test boundary-condition
-      transforms (de-bloated: the dead      cells + PermitsAstIndexTest
-      masker family is already deleted)
-S4    Route/annotation surface:             GeneratedRoute* surface     S2, S3
-      FrameworkRoute*, AnnotationSurface-   matrices, the route
-      Wildcard, SourceMetadataScanner       assertion cells
-      text layers
-S5    Capture-harness touches:              the six capture lanes'      —
-      tools/capture (S6, ~200 lines)        cells (untouched by #367's
-                                           slop — carry as-is)
+PR    Scope (production)                    Follow-up issues that LAND   Depends on
+─────────────────────────────────────────────────────────────────────────────────────────
+S1    Qualified-name resolution ladder:     #403 import-matchers          —
+      Universe's resolution machinery       migration (ImportTree)
+      (uniqueRenderDeclaration,             #405 prefix accessibility
+      firstNameVerdict, tailWalk,           #406 E2 inherited-member
+      facts-first/textual-fallback,         package-access check
+      parsedFactsAt plumbing)               #413 head's own-superclass
+                                           check (tailWalk owner check)
+                                           Tests: QNR matrix (77 cells,
+                                           zero filler)
+S2    Sealed/permits kind gates +           #383 PermitsAstIndex          S1
+      supplier/binary consults              javac-parse seam migration
+      (WildcardBindingSuppliers,            #399 wildcard-present flag
+      modifier-gate family)                 #400 duplicate-supertype
+                                           sibling shapes
+                                           #404 permits-on-ordinary
+                                           interface arm
+                                           #407 binary-FOUND abstention
+                                           preservation
+                                           #408 archive-entry memoization
+                                           #414 canonical kind check
+                                           #415 one-segment binary probe
+                                           Tests: rung Q17 matrix,
+                                           same-CU extends
+S3    Unicode-escape consult:               #401 structural-signature      S1
+      consult + sentinel + JavaSource-      blindness (type-use heads,
+      Text transforms (dead masker          literal-boundary,
+      family already deleted)               chained-escape false decline)
+                                           Tests: skeleton boundary
+                                           cells + PermitsAstIndexTest
+S4    Route/annotation surface:             #402 marker plumbing +        S2, S3
+      FrameworkRoute*, AnnotationSurface-   probe specs (incl. the
+      Wildcard, text layers                 accessibility pair, the
+                                           qualified in-literal escape)
+                                           #416 placeholder media values
+                                           Tests: route surface matrices
+S5    Capture-harness touches:              (none — untouched by the      —
+      tools/capture (S6, ~200 lines)        #367 findings)
+                                           Tests: six capture lanes
 ```
 
-Sizes: each successor lands ≤ ~2k lines total diff (the AGENTS spiral
-threshold's safe side). Content above the threshold defers to follow-up
-PRs — no successor inherits the whole.
+Sequencing rationale: S1 first (the substrate); S2 and S3 parallelize
+after it; S4 needs both. Each issue's own charter text (the probe
+specs, fixture demands, and fix shapes already receipted in the issue
+bodies) is the successor plan's input — the expanding subagent reads
+the issue, not just the umbrella line.
 
 ## What each successor seeds from
 
