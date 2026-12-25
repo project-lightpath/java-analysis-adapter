@@ -100,6 +100,19 @@ admission decisions) from COMPILE (build-failed-chain-sensitive — why the
 mint channel stays textual-authoritative with the javac index advisory).
 Import-line matching (a much simpler grammar) is not covered by this ruling.
 
+## Inline comments: rules, not receipts (owner ruling, 2026-12-25)
+Code comments and javadocs state the CONTRACT — the rule the code follows,
+the JLS citation, the invariant, the failure direction. They never narrate
+the review history: round numbers, bot thread IDs, FIX_/RED_/GREEN_ commit
+labels, probe narratives, "receipted by" citations, and provenance
+paragraphs all belong in docs/plans, the resolution record, or the commit
+message — not inline. A comment that tells how the code came to be instead
+of what it does is a finding in every review pass (the PR #397 audit
+receipted ~418 such lines across 21 sites, ~62% of added src/main comment
+lines). Review agents must not request or add provenance paragraphs;
+probe receipts go in cell javadocs only where the test's discrimination
+depends on them, one line, everything else in docs/plans.
+
 ## What this codebase must not do
 - The adapter's purpose is accurate call facts with explicit certainty. A
   false DEFINITE (a fabricated provider/framework fact) is the primary bug
