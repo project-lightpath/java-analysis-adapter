@@ -128,6 +128,15 @@ static List<String> values(List<String> arguments, String attribute) {
     if (samePackage.size() == 1) {
       return Optional.of(samePackage.get(0));
     }
+    // An escape-bearing file declines the on-demand admit and the
+    // java.lang tail below: an escape-spelled single-type import of
+    // the same simple name shadows both (JLS 6.4.1) and is invisible
+    // to the raw import scan, so admitting would fabricate the
+    // binding the escaped import owns.
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, sourceFile)) {
+      return Optional.empty();
+    }
     List<String> onDemandImported = onDemandImportedTypes(normalized, sourceFile);
     if (onDemandImported.size() > 1) {
       return Optional.empty();

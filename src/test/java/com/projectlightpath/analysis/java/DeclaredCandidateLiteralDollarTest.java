@@ -188,6 +188,71 @@ final class DeclaredCandidateLiteralDollarTest {
             + "receipt: Optional.of(java.lang.reflect.Proxy))");
   }
 
+  /**
+   * An escape-bearing file declines the on-demand type admit in
+   * {@code resolveReferenceType}: an escape-spelled single-type
+   * import of the same simple name shadows the wildcard supply (JLS
+   * 6.4.1) and is invisible to the raw import scan, so admitting the
+   * wildcard's candidate would fabricate the binding the escaped
+   * import owns. The fixture compiles clean — the decline is the
+   * escape guard's, never a scan failure's.
+   */
+  @Test
+  void escapeShadowedOnDemandReferenceResolutionDeclines()
+      throws IOException {
+    SourceMetadataScanner scanner = scanner("r9-escaped-reference-proxy",
+        "com/acme/Proxy.java", """
+            package com.acme;
+            public class Proxy { }
+            """,
+        "lib/Proxy.java", """
+            package lib;
+            public class Proxy { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import lib.*;
+            import com.acme.\\u0050roxy;
+            public class Usage {
+              public void h(Proxy p) { }
+            }
+            """);
+    SourceFile usage = fileNamed(scanner, "demo.Usage");
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            usage.path().toAbsolutePath().normalize()).isEmpty(),
+        "the escaped import DECODES to the legal import com.acme.Proxy "
+            + "(JLS 3.3) — the fabricated binding was reachable on a CLEAN "
+            + "file; codes: "
+            + mirror.errorCodesFor(usage.path().toAbsolutePath().normalize()));
+    assertEquals(Optional.empty(),
+        scanner.resolveReferenceType("Proxy", usage),
+        "an escape-bearing file's on-demand type admit declines — the "
+            + "escaped single-type import shadows the wildcard (JLS 6.4.1), "
+            + "so lib.Proxy is never minted (pre-fix behavior: "
+            + "Optional.of(lib.Proxy))");
+    // The escape-free twin keeps the on-demand admit — the decline is
+    // the escape guard's, never a dead on-demand consult.
+    SourceMetadataScanner controlScanner = scanner("r9-wildcard-proxy",
+        "lib/Proxy.java", """
+            package lib;
+            public class Proxy { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import lib.*;
+            public class Usage {
+              public void h(Proxy p) { }
+            }
+            """);
+    SourceFile controlUsage = fileNamed(controlScanner, "demo.Usage");
+    assertEquals(Optional.of("lib.Proxy"),
+        controlScanner.resolveReferenceType("Proxy", controlUsage),
+        "the escape-free twin resolves through the wildcard — the guard "
+            + "declines only escape-bearing files");
+  }
+
   // ------------------------------------------------------------------
   // C2: the inheritance-resolution surface
   // ------------------------------------------------------------------
