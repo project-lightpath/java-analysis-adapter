@@ -189,6 +189,33 @@ final class DeclaredCandidateLiteralDollarTest {
   }
 
   /**
+   * Control twin for the escape decline above: the escape-free bare
+   * Proxy keeps its on-demand admit — a bare {@code Proxy} over
+   * {@code import java.lang.reflect.*} resolves
+   * {@code java.lang.reflect.Proxy}, so the decline is the escape
+   * guard's, never a dead on-demand consult.
+   */
+  @Test
+  void escapeFreeBareProxyOnDemandOwnerResolutionKeepsTheAdmit()
+      throws IOException {
+    SourceMetadataScanner controlScanner = scanner("r7-wildcard-proxy",
+        "demo/Usage.java", """
+            package demo;
+            import java.lang.reflect.*;
+            public class Usage {
+              public void h(Proxy p) { }
+            }
+            """);
+    SourceFile controlUsage = fileNamed(controlScanner, "demo.Usage");
+    int siteOffset = controlUsage.source().indexOf("Proxy p");
+    assertEquals(Optional.of("java.lang.reflect.Proxy"),
+        controlScanner.resolveOwnerType("Proxy", controlUsage, siteOffset),
+        "the escape-free twin resolves the bare Proxy through the "
+            + "wildcard — the on-demand admit is alive; only "
+            + "escape-bearing files decline");
+  }
+
+  /**
    * An escape-bearing file declines the on-demand type admit in
    * {@code resolveReferenceType}: an escape-spelled single-type
    * import of the same simple name shadows the wildcard supply (JLS
