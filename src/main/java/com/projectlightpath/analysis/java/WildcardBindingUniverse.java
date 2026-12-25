@@ -3057,10 +3057,12 @@ final class WildcardBindingUniverse {
       boolean sealedSuperclassPresent) {
     boolean prefixHasModifier = extendingDeclarationHasSealedModifier(
         prefixType.file(), prefixType.declaredName())
-        // The review-B B.2 fold (the javac probe, exit 0): records
-        // and enums are IMPLICITLY FINAL — legal permitted subtypes
-        // of a sealed supertype without any explicit modifier; the
-        // modifier requirement reads them as present.
+        // Records and enums are IMPLICITLY FINAL — legal permitted
+        // subtypes of a sealed supertype without any explicit
+        // modifier — AND this disjunct is the fallback when the
+        // unique-declaration lookup fails (the matrix method reads
+        // declaredName and returns false on null; this reads
+        // declarationStart instead), so the two are not redundant.
         || declaresRecordOrEnum(prefixType.file(),
             prefixType.declarationStart());
     boolean sawUndecidable = false;
@@ -3076,13 +3078,13 @@ final class WildcardBindingUniverse {
           inProgress, true);
       if (resolution.abstain() || resolution.resolved() == null) {
         // recall-run G1 fold (HIGH, session 5410209e): the A6
-      // carve-out, INTERFACE prefixes only — their implementsNames
-      // carry the EXTENDS list the extends half already validated, so
-      // re-adjudicating an A6-exempt unresolvable name poisons the
-      // admission (Q17bv false-UNPROVABLE). CLASS prefixes keep the
-      // undecidable discipline (Q17ae: a dangling implements name
-      // beside an admitting sealed one retains).
-      if (!"interface".equals(typeKind(prefixType))) {
+        // carve-out, INTERFACE prefixes only — their implementsNames
+        // carry the EXTENDS list the extends half already validated, so
+        // re-adjudicating an A6-exempt unresolvable name poisons the
+        // admission (Q17bv false-UNPROVABLE). CLASS prefixes keep the
+        // undecidable discipline (Q17ae: a dangling implements name
+        // beside an admitting sealed one retains).
+        if (!"interface".equals(typeKind(prefixType))) {
           sawUndecidable = true;
         } else if (scopedAbstentionTracesTypeParameter(
             prefixType.file(), prefixType.declaredName(), name)) {
@@ -4592,16 +4594,15 @@ final class WildcardBindingUniverse {
    * two renders of one spelling are javac "duplicate class").
    * Locally-enclosed and anonymous-body declarations never resolve a
    * qualified token. IN-FILE HEAD CHECK (owner-ruled):
-   * when the token's first segment names a type declared in
-   * the candidate's OWN FILE, the JLS 6.5.2 lexical scope shadows the
-   * package — the PACKAGE-qualified match must NOT fire; the
-   * TYPE-QUALIFIED interpretation survives when the token equals
-   * the target's PACKAGE-RELATIVE
-   * dotted form in the candidate's own file binds the head to the
-   * in-file type — SURVIVING when the head resolves, from the
-   * candidate's enclosing scope, to that enclosure
-   * ({@link #headResolvesToTargetEnclosure}); in the UNNAMED package
-   * dotted == relative, the single render IS the type-qualified one).
+   * 1. When the token's first segment names a type declared in
+   *    the candidate's OWN FILE, the JLS 6.5.2 lexical scope shadows
+   *    the package — the PACKAGE-qualified match must NOT fire.
+   * 2. The TYPE-QUALIFIED interpretation survives only when the
+   *    token equals the target's PACKAGE-RELATIVE dotted form AND
+   *    the head resolves, from the candidate's enclosing scope, to
+   *    that enclosure ({@link #headResolvesToTargetEnclosure}). In
+   *    the UNNAMED package dotted == relative, so the single render
+   *    IS the type-qualified one.
    * Full JLS 6.5.2 scope resolution stays T-6 territory (a
    * registered residual).
    */

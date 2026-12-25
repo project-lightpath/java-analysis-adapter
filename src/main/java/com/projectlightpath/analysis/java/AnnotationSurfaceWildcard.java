@@ -332,7 +332,8 @@ final class AnnotationSurfaceWildcard {
   }
 
   /**
-   * The wildcard-canonical ambiguity probe:\n   * TRUE when a simple-spelling occurrence is present, the
+   * The wildcard-canonical ambiguity probe:
+   * TRUE when a simple-spelling occurrence is present, the
    * canonical policy DECLINED it, and the file carries an on-demand
    * import of one of the row's canonical packages — the binding is
    * genuinely ambiguous to the textual seam (JLS 6.4.1: a
@@ -423,7 +424,8 @@ final class AnnotationSurfaceWildcard {
   /**
    * A same-compilation-unit TOP-LEVEL type named {@code simpleName}
    * — in scope for the whole CU, above an on-demand import (JLS
-   * 6.4.1). Nested member namesakes belong to the member-type guard.\n   * Delegates to the SHARED helper (byte-equivalent).
+   * 6.4.1). Nested member namesakes belong to the member-type guard.
+   * Delegates to the SHARED helper (byte-equivalent).
    */
   private static boolean sameFileTopLevelNamesake(
       SourceMetadataScannerState.SourceFile file, String simpleName) {

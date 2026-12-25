@@ -152,9 +152,8 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
   /**
    * True when the regex match at {@code matchStart} begins at a
    * backslash that is ITSELF escaped — an ODD run of preceding
-   * backslashes (JLS 3.3 eligibility; shared by the block-level scan
-   * and the terminator helper so the discipline cannot drift
-   * between them).
+   * backslashes (JLS 3.3 eligibility; one caller:
+   * containsUnicodeEscapeInLiteral's in-literal matcher).
    */
   private static boolean isEscapedBackslashRun(
       String rawSource, int matchStart) {
@@ -188,9 +187,8 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     // The bare find() matched PARITY-
     // DISQUALIFIED spellings too — a literal backslash followed by
     // the text u0041 ("\\u0041") is legal Java with NO escape, yet
-    // matched and declined the row. The same isEscapedBackslashRun
-    // eligibility check the block-level (:220) and terminator (:310)
-    // matchers apply.
+    // matched and declined the row. isEscapedBackslashRun applies
+    // the eligibility check here.
     String text = arguments == null ? "" : arguments;
     java.util.regex.Matcher inLiteral = UNICODE_ESCAPE.matcher(text);
     while (inLiteral.find()) {

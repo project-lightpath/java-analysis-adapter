@@ -213,13 +213,12 @@ final class UnicodeEscapeStructureConsult {
   }
 
   /**
-   * Renders one declaration's annotations as
-   * {@code @Type(argCount)} pairs — the STRUCTURAL signature: heads
-   * and nesting arity, never the VALUES (cell 6q-i). The
-   * {@code <error>} filter never promotes error-sentinel trees.
-   * The nested-annotation collector descends AssignmentTree values
+   * The nested-annotation collector: descends AssignmentTree values
    * and NewArrayTree initializers — never the assignment NAME or any
-   * non-annotation expression.
+   * non-annotation expression — rendering each nested annotation as a
+   * STRUCTURAL {@code @Type(argCount)} pair: heads and nesting arity,
+   * never the VALUES (cell 6q-i). The {@code <error>} filter never
+   * promotes error-sentinel trees.
    */
   private static void renderNested(
       com.sun.source.tree.ExpressionTree expression, StringBuilder out) {

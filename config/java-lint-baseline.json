@@ -53,6 +53,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "2725e9b3cd3b78565595b7d04c15ddba2ddb4f725a5f570d6b040f0079141425",
+        "rationale": "Round-27 sealed-kind narrowing (5052243161): the interface-kind exclusion adds one branch and one ternary to extendingDeclarationHasSealedModifier, tipping the class-total cyclomatic from 991 to 992 (the class was at the threshold edge; the method-level suppressions are unchanged). The change is the minimal kind-aware narrowing — javac-probed, five call sites, one method."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "28d975127961a882cbdb10a6aa78a27b1249cb46e5de5b271039d9312085b42a",
         "rationale": "#321 round-9 fold refresh: the WBR GodClass entry (WMC=99, was the merge-head 98) — the all-static ladder seam at the identity-collapse machinery plus the rung-8 gate, the #363 B9 AMBIGUOUS bit composed into the five-field InterleavedState, and the round-9 levelDeclaresMemberType positional threading; the degenerate TCC class (the #244 precedent)."
       },
@@ -268,6 +273,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "d57860a25a2221938cd51f2ef9136c49dff25ba7b5b4b4d0f853eecac8051109",
+        "rationale": "Round-27 GodClass co-movement (5052243161): WMC follows the same +1 cyclomatic as the class-total receipt above; ATFD/TCC unchanged by the delta (no new fields or dependencies). The GodClass divergence-across-JVM-majors caveat (#64) applies — measured under the pinned Temurin 17.0.21.1."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "dfb332594394062a0ec40c409072247f6625f27d8bc391a6f190f6275e1693cb",
         "rationale": "#321 refresh: adjudicateRaw's cognitive complexity (39, was the T-5-era 36) — the rung-8 gate's five conditions beside the ladder's own branches; the gate is one boolean conjunction over named predicates, the same single-responsibility shape the T-5 fold established."
       },
@@ -315,16 +325,6 @@
         "classification": "maintainability",
         "fingerprint": "f70f14fef0af23c815f1b3c2d3e66628ea93264f79ada7fc76855604928d84bd",
         "rationale": "Round-23 T4 re-measure (5025386917/5028685617): supplierSealedEdgeAdmits cyclomatic 18 — unchanged code, the message-value re-measure rides the class-total shift; the recall-9 rationale stands."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "2725e9b3cd3b78565595b7d04c15ddba2ddb4f725a5f570d6b040f0079141425",
-        "rationale": "Round-27 sealed-kind narrowing (5052243161): the interface-kind exclusion adds one branch and one ternary to extendingDeclarationHasSealedModifier, tipping the class-total cyclomatic from 991 to 992 (the class was at the threshold edge; the method-level suppressions are unchanged). The change is the minimal kind-aware narrowing — javac-probed, four call sites, one method."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "d57860a25a2221938cd51f2ef9136c49dff25ba7b5b4b4d0f853eecac8051109",
-        "rationale": "Round-27 GodClass co-movement (5052243161): WMC follows the same +1 cyclomatic as the class-total receipt above; ATFD/TCC unchanged by the delta (no new fields or dependencies). The GodClass divergence-across-JVM-majors caveat (#64) applies — measured under the pinned Temurin 17.0.21.1."
       }
     ],
     "includeTests": false,
