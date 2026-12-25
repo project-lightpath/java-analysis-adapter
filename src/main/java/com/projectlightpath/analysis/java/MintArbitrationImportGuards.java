@@ -52,14 +52,15 @@ final class MintArbitrationImportGuards {
    * DIRECTLY, never touching the map (the outer call still memoizes;
    * verdicts are deterministic, so this only skips caching). The
    * sentinel is deliberately BLANKET (any nested consult, any
-   * scanner): narrowing it to the one map risks the same bin hazard
-   * through a sibling map, and nested consults are rare (the escape
-   * guards inside arbiter lambdas) — the skipped caching is the
-   * accepted cost. A nested consult takes the EARLY RETURN before
-   * any flag write, so a verdict consulting guard A then guard B
-   * keeps the flag armed through BOTH (the flag is cleared exactly
-   * once, by the outermost compute's finally). A multi-guard verdict
-   * therefore cannot re-arm the bin hazard mid-compute.
+   * scanner): the Recursive-update hazard is same-MAP, but the
+   * nested consult's map is only known mid-compute, and nested
+   * consults are rare (the escape guards inside arbiter lambdas)
+   * — the skipped caching is the accepted cost of a one-line
+   * invariant. A nested consult takes the EARLY RETURN before any
+   * flag write, so a verdict consulting guard A then guard B keeps
+   * the flag armed through BOTH (cleared exactly once, by the
+   * outermost compute's finally) — a multi-guard verdict cannot
+   * re-arm the bin hazard mid-compute.
    */
   private static final ThreadLocal<Boolean> IN_PROGRESS =
       ThreadLocal.withInitial(() -> false);
@@ -67,21 +68,20 @@ final class MintArbitrationImportGuards {
   /**
    * Consults one file-scoped conjunct through the memo — the verdict
    * supplier runs at most once per (scanner, file, name, conjunct) on
-   * non-re-entrant paths; a re-entrant call and a NULL scanner compute
-   * directly (the WeakHashMap does not override computeIfAbsent, so a
-   * null-key compute would insert an unmanaged raw node — routing it
-   * around the map keeps the uncached semantics without the orphan).
-   * NULL scanners are LIVE inputs, not a hypothetical:
-   * QualifiedCanonicalResolution's tier-2 consumer
-   * (TextLayer16.canonicalQualifiedAnnotationName) passes a null
-   * scanner, and the escape guard fires through it.
+   * non-re-entrant paths; a re-entrant call computes directly. A
+   * NULL scanner is a LIVE input (QualifiedCanonicalResolution's
+   * tier-2 consumer, TextLayer16.canonicalQualifiedAnnotationName,
+   * passes one) and memoizes normally: the backing WeakHashMap uses
+   * the default Map.computeIfAbsent (get-then-put), whose maskNull
+   * handles the null key — null-scanner verdicts cache exactly like
+   * any other scanner's.
    */
   static boolean fileScoped(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName, String conjunct,
       java.util.function.BooleanSupplier verdict) {
-    if (scanner == null || IN_PROGRESS.get()) {
+    if (IN_PROGRESS.get()) {
       return verdict.getAsBoolean();
     }
     FileConjunctKey key = new FileConjunctKey(
@@ -111,9 +111,9 @@ final class MintArbitrationImportGuards {
    * backtracking; each character is visited once (a 100k-backslash
    * run scans in ~2ms, probed). Memoized per (scanner, file) under
    * the file-scoped key — O(1) per occurrence through the per-arm
-   * consults; a NULL scanner is accepted and computes directly (the
-   * {@link #fileScoped} null routing); a re-entrant consult computes
-   * directly (the {@link #fileScoped} depth sentinel).
+   * consults; a NULL scanner is accepted and memoizes like any other
+   * (the {@link #fileScoped} null-key path); a re-entrant consult
+   * computes directly (the {@link #fileScoped} sentinel).
    * Probed boundaries: position 0, lone-{@code \} EOF, odd/even
    * backslash runs, multi-{@code u}, truncated and empty digit
    * runs.

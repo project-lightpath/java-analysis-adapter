@@ -748,16 +748,27 @@ final class WildcardBindingResolution {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      // The IGNORABLE-CHARACTER normalization: javac's lexer skips
-      // identifier-ignorable control characters (JLS 3.8), so a raw
-      // ignorable inside an import is the SAME import to javac —
+      // The IGNORABLE-CHARACTER normalization, per character class
+      // (both probed under javac): an ISO-CONTROL ignorable
+      // (\u0000-class) is DROPPED by javac's lexer inside an
+      // identifier (probed: `int a\u0000b` collides with `ab`), so a
+      // capture carrying one is the SAME import to javac; a FORMAT
+      // ignorable (\u200B-\u200F class) is KEPT as an identifier
+      // part (probed: `jakart\u200Ca` is a DISTINCT name whose
+      // package fails to resolve), so stripping it here RE-JOINS the
+      // capture to the canonical spelling the bounded parser matched
+      // — the tolerance family's boundary, k353u/k198.
       // normalizeAnnotationText strips \\s AND
       // \\p{javaIdentifierIgnorable} (a superset of the former
       // whitespace-only strip, byte-identical for ignorable-free
       // captures). A SEGMENT-LEADING ignorable still never enters the
       // capture (the segment class requires identifier-Start) — that
-      // line falls to the loose/unparsed guards and fails closed;
-      // closure: #409/#417.
+      // line falls to the loose/unparsed guards and fails closed.
+      // The capture sites OUTSIDE this normalization (the malformed
+      // body scans, the loose matchers, JavacFrameworkQualifier
+      // Families/TextLayer07's package capture) keep their raw
+      // shapes — each decline-direction receipted; closure:
+      // #409/#417.
       String imported =
           SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       int dot = imported.lastIndexOf('.');

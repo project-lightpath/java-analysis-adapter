@@ -234,9 +234,11 @@ final class WildcardBindingSkeletonTest {
    * qualified value declines TOO (the header-form member consult
    * sees the class's own member namesake), so NO route mints for
    * either method in the root — the decline-direction over-decline,
-   * a missed route, never a fabricated value. Control: without the
-   * namesake the qualified value keeps the wildcard route
-   * (/api/items), so the machinery is proven live one root over.
+   * a missed route, never a fabricated value; closure: #409. The
+   * shadowed root mints NO fact at all (probed), so no fact-level
+   * abstention marker exists to assert beside the emptiness; the
+   * control root one over (/api/items) is the liveness proof against
+   * a scan abort or a silent drop.
    */
   @Test
   void qualifiedCanonicalRootShadowDropsTheTrustedValueArm()

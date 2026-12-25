@@ -25,7 +25,11 @@ final class QualifiedCanonicalResolution {
       SourceMetadataScannerState.SourceFile file, String simpleName) {
     // The declarations and anonymous ranges are hoisted: this runs
     // per qualified occurrence per consumer, and the nested-stream
-    // form re-iterated the (memoized) lists per candidate.
+    // form re-iterated the (memoized) lists per candidate. The
+    // remaining per-occurrence cost is stream iteration over memoized
+    // data (typeDeclarations and the extracts are per-file memoized;
+    // the consult's file-scoped predicates are the fileScoped memo)
+    // — no parsing or scanning re-runs per occurrence.
     java.util.List<SourceMetadataScannerState.TypeInfo> declarations =
         SourceMetadataScanner.typeDeclarations(file);
     java.util.List<SourceMetadataScannerState.AnonymousType> anonymous =

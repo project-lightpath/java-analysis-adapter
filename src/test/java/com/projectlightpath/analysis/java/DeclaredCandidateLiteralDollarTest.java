@@ -149,17 +149,25 @@ final class DeclaredCandidateLiteralDollarTest {
   @Test
   void escapeFreeBareProxyOnDemandOwnerResolutionKeepsTheAdmit()
       throws IOException {
+    // lib.Proxy, not java.lang.reflect.Proxy: the JDK name would
+    // resolve through knownOwnerType's java.lang table even with the
+    // on-demand arm dead (a pins-nothing shape); a wildcard-supplied
+    // non-JDK type is resolvable ONLY by the on-demand owner admit.
     SourceMetadataScanner controlScanner = scanner("r7-wildcard-proxy",
+        "lib/Proxy.java", """
+            package lib;
+            public class Proxy { }
+            """,
         "demo/Usage.java", """
             package demo;
-            import java.lang.reflect.*;
+            import lib.*;
             public class Usage {
               public void h(Proxy p) { }
             }
             """);
     SourceFile controlUsage = fileNamed(controlScanner, "demo.Usage");
     int siteOffset = controlUsage.source().indexOf("Proxy p");
-    assertEquals(Optional.of("java.lang.reflect.Proxy"),
+    assertEquals(Optional.of("lib.Proxy"),
         controlScanner.resolveOwnerType("Proxy", controlUsage, siteOffset),
         "the escape-free twin resolves the bare Proxy through the "
             + "wildcard — the on-demand admit is alive; the escape-decline "
