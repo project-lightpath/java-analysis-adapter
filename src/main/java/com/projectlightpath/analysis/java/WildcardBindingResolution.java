@@ -730,7 +730,11 @@ final class WildcardBindingResolution {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      String imported = matcher.group(1).replaceAll("\\s+", "");
+      // FIX_20 (round 2, bot 5048758172; reinstated by FIX_25 after
+      // the revert-and-decline rework): the sibling capture — same
+      // ignorable-character normalization as singleTypeImportFqns.
+      String imported =
+          SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       int dot = imported.lastIndexOf('.');
       if (dot < 0) {
         // The R18-5 one-segment malformed shape is the malformed
@@ -854,7 +858,19 @@ final class WildcardBindingResolution {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      String imported = matcher.group(1).replaceAll("\\s+", "");
+      // FIX_20 (round 2, bot 5048758172; reinstated by FIX_25 after
+      // the revert-and-decline rework): the IGNORABLE-CHARACTER
+      // normalization — the capture's identifier-part class MATCHES
+      // identifier-ignorable control characters (javac's lexer skips
+      // them, JLS 3.8; a raw NUL inside an import is the SAME import
+      // to javac), so the whitespace-only strip left them in the FQN
+      // and a namesake-free canonical import compared unequal — the
+      // fabricated SHADOWED verdict (the RED receipt in
+      // WildcardBindingSkeletonTest). normalizeAnnotationText strips
+      // \s AND \p{javaIdentifierIgnorable}: a superset of the old
+      // strip, byte-identical results for ignorable-free captures.
+      String imported =
+          SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       int dot = imported.lastIndexOf('.');
       if (dot <= 0 || imported.startsWith("static.")) {
         // dot == -1: a one-segment (illegal) type import; dot == 0
