@@ -240,13 +240,63 @@ static List<String> proxyInterfaceNames(String source, int proxyOffset) {
     return List.copyOf(result);
   }
 
+  /**
+   * S1a (#403, PLAN-434-S1 §1.1): facts-first — the Class.forName
+   * static-import lane reads the Authority's ImportFacts (folded and
+   * whitespace spellings are exact by construction); the regex stays
+   * the degradation lane, byte-identical.
+   */
+  private static boolean staticForNameImportPresent(
+      SourceFile file, String dynamicSource) {
+    List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts == null) {
+      return STATIC_FOR_NAME_IMPORT.matcher(dynamicSource).find();
+    }
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      if (!fact.staticImport() || fact.errorSentinel()) {
+        continue;
+      }
+      if ((!fact.onDemand() && fact.qualifiedName().equals("java.lang.Class.forName"))
+          || (fact.onDemand() && fact.qualifiedName().equals("java.lang.Class"))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The Proxy twin of {@link #staticForNameImportPresent} — same
+   * facts-first lane, same degradation contract.
+   */
+  private static boolean staticProxyImportPresent(
+      SourceFile file, String source) {
+    List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts == null) {
+      return STATIC_PROXY_IMPORT.matcher(source).find();
+    }
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      if (!fact.staticImport() || fact.errorSentinel()) {
+        continue;
+      }
+      if ((!fact.onDemand()
+              && fact.qualifiedName().equals("java.lang.reflect.Proxy.newProxyInstance"))
+          || (fact.onDemand()
+              && fact.qualifiedName().equals("java.lang.reflect.Proxy"))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** Finds each executable reflection marker without treating strings or comments as code. */
   List<DynamicSite> reflectionSites(SourceFile file) {
     String source = file.structuralSource();
     String dynamicSource = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     List<DynamicSite> result = new ArrayList<>();
     addClassForNameSites(result, dynamicSource, source, file);
-    if (STATIC_FOR_NAME_IMPORT.matcher(dynamicSource).find()) {
+    if (staticForNameImportPresent(file, dynamicSource)) {
       addStaticForNameSites(result, dynamicSource, source, file);
     }
     addReceiverCallSites(result, dynamicSource, source, file, RECEIVER_LOAD_CLASS, "ClassLoader");
@@ -446,7 +496,7 @@ static List<String> proxyInterfaceNames(String source, int proxyOffset) {
     }
 
     private void addStaticProxyOffsets(List<Integer> result, SourceFile file, String source) {
-      if (!STATIC_PROXY_IMPORT.matcher(source).find()) {
+      if (!staticProxyImportPresent(file, source)) {
         return;
       }
       Matcher matcher = UNQUALIFIED_PROXY_CALL.matcher(source);

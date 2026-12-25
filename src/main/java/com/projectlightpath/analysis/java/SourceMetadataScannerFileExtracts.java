@@ -352,6 +352,16 @@ final class SourceMetadataScannerFileExtracts {
     }
   }
 
+  /**
+   * The unit's import facts when the parse index is authoritative, or
+   * null on the degradation lane (the textual-arm signal, S1a #403).
+   */
+  static List<PermitsAstIndex.ImportFact> importFacts(SourceFile file) {
+    PermitsTypeDeclarations.Authority authority =
+        of(file).typeDeclarationAuthority();
+    return authority.indexUsed() ? authority.imports() : null;
+  }
+
   synchronized List<String> importedNames() {
     if (importedNames == null) {
       // S1a (#403, PLAN-434-S1 §2.2): facts-first when the index is

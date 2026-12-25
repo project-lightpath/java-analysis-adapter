@@ -1098,7 +1098,8 @@ class JavacAbstentionEvidenceTest {
           Object wrap() { return newProxyInstance(null, null, null); }
         }
         """));
-    reflectionFactBySymbol(facts, "demo.EscapedStaticImports#load", "forName");
+    reflectionFactBySymbol(
+        facts, "demo.EscapedStaticImports#load", "Class.forName");
     facts.providerFacts().stream()
         .filter(item -> item.relationshipType().equals("proxy_dispatch"))
         .filter(item -> item.caller().startsWith("demo.EscapedStaticImports#wrap"))
