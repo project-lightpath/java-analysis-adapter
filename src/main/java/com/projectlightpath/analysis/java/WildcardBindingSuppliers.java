@@ -1168,9 +1168,27 @@ final class WildcardBindingSuppliers {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName) {
+    List<String> reasons = new ArrayList<>();
+    // S1a (#403, PLAN-434-S1 §1.1): facts-first — the Authority's
+    // ImportFacts carry the folded holder spelling the regex cannot
+    // see; the on-demand/star shape and the static flag are
+    // structural, a sentinel is never a prefix. The possessive regex
+    // below stays the degradation lane, byte-identical.
+    List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts != null) {
+      for (PermitsAstIndex.ImportFact fact : facts) {
+        if (fact.staticImport() && fact.onDemand() && !fact.errorSentinel()) {
+          String prefix = fact.qualifiedName();
+          if (onDemandSupplierPresent(scanner, file, prefix, simpleName)) {
+            addDeduplicated(reasons, "static_on_demand_supplier:" + prefix);
+          }
+        }
+      }
+      return reasons;
+    }
     String masked =
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
-    List<String> reasons = new ArrayList<>();
     Matcher matcher = Pattern
         // REVIEW_320 (the adversarial round): every quantifier
         // POSSESSIVE — the non-possessive dotted chain overflows
