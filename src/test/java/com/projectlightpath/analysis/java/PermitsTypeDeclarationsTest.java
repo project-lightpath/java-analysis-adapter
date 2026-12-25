@@ -356,6 +356,49 @@ class PermitsTypeDeclarationsTest {
   }
 
   @Test
+  void containmentGuardDegradesOnlyJavacRejectedSources() {
+    // S1a increment 6 (PLAN-434-S1 §2.4, the WBU fallback
+    // retirement's coverage receipt): the guard's REAL-source trigger
+    // is the javac-REJECTED semi-body shape — `class A;` parses with
+    // trees, but javac trims at the recovery boundary while the regex
+    // pairs A with B's braces, so the text tuple set is not covered
+    // and the file degrades whole (indexUsed=false, NO facts, the
+    // text list served). Every javac-VALID probed shape keeps the
+    // index authoritative: comment-resident lookalikes never reach
+    // the text list (the authority parses the comment-stripped
+    // structural source), unicode-escaped keywords are the sanctioned
+    // SUPERSET direction, and unterminated braces or stray brackets
+    // stay covered — the WBU modifier consults reach the FACTS arm
+    // for every parse-recoverable unit, the regex arms fire only in
+    // the degradation lane.
+    String semi = "class A;\nclass B { }";
+    PermitsTypeDeclarations.Authority rejected =
+        PermitsTypeDeclarations.authority(semi, masked(semi), false);
+    assertFalse(rejected.indexUsed(), "the semi-body shape degrades");
+    assertTrue(rejected.factsByStart().isEmpty());
+    assertEquals(textLayer(masked(semi)), rejected.declarations());
+    for (String raw : List.of(
+        "/* class Fake { } */\nsealed class Base { }",
+        "// class Fake { }\nsealed class Base { }",
+        "sealed \\u0063lass Esc { }",
+        "sealed class A { class B { }",
+        "class A { }\n)\nclass B { }",
+        "record R(int x) { }\nclass B { }",
+        "class A { Object o = new Object() { class Deep { } }; }",
+        "class $Base { }")) {
+      PermitsTypeDeclarations.Authority valid =
+          PermitsTypeDeclarations.authority(raw, masked(raw), false);
+      assertTrue(valid.indexUsed(),
+          "javac-valid shape must stay index-owned: " + raw);
+      for (SourceMetadataScannerState.TypeInfo type
+          : valid.declarations()) {
+        assertTrue(valid.factsByStart().containsKey(type.start()),
+            "served start must carry facts: " + type.name());
+      }
+    }
+  }
+
+  @Test
   void authorityCarriesImportFactsWhenIndexUsed() {
     // S1a (#403): the index-used Authority exposes the unit's import
     // facts (file-keyed — the import readers' lane); the fallback
