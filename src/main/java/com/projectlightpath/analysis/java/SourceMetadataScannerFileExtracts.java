@@ -355,9 +355,9 @@ final class SourceMetadataScannerFileExtracts {
   /**
    * The unit's import facts when the parse index is authoritative AND
    * its import coverage is complete, or null on the degradation lane
-   * (the textual-arm signal, S1a #403).
+   * (the textual-arm signal, PLAN-434-S1 §2.2).
    *
-   * <p>Recovery-drop guard (probed, S1a #403): javac's error recovery
+   * <p>Recovery-drop guard (PLAN-434-S1 §2.2, probed): javac's error recovery
    * can swallow an import line WHOLE — no ImportTree, no sentinel (a
    * top-level statement before the imports drops every import of the
    * unit). The facts are authoritative only when they account for

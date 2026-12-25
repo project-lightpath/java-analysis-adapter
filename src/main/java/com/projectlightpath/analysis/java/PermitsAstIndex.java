@@ -138,7 +138,7 @@ final class PermitsAstIndex {
   }
 
   /**
-   * One import declaration, tree-extracted (the #403 migration):
+   * One import declaration, tree-extracted (PLAN-434-S1 §2.1, the #403 ruling):
    * staticImport from ImportTree.isStatic(), qualifiedName from the
    * folded qualified identifier, onDemand structural (the member-select
    * is the star, never a string endsWith), errorSentinel true for the
