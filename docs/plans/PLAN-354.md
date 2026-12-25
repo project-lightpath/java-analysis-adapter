@@ -1121,6 +1121,20 @@ snapshot fence at JavacSourceSymbolIndex:291), #411 (the local/
 anonymous binary-name divergence at JavacScopeConsult:387), #412 (the
 QCR unresolved-holder veto policy question).
 
+**The rework's OCR pass (one pass, origin/main..3ed59616, background
+file ocr-background-354.md, 33 items, 4m38s): 2 findings, BOTH on
+pre-existing/kept code — NOT on the rework's new lines, left for the
+parent's validated 4-run OCR ensemble per the hold-the-push update:**
+(1) LOW maintainability — a dead `index < 0` sentinel in the
+pre-FIX_09 skipAnnotation (unreachable defensive check); (2) MEDIUM —
+the KEPT FIX_13 E1 nested-body exemption un-covers textual STATEMENT
+matches anchored inside a nested type body (an over-merge shape the
+m1f javadoc's dichotomy does not enumerate; no cell pins it; the E1
+hunk is charter-mandated KEEP-as-pushed, so the disposition — pin the
+over-merge shape and receipt the consumers' positional gates, or
+narrow insideNestedTypeBody — belongs to the parent's ensemble round).
+
+
 ### 5.4 Phase ordering and cross-phase invariants
 
 - A first (independent, fully specified); B second (C and D consume its
