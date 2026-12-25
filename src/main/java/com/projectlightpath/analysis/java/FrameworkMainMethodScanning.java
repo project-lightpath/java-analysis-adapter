@@ -392,6 +392,23 @@ final class FrameworkMainMethodScanning {
    */
   private static boolean singleStaticImportNamesString(
       SourceMetadataScannerState.SourceFile file) {
+    // S1a (#403, PLAN-434-S1 §1.1): facts-first — the Authority's
+    // ImportFacts carry the folded spelling the regex cannot see; a
+    // sentinel or on-demand static import never shadows (the javadoc's
+    // over-approximation note stays: parse-only cannot distinguish a
+    // field named String). The regex over the raw source stays the
+    // degradation lane, byte-identical.
+    List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts != null) {
+      for (PermitsAstIndex.ImportFact fact : facts) {
+        if (fact.staticImport() && !fact.onDemand() && !fact.errorSentinel()
+            && fact.qualifiedName().endsWith(".String")) {
+          return true;
+        }
+      }
+      return false;
+    }
     return SINGLE_STATIC_IMPORT_STRING.matcher(file.source()).find();
   }
 
