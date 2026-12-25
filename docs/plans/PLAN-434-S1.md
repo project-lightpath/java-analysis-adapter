@@ -144,8 +144,9 @@ to existing tests unless plan-sanctioned.
 
 2.1 Import-facts carrier — EXTEND PermitsAstIndex (no new index class
 unless misfit stated). Add List<ImportFact> where ImportFact =
-record(boolean staticImport, String qualifiedName, boolean
-errorSentinel) to the existing per-unit parse (one JavacTask.parse()
+record(boolean staticImport, String qualifiedName, boolean onDemand,
+boolean errorSentinel) — onDemand structural (the member-select
+star), never a string endsWith to the existing per-unit parse (one JavacTask.parse()
 per unit, never two). The parse-error channel: <error> sentinel
 entries re-derive the malformed-import reason family
 (malformed_static_import:*, malformed_single_type_import:*) with the
