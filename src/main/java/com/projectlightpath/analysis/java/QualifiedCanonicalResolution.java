@@ -87,7 +87,14 @@ final class QualifiedCanonicalResolution {
     // the spelling as shadowed: identity-preserving abstention, never
     // a simple-key mint). Over-decline receipted (the S2a residual
     // (a) class); the proper closure is the javac-first
-    // import-resolution consult (the filed follow-up).
+    // import-resolution consult (the filed follow-up). NULL CONTRACT
+    // (the ensemble round-2's M1 sibling sweep): the guard runs
+    // UNGUARDED on the scanner parameter by design — the memo's
+    // WeakHashMap accepts the null key, so a NULL-SCANNER call shape
+    // still fail-closes (pinned by
+    // WsQualifiedAnnotationNameTest
+    // .qualifiedCanonicalConsultDeclinesEscapeBearingFiles, which
+    // passes null); the CR3 arms below keep their own scanner gates.
     if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
       return true;
     }

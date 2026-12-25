@@ -566,7 +566,15 @@ static boolean hasModifier(String block, String modifier) {
                 // (the filed follow-up). The QUALIFIED contains arm is
                 // covered by the same decline inside
                 // QualifiedCanonicalResolution.qualifiedCanonicalRootShadows.
-                && !(wildcardDependentAdmit && scanner != null
+                // ALWAYS-RUN per the DECLINE CORRECTION ruling (the
+                // ensemble round-2's M1): the conjunct carries NO
+                // scanner-null gate — the guard reads the FILE's raw
+                // source, never the scanner, so the NULL-SCANNER
+                // degradation call shape still fail-closes (the memo's
+                // WeakHashMap accepts the null key; pre-fix the
+                // `scanner != null` gate made the null shape ADMIT the
+                // escape-bearing producer — the m2e RED receipt).
+                && !(wildcardDependentAdmit
                     && MintArbitrationImportGuards.unicodeEscapePresent(
                         scanner, file)));
   }

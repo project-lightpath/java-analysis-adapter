@@ -6728,4 +6728,144 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " and rejects the class-valued B under BOTH orders — the"
             + " reorder changes nothing for the matching-name shape");
   }
+
+  /**
+   * FIX_35 (the ensemble round-2's H2 — the DECLINE CORRECTION's
+   * missed consumer family, the Universe type-resolution ladder's
+   * import consults): the revert-and-decline rework restored the RAW
+   * masked view in every WildcardBindingResolution import scan
+   * ({@code singleTypeImportFqns}, {@code
+   * malformedStaticImportReasons}, {@code
+   * wellFormedSingleStaticPrefixes}), and the correction's guard
+   * sweep placed the fail-close at the WILDCARD ladder's arm
+   * (FIX_27) — but the EXTENDS-resolution ladder consumes the same
+   * escape-blind scans and minted DEFINITE TypeResolution HITs with
+   * NO guard anywhere in this file. Three probed windows (all
+   * probed against the pre-fix tree 2026-12-24; javac receipts
+   * under the pinned 17.0.21.1+2):
+   *
+   * <p>(1) the MISSED IMPORT: {@code import com.other.\u0050ath;}
+   * beside a same-package {@code Path} — javac COMPILES CLEAN and
+   * binds {@code com.other.Path} (a single-type import beats the
+   * same-package namesake, JLS 6.4.1); the raw scan is blind to the
+   * escape, so the ladder fell through to the same-package rung and
+   * minted {@code demo.Path} — a fabricated DEFINITE binding on a
+   * COMPILED_CLEAN file, the primary bug class. (2) the ESCAPED
+   * MALFORMED STATIC IMPORT: {@code import stat\u0069c.other.*;}
+   * decodes to the keyword-dot malformed form — javac errors the CU
+   * ("&lt;identifier&gt; expected", the #403 case-4 class) — while
+   * the malformed-static abstain at the ladder's static consult is
+   * escape-blind, so the HIT minted over the error-typed CU. Both
+   * windows close at the ladder's import-minted rungs (the
+   * single-type consult and the same-package fallback): an
+   * escape-bearing requesting file abstains them ALWAYS-RUN, per the
+   * DECLINE CORRECTION ruling — the guard reads the FILE's raw
+   * source, never the scanner.
+   *
+   * <p>(3) the ESCAPED IMPORT CLASH — the RECEIPTED RESIDUAL, pinned
+   * as such (the cell-22 one-segment blindness class):
+   * {@code import com.other.\u0050ath;} beside a same-CU
+   * {@code class Path} — javac errors the CU ("Path is already
+   * defined in this compilation unit", the JLS 7.5.1 conflict)
+   * while the same-CU rung's import-clash veto is escape-blind. The
+   * same-CU hit STANDS over the error-typed CU: the rung's answer is
+   * the FAITHFUL structural read (parse-backed declarations, javac
+   * DECODES the escape — and javac's error recovery binds the
+   * same-CU declaration, the import being the rejected side), and
+   * the FIX_33 narrowing receipt forbids declining the structural
+   * rungs on escape-bearing files (the PermitsIndex unicode-escaped
+   * sealed cells pin their faithful structural reads — an always-run
+   * guard at the ladder's entry flipped all three to UNPROVABLE in
+   * the FIX_35 probe run). The proper closure is the javac-first
+   * import-resolution consult (the filed follow-up, #403).
+   */
+  @Test
+  void escapedImportBlindnessAbstainsTheUniverseLadder()
+      throws IOException {
+    // (1) the missed single-type import: javac binds com.other.Path
+    // (COMPILED_CLEAN, probed); pre-fix the ladder minted demo.Path.
+    Path escapedRoot = root("universe-escaped-import");
+    write(escapedRoot, "com/other/Path.java",
+        "package com.other;\npublic class Path { }\n");
+    write(escapedRoot, "demo/Path.java",
+        "package demo;\npublic class Path { }\n");
+    write(escapedRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import com.other.\\u0050ath;\n"
+            + "public class Usage extends Path { }\n");
+    Assertions.assertTrue(
+        abstains(escapedRoot, "demo.Usage", "demo.Usage", "Path"),
+        "(1) the escaped single-type import is invisible to the raw "
+            + "scan, so the same-package rung's HIT would fabricate "
+            + "demo.Path where javac binds com.other.Path (javac "
+            + "receipt 2026-12-24: the fixture compiles CLEAN under "
+            + "the pinned 17.0.21.1+2) — the ladder must ABSTAIN");
+    // The canonically-spelled control: the same shape with the
+    // import spelled canonically resolves the IMPORTED type (the
+    // single-type rung's HIT — the guard never over-declines
+    // escape-free files).
+    Path canonicalRoot = root("universe-canonical-import");
+    write(canonicalRoot, "com/other/Path.java",
+        "package com.other;\npublic class Path { }\n");
+    write(canonicalRoot, "demo/Path.java",
+        "package demo;\npublic class Path { }\n");
+    write(canonicalRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import com.other.Path;\n"
+            + "public class Usage extends Path { }\n");
+    Assertions.assertEquals("com.other.Path",
+        resolvedDeclaredName(
+            scanner("universe-canonical-import", canonicalRoot),
+            file("universe-canonical-import", canonicalRoot, "demo.Usage"),
+            "demo.Usage", "Path"),
+        "the canonical twin resolves the IMPORTED type — the guard "
+            + "declines only the escape-spelled shape (the "
+            + "escape-free file keeps its HIT)");
+
+    // (2) the escaped malformed static import: javac errors the CU
+    // ("<identifier> expected" — the escaped keyword decodes to the
+    // keyword-dot malformed form, the #403 case-4 class); pre-fix
+    // the escape-blind malformed abstain let the HIT mint over the
+    // error-typed CU.
+    Path malformedRoot = root("universe-escaped-malformed-static");
+    write(malformedRoot, "demo/Path.java",
+        "package demo;\npublic class Path { }\n");
+    write(malformedRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import stat\\u0069c.other.*;\n"
+            + "public class Usage extends Path { }\n");
+    Assertions.assertTrue(
+        abstains(malformedRoot, "demo.Usage", "demo.Usage", "Path"),
+        "(2) the escaped malformed static import errors the CU while "
+            + "the malformed-static abstain is blind to the escape — "
+            + "the HIT must not mint over the error-typed CU");
+
+    // (3) the escaped import clash — the RECEIPTED RESIDUAL: javac
+    // errors the CU ("Path is already defined in this compilation
+    // unit", the JLS 7.5.1 conflict) while the same-CU rung's clash
+    // veto is escape-blind; the structural same-CU hit STANDS (the
+    // FIX_33 narrowing receipt — an always-run guard at the ladder's
+    // entry flipped the PermitsIndex unicode-escaped sealed cells to
+    // UNPROVABLE in the FIX_35 probe run).
+    Path clashRoot = root("universe-escaped-clash");
+    write(clashRoot, "com/other/Path.java",
+        "package com.other;\npublic class Path { }\n");
+    write(clashRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import com.other.\\u0050ath;\n"
+            + "public class Usage extends Path { }\n"
+            + "class Path { }\n");
+    Assertions.assertEquals("demo.Path",
+        resolvedDeclaredName(
+            scanner("universe-escaped-clash", clashRoot),
+            file("universe-escaped-clash", clashRoot, "demo.Usage"),
+            "demo.Usage", "Path"),
+        "(3) the escaped import CLASHES with the same-CU namesake "
+            + "(javac errors the CU) while the rung's clash veto is "
+            + "escape-blind — the same-CU hit STANDS over the "
+            + "error-typed CU, the receipted one-segment-blindness "
+            + "residual class (javac's recovery binds the same-CU "
+            + "declaration, the import being the rejected side; the "
+            + "proper closure is the javac-first consult, #403)");
+  }
 }

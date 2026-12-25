@@ -26157,6 +26157,68 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * M2-E (the ensemble round-2's M1 — the null-scanner contract of
+   * the producer admit's escape guard): the DECLINE CORRECTION ruling
+   * makes an eligible JLS 3.3 escape fail-close REGARDLESS of scanner
+   * state — the guard's inputs are the FILE's raw source, never the
+   * scanner (the memo's WeakHashMap accepts a null key, so
+   * {@code unicodeEscapePresent(null, file)} runs uncached and
+   * answers). Pre-fix the conjunct required {@code scanner != null},
+   * so the NULL-SCANNER degradation call shape SKIPPED the fail-close
+   * and admitted the escape-bearing file's wildcard producer (a
+   * fail-open window the QCR sibling never had — its always-run guard
+   * passes the scanner through unguarded and the existing
+   * {@code qualifiedCanonicalConsultDeclinesEscapeBearingFiles} cell
+   * already pins the null-scanner fail-close there). RED receipt:
+   * {@code cdiProducerAnnotation(null, ...)} returned TRUE pre-fix.
+   * Sibling-swept: every other unicodeEscapePresent call site either
+   * casts a non-null {@code this} or passes the parameter through —
+   * TL12:569 was the only null-gated conjunct.
+   */
+  @Test
+  void m2eNullScannerEscapeBearingProducerAdmitDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-m2e-null-scanner-escape/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "jakarta/enterprise/inject/Produces.java", """
+        package jakarta.enterprise.inject;
+        public \u0040interface Produces { }
+        """);
+    write(root, "demo/WidgetM2e.java", """
+        package demo;
+        public class WidgetM2e { }
+        """);
+    write(root, "demo/ProducerM2e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        \u0040ApplicationScoped
+        public class ProducerM2e {
+          int \\u0061ux = 1;
+          \u0040Produces
+          WidgetM2e make() { return null; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 17);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.ProducerM2e").orElseThrow();
+    String block = MirrorMemberExtraction.methods(scanner, file).stream()
+        .filter(method -> method.name().equals("make"))
+        .findFirst().orElseThrow().annotationBlock();
+    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            null, file, "demo.ProducerM2e", block),
+        "the NULL-SCANNER degradation shape still fail-closes on an "
+            + "eligible escape — the guard reads the FILE's raw source "
+            + "(pre-fix RED receipt: the null-scanner conjunct admitted "
+            + "the escape-bearing wildcard producer)");
+    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            scanner, file, "demo.ProducerM2e", block),
+        "the scanner-backed twin declines as m2c receipts (the control "
+            + "that the null fix changed only the null shape)");
+  }
+
+  /**
    * M3 (FIX_19 — round 2, bot 5048758160): a CONSTRUCTOR row from the
    * mirror-primary member table never produces a ROUTE. The mirror
    * indexes constructors as kind "constructor" carrying the owner's
