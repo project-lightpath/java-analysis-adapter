@@ -2412,6 +2412,59 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * S1a (#403, PLAN-434-S1 §1.1): the static-String import probe is
+   * facts-first. The FOLDED spelling
+   * ({@code import static other.Holder.Strin\u0067;}) is invisible to
+   * the textual regex yet shadows java.lang.String exactly like the
+   * j25 compact form (JLS 3.3 folds before lexing).
+   */
+  @Test
+  void j25bFoldedSingleStaticImportShadows() throws IOException {
+    Path root = springRoot("jep512-static-import-folded/src/main/java");
+    write(root, "other/Holder.java", """
+        package other;
+        public class Holder {
+          public static class String {}
+        }
+        """);
+    write(root, "demo/App.java", """
+        package demo;
+        import static other.Holder.Strin\\u0067;
+        public class App {
+          public static void main(String[] args) {}
+        }
+        """);
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertTrue(entrypoints(facts, "demo.App#main").isEmpty(),
+        "the folded single-static-imported Holder.String shadows"
+            + " java.lang.String; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * S1a (#403) strictly-more-exact pin (contract §3's lookalike class):
+   * a STRING-RESIDENT lookalike ("import static x.String;" inside a
+   * literal) false-shadowed on the textual arm (the regex read the RAW
+   * source); the parse never sees it — the classic main keeps its
+   * launchability.
+   */
+  @Test
+  void j25cStringResidentImportLookalikeDoesNotShadow() throws IOException {
+    Path root = springRoot("jep512-static-import-literal/src/main/java");
+    write(root, "demo/App.java",
+        "package demo;\n"
+            + "public class App {\n"
+            + "  String fakeImport = \"import static other.Holder.String;\";\n"
+            + "  public static void main(String[] args) {}\n"
+            + "}\n");
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertEquals(1, entrypoints(facts, "demo.App#main").size(),
+        "a string-resident lookalike is not an import; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
    * J26 (appendix D, shadow-space cell 1 pin): a CU-top-level
    * {@code class String {}} is in scope throughout the unit (JLS 6.4.1)
    * and shadows at {@code App.main}.
@@ -12275,6 +12328,70 @@ final class FrameworkEntrypointFactsTest {
             + facts.diagnostics());
   }
 
+
+  /**
+   * S1a (#403, PLAN-434-S1 §1.1): the static-String import probe is
+   * facts-first. The FOLDED spelling
+   * ({@code import static other.Holder.Strin\u0067;}) is invisible to
+   * the textual regex yet shadows java.lang.String at the anonymous
+   * main's parameter — the "launchable as Outer$1" coverage note must
+   * NOT fire for it (and stays absent for the compact form, the
+   * textual parity control). RED pre-fix: the note fired off the
+   * textual blind spot, claiming launchability for a non-launchable
+   * shape.
+   */
+  @Test
+  void k157bFoldedStaticStringImportSilencesTheAnonMainNote()
+      throws IOException {
+    for (String spelling : List.of(
+        "import static other.Holder.Strin\\u0067;",
+        "import static other.Holder.String;")) {
+      Path root = springRoot(
+          "k157b-folded-static-string/src/main/java");
+      write(root, "other/Holder.java", """
+          package other;
+          public class Holder {
+            public static class String {}
+          }
+          """);
+      write(root, "Holder157.java", """
+          %s
+          public class Holder157 {
+            Object anonymous = new Object() {
+              public static void main(String[] args) { }
+            };
+          }
+          """.formatted(spelling));
+      AnalysisContext context = AnalysisContext.builder()
+          .id("spring-production")
+          .framework(AnalysisContext.Framework.SPRING_BOOT)
+          .frameworkVersion("2.7.18")
+          .fixtureId("fsi-spring-boot")
+          .javaRelease(17)
+          .repositoryRoot(temp)
+          .applicationClasses(temp.resolve("classes"))
+          .selectedProfile("production")
+          .analysisScope(AnalysisContext.Scope.PRODUCTION)
+          .sourceRoot("src/main/java", root,
+              AnalysisContext.Scope.PRODUCTION, true)
+          .dependencyClasspathRequired(false)
+          .provenance(AnalysisContext.Provenance.forTesting())
+          .build();
+      SemanticCallFacts facts =
+          new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+      List<SemanticCallFacts.Diagnostic> visibility =
+          facts.declinedDeclarations();
+      assertTrue(visibility.stream().noneMatch(item ->
+              item.path().contains("Holder157.java")
+                  && item.detail().contains("launchable as")),
+          "the " + spelling + " import shadows java.lang.String — the"
+              + " anonymous main is NOT launchable, no coverage note;"
+              + " records: " + visibility);
+      assertTrue(facts.frameworkFacts().stream()
+          .noneMatch(item -> item.callee().contains("Holder157")),
+          "no anonymous main mints (k148's discipline)");
+    }
+  }
 
   /**
    * K150c (#246 §CR1 P1, impl-review round-1 fold F2): the header
