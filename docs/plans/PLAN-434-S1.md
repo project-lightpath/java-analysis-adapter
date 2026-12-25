@@ -4,20 +4,27 @@ Plan of record (final version — design changes amend in place; history
 goes to resolutions). Chartered by #434 / PLAN-434 §cut row S1. Fresh
 off main (f33d3858 + the #381 merge 0b15126d); the reference branch is
 the content map only — commits are cherry-picked as content, never
-rebased.
+rebased. Coordinates in this plan are REFERENCE-BRANCH anchors;
+the build base differs — anchor by SYMBOL, never by line number
+(review finding 6: the E2 arm-1 (a)-loop is Universe:1066-1088 on
+the base, not 1444-1468; onDemandSupplierPresent's consult is at
+Suppliers:1450 inside the method, not 1782-1786).
 
 ## 0. Size verdict — OWNER RULED: SPLIT (2026-12-25)
 
-Honest estimate ~3.2-3.6k net (ladder rebuild ~1.3k; ImportTree carrier
-+ 11 matcher migrations ~0.8k; the four fixes ~0.5k; ~90 cells ~1.0k).
+Honest estimate, measured density 38 lines/cell (QNR: 2699 lines /
+71 @Test cells; +4 pinned cells in other suites = 75, not 77):
+S1a ~1.5-1.8k (carrier + matcher census + degradation + tests).
 BREACHES the ~2k guard. The owner ruled the split (the S4/S6
 precedent):
 
 - S1a (~1.5k): the ImportTree carrier + the 11 matcher migrations +
   malformed-guard degradation + the WBU fallback retirement via
   coverage. Unblocks S6a.
-- S1b (~1.8k): the ladder rebuild + #413/#405/#406 + the four
-  residuals + the 77-cell matrix + the #264 pin flips. Depends on S1a.
+- S1b RE-SPLITS (review finding 3, owner-gated): S1b1 (~1.8k) the
+  ladder rebuild + #413/#405/#406 + their RED cells; S1b2 (~1.6k) the
+  four residuals + the 75-cell matrix port + the #264 pin flips.
+  Both depend on S1a; S1b2 depends on S1b1.
 
 S6a's mirror conjunct may start after S1a (its only S1 dependency
 is the ImportTree consumption conjuncts).
@@ -34,12 +41,18 @@ stat\u0069c forms CU-error + <error> sentinel (fail-closed both
 levels — the regex layer was BLIND to the escaped form, JLS 3.3 folds
 before lexing); comment-resident lookalikes never parse; body-errored
 CUs keep exact imports with errors riding separately (R3). Migration
-scope: TL06 (extractOnDemandImportPackages, hasOnDemandImport, the
-single-type extractor), MalformedImportScanning (LOOSE_IMPORT_LINE,
-the malformed-static family), the MintArbitration import trio,
+scope (tree-reconciled — the full import-matcher census): TL06
+(extractOnDemandImportPackages, hasOnDemandImport, the single-type
+extractor), MalformedImportScanning (LOOSE_IMPORT_LINE, the
+malformed-static family), the MintArbitration import trio,
 WildcardBindingResolution (onDemandImportedPackages,
 singleTypeImportFqns, malformedStaticImportReasons),
-Suppliers.staticOnDemandPrefixes. "The per-consumer semantics stay
+Suppliers.staticOnDemandPrefixes, State's STATIC_FOR_NAME_IMPORT +
+STATIC_PROXY_IMPORT (:174/:273), ConfigurationLayer:112 (the inline
+on-demand regex), TL05:43 (the CDI twin),
+FrameworkMainMethodScanning:398 (the static-String import regex),
+RepositoryLayer:167 (the masked-contains import probe). Every site
+left textual carries an owner receipt per the parser-selection rule. "The per-consumer semantics stay
 (entry-gate reasons, supplier prefixes, conflict sets) — only the
 EXTRACTION moves to the tree." "The parse-error channel replaces the
 malformed-import regex family."
@@ -135,16 +148,21 @@ entries re-derive the malformed-import reason family
 (malformed_static_import:*, malformed_single_type_import:*) with the
 reason strings and dedup discipline preserved verbatim. Authority
 plumbing REUSED (typeDeclarationAuthority decides the facts arm; NULL
-facts = the R3 degradation signal). Extend-first probe at validation:
-sketch ImportFact against UnitFacts' construction/memoization/
-error-attribution; misfit (UnitFacts is per-type-declaration, not
-per-unit-import) = the stated why for a sibling record on the shared
-parse pass.
+facts = the R3 degradation signal). Extension point (review finding 5 — corrected): UnitFacts IS
+per-unit; ImportFact fits it. The real plumbing gap: authorityOrText
+(PermitsTypeDeclarations:88-105) DISCARDS UnitFacts after building
+factsByStart, and the 24 consumers are declaration-keyed via
+parsedFactsAt — import readers are FILE-keyed. The Authority record
+gains a unit-level import-facts field on the same parse.
 
 2.2 The 11 matchers — EXTEND each into a facts-first reader; the
 textual arms retained verbatim as the degradation layer. The degenerate
-captures become structural (endsWith(".*"), last-dot segmenting,
-single-segment detection). Every name-segmentation site gets the four
+captures become structural (ImportTree exposes on-demand as a
+MemberSelectTree with identifier "*" — structural check preferred
+over endsWith on rendered strings; last-dot segmenting,
+single-segment detection). In-tree precedent for the facts-first/
+textual-fallback retention: superclassIsSealed/superclassIsFinal
+(Universe, the #301 pattern). Every name-segmentation site gets the four
 boundary probes (§7).
 
 2.3 MalformedImportScanning — degradation-only. LOOSE_IMPORT_LINE,
@@ -212,7 +230,9 @@ owner.
 
 CONFIRMED — PLAN-435-S6's four clauses verbatim, no delta. S1's
 instantiation: "guards" = the malformed-import parse-error channel
-and the ladder's fail-closed abstentions; "textual arms" = the eleven
+and the ladder's fail-closed abstentions; the <error>-import decline
+rides the existing ABSTENTION-REASON family, not a new scan-global
+diagnostic (the vocabulary is the reason strings, review finding 11); "textual arms" = the eleven
 matchers' regex forms + MalformedImportScanning, retained verbatim.
 The strictly-more-exact changes on mirror-clean files are enumerated
 and pinned: escaped-keyword malformed-static (JLS 3.3), comment-
@@ -271,7 +291,8 @@ plan-sanctioned, JLS-cited).
 4.3 Pairwise interactions (AGENTS minimum): import×declaration,
 lambda×local head, catch×nested-type head, on-demand×same-package,
 inherited-member×single-type-import (NEW — the inherited head must
-not outrank a single-type import, JLS 6.4.1), escaped×on-demand.
+not outrank a single-type import, JLS 6.4.1), escaped×on-demand. lambda×switch: N/A under the JDK-17 parse
+(switch patterns are Java 21) — receipted here per AGENTS' minimum.
 
 4.4 ImportTree migration cells: the #403 receipt table verbatim (six
 rows) + one primary/degradation parity cell per migrated consumer.
@@ -352,9 +373,14 @@ suite default; heap receipted in EVIDENCE.
 9. Blast radius: every new diagnostic is scan-global; stated per
    commit.
 10. Representation probes BEFORE GREEN: (a) implementsEntries for
-    interfaces; (b) UnitFacts fit; (c) the sentinel's
-    getQualifiedIdentifier shape; (d) the #405/#406 fixtures
-    javac-verified invalid/valid as claimed.
+    interfaces; (b) the Authority extension fit; (c) the sentinel's
+    getQualifiedIdentifier shape; (d) all four fixture families
+    javac-verified (#405's accessibility error attaches at USE, not
+    the import line — probe the full fixture; #406, #413, the
+    5021599071 trigger); (e) the #403 receipt table IN-TREE (four
+    import forms exact, whitespace folding, escaped stat\u0069c →
+    CU-error + sentinel, body-error/R3 separation for IMPORTS — no
+    in-tree receipt exists; same harness as (c)).
 
 ## 8. Pre-implementation adversarial-review charter
 
@@ -372,8 +398,9 @@ suite default; heap receipted in EVIDENCE.
 3. The ocr-gate-loop ensemble pre-push: OCR to 0 open findings,
    strictly decreasing, class-lens convergence; the preemption
    charter + area-chartered fixture-building passes before push.
-4. Owner gates: the §0 split decision; any waiver; the #264 pin
-   flips' sanctioned status. Escalations state the question in-thread.
+4. Owner gates: the §0 S1b re-split; the matcher-census scope
+   additions (F1's five sites); the reason-string fallback (F7);
+   any waiver; the #264 pin flips' sanctioned status. Escalations state the question in-thread.
 5. Gates before every push: adapter-test 0 failures, java-lint 0
    findings, coverage >=0.85, JDK pinned; every §7 probe run, never
    inspection-dispositioned.
