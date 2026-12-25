@@ -1,6 +1,6 @@
 # PLAN-435-S6 — the C-class javac migration
 
-Status: VALIDATED (lead pass 2026-12-25). Chartered by #435 / PLAN-434.
+Plan of record (validated 2026-12-25; final version — design changes amend in place, history goes to resolutions). Chartered by #435 / PLAN-434.
 The size guard invokes the option-(b) split: S6 = S6a + S6b + S6c,
 one PR each, fresh off main.
 
@@ -45,10 +45,62 @@ S6a -> S6c -> S6b (largest last, re-runs the size guard).
    STRICTLY more exact than the textual approximation — each such
    change carries a pinned cell with its JLS citation.
 
-## RED-cell matrix (24 cells, JLS-derived; full derivation in the
-plan-of-record session output — the receipted residuals become
-degradation-lane cells; superset-removal cells (9, 13) are the two
-plan-sanctioned expectation edits, one per cell, JLS-cited)
+## RED-cell matrix (24 cells, JLS-derived)
+
+S6a — mirror check:
+1. Clean file + otherwise-admitting marker -> admit; no diagnostic.
+2. Erroring file + otherwise-admitting marker -> ALL that file's
+   wildcard admits decline wholesale (not just the malformed one).
+3. Erroring file -> scan.diagnostics() carries (name, path, reason).
+4. Compile-wide failure -> degradation: textual guards govern;
+   resolver failure() diagnostic only.
+5. Flag-off -> the existing k-cells govern unchanged (the current
+   suite re-run flag-off IS this lane's suite).
+6. Compiling file with an eligible unicode escape anywhere -> still
+   declined (the retained escape guard; over-decline re-pinned).
+7. Erroring file with a relevant unterminated import -> ONE decline
+   (no double-count); k421/k425/k426 shapes become degradation cells.
+8. Path-key boundary probes: empty source, single-char file,
+   prefix/suffix-overlapping paths (a/b.java vs a/b.java.orig
+   excluded by extension), exact-boundary lengths.
+
+S6b — parse-only correlation:
+9. Lambda-param namesake shadows INSIDE the body -> decline; OUTSIDE
+   (sibling block, post-lambda) -> ADMITS (superset removed; the
+   plan-sanctioned expectation edit, JLS 6.3 cited in the cell).
+10. Switch labels / record deconstruction -> never match (node kinds).
+11. Bare single-param lambda (x -> ...) shadows (CR5-3).
+12. For-header local: scope ends with the loop; body/update writes
+    count (Major 4/5); braceless body -> abstain.
+13. Local class AFTER the call in a non-containing nested block ->
+    ADMITS (superset removed; the second plan-sanctioned edit);
+    in-scope declaration -> decline.
+14. Inherited member namesake -> still declines (the inherited
+    consult stays textual; S1's #406 lane; pinned unchanged).
+15. Anonymous class in lambda: inner same-named param is a different
+    variable -> no ownership.
+16. Value-preserving chain (findFirst) retains ownership; replacing
+    calls per the existing sets; no fabricated attribution.
+17. Method-reference targets abstain (both lanes).
+18. Same-line: >1 target without bytecode receiver -> false; receiver
+    tolerance unchanged.
+19. Quartz arms re-pinned against the tree path: qualified, simple
+    with canonical import, captured-dot decline, axis-6 top-level
+    conflict, local-class-in-body, lambda-param shadow, decoy in
+    sibling method, $-package namesake, two-registrars-one-fact.
+20. Offset bridge: exact-boundary line, empty file, single-line file,
+    multi-line invocation (SourcePositions/LineMap agreement), CRLF.
+
+S6c — mirror text helpers:
+21. Class-literal shapes: simple, dotted, array dims with whitespace,
+    primitives, non-literal -> null (runtime path).
+22. forName: literal first arg -> owner; non-constant -> nothing
+    (fail-closed); Class.forName spellings only.
+23. Quoted-first-argument wrong-literal class (the leading-whitespace
+    receipt) -> eliminated structurally; cell pins the tree answer.
+24. REQUEST_METHOD: absent -> all supported; single; array; qualified
+    RequestMethod.GET; non-RequestMethod token -> not collected;
+    <error> sentinel -> mirrorReadable decline unchanged.
 
 ## Sibling sweeps (7 consumers enumerated: the mint/resource/eligibility
 admits, the S1-lane javadoc cross-reference, the ImportTree conjuncts,
