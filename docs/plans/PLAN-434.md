@@ -100,40 +100,63 @@ rebase over it natively — consumable, not conflicting. The R4 standing
 receipt (the two Suppliers census blocks left TEXTUAL) is inherited
 surface: S2 re-verifies and migrates or refreshes per its charter.
 
-## The regex deprecation ledger (javac-first, per the AGENTS parser-selection ruling)
+## The regex deprecation ledger (COMPLETE — the full-tree inventory)
 
-Every textual matcher that parses Java SYNTAX migrates to javac-parse
-facts in the successor that owns it. Textual fallbacks retire when the
-parse index owns the file; guards become degradation-only (DD-001).
+Every Pattern.compile and hand-rolled Java-syntax scan in
+src/main/java, classified (2026-12-25 inventory: 144 sites).
+
+### A-class: 105 SYNTAX-PARSING sites — migrate to javac facts, per successor
 
 ```
-Textual site                                    Replaced by                  Lands in
-────────────────────────────────────────────────────────────────────────────────────────
-Import matchers: onDemandImportedPackages,       ImportTree (probe           S1 (#403)
-singleTypeImportFqns,                            receipts in the issue)
-staticOnDemandSupplierReasons' possessive
-regex (Suppliers:1710, Resolution:133/90)
-The two Suppliers census blocks                  extendsClauseOfFacts +       S2 (#383)
-(headerAtDeclaration/topLevelKeywordIndex/        the supertypes-ride-
-clauseEnd — the R4 receipt)                       implementsClause fact
-The modifier-boundary regex family (x7 in        parsedFactsAt coverage —     S2
-Universe: 4094, 5099, 5138, 5258, 5291,           the textual fallbacks
-5936, 5942)                                       die when the index owns
-                                                  the file (extend ownership,
-                                                  do not patch the regex)
-The escaped-keyword blindspots (permits,     the parse index's            S2
-escaped extends/implements spellings)             already-folded facts
-Annotation-surface wrapper/occurrence            javac annotation trees        S4 (#383's
-matchers (ANNOTATION_OCCURRENCE etc.)                                           seam tail)
-Malformed-import textual guards                  degradation-only              S1 (DD-001)
-                                                  signals, never silence
+S1  (22)  WBU's 8 fallback sites (incl. the previously unledgered
+           clauseSpanNamesSpelling:1913 — all facts-first already;
+           the regex arms retire via index coverage)
+           + the 11 import matchers (State's static-import pair,
+           TL05/TL06 import scans, ConfigurationLayer, MalformedImport
+           3 — ImportTree; malformed guards become degradation-only)
+S2  (1)   WBS:601 hasModifierToken — ModifiersTree (its TL12:325
+           sibling is S4-owned; ONE coordinated sweep)
+S3  (3)   TL09's escape detector stays (B), CompactSourceFileDetection:
+           166 moves to parse-level compact-unit detection, the consult
+           lane unchanged
+S4  (84)  SourceMetadataScannerState's 40 non-import sites (incl. the
+           INJECT_FIELD 4-group field regex and its ~60 lines of
+           backtracking receipts — VariableTree deletes the class;
+           the 30 reflection call-expression shapes —
+           MethodInvocationTree, deduplicating JavacReflection*)
+           + TextLayer18/19/RL01 modifier family (private etc. —
+           ModifiersTree; direct AGENTS violations)
+           + TextLayer14/15/17 declaration/for/implements scans
+           + Framework* constructor/main/route header patterns
+           + TL19's replaceAll parameter-normalization ladder
+           (VariableTree deletes the whole ladder)
 ```
 
-DELIBERATELY TEXTUAL (no migration — they feed javac or gate it):
-the unicode-escape sentinel (presence gate; the consult owns every
-decision), JavaSourceText's transforms (they CONSTRUCT the view javac
-parses), comment/hyphen boundary handling inside fallbacks that remain
-after index coverage (each carries a one-line #264-residual receipt).
+Size consequence: S4 at 84 sites breaches the 2k guard — it splits
+into S4a (text-layer modifier/declaration family), S4b (reflection
+call shapes), S4c (framework route surface) at plan-expansion time.
+
+### B-class: 7 DELIBERATELY TEXTUAL sites (receipted)
+
+QUOTED string mask (feeds the view chain), CACHEABLE_PACKAGE charset
+gate, the unicode-escape detector (javac RESOLVES escapes — no tree
+fact can replace raw-source awareness; the consult owns decisions),
+RequestMethod tokens, Spring XML, version strings, the binary
+$-prefix algebra.
+
+### C-class: 32 OUTSIDE-THE-SPLIT sites — owner decision required
+
+MintArbitration import guards (the receipted S2b/DD-001 mirror
+compile-error deferral — the in-tree mirror already surfaces per-file
+compile errors; migration is wiring, not parsing), ServiceLoader/
+Registration call-site scanning (8 sites — JavacRegistration-
+CallSiteResolver already demonstrates the parse-only discipline for
+exactly this lane), the javac-mirror's own text helpers
+(JavacReflectionArguments/Receivers re-parsing tree text — read the
+ExpressionTree nodes directly), binary-name algebra (no migration).
+OPTIONS: (a) an S6 successor owning the C-family migration;
+(b) a registered follow-up umbrella with this inventory as its plan;
+(c) leave receipted as-is. The A-class does NOT wait on this.
 
 ## Harness cautions (the #368 chain receipts)
 
