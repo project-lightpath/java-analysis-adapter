@@ -141,6 +141,44 @@ class SpringDataDelegationLadderTest {
         facts.diagnostics().toString());
   }
 
+  /**
+   * S1a (#403, PLAN-434-S1 §1.1): ConfigurationLayer's inline on-demand
+   * regex is facts-first — the WHITESPACE-spelled
+   * {@code import dep . pkg . * ;} is legal Java the regex cannot see,
+   * so the fragment resolves on the dependency classpath and NO
+   * unresolved diagnostic fires (the compact control proves the
+   * classpath arm is live, not vacuously absent).
+   */
+  @Test
+  void whitespaceSpelledOnDemandImportResolvesOnDependencyClasspath()
+      throws IOException {
+    Path dependency = temp.resolve("cl-dep/classes");
+    write(dependency.resolve("dep/pkg/NowhereFragment.class"), "placeholder");
+    Path sourceRoot = temp.resolve("cl-ws/src/main/java");
+    write(sourceRoot.resolve("demo/Account.java"),
+        "package demo; public class Account {}\n");
+    for (String spelling : List.of("import dep . pkg . * ;", "import dep.pkg.*;")) {
+      write(sourceRoot.resolve("demo/Repository.java"), """
+          package demo;
+          %s
+          public interface Repository extends
+              org.springframework.data.repository.CrudRepository<Account, Long>,
+              NowhereFragment { }
+          """.formatted(spelling));
+      SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(
+          context(sourceRoot, temp.resolve("cl-ws/classes"), List.of(dependency)),
+          AnalysisGraph.empty());
+      assertTrue(facts.diagnostics().stream()
+          .noneMatch(item ->
+              item.code().equals("spring_data_repository_fragment_unresolved")),
+          "the " + spelling + " spelling resolves NowhereFragment: "
+              + facts.diagnostics());
+      // The ScannerExtractionCache reuse contract: same path, changed
+      // content must miss — the second spelling re-runs the extraction.
+      write(sourceRoot.resolve("demo/Repository.java"), "package demo;\n");
+    }
+  }
+
   @Test
   void duplicateBaseClassConfigurationsDedupeDiagnostics() throws IOException {
     SemanticCallFacts facts = analyze(List.of("""
