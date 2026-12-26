@@ -117,6 +117,7 @@ final class FrameworkConditionProfileValues {
       List<String> guarded =
           AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
               scanner, row, file, owner, block);
+      boolean escapeRestored = false;
       if (guarded.isEmpty()
           && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
         // The escape-decline consequence (the row-form sibling of the
@@ -148,6 +149,17 @@ final class FrameworkConditionProfileValues {
             })
             .map(occurrence -> occurrence.arguments())
             .toList();
+        escapeRestored = !guarded.isEmpty();
+      }
+      if (escapeRestored
+          && !mirrorAnsweredPerName.get(row.simpleName())) {
+        // Restored presence without an answering mirror answers as
+        // the UNATTRIBUTED CONFLICT directly (the boolean arm's
+        // semantics): the re-guess path would read the RAW block and
+        // could mint a textual answer over an unattributable
+        // occurrence — the abstention is the only fail-closed
+        // outcome. Closure: #403.
+        return new BlockValues(List.of(), true, JavacAbstentionEvidence.NONE);
       }
       textualPerName.put(row.simpleName(), guarded);
       // #268-CR §1.3 (CodeRabbit F3/F4): the trust-and-mark probe per

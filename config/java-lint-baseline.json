@@ -164,7 +164,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "ace722d63ea1cab1c094cb508e281e704c707ee3c1ddb2f4268b3a1c585ea5ac",
-        "rationale": "resolveReferenceType's cyclomatic complexity (15): the on-demand type-admit ladder (explicit, same-package, declared, on-demand, java.lang) — one resolution pass per simple name. Re-derived at 16 after the explicit-import arm's escape gate (+1 decision point)."
+        "rationale": "resolveReferenceType's cyclomatic complexity (16, final): the on-demand type-admit ladder (explicit, same-package, declared, on-demand, java.lang) — one resolution pass per simple name. Re-derived at 16 after the explicit-import arm's escape gate (+1 decision point)."
       },
       {
         "classification": "maintainability",
@@ -250,11 +250,6 @@
         "classification": "maintainability",
         "fingerprint": "f1b4f1569b730672b7b7af8730b80cf6a1c5a04107c11d26d5f49ae7522945cf",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "f65306e4f014ececb135707f10f20629f5fb7dcf5041df944a4e7634d647813f",
-        "rationale": "resolveReferenceType's cyclomatic complexity (15, final): the on-demand type-admit ladder (explicit, same-package, declared, on-demand, java.lang) — one resolution pass per simple name. Re-derived at 15 after the #418 escape fail-close ahead of the on-demand arm (+1 decision point)."
       },
       {
         "classification": "maintainability",
