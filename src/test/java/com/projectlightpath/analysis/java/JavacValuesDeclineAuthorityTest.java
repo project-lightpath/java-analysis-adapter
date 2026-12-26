@@ -719,7 +719,6 @@ class JavacValuesDeclineAuthorityTest {
   // bean — the canonical occurrence gate drops the qualified spelling
   // on escape files, so the Spring boolean arm's presence check sees
   // nothing; the raw fallback restores presence-but-unattributed.
-  // Receipts: RESOLUTION-418.
   // ------------------------------------------------------------------
 
   @Test

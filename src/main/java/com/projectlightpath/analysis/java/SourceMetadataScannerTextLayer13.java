@@ -231,11 +231,11 @@ static boolean hasInjectionAnnotation(String block) {
   /** Recognizes an annotation only when its source spelling resolves canonically. */
 static boolean canonicalAnnotation(
       SourceFile file, String block, String simpleName, String... canonicalNames) {
-    // #301 (PLAN-301 D5): this WRAPPER passes ownerTypeName == null and
+    // This WRAPPER passes ownerTypeName == null and
     // scanner == null, so the owner-armed and scanner-armed shadow
     // guards (member, inherited, static, cross-file) are structurally
-    // inert here — the recorded wrapper residual (PLAN-246 §B) keeps
-    // their pre-#301 behavior. The FILE-LOCAL guards still run: the
+    // inert here — the recorded wrapper residual keeps
+    // their pre-rework behavior. The FILE-LOCAL guards still run: the
     // canonical arm's root-shadow consult reads the file's imports and
     // top-level types directly, and its escape decline computes
     // directly (the fileScoped null routing — no memo under a null

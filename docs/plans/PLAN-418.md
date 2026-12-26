@@ -61,7 +61,7 @@ OUT (later slices, hard boundary):
 - The WsQANT `seamAdjudication`/`seamMirror` helper refactor rides 1b
   (it exists to carry the escape cell's reason snapshot).
 
-**Budget arithmetic** (main lines, target ≈ #418's ~560): QCR 167,
+**Budget arithmetic** (main lines, target ≈ the issue's ~560): QCR 167,
 TL12 ≈59, TL16 ≈51, RepositoryLayer ≈46, ASW ≈23, WBR/WBS ≈44,
 TL05/09/14/21 ≈41, MintArbitration ≈20, ArcVeto ≈51, FBS 3 — sum 505.
 Cell side: the issue's ~1,540 plus the four review-added cells
@@ -70,16 +70,17 @@ predicate-surface pins, single fixture roots each, est. ≤120 lines)
 keeps the total inside the ~2.1k ceiling with the same >10% escalation
 path; the ceiling check runs at RED with measured numbers.
 
-**Overlap flag for the coordinator:** #419's main list repeats the
-TL09/TL14/TL21 and RepositoryLayer escape arms that #418's budget
-carries as full-file deltas (TL05/09/14/21 41 = the exact sum of the
-reference deltas; RepositoryLayer 46 = the exact file delta). This
-plan takes them HERE per #418's own budget text and the restated
-constraint ("the on-demand-admit escape guards on TL09/TL14/TL21");
-#419 then carries only their consuming cells plus the escape conjuncts
-it names that are NOT in this list (MintArbitration conjunct javadoc,
-TL12 escape conjunct, MME javadoc citation). Flagged at plan
-ratification; the coordinator may trim before push.
+**Overlap flag for the coordinator:** the stacked issue's main list
+repeats the TL09/TL14/TL21 and RepositoryLayer escape arms that this
+budget carries as full-file deltas (TL05/09/14/21 41 = the exact sum
+of the reference deltas; RepositoryLayer 46 = the exact file delta).
+This plan takes them HERE per the issue's own budget text and the
+restated constraint ("the on-demand-admit escape guards on
+TL09/TL14/TL21"); the stacked issue then carries only their consuming
+cells plus the escape conjuncts it names that are NOT in this list
+(MintArbitration conjunct javadoc, TL12 escape conjunct, MME javadoc
+citation). Flagged at plan ratification; the coordinator may trim
+before push.
 
 ## 2. Production design (per file)
 
@@ -131,10 +132,10 @@ escape-bearing files from admit to decline. That is the guard's intent
 (identity-preserving abstention), stated here so the wrapper-residual
 sentence is not read as behavior-preserving there.
 
-**Canonical-arm consumer census (sibling sweep, each receipted):** the
+**Canonical-arm consumer census (sibling sweep, each site probed):** the
 root-shadow arms and the unguarded escape decline flow to EVERY
 consumer of `canonicalAnnotationOccurrences` on main; all flips are
-decline-direction (fail-closed) — the receipts, site by site:
+decline-direction (fail-closed) — site by site:
 TextLayer13:237/:246 (the null wrappers, above); AnnotationSurface-
 Wildcard:302 `canonicalAmbiguity` (the ambiguity consult declining a
 shadowed/escaped qualified spelling is the same fail-closed direction

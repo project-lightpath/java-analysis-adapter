@@ -15,8 +15,8 @@ import java.util.Optional;
  * arm keeps its merged-set delegation, byte-identical for escape-free
  * files (the JFCV:96 receipt); the pre-dispatch escape decline below
  * abstains both arms' condition answers on escape-bearing files
- * first. EXTRACTED from {@code FrameworkBeanScanning} at #268 — a
- * PMD-forced, behavior-identical move (FrameworkBeanScanning's WMC
+ * first. Extracted from {@code FrameworkBeanScanning} (a
+ * PMD-forced, behavior-identical move: FrameworkBeanScanning's WMC
  * crossed the GodClass threshold when the lane's Quarkus arm landed;
  * placement documented per AGENTS).
  */
@@ -80,19 +80,19 @@ final class FrameworkConditionProfileValues {
       // the over-close is the decline direction. The RAW-block probe
       // is deliberate and asymmetric with the route seam's
       // argument-masked one: the condition consult attributes
-      // value-nested occurrences (probe-receipted), so the probe must
+      // value-nested occurrences, so the probe must
       // see them; the route consult's own always-mask discipline
       // excludes them. An escape INSIDE the annotation name itself
       // matches neither the consult nor this probe — the fail-open
-      // shape the textual occurrence scan always had; closure: #409.
-      // The abstention rides the #202 unattributed channel's
+      // shape the textual occurrence scan always had.
+      // The abstention rides the existing unattributed channel's
       // condition_mirror_unattributed code — a decline-triggered
       // abstention named for the mirror gate it bypasses; a distinct
       // escape reason code is the owner-gated follow-up. The PROFILE
       // kind is NOT gated here: its lanes keep the N1 gate's own
       // escape handling (the escape-profile cells pin it), and the
-      // qualified-@Profile drop rides the same #409/#419 family —
-      // the extension is owner-gated. Closure: #419.
+      // qualified-@Profile drop is the same family's residual —
+      // the extension is owner-gated.
       return new BlockValues(List.of(), true, JavacAbstentionEvidence.NONE);
     }
     if (framework == AnalysisContext.Framework.QUARKUS) {

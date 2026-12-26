@@ -346,7 +346,7 @@ final class WildcardBindingResolution {
     // (the M-1 sentinel mapping: no clause ⇒ empty; failed parse ⇒
     // abstain — never conflated). The TWO UNPROVABLE early returns
     // (the method-clause NAMESAKE here and the chain NAMESAKE below),
-    // the import-arm escape decline (#418), and the arm-degrade exit
+    // the import-arm escape decline, and the arm-degrade exit
     // are the only exits that bypass
     // the poison wrapper — joining the pre-existing UNPROVABLE exits
     // (the conflict return, rungs 3/5, the guard); all UNPROVABLE,
@@ -408,8 +408,6 @@ final class WildcardBindingResolution {
       // verdict is decline-direction anyway). The reason is collected
       // BEFORE the clauseAbstained degrade below, so the COMBINED case
       // still surfaces unicode_escape_present.
-      // Discriminating escape cells ride #419.
-      // Closure: the filed follow-up #403.
       if (definite == Verdict.PROVEN_CANONICAL
           && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
         addDeduplicated(scanner.wildcardEntryGateAbstentionReasons,
@@ -753,7 +751,7 @@ final class WildcardBindingResolution {
       // OBSERVED behavior (four-case compile battery under the
       // pinned JDK 17.0.21.1 — the receipt; no mechanism is
       // claimed: JLS 3.8's text alone predicts the other direction,
-      // and k198's collide probe already receipted that divergence):
+      // and the k198 collide probe established that divergence):
       // an import carrying an ISO-CONTROL ignorable (\u0000-class)
       // anywhere in its name COMPILES AND RESOLVES to the
       // un-ignorable spelling (probes: `jakarta.ws.rs.P\u0000ath`
@@ -777,8 +775,7 @@ final class WildcardBindingResolution {
       // The capture sites OUTSIDE this normalization (the malformed
       // body scans, the loose matchers, JavacFrameworkQualifier
       // Families/TextLayer07's package capture) keep their raw
-      // shapes — each decline-direction receipted; closure:
-      // #409/#417.
+      // shapes — each decline-direction.
       String imported =
           SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       int dot = imported.lastIndexOf('.');

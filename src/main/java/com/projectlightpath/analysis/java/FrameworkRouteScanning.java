@@ -432,17 +432,17 @@ final class FrameworkRouteScanning {
      * file, so a qualified canonical occurrence with an empty
      * method-path supply is a DROPPED path, never an absent one —
      * the route suppresses (a missed route, never the degraded
-     * class-prefix-only one). RESIDUAL, receipted: the probe tests
+     * class-prefix-only one). RESIDUAL: the probe tests
      * occurrence PRESENCE, so a VALUE-LESS marker spelling (a
      * qualified @GetMapping or @Path carrying no path argument)
      * legitimately supplies nothing, yet its class-path-supplied
      * route is suppressed too — the accepted over-decline direction
      * (restricting the probe to value-bearing occurrences is the
-     * owner-gated follow-up); closure: #419. The Quarkus probe
+     * owner-gated follow-up). The Quarkus probe
      * always reads the PATH-SUPPLYING row (the verb annotations
      * iterate the gate with the same empty supply); the masked probe
      * mirrors the consult's always-mask discipline: a value-nested
-     * occurrence never counts. Closure: #419.
+     * occurrence never counts.
      */
     private static boolean escapeDeclinedMethodPath(
         RouteAnnotationRequest request, List<String> methodPaths, String annotationName) {

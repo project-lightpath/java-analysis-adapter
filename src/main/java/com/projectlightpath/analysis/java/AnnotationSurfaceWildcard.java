@@ -312,7 +312,7 @@ final class AnnotationSurfaceWildcard {
    * drift rule). The row form delegates byte-identically.
    * {@code @VetoedProducer} veto's consult
    * (ArcVetoScanning.isArcVetoedProducerMethod) is live in this tree
-   * — its consumer is itself dead until #356 wires it.
+   * — its consumer is not yet wired.
    */
   static boolean canonicalAmbiguity(
       SourceMetadataScanner scanner, String simpleName,

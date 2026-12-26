@@ -237,13 +237,13 @@ final class WildcardBindingSkeletonTest {
    * qualifier in the supply consult); the identical chain named
    * {@code net} (the third fixture arm below) keeps the /api/items
    * route, so the jakarta-root machinery is the discriminator. NO route mints for either
-   * method — decline-direction, never a fabricated value; closure:
-   * #409. The SIMPLE site (plain's {@code @Path("/plain")}) is
+   * method — decline-direction, never a fabricated value.
+   * The SIMPLE site (plain's {@code @Path("/plain")}) is
    * javac-BINDABLE — the nested namesake's simple name is not in
    * scope at the method body — so its empty assertion is the supply
-   * consult's receipted over-decline (the same NOT_WILDCARD_BOUND
-   * reach), NOT the qualified-site shadow this cell pins; closure:
-   * #409. The shadowed root mints NO fact at all (probed), so no
+   * consult's over-decline (the same NOT_WILDCARD_BOUND
+   * reach), NOT the qualified-site shadow this cell pins.
+   * The shadowed root mints NO fact at all (probed), so no
    * fact-level abstention marker exists to assert beside the
    * emptiness; the control root one over (/api/items) is the
    * liveness proof against a scan abort or a silent drop.
@@ -316,8 +316,8 @@ final class WildcardBindingSkeletonTest {
    * emptiness: the suppression mints nothing at all (unlike the
    * ladder's unicode_escape_present marker, which rides a surviving
    * fact) — the empty set plus the escape-free control twin is the
-   * discriminating shape; the fact-level marker's absence is tracked
-   * under #403/#419 (the escape-decline family).
+   * discriminating shape; the fact-level marker's absence belongs
+   * to the escape-decline family's open residuals.
    */
   @Test
   void escapeDeclinedQualifiedMethodPathSuppressesTheRoute() throws IOException {

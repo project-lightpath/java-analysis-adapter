@@ -23344,8 +23344,8 @@ final class FrameworkEntrypointFactsTest {
   }
 
   // ------------------------------------------------------------------
-  // Slice 1a (#418) — producer-arm consult wiring + the qualified-
-  // canonical root-shadow consult. Fixture provenance: PLAN-418.
+  // Slice 1a — producer-arm consult wiring + the qualified-
+  // canonical root-shadow consult.
   // ------------------------------------------------------------------
 
   /**
@@ -23476,9 +23476,9 @@ final class FrameworkEntrypointFactsTest {
    * {@code Produces} shadows the SIMPLE spelling only. (The
    * explicit-import-over-cross-file-namesake control is k353's
    * Host353d arm, not this cell's.) The shadowed owners carry no bean-defining annotation (reference
-   * fidelity): their e2e zero-asserts pass vacuously until #356
-   * lands the member-gate producer-evidence arm, then turn
-   * discriminating — #356's plan inherits them. The predicate pins
+   * fidelity): their e2e zero-asserts pass vacuously until the
+   * member-gate producer-evidence arm lands, then turn
+   * discriminating — that plan inherits them. The predicate pins
    * below are this slice's discriminating arms.
    */
   @Test
@@ -23806,7 +23806,8 @@ final class FrameworkEntrypointFactsTest {
    * the namesake and grants no owner evidence. The EXPLICIT-import
    * control stays authoritative over the cross-file namesake. The
    * shadowed owner keeps reference fidelity (no bean-defining
-   * annotation): its e2e zero-assert is vacuous until #356 — the
+   * annotation): its e2e zero-assert is vacuous until that wiring
+   * lands — the
    * predicate pin in k353u is this slice's discriminating arm.
    */
   @Test
@@ -24135,7 +24136,8 @@ final class FrameworkEntrypointFactsTest {
    * compile-probes exit 0); a member-type single-static import DOES
    * bind; an explicit CANONICAL import cannot self-shadow. The shadowed
    * owners keep reference fidelity — their e2e zero-asserts are
-   * vacuous until #356; the predicate pins below discriminate.
+   * vacuous until that wiring lands; the predicate pins below
+   * discriminate.
    */
   @Test
   void k357ImportedRootShadowsQualifiedCanonical() throws IOException {
@@ -24405,8 +24407,8 @@ final class FrameworkEntrypointFactsTest {
    * {@code @VetoedProducer} marks the producer method vetoed (ArC
    * excludes a vetoed producer before the findBeans add, so the
    * method grants its declaring class no bean evidence); the
-   * no-occurrence control stays FALSE. Interim-dead until #356 wires
-   * the consumer; this pin is its coverage and discrimination.
+   * no-occurrence control stays FALSE. Interim-dead until the
+   * consumer lands; this pin is its coverage and discrimination.
    */
   @Test
   void arcMethodVetoPredicatePinsTheCanonicalAndControlArms()

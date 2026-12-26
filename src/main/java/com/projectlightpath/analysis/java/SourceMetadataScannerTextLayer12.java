@@ -467,7 +467,7 @@ static boolean hasModifier(String block, String modifier) {
                 // Produces is unshadowed — decline the admit. An
                 // ESCAPE-SPELLED dropped line is invisible to this
                 // conjunct's relevance check too; the escape fail-close
-                // for this arm rides #419. A null scanner keeps the
+                // below carries this arm as well. A null scanner keeps the
                 // memo path's own null handling.
                 && !MintArbitration.unparsedImportMentions(scanner, file, "Produces"));
   }

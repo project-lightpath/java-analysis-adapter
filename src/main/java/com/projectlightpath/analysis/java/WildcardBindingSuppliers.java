@@ -1190,9 +1190,8 @@ final class WildcardBindingSuppliers {
       // receipt and the same accepted mid-segment FORMAT direction
       // (an OVER-ABSTENTION here: these reasons run only at the
       // ladder's abstention guard and never mint; the mint-side risk
-      // is the single-type import captures' own — k353u's PIN,
-      // closure #409/#417, the WildcardBindingResolution sibling's
-      // receipt).
+      // is the single-type import captures' own (the sibling
+      // capture's family).
       String prefix =
           SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       if (onDemandSupplierPresent(scanner, file, prefix, simpleName)) {

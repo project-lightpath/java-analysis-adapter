@@ -80,15 +80,14 @@ static List<String> values(List<String> arguments, String attribute) {
       return Optional.of(normalized);
     }
     String referenceName = normalized;
-    // RESIDUAL, receipted: the explicit-import and lowercase-qualified
+    // RESIDUAL: the explicit-import and lowercase-qualified
     // arms below stay UNGATED by the escape fail-close further down —
     // a blanket hoist regressed the escape-hybrid matrix consumers,
     // probed (the same-package arm's receipt below carries the probe).
     // The ungated arms can therefore mint the imported binding an
     // escape-spelled same-CU declaration or competing import owns on
     // an escape-bearing file — the imported-arm fabrication residual,
-    // the same family the same-package arm receipts; closure:
-    // #403/#419.
+    // the same family as the same-package arm's residual below.
     List<String> imported = importedTypes(normalized, sourceFile);
     if (imported.size() > 1) {
       return Optional.empty();
@@ -141,10 +140,10 @@ static List<String> values(List<String> arguments, String attribute) {
     // single-type import of the same simple name shadows the
     // same-package type (JLS 6.4.1) and is invisible to the raw scan,
     // so this arm can fabricate the binding the escaped import owns
-    // on an escape-bearing file — the pre-existing #409 declaration-
+    // on an escape-bearing file — the pre-existing declaration-
     // side gap's resolution twin; probed and pinned CURRENT by
     // escapeShadowedSamePackageReferenceResolutionAdmitsCurrent
-    // Behavior; closure: #409. WHY UNGATED where the TL21
+    // Behavior. WHY UNGATED where the TL21
     // resolveContractType twin is gated: the escape-hybrid matrix
     // cells resolve same-package names through escape-bearing
     // candidate files VIA THIS ARM (a blanket hoist regressed them,
@@ -159,7 +158,6 @@ static List<String> values(List<String> arguments, String attribute) {
     // the same simple name shadows both (JLS 6.4.1) and is invisible
     // to the raw import scan, so admitting would fabricate the
     // binding the escaped import owns.
-    // Closure: #403; discriminating escape cells ride #419.
     if (MintArbitrationImportGuards.unicodeEscapePresent(
         (SourceMetadataScanner) this, sourceFile)) {
       return Optional.empty();

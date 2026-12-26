@@ -106,10 +106,10 @@ final class ArcVetoScanning {
     // fallback re-arms the veto there: a kept veto abstains evidence,
     // a lost one fabricates a bean (the fail-armed direction; the
     // over-veto on an escape file whose root is genuinely shadowed
-    // is the accepted decline-direction residual, closure: #409). An
+    // is the accepted decline-direction residual). An
     // escape INSIDE the annotation name itself matches neither the
     // consult nor the fallback probe — the same fail-open shape the
-    // textual occurrence scan always had; closure: #409.
+    // textual occurrence scan always had.
     if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
         && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
             block, "Vetoed", VETOED_CANONICAL_NAMES)) {
@@ -142,12 +142,10 @@ final class ArcVetoScanning {
    * single-type import (the first arm's canonical occurrences) or,
    * without one, through the shared wildcard-shadow consult
    * ({@code wildcardSimpleNameAdmitted}, the drift rule). The
-   * PLANNED consumer is #356's
+   * PLANNED consumer is the member-gate's
    * {@code FrameworkBeanScanning.producerEvidenceOwners} (not yet in
    * this tree) — the method is interim-dead until that wiring lands
-   * (the {@code explicitCdiProducerImport} precedent; its consumer is
-   * itself dead until #356 wires it, the ASW:313 cross-reference's
-   * wording).
+   * (the {@code explicitCdiProducerImport} precedent's wording).
    */
   static boolean isArcVetoedProducerMethod(
       SourceMetadataScanner scanner,
@@ -162,11 +160,11 @@ final class ArcVetoScanning {
     // The same fail-armed fallback as the class-level veto: a
     // QUALIFIED canonical VetoedProducer occurrence on an
     // escape-bearing file vetoes. RESIDUAL (the same fail-open
-    // class the class-level helper receipts to #409): a SIMPLE
+    // class as the class-level helper): a SIMPLE
     // spelling whose canonical import is escape-spelled is invisible
     // to every arm here (the raw occurrence scan, the qualified-only
     // fallback, and the wildcard consult's escape guard), so the
-    // veto is lost on that one shape; closure: #409.
+    // veto is lost on that one shape.
     if (canonicalVeto
         || (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
             && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(

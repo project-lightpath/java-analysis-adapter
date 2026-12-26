@@ -22,7 +22,7 @@ final class QualifiedCanonicalResolution {
    * firing. Receipts: the anonymous check's INCLUSIVE end bound vs the
    * enclosure check's STRICT bound is the spec-inherited boundary mix
    * (a type starting exactly AT an anonymous range's end is treated as
-   * contained — the over-exclude direction; closure: #409); the
+   * contained — the over-exclude direction); the
    * nested noneMatch runs per SAME-NAMED candidate (typically 0-2),
    * so the cost is linear-per-candidate over the memoized list, not
    * quadratic-per-declaration.
@@ -61,7 +61,7 @@ final class QualifiedCanonicalResolution {
    * scanner); a single-STATIC import resolving to a member type named
    * like the root (the field form never binds the type context, JLS
    * 6.5.2; an UNRESOLVED holder is textually indistinguishable from
-   * the type form and vetoes — the decline-direction residual, #412);
+   * the type form and vetoes — the decline-direction residual);
    * this arm is SCANNER-GATED — a null-scanner site (the TextLayer16
    * capture, the TextLayer13 wrappers) keeps the pre-round answer for
    * a single-static root;
@@ -72,13 +72,13 @@ final class QualifiedCanonicalResolution {
    * top-level type. Unqualified spellings are the simple-name guards'
    * business — FALSE here.
    *
-   * <p>RESIDUALS, each decline-direction or receipted: an on-demand root
-   * supply and local-class roots (closure: #409); a parser-DROPPED
+   * <p>RESIDUALS, each decline-direction: an on-demand root
+   * supply and local-class roots; a parser-DROPPED
    * relevant import line naming the root (the arbiter's
    * unparsedImportMentions class) and a superinterface-inherited
    * member root (the owner-chain arm the arbiter carries) are the
-   * same residual family — missed shadows on the qualified admit;
-   * closure: #403/#409, FLPATH-5124. The escape decline is
+   * same residual family — missed shadows on the qualified admit
+   * (FLPATH-5124 policy work). The escape decline is
    * abstention for evidence consumers (a missed fact, never a
    * fabricated one). For the VETO consumers (ArcVetoScanning
    * .isArcVetoed and isArcVetoedProducerMethod) it would drop a
@@ -87,14 +87,13 @@ final class QualifiedCanonicalResolution {
    * RAW fallback re-asserting the qualified veto (the qualified
    * spelling always applies, their own contract); the residual is the
    * over-veto on an escape file whose root is genuinely shadowed (a
-   * decline direction). Receipt: PLAN-418 §6; closure: #409. The
+   * decline direction). The
    * shadow-side name lookups (samePackageTypeCandidates,
    * typeDeclarations) compare RAW names — importedTypes normalizes
    * post-capture — so
    * an ignorable control inside a shadowing name (\u0001-class, legal
    * Java to javac, the k198 no-collapse family) is invisible to them —
-   * a pre-existing main asymmetry this consult inherits; closure:
-   * #409/#417.
+   * a pre-existing main asymmetry this consult inherits.
    */
   static boolean qualifiedCanonicalRootShadows(
       SourceMetadataScanner scanner,
@@ -108,7 +107,6 @@ final class QualifiedCanonicalResolution {
     if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
       return true;
     }
-    // Discriminating escape cells ride #419.
     if (!SourceMetadataScanner.importedTypes(root, file).isEmpty()) {
       return true;
     }
@@ -155,9 +153,8 @@ final class QualifiedCanonicalResolution {
    * SIBLING's Produces declaration is invisible to the raw
    * simple-name comparison (the ignorable-blind family) — a missed
    * shadow on the wildcard path; the requesting-file side of this
-   * class is subsumed by the wholesale escape decline that rides
-   * #419, and the sibling side is the pre-existing family gap;
-   * closure: #409.
+   * class is subsumed by the wholesale escape decline, and the
+   * sibling side is the pre-existing family gap.
    */
   static boolean crossFileSamePackageNamesakeShadowsWildcard(
       boolean wildcardCdiImporter,

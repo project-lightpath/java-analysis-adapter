@@ -108,7 +108,6 @@ final class MintArbitrationImportGuards {
    * lines and declared-type scans are unmatchable-raw, so every
    * wildcard-dependent admit consulting this guard FAILS CLOSED: a
    * missed admit, never a false DEFINITE (the accepted over-decline).
-   * Receipts: PLAN-418; closure: the filed follow-up #403.
    *
    * <p>Mechanism: a single left-to-right pass, no regex, no
    * backtracking; each character is visited once (a 100k-backslash

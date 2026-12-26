@@ -310,7 +310,7 @@ final class JavacFrameworkQualifierFamilies {
     // token; the FORMAT class folds only at a token's first
     // position) — either way the raw/normalized mismatch fails the
     // mirror pairing: a decline, never a mint; the same-family
-    // normalization question is receipted to #409/#417.
+    // normalization question stays open.
     String capture = matcher.group(1).replaceAll("\\s+", "");
     for (int index = 0; index < remaining.size(); index++) {
       if (captureMatches(remaining.get(index), capture, occurrenceArguments)) {

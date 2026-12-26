@@ -142,10 +142,9 @@ final class DeclaredCandidateLiteralDollarTest {
    * resolves {@code java.lang.reflect.Proxy}. Pins that the
    * escape fail-close at the on-demand owner admit never widens into
    * a dead on-demand consult — only escape-bearing files decline.
-   * By the slice's contract the DECLINE twins are #419's cells (its
-   * tracker cell list names them; the guard sites carry the in-tree
-   * receipts); the one in-tree escape fixture in this class is the
-   * #409 current-behavior pin, not a decline twin.
+   * The DECLINE twins live in the stacked escape-guard family's
+   * cells; the one in-tree escape fixture in this class is a
+   * current-behavior pin, not a decline twin.
    */
   @Test
   void escapeFreeBareProxyOnDemandOwnerResolutionKeepsTheAdmit()
@@ -178,11 +177,10 @@ final class DeclaredCandidateLiteralDollarTest {
   /**
    * The escape-free on-demand reference admit stays alive for the same
    * reason: a bare name over a wildcard supplier keeps resolving when
-   * the requesting file carries no eligible escape. By the slice's
-   * contract the DECLINE twins are #419's cells (its tracker cell
-   * list names them; the guard sites carry the in-tree receipts);
-   * the one in-tree escape fixture in this class is the #409
-   * current-behavior pin, not a decline twin.
+   * the requesting file carries no eligible escape. The DECLINE
+   * twins live in the stacked escape-guard family's cells; the one
+   * in-tree escape fixture in this class is a current-behavior pin,
+   * not a decline twin.
    */
   @Test
   void escapeFreeOnDemandReferenceResolutionKeepsTheAdmit()
@@ -208,14 +206,14 @@ final class DeclaredCandidateLiteralDollarTest {
   }
 
   /**
-   * PINS CURRENT BEHAVIOR (the receipted #409 residual): the
+   * PINS CURRENT BEHAVIOR (the known residual): the
    * same-package arm admits on an escape-bearing requesting file even
    * though an escape-spelled single-type import of the same simple
    * name would shadow the namesake (JLS 6.4.1) and is invisible to
    * the raw scan — the fabrication is the pre-existing
    * declaration-side gap's resolution twin, probed and pinned here so
-   * the residual is visible rather than silently drifting; closure:
-   * #409. The fixture provides com.other.Foo, so the escaped import
+   * the residual is visible rather than silently drifting.
+   * The fixture provides com.other.Foo, so the escaped import
    * resolves and javac binds com.other.Foo over the same-package
    * namesake (JLS 6.4.1) in a compiling world — the fabricated
    * p.Foo answer is the live counterfactual. The escape-free twin

@@ -15,13 +15,11 @@ import java.util.Map;
  * one seam home; nothing is transplanted from the closed PR #280 tree.
  *
  * <p>Interim-dead consult sites: the member gate's producer-evidence
- * arm ({@code memberGatewayAllows} D2/D3) rides #356 and the
- * eligibility gate's jakarta consult rides #355 — neither consumer is
- * in this tree yet. The {@code @VetoedProducer} veto consult
- * (ArcVetoScanning) is live; its consumer is itself dead until #356
- * wires it. The D3 supplier's interim deadness is noted in its
- * javadoc below.
- * Receipts: PLAN-353, PLAN-418; closures: #355, #356.
+ * arm ({@code memberGatewayAllows} D2/D3) and the eligibility gate's
+ * jakarta consult — neither consumer is in this tree yet. The
+ * {@code @VetoedProducer} veto consult (ArcVetoScanning) is live;
+ * its consumer is not yet wired. The D3 supplier's interim deadness
+ * is noted in its javadoc below.
  */
 final class MintArbitration {
 
@@ -228,8 +226,8 @@ final class MintArbitration {
    * byte-identical for both existing callers. Live consults in this
    * tree: the injection arbiter (row form), the Resource binding
    * decision below, and the {@code @VetoedProducer} producer veto
-   * (ArcVetoScanning — its consumer dead until #356 wires it); the
-   * gate's consult rides #355.
+   * (ArcVetoScanning — its consumer not yet wired); the
+   * eligibility consult is likewise interim-dead.
    */
   private static boolean wildcardMarkerAdmitted(
       SourceMetadataScanner scanner,
@@ -264,9 +262,9 @@ final class MintArbitration {
    * injection arbiter (row form), the per-marker Resource binding
    * decision ({@link #wildcardResourceAdmitted} — both in this tree
    * via the S2a slice), the {@code @VetoedProducer} producer veto
-   * (ArcVetoScanning; its consumer dead until #356 wires it), and the
-   * eligibility gate's jakarta {@code @Inject} consult (dead until
-   * #355).
+   * (ArcVetoScanning; its consumer not yet wired), and the
+   * eligibility gate's jakarta {@code @Inject} consult (likewise
+   * interim-dead).
    *
    * <p>CONJUNCT (c) SUBSUMPTION NOTE (S2a, #353): main's
    * {@code canonicalAmbiguity} gained the #283-freeze INHERITED arm
@@ -410,7 +408,6 @@ final class MintArbitration {
     // An escape-bearing requesting file declines the whole wildcard
     // path: its import lines are unmatchable-raw — the textual layer
     // cannot see the imports an escaped spelling owns.
-    // Closure: the filed follow-up #403.
     return !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file);
   }
 

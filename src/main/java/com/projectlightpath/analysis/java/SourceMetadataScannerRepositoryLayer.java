@@ -146,7 +146,6 @@ abstract class SourceMetadataScannerRepositoryLayer
    * only a DECLINED visible spelling abstains — an admitted @Query
    * overrides its slot through queryOverriddenGuaranteedNames and
    * never enters this set. Consumers abstain; never a default backing.
-   * Closure: #403/#419.
    */
   Set<String> queryAdmissionEscapeDeclinedIdentities(SourceFile file) {
     if (!queryAdmissionEscapeReach(file)) {
@@ -258,9 +257,7 @@ abstract class SourceMetadataScannerRepositoryLayer
     // requesting-file guard below cannot cover it. The arm's scope is
     // PACKAGE-WIDE by design: one escape-bearing sibling declines
     // bare-@Query admission for the whole package (the over-decline
-    // direction; per-sibling narrowing rides #409).
-    // Closure: the filed follow-up #403.
-    // Discriminating escape cells ride #419.
+    // direction; per-sibling narrowing is future work).
     boolean samePackageQuery = files().stream()
         .filter(candidate -> candidate.packageName().equals(file.packageName()))
         .anyMatch(candidate -> candidate.simpleTypeName().equals("Query")
@@ -286,7 +283,6 @@ abstract class SourceMetadataScannerRepositoryLayer
     // same-package arm's reach can change without disarming this
     // fail-close). The runtime
     // instance is always the concrete scanner, so the cast is safe.
-    // Closure: #403; discriminating escape cells ride #419.
     if (MintArbitrationImportGuards.unicodeEscapePresent(
         (SourceMetadataScanner) this, file)) {
       return false;
@@ -322,13 +318,13 @@ abstract class SourceMetadataScannerRepositoryLayer
    * identifier-ignorable control INSIDE the
    * declared name ({@code Que\u0001ry}, legal Java to javac) is
    * invisible to this raw scan — the pre-existing declaration-side
-   * gap, a missed shadow; closure: #409. Two more pre-existing gaps
+   * gap, a missed shadow. Two more pre-existing gaps
    * of the same raw scan, both decline-direction (fixture-probed at
    * base and at HEAD): a supplementary-plane identifier adjacent to
    * the name (the char-based lookahead fires where JLS 3.8's
    * codepoint semantics would not) and a Query declaration inside an
    * enum-constant body (scope-blind, JLS 6.3/8.9.1 — out of scope at
-   * the interface's methods); closure: #409/#417.
+   * the interface's methods).
    */
   private static boolean declaresQueryType(String maskedSource) {
     return java.util.regex.Pattern
@@ -349,7 +345,6 @@ abstract class SourceMetadataScannerRepositoryLayer
       // An escape-spelled declaration in the EXTENDED interface is
       // invisible to the raw-view declaresQueryType scan below — fail
       // closed for an escape-bearing super file.
-      // Closure: #403; discriminating escape cells ride #419.
       if (superFile.isPresent()
           && (MintArbitrationImportGuards.unicodeEscapePresent(
                   (SourceMetadataScanner) this, superFile.get())
