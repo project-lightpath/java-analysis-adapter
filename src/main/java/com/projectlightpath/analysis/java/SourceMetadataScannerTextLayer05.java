@@ -101,13 +101,27 @@ static boolean importsCdiProducer(SourceFile file) {
       return cdiProducerImportsFromFacts(importFacts);
     }
     // The incomplete-coverage union: the raw index keeps the folded
-    // admits the textual lane cannot see; a raw sentinel still
-    // refuses (the same decline contract as cdiProducerImportsFromFacts).
+    // admits the textual lane cannot see; the textual lane keeps the
+    // DROPPED imports the raw list lost (the recovery-drop shape:
+    // statement-before-imports empties the facts while the masked
+    // source still shows the line). MERGE the tri-states, never
+    // replace — a raw sentinel still refuses (the decline contract).
     List<PermitsAstIndex.ImportFact> raw =
         SourceMetadataScannerFileExtracts.uncoveredIndexImports(file);
+    CdiProducerImports textual = cdiProducerImportsTextual(file);
     if (raw != null) {
-      return cdiProducerImportsFromFacts(raw);
+      CdiProducerImports fromRaw = cdiProducerImportsFromFacts(raw);
+      return new CdiProducerImports(
+          fromRaw.explicitCdi() || textual.explicitCdi(),
+          fromRaw.explicitOther() || textual.explicitOther(),
+          fromRaw.cdiWildcard() || textual.cdiWildcard());
     }
+    return textual;
+  }
+
+  /** The textual parse (the degradation lane AND the recovery-drop
+   *  retain arm — one body, two callers). */
+  private static CdiProducerImports cdiProducerImportsTextual(SourceFile file) {
     String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     // PR #366 CR1 (thread 4994833894): REFUSAL-ONLY malformed arm —
     // any malformed import line refuses the producer admit (never
