@@ -158,6 +158,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "c2c415514e5e4616ea84d7b6a0decc20994b361d77c1b486d0e4dfe36981e497",
+        "rationale": "The FrameworkRouteScanning GodClass metric (WMC=48, re-derived after the wholesale escape decline's extracted escapeDeclinedMethodPath predicate): the route-variant construction seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent)."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "c5d17d98bba98c77c3b139fbbaa789f74605a465028de1a8ee1c24211dc4a6a7",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -180,6 +185,11 @@
         "classification": "maintainability",
         "fingerprint": "e070f8093ff8a251bc22a9319bf10fdcca8fa353d6eb46f728003001d225f99e",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "eac920e7ea4199cca4ac6d0ea2597cddbc4b1ba5bcd4f5e7a4af7b9743ee6700",
+        "rationale": "The SourceMetadataScannerRepositoryLayer GodClass metric (WMC=63, re-derived after the wholesale escape decline added the abstention set, the escape-reach walk, and the occurrence probe): the repository-method lane at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent)."
       },
       {
         "classification": "config-noise",
