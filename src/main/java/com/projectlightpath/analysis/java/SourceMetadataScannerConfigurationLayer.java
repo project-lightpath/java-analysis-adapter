@@ -129,6 +129,17 @@ abstract class SourceMetadataScannerConfigurationLayer
         addTextualOnDemandRetains(packages, file);
       }
     } else {
+      // The incomplete-coverage union: the raw index keeps the
+      // folded on-demand admits the textual retains cannot see.
+      List<PermitsAstIndex.ImportFact> raw =
+          SourceMetadataScannerFileExtracts.uncoveredIndexImports(file);
+      if (raw != null) {
+        for (PermitsAstIndex.ImportFact fact : raw) {
+          if (fact.typeOnDemandPackageFact()) {
+            packages.add(fact.qualifiedName());
+          }
+        }
+      }
       addTextualOnDemandRetains(packages, file);
     }
     for (String packageName : packages) {

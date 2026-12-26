@@ -100,6 +100,14 @@ static boolean importsCdiProducer(SourceFile file) {
     if (importFacts != null) {
       return cdiProducerImportsFromFacts(importFacts);
     }
+    // The incomplete-coverage union: the raw index keeps the folded
+    // admits the textual lane cannot see; a raw sentinel still
+    // refuses (the same decline contract as cdiProducerImportsFromFacts).
+    List<PermitsAstIndex.ImportFact> raw =
+        SourceMetadataScannerFileExtracts.uncoveredIndexImports(file);
+    if (raw != null) {
+      return cdiProducerImportsFromFacts(raw);
+    }
     String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     // PR #366 CR1 (thread 4994833894): REFUSAL-ONLY malformed arm —
     // any malformed import line refuses the producer admit (never

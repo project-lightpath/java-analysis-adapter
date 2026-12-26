@@ -155,7 +155,11 @@ abstract class SourceMetadataScannerRepositoryLayer
     // restores — its shadowing name is unrecoverable, so the bare
     // @Query's binding is unprovable and the package fallback must
     // not classify a compile-error unit. Per-file, never scan-global.
-    if (SourceMetadataScannerFileExtracts.importSentinelPresent(file)) {
+    // The raw lane: a coverage-failed unit's sentinel is invisible to
+    // the covered-facts gate, so the raw index is consulted when the
+    // covered list is absent.
+    if (SourceMetadataScannerFileExtracts.importSentinelPresent(file)
+        || rawIndexSentinelPresent(file)) {
       return false;
     }
     String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
@@ -180,6 +184,16 @@ abstract class SourceMetadataScannerRepositoryLayer
     return false;
   }
 
+  /** A sentinel in the RAW index imports (the incomplete-coverage
+   *  lane's sentinel gate; false when the index is unused). */
+  private static boolean rawIndexSentinelPresent(
+      SourceMetadataScannerState.SourceFile file) {
+    List<PermitsAstIndex.ImportFact> raw =
+        SourceMetadataScannerFileExtracts.uncoveredIndexImports(file);
+    return raw != null && raw.stream()
+        .anyMatch(PermitsAstIndex.ImportFact::errorSentinel);
+  }
+
   /**
    * Facts-first — the canonical
    * on-demand membership reads the Authority's ImportFacts (whitespace
@@ -191,7 +205,14 @@ abstract class SourceMetadataScannerRepositoryLayer
     List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (facts == null) {
-      return masked.contains("import " + packageName + ".*;");
+      // The incomplete-coverage union: the raw index keeps the folded
+      // on-demand admits the textual contains cannot see.
+      List<PermitsAstIndex.ImportFact> raw =
+          SourceMetadataScannerFileExtracts.uncoveredIndexImports(file);
+      boolean rawArm = raw != null && raw.stream().anyMatch(fact ->
+          fact.typeOnDemandPackageFact()
+              && fact.qualifiedName().equals(packageName));
+      return rawArm || masked.contains("import " + packageName + ".*;");
     }
     for (PermitsAstIndex.ImportFact fact : facts) {
       if (fact.typeOnDemandPackageFact()

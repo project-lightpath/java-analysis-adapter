@@ -409,17 +409,34 @@ final class FrameworkMainMethodScanning {
     List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (facts != null) {
-      for (PermitsAstIndex.ImportFact fact : facts) {
-        if (fact.staticImport() && !fact.onDemand() && !fact.errorSentinel()
-            && fact.qualifiedName().endsWith(".String")) {
-          return true;
-        }
+      if (singleStaticStringFact(facts)) {
+        return true;
       }
       // The union arm (a sentinel unit keeps the textual retain).
       return SourceMetadataScannerFileExtracts.importSentinelPresent(file)
           && SINGLE_STATIC_IMPORT_STRING.matcher(file.source()).find();
     }
-    return SINGLE_STATIC_IMPORT_STRING.matcher(file.source()).find();
+    // The incomplete-coverage union: the raw index keeps the folded
+    // admits the textual arm cannot see; the retains stay textual.
+    return singleStaticStringFact(
+            SourceMetadataScannerFileExtracts.uncoveredIndexImports(file))
+        || SINGLE_STATIC_IMPORT_STRING.matcher(file.source()).find();
+  }
+
+  /** The facts arm of {@link #singleStaticImportNamesString} — the
+   *  shared filter over either list (null-safe). */
+  private static boolean singleStaticStringFact(
+      List<PermitsAstIndex.ImportFact> facts) {
+    if (facts == null) {
+      return false;
+    }
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      if (fact.staticImport() && !fact.onDemand() && !fact.errorSentinel()
+          && fact.qualifiedName().endsWith(".String")) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static final Pattern SINGLE_STATIC_IMPORT_STRING =
