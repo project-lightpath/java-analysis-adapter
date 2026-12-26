@@ -16,20 +16,39 @@ veto) on a non-compiling unit. One choke point
 fail-closed: the veto sites need facts-lane folded-spelling exactness
 the textual regex lacks. The rule is per-family:
 
-- ADMIT/PROOF sites DEGRADE on sentinel-present (facts → textual
-  fallback): the two roots (importedNames :424, onDemandImportPackages
-  :442) + direct admits (RepositoryLayer.queryPackageImported :185,
+- ADMIT/PROOF sites UNION on sentinel-present (r1 review finding 2 —
+  replacement is NOT decline-or-equal: a compound unit with one
+  sentinel import + one folded import would LOSE the folded fact the
+  facts arm catches, flipping a NEW wrong definite). Union =
+  facts-lane result ∪ textual-lane result, computed once when
+  sentinel-present: the textual arm's malformed retains (foreign.Query)
+  restore the declines, the facts arm's folded admits survive, and the
+  union never exceeds facts ∪ the receipted pre-S1a baseline. Sites:
+  the two roots (importedNames :424, onDemandImportPackages :442) +
+  direct admits (RepositoryLayer.queryPackageImported :185,
   SourceMetadataScanner.staticForNameImportPresent :253 and
   staticProxyImportPresent :276, FrameworkMainMethodScanning :407).
-  Two lines at the roots close all 15 transitive consumers.
-- VETO sites KEEP facts + ADD a sentinel-veto (over-veto is
-  fail-closed, the open-world-holder direction):
+  Two unions at the roots close all 15 transitive consumers. The
+  isEmpty-as-proof consumers get STRICTLY fewer empties (decline-safe,
+  receipted at the AnnotationSurfaceWildcard cell).
+- VETO sites KEEP facts + ADD a SHAPE-SCOPED sentinel-veto (r1
+  review finding 1 — the unscoped veto kills the k202c pin
+  FrameworkEntrypointFactsTest:18813: `import static.other.*;` is a
+  sentinel that must NOT veto the wildcard admit). Scope: a sentinel
+  vetoes IFF its SOURCE SLICE (start/end from the extend) is
+  single-static/single-type-shaped — trailing-whitespace-stripped,
+  ends with `.*;` ⇒ on-demand-shaped ⇒ no veto. The record zeroes the
+  structural flags for sentinels (PermitsAstIndex:274-280), so the
+  slice is the only shape witness — the extend must land FIRST
+  (sequencing §4 amended). Sites:
   MintArbitration.staticImportShadowsSimpleName :501
   (unresolvedShadows=true), MintArbitrationSuppliers.staticOnDemand-
   HolderSupplies :153 (return true), WildcardBindingSuppliers.static-
   OnDemandSupplierReasons :1188 (add sentinel-present reason),
   WildcardBindingResolution.singleTypeImportFqns :863 (force the
-  duplicate/abstention guard).
+  duplicate/abstention guard). Each gets a probe cell for its
+  k202c-class counter-shape (on-demand-shaped sentinel must NOT veto;
+  r1 finding 8 — the k202c definite-exit ordering receipt).
 - TL05.cdiProducerImportsFromFacts is CARVED OUT (already the
   reference: sentinel ⇒ refusal). ConfigurationLayer :117 is
   decline-direction (dropped facts only shrink the package set → more
@@ -69,6 +88,13 @@ landing). countImportTokens → collectImportTokenPositions (int[],
 memoized in the same slot). Folded-keyword imports have no counted
 token and no coverage requirement (facts may exceed tokens — no false
 degrade; CR's "retaining support for escaped import keywords" clause).
+A SENTINEL fact's span SATISFIES its token's coverage (r1 finding 5 —
+a sentinel is still an import fact; the sentinel handling is
+per-consumer, never at the coverage gate). PLAN-SANCTIONED TEST EDITS
+(r1 finding 3): PermitsAstIndexTest:49-56's four 4-arg ImportFact
+constructors extend to 6 args — behavior-identical, compile-required;
+the AssemblyLaneTest concern is PHANTOM (the envelope is the frozen
+CaptureMain schema; no ImportFact).
 Masking is length-preserving (TL07:129 receipt) — masked positions
 align with raw spans. Probed: `\u0069mport p.A;` parses as a real fact;
 `import q.B;` after `class C {}` is discarded (facts=1=tokens=1 today,
@@ -85,9 +111,16 @@ dropped → duplicate-import conflict vanishes → PROVEN_CANONICAL, no
 abstention reason, on a compile-error unit. Fix: the §0 sentinel-veto
 at singleTypeImportFqns :863 (the sentinel forces the abstention
 guard; the duplicate_single_type_import abstention must hold). The
-malformed-import REASON vocabulary stays FROZEN — no new reason is
-minted; the sentinel-present abstention rides the existing
-unresolved/sentinel vocabulary already used by the mint channel.
+veto lives at the ADJUDICATION (r1 finding 4 — singleTypeImportFqns
+returns List<String> and cannot carry it): TypeImportView.of / the
+conflict block :298-305, mirroring the mint channel's BOOLEAN sentinel
+handling (no reason string). REASON VOCABULARY OWNER GATE: main has
+zero existing "sentinel" reason strings; reusing
+duplicate_single_type_import:<name> would mislabel (empty name);
+minting a truthful sentinel reason MAY touch the frozen family.
+RECOMMENDED: the boolean no-reason abstention (the mint channel's own
+precedent); ruled at implementation if the abstention contract demands
+a reason.
 
 ## 2. Sweep-found siblings (same class, not flagged — fix in this PR)
 
@@ -109,32 +142,46 @@ textual lane (pre-existing).
 ## 3. RED cells
 
 Per finding: CR#1 (the malformed static Inject + wildcard admits →
-must veto), CR#2 (F2a completed+trailing-# is NOT sentinel; EOF shape
-IS sentinel; comment-trailing completed over-sentinels → decline-safe
-receipt), CR#3 (the folded+post-type fixture → fallback serves both),
-CR#4 (foreign..Query + jpa wildcard → NOT classified), CR#5 (the
-three-import unit → UNPROVABLE not PROVEN_CANONICAL). Siblings: the
-isEmpty-as-proof control, the staticForName/proxy controls, the
+must veto; PLUS the k202c counter-shape — on-demand-shaped sentinel
+must NOT veto), CR#2 — the FULL boundary set (r1 finding 6):
+completed+trailing-# is NOT sentinel; EOF no-semicolon IS sentinel;
+EOF-bare-name; EOF-empty-body; comment-trailing completed
+over-sentinels → decline-safe receipt; single-char name + boundary
+error; `import p..A;class C{}` mid-span error stays sentinel; exact
+boundary `import p.A` + error at the offset past the name; missing
+semi then clean import (the second import NEVER sentinels);
+`import p.A.;` trailing-dot family, CR#3 (the folded+post-type fixture
+→ union serves BOTH p.A and q.B), CR#4 (foreign..Query + jpa wildcard
+→ NOT classified; the compound sentinel+folded unit keeps the folded
+admit — the union cell), CR#5 (the three-import unit → UNPROVABLE not
+PROVEN_CANONICAL; the on-demand-shaped sentinel counter). Siblings:
+the isEmpty-as-proof control, the staticForName/proxy controls, the
 duplicate abstention pin. Lane: default JUnit; no SootUp scenes.
 
 ## 4. Sequencing
 
-RED_1 (all cells fail) → GREEN_1 = CR#2 (the slice distinguisher —
-changes sentinel MARKING; lands first so later cells' fixtures are
-stable) → GREEN_2 = the accessor + the §0 family gates → GREEN_3 =
-CR#3 coverage (the ImportFact extend last — largest surface) →
-REFACTOR if the accessor triggers PMD → EVIDENCE: gates (adapter-test,
+RED_1 (all cells fail) → GREEN_1 = the ImportFact EXTEND + the
+slice distinguisher (one commit: both live in importFact; the extend
+is FIRST because the shape-scoped veto and the coverage check consume
+the spans — r1 finding 1's sequencing correction) → GREEN_2 = CR#3
+coverage (spans consumed) → GREEN_3 = the accessor + the §0 family
+gates (union at admits, shape-scoped veto at veto sites) → REFACTOR
+if the accessor triggers PMD → EVIDENCE: gates (adapter-test,
 java-lint with baseline re-derivation if GodClass moves, coverage),
-every probe re-run at head, before/after receipts for the four-pin
-hold (#264 pins unchanged — none traverse imports), the saga detector
-at zero. Push, then inline replies to the five CR comments quoting
-pushed hashes ≥65s apart; threads are NOT resolved without owner
-authorization.
+every probe re-run at head, the boundary-fix blast-radius receipt =
+the FULL adapter-test green run (r1 finding 7 — the #264 four-pin
+check alone under-receipts; any existing fixture relying on
+pos==end over-sentinel flips and the suite is the detector), the saga
+detector at zero. Push, then inline replies to the five CR comments
+quoting pushed hashes ≥65s apart; threads are NOT resolved without
+owner authorization.
 
 ## 5. Owner gates
 
-The #436 receipt supersession (ruled: fix here). The ImportFact record
-extend (S1a's own surface, but a cross-file contract — flagged for
-the AssemblyLaneTest seam check). The over-sentinel receipt for
-comment-trailing completed imports (decline-safe). Any GREEN-phase
-misfit escalates before new helpers.
+The #436 receipt supersession (ruled: fix here). The CR#5 reason
+choice (§1.5 — boolean no-reason abstention recommended, minting a
+reason may touch the frozen family). The over-sentinel receipt for
+comment-trailing completed imports (decline-safe). The sanctioned
+PermitsAstIndexTest constructor edits (compile-required, 4 sites).
+Any GREEN-phase misfit escalates before new helpers. The k202c pin is
+NOT amended — the fix scopes around it.
