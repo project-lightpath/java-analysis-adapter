@@ -81,7 +81,7 @@ final class SourceMetadataScannerFileExtracts {
   private List<FieldCandidate> fieldCandidates;
   private List<String> importedNames;
   private Set<String> onDemandImportPackages;
-  private int importTokenCount = -1;
+  private int[] importTokenPositions;
   private final Map<Integer, SourceMetadataScannerTextLayer16.ContainingName> typeContaining =
       new HashMap<>();
   private final Map<Integer, MethodInfo> methodContaining = new HashMap<>();
@@ -382,7 +382,7 @@ final class SourceMetadataScannerFileExtracts {
       return null;
     }
     List<PermitsAstIndex.ImportFact> facts = typeDeclarationAuthority().imports();
-    // The count guard is memoized — the O(file-size) scan runs once
+    // The coverage guard is memoized — the O(file-size) scan runs once
     // per file (the lazy-slot discipline), not per consult. The
     // synchronized block is the guard's own monitor (the holder's
     // lazy-slot convention): coveredImportFacts has TWO entry paths
@@ -390,16 +390,39 @@ final class SourceMetadataScannerFileExtracts {
     // so the block — not the callers — owns the check-then-act; the
     // worst race is a redundant recompute of a pure function.
     synchronized (this) {
-      if (importTokenCount < 0) {
-        importTokenCount = countImportTokens(literalMaskedSource);
+      if (importTokenPositions == null) {
+        importTokenPositions = collectImportTokenPositions(literalMaskedSource);
       }
     }
-    return facts.size() >= importTokenCount ? facts : null;
+    // Coverage is one-directional: every COUNTED import token must be
+    // covered by a fact span; a fact without a counted token (the
+    // folded keyword) imposes no requirement, so clean folded units
+    // never degrade. The masking is length-preserving, so masked
+    // positions align with the parse spans. An uncovered token means
+    // javac dropped an import the textual arm still sees — the facts
+    // are incomplete, never served as authoritative.
+    if (facts.size() < importTokenPositions.length) {
+      return null;
+    }
+    for (int tokenStart : importTokenPositions) {
+      boolean covered = false;
+      for (PermitsAstIndex.ImportFact fact : facts) {
+        if (fact.start() <= tokenStart && tokenStart < fact.end()) {
+          covered = true;
+          break;
+        }
+      }
+      if (!covered) {
+        return null;
+      }
+    }
+    return facts;
   }
 
-  /** import-keyword occurrences at identifier boundaries (the loose arm's left-boundary discipline). */
-  private static int countImportTokens(String masked) {
-    int count = 0;
+  /** import-keyword occurrences at identifier boundaries (the loose
+   *  arm's left-boundary discipline), as token start positions. */
+  private static int[] collectImportTokenPositions(String masked) {
+    java.util.List<Integer> positions = new java.util.ArrayList<>();
     int index = masked.indexOf("import");
     while (index >= 0) {
       int end = index + "import".length();
@@ -408,11 +431,15 @@ final class SourceMetadataScannerFileExtracts {
       boolean rightBounded = end >= masked.length()
           || !Character.isJavaIdentifierPart(masked.charAt(end));
       if (leftBounded && rightBounded) {
-        count++;
+        positions.add(index);
       }
       index = masked.indexOf("import", end);
     }
-    return count;
+    int[] out = new int[positions.size()];
+    for (int i = 0; i < out.length; i++) {
+      out[i] = positions.get(i);
+    }
+    return out;
   }
 
   synchronized List<String> importedNames() {
