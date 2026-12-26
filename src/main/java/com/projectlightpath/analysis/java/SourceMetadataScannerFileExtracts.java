@@ -81,8 +81,7 @@ final class SourceMetadataScannerFileExtracts {
   private List<FieldCandidate> fieldCandidates;
   private List<String> importedNames;
   private Set<String> onDemandImportPackages;
-  private int importTokenCount = -1;
-  private final Map<Integer, SourceMetadataScannerTextLayer16.ContainingName> typeContaining =
+  private volatile int[] importTokenPositions;  private final Map<Integer, SourceMetadataScannerTextLayer16.ContainingName> typeContaining =
       new HashMap<>();
   private final Map<Integer, MethodInfo> methodContaining = new HashMap<>();
   private Map<Integer, Integer> localOrdinals;
@@ -382,7 +381,7 @@ final class SourceMetadataScannerFileExtracts {
       return null;
     }
     List<PermitsAstIndex.ImportFact> facts = typeDeclarationAuthority().imports();
-    // The count guard is memoized — the O(file-size) scan runs once
+    // The coverage guard is memoized — the O(file-size) scan runs once
     // per file (the lazy-slot discipline), not per consult. The
     // synchronized block is the guard's own monitor (the holder's
     // lazy-slot convention): coveredImportFacts has TWO entry paths
@@ -390,16 +389,39 @@ final class SourceMetadataScannerFileExtracts {
     // so the block — not the callers — owns the check-then-act; the
     // worst race is a redundant recompute of a pure function.
     synchronized (this) {
-      if (importTokenCount < 0) {
-        importTokenCount = countImportTokens(literalMaskedSource);
+      if (importTokenPositions == null) {
+        importTokenPositions = collectImportTokenPositions(literalMaskedSource);
       }
     }
-    return facts.size() >= importTokenCount ? facts : null;
+    // Coverage is one-directional: every COUNTED import token must be
+    // covered by a fact span; a fact without a counted token (the
+    // folded keyword) imposes no requirement, so clean folded units
+    // never degrade. The masking is length-preserving, so masked
+    // positions align with the parse spans. An uncovered token means
+    // javac dropped an import the textual arm still sees — the facts
+    // are incomplete, never served as authoritative.
+    if (facts.size() < importTokenPositions.length) {
+      return null;
+    }
+    for (int tokenStart : importTokenPositions) {
+      boolean covered = false;
+      for (PermitsAstIndex.ImportFact fact : facts) {
+        if (fact.start() <= tokenStart && tokenStart < fact.end()) {
+          covered = true;
+          break;
+        }
+      }
+      if (!covered) {
+        return null;
+      }
+    }
+    return facts;
   }
 
-  /** import-keyword occurrences at identifier boundaries (the loose arm's left-boundary discipline). */
-  private static int countImportTokens(String masked) {
-    int count = 0;
+  /** import-keyword occurrences at identifier boundaries (the loose
+   *  arm's left-boundary discipline), as token start positions. */
+  private static int[] collectImportTokenPositions(String masked) {
+    java.util.List<Integer> positions = new java.util.ArrayList<>();
     int index = masked.indexOf("import");
     while (index >= 0) {
       int end = index + "import".length();
@@ -408,27 +430,71 @@ final class SourceMetadataScannerFileExtracts {
       boolean rightBounded = end >= masked.length()
           || !Character.isJavaIdentifierPart(masked.charAt(end));
       if (leftBounded && rightBounded) {
-        count++;
+        positions.add(index);
       }
       index = masked.indexOf("import", end);
     }
-    return count;
+    int[] out = new int[positions.size()];
+    for (int i = 0; i < out.length; i++) {
+      out[i] = positions.get(i);
+    }
+    return out;
+  }
+
+  /** True when the unit's covered import facts contain a sentinel
+   *  (the union/veto sites' shared gate; false when the facts are
+   *  absent — those sites' null-path already serves the textual arm). */
+  static boolean importSentinelPresent(SourceFile file) {
+    List<PermitsAstIndex.ImportFact> facts = importFacts(file);
+    return facts != null
+        && facts.stream().anyMatch(PermitsAstIndex.ImportFact::errorSentinel);
+  }
+
+  /** The index's raw import facts when the index is used (never null
+   *  then; null when unused) — the incomplete-coverage union arm's
+   *  input: a coverage-failed unit's facts are incomplete but its
+   *  folded admits are real, so the direct admits OR them in beside
+   *  the textual retains (the roots' union contract). */
+  static List<PermitsAstIndex.ImportFact> uncoveredIndexImports(
+      SourceFile file) {
+    SourceMetadataScannerFileExtracts extracts = of(file);
+    return extracts.typeDeclarationAuthority().indexUsed()
+        ? extracts.typeDeclarationAuthority().imports() : null;
   }
 
   synchronized List<String> importedNames() {
     if (importedNames == null) {
-      // Facts-first when the index is
-      // authoritative — static imports and sentinels stay out (the
-      // textual arms never admit them; a sentinel is never a name).
+      // Facts-first when the index is authoritative — static imports
+      // and sentinels stay out (a sentinel is never a name). The
+      // UNION lane fires when the facts are incomplete (coverage
+      // failed) or a sentinel is present: the textual arm's
+      // malformed retains restore the declines, the facts' folded
+      // admits survive — the union never exceeds facts ∪ the
+      // receipted pre-S1a baseline.
       List<PermitsAstIndex.ImportFact> facts = coveredImportFacts();
-      importedNames = facts != null
-          ? facts.stream()
+      boolean union = facts == null
+          ? typeDeclarationAuthority().indexUsed()
+          : facts.stream().anyMatch(PermitsAstIndex.ImportFact::errorSentinel);
+      if (facts != null && !union) {
+        importedNames = facts.stream()
+            .filter(fact -> !fact.staticImport() && !fact.onDemand()
+                && !fact.errorSentinel())
+            .map(PermitsAstIndex.ImportFact::qualifiedName)
+            .toList();
+      } else {
+        java.util.LinkedHashSet<String> combined =
+            new java.util.LinkedHashSet<>(
+                SourceMetadataScannerTextLayer06.extractImportedNames(
+                    literalMaskedSource));
+        if (typeDeclarationAuthority().indexUsed()) {
+          typeDeclarationAuthority().imports().stream()
               .filter(fact -> !fact.staticImport() && !fact.onDemand()
                   && !fact.errorSentinel())
               .map(PermitsAstIndex.ImportFact::qualifiedName)
-              .toList()
-          : SourceMetadataScannerTextLayer06.extractImportedNames(
-              literalMaskedSource);
+              .forEach(combined::add);
+        }
+        importedNames = List.copyOf(combined);
+      }
     }
     return importedNames;
   }
@@ -437,9 +503,14 @@ final class SourceMetadataScannerFileExtracts {
     if (onDemandImportPackages == null) {
       // The on-demand twin — static on-demand imports
       // (import static p.C.*) import MEMBERS, never the package's
-      // types, so they must not become package facts.
+      // types, so they must not become package facts. The union
+      // discipline matches importedNames (incomplete or sentinel
+      // present → textual retains ∪ folded admits).
       List<PermitsAstIndex.ImportFact> facts = coveredImportFacts();
-      if (facts != null) {
+      boolean union = facts == null
+          ? typeDeclarationAuthority().indexUsed()
+          : facts.stream().anyMatch(PermitsAstIndex.ImportFact::errorSentinel);
+      if (facts != null && !union) {
         Set<String> packages = new java.util.LinkedHashSet<>();
         for (PermitsAstIndex.ImportFact fact : facts) {
           if (fact.typeOnDemandPackageFact()) {
@@ -448,11 +519,28 @@ final class SourceMetadataScannerFileExtracts {
         }
         onDemandImportPackages = Collections.unmodifiableSet(packages);
       } else {
-        onDemandImportPackages =
-            SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(
-                literalMaskedSource);
+        onDemandImportPackages = unionOnDemandPackages(facts);
       }
     }
     return onDemandImportPackages;
+  }
+
+  /** The union lane: the textual retains ∪ the index's folded
+   *  admits, deduped, order-preserving. */
+  private Set<String> unionOnDemandPackages(
+      List<PermitsAstIndex.ImportFact> facts) {
+    java.util.LinkedHashSet<String> combined =
+        new java.util.LinkedHashSet<>(
+            SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(
+                literalMaskedSource));
+    if (typeDeclarationAuthority().indexUsed()) {
+      for (PermitsAstIndex.ImportFact fact
+          : typeDeclarationAuthority().imports()) {
+        if (fact.typeOnDemandPackageFact()) {
+          combined.add(fact.qualifiedName());
+        }
+      }
+    }
+    return Collections.unmodifiableSet(combined);
   }
 }

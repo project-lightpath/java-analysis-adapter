@@ -122,12 +122,14 @@ abstract class SourceMetadataScannerConfigurationLayer
           packages.add(fact.qualifiedName());
         }
       }
-    } else {
-      Matcher onDemand = Pattern.compile("import\\s+([\\w.]+)\\.\\*\\s*;").matcher(
-          maskStringLiterals(file.structuralSource()));
-      while (onDemand.find()) {
-        packages.add(onDemand.group(1));
+      // The union arm (a sentinel unit keeps the textual retain —
+      // the same discipline as the other migrated lanes; the
+      // malformed retains never resolve, decline-safe).
+      if (SourceMetadataScannerFileExtracts.importSentinelPresent(file)) {
+        addTextualOnDemandRetains(packages, file);
       }
+    } else {
+      addTextualOnDemandRetains(packages, file);
     }
     for (String packageName : packages) {
       if (packageName.isBlank()) {
@@ -141,6 +143,18 @@ abstract class SourceMetadataScannerConfigurationLayer
       }
     }
     return false;
+  }
+
+  /** The textual on-demand retains (the malformed-retain arm, shared
+   *  by the degradation lane and the sentinel-present union). */
+  private static void addTextualOnDemandRetains(
+      java.util.Set<String> packages,
+      SourceMetadataScannerState.SourceFile file) {
+    Matcher onDemand = Pattern.compile("import\\s+([\\w.]+)\\.\\*\\s*;").matcher(
+        maskStringLiterals(file.structuralSource()));
+    while (onDemand.find()) {
+      packages.add(onDemand.group(1));
+    }
   }
 
   /**

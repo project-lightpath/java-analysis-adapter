@@ -150,6 +150,14 @@ abstract class SourceMetadataScannerRepositoryLayer
     if (!importedTypes("Query", file).isEmpty()) {
       return false;
     }
+    // The sentinel-decline (the bot's option (a)): a FOLDED malformed
+    // import is a sentinel invisible to the textual retain the union
+    // restores — its shadowing name is unrecoverable, so the bare
+    // @Query's binding is unprovable and the package fallback must
+    // not classify a compile-error unit. Per-file, never scan-global.
+    if (SourceMetadataScannerFileExtracts.importSentinelPresent(file)) {
+      return false;
+    }
     String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     if (declaresQueryType(masked)) {
       return false;

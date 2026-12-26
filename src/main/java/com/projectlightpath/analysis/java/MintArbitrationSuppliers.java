@@ -150,8 +150,49 @@ final class MintArbitrationSuppliers {
           return true;
         }
       }
+      // The union arm (a sentinel unit keeps the textual retain): the
+      // possessive regex's malformed retains (an unresolvable holder
+      // supplies — the open-world residual) stay; the keyword-dot
+      // shape matches NEITHER arm (a sentinel is never a name —
+      // k202c's receipt). The FOLDED on-demand sentinel (an escape
+      // the regex cannot see) supplies through the facts arm's shape
+      // check — the same folded-hole closure as the prefix view's
+      // marker.
+      if (facts.stream().anyMatch(fact -> fact.errorSentinel()
+          && (fact.foldedSentinel(file.source())
+              || unterminatedStar(fact, file.source())))) {
+        return true;
+      }
+      return SourceMetadataScannerFileExtracts.importSentinelPresent(file)
+          && textualHolderSupplies(scanner, file, simpleName);
+    }
+    return textualHolderSupplies(scanner, file, simpleName);
+  }
+
+  /** An unterminated star-shaped static sentinel: the stripped slice
+   *  contains a star tail without a closing semicolon (the
+   *  missing-semi shape — no escape, no textual match; the
+   *  under-supply residual). k202c's keyword-dot slice ends ';' and
+   *  stays excluded. */
+  private static boolean unterminatedStar(
+      PermitsAstIndex.ImportFact fact, String source) {
+    if (!fact.staticImport() || !fact.errorSentinel()
+        || fact.start() < 0 || fact.end() <= fact.start()
+        || fact.end() > source.length()) {
       return false;
     }
+    String stripped = source.substring((int) fact.start(), (int) fact.end())
+        .replaceAll("\\s+", "");
+    return stripped.contains(".*") && !stripped.endsWith(";");
+  }
+
+  /** The textual arm of {@link #staticOnDemandHolderSupplies}: the
+   *  malformed-retain matcher, shared by the degradation lane and the
+   *  sentinel-present union. */
+  private static boolean textualHolderSupplies(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName) {
     java.util.regex.Matcher matcher = STATIC_ON_DEMAND_IMPORT.matcher(
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     while (matcher.find()) {
