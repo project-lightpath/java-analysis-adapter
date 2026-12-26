@@ -710,17 +710,36 @@ final class WildcardBindingResolution {
   }
 
   /**
-   * A single-type-shaped sentinel (non-static, non-star slice): its
-   * binding is unresolvable on a compile-error unit. Conservative on
-   * the zero-length slice (vetoes).
+   * A single-type-shaped sentinel (non-static, non-star slice, and
+   * MULTI-SEGMENT — the slice contains a dot): its binding is
+   * unresolvable on a compile-error unit. The one-segment shape
+   * (`import Base;`) stays the registered blindness residual — the
+   * same-CU hit stands (cell 11's receipt); a zero-length slice has
+   * no dot and is excluded the same way.
    */
-  private static boolean singleTypeShapedSentinelPresent(
+  static boolean singleTypeShapedSentinelPresent(
       SourceMetadataScannerState.SourceFile file) {
     List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);
-    return facts != null && facts.stream().anyMatch(fact ->
+    if (facts == null) {
+      return false;
+    }
+    String source = file.source();
+    return facts.stream().anyMatch(fact ->
         fact.errorSentinel() && !fact.staticImport()
-            && !fact.onDemandShapedSentinel(file.source()));
+            && !fact.onDemandShapedSentinel(source)
+            && sliceContainsDot(source, fact));
+  }
+
+  /** True when the fact's source slice contains a segment dot. */
+  private static boolean sliceContainsDot(
+      String source, PermitsAstIndex.ImportFact fact) {
+    if (fact.start() < 0 || fact.end() <= fact.start()
+        || fact.end() > source.length()) {
+      return false;
+    }
+    return source.substring((int) fact.start(), (int) fact.end())
+        .indexOf('.') >= 0;
   }
 
   /**
