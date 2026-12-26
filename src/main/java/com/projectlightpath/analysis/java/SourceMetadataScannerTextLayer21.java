@@ -53,14 +53,7 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
         .filter(imported -> files().stream().anyMatch(file -> file.typeName().equals(imported)))
         .distinct()
         .toList();
-    // The explicit-import admit's escape gate (the resolveOwnerType
-    // arm's rationale, applied symmetrically): an inherited member
-    // type of any enclosing level outranks the single-type import in
-    // a type body (JLS 6.4.1/6.5.5.1) and an escape-spelled extends
-    // clause is invisible to the raw header scan. Closure: #403.
-    if (importedSourceTypes.size() == 1
-        && !MintArbitrationImportGuards.unicodeEscapePresent(
-            (SourceMetadataScanner) this, sourceFile)) {
+    if (importedSourceTypes.size() == 1) {
       return Optional.of(importedSourceTypes.get(0));
     }
     if (importedSourceTypes.size() > 1) {
@@ -105,17 +98,7 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
       }
     }
     List<String> imported = importedTypes(normalized, sourceFile);
-    // On an escape-bearing file the inherited-member precedence over
-    // the single-type import is UNDECIDABLE (JLS 6.4.1: an inherited
-    // member type — of ANY enclosing level, JLS 6.5.5.1 — outranks
-    // the single-type import in the body; an escape-spelled extends
-    // keyword is invisible to the raw header scan): the explicit-
-    // import admit fails closed for the WHOLE file (the over-close
-    // direction, receipted — an escape file with provably no parents
-    // also declines; closure: #403).
-    boolean fileUndecidable = MintArbitrationImportGuards
-        .unicodeEscapePresent((SourceMetadataScanner) this, sourceFile);
-    if (imported.size() == 1 && !fileUndecidable) {
+    if (imported.size() == 1) {
       return Optional.of(normalizeDeclaredTypeName(imported.get(0), sourceFile));
     }
     List<String> declared = declaredOwnerCandidates(normalized, sourceFile, offset);

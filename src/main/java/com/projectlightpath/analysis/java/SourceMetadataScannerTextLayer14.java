@@ -84,23 +84,6 @@ static List<String> values(List<String> arguments, String attribute) {
     if (imported.size() > 1) {
       return Optional.empty();
     }
-    // On an escape-bearing file the explicit-import admit is
-    // UNDECIDABLE (an inherited member type of any enclosing level
-    // outranks the single-type import in a type body, JLS
-    // 6.4.1/6.5.5.1, and an escape-spelled extends clause is
-    // invisible to the raw header scan — the resolveOwnerType gate's
-    // rationale, applied symmetrically here). Closure: #403.
-    if (imported.size() == 1
-        && MintArbitrationImportGuards.unicodeEscapePresent(
-            (SourceMetadataScanner) this, sourceFile)) {
-      // The undecidable explicit-import admit declines the WHOLE
-      // lookup on escape files: the inherited-member precedence is
-      // undecidable (an escape-spelled extends clause is invisible to
-      // the raw header scan), and falling through to the same-package
-      // arm below would fabricate the LOWER-precedence binding. The
-      // over-close is the receipted decline direction. Closure: #403.
-      return Optional.empty();
-    }
     if (imported.size() == 1) {
       return Optional.of(imported.get(0));
     }
