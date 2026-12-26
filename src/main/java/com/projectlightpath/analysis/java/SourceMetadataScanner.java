@@ -605,7 +605,8 @@ final class FrameworkScanning {
       SourceMetadataScanner scanner, AnalysisContext.Framework framework) {
     return FrameworkBeanScanning.beanCandidates(scanner, framework);
   }
-}  /** The facts arm of the forName lane — the shared filter over
+
+  /** The facts arm of the forName lane — the shared filter over
    *  either the covered or the raw list (null-safe). */
   private static boolean forNameFactPresent(
       List<PermitsAstIndex.ImportFact> facts) {
@@ -643,5 +644,5 @@ final class FrameworkScanning {
     }
     return false;
   }
-
+}
 
