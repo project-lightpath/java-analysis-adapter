@@ -12331,7 +12331,8 @@ final class FrameworkEntrypointFactsTest {
    * The FOLDED and compact static-String
    * spellings shadow the anonymous main's String — the launchability
    * note must NOT fire; the non-shadowing member spelling keeps the
-   * note (the negatives pin shadowing, not silence).
+   * note (the negatives pin shadowing, not silence — the third
+   * spelling's control proves the scan stayed alive).
    */
   @Test
   void k157bFoldedStaticStringImportSilencesTheAnonMainNote()
@@ -18880,7 +18881,8 @@ final class FrameworkEntrypointFactsTest {
   /**
    * A single-static-shaped SENTINEL ({@code
    * import static other.int.Inject;} — int is a keyword) is an
-   * unresolved holder and VETOES the wildcard admit.
+   * unresolved holder and VETOES the wildcard admit (the
+   * no-sentinel control below pins the clean-unresolved path).
    */
   @Test
   void k202dSingleStaticShapedSentinelVetoesTheWildcardAdmit()
