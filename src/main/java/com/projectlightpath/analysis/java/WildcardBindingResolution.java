@@ -742,6 +742,36 @@ final class WildcardBindingResolution {
         .indexOf('.') >= 0;
   }
 
+  /** The facts arm of the prefix view: the folded spellings the
+   *  regex cannot see, plus the folded-sentinel marker (the inline
+   *  contract lives at the call site). */
+  private static void addFactsArmStaticPrefixes(
+      List<String> prefixes, List<PermitsAstIndex.ImportFact> facts,
+      String source, String simpleName) {
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      if (!fact.staticImport() || fact.onDemand()) {
+        continue;
+      }
+      if (fact.errorSentinel()) {
+        // The FOLDED sentinel retain: the escape folds to a keyword,
+        // javac rejects the line, the name is emptied, and BOTH the
+        // textual regex and the clean-facts filter are blind — the
+        // marker registers the unresolved-kind abstention (the R18-5
+        // name-independence; a fixed marker, never a spelling).
+        if (!fact.onDemandShapedSentinel(source)
+            && sliceContainsDot(source, fact)) {
+          addDeduplicated(prefixes, SENTINEL_PREFIX_MARKER);
+        }
+        continue;
+      }
+      int dot = fact.qualifiedName().lastIndexOf('.');
+      if (dot > 0
+          && fact.qualifiedName().substring(dot + 1).equals(simpleName)) {
+        addDeduplicated(prefixes, fact.qualifiedName().substring(0, dot));
+      }
+    }
+  }
+
   /** The kind consult's sentinel marker: a single-static-shaped
    *  multi-segment sentinel names something unresolvable — the kind
    *  consult returns UNKNOWN for it and the unresolved-kind
@@ -768,36 +798,8 @@ final class WildcardBindingResolution {
     List<String> prefixes = new ArrayList<>();
     List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);
-    String source = file.source();
     if (facts != null) {
-      for (PermitsAstIndex.ImportFact fact : facts) {
-        if (!fact.staticImport() || fact.onDemand()) {
-          continue;
-        }
-        if (fact.errorSentinel()) {
-          // The FOLDED sentinel retain: a single-static-shaped
-          // multi-segment sentinel (import static other.i\\u0069nt.Path; —
-          // the escape folds to a keyword, javac rejects the line, the
-          // name is emptied, and BOTH the textual regex and the
-          // clean-facts filter are blind) still NAMES something — the
-          // kind consult cannot resolve it, so the marker registers
-          // the unresolved-kind abstention rather than vanishing and
-          // letting the canonical prove. Name-INDEPENDENT (the R18-5
-          // discipline: the grammar error types the whole unit); a
-          // fixed marker, never a spelling — the name is unrecoverable
-          // and slice surgery would be regex-parsing-Java-syntax.
-          if (!fact.onDemandShapedSentinel(source)
-              && sliceContainsDot(source, fact)) {
-            addDeduplicated(prefixes, SENTINEL_PREFIX_MARKER);
-          }
-          continue;
-        }
-        int dot = fact.qualifiedName().lastIndexOf('.');
-        if (dot > 0
-            && fact.qualifiedName().substring(dot + 1).equals(simpleName)) {
-          addDeduplicated(prefixes, fact.qualifiedName().substring(0, dot));
-        }
-      }
+      addFactsArmStaticPrefixes(prefixes, facts, file.source(), simpleName);
     }
     String masked =
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();

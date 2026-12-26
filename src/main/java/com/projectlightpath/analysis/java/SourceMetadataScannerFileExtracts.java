@@ -508,21 +508,28 @@ final class SourceMetadataScannerFileExtracts {
         }
         onDemandImportPackages = Collections.unmodifiableSet(packages);
       } else {
-        java.util.LinkedHashSet<String> combined =
-            new java.util.LinkedHashSet<>(
-                SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(
-                    literalMaskedSource));
-        if (typeDeclarationAuthority().indexUsed()) {
-          for (PermitsAstIndex.ImportFact fact
-              : typeDeclarationAuthority().imports()) {
-            if (fact.typeOnDemandPackageFact()) {
-              combined.add(fact.qualifiedName());
-            }
-          }
-        }
-        onDemandImportPackages = Collections.unmodifiableSet(combined);
+        onDemandImportPackages = unionOnDemandPackages(facts);
       }
     }
     return onDemandImportPackages;
+  }
+
+  /** The union lane: the textual retains ∪ the index's folded
+   *  admits, deduped, order-preserving. */
+  private Set<String> unionOnDemandPackages(
+      List<PermitsAstIndex.ImportFact> facts) {
+    java.util.LinkedHashSet<String> combined =
+        new java.util.LinkedHashSet<>(
+            SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(
+                literalMaskedSource));
+    if (typeDeclarationAuthority().indexUsed()) {
+      for (PermitsAstIndex.ImportFact fact
+          : typeDeclarationAuthority().imports()) {
+        if (fact.typeOnDemandPackageFact()) {
+          combined.add(fact.qualifiedName());
+        }
+      }
+    }
+    return Collections.unmodifiableSet(combined);
   }
 }
