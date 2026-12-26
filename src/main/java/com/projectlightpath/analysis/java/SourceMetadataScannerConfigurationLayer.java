@@ -131,15 +131,7 @@ abstract class SourceMetadataScannerConfigurationLayer
     } else {
       // The incomplete-coverage union: the raw index keeps the
       // folded on-demand admits the textual retains cannot see.
-      List<PermitsAstIndex.ImportFact> raw =
-          SourceMetadataScannerFileExtracts.uncoveredIndexImports(file);
-      if (raw != null) {
-        for (PermitsAstIndex.ImportFact fact : raw) {
-          if (fact.typeOnDemandPackageFact()) {
-            packages.add(fact.qualifiedName());
-          }
-        }
-      }
+      addRawOnDemandFacts(packages, file);
       addTextualOnDemandRetains(packages, file);
     }
     for (String packageName : packages) {
@@ -154,6 +146,22 @@ abstract class SourceMetadataScannerConfigurationLayer
       }
     }
     return false;
+  }
+
+  /** The raw index's folded on-demand admits (the incomplete-coverage
+   *  lane's facts arm; a no-op when the index is unused). */
+  private static void addRawOnDemandFacts(
+      java.util.Set<String> packages,
+      SourceMetadataScannerState.SourceFile file) {
+    List<PermitsAstIndex.ImportFact> raw =
+        SourceMetadataScannerFileExtracts.uncoveredIndexImports(file);
+    if (raw != null) {
+      for (PermitsAstIndex.ImportFact fact : raw) {
+        if (fact.typeOnDemandPackageFact()) {
+          packages.add(fact.qualifiedName());
+        }
+      }
+    }
   }
 
   /** The textual on-demand retains (the malformed-retain arm, shared
