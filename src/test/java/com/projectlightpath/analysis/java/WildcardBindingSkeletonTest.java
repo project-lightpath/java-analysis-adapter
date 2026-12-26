@@ -316,7 +316,8 @@ final class WildcardBindingSkeletonTest {
    * emptiness: the suppression mints nothing at all (unlike the
    * ladder's unicode_escape_present marker, which rides a surviving
    * fact) — the empty set plus the escape-free control twin is the
-   * discriminating shape.
+   * discriminating shape; the fact-level marker's absence is tracked
+   * under #403/#419 (the escape-decline family).
    */
   @Test
   void escapeDeclinedQualifiedMethodPathSuppressesTheRoute() throws IOException {

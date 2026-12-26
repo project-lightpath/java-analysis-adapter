@@ -538,6 +538,14 @@ class SpringDataDelegationLadderTest {
             + findAll.limitation());
     assertTrue(findAll.limitation().contains("unprovable"),
         findAll.limitation());
+    assertEquals("spring_data_query_admission_declined",
+        findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse(""),
+        "the decline's machine-readable marker rides the fact — the "
+            + "prose limitation can drift, the diagnostic cannot: "
+            + findAll.evidence());
   }
 
   /**
@@ -567,6 +575,17 @@ class SpringDataDelegationLadderTest {
         "Query followed by an ignorable control is the SAME name to "
             + "javac (the compile battery's ISO-CONTROL fold) — the "
             + "shadow declines the wildcard admit");
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
+        "the namesake-declined default backing stays DEFINITE — the "
+            + "file's own decline-cell convention");
+    assertEquals("",
+        findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse(""),
+        "a javac-truth namesake decline carries no decline diagnostic — "
+            + "the escape abstention's marker is the discriminator: "
+            + findAll.evidence());
   }
 
   /**
