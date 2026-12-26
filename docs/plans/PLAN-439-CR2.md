@@ -27,9 +27,12 @@ folded sentinel supplies — over-abstention, the safe direction; the
 under-supply direction is the false-DEFINITE class and is closed by
 construction). The star predicate is BOUNDARY-ROBUST: after
 whitespace-strip it accepts BOTH `.*;` and the missing-semi `.*`
-tail (the EOF-star shape probed). Probes added to §3: escaped-star
-(`p.int.\u002a;`), missing-semi-star (`import static p.Holder.*`
-EOF), folded-star — each pairwise with the veto and the supply sites.
+tail (the EOF-star shape probed). Probes added to §3: escaped-star-inside
+(`p.int.\u002a;`), escape-OUTSIDE-star (`import static \u0073tatic.other.*;` —
+the both-true shape: starRobust wins at the veto/marker, foldedSentinel
+at the suppliers, the direct errorSentinel at the decline), missing-semi-star
+(`import static p.Holder.*` EOF), — each pairwise with the veto and the
+supply sites.
 
 DESIGN RULES (from the RCA):
 - Every veto/abstention predicate carries the FULL conjunct set at
@@ -81,10 +84,10 @@ choice stands) + CR#6's unconditional prefix-view union.
 | MintArbitration shadow veto | staticImport && errorSentinel && !starRobust(slice) — NO dot conjunct (a one-segment STATIC sentinel vetoes; row 2 scoped per site) |
 | WBR single-type abstention (adjudication + 3 Universe gates) | errorSentinel && !staticImport && !starRobust(slice) && (sliceContainsDot \|\| foldedSentinel) |
 | Prefix-view marker | staticImport && errorSentinel && !starRobust(slice) && (sliceContainsDot \|\| foldedSentinel) |
-| Suppliers retains (both) | errorSentinel && foldedSentinel (any folded sentinel supplies — the precedence rule) \|\| the textual arm's retains |
+| Suppliers retains (both) | errorSentinel && foldedSentinel (any folded sentinel supplies — the precedence rule) \|\| (!foldedSentinel && the textual arm's retains — a folded shape is NEVER textually retained; the facts arm owns it) |
 | Root unions | incomplete-coverage \|\| anyMatch(errorSentinel) — the lane condition |
-| Direct admits | factsArm(covered \|\| raw) \|\| (importSentinelPresent && textual) — the raw lane only |
-| queryAnnotated decline | importSentinelPresent, AFTER the explicit-import gate |
+| Direct admits | factsArm(covered \|\| raw) \|\| (importSentinelPresent && !foldedSentinelPresent && textual) — the raw lane only; the textual retain never covers a folded shape |
+| queryAnnotated decline | importSentinelPresent = anyMatch(errorSentinel) over the facts DIRECTLY (never the marker — the both-true folded star is starRobust-suppressed at the marker but still trips the decline here), AFTER the explicit-import gate |
 | starRobust(slice) | whitespace-strip → endsWith(".*;") \|\| endsWith(".*") — the boundary-robust star |
 
 ## 2. The RED set (designed-in, not accreted)
@@ -116,6 +119,11 @@ single-shaped gates (the shadow veto, the single-type abstentions,
 the marker — the conjunct table's rows); (C) the star/on-demand
 retains + the direct admits' incomplete-lane unions — each family
 with its matching RED slice, mutation-verified BEFORE its commit →
+Cell→family map: a pairwise cell follows its SITE's family (B for the
+veto sites, C for the supplier/direct-admit sites); the starRobust-shape
+cells (escaped-star, missing-semi-star, both-true) belong to A (the
+predicate family) with their site-behavior assertions landing in B/C's
+runs. →
 REFACTOR (the extractions: the shared importSentinelPresent gate, the
 per-site facts-arm helpers, the union combines) → EVIDENCE: the three
 gates at the head + saga-detector zero + the CONCURRENT ensemble exit
