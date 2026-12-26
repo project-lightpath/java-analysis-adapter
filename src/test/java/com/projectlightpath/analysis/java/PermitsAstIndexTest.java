@@ -106,6 +106,97 @@ class PermitsAstIndexTest {
     assertEquals(0, facts.imports().size());
   }
 
+  // --- CR#2 boundary set (PLAN-439-CR1 §3): the slice distinguisher ---
+
+  @Test
+  void completedImportWithTrailingBoundaryErrorIsNotSentinel() {
+    // The illegal-# error starts exactly at the import's exclusive
+    // end; the slice ends with ';' (a completed import) — the
+    // boundary error is OUTSIDE the import.
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "import p.Holder;#class C {}");
+    assertEquals(1, facts.imports().size());
+    assertFalse(facts.imports().get(0).errorSentinel(),
+        "a completed import's boundary-adjacent error is not its own");
+    assertEquals("p.Holder", facts.imports().get(0).qualifiedName());
+  }
+
+  @Test
+  void singleCharNameWithBoundaryErrorIsNotSentinel() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "import p.S;#class C {}");
+    assertEquals(1, facts.imports().size());
+    assertFalse(facts.imports().get(0).errorSentinel());
+  }
+
+  @Test
+  void eofMissingSemicolonStaysSentinel() {
+    // The error sits AT the boundary on an INCOMPLETE tree — the
+    // slice ends without ';' so the boundary error counts
+    // (fail-closed; the plain `<` variant is refuted by this shape).
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "import p.Holder");
+    assertEquals(1, facts.imports().size());
+    assertTrue(facts.imports().get(0).errorSentinel());
+  }
+
+  @Test
+  void eofBareNameStaysSentinel() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse("import p");
+    assertEquals(1, facts.imports().size());
+    assertTrue(facts.imports().get(0).errorSentinel());
+  }
+
+  @Test
+  void eofEmptyBodyStaysSentinel() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse("import ");
+    assertEquals(1, facts.imports().size());
+    assertTrue(facts.imports().get(0).errorSentinel());
+  }
+
+  @Test
+  void midSpanErrorStaysSentinel() {
+    // The error sits INSIDE the span — in-span under any boundary
+    // rule (the fail-open check).
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "import p..A;class C {}");
+    assertEquals(1, facts.imports().size());
+    assertTrue(facts.imports().get(0).errorSentinel());
+  }
+
+  @Test
+  void missingSemiThenCleanImportSentinelsOnlyTheFirst() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "import p.Holder\nimport q.B;\nclass C {}");
+    assertEquals(2, facts.imports().size());
+    assertTrue(facts.imports().get(0).errorSentinel());
+    assertFalse(facts.imports().get(1).errorSentinel(),
+        "a clean import after a sentinel sibling stays clean");
+  }
+
+  @Test
+  void trailingDotFamilyStaysSentinel() {
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "import p.A.;class C {}");
+    assertEquals(1, facts.imports().size());
+    assertTrue(facts.imports().get(0).errorSentinel());
+  }
+
+  @Test
+  void commentTrailingCompletedImportStaysClean() {
+    // Probed (pinned JDK): a COMPLETED import's span ends at the ';'
+    // and EXCLUDES trailing comments (only incomplete imports'
+    // spans swallow them) — the boundary error at 16 sits far
+    // outside [0,11), so the import stays clean and the
+    // over-sentinel corner is unreachable. The backward ';' scan
+    // therefore always finds its semicolon on completed shapes.
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "import p.A; //c\n#class C {}");
+    assertEquals(1, facts.imports().size());
+    assertFalse(facts.imports().get(0).errorSentinel());
+    assertEquals("p.A", facts.imports().get(0).qualifiedName());
+  }
+
   @Test
   void bodyErrorRidesSeparatelyFromImportFacts() {
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(

@@ -178,7 +178,7 @@ duplicate abstention pin. Lane: default JUnit; no SootUp scenes.
 
 ## 4. Sequencing
 
-RED_1 (all cells fail) → GREEN_1 = the ImportFact EXTEND + the
+per-phase RED→GREEN (each green's cells land red first): RED_1 → GREEN_1 = the ImportFact EXTEND + the
 slice distinguisher (one commit: both live in importFact; the extend
 is FIRST because the shape-scoped veto and the coverage check consume
 the spans — r1 finding 1's sequencing correction) → GREEN_2 = CR#3
