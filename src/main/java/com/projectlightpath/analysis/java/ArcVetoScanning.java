@@ -106,9 +106,13 @@ final class ArcVetoScanning {
     // fallback re-arms the veto there: a kept veto abstains evidence,
     // a lost one fabricates a bean (the fail-armed direction; the
     // over-veto on an escape file whose root is genuinely shadowed
-    // is the accepted decline-direction residual, closure: #409).
+    // is the accepted decline-direction residual, closure: #409). An
+    // escape INSIDE the annotation name itself matches neither the
+    // consult nor the fallback probe — the same fail-open shape the
+    // textual occurrence scan always had; closure: #409.
     if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
-        && annotationQualifiedPresent(block, "Vetoed", VETOED_CANONICAL_NAMES)) {
+        && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+            block, "Vetoed", VETOED_CANONICAL_NAMES)) {
       return true;
     }
     return simple
@@ -116,25 +120,6 @@ final class ArcVetoScanning {
             file, "Vetoed", declaringType)
         && !InheritedSuperclassResolution.inheritedMemberTypeShadowsImport(
             scanner, file, "Vetoed", declaringType);
-  }
-
-  /**
-   * Whether an argument-masked block textually carries a QUALIFIED
-   * canonical occurrence of one annotation family — the escape-file
-   * fallback's raw probe (the qualified spelling needs no import
-   * resolution, so the raw view suffices for the fail-armed
-   * direction). An escape INSIDE the annotation name itself
-   * ({@code Vetoed}) matches neither this probe nor the occurrence
-   * scan above — the same fail-open shape the textual occurrence scan
-   * always had; closure: #409.
-   */
-  private static boolean annotationQualifiedPresent(
-      String block, String simpleName, Set<String> canonical) {
-    return SourceMetadataScanner.annotationOccurrences(block, simpleName)
-        .stream()
-        .map(occurrence -> SourceMetadataScanner.annotationType(
-            occurrence.source()))
-        .anyMatch(canonical::contains);
   }
 
   /**
@@ -157,10 +142,12 @@ final class ArcVetoScanning {
    * single-type import (the first arm's canonical occurrences) or,
    * without one, through the shared wildcard-shadow consult
    * ({@code wildcardSimpleNameAdmitted}, the drift rule). The
-   * consumer is #356's
-   * {@code FrameworkBeanScanning.producerEvidenceOwners} — the method
-   * is interim-dead until that wiring lands (the
-   * {@code explicitCdiProducerImport} precedent).
+   * PLANNED consumer is #356's
+   * {@code FrameworkBeanScanning.producerEvidenceOwners} (not yet in
+   * this tree) — the method is interim-dead until that wiring lands
+   * (the {@code explicitCdiProducerImport} precedent; its consumer is
+   * itself dead until #356 wires it, the ASW:313 cross-reference's
+   * wording).
    */
   static boolean isArcVetoedProducerMethod(
       SourceMetadataScanner scanner,
@@ -182,7 +169,7 @@ final class ArcVetoScanning {
     // veto is lost on that one shape; closure: #409.
     if (canonicalVeto
         || (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
-            && annotationQualifiedPresent(
+            && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
                 block, "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES))) {
       return true;
     }

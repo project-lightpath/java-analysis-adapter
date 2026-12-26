@@ -306,7 +306,12 @@ final class WildcardBindingSkeletonTest {
    * into an absent path: the class-level simple path plus the
    * escape-declined qualified method value would otherwise emit the
    * WRONG route (/api instead of /api/items) — the route is
-   * suppressed instead (a missed route, never a wrong one).
+   * suppressed instead (a missed route, never a wrong one). No
+   * fact-level abstention marker exists to assert beside the
+   * emptiness: the suppression mints nothing at all (unlike the
+   * ladder's unicode_escape_present marker, which rides a surviving
+   * fact) — the empty set plus the escape-free control twin is the
+   * discriminating shape.
    */
   @Test
   void escapeDeclinedQualifiedMethodPathSuppressesTheRoute() throws IOException {

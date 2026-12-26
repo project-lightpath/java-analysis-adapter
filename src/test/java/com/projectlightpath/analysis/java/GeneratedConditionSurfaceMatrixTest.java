@@ -119,6 +119,9 @@ final class GeneratedConditionSurfaceMatrixTest {
     ConditionProfileSurfaceMatrixSupport.write(controlRoot, "demo/Bean.java",
         ConditionProfileSurfaceMatrixSupport.consumerSource());
     SemanticCallFacts control = ConditionProfileSurfaceMatrixSupport.analyze(temp, controlRoot);
+    assertFalse(control.frameworkFacts().isEmpty(),
+        "the control twin's scan produced facts — the noneMatch below "
+            + "cannot pass vacuously; facts: " + control.frameworkFacts());
     assertTrue(
         control.frameworkFacts().stream().noneMatch(fact ->
             !ConditionProfileSurfaceMatrixSupport.attribute(fact,

@@ -134,10 +134,14 @@ abstract class SourceMetadataScannerRepositoryLayer
    * an extended interface — the same reach the admission's escape arms
    * consult), so the method's execution route — the annotated query or
    * the derived/default one — is unprovable. Declared rows key by
-   * signature; a guaranteed slot keys by name when a contract-arity
-   * redeclaration carries the declined spelling (the
-   * queryOverriddenGuaranteedNames discipline). Consumers abstain;
-   * never a default backing. Closure: #403/#419.
+   * signature when a visible Query spelling was declined; a guaranteed
+   * slot keys by name when a contract-arity redeclaration exists — the
+   * redeclaration's annotation surface is itself invisible to the raw
+   * scan on escape reach (an escape-spelled {@code @Query}), so the
+   * slot's route is unprovable without any visible spelling (probed:
+   * an escape-spelled {@code @Quer\u0079} redeclaration left a DEFINITE
+   * default backing before this arm). Consumers abstain; never a
+   * default backing. Closure: #403/#419.
    */
   Set<String> queryAdmissionEscapeDeclinedIdentities(SourceFile file) {
     if (!queryAdmissionEscapeReach(file)) {
@@ -150,18 +154,20 @@ abstract class SourceMetadataScannerRepositoryLayer
     Set<String> result = new LinkedHashSet<>();
     for (MethodInfo method : methods(file)) {
       if (!typeContaining(file, declarationStart(file, method.start())).equals(file.typeName())
-          || !abstractInstanceRepositoryMethod(method)
-          || queryAnnotated(file, method)
-          || !carriesQuerySpelling(method.annotationBlock())) {
+          || !abstractInstanceRepositoryMethod(method)) {
         continue;
       }
-      result.add(repositoryMethodSignature(file, method));
       int parameterCount = parameters(method.parameters()).size();
       if (guaranteedNames.contains(method.name())
           && SourceMetadataScannerState
               .springDataContractMethodArities(method.name()).contains(parameterCount)) {
         result.add(method.name());
       }
+      if (queryAnnotated(file, method)
+          || !carriesQuerySpelling(method.annotationBlock())) {
+        continue;
+      }
+      result.add(repositoryMethodSignature(file, method));
     }
     return result;
   }
@@ -296,7 +302,10 @@ abstract class SourceMetadataScannerRepositoryLayer
    * into the declared name before the boundary check (javac-probed
    * folding a TRAILING {@code \u0001}, {@code \u200C}, and
    * {@code \u00AD} — the declared name IS Query in all three; a FORMAT
-   * ignorable MID-name stays distinct, k353u's premise). An
+   * ignorable MID-name stays distinct, k353u's premise; a LEADING raw
+   * ignorable between the keyword and the name is rejected by javac
+   * outright — probed: "illegal character: '\u0001'" — so the fold is
+   * trailing-only). An
    * identifier-ignorable control INSIDE the
    * declared name ({@code Que\u0001ry}, legal Java to javac) is
    * invisible to this raw scan — the pre-existing declaration-side

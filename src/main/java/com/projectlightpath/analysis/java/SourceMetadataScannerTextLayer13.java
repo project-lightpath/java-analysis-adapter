@@ -237,9 +237,10 @@ static boolean canonicalAnnotation(
     // inert here — the recorded wrapper residual (PLAN-246 §B) keeps
     // their pre-#301 behavior. The FILE-LOCAL guards still run: the
     // canonical arm's root-shadow consult reads the file's imports and
-    // top-level types directly, and its escape decline fail-closes
-    // through the null-scanner memo — an escape-bearing or
-    // root-shadowed file declines the qualified occurrence here too.
+    // top-level types directly, and its escape decline computes
+    // directly (the fileScoped null routing — no memo under a null
+    // scanner) — an escape-bearing or root-shadowed file declines the
+    // qualified occurrence here too.
     return !canonicalAnnotationOccurrences(
         null, InheritedShadowScope.BODY,
         file, null, block, simpleName, Set.of(canonicalNames), false).isEmpty();

@@ -53,6 +53,14 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
         .filter(imported -> files().stream().anyMatch(file -> file.typeName().equals(imported)))
         .distinct()
         .toList();
+    // RESIDUAL, receipted: this explicit-import admit sits ABOVE the
+    // escape fail-close below and stays ungated — an escape-spelled
+    // same-CU declaration outranks the import (JLS 6.4.1) and is
+    // invisible to the raw scan, so this arm can mint the binding the
+    // escaped declaration owns on an escape-bearing file. Hoisting the
+    // fail-close above this arm is the #419 escape-guard family's
+    // decision (the TL14 blanket-hoist probe regressed escape-hybrid
+    // matrix consumers); closure: #403/#419.
     if (importedSourceTypes.size() == 1) {
       return Optional.of(importedSourceTypes.get(0));
     }
@@ -141,6 +149,15 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
   String resolveParentType(String spelling, TypeReference reference) {
     List<String> declared = declaredTypeCandidates(
         spelling, reference.file(), reference.type().start());
+    // RESIDUAL, receipted: the imported and declared arms above stay
+    // UNGATED by the escape fail-close below — hoisting them regresses
+    // the escape-hybrid matrix consumers (the TL14 same-package arm's
+    // probed receipt, the same family). The claimed fabrication shape
+    // (an escape-spelled same-CU parent shadowing a visible import) is
+    // unreachable today: the escape-spelled declaration corrupts the
+    // file's type registration upstream (probed: the file registers
+    // under the truncated raw name and the extending type never
+    // registers), so this walk cannot see it. Closure: #403/#419.
     if (declared.size() == 1 && declared.get(0).contains("$")) {
       return declared.get(0);
     }

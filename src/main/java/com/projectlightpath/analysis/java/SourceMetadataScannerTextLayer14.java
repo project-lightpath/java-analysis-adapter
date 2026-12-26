@@ -80,6 +80,15 @@ static List<String> values(List<String> arguments, String attribute) {
       return Optional.of(normalized);
     }
     String referenceName = normalized;
+    // RESIDUAL, receipted: the explicit-import and lowercase-qualified
+    // arms below stay UNGATED by the escape fail-close further down —
+    // a blanket hoist regressed the escape-hybrid matrix consumers,
+    // probed (the same-package arm's receipt below carries the probe).
+    // The ungated arms can therefore mint the imported binding an
+    // escape-spelled same-CU declaration or competing import owns on
+    // an escape-bearing file — the imported-arm fabrication residual,
+    // the same family the same-package arm receipts; closure:
+    // #403/#419.
     List<String> imported = importedTypes(normalized, sourceFile);
     if (imported.size() > 1) {
       return Optional.empty();

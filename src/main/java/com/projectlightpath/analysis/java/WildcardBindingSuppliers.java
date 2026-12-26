@@ -1188,8 +1188,11 @@ final class WildcardBindingSuppliers {
       // The sibling capture — the same ignorable-character
       // normalization, with the same four-case compile-battery
       // receipt and the same accepted mid-segment FORMAT direction
-      // (a mint over a file javac does not compile; k353u's PIN,
-      // closure #403/#417), as the single-type import captures.
+      // (an OVER-ABSTENTION here: these reasons run only at the
+      // ladder's abstention guard and never mint; the mint-side risk
+      // is the single-type import captures' own — k353u's PIN,
+      // closure #409/#417, the WildcardBindingResolution sibling's
+      // receipt).
       String prefix =
           SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       if (onDemandSupplierPresent(scanner, file, prefix, simpleName)) {

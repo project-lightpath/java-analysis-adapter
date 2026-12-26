@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Responsibility layer for bounded framework source scanning. */
 final class FrameworkRouteScanning {
@@ -446,7 +447,14 @@ final class FrameworkRouteScanning {
       }
       String probeName = request.framework() == AnalysisContext.Framework.QUARKUS
           ? "Path" : annotationName;
-      java.util.Set<String> canonical =
+      // The canonical-set authorities differ by arm BY DESIGN: the
+      // Quarkus arm reads the path-supplying row (annotationName is
+      // always "Path" here, so the row always resolves); the Spring
+      // arm reads the same route-annotation registry families
+      // (SPRING_*_ANNOTATION_TYPES) that routeAnnotations itself
+      // enumerates from, so an unknown name cannot reach this call
+      // and the empty-set shape is unreachable.
+      Set<String> canonical =
           request.framework() == AnalysisContext.Framework.QUARKUS
               ? AnnotationSurfaceRegistry.canonicalSet(AnnotationSurfaceRegistry.row(
                   AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, probeName))

@@ -12,8 +12,10 @@ import java.util.Optional;
  * conflict flag, the #202 fail-closed abstention, and — since #268 —
  * the QUARKUS arm's registry-row consults (canonical presence, parity
  * sets, mirror identity, and the trust-and-mark re-guess). The SPRING
- * arm keeps its merged-set delegation, byte-identical (the JFCV:96
- * receipt). EXTRACTED from {@code FrameworkBeanScanning} at #268 — a
+ * arm keeps its merged-set delegation, byte-identical for escape-free
+ * files (the JFCV:96 receipt); the pre-dispatch escape decline below
+ * abstains both arms' condition answers on escape-bearing files
+ * first. EXTRACTED from {@code FrameworkBeanScanning} at #268 — a
  * PMD-forced, behavior-identical move (FrameworkBeanScanning's WMC
  * crossed the GodClass threshold when the lane's Quarkus arm landed;
  * placement documented per AGENTS).
@@ -75,7 +77,12 @@ final class FrameworkConditionProfileValues {
       // block's condition presence is unattributable — abstain
       // through the existing unattributed channel, never an
       // unconditioned bean. A mirror-answered condition abstains too:
-      // the over-close is the decline direction. Closure: #419.
+      // the over-close is the decline direction. The RAW-block probe
+      // is deliberate and asymmetric with the route seam's
+      // argument-masked one: the condition consult attributes
+      // value-nested occurrences (probe-receipted), so the probe must
+      // see them; the route consult's own always-mask discipline
+      // excludes them. Closure: #419.
       return new BlockValues(List.of(), true, JavacAbstentionEvidence.NONE);
     }
     if (framework == AnalysisContext.Framework.QUARKUS) {
