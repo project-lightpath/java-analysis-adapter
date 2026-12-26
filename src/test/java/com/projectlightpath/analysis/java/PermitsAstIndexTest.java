@@ -47,13 +47,13 @@ class PermitsAstIndexTest {
     List<PermitsAstIndex.ImportFact> imports = facts.imports();
     assertEquals(4, imports.size());
     assertEquals(new PermitsAstIndex.ImportFact(
-        false, "java.util.List", false, false, 0, 22), imports.get(0));
+        false, "java.util.List", false, false), imports.get(0));
     assertEquals(new PermitsAstIndex.ImportFact(
-        false, "java.util", true, false, 23, 42), imports.get(1));
+        false, "java.util", true, false), imports.get(1));
     assertEquals(new PermitsAstIndex.ImportFact(
-        true, "p.Holder.CONST", false, false, 43, 72), imports.get(2));
+        true, "p.Holder.CONST", false, false), imports.get(2));
     assertEquals(new PermitsAstIndex.ImportFact(
-        true, "p.Holder", true, false, 73, 98), imports.get(3));
+        true, "p.Holder", true, false), imports.get(3));
   }
 
   @Test
