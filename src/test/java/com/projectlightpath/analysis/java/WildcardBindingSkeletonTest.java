@@ -191,6 +191,65 @@ final class WildcardBindingSkeletonTest {
         "the seam returns PROVEN_CANONICAL for the canonical single-type import");
   }
 
+  /**
+   * The sentinel single-type abstention (the CodeRabbit round on
+   * #439, CR#5): {@code import other.int.Path;} is a sentinel (int is
+   * a keyword) whose name is unrecoverable — it may be a duplicate of
+   * anything — so the compile-error unit must NOT resolve the
+   * canonical as proven. Boolean abstention, no reason (the mint
+   * channel's precedent; the frozen malformed vocabulary untouched).
+   */
+  @Test
+  void sentinelSingleTypeImportAbstainsTheCanonicalProof() throws IOException {
+    Path root = root("sentinel-single-type");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\nimport jakarta.ws.rs.Path;\n"
+            + "import other.int.Path;\n"));
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        seamVerdict(root),
+        "the sentinel import must not let the canonical resolve as"
+            + " proven");
+  }
+
+  /**
+   * The folded static conflict (the CodeRabbit round on #439, CR#6):
+   * a folded single-static {@code import static other.Holder.P\u0061th;}
+   * is invisible to the textual prefix matcher yet conflicts with the
+   * folded canonical — the union view keeps it, so the unit abstains
+   * instead of proving the canonical. The control below pins the
+   * canonical-alone acceptance.
+   */
+  @Test
+  void foldedConflictingStaticImportAbstainsTheCanonicalProof()
+      throws IOException {
+    Path root = root("folded-static-conflict");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  public @interface Path { String value() default \"\"; }\n}\n");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\nimport jakarta.ws.rs.P\\u0061th;\n"
+            + "import static other.Holder.P\\u0061th;\n"));
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        seamVerdict(root),
+        "the conflicting folded static import must not vanish behind"
+            + " the textual matcher's blindness");
+  }
+
+  /**
+   * The CR#6 control: WITHOUT the competing static import, the folded
+   * canonical must remain accepted — the union view's folded
+   * recognition never abstains a clean unit.
+   */
+  @Test
+  void foldedCanonicalAloneStillProves() throws IOException {
+    Path root = root("folded-canonical-alone");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\nimport jakarta.ws.rs.P\\u0061th;\n"));
+    assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seamVerdict(root),
+        "the folded canonical import proves — no competing static");
+  }
+
   @Test
   void nonCanonicalSingleTypeImportShadowsUnmarked() throws IOException {
     Path root = root("noncanonical-single-type");
