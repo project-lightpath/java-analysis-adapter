@@ -241,7 +241,7 @@ static List<String> proxyInterfaceNames(String source, int proxyOffset) {
   }
 
   /**
-   * S1a (#403, PLAN-434-S1 §1.1): facts-first — the Class.forName
+   * Facts-first — the Class.forName
    * static-import lane reads the Authority's ImportFacts (folded and
    * whitespace spellings are exact by construction); the regex stays
    * the degradation lane, byte-identical.

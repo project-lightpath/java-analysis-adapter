@@ -474,13 +474,13 @@ final class MintArbitration {
   static boolean staticImportShadowsSimpleName(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String simpleName) {
-    // S1a (#403, PLAN-434-S1 §1.1): facts-first — the Authority's
+    // Facts-first — the Authority's
     // ImportFacts replace the SINGLE_STATIC_IMPORT capture (the
     // folded spelling is exact; the on-demand form and sentinels are
     // excluded exactly like the capture's tail shapes — k202b/k202c
     // pin those arms); the per-import verdict is SHARED with the
     // textual arm below (the drift rule). The escaped shapes are
-    // pre-neutralized at the mint by the #353 unicode-escape
+    // pre-neutralized at the mint by the unicode-escape
     // fail-closed — this lane's strictly-more-exact class is empty;
     // parity is the contract.
     java.util.List<PermitsAstIndex.ImportFact> facts =
@@ -520,7 +520,7 @@ final class MintArbitration {
    * One single-static import's shadow verdict (the shared body of the
    * facts and textual arms): TRUE when the holder binds a type member
    * of the name, FALSE when the holder is textually indistinguishable
-   * from the type form (the receipted decline-direction residual),
+   * from the type form (the decline-direction residual),
    * null when the import is vacuous (the member-static form) or a
    * resolved holder with no type member of the name (the FIELD form).
    */
@@ -534,7 +534,7 @@ final class MintArbitration {
     }
     String holder =
         imported.substring(0, imported.length() - simpleName.length() - 1);
-    // OCR round 6 (finding 1): the holder spelling resolves
+    // The holder spelling resolves
     // CONTEXTUALLY from the requesting unit (JLS 6.5.5.1) — the
     // resolved name feeds BOTH the bind walk and the resolution
     // check, so a same-package or on-demand-resolved simple holder

@@ -1169,7 +1169,7 @@ final class WildcardBindingSuppliers {
       SourceMetadataScannerState.SourceFile file,
       String simpleName) {
     List<String> reasons = new ArrayList<>();
-    // S1a (#403, PLAN-434-S1 §1.1): facts-first — the Authority's
+    // Facts-first — the Authority's
     // ImportFacts carry the folded holder spelling the regex cannot
     // see; the on-demand/star shape and the static flag are
     // structural, a sentinel is never a prefix. The possessive regex

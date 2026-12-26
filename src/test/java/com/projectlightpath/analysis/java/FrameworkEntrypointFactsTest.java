@@ -2412,7 +2412,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * S1a (#403, PLAN-434-S1 §1.1): the static-String import probe is
+   * The static-String import probe is
    * facts-first. The FOLDED spelling
    * ({@code import static other.Holder.Strin\u0067;}) is invisible to
    * the textual regex yet shadows java.lang.String exactly like the
@@ -2442,7 +2442,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * S1a (#403) strictly-more-exact pin (contract §3's lookalike class):
+   * Strictly-more-exact pin (the lookalike class):
    * a STRING-RESIDENT lookalike ("import static x.String;" inside a
    * literal) is not an import — the parse never sees string contents,
    * and the textual arm's LINE-ANCHORED regex cannot match this
@@ -12330,15 +12330,12 @@ final class FrameworkEntrypointFactsTest {
 
 
   /**
-   * S1a (#403, PLAN-434-S1 §1.1): the static-String import probe is
-   * facts-first. The FOLDED spelling
-   * ({@code import static other.Holder.Strin\u0067;}) is invisible to
-   * the textual regex yet shadows java.lang.String at the anonymous
-   * main's parameter — the "launchable as Outer$1" coverage note must
-   * NOT fire for it (and stays absent for the compact form, the
-   * textual parity control). RED pre-fix: the note fired off the
-   * textual blind spot, claiming launchability for a non-launchable
-   * shape.
+   * The static-String import probe is facts-first. The FOLDED
+   * spelling ({@code import static other.Holder.Strin\u0067;}) is
+   * invisible to the textual regex yet shadows java.lang.String at
+   * the anonymous main's parameter — the "launchable as Outer$1"
+   * coverage note must NOT fire for it (and stays absent for the
+   * compact form, the textual parity control).
    */
   @Test
   void k157bFoldedStaticStringImportSilencesTheAnonMainNote()
@@ -18789,14 +18786,13 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K202c (S1a #403, PLAN-434-S1 §1.1): the keyword-dot sentinel
-   * ({@code import static.other.*;} — javac-rejected, errorSentinel)
-   * must NEVER reach the single-static veto: a sentinel is never a
-   * name, so the wildcard {@code jakarta.inject.*} admit stands. The
-   * cell pins the INVARIANT on whichever lane serves the file — today
-   * the textual arm's blindness admits it; the facts arm must not
-   * over-collect the sentinel into a veto. The on-demand and
-   * member-static vacuity arms stay pinned by k202b/k202.
+   * The keyword-dot sentinel ({@code import static.other.*;} —
+   * javac-rejected, errorSentinel) must NEVER reach the
+   * single-static veto: a sentinel is never a name, so the wildcard
+   * {@code jakarta.inject.*} admit stands — on whichever lane serves
+   * the file; the facts arm must not over-collect the sentinel into
+   * a veto. k202b/k202 pin the on-demand and member-static vacuity
+   * arms.
    */
   @Test
   void k202cKeywordDotSentinelNeverVetoesTheStaticImportConjunct()

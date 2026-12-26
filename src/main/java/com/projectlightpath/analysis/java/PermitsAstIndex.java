@@ -131,14 +131,14 @@ final class PermitsAstIndex {
   /** The parsed facts of one compilation unit. */
   record UnitFacts(
       List<TypeFacts> types, List<ImportFact> imports, boolean parseFailed) {
-    /** The pre-#403 two-arg shape (the test seams). */
+    /** The two-arg shape (the test seams). */
     UnitFacts(List<TypeFacts> types, boolean parseFailed) {
       this(types, List.of(), parseFailed);
     }
   }
 
   /**
-   * One import declaration, tree-extracted (PLAN-434-S1 §2.1, the #403 ruling):
+   * One import declaration, tree-extracted:
    * staticImport from ImportTree.isStatic(), qualifiedName from the
    * folded qualified identifier, onDemand structural (the member-select
    * is the star, never a string endsWith), errorSentinel true for the
@@ -215,7 +215,7 @@ final class PermitsAstIndex {
   }
 
   /**
-   * One import's tree facts (#403): the qualified name is rebuilt by
+   * One import's tree facts: the qualified name is rebuilt by
    * tree descent (IdentifierTree / MemberSelectTree), never from the
    * rendered source; on-demand is structural (the member-select
    * identifier IS the star); the <error> sentinel (keyword-dot,
@@ -234,13 +234,12 @@ final class PermitsAstIndex {
         trees.getSourcePositions();
     long start = positions.getStartPosition(cut, imp);
     long end = positions.getEndPosition(cut, imp);
-    // PLAN-434-S1 §2.2, probed: every recovery shape yields a VALID
-    // span (eight shapes probed — empty/empty-middle segments, bare
-    // keywords, missing semicolons, statement-before-import: start>=0,
-    // end>=start always; the end==NOPOS corner is unreachable). The
-    // start>=0 guard keeps NOPOS-start trees out of the probe; the
-    // clean-render recovery-drop shape (errors outside the import's
-    // span) is the R3 separation working as designed.
+    // Every recovery shape yields a VALID span (empty/empty-middle
+    // segments, bare keywords, missing semicolons,
+    // statement-before-import: start>=0, end>=start always; the
+    // end==NOPOS corner is unreachable). The start>=0 guard keeps
+    // NOPOS-start trees out of the probe; the clean-render
+    // recovery-drop shape is the separation working as designed.
     if (start >= 0 && end >= start) {
       for (Diagnostic<? extends JavaFileObject> diagnostic
           : collector.getDiagnostics()) {
@@ -253,7 +252,7 @@ final class PermitsAstIndex {
       }
     }
     boolean errorSentinel = errorInSpan || sentinel[0] || name.isEmpty()
-        // S1a #403 (probed via the TL05 migration): javac recovery can
+        // Javac recovery can
         // render an erroneous SEGMENT as the literal error name
         // (`foreign..Produces` → `foreign.<error>`) with neither an
         // ErroneousTree in the descent nor an error diagnostic inside

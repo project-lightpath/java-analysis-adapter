@@ -392,7 +392,7 @@ final class FrameworkMainMethodScanning {
    */
   private static boolean singleStaticImportNamesString(
       SourceMetadataScannerState.SourceFile file) {
-    // S1a (#403, PLAN-434-S1 §1.1): facts-first — the Authority's
+    // Facts-first — the Authority's
     // ImportFacts carry the folded spelling the regex cannot see; a
     // sentinel or on-demand static import never shadows (the javadoc's
     // over-approximation note stays: parse-only cannot distinguish a

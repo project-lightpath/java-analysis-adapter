@@ -371,8 +371,7 @@ class PermitsTypeDeclarationsTest {
 
   @Test
   void containmentGuardDegradesOnlyJavacRejectedSources() {
-    // S1a increment 6 (PLAN-434-S1 §2.4, the WBU fallback
-    // retirement's coverage receipt): the guard's REAL-source trigger
+    // The guard's REAL-source trigger
     // is the javac-REJECTED semi-body shape — `class A;` parses with
     // trees, but javac trims at the recovery boundary while the regex
     // pairs A with B's braces, so the text tuple set is not covered
@@ -414,11 +413,10 @@ class PermitsTypeDeclarationsTest {
 
   @Test
   void authorityCarriesImportFactsWhenIndexUsed() {
-    // S1a (#403): the index-used Authority exposes the unit's import
-    // facts (file-keyed — the import readers' lane); the fallback
-    // channels expose NONE (the R3 discipline: import reads fall back
-    // to the textual arms, never read facts that were not made
-    // authoritative).
+    // The index-used Authority exposes the unit's import facts
+    // (file-keyed — the import readers' lane); the fallback channels
+    // expose NONE: import reads fall back to the textual arms, never
+    // read facts that were not made authoritative.
     PermitsTypeDeclarations.Authority indexed =
         PermitsTypeDeclarations.authority(
             "import p.Holder;\nimport static p.Holder.CONST;\n"

@@ -20,7 +20,7 @@ class PermitsAstIndexTest {
 
   @Test
   void deeplyNestedSourceDegradesFailClosedNeverThrows() {
-    // PLAN-434-S1 §2.2: the catch carries StackOverflowError (the
+    // The catch carries StackOverflowError (the
     // AdvisoryJavacPartitioner containment convention the comment
     // cites). The assertion is THROW-ONLY — parseFailed vs recovered
     // depends on the JVM's thread stack at runtime, so the cell pins
@@ -33,7 +33,7 @@ class PermitsAstIndexTest {
   }
 
   // ------------------------------------------------------------------
-  // import facts (the #403 receipt table — S1a)
+  // import facts
   // ------------------------------------------------------------------
 
   @Test
@@ -92,7 +92,7 @@ class PermitsAstIndexTest {
   @Test
   void escapedKeywordImportYieldsErrorSentinel() {
     // The regex layer was blind to this shape (JLS 3.3 folds before
-    // lexing) — the #403 ruling's motivating probe.
+    // lexing).
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
         "import stat\\u0069c.other.*;\nclass C {}");
     assertEquals(1, facts.imports().size());

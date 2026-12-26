@@ -70,8 +70,8 @@ final class MintArbitrationSuppliers {
    * regression guards); the STATIC-on-demand arm consults its
    * holders UNFILTERED — canonical FQNs resolve against the
    * classpath only (no in-scan declaring file), and excluding them
-   * there would REMOVE a fail-closed veto — the tracker-#302
-   * open-world residual governs: a wildcard whose package/holder
+   * there would REMOVE a fail-closed veto — the open-world
+   * residual governs: a wildcard whose package/holder
    * is not in the scan cannot be proven to supply, so the marker
    * stays.
    */
@@ -167,7 +167,7 @@ final class MintArbitrationSuppliers {
   /**
    * One holder's supply consult (the shared body of both lanes): the
    * holder spelling resolves CONTEXTUALLY from the requesting unit
-   * (JLS 6.5.5.1 — OCR round 8, finding 4); an unresolvable spelling
+   * (JLS 6.5.5.1); an unresolvable spelling
    * contributes nothing (the out-of-scan residual).
    */
   private static boolean holderSupplies(

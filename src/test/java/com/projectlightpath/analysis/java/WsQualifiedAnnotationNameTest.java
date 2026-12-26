@@ -314,11 +314,9 @@ final class WsQualifiedAnnotationNameTest {
   }
 
   // ------------------------------------------------------------------
-  // S1a (#403, PLAN-434-S1 §1.1): TL05's ONE CDI parse is facts-first —
-  // the Authority's ImportFacts replace the tolerant textual capture;
-  // the textual arms stay the degradation lane. The TL05/TL06
-  // textual-identity drift receipt RETIRES: both layers now read the
-  // same facts.
+  // TL05's ONE CDI parse is facts-first — the Authority's ImportFacts
+  // replace the tolerant textual capture; the textual arms stay the
+  // degradation lane. Both TL05 and TL06 now read the same facts.
   // ------------------------------------------------------------------
 
   /**
@@ -341,8 +339,8 @@ final class WsQualifiedAnnotationNameTest {
   }
 
   /**
-   * Static-import shadowing (the gate round-2 HIGH — the strictly-more-
-   * exact change, decline direction, JLS 6.4.1 cited): a single-static
+   * Static-import shadowing (JLS 6.4.1, decline direction): a
+   * single-static
    * import shadows an on-demand import, so a static FOREIGN Produces
    * beside the canonical wildcard REFUSES the canonical admit (the
    * @Produces binds to the foreign one). The textual arm stays blind
@@ -376,8 +374,8 @@ final class WsQualifiedAnnotationNameTest {
    * contract §3's escaped-keyword/malformed-static class): a
    * javac-rejected static line types the whole compilation unit —
    * the producer admit must refuse. The textual arm was BLIND to
-   * static lines by main-parity design (the receipted blindness the
-   * facts lane closes, decline-direction).
+   * static lines by main-parity design; the facts lane closes that
+   * blindness, decline-direction.
    */
   @Test
   void malformedStaticSentinelRefusesTheProducerAdmit() {

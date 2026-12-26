@@ -173,7 +173,7 @@ abstract class SourceMetadataScannerRepositoryLayer
   }
 
   /**
-   * S1a (#403, PLAN-434-S1 §1.1): facts-first — the canonical
+   * Facts-first — the canonical
    * on-demand membership reads the Authority's ImportFacts (whitespace
    * spellings exact by construction); the masked-contains probe stays
    * the degradation lane, byte-identical.

@@ -142,7 +142,7 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * S1a (#403, PLAN-434-S1 §1.1): ConfigurationLayer's inline on-demand
+   * ConfigurationLayer's inline on-demand
    * regex is facts-first. The whitespace spelling resolves only on the
    * facts lane (ConfigurationLayer's inline degradation regex is
    * compact-only, unlike TL06's spaced-tolerant extractor); the compact
@@ -486,7 +486,7 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * S1a (#403, PLAN-434-S1 §1.1): the masked-contains on-demand probe is
+   * The masked-contains on-demand probe is
    * facts-first — the WHITESPACE-spelled
    * {@code import org...repository.* ;} is legal Java the substring
    * probe cannot see, so the canonical Query evidence stays minted

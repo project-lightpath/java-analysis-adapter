@@ -1082,8 +1082,8 @@ class JavacAbstentionEvidenceTest {
         attribute(proxy, "javacCallerAbstentionMember"), proxy.evidence().toString());
   }
 
-  // S1a (#403, PLAN-434-S1 §1.1): the Class.forName/Proxy static-import
-  // lanes are facts-first — JLS 3.3 folds the escape before lexing, so
+  // The Class.forName/Proxy static-import lanes are facts-first —
+  // JLS 3.3 folds the escape before lexing, so
   // the folded spelling arms both lanes through the Authority's
   // ImportFacts while the textual regex sees no import at all (its
   // blind shape; the missed dynamic site is the incomplete-scan class).

@@ -843,7 +843,7 @@ final class WildcardBindingResolution {
    */
   static List<String> singleTypeImportFqns(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
-    // S1a (#403, PLAN-434-S1 §1.1): facts-first — the Authority's
+    // Facts-first — the Authority's
     // ImportFacts carry the folded spelling the regex cannot see (the
     // §10.3 unicode-escape residual closes); static imports, on-demand
     // imports, and sentinels stay out exactly like the textual arm's

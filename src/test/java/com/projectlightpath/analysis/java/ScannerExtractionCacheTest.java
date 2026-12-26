@@ -435,7 +435,7 @@ class ScannerExtractionCacheTest {
   }
 
   // ------------------------------------------------------------------
-  // S1a (#403, PLAN-434-S1 §2.2): the FileExtracts import slots are
+  // The FileExtracts import slots are
   // FACTS-FIRST — the index-used Authority's ImportFacts derive them
   // (the textual arms stay the degradation lane, byte-identical).
   // ------------------------------------------------------------------
@@ -483,7 +483,7 @@ class ScannerExtractionCacheTest {
    * mints the FALSE package {@code static.other} today, and the
    * malformed-whitespace shape's textual arm adds the raw
    * {@code "a b.c"} entry — both strictly-more-exact drops
-   * (the contract's enumerated changes, PLAN-434-S1 §3). The
+   * (the contract's enumerated changes). The
    * static-on-demand shape pins that a STATIC import never reaches
    * either slot (the textual arms never admit one; the facts arm
    * must not either).
@@ -524,8 +524,8 @@ class ScannerExtractionCacheTest {
   }
 
   /**
-   * The recovery-drop guard's DIRECT pin (the count-shortfall route,
-   * PLAN-434-S1 §2.2): a statement before the imports makes javac's
+   * The recovery-drop guard's DIRECT pin: a statement before the
+   * imports makes javac's
    * recovery DROP them — the Authority stays index-used but the facts
    * fall short of the token count, so coveredImportFacts returns null
    * and the TEXTUAL arms serve (probed: importFacts=null while

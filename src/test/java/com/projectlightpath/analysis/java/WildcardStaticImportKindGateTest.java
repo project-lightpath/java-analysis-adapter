@@ -95,7 +95,7 @@ final class WildcardStaticImportKindGateTest {
   // ------------------------------------------------------------------
 
   /**
-   * S1a (#403, PLAN-434-S1 §1.1): rung 6's on-demand supplier consult
+   * Rung 6's on-demand supplier consult
    * is facts-first — the FOLDED holder spelling
    * ({@code import static other.Hold\u0065r.*;}) is invisible to the
    * possessive regex yet names a supplier prefix the facts lane sees

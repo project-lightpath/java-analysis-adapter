@@ -110,7 +110,7 @@ abstract class SourceMetadataScannerConfigurationLayer
   private boolean resolvableOnDependencyClasspath(String simpleType, SourceFile file) {
     Set<String> packages = new LinkedHashSet<>();
     packages.add(file.packageName());
-    // S1a (#403, PLAN-434-S1 §1.1): facts-first — the Authority's
+    // Facts-first — the Authority's
     // ImportFacts carry the on-demand packages structurally (static
     // on-demand imports import members, never the package's types);
     // the inline regex stays the degradation lane, byte-identical.

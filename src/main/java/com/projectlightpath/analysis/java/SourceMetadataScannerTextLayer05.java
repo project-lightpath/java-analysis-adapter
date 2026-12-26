@@ -88,15 +88,13 @@ static boolean importsCdiProducer(SourceFile file) {
    * for the tolerance receipts).
    */
   private static CdiProducerImports cdiProducerImports(SourceFile file) {
-    // S1a (#403, PLAN-434-S1 §1.1): facts-first — the Authority's
-    // ImportFacts are the primary parse (folded spellings exact; a
-    // SENTINEL fact is the file's own malformed-presence refusal —
-    // a non-compiling file's bindings are unprovable, and the
-    // static-line blindness of the textual presence arm closes,
-    // decline-direction). After this migration BOTH TL05 and TL06
-    // read the same facts — the textual-identity drift receipt
-    // RETIRES. The textual parse below stays the degradation lane,
-    // byte-identical.
+    // Facts-first — the Authority's ImportFacts are the primary
+    // parse (folded spellings exact; a SENTINEL fact is the file's
+    // own malformed-presence refusal — a non-compiling file's
+    // bindings are unprovable, and the static-line blindness of the
+    // textual presence arm closes, decline-direction). BOTH TL05 and
+    // TL06 read the same facts. The textual parse below stays the
+    // degradation lane, byte-identical.
     List<PermitsAstIndex.ImportFact> importFacts =
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (importFacts != null) {
@@ -163,12 +161,12 @@ static boolean importsCdiProducer(SourceFile file) {
       if (fact.errorSentinel()) {
         sentinel = true;
       } else {
-        // PLAN-434-S1 §2.2 + the gate round-2 HIGH: static imports
-        // PARTICIPATE — a single-static import shadows an on-demand
-        // import (JLS 6.4.1), so a static FOREIGN Produces refuses
-        // the canonical admit (the @Produces binds to the foreign
-        // one — the textual arm's blindness here was fail-OPEN, not
-        // decline-direction) and a static CANONICAL admit fires.
+        // Static imports PARTICIPATE — a single-static import
+        // shadows an on-demand import (JLS 6.4.1), so a static
+        // FOREIGN Produces refuses the canonical admit (the
+        // @Produces binds to the foreign one — the textual arm's
+        // blindness here was fail-OPEN) and a static CANONICAL admit
+        // fires.
         if (!fact.onDemand()) {
           if (CDI_PRODUCER_ANNOTATIONS.contains(fact.qualifiedName())) {
             explicitCdi = true;

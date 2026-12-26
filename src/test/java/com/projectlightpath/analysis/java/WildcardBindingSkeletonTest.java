@@ -384,11 +384,10 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * S1a (#403, PLAN-434-S1 §1.1): the ladder's single-type-import view
-   * is facts-first — the FOLDED spelling (JLS 3.3) is invisible to the
-   * whitespace-tolerant regex (the PLAN-250 §10.3 unicode-escape-dot
-   * residual family) but exact on the facts lane; the compact spelling
-   * keeps its parity on both arms.
+   * The ladder's single-type-import view is facts-first — the FOLDED
+   * spelling (JLS 3.3) is invisible to the whitespace-tolerant regex
+   * (the unicode-escape-dot residual family) but exact on the facts
+   * lane; the compact spelling keeps its parity on both arms.
    */
   @Test
   void singleTypeImportFqnsFoldTheEscapedSpelling() throws IOException {

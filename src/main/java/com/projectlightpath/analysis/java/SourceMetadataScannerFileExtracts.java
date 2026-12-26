@@ -357,9 +357,9 @@ final class SourceMetadataScannerFileExtracts {
   /**
    * The unit's import facts when the parse index is authoritative AND
    * its import coverage is complete, or null on the degradation lane
-   * (the textual-arm signal, PLAN-434-S1 §2.2).
+   * (the textual-arm signal).
    *
-   * <p>Recovery-drop guard (PLAN-434-S1 §2.2, probed): javac's error recovery
+   * <p>Recovery-drop guard: javac's error recovery
    * can swallow an import line WHOLE — no ImportTree, no sentinel (a
    * top-level statement before the imports drops every import of the
    * unit). The facts are authoritative only when they account for
@@ -368,11 +368,9 @@ final class SourceMetadataScannerFileExtracts {
    * The count comparison is directional — facts may legitimately
    * EXCEED the token count (a folded keyword spelling is no textual
    * token); the contrived balanced shortfall (one dropped import
-   * beside one folded-keyword import) is a receipted residual
-   * (PLAN-434-S1 §7 risk 11; probed premise: a folded {@code import}
-   * keyword parses as a real fact with zero textual tokens, so the
-   * masked shortfall serves incomplete facts — a follow-up tracker
-   * is owner-gated).
+   * beside one folded-keyword import) is a known residual (a folded
+   * {@code import} keyword parses as a real fact with zero textual
+   * tokens, so the masked shortfall serves incomplete facts).
    */
   static List<PermitsAstIndex.ImportFact> importFacts(SourceFile file) {
     return of(file).coveredImportFacts();
@@ -384,15 +382,13 @@ final class SourceMetadataScannerFileExtracts {
       return null;
     }
     List<PermitsAstIndex.ImportFact> facts = typeDeclarationAuthority().imports();
-    // PLAN-434-S1 §2.2: the count guard memoized — the O(file-size)
-    // scan runs once per file (the lazy-slot discipline), not per
-    // consult (the fresh-eyes + ensemble + gate round-2 receipt: three
-    // review generations flagged the rescan). The synchronized block
-    // is the guard's own monitor (the holder's lazy-slot convention):
-    // coveredImportFacts has TWO entry paths (the synchronized slots
-    // AND the static importFacts accessor), so the block — not the
-    // callers — owns the check-then-act; the worst race is a
-    // redundant recompute of a pure function.
+    // The count guard is memoized — the O(file-size) scan runs once
+    // per file (the lazy-slot discipline), not per consult. The
+    // synchronized block is the guard's own monitor (the holder's
+    // lazy-slot convention): coveredImportFacts has TWO entry paths
+    // (the synchronized slots AND the static importFacts accessor),
+    // so the block — not the callers — owns the check-then-act; the
+    // worst race is a redundant recompute of a pure function.
     synchronized (this) {
       if (importTokenCount < 0) {
         importTokenCount = countImportTokens(literalMaskedSource);
@@ -421,7 +417,7 @@ final class SourceMetadataScannerFileExtracts {
 
   synchronized List<String> importedNames() {
     if (importedNames == null) {
-      // S1a (#403, PLAN-434-S1 §2.2): facts-first when the index is
+      // Facts-first when the index is
       // authoritative — static imports and sentinels stay out (the
       // textual arms never admit them; a sentinel is never a name).
       List<PermitsAstIndex.ImportFact> facts = coveredImportFacts();
@@ -439,7 +435,7 @@ final class SourceMetadataScannerFileExtracts {
 
   synchronized Set<String> onDemandImportPackages() {
     if (onDemandImportPackages == null) {
-      // S1a (#403): the on-demand twin — static on-demand imports
+      // The on-demand twin — static on-demand imports
       // (import static p.C.*) import MEMBERS, never the package's
       // types, so they must not become package facts.
       List<PermitsAstIndex.ImportFact> facts = coveredImportFacts();

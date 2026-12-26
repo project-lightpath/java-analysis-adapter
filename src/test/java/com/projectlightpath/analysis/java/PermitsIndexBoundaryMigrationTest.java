@@ -39,15 +39,13 @@ import org.junit.jupiter.api.io.TempDir;
  * the item-3 probe family) — the S1a increment-6 coverage pins: the
  * structural reads abstain over the error-typed extends-final CU and
  * admit the legal non-sealed interface entry the word regex is
- * structurally blind to (PLAN-434-S1 §2.4, the WBU fallback
- * retirement's per-site facts-arm receipts).
+ * structurally blind to.
  * </ul>
  *
  * <p>The 52 pinned cells of
  * {@code WildcardSameCompilationUnitExtendsTest} run UNCHANGED as the
  * no-flip contract (tree-verified count); this class pins the
- * sanctioned flips with their receipts (each closes a #264 residual
- * named in the cell).
+ * sanctioned flips (each closes a residual named in the cell).
  */
 final class PermitsIndexBoundaryMigrationTest {
 
@@ -283,9 +281,8 @@ final class PermitsIndexBoundaryMigrationTest {
 
   @Test
   void unicodeEscapedFinalSuperclassAbstains() throws IOException {
-    // S1a increment 6 (PLAN-434-S1 §2.4): superclassIsFinal's facts
-    // arm — the FINAL flag is STRUCTURAL, `\u0066inal` parses with the
-    // flag (JLS 3.3, the item-3 probe family), and the textual word
+    // superclassIsFinal's facts arm — the FINAL flag is STRUCTURAL,
+    // `\u0066inal` parses with the flag (JLS 3.3), and the textual word
     // regex cannot see the folded spelling. Extending a final
     // superclass is javac-rejected ("cannot inherit from final Base")
     // — the B1 gate abstains, never a definite verdict the textual
