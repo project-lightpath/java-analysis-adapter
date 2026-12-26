@@ -110,33 +110,33 @@ abstract class SourceMetadataScannerRepositoryLayer
   }
 
   /**
-   * Returns the source signatures of declared repository methods carrying
-   * the canonical Spring Data query annotation, keyed for identity lookup.
-   */
-  /**
    * The repository methods whose bare {@code @Query} admission was
-   * ESCAPE-declined: the raw block carries the bare spelling but the
-   * file is escape-bearing, so the admission (imports, shadows) is
-   * unprovable. Such a method must not receive a DEFINITE default
-   * CRUD backing — the delegation abstains instead (the
-   * escape-consequence channel, . A genuine
-   * namesake-declined method is NOT in this set (its decline is
-   * javac-truth; the default backing is correct).
+   * ESCAPE-declined: one of queryAnnotated's escape arms fired (the
+   * same-package sibling, the extended interface's file, or the
+   * repository itself is escape-bearing), so the admission (imports,
+   * shadows) is unprovable. Such a method must not receive a
+   * DEFINITE default or a query-backed/derived backing — the
+   * delegation abstains instead (the escape-consequence channel;
+   * closure: #403). A method whose decline is a VISIBLE javac-truth
+   * namesake is NOT in this set (its default backing is correct).
    */
   Set<String> queryAdmissionEscapeDeclinedIdentities(SourceFile file) {
-    // The escape arms queryAnnotated itself consults: the requesting
-    // file's guard AND the same-package sibling arm (the sibling can
-    // hide a Query declaration the raw comparison never sees). A
-    // method with the bare spelling whose admission those arms
-    // declined lands here; a genuine VISIBLE namesake does not (its
-    // decline is javac-truth).
-    boolean requestingFileEscape = MintArbitrationImportGuards.unicodeEscapePresent(
-        (SourceMetadataScanner) this, file);
+    // The escape arms queryAnnotated itself consults: the same-package
+    // sibling arm (a file is its own candidate, so this covers the
+    // requesting file too), the super-file arm, and the wildcard-arm
+    // requesting-file guard. A method lands here only when the bare
+    // spelling is present, the admission is escape-triggered, and NO
+    // VISIBLE namesake decline fired (a visible single-type import,
+    // same-CU declaration, same-package type, or super-file
+    // declaration is javac-truth; its default backing is correct).
     boolean siblingEscape = files().stream()
         .filter(candidate -> candidate.packageName().equals(file.packageName()))
         .anyMatch(candidate -> MintArbitrationImportGuards.unicodeEscapePresent(
             (SourceMetadataScanner) this, candidate));
-    if (!requestingFileEscape && !siblingEscape) {
+    boolean superFileEscape = superFileEscapePresent(file);
+    boolean requestingEscape = MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, file);
+    if (!siblingEscape && !superFileEscape && !requestingEscape) {
       return Set.of();
     }
     Set<String> result = new LinkedHashSet<>();
@@ -144,20 +144,108 @@ abstract class SourceMetadataScannerRepositoryLayer
       if (!typeContaining(file, declarationStart(file, method.start())).equals(file.typeName())
           || !abstractInstanceRepositoryMethod(method)
           || !bareQuerySpelling(method.annotationBlock())
-          || queryAnnotated(file, method)) {
+          || queryAnnotated(file, method)
+          || visibleNamesakeDeclinesAdmission(file, method)) {
         continue;
       }
-      // The key mirrors RepositoryMethod.identity(): the NAME for
-      // guaranteed CRUD methods, the signature otherwise — the
-      // delegation's containment check compares identity().
-      int parameterCount = parameters(method.parameters()).size();
-      boolean guaranteed = SourceMetadataScannerState
-          .springDataContractMethodArities(method.name()).contains(parameterCount);
-      result.add(guaranteed ? method.name() : repositoryMethodSignature(file, method));
+      result.add(repositoryMethodIdentity(file, method));
     }
     return result;
   }
 
+  /**
+   * Whether a VISIBLE namesake decline (not escape-triggered) rejected
+   * the bare {@code @Query} admission: a single-type import of
+   * another Query, a same-CU Query declaration, a visible same-package
+   * top-level Query, or a visible super-file Query declaration. Such
+   * declines are javac-truth — the default CRUD backing is the
+   * correct answer for them.
+   */
+  private boolean visibleNamesakeDeclinesAdmission(SourceFile file, MethodInfo method) {
+    if (!importedTypes("Query", file).isEmpty()) {
+      return true;
+    }
+    String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    if (declaresQueryType(masked)) {
+      return true;
+    }
+    boolean visibleSamePackageQuery = files().stream()
+        .filter(candidate -> candidate.packageName().equals(file.packageName()))
+        .anyMatch(candidate -> candidate.simpleTypeName().equals("Query"));
+    if (visibleSamePackageQuery) {
+      return true;
+    }
+    return visibleSuperFileDeclaresQuery(file);
+  }
+
+  /**
+   * Whether an extended interface's file, when it is NOT
+   * escape-bearing, declares a Query member type (the visible
+   * javac-truth form of the super-file arm).
+   */
+  private boolean visibleSuperFileDeclaresQuery(SourceFile file) {
+    for (String superType : extendedFragmentInterfaces(file)) {
+      Optional<SourceFile> superFile = files().stream()
+          .filter(candidate -> candidate.typeName().equals(superType))
+          .findFirst();
+      if (superFile.isPresent()
+          && !MintArbitrationImportGuards.unicodeEscapePresent(
+              (SourceMetadataScanner) this, superFile.get())
+          && declaresQueryType(
+              SourceMetadataScannerFileExtracts.of(superFile.get()).literalMaskedSource())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Whether any extended interface's file is escape-bearing (the
+   * super-file escape arm of the admission decline).
+   */
+  private boolean superFileEscapePresent(SourceFile file) {
+    for (String superType : extendedFragmentInterfaces(file)) {
+      Optional<SourceFile> superFile = files().stream()
+          .filter(candidate -> candidate.typeName().equals(superType))
+          .findFirst();
+      if (superFile.isPresent()
+          && MintArbitrationImportGuards.unicodeEscapePresent(
+              (SourceMetadataScanner) this, superFile.get())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The identity key mirroring {@code RepositoryMethod.identity()}
+   * exactly: guaranteed CRUD methods (arity-checked contract names,
+   * not redeclared) key by NAME; declared methods key by signature.
+   */
+  private String repositoryMethodIdentity(SourceFile file, MethodInfo method) {
+    int parameterCount = parameters(method.parameters()).size();
+    boolean guaranteed = SourceMetadataScannerState
+        .springDataContractMethodArities(method.name()).contains(parameterCount)
+        && !redeclaresGuaranteedContractMethod(file, method, guaranteedMethodMap(file));
+    return guaranteed ? method.name() : repositoryMethodSignature(file, method);
+  }
+
+  /** The guaranteed-contract method map from {@link #springRepositoryMethods}. */
+  private Map<String, RepositoryMethod> guaranteedMethodMap(SourceFile file) {
+    Map<String, RepositoryMethod> result = new LinkedHashMap<>();
+    for (String contract : springRepositoryContracts(file)) {
+      for (String name : guaranteedContractMethods(contract)) {
+        result.putIfAbsent(name, new RepositoryMethod(name, name, true));
+      }
+    }
+    return result;
+  }
+
+
+  /**
+   * Returns the source signatures of declared repository methods carrying
+   * the canonical Spring Data query annotation, keyed for identity lookup.
+   */
   Set<String> queryAnnotatedMethodIdentities(SourceFile file) {
     Set<String> result = new LinkedHashSet<>();
     for (MethodInfo method : methods(file)) {
@@ -207,6 +295,10 @@ abstract class SourceMetadataScannerRepositoryLayer
     // PACKAGE-WIDE by design: one escape-bearing sibling declines
     // bare-@Query admission for the whole package (the over-decline
     // direction; per-sibling narrowing rides #409).
+    // A LITERAL identifier-ignorable in a sibling's package or type
+    // name bypasses this arm (unicodeEscapePresent detects
+    // backslash-u escapes only) — the ignorable-blind raw-lookup family, the
+    // missed-shadow direction; closure: #409.
     // Closure: the filed follow-up #403.
     // Discriminating escape cells ride #419.
     boolean samePackageQuery = files().stream()
@@ -254,10 +346,10 @@ abstract class SourceMetadataScannerRepositoryLayer
    * lookahead, not {@code \\b}: {@code $} is an identifier part (JLS
    * 3.8) but not a word character, so {@code \\b} wrongly matched
    * {@code Query$Other}; the lookahead rejects any name that merely
-   * starts with Query, after consuming any trailing identifier-
-   * ignorable run (an ISO-CONTROL ignorable after the name folds in
-   * javac's lexer — the compile battery — so {@code Query\u0001} IS a
-   * Query declaration; a FORMAT ignorable mid-name stays distinct,
+   * starts with Query, after consuming any trailing ignorable-or-
+   * format run (javac probed folding a TRAILING {@code \u0001},
+   * {@code \u200C}, and {@code \u00AD} — the declared name IS Query in
+   * all three; a FORMAT ignorable MID-name stays distinct,
    * k353u's premise). An identifier-ignorable control INSIDE the
    * declared name ({@code Que\u0001ry}, legal Java to javac) is
    * invisible to this raw scan — the pre-existing declaration-side
@@ -272,7 +364,7 @@ abstract class SourceMetadataScannerRepositoryLayer
   private static boolean declaresQueryType(String maskedSource) {
     return java.util.regex.Pattern
         .compile("\\b(?:@?interface|class|enum|record)\\s+Query"
-            + "[\\p{javaIdentifierIgnorable}]*(?![\\p{javaJavaIdentifierPart}])")
+            + "[\\p{javaIdentifierIgnorable}\\u00AD]*(?![\\p{javaJavaIdentifierPart}])")
         .matcher(maskedSource).find();
   }
 

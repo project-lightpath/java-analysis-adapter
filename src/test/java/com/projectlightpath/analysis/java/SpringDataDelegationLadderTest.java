@@ -505,17 +505,6 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * A same-unit type named {@code Query$Other} is NOT a Query
-   * declaration: {@code $} is a Java identifier part (JLS 3.8), so the
-   * names are distinct and the canonical wildcard {@code @Query} binds
-   * — the delegation takes the query-backed route. A regex word
-   * boundary {@code \b} fires between {@code y} and {@code $} because
-   * {@code $} is not a word character — the boundary must be an
-   * identifier-part lookahead instead. Controls: a real
-   * {@code Query} declaration still declines; {@code Query_Other}
-   * never matched either way.
-   */
-  /**
    * An escape-declined @Query must not receive a DEFINITE default
    * CRUD backing: the wildcard admission was declined on an escape
    * guard, so the method's execution route is unestablishable — the
@@ -538,13 +527,18 @@ class SpringDataDelegationLadderTest {
         }
         """));
     SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
-    assertNotEquals(
-        "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+    assertEquals(
+        "spring-data-proxy:demo.AccountRepository#findAll",
         findAll.callee(),
-        "the escape-declined query method must not take the DEFINITE "
-            + "default CRUD backing");
-    assertNotEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
-        "the escape-declined query method's backing abstains");
+        "the escape-declined query method's backing abstains to the "
+            + "proxy identity");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
+        "the abstention's certainty");
+    assertTrue(findAll.limitation().contains("escape-bearing"),
+        "the abstention's reason names the escape decline: "
+            + findAll.limitation());
+    assertTrue(findAll.limitation().contains("unprovable"),
+        findAll.limitation());
   }
 
   /**
@@ -576,6 +570,17 @@ class SpringDataDelegationLadderTest {
             + "shadow declines the wildcard admit");
   }
 
+  /**
+   * A same-unit type named {@code Query$Other} is NOT a Query
+   * declaration: {@code $} is a Java identifier part (JLS 3.8), so the
+   * names are distinct and the canonical wildcard {@code @Query} binds
+   * — the delegation takes the query-backed route. A regex word
+   * boundary {@code \b} fires between {@code y} and {@code $} because
+   * {@code $} is not a word character — the boundary must be an
+   * identifier-part lookahead instead. Controls: a real
+   * {@code Query} declaration still declines; {@code Query_Other}
+   * never matched either way.
+   */
   @Test
   void dollarSuffixedSameUnitQueryNamesakeKeepsTheWildcardAdmit()
       throws IOException {

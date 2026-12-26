@@ -225,22 +225,25 @@ abstract class BoundedFrameworkModelSpringFacts extends BoundedFrameworkModelDyn
               + " the analyzed dependencies; no backing class can be selected.",
           null);
     }
+    if (delegation.queryAdmissionDeclinedIdentities()
+        .contains(delegation.repositoryMethod().identity())) {
+      // The bare @Query admission was escape-declined: the method's
+      // execution route is unestablishable (the annotated query OR a
+      // derived query may own it), so the backing abstains — never a
+      // DEFINITE default over an annotated method, and never the
+      // query-backed/derived routes either (their admission rests on
+      // the same unprovable import set).
+      return new DelegationSelection(
+          "spring-data-proxy:" + delegation.candidate().ownerType()
+              + "#" + delegation.repositoryMethod().name(),
+          SemanticCallFacts.Certainty.UNRESOLVED,
+          "The query annotation's admission was declined on an "
+              + "escape-bearing compilation unit (a same-package "
+              + "sibling, the extended interface, or the repository "
+              + "itself); the method's execution route is unprovable.",
+          "spring_data_query_admission_declined");
+    }
     if (delegation.repositoryMethod().guaranteed()) {
-      if (delegation.queryAdmissionDeclinedIdentities()
-          .contains(delegation.repositoryMethod().identity())) {
-        // The bare @Query admission was escape-declined: the method's
-        // execution route is unestablishable, so the DEFAULT CRUD
-        // backing abstains — never a DEFINITE SimpleJpaRepository
-        // over an annotated method .
-        return new DelegationSelection(
-            "spring-data-proxy:" + delegation.candidate().ownerType()
-                + "#" + delegation.repositoryMethod().name(),
-            SemanticCallFacts.Certainty.UNRESOLVED,
-            "The query annotation's admission was declined on an "
-                + "escape-bearing file; the default CRUD backing is "
-                + "unprovable.",
-            null);
-      }
       return crudBacking(delegation);
     }
     if (delegation.queryAnnotatedIdentities().contains(delegation.repositoryMethod().identity())) {

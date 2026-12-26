@@ -763,6 +763,44 @@ class JavacValuesDeclineAuthorityTest {
             + "abstention evidence, never an unconditioned bean: " + bean);
     assertEquals("condition_mirror_unattributed",
         bean.conditionAbstention().code());
+    // The escape-free control twin: the identical bean without the
+    // escape carries the qualified condition textually — the
+    // abstention above is attributable to the escape decline.
+    AnalysisContext control = springContext("cr3069-control", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/QualifiedCond.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "flag")
+            public class QualifiedCond { }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(QualifiedCond bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate controlBean =
+        new SourceMetadataScanner(control)
+            .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+            .filter(candidate -> candidate.candidateId().equals("demo.QualifiedCond"))
+            .findFirst().orElseThrow();
+    assertFalse(controlBean.conditionAbstention().present(),
+        "the escape-free twin carries the condition textually (no "
+            + "abstention) — the abstention above is the escape "
+            + "decline's: " + controlBean);
+    assertTrue(!controlBean.conditions().isEmpty(),
+        "the control's conditions are textually attributed: "
+            + controlBean.conditions());
   }
 
   // ------------------------------------------------------------------

@@ -67,8 +67,8 @@ final class SourceMetadataScanner extends SourceMetadataScannerFrameworkSupport 
    * Never a scan-global diagnostic — the owner lookup simply
    * abstains; the escape-consequence channel .
    */
-  final java.util.Set<java.nio.file.Path> parentResolutionEscapeDeclined =
-      java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+  final Set<java.nio.file.Path> parentResolutionEscapeDeclined =
+      java.util.Collections.synchronizedSet(new HashSet<>());
 
   /**
    * Issue #317 (T-2 of #264, PLAN-317 §2.3): the memoized

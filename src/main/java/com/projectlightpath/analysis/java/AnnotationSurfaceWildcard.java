@@ -92,6 +92,10 @@ final class AnnotationSurfaceWildcard {
    * type-on-demand/package-on-demand flavors and the PROVEN
    * baseline stay T-6's).
    */
+  // Receipt: qualifiedCanonicalRootShadows runs per occurrence here;
+  // its arms are file-scoped-memoized predicates over memoized
+  // per-file data (the fileScoped lane, typeDeclarations, extracts),
+  // so the per-occurrence cost is consult overhead, never re-parsing.
   static List<String> ladderTrustedArguments(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScanner scanner,

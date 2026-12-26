@@ -118,23 +118,28 @@ final class FrameworkConditionProfileValues {
           AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
               scanner, row, file, owner, block);
       if (guarded.isEmpty()
-          && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
-          && SourceMetadataScanner.annotationOccurrences(block, row.simpleName())
-              .stream()
-              .map(occurrence -> SourceMetadataScanner.annotationType(
-                  occurrence.source()))
-              .anyMatch(type -> type.contains(".")
-                  && AnnotationSurfaceRegistry.canonicalSet(row).contains(type))) {
-        // The escape-decline consequence (the row-form
-        // sibling of the Spring boolean arm's fix): the canonical gate
-        // dropped a QUALIFIED canonical occurrence the raw block still
-        // carries. Presence through the RAW lane — with no resolving
-        // mirror the controller answers the UNATTRIBUTED decline,
-        // never an unconditioned bean. QUALIFIED-only: escape-spelled
-        // SIMPLE names (the matrix's hybrid fixtures) keep their
-        // receipted lanes; genuine namesake declines are not
-        // resurrected (not escape-bearing).
-        guarded = SourceMetadataScanner.annotationArguments(block, row.simpleName());
+          && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
+        // The escape-decline consequence (the row-form sibling of the
+        // Spring boolean arm's fix): the canonical gate may have
+        // dropped a QUALIFIED canonical occurrence the raw block
+        // still carries. The MASKED raw lane restores ONLY the
+        // qualified canonical occurrences' arguments (a value-nested
+        // occurrence never counts; simple-name occurrences are not
+        // restored — the matrix's escape-spelled simple fixtures keep
+        // their receipted lanes; genuine namesake declines are not
+        // resurrected — not escape-bearing).
+        String maskedBlock = SourceMetadataScanner.maskAnnotationArguments(block);
+        guarded = SourceMetadataScanner.annotationOccurrences(
+                maskedBlock, row.simpleName())
+            .stream()
+            .filter(occurrence -> {
+              String type = SourceMetadataScanner.annotationType(
+                  occurrence.source());
+              return type.contains(".")
+                  && AnnotationSurfaceRegistry.canonicalSet(row).contains(type);
+            })
+            .map(occurrence -> occurrence.arguments())
+            .toList();
       }
       textualPerName.put(row.simpleName(), guarded);
       // #268-CR §1.3 (CodeRabbit F3/F4): the trust-and-mark probe per

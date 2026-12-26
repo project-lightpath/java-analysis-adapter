@@ -168,20 +168,26 @@ final class JavacFrameworkConditionValues {
     List<String> textual = canonical
         ? SourceMetadataScanner.annotationArguments(file, block, name)
         : SourceMetadataScanner.annotationArguments(block, name);
+    Optional<JavacSourceSymbolIndex.AnnotationInfo> mirror =
+        JavacFrameworkAnnotationValues.uniqueMirror(mirrors, name,
+            canonical ? SourceMetadataScanner.canonicalSpringAnnotationTypes(name) : null);
     if (canonical && textual.isEmpty()
         && MintArbitrationImportGuards.unicodeEscapePresent(null, file)
-        && !SourceMetadataScanner.annotationArguments(block, name).isEmpty()) {
-      // The escape-decline consequence: the canonical gate dropped an
-      // occurrence the raw block still carries (an escape-bearing
-      // file). Presence is RESTORED through the raw lane and answers
-      // as the UNPROVABLE CONFLICT — javac knows the condition
-      // exists, the textual layer cannot attribute it, and the
-      // controller's unattributed outcome (condition_mirror_
-      // unattributed) fails the bean closed, never an unconditioned
-      // bean. A genuine namesake decline is NOT resurrected:
-      // namesake-shadow files are not escape-bearing, so the escape
-      // check is the discriminator. The null scanner is the
-      // fileScoped contract's compute-direct path.
+        && rawCarriesQualifiedCanonicalOccurrence(block, name,
+            canonical ? SourceMetadataScanner.canonicalSpringAnnotationTypes(name) : null)
+        && !mirror.flatMap(JavacFrameworkAnnotationValues::mirrorAnswer).isPresent()) {
+      // The escape-decline consequence: the canonical gate dropped a
+      // QUALIFIED canonical occurrence the raw block still carries
+      // (an escape-bearing file). Presence is RESTORED as the
+      // UNPROVABLE CONFLICT — javac knows the condition exists,
+      // the textual layer cannot attribute it, and the controller's
+      // unattributed outcome (condition_mirror_unattributed) fails
+      // the bean closed, never an unconditioned bean. A
+      // provably-answering mirror takes the normal path (its
+      // attribution is authoritative); a genuine namesake decline is
+      // NOT resurrected (namesake-shadow files are not
+      // escape-bearing). The null scanner is the fileScoped
+      // contract's compute-direct path.
       return new ConditionName(true, false, false, null);
     }
     List<ConditionName> outcomes = conditionName(mirrors, name, textual,
@@ -257,6 +263,24 @@ final class JavacFrameworkConditionValues {
    * mirror did not answer); then today's arms (the capture-invisible
    * escape semantics, the probe-false raw-visible skip).
    */
+  /**
+   * Whether the RAW block carries a QUALIFIED canonical occurrence of
+   * the name (the masked form, matching the row-form sibling's
+   * discipline: a value-nested occurrence never counts).
+   */
+  private static boolean rawCarriesQualifiedCanonicalOccurrence(
+      String block, String name, java.util.Set<String> canonicalSet) {
+    if (canonicalSet == null) {
+      return false;
+    }
+    String masked = SourceMetadataScanner.maskAnnotationArguments(block);
+    return SourceMetadataScanner.annotationOccurrences(masked, name).stream()
+        .map(occurrence -> SourceMetadataScanner.annotationType(
+            occurrence.source()))
+        .anyMatch(type -> type.contains(".")
+            && canonicalSet.contains(type));
+  }
+
   private static List<ConditionName> notPresentOutcome(
       String name,
       Optional<JavacSourceSymbolIndex.AnnotationInfo> mirror,

@@ -322,6 +322,20 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of());
+    // The escape-free control twin: the identical fixture without the
+    // escape keeps the /api/items route — the zero above is the
+    // suppression's, never a scan abort or a silent drop.
+    Path controlRoot = root("escape-qualified-method-path-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") public class Usage {\n"
+            + "  @jakarta.ws.rs.Path(\"/items\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts control = quarkusRoutes(temp, controlRoot);
+    assertRoutePaths(control, CALLEE, List.of("/api/items"));
   }
 
   @Test

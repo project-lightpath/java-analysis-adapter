@@ -102,7 +102,22 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
     // precedence UNDECIDABLE for this file (JLS 6.4.1: an inherited
     // member type outranks the single-type import in the body): the
     // explicit-import admit must fail closed — never fabricate the
-    // binding an inherited member may own .
+    // binding an inherited member may own. The recording happens in
+    // resolveParentType's escape arm; this read SELF-HEALS the ordering
+    // (resolveParentTypes runs here first when not yet recorded, so a
+    // lookup that precedes the walk still sees the decline).
+    if (!((SourceMetadataScanner) this).parentResolutionEscapeDeclined.contains(
+            sourceFile.path().toAbsolutePath().normalize())
+        && MintArbitrationImportGuards.unicodeEscapePresent(
+            (SourceMetadataScanner) this, sourceFile)) {
+      // Force the walk: resolveParentTypes reaches every parent
+      // spelling's escape arm and records the decline for this file.
+      TypeReference self = findTypeReference(
+          typeContaining(sourceFile, offset));
+      if (self != null) {
+        resolveParentTypes(self);
+      }
+    }
     boolean parentDeclined = ((SourceMetadataScanner) this)
         .parentResolutionEscapeDeclined.contains(
             sourceFile.path().toAbsolutePath().normalize());

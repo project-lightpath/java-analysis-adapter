@@ -297,10 +297,39 @@ final class DeclaredCandidateLiteralDollarTest {
     SourceFile usage = fileNamed(scanner, "demo.Usage");
     int siteOffset = usage.source().indexOf("Token t");
     Optional<String> got = scanner.resolveOwnerType("Token", usage, siteOffset);
-    assertTrue(got.isEmpty() || got.get().equals("lib.Base$Token"),
+    assertTrue(got.isEmpty(),
         "the escape-declined parent makes the owner binding undecidable "
-            + "— never the explicit import: " + got);
+            + "— the explicit import never binds: " + got);
+    // The escape-free control twin: the inherited member type wins as
+    // javac binds it, proving the decline above is the escape guard's.
+    SourceMetadataScanner controlScanner = scanner("r11-escaped-parent-control",
+        "lib/Base.java", """
+            package lib;
+            public class Base {
+              public static class Token { }
+            }
+            """,
+        "other/Token.java", """
+            package other;
+            public class Token { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import lib.*;
+            import other.Token;
+            public class Usage extends Base {
+              public void h(Token t) { }
+            }
+            """);
+    SourceFile controlUsage = fileNamed(controlScanner, "demo.Usage");
+    int controlOffset = controlUsage.source().indexOf("Token t");
+    assertEquals(Optional.of("lib.Base$Token"),
+        controlScanner.resolveOwnerType("Token", controlUsage, controlOffset),
+        "the escape-free twin binds the inherited member over the "
+            + "explicit import (JLS 6.4.1) — the fail-close direction "
+            + "is attributable to the escape");
   }
+
 
   // ------------------------------------------------------------------
   // C2: the inheritance-resolution surface

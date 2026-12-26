@@ -393,6 +393,26 @@ final class FrameworkRouteScanning {
           abstention));
     }
 
+    /**
+     * Whether the MASKED method block carries a QUALIFIED canonical
+     * Path occurrence the escape-declined canonical consult dropped
+     * (the masked form matches the veto fallback's discipline: a
+     * value-nested occurrence never counts).
+     */
+    private static boolean rawMethodBlockCarriesQualifiedPath(
+        RouteAnnotationRequest request, MethodInfo method) {
+      String masked =
+          SourceMetadataScanner.maskAnnotationArguments(method.annotationBlock());
+      java.util.Set<String> canonical = AnnotationSurfaceRegistry.canonicalSet(
+          AnnotationSurfaceRegistry.row(
+              AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path"));
+      return SourceMetadataScanner.annotationOccurrences(masked, "Path")
+          .stream()
+          .map(occurrence -> SourceMetadataScanner.annotationType(
+              occurrence.source()))
+          .anyMatch(type -> type.contains(".") && canonical.contains(type));
+    }
+
     private static boolean methodPathsAllowed(
         RouteAnnotationRequest request, List<String> methodPaths) {
       SourceMetadataScanner scanner = request.scanner();
@@ -420,19 +440,15 @@ final class FrameworkRouteScanning {
       if (framework == AnalysisContext.Framework.QUARKUS && !quarkusExplicitPath
           && methodPaths.isEmpty()
           && MintArbitrationImportGuards.unicodeEscapePresent(scanner, request.file())
-          && SourceMetadataScanner.annotationOccurrences(
-                  method.annotationBlock(), "Path")
-              .stream()
-              .map(occurrence -> SourceMetadataScanner.annotationType(
-                  occurrence.source()))
-              .anyMatch(type ->
-                  AnnotationSurfaceRegistry.canonicalSet(
-                          AnnotationSurfaceRegistry.row(
-                              AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE,
-                              "Path"))
-                      .contains(type))) {
+          && rawMethodBlockCarriesQualifiedPath(request, method)) {
         return false;
       }
+      // RESIDUAL (the sweep gap, receipted): the Spring mapping family
+      // has the same escape-decline shape as the Quarkus arm above (an
+      // escape-declined qualified mapping degrades to the
+      // class-prefix-only route) but a multi-row canonical surface —
+      // the symmetric suppression lands with the Spring route cells;
+      // closure: the next fix batch.
       if (framework == AnalysisContext.Framework.SPRING_BOOT && methodPaths.isEmpty()
           && JavacFrameworkAnnotationValues.hasExplicitMappingPath(
               request.methodMirrors(), request.file(), method.annotationBlock(), annotationName)
