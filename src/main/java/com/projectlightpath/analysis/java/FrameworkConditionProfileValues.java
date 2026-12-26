@@ -85,7 +85,14 @@ final class FrameworkConditionProfileValues {
       // excludes them. An escape INSIDE the annotation name itself
       // matches neither the consult nor this probe — the fail-open
       // shape the textual occurrence scan always had; closure: #409.
-      // Closure: #419.
+      // The abstention rides the #202 unattributed channel's
+      // condition_mirror_unattributed code — a decline-triggered
+      // abstention named for the mirror gate it bypasses; a distinct
+      // escape reason code is the owner-gated follow-up. The PROFILE
+      // kind is NOT gated here: its lanes keep the N1 gate's own
+      // escape handling (the escape-profile cells pin it), and the
+      // qualified-@Profile drop rides the same #409/#419 family —
+      // the extension is owner-gated. Closure: #419.
       return new BlockValues(List.of(), true, JavacAbstentionEvidence.NONE);
     }
     if (framework == AnalysisContext.Framework.QUARKUS) {
