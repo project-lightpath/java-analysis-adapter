@@ -339,17 +339,18 @@ final class WsQualifiedAnnotationNameTest {
   }
 
   /**
-   * Static-import shadowing (JLS 6.4.1, decline direction): a
-   * single-static
-   * import shadows an on-demand import, so a static FOREIGN Produces
-   * beside the canonical wildcard REFUSES the canonical admit (the
-   * @Produces binds to the foreign one). The textual arm stays blind
-   * (probed: CDI_PRODUCER_IMPORT matches nothing for static lines) —
-   * the facts lane's refusal is the strictly-more-exact direction,
-   * pinned here. A static CANONICAL Produces admits (the control).
+   * A single-static {@code .Produces} import always refuses the
+   * canonical admit. Probed against javac: a MEMBER-type Produces
+   * captures the bare {@code @Produces} (the single-static import
+   * shadows the on-demand import, JLS 6.4.1 — the binding goes to
+   * the foreign annotation), and a TOP-LEVEL annotation spelling is
+   * an impossible program (static import only from classes and
+   * interfaces — no binding exists to admit). The textual arm never
+   * matches static lines; the facts lane's refusal is the
+   * strictly-more-exact, fail-closed direction.
    */
   @Test
-  void staticForeignProducesRefusesTheCanonicalWildcardAdmit() {
+  void staticProducesImportsAlwaysRefuseTheCanonicalAdmit() {
     assertFalse(
         SourceMetadataScannerTextLayer05.importsCdiProducer(
             syntheticSource("""
@@ -357,16 +358,17 @@ final class WsQualifiedAnnotationNameTest {
                 import jakarta.enterprise.inject.*;
                 class C { @Produces Object p; }
                 """)),
-        "the static foreign Produces shadows the canonical wildcard"
-            + " (JLS 6.4.1) — the admit is refused");
-    assertTrue(
+        "the static foreign Produces captures the bare @Produces"
+            + " — the admit is refused");
+    assertFalse(
         SourceMetadataScannerTextLayer05.importsCdiProducer(
             syntheticSource("""
                 import static jakarta.enterprise.inject.Produces;
                 import jakarta.enterprise.inject.*;
                 class C { @Produces Object p; }
                 """)),
-        "the static CANONICAL Produces admits — the control");
+        "the top-level static spelling is an impossible program"
+            + " — no binding exists, the admit is refused");
   }
 
   /**

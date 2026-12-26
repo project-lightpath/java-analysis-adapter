@@ -161,15 +161,19 @@ static boolean importsCdiProducer(SourceFile file) {
       if (fact.errorSentinel()) {
         sentinel = true;
       } else {
-        // Static imports PARTICIPATE in the single arm — a
-        // single-static import shadows an on-demand import (JLS
-        // 6.4.1), so a static FOREIGN Produces refuses the canonical
-        // admit and a static CANONICAL admit fires. A static
+        // Static imports participate in the single arm ONLY as the
+        // refusal: a single-static .Produces either names a MEMBER
+        // type (a legal foreign capture of the bare name — the
+        // single-static import shadows the on-demand import, JLS
+        // 6.4.1) or a top-level annotation (an impossible program —
+        // static import only from classes and interfaces). Both
+        // refuse the admit; neither can establish it. A static
         // ON-DEMAND import never mints the wildcard: it imports
         // members of a type, never the package's types (JLS 7.5.4 —
         // the shared predicate's contract).
         if (!fact.onDemand()) {
-          if (CDI_PRODUCER_ANNOTATIONS.contains(fact.qualifiedName())) {
+          if (!fact.staticImport()
+              && CDI_PRODUCER_ANNOTATIONS.contains(fact.qualifiedName())) {
             explicitCdi = true;
           } else if (fact.qualifiedName().endsWith(".Produces")) {
             explicitOther = true;
