@@ -165,8 +165,13 @@ slice distinguisher (one commit: both live in importFact; the extend
 is FIRST because the shape-scoped veto and the coverage check consume
 the spans — r1 finding 1's sequencing correction) → GREEN_2 = CR#3
 coverage (spans consumed) → GREEN_3 = the accessor + the §0 family
-gates (union at admits, shape-scoped veto at veto sites) → REFACTOR
-if the accessor triggers PMD → EVIDENCE: gates (adapter-test,
+gates (union at admits, shape-scoped veto at veto sites) →
+REFACTOR_1 (its own commit, behavior-identical, under the green
+tests — the TDD discipline's standing phase, not a PMD contingency):
+extract the slice-shape check (`onDemandShapedSentinel(fact, source)`
+or an ImportFact method over the span) — it will be duplicated at
+four veto sites; extract the union combine — six admit sites; PMD
+placement rules apply as usual → EVIDENCE: gates (adapter-test,
 java-lint with baseline re-derivation if GodClass moves, coverage),
 every probe re-run at head, the boundary-fix blast-radius receipt =
 the FULL adapter-test green run (r1 finding 7 — the #264 four-pin
