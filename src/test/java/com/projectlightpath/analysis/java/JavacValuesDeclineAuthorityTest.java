@@ -799,9 +799,13 @@ class JavacValuesDeclineAuthorityTest {
         "the escape-free twin carries the condition textually (no "
             + "abstention) — the abstention above is the escape "
             + "decline's: " + controlBean);
-    assertTrue(!controlBean.conditions().isEmpty(),
+    assertFalse(controlBean.conditions().isEmpty(),
         "the control's conditions are textually attributed: "
             + controlBean.conditions());
+    assertTrue(controlBean.conditions().stream()
+            .anyMatch(condition -> condition.contains("ConditionalOnProperty")),
+        "the textually attributed condition is the QUALIFIED one (the "
+            + "motivating spelling): " + controlBean.conditions());
   }
 
   // ------------------------------------------------------------------

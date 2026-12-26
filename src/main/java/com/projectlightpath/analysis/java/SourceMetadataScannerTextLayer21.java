@@ -110,7 +110,11 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
     // escape-spelled single-type import, extends clause, or same-CU
     // declaration is invisible to every raw scan and outranks the
     // arms below, JLS 6.4.1), so the owner lookup fails closed —
-    // never a lower-precedence fall-through binding. Closure: #419.
+    // never a lower-precedence fall-through binding. The LEXICAL arm
+    // above stays exempt: its local and direct answers read same-file
+    // declarations the masked view genuinely sees, and its inherited
+    // sub-arm rides resolveParentType's receipted ungated-arm residual
+    // below; closure: #419.
     if (MintArbitrationImportGuards.unicodeEscapePresent(
         (SourceMetadataScanner) this, sourceFile)) {
       return Optional.empty();

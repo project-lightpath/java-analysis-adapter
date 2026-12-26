@@ -94,15 +94,19 @@ final class GeneratedConditionSurfaceMatrixTest {
         ConditionProfileSurfaceMatrixSupport.consumerSource());
     SemanticCallFacts facts = ConditionProfileSurfaceMatrixSupport.analyze(temp, root);
     assertTrue(
-        facts.frameworkFacts().stream().anyMatch(fact ->
-            !ConditionProfileSurfaceMatrixSupport.attribute(fact,
-                "javacConditionAbstention").isEmpty()),
+        facts.frameworkFacts().stream()
+            .filter(fact -> fact.callee().startsWith("demo.Helper#"))
+            .anyMatch(fact ->
+                !ConditionProfileSurfaceMatrixSupport.attribute(fact,
+                    "javacConditionAbstention").isEmpty()),
         "the escape-declined qualified condition must surface the "
-            + "abstention, never an unconditioned bean; facts: "
+            + "abstention on the Helper candidate, never an "
+            + "unconditioned bean; facts: "
             + facts.frameworkFacts());
-    // The escape-free control twin: the identical bean without the
-    // escape carries the condition textually (no abstention) — the
-    // abstention above is attributable to the escape decline.
+    // The escape-free control twin: the identical bean (including the
+    // folded body member) without the escape carries the condition
+    // textually (no abstention) — the abstention above is attributable
+    // to the escape decline alone.
     Path controlRoot = temp.resolve("cr-row-escape-control/src/main/java");
     ConditionProfileSurfaceMatrixSupport.write(controlRoot,
         ConditionProfileSurfaceMatrixSupport.stubPath(
@@ -114,7 +118,9 @@ final class GeneratedConditionSurfaceMatrixTest {
         import jakarta.enterprise.context.ApplicationScoped;
         @ApplicationScoped
         @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "flag")
-        public class Helper { }
+        public class Helper {
+          int aux = 1;
+        }
         """);
     ConditionProfileSurfaceMatrixSupport.write(controlRoot, "demo/Bean.java",
         ConditionProfileSurfaceMatrixSupport.consumerSource());
@@ -123,11 +129,14 @@ final class GeneratedConditionSurfaceMatrixTest {
         "the control twin's scan produced facts — the noneMatch below "
             + "cannot pass vacuously; facts: " + control.frameworkFacts());
     assertTrue(
-        control.frameworkFacts().stream().noneMatch(fact ->
-            !ConditionProfileSurfaceMatrixSupport.attribute(fact,
-                "javacConditionAbstention").isEmpty()),
-        "the escape-free twin carries no abstention — the condition "
-            + "is attributed textually; facts: " + control.frameworkFacts());
+        control.frameworkFacts().stream()
+            .filter(fact -> fact.callee().startsWith("demo.Helper#"))
+            .noneMatch(fact ->
+                !ConditionProfileSurfaceMatrixSupport.attribute(fact,
+                    "javacConditionAbstention").isEmpty()),
+        "the escape-free twin carries no abstention on the Helper "
+            + "candidate — the condition is attributed textually; "
+            + "facts: " + control.frameworkFacts());
   }
 
   @TestFactory

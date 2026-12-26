@@ -330,7 +330,6 @@ final class DeclaredCandidateLiteralDollarTest {
             + "is attributable to the escape");
   }
 
-
   // ------------------------------------------------------------------
   // C2: the inheritance-resolution surface
   // ------------------------------------------------------------------
