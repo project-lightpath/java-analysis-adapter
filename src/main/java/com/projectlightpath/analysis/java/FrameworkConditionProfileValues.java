@@ -148,7 +148,7 @@ final class FrameworkConditionProfileValues {
       textualPerName.put(row.simpleName(),
           AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
               scanner, row, file, owner, block));
-      // #268-CR §1.3 (CodeRabbit F3/F4): the trust-and-mark probe per
+      // The trust-and-mark probe per
       // row — NULL when it declines. The probe's trusted SOURCES feed
       // the core's trusted arm; the mirror-answered flag feeds the
       // marker rule.
