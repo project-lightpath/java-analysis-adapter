@@ -235,8 +235,8 @@ final class WildcardBindingSkeletonTest {
    * NOT_WILDCARD_BOUND for every Path site in the root (a member
    * type named jakarta shadows the on-demand import's package
    * qualifier in the supply consult); the identical chain named
-   * {@code net} keeps the /api/items route, so the jakarta-root
-   * machinery is the discriminator. NO route mints for either
+   * {@code net} (the third fixture arm below) keeps the /api/items
+   * route, so the jakarta-root machinery is the discriminator. NO route mints for either
    * method — decline-direction, never a fabricated value; closure:
    * #409. The shadowed root mints NO fact at all (probed), so no
    * fact-level abstention marker exists to assert beside the
@@ -277,6 +277,28 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts control = quarkusRoutes(temp, controlRoot);
     assertRoutePaths(control, CALLEE, List.of("/api/items"));
+    // The NET-chain discriminator: the identical nested chain named
+    // net does NOT shadow the on-demand import's package qualifier,
+    // so the qualified spellings bind the real annotations and the
+    // route stands — the jakarta-root machinery is what drops it.
+    Path netRoot = root("qualified-root-shadow-net");
+    write(netRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  public static class net {\n"
+            + "    public static class ws {\n"
+            + "      public static class rs {\n"
+            + "        public @interface Path { String value() default \"\"; }\n"
+            + "        public @interface GET { }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "  @jakarta.ws.rs.Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts net = quarkusRoutes(temp, netRoot);
+    assertRoutePaths(net, CALLEE, List.of("/api/items"));
   }
 
   /**

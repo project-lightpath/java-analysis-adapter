@@ -59,6 +59,18 @@ final class SourceMetadataScanner extends SourceMetadataScannerFrameworkSupport 
   List<String> wildcardEntryGateAbstentionReasons = List.of();
 
   /**
+   * Files whose PARENT resolution was escape-declined (the
+   * resolveParentType guard): the inherited-member precedence over
+   * the explicit single-type import is UNDECIDABLE for these files,
+   * so the owner lookup's explicit-import arm must fail closed
+   * (never fall through to a binding an inherited member may own).
+   * Never a scan-global diagnostic — the owner lookup simply
+   * abstains; the escape-consequence channel .
+   */
+  final java.util.Set<java.nio.file.Path> parentResolutionEscapeDeclined =
+      java.util.Collections.synchronizedSet(new java.util.HashSet<>());
+
+  /**
    * Issue #317 (T-2 of #264, PLAN-317 §2.3): the memoized
    * declared-root walk behind the universe health gate — the walk is
    * advisory-local (per-file and per-root fail-contained) and

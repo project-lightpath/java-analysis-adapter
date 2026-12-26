@@ -752,8 +752,12 @@ final class WildcardBindingResolution {
       // The IGNORABLE-CHARACTER normalization, matching javac's
       // OBSERVED behavior (four-case compile battery under the
       // pinned JDK 17.0.21.1 — the receipt; no mechanism is
-      // claimed: JLS 3.8's text alone predicts the other direction,
-      // and k198's collide probe already receipted that divergence):
+      // claimed). The JLS's JavaLetterOrDigit definition (JLS 3.8,
+      // via Character.isJavaIdentifierPart) admits identifier-
+      // ignorable characters as identifier PARTS; javac's observed
+      // behavior differs by class and position (the battery, and
+      // k198's collide probe) — the definition/implementation
+      // divergence those probes receipt:
       // an import carrying an ISO-CONTROL ignorable (\u0000-class)
       // anywhere in its name COMPILES AND RESOLVES to the
       // un-ignorable spelling (probes: `jakarta.ws.rs.P\u0000ath`

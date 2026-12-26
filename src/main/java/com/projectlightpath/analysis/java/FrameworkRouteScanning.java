@@ -412,6 +412,27 @@ final class FrameworkRouteScanning {
           && methodPaths.isEmpty()) {
         return false;
       }
+      // The escape-decline consequence : the canonical
+      // consult may have DROPPED a qualified method path on an
+      // escape-bearing file — the raw block still carries it. Such a
+      // path is unestablishable: suppress the route (a missed route,
+      // never the degraded class-prefix-only /api route).
+      if (framework == AnalysisContext.Framework.QUARKUS && !quarkusExplicitPath
+          && methodPaths.isEmpty()
+          && MintArbitrationImportGuards.unicodeEscapePresent(scanner, request.file())
+          && SourceMetadataScanner.annotationOccurrences(
+                  method.annotationBlock(), "Path")
+              .stream()
+              .map(occurrence -> SourceMetadataScanner.annotationType(
+                  occurrence.source()))
+              .anyMatch(type ->
+                  AnnotationSurfaceRegistry.canonicalSet(
+                          AnnotationSurfaceRegistry.row(
+                              AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE,
+                              "Path"))
+                      .contains(type))) {
+        return false;
+      }
       if (framework == AnalysisContext.Framework.SPRING_BOOT && methodPaths.isEmpty()
           && JavacFrameworkAnnotationValues.hasExplicitMappingPath(
               request.methodMirrors(), request.file(), method.annotationBlock(), annotationName)

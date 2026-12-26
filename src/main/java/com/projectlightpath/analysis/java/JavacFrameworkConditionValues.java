@@ -168,6 +168,20 @@ final class JavacFrameworkConditionValues {
     List<String> textual = canonical
         ? SourceMetadataScanner.annotationArguments(file, block, name)
         : SourceMetadataScanner.annotationArguments(block, name);
+    if (canonical && textual.isEmpty()
+        && MintArbitrationImportGuards.unicodeEscapePresent(null, file)
+        && !SourceMetadataScanner.annotationArguments(block, name).isEmpty()) {
+      // The escape-decline consequence : the canonical
+      // gate dropped an occurrence the raw block still carries (an
+      // escape-bearing file). Presence is restored through the RAW
+      // lane, and with no resolving mirror the controller answers the
+      // UNATTRIBUTED decline (condition_mirror_unattributed) — never
+      // an unconditioned bean. A genuine namesake decline is NOT
+      // resurrected: namesake-shadow files are not escape-bearing,
+      // so the escape check is the discriminator. The null scanner
+      // is the fileScoped contract's compute-direct path.
+      textual = SourceMetadataScanner.annotationArguments(block, name);
+    }
     List<ConditionName> outcomes = conditionName(mirrors, name, textual,
         canonical ? SourceMetadataScanner.canonicalSpringAnnotationTypes(name) : null,
         null);

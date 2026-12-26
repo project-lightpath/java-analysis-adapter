@@ -39,7 +39,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "2d93488f5dc9b56268acab82c3118f94f5afcade9a86dde1d3a38fd8b945ead0",
-        "rationale": "The TextLayer21 GodClass metric (WMC=48): the on-demand owner/parent resolution ladder's all-static seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent). Re-derived at WMC=48 after the #418 escape fail-closes at the owner/parent on-demand admits, and at WMC=49 after the resolveSimpleTypeName same-package arm's twin fail-close (+1 decision point, no method-level finding)."
+        "rationale": "The TextLayer21 GodClass metric (WMC=49, final): the on-demand owner/parent resolution ladder's all-static seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent). Re-derived at WMC=48 after the #418 escape fail-closes at the owner/parent on-demand admits, and at WMC=49 after the resolveSimpleTypeName same-package arm's twin fail-close (+1 decision point, no method-level finding)."
       },
       {
         "classification": "maintainability",
@@ -129,7 +129,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "a4703233a2a8bfe533ccd4dab7d5a7545d728a12f5bcc7e9196dbbb2f31374e0",
-        "rationale": "knownOwnerType's cyclomatic complexity (17): the implicit java.lang / java.lang.reflect on-demand admit ladder — one resolution pass per simple name, every boundary probe-pinned. Re-derived at 15 after the #418 escape fail-close on the Proxy arm, 16 after the implicit java.lang.Class arm's twin fail-close, and 17 after the java.lang.reflect switch's blanket fail-close (+1 decision point each, no other method-level finding)."
+        "rationale": "knownOwnerType's cyclomatic complexity (17, final): the implicit java.lang / java.lang.reflect on-demand admit ladder — one resolution pass per simple name, every boundary probe-pinned. Re-derived at 15 after the #418 escape fail-close on the Proxy arm, 16 after the implicit java.lang.Class arm's twin fail-close, and 17 after the java.lang.reflect switch's blanket fail-close (+1 decision point each, no other method-level finding)."
       },
       {
         "classification": "maintainability",
@@ -154,7 +154,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "c16184ff98beaa2c51069ab19ff90a6d4bca834a01b3b02aca0ad0c4410d61af",
-        "rationale": "#320 round-2 refresh: adjudicateRaw's NPath — the ladder's composition matrix; the interaction surface the review rounds re-derived cell-by-cell. Re-derived at NPath 30625 after the #418 import-arm escape guard (the PROVEN_CANONICAL poison branch ahead of the clauseAbstained degrade; NPath multiplies the guard against the ladder's existing branch product)."
+        "rationale": "#320 round-2 refresh: adjudicateRaw's NPath (30625, final) — the ladder's composition matrix; the interaction surface the review rounds re-derived cell-by-cell. Re-derived at NPath 30625 after the #418 import-arm escape guard (the PROVEN_CANONICAL poison branch ahead of the clauseAbstained degrade; NPath multiplies the guard against the ladder's existing branch product)."
       },
       {
         "classification": "maintainability",
@@ -174,7 +174,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "dfb332594394062a0ec40c409072247f6625f27d8bc391a6f190f6275e1693cb",
-        "rationale": "#320 round-2 refresh: adjudicateRaw's cognitive complexity (36, reduced from 56 by the importConflictState extraction — the AGENTS PMD-placement fold, behavior identical): the ladder rung sequence plus the kind-aware entry gate in one reviewable method; the orderings are javadoc-pinned and cell-pinned. Re-derived at cognitive 39 after the #418 import-arm escape guard (+3: the guard, its reason-collection placement, the UNPROVABLE exit)."
+        "rationale": "#320 round-2 refresh: adjudicateRaw's cognitive complexity (39, final — measured; was 36 before #418, reduced from 56 by the importConflictState extraction — the AGENTS PMD-placement fold, behavior identical): the ladder rung sequence plus the kind-aware entry gate in one reviewable method; the orderings are javadoc-pinned and cell-pinned. Re-derived at cognitive 39 after the #418 import-arm escape guard (+3: the guard, its reason-collection placement, the UNPROVABLE exit)."
       },
       {
         "classification": "maintainability",
@@ -189,7 +189,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "e6587465fa2d9b627cf870a90a35cb38aedce5fd93026a9fb0a8a15a56c9587a",
-        "rationale": "#320 round-2 refresh: adjudicateRaw's cyclomatic complexity (26) — same shape as the cognitive entry. Re-derived at 28 after the #418 import-arm escape guard (+2 decision points)."
+        "rationale": "#320 round-2 refresh: adjudicateRaw's cyclomatic complexity (28, final) — same shape as the cognitive entry. Re-derived at 28 after the #418 import-arm escape guard (+2 decision points)."
       },
       {
         "classification": "intentional",
@@ -219,7 +219,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "f65306e4f014ececb135707f10f20629f5fb7dcf5041df944a4e7634d647813f",
-        "rationale": "resolveReferenceType's cyclomatic complexity (15): the on-demand type-admit ladder (explicit, same-package, declared, on-demand, java.lang) — one resolution pass per simple name. Re-derived at 15 after the #418 escape fail-close ahead of the on-demand arm (+1 decision point)."
+        "rationale": "resolveReferenceType's cyclomatic complexity (15, final): the on-demand type-admit ladder (explicit, same-package, declared, on-demand, java.lang) — one resolution pass per simple name. Re-derived at 15 after the #418 escape fail-close ahead of the on-demand arm (+1 decision point)."
       },
       {
         "classification": "maintainability",

@@ -113,6 +113,51 @@ abstract class SourceMetadataScannerRepositoryLayer
    * Returns the source signatures of declared repository methods carrying
    * the canonical Spring Data query annotation, keyed for identity lookup.
    */
+  /**
+   * The repository methods whose bare {@code @Query} admission was
+   * ESCAPE-declined: the raw block carries the bare spelling but the
+   * file is escape-bearing, so the admission (imports, shadows) is
+   * unprovable. Such a method must not receive a DEFINITE default
+   * CRUD backing — the delegation abstains instead (the
+   * escape-consequence channel, . A genuine
+   * namesake-declined method is NOT in this set (its decline is
+   * javac-truth; the default backing is correct).
+   */
+  Set<String> queryAdmissionEscapeDeclinedIdentities(SourceFile file) {
+    // The escape arms queryAnnotated itself consults: the requesting
+    // file's guard AND the same-package sibling arm (the sibling can
+    // hide a Query declaration the raw comparison never sees). A
+    // method with the bare spelling whose admission those arms
+    // declined lands here; a genuine VISIBLE namesake does not (its
+    // decline is javac-truth).
+    boolean requestingFileEscape = MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, file);
+    boolean siblingEscape = files().stream()
+        .filter(candidate -> candidate.packageName().equals(file.packageName()))
+        .anyMatch(candidate -> MintArbitrationImportGuards.unicodeEscapePresent(
+            (SourceMetadataScanner) this, candidate));
+    if (!requestingFileEscape && !siblingEscape) {
+      return Set.of();
+    }
+    Set<String> result = new LinkedHashSet<>();
+    for (MethodInfo method : methods(file)) {
+      if (!typeContaining(file, declarationStart(file, method.start())).equals(file.typeName())
+          || !abstractInstanceRepositoryMethod(method)
+          || !bareQuerySpelling(method.annotationBlock())
+          || queryAnnotated(file, method)) {
+        continue;
+      }
+      // The key mirrors RepositoryMethod.identity(): the NAME for
+      // guaranteed CRUD methods, the signature otherwise — the
+      // delegation's containment check compares identity().
+      int parameterCount = parameters(method.parameters()).size();
+      boolean guaranteed = SourceMetadataScannerState
+          .springDataContractMethodArities(method.name()).contains(parameterCount);
+      result.add(guaranteed ? method.name() : repositoryMethodSignature(file, method));
+    }
+    return result;
+  }
+
   Set<String> queryAnnotatedMethodIdentities(SourceFile file) {
     Set<String> result = new LinkedHashSet<>();
     for (MethodInfo method : methods(file)) {
@@ -209,7 +254,11 @@ abstract class SourceMetadataScannerRepositoryLayer
    * lookahead, not {@code \\b}: {@code $} is an identifier part (JLS
    * 3.8) but not a word character, so {@code \\b} wrongly matched
    * {@code Query$Other}; the lookahead rejects any name that merely
-   * starts with Query. An identifier-ignorable control INSIDE the
+   * starts with Query, after consuming any trailing identifier-
+   * ignorable run (an ISO-CONTROL ignorable after the name folds in
+   * javac's lexer — the compile battery — so {@code Query\u0001} IS a
+   * Query declaration; a FORMAT ignorable mid-name stays distinct,
+   * k353u's premise). An identifier-ignorable control INSIDE the
    * declared name ({@code Que\u0001ry}, legal Java to javac) is
    * invisible to this raw scan — the pre-existing declaration-side
    * gap, a missed shadow; closure: #409. Two more pre-existing gaps
@@ -222,7 +271,8 @@ abstract class SourceMetadataScannerRepositoryLayer
    */
   private static boolean declaresQueryType(String maskedSource) {
     return java.util.regex.Pattern
-        .compile("\\b(?:@?interface|class|enum|record)\\s+Query(?![\\p{javaJavaIdentifierPart}])")
+        .compile("\\b(?:@?interface|class|enum|record)\\s+Query"
+            + "[\\p{javaIdentifierIgnorable}]*(?![\\p{javaJavaIdentifierPart}])")
         .matcher(maskedSource).find();
   }
 

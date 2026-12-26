@@ -714,12 +714,12 @@ class JavacValuesDeclineAuthorityTest {
   }
 
   // ------------------------------------------------------------------
-  // CR-437 round 1 (CodeRabbit, MAJOR): an escape-declined QUALIFIED
-  // condition must record the decline (the abstention channel), never
-  // degrade into an unconditioned bean — the canonical occurrence
-  // gate drops the qualified spelling on escape files, so the Spring
-  // boolean arm's presence check sees nothing; the raw fallback
-  // restores presence-but-unattributed.
+  // An escape-declined QUALIFIED condition must record the decline
+  // (the abstention channel), never degrade into an unconditioned
+  // bean — the canonical occurrence gate drops the qualified spelling
+  // on escape files, so the Spring boolean arm's presence check sees
+  // nothing; the raw fallback restores presence-but-unattributed.
+  // Receipts: RESOLUTION-418.
   // ------------------------------------------------------------------
 
   @Test
@@ -739,10 +739,9 @@ class JavacValuesDeclineAuthorityTest {
             package demo;
             import org.springframework.stereotype.Component;
             @Component
+            @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "flag")
             public class QualifiedCond {
               int \\u0061ux = 1;
-              @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "flag")
-              public QualifiedCond() { }
             }
             """,
         "demo/Consumer.java", """

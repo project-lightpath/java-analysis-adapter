@@ -24030,16 +24030,19 @@ final class FrameworkEntrypointFactsTest {
     List<AnalysisContext.FrameworkMetadata> metadata = List.of(
         metadata("quarkus-consume-event-annotations"));
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
-    assertEquals(0, facts.frameworkFacts().stream()
-            .filter(item -> item.caller().contains("QualifiedHeaderVetoed"))
-            .count(),
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.callee().contains("QualifiedHeaderVetoed#"))
+            .toList()
+            .isEmpty(),
         "the member type jakarta is not in scope at the class's own "
             + "header (JDK-4901280) — javac binds the qualified veto, so "
             + "the consumer never registers; facts: " + facts.frameworkFacts());
-    assertEquals(1, entrypointFactCount(facts),
-        "the in-fixture positive control registers — the zero above is "
-            + "the veto's, never a silent drop; facts: "
-            + facts.frameworkFacts());
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.callee().contains("demo.PlainConsumer#"))
+            .count(),
+        "the in-fixture positive control registers with its exact "
+            + "callee — the zero above is the veto's, never a silent "
+            + "drop; facts: " + facts.frameworkFacts());
   }
 
   /**
@@ -24075,15 +24078,18 @@ final class FrameworkEntrypointFactsTest {
         }
         """);
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
-    assertEquals(0, facts.frameworkFacts().stream()
-            .filter(item -> item.caller().contains("QualifiedHeaderVetoedEsc"))
-            .count(),
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.callee().contains("QualifiedHeaderVetoedEsc#"))
+            .toList()
+            .isEmpty(),
         "the qualified veto holds on an escape-bearing file — the "
             + "consumer never registers; facts: " + facts.frameworkFacts());
-    assertEquals(1, entrypointFactCount(facts),
-        "the in-fixture positive control registers — the zero above is "
-            + "the veto's, never a silent drop; facts: "
-            + facts.frameworkFacts());
+    assertEquals(1, facts.frameworkFacts().stream()
+            .filter(item -> item.callee().contains("demo.PlainConsumerEsc#"))
+            .count(),
+        "the in-fixture positive control registers with its exact "
+            + "callee — the zero above is the veto's, never a silent "
+            + "drop; facts: " + facts.frameworkFacts());
     Path controlRoot = quarkusRoot(
         "quarkus-k44c-qualified-vetoed-control/src/main/java");
     write(controlRoot, "demo/QualifiedHeaderVetoedCtrl.java", """
@@ -24105,16 +24111,19 @@ final class FrameworkEntrypointFactsTest {
         """);
     SemanticCallFacts control = analyze(AnalysisContext.Framework.QUARKUS,
         controlRoot, metadata);
-    assertEquals(0, control.frameworkFacts().stream()
-            .filter(item -> item.caller().contains("QualifiedHeaderVetoedCtrl"))
-            .count(),
+    assertTrue(control.frameworkFacts().stream()
+            .filter(item -> item.callee().contains("QualifiedHeaderVetoedCtrl#"))
+            .toList()
+            .isEmpty(),
         "the escape-free twin holds the veto identically — the "
             + "fallback changes nothing for escape-free files; facts: "
             + control.frameworkFacts());
-    assertEquals(1, entrypointFactCount(control),
-        "the control root's positive consumer registers — the zero "
-            + "above is the veto's, never a silent drop; facts: "
-            + control.frameworkFacts());
+    assertEquals(1, control.frameworkFacts().stream()
+            .filter(item -> item.callee().contains("demo.PlainConsumerCtrl#"))
+            .count(),
+        "the control root's positive consumer registers with its "
+            + "exact callee — the zero above is the veto's, never a "
+            + "silent drop; facts: " + control.frameworkFacts());
   }
 
   /**

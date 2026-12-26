@@ -98,7 +98,15 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
       }
     }
     List<String> imported = importedTypes(normalized, sourceFile);
-    if (imported.size() == 1) {
+    // A parent-resolving escape decline makes the inherited-member
+    // precedence UNDECIDABLE for this file (JLS 6.4.1: an inherited
+    // member type outranks the single-type import in the body): the
+    // explicit-import admit must fail closed — never fabricate the
+    // binding an inherited member may own .
+    boolean parentDeclined = ((SourceMetadataScanner) this)
+        .parentResolutionEscapeDeclined.contains(
+            sourceFile.path().toAbsolutePath().normalize());
+    if (imported.size() == 1 && !parentDeclined) {
       return Optional.of(normalizeDeclaredTypeName(imported.get(0), sourceFile));
     }
     List<String> declared = declaredOwnerCandidates(normalized, sourceFile, offset);
@@ -161,10 +169,17 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
       return declared.get(0);
     }
     // An escape-spelled single-type import shadows the on-demand
-    // import for a PARENT spelling too — fail closed identically.
-    // Closure: #403; discriminating escape cells ride #419.
+    // import for a PARENT spelling too — fail closed identically,
+    // and RECORD the decline: dropping the parent silently would let
+    // the owner lookup fall through to a lower-precedence explicit
+    // import (the inherited member type's shadowing is undecidable);
+    // the recorded file makes that lookup fail closed instead
+    // . Closure: #403; discriminating escape cells
+    // ride #419.
     if (MintArbitrationImportGuards.unicodeEscapePresent(
         (SourceMetadataScanner) this, reference.file())) {
+      ((SourceMetadataScanner) this).parentResolutionEscapeDeclined.add(
+          reference.file().path().toAbsolutePath().normalize());
       return null;
     }
     List<String> onDemand = new ArrayList<>(onDemandImportedTypes(spelling, reference.file()));
