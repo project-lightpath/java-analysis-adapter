@@ -460,9 +460,9 @@ class ScannerExtractionCacheTest {
    * The whitespace-spelled on-demand import folds on the FACTS lane
    * (JLS 3.3 tokenization: javac ignores inter-token whitespace, so
    * the parse sees {@code java.util.*}). The textual degradation lane
-   * ALSO admits this spelling (its possessive {@code \s*\.\s*}
-   * alternation tolerates inter-segment spaces) — no divergence for
-   * this shape; the cell pins the facts arm's fold so it cannot
+   * ALSO admits this spelling (TL06's on-demand extractor carries the
+   * possessive {@code \s*\.\s*} alternation) — no divergence for this
+   * shape; the cell pins the facts arm's fold so it cannot
    * regress to a spaced-dot blindness.
    */
   @Test

@@ -234,16 +234,19 @@ final class PermitsAstIndex {
         trees.getSourcePositions();
     long start = positions.getStartPosition(cut, imp);
     long end = positions.getEndPosition(cut, imp);
-    // NOPOS spans (recovery shapes, start/end == -1) collapse: the
-    // span-overlap probe never runs for them — the structural descent
-    // and the '<' render guard own those shapes (fail-closed either
-    // way; a NOPOS-positioned diagnostic never satisfies >= start).
+    // PLAN-434-S1 §2.2, probed: every recovery shape yields a VALID
+    // span (eight shapes probed — empty/empty-middle segments, bare
+    // keywords, missing semicolons, statement-before-import: start>=0,
+    // end>=start always; the end==NOPOS corner is unreachable). The
+    // start>=0 guard keeps NOPOS-start trees out of the probe; the
+    // clean-render recovery-drop shape (errors outside the import's
+    // span) is the R3 separation working as designed.
     if (start >= 0 && end >= start) {
       for (Diagnostic<? extends JavaFileObject> diagnostic
           : collector.getDiagnostics()) {
         if (diagnostic.getKind() == Diagnostic.Kind.ERROR
             && diagnostic.getPosition() >= start
-            && diagnostic.getPosition() <= Math.max(end, start)) {
+            && diagnostic.getPosition() <= end) {
           errorInSpan = true;
           break;
         }

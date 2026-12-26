@@ -386,7 +386,8 @@ final class SourceMetadataScannerFileExtracts {
     List<PermitsAstIndex.ImportFact> facts = typeDeclarationAuthority().imports();
     // PLAN-434-S1 §2.2: the count guard memoized — the O(file-size)
     // scan runs once per file (the lazy-slot discipline), not per
-    // consult (the OCR rounds 1-3 receipt).
+    // consult (the fresh-eyes + ensemble + gate round-2 receipt: three
+    // review generations flagged the rescan).
     if (importTokenCount < 0) {
       importTokenCount = countImportTokens(literalMaskedSource);
     }

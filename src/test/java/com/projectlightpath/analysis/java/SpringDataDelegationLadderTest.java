@@ -144,9 +144,10 @@ class SpringDataDelegationLadderTest {
   /**
    * S1a (#403, PLAN-434-S1 §1.1): ConfigurationLayer's inline on-demand
    * regex is facts-first. The whitespace spelling resolves only on the
-   * facts lane (the regex cannot see it); the compact spelling resolves
-   * on both lanes — each must resolve NowhereFragment from the
-   * dependency classpath with NO unresolved diagnostic.
+   * facts lane (ConfigurationLayer's inline degradation regex is
+   * compact-only, unlike TL06's spaced-tolerant extractor); the compact
+   * spelling resolves on both lanes — each must resolve NowhereFragment
+   * from the dependency classpath with NO unresolved diagnostic.
    */
   @Test
   void whitespaceSpelledOnDemandImportResolvesOnDependencyClasspath()
