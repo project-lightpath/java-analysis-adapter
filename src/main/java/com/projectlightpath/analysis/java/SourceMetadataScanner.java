@@ -264,7 +264,7 @@ static List<String> proxyInterfaceNames(String source, int proxyOffset) {
     }
     // The union arm (a sentinel unit keeps the textual retain): the
     // admit never exceeds facts ∪ the receipted pre-S1a baseline.
-    return facts.stream().anyMatch(PermitsAstIndex.ImportFact::errorSentinel)
+    return SourceMetadataScannerFileExtracts.importSentinelPresent(file)
         && STATIC_FOR_NAME_IMPORT.matcher(dynamicSource).find();
   }
 
@@ -291,7 +291,7 @@ static List<String> proxyInterfaceNames(String source, int proxyOffset) {
       }
     }
     // The union arm (a sentinel unit keeps the textual retain).
-    return facts.stream().anyMatch(PermitsAstIndex.ImportFact::errorSentinel)
+    return SourceMetadataScannerFileExtracts.importSentinelPresent(file)
         && STATIC_PROXY_IMPORT.matcher(source).find();
   }
 

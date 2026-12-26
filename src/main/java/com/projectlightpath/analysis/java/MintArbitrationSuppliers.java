@@ -155,7 +155,7 @@ final class MintArbitrationSuppliers {
       // supplies — the open-world residual) stay; the keyword-dot
       // shape matches NEITHER arm (a sentinel is never a name —
       // k202c's receipt).
-      return facts.stream().anyMatch(PermitsAstIndex.ImportFact::errorSentinel)
+      return SourceMetadataScannerFileExtracts.importSentinelPresent(file)
           && textualHolderSupplies(scanner, file, simpleName);
     }
     return textualHolderSupplies(scanner, file, simpleName);

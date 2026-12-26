@@ -1190,7 +1190,7 @@ final class WildcardBindingSuppliers {
       // (an unresolvable holder supplies — the open-world residual);
       // the keyword-dot shape matches NEITHER arm (a sentinel is
       // never a name — k202c's receipt).
-      if (facts.stream().anyMatch(PermitsAstIndex.ImportFact::errorSentinel)) {
+      if (SourceMetadataScannerFileExtracts.importSentinelPresent(file)) {
         addTextualSupplierReasons(scanner, file, simpleName, reasons);
       }
       return reasons;

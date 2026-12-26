@@ -502,9 +502,9 @@ final class MintArbitration {
       // sentinel is an unresolved holder and vetoes (fail-closed, the
       // open-world direction); an on-demand-shaped sentinel never
       // shadows (JLS 6.4.1) — the wildcard admit stands.
-      if (facts.stream().anyMatch(fact -> fact.staticImport()
-          && fact.errorSentinel()
-          && !fact.onDemandShapedSentinel(file.source()))) {
+      if (SourceMetadataScannerFileExtracts.importSentinelPresent(file)
+          && facts.stream().anyMatch(fact -> fact.staticImport()
+              && !fact.onDemandShapedSentinel(file.source()))) {
         unresolvedShadows = true;
       }
       return unresolvedShadows;

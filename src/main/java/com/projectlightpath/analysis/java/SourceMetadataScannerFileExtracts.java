@@ -442,6 +442,15 @@ final class SourceMetadataScannerFileExtracts {
     return out;
   }
 
+  /** True when the unit's covered import facts contain a sentinel
+   *  (the union/veto sites' shared gate; false when the facts are
+   *  absent — those sites' null-path already serves the textual arm). */
+  static boolean importSentinelPresent(SourceFile file) {
+    List<PermitsAstIndex.ImportFact> facts = importFacts(file);
+    return facts != null
+        && facts.stream().anyMatch(PermitsAstIndex.ImportFact::errorSentinel);
+  }
+
   synchronized List<String> importedNames() {
     if (importedNames == null) {
       // Facts-first when the index is authoritative — static imports

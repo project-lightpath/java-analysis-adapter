@@ -710,21 +710,6 @@ final class WildcardBindingResolution {
   }
 
   /**
-   * The WELL-FORMED single-static prefixes naming {@code simpleName}
-   * (T-5, #320: the kind gate's consult surface), read from the
-   * COMMENT-STRIPPED, LITERAL-MASKED source: every
-   * {@code import static P.N;} with N == simpleName and a DOT
-   * present, whitespace-tolerant around every dot (the identifier
-   * classes keep {@code other.$Holder.Query} legal — P5), the
-   * captured prefix whitespace-stripped. The one-segment shape
-   * never reaches this scan (the malformed branch owns it); the
-   * keyword-dot form never matches (a dot follows the keyword, the
-   * name group cannot start); {@code import static P.*;} never
-   * matches (the identifier classes cannot capture the on-demand
-   * form — the supplier consult's own scan owns it); {@code
-   * import staticx.y.Path;} never matches (the keyword boundary).
-   */
-  /**
    * A single-type-shaped sentinel (non-static, non-star slice): its
    * binding is unresolvable on a compile-error unit. Conservative on
    * the zero-length slice (vetoes).
@@ -738,6 +723,11 @@ final class WildcardBindingResolution {
             && !fact.onDemandShapedSentinel(file.source()));
   }
 
+  /**
+   * The WELL-FORMED single-static prefixes naming {@code simpleName}
+   * (the kind gate's consult surface), as the facts ∪ textual union —
+   * the inline contract below carries the two arms' division.
+   */
   static List<String> wellFormedSingleStaticPrefixes(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
     // The union view (facts ∪ textual, unconditional — the view's own

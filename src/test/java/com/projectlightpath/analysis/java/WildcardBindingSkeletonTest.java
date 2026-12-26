@@ -236,9 +236,46 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The CR#6 control: WITHOUT the competing static import, the folded
-   * canonical must remain accepted — the union view's folded
-   * recognition never abstains a clean unit.
+   * The CR#6 sentinel retain (the r3 amendment's load-bearing cell):
+   * the single-static-shaped sentinel {@code import static
+   * other.int.Path;} is matched by the textual arm of the prefix view
+   * (int is identifier-chars) and must STAY there — the kind
+   * consult's UNKNOWN → {@code static_import_kind_unresolved} →
+   * UNPROVABLE chain. Without the retain the sentinel vanishes and
+   * the canonical wrongly proves.
+   */
+  @Test
+  void sentinelSingleStaticPrefixStaysInTheKindConsult() throws IOException {
+    Path root = root("sentinel-static-prefix");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\nimport jakarta.ws.rs.Path;\n"
+            + "import static other.int.Path;\n"));
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        seamVerdict(root),
+        "the sentinel prefix keeps the kind-consult abstention chain");
+  }
+
+  /**
+   * The canonical-alone control for the retain: the SAME canonical
+   * pair with NO competing static import proves — the retain never
+   * abstains a clean unit.
+   */
+  @Test
+  void canonicalPairWithoutStaticCompetitionStillProves() throws IOException {
+    Path root = root("canonical-pair-alone");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\nimport jakarta.ws.rs.Path;\n"));
+    assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seamVerdict(root),
+        "the canonical pair proves without a competing static");
+  }
+
+  /**
+   * The CR#6 folded-recognition control: the FOLDED canonical alone
+   * ({@code jakarta.ws.rs.P\u0061th;}) proves — the union view's
+   * folded recognition never abstains a clean unit. (Distinct from
+   * the plain-pair control: this cell fails if the folded spelling
+   * alone stops being recognized.)
    */
   @Test
   void foldedCanonicalAloneStillProves() throws IOException {

@@ -192,7 +192,7 @@ abstract class SourceMetadataScannerRepositoryLayer
       }
     }
     // The union arm (a sentinel unit keeps the textual retain).
-    return facts.stream().anyMatch(PermitsAstIndex.ImportFact::errorSentinel)
+    return SourceMetadataScannerFileExtracts.importSentinelPresent(file)
         && masked.contains("import " + packageName + ".*;");
   }
 
