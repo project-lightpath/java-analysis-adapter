@@ -18925,6 +18925,23 @@ final class FrameworkEntrypointFactsTest {
             .count(),
         "the single-static-shaped sentinel is an unresolved holder —"
             + " the admit is refused; facts: " + injections);
+    write(root, "demo/Host202dClean.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Host202dClean {
+          \u0040Inject Widget202d widget;
+        }
+        """);
+    SemanticCallFacts factsClean = analyze(AnalysisContext.Framework.QUARKUS,
+        root, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, factsClean.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("dependency_injection"))
+            .filter(item -> item.caller().contains("Host202dClean#widget"))
+            .count(),
+        "the clean host's admit FIRES — the scan is alive, the refusal"
+            + " is the veto's, never a silent drop");
   }
 
   /**
@@ -19048,6 +19065,24 @@ final class FrameworkEntrypointFactsTest {
             .count(),
         "the unterminated star supplies — the admit abstains; facts: "
             + injections);
+    write(root, "demo/Host202gClean.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static p.Holder.*;
+        \u0040ApplicationScoped
+        public class Host202gClean {
+          \u0040Inject Widget202g widget;
+        }
+        """);
+    SemanticCallFacts factsClean = analyze(AnalysisContext.Framework.QUARKUS,
+        root, List.of(metadata("quarkus-cdi-annotations")));
+    assertEquals(1, factsClean.frameworkFacts().stream()
+            .filter(item -> item.relationshipType().equals("dependency_injection"))
+            .filter(item -> item.caller().contains("Host202gClean#widget"))
+            .count(),
+        "the TERMINATED star's host admits — the scan is alive, the"
+            + " abstention is the retain's, never a silent drop");
   }
 
   /**
