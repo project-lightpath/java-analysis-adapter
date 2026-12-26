@@ -187,7 +187,7 @@ final class PermitsAstIndex {
       if (!errorSentinel) {
         return false;
       }
-      if (foldedSentinel(source)) {
+      if (staticImport && foldedSentinel(source)) {
         return true;
       }
       if (!staticImport || start < 0 || end <= start
@@ -195,7 +195,7 @@ final class PermitsAstIndex {
         return false;
       }
       String stripped = source.substring((int) start, (int) end)
-          .replaceAll("\\s+", "");
+          .replaceAll("\\s+", "").replaceAll("/\\*.*?\\*/", "");
       return stripped.contains(".*") && !stripped.endsWith(";");
     }
 
@@ -214,7 +214,7 @@ final class PermitsAstIndex {
       // at EOF or before the next token) counts — the star shape is
       // the semantics, the semicolon is not.
       String stripped = source.substring((int) start, (int) end)
-          .replaceAll("\\s+", "");
+          .replaceAll("\\s+", "").replaceAll("/\\*.*?\\*/", "");
       return stripped.endsWith(".*;") || stripped.endsWith(".*");
     }
   }
