@@ -400,8 +400,11 @@ static boolean hasModifier(String block, String modifier) {
     boolean topLevelProduces = QualifiedCanonicalResolution
         .cuTopLevelTypeNamed(file, "Produces");
     // An INHERITED member type named Produces shadows BOTH import
-    // paths at once (JLS 6.4.1: inherited member types sit ABOVE a
-    // single-type import; BODY-scoped IncludingSelf — the producer
+    // paths at once (javac-probed, the k182b receipt: with the
+    // canonical single-type import present, an inherited member
+    // class named Produces still wins — javac rejects the
+    // annotation application, so the import does NOT shadow the
+    // inherited member; BODY-scoped IncludingSelf — the producer
     // METHOD's declaring type is the owner, so the owner's own
     // single-level inherited members are in scope, JLS 6.3). An
     // unresolvable level contributes NO names (the shadow cannot

@@ -340,9 +340,11 @@ abstract class SourceMetadataScannerRepositoryLayer
    * {@code Query$Other}; the lookahead rejects any name that merely
    * starts with Query, after consuming any trailing ignorable-or-
    * format run (javac probed folding a TRAILING {@code \u0001},
-   * {@code \u200C}, and {@code \u00AD} — the declared name IS Query in
-   * all three; a FORMAT ignorable MID-name stays distinct,
-   * k353u's premise). An identifier-ignorable control INSIDE the
+   * {@code \u200C}, and {@code \u00AD} — the declared name IS
+   * Query in all three, javac's "should be declared in a file named
+   * Query.java"; the JLS 3.8 identifier-part reading predicts the
+   * opposite, the k198 divergence class; a FORMAT ignorable
+   * MID-name stays distinct, k353u's premise). An identifier-ignorable control INSIDE the
    * declared name ({@code Que\u0001ry}, legal Java to javac) is
    * invisible to this raw scan — the pre-existing declaration-side
    * gap, a missed shadow; closure: #409. Two more pre-existing gaps

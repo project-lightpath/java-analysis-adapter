@@ -157,6 +157,18 @@ final class FrameworkRouteScanning {
           && quarkusClassPath && classPaths.isEmpty()) {
         return false;
       }
+      // The class-lane escape decline (the mirror image of the method
+      // arm's suppression): an escape-declined qualified class-level
+      // @Path drops surfaceDeclared, so the gate above cannot fire —
+      // the raw probe restores the unestablishable-path suppression
+      // (a missed route, never a degraded method-only route).
+      if (framework == AnalysisContext.Framework.QUARKUS
+          && !quarkusClassPath && classPaths.isEmpty()
+          && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
+          && rawBlockCarriesQualifiedPath(classBlock, "Path",
+              AnnotationSurfaceRegistry.Kind.ROUTE_CLASS_GATE)) {
+        return false;
+      }
       return framework != AnalysisContext.Framework.SPRING_BOOT
           || !scanner.canonicalSpringAnnotation(file, classBlock, "RequestMapping")
           || !classPaths.isEmpty();
@@ -401,12 +413,21 @@ final class FrameworkRouteScanning {
      */
     private static boolean rawMethodBlockCarriesQualifiedPath(
         RouteAnnotationRequest request, MethodInfo method) {
-      String masked =
-          SourceMetadataScanner.maskAnnotationArguments(method.annotationBlock());
+      return rawBlockCarriesQualifiedPath(method.annotationBlock(), "Path",
+          AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE);
+    }
+
+    /**
+     * Whether the MASKED block carries a QUALIFIED canonical Path
+     * occurrence of the given row kind — the escape-decline probe
+     * shared by the method and class lanes.
+     */
+    private static boolean rawBlockCarriesQualifiedPath(
+        String block, String name, AnnotationSurfaceRegistry.Kind kind) {
+      String masked = SourceMetadataScanner.maskAnnotationArguments(block);
       java.util.Set<String> canonical = AnnotationSurfaceRegistry.canonicalSet(
-          AnnotationSurfaceRegistry.row(
-              AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path"));
-      return SourceMetadataScanner.annotationOccurrences(masked, "Path")
+          AnnotationSurfaceRegistry.row(kind, name));
+      return SourceMetadataScanner.annotationOccurrences(masked, name)
           .stream()
           .map(occurrence -> SourceMetadataScanner.annotationType(
               occurrence.source()))

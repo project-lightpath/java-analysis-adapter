@@ -99,18 +99,16 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
     }
     List<String> imported = importedTypes(normalized, sourceFile);
     // On an escape-bearing file the inherited-member precedence over
-    // the single-type import is UNDECIDABLE whenever the enclosing
-    // type has — or may have — any parent (JLS 6.4.1: an inherited
-    // member type outranks the single-type import in the body): the
-    // explicit-import admit fails closed locally (no walk, no
-    // ordering dependency — the enclosing type's own header is the
-    // only input). A type with NO extends/implements clause has no
-    // inherited members and keeps the admit; an unlocatable enclosing
-    // type is undecidable and fails closed too.
-    boolean parentsUndecidable = MintArbitrationImportGuards
-        .unicodeEscapePresent((SourceMetadataScanner) this, sourceFile)
-        && enclosingTypeMayHaveParents(sourceFile, offset);
-    if (imported.size() == 1 && !parentsUndecidable) {
+    // the single-type import is UNDECIDABLE (JLS 6.4.1: an inherited
+    // member type — of ANY enclosing level, JLS 6.5.5.1 — outranks
+    // the single-type import in the body; an escape-spelled extends
+    // keyword is invisible to the raw header scan): the explicit-
+    // import admit fails closed for the WHOLE file (the over-close
+    // direction, receipted — an escape file with provably no parents
+    // also declines; closure: #403).
+    boolean fileUndecidable = MintArbitrationImportGuards
+        .unicodeEscapePresent((SourceMetadataScanner) this, sourceFile);
+    if (imported.size() == 1 && !fileUndecidable) {
       return Optional.of(normalizeDeclaredTypeName(imported.get(0), sourceFile));
     }
     List<String> declared = declaredOwnerCandidates(normalized, sourceFile, offset);
@@ -150,30 +148,6 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
         .filter(Objects::nonNull)
         .distinct()
         .toList();
-  }
-
-  /**
-   * Whether the enclosing type at the site offset has — or may
-   * have — any parent: TRUE when an extends/implements clause is
-   * present in the type's header, or when the enclosing type cannot
-   * be located (undecidable). A type with no clause and a locatable
-   * reference has no inherited members.
-   */
-  private boolean enclosingTypeMayHaveParents(SourceFile sourceFile, int offset) {
-    TypeReference reference = findTypeReference(
-        typeContaining(sourceFile, offset));
-    if (reference == null) {
-      return true;
-    }
-    String source = SourceMetadataScannerFileExtracts.of(sourceFile)
-        .literalMaskedSource();
-    int opening = typeBodyOpening(source, reference.type().start());
-    if (opening < 0) {
-      return true;
-    }
-    String header = source.substring(reference.type().start(), opening);
-    return parentSpellings(reference.type(), header).stream()
-        .anyMatch(spelling -> !spelling.isBlank());
   }
 
   String resolveParentType(String spelling, TypeReference reference) {

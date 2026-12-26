@@ -122,30 +122,58 @@ final class FrameworkConditionProfileValues {
         // The escape-decline consequence (the row-form sibling of the
         // Spring boolean arm's fix): the canonical gate may have
         // dropped a QUALIFIED canonical occurrence the raw block
-        // still carries. The RAW lane restores ONLY the qualified
-        // canonical occurrences' arguments (simple-name occurrences
-        // are not restored — the matrix's escape-spelled simple
-        // fixtures keep their receipted lanes; genuine namesake
-        // declines are not resurrected — not escape-bearing).
-        // The RAW block (arguments preserved — maskAnnotationArguments
-        // blanks argument interiors, so the masked form would yield
-        // whitespace-only values); the QUALIFIED-canonical filter
-        // carries the nesting discipline. RESIDUAL (receipted): a
-        // value-nested qualified canonical occurrence
-        // (@Carrier(@ConditionalOnProperty(...))) also restores
-        // presence on an escape file — the decline direction (the
-        // abstention fires), never a mint; closure: #409.
-        guarded = SourceMetadataScanner.annotationOccurrences(
-                block, row.simpleName())
-            .stream()
-            .filter(occurrence -> {
-              String type = SourceMetadataScanner.annotationType(
-                  occurrence.source());
-              return type.contains(".")
-                  && AnnotationSurfaceRegistry.canonicalSet(row).contains(type);
-            })
-            .map(occurrence -> occurrence.arguments())
-            .toList();
+        // still carries. Only QUALIFIED canonical occurrences
+        // restore presence (simple-name occurrences are not restored
+        // — the matrix's escape-spelled simple fixtures keep their
+        // receipted lanes; genuine namesake declines are not
+        // resurrected — not escape-bearing).
+        // MASKED-locate, RAW-extract: the mask (literal/comment
+        // interiors blanked, offsets preserved) locates the
+        // occurrences (a string-literal pseudo-match never counts),
+        // and the arguments are re-extracted from the RAW block at
+        // the same offsets (the masked form would yield
+        // whitespace-only values). Only QUALIFIED canonical
+        // occurrences restore presence.
+        String maskedBlock = SourceMetadataScanner.maskAnnotationArguments(block);
+        java.util.List<SourceMetadataScannerState.AnnotationOccurrence> located =
+            SourceMetadataScanner.annotationOccurrences(maskedBlock, row.simpleName())
+                .stream()
+                .filter(occurrence -> {
+                  String type = SourceMetadataScanner.annotationType(
+                      occurrence.source());
+                  return type.contains(".")
+                      && AnnotationSurfaceRegistry.canonicalSet(row).contains(type);
+                })
+                .toList();
+        guarded = new java.util.ArrayList<>();
+        for (SourceMetadataScannerState.AnnotationOccurrence occurrence : located) {
+          String maskedSource = occurrence.source();
+          int rawStart = maskedBlock.indexOf(maskedSource);
+          if (rawStart < 0) {
+            continue;
+          }
+          int parenStart = block.indexOf('(', rawStart);
+          if (parenStart < 0) {
+            continue;
+          }
+          int depth = 0;
+          int scan = parenStart;
+          while (scan < block.length()) {
+            char current = block.charAt(scan);
+            if (current == '(') {
+              depth++;
+            } else if (current == ')') {
+              depth--;
+              if (depth == 0) {
+                break;
+              }
+            }
+            scan++;
+          }
+          if (scan < block.length()) {
+            guarded.add(block.substring(parenStart + 1, scan));
+          }
+        }
       }
       textualPerName.put(row.simpleName(), guarded);
       // #268-CR §1.3 (CodeRabbit F3/F4): the trust-and-mark probe per
