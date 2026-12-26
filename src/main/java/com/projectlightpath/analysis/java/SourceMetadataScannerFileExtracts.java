@@ -81,7 +81,15 @@ final class SourceMetadataScannerFileExtracts {
   private List<FieldCandidate> fieldCandidates;
   private List<String> importedNames;
   private Set<String> onDemandImportPackages;
-  private volatile int[] importTokenPositions;  private final Map<Integer, SourceMetadataScannerTextLayer16.ContainingName> typeContaining =
+  private volatile int[] importTokenPositions;
+
+  /** The coverage verdict's memo (the O(tokens x facts) loop runs once
+   *  per facts identity, not per consult — the third re-derivation). */
+  private volatile CoverageMemo importCoverageMemo;
+
+  /** The memoized coverage verdict, keyed by the facts list identity. */
+  private record CoverageMemo(List<PermitsAstIndex.ImportFact> facts,
+      List<PermitsAstIndex.ImportFact> verdict) {}  private final Map<Integer, SourceMetadataScannerTextLayer16.ContainingName> typeContaining =
       new HashMap<>();
   private final Map<Integer, MethodInfo> methodContaining = new HashMap<>();
   private Map<Integer, Integer> localOrdinals;
@@ -391,7 +399,11 @@ final class SourceMetadataScannerFileExtracts {
     synchronized (this) {
       if (importTokenPositions == null) {
         importTokenPositions = collectImportTokenPositions(literalMaskedSource);
+        importCoverageMemo = null;
       }
+    }
+    if (importCoverageMemo != null && importCoverageMemo.facts() == facts) {
+      return importCoverageMemo.verdict();
     }
     // Coverage is one-directional: every COUNTED import token must be
     // covered by a fact span; a fact without a counted token (the
@@ -400,22 +412,27 @@ final class SourceMetadataScannerFileExtracts {
     // positions align with the parse spans. An uncovered token means
     // javac dropped an import the textual arm still sees — the facts
     // are incomplete, never served as authoritative.
+    List<PermitsAstIndex.ImportFact> verdict;
     if (facts.size() < importTokenPositions.length) {
-      return null;
-    }
-    for (int tokenStart : importTokenPositions) {
-      boolean covered = false;
-      for (PermitsAstIndex.ImportFact fact : facts) {
-        if (fact.start() <= tokenStart && tokenStart < fact.end()) {
-          covered = true;
+      verdict = null;
+    } else {
+      verdict = facts;
+      for (int tokenStart : importTokenPositions) {
+        boolean covered = false;
+        for (PermitsAstIndex.ImportFact fact : facts) {
+          if (fact.start() <= tokenStart && tokenStart < fact.end()) {
+            covered = true;
+            break;
+          }
+        }
+        if (!covered) {
+          verdict = null;
           break;
         }
       }
-      if (!covered) {
-        return null;
-      }
     }
-    return facts;
+    importCoverageMemo = new CoverageMemo(facts, verdict);
+    return verdict;
   }
 
   /** import-keyword occurrences at identifier boundaries (the loose
