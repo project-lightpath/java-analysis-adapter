@@ -10,13 +10,13 @@ sweep census is the sibling-sweep step of record.
 
 All six flagged lines are THIS PR's own S1a commits (git blame at the
 reviewed head e4dc8fab): findings 1, 2, 4, 5, 6 are NEW (defects in
-the PR's own new code — full loop treatment); finding 3 is a
-RE-DERIVED RECEIPT (the #436 balanced-shortfall contrivance,
-receipted in the PR body and the resolution record — the reviewer
-rejected the receipt and the owner ruled 2026-12-26 to fix it on
-this PR, which is the owner override the receipt mechanism defers
-to; recorded here so the next pass does not re-litigate). Zero
-findings pre-date the PR's base.
+the PR's own new code — full loop treatment); finding 3 is NEW by the blame rule (round-1 finding on this PR's
+own code) whose CONSTRUCT carries the #436 balanced-shortfall
+receipt — the reviewer rejected the receipt and the owner ruled
+2026-12-26 to fix it on this PR (the owner override the receipt
+mechanism defers to; recorded here so the next pass does not
+re-litigate, and labeled NEW so the convergence signal stays
+calibrated). Zero findings pre-date the PR's base.
 
 ## 0. The class and the per-family rule
 
@@ -162,13 +162,22 @@ import must remain accepted." Fixture: `import jakarta.ws.rs.*;`
 + `import jakarta.ws.rs.P\u0061th;` + `import static
 other.Holder.P\u0061th;` + `@Path("/") class Usage {}` where
 other.Holder declares a public member annotation named Path →
-UNPROVABLE, never PROVEN_CANONICAL. Fix: wellFormedSingleStaticPrefixes
-(:718-745) migrates to the covered facts (staticImport && !onDemand
-&& !errorSentinel, name ends with the simpleName → prefix); the
-textual regex becomes the degradation lane; the R18-5 malformed
+UNPROVABLE, never PROVEN_CANONICAL. Fix (r3 amendment — the sentinel interaction): wellFormedSingle-
+StaticPrefixes (:718-745) becomes facts ∪ textual (the §0 union
+rationale verbatim): the covered facts arm contributes
+(staticImport && !onDemand && !errorSentinel, name CONTAINS a dot and
+ends with the simpleName → prefix — the explicit dot guard, r3 nit);
+the textual arm runs UNCHANGED beside it (not as the fallback lane —
+it is the malformed-retain arm: a single-static-shaped sentinel like
+`import static other.int.Path;` is MATCHED by today's textual regex
+(`int` is identifier-chars) and must stay in the view, else the
+kind consult's UNKNOWN → static_import_kind_unresolved → UNPROVABLE
+chain is LOST and the fix re-creates the very wrong-definite class
+this plan closes). Dedup by addDeduplicated. The R18-5 malformed
 REASON rules (:747+) stay untouched (frozen family); without the
 competing static import the folded canonical must remain accepted
-(the control cell). SIBLING SWEEP RECEIPT (inverse census): the
+(the control cell). RED cell + coverage row added for the sentinel
+retain. SIBLING SWEEP RECEIPT (inverse census): the
 OTHER raw-text import matchers in main are the receipted degradation
 lanes (TL05/TL06/ConfigurationLayer/FrameworkMainMethodScanning/
 MalformedImportScanning) or always-textual by receipt
@@ -233,10 +242,15 @@ every probe re-run at head, the boundary-fix blast-radius receipt =
 the FULL adapter-test green run (r1 finding 7 — the #264 four-pin
 check alone under-receipts; any existing fixture relying on
 pos==end over-sentinel flips and the suite is the detector), the saga
-detector at zero. PRE-PUSH TOPOLOGY: the fan-out area subagents
-(plan-conformance + finding-grounded fresh-eyes over the CUMULATIVE
-diff, fresh context, narrow charters) then ONE chained synthesis
-subagent (dedupe + second-order interactions); then the OCR GATE
+detector at zero. PRE-PUSH TOPOLOGY: the fan-out area subagents over the CUMULATIVE
+diff (fresh context, narrow charters): plan-conformance,
+finding-grounded fresh-eyes, AND the test-hygiene charter
+(pins-nothing fixtures, save/restore correctness, leak pins, plus
+the repo risk-surface lenses); then ONE chained synthesis subagent
+(dedupe + second-order interactions), LOOPED with any area whose
+surface changed until no actionable items and per-finding
+confidence >90% per the coderabbit-review-loop definition; then the
+OCR GATE
 re-run (the marker is stale at 7c48bf9d) — ensemble form for the
 exit pass (4 config-verified runs; a single zero is weak). The
 round's dispositions land in docs/resolutions/ (GitHub is not the
@@ -275,6 +289,10 @@ not counted (their facts exist without tokens), probed.
 | CR#5 no new reason minted | WBR conflict block | the frozen-vocabulary receipt | |
 | CR#6 static-prefix migration | WBR:718-745 | the folded Path conflict cell | |
 | CR#6 canonical-alone accepted | same | the control cell | |
+| CR#6 sentinel retained in view | same | the `other.int.Path` sentinel cell (union) | |
+| CR#6 malformed rules untouched | WBR:747+ | fact-cited NA: the frozen family is not edited | |
+| CR#1 no-sentinel behavior preserved | MintArbitration:486-501 | the no-sentinel control cell | |
+| r2-B spaced-dot classification | the slice check | the `Holder . * ;` sentinel cell | |
 | Sibling 2.1 isEmpty-no-proof | AnnotationSurfaceWildcard:321 | the control cell | |
 | Siblings 2.2/2.4 admits | SourceMetadataScanner:253/:276 | the staticForName/proxy cells | |
 | Producer: spans valid | PermitsAstIndex | 15-shape probe set (pinned JDK) | |
