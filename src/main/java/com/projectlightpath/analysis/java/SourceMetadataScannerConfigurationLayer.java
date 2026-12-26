@@ -122,6 +122,16 @@ abstract class SourceMetadataScannerConfigurationLayer
           packages.add(fact.qualifiedName());
         }
       }
+      // The union arm (a sentinel unit keeps the textual retain —
+      // the same discipline as the other migrated lanes; the
+      // malformed retains never resolve, decline-safe).
+      if (SourceMetadataScannerFileExtracts.importSentinelPresent(file)) {
+        Matcher onDemand = Pattern.compile("import\\s+([\\w.]+)\\.\\*\\s*;").matcher(
+            maskStringLiterals(file.structuralSource()));
+        while (onDemand.find()) {
+          packages.add(onDemand.group(1));
+        }
+      }
     } else {
       Matcher onDemand = Pattern.compile("import\\s+([\\w.]+)\\.\\*\\s*;").matcher(
           maskStringLiterals(file.structuralSource()));
