@@ -742,6 +742,13 @@ final class WildcardBindingResolution {
         .indexOf('.') >= 0;
   }
 
+  /** The kind consult's sentinel marker: a single-static-shaped
+   *  multi-segment sentinel names something unresolvable — the kind
+   *  consult returns UNKNOWN for it and the unresolved-kind
+   *  abstention fires (never a legal prefix: '<' is not an
+   *  identifier). */
+  private static final String SENTINEL_PREFIX_MARKER = "<sentinel>";
+
   /**
    * The WELL-FORMED single-static prefixes naming {@code simpleName}
    * (the kind gate's consult surface), as the facts ∪ textual union —
@@ -761,9 +768,28 @@ final class WildcardBindingResolution {
     List<String> prefixes = new ArrayList<>();
     List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);
+    String source = file.source();
     if (facts != null) {
       for (PermitsAstIndex.ImportFact fact : facts) {
-        if (!fact.staticImport() || fact.onDemand() || fact.errorSentinel()) {
+        if (!fact.staticImport() || fact.onDemand()) {
+          continue;
+        }
+        if (fact.errorSentinel()) {
+          // The FOLDED sentinel retain: a single-static-shaped
+          // multi-segment sentinel (import static other.i\\u0069nt.Path; —
+          // the escape folds to a keyword, javac rejects the line, the
+          // name is emptied, and BOTH the textual regex and the
+          // clean-facts filter are blind) still NAMES something — the
+          // kind consult cannot resolve it, so the marker registers
+          // the unresolved-kind abstention rather than vanishing and
+          // letting the canonical prove. Name-INDEPENDENT (the R18-5
+          // discipline: the grammar error types the whole unit); a
+          // fixed marker, never a spelling — the name is unrecoverable
+          // and slice surgery would be regex-parsing-Java-syntax.
+          if (!fact.onDemandShapedSentinel(source)
+              && sliceContainsDot(source, fact)) {
+            addDeduplicated(prefixes, SENTINEL_PREFIX_MARKER);
+          }
           continue;
         }
         int dot = fact.qualifiedName().lastIndexOf('.');
