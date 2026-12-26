@@ -342,14 +342,16 @@ final class WsQualifiedAnnotationNameTest {
 
   /**
    * Static-import lane agreement (the ensemble's 4/4 HIGH, REFUTED by
-   * probe): the textual arm's regex cannot match a static import line
-   * at all (the capture stalls at {@code static}); the facts lane's
-   * deliberate !staticImport skip closes that blindness in the
-   * DECLINE direction. Both lanes return false for the pinned
-   * static shapes (foreign and canonical) — a future lane change
-   * cannot silently admit static imports (probe: javac parses
-   * isStatic=true, qid=com.example.Produces; the decision stays
-   * false).
+   * probe — the PROBED premise, corrected): TL05's CDI_PRODUCER_
+   * IMPORT pattern cannot match a static import line (probed directly
+   * against the pattern: "no match" for both static shapes — the
+   * capture stalls at {@code static}, which sits in no segment class
+   * before the first dot-join); the facts lane's deliberate
+   * !staticImport skip closes that blindness in the DECLINE direction.
+   * Both lanes return false for the pinned static shapes (foreign and
+   * canonical) — a future lane change cannot silently admit static
+   * imports (probe: javac parses isStatic=true,
+   * qid=com.example.Produces; the decision stays false).
    */
   @Test
   void staticImportsNeverAdmitTheProducerOnEitherLane() {

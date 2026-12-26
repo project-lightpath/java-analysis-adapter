@@ -43,10 +43,11 @@ import org.junit.jupiter.api.io.TempDir;
  * retirement's per-site facts-arm receipts).
  * </ul>
  *
- * <p>The 51 pinned cells of
+ * <p>The 52 pinned cells of
  * {@code WildcardSameCompilationUnitExtendsTest} run UNCHANGED as the
- * no-flip contract; this class pins the sanctioned flips with their
- * receipts (each closes a #264 residual named in the cell).
+ * no-flip contract (tree-verified count); this class pins the
+ * sanctioned flips with their receipts (each closes a #264 residual
+ * named in the cell).
  */
 final class PermitsIndexBoundaryMigrationTest {
 
