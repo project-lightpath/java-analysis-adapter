@@ -370,13 +370,14 @@ class PermitsTypeDeclarationsTest {
     // The guard's REAL-source trigger is the javac-REJECTED semi-body
     // shape — `class A;` parses with trees but the text tuple set is
     // not covered, so the file degrades whole (indexUsed=false, no
-    // facts, the text list served). Every javac-VALID probed shape
-    // keeps the index authoritative: comment-resident lookalikes
-    // never reach the text list, unicode-escaped keywords are the
-    // sanctioned SUPERSET direction, unterminated braces or stray
-    // brackets stay covered — the modifier consults reach the FACTS
-    // arm for every parse-recoverable unit, the regex arms fire only
-    // in the degradation lane.
+    // facts, the text list served). The probed list mixes javac-VALID
+    // shapes (comment-resident lookalikes, unicode-escaped keywords,
+    // records, $ names, nested anonymous-class members) with
+    // javac-REJECTED RECOVERY shapes (unterminated braces, stray
+    // brackets) — every parse-recoverable unit stays index-owned:
+    // lookalikes never reach the text list, escaped keywords are the
+    // sanctioned SUPERSET direction, and the modifier consults reach
+    // the FACTS arm; the regex arms fire only in the degradation lane.
     String semi = "class A;\nclass B { }";
     PermitsTypeDeclarations.Authority rejected =
         PermitsTypeDeclarations.authority(semi, masked(semi), false);
@@ -395,7 +396,8 @@ class PermitsTypeDeclarationsTest {
       PermitsTypeDeclarations.Authority valid =
           PermitsTypeDeclarations.authority(raw, masked(raw), false);
       assertTrue(valid.indexUsed(),
-          "javac-valid shape must stay index-owned: " + raw);
+          "parse-recoverable shape (valid or javac-rejected recovery)"
+              + " must stay index-owned: " + raw);
       for (SourceMetadataScannerState.TypeInfo type
           : valid.declarations()) {
         assertTrue(valid.factsByStart().containsKey(type.start()),
@@ -406,9 +408,9 @@ class PermitsTypeDeclarationsTest {
 
   @Test
   void authorityCarriesImportFactsWhenIndexUsed() {
-    // The index-used Authority exposes the unit's import facts; the
-    // fallback channels expose NONE — import reads fall back to the
-    // textual arms, never read facts that were not made authoritative.
+    // The index-used Authority exposes the unit's import facts; a
+    // unit with no imports exposes NONE — import readers never see
+    // facts that were not made authoritative.
     PermitsTypeDeclarations.Authority indexed =
         PermitsTypeDeclarations.authority(
             "import p.Holder;\nimport static p.Holder.CONST;\n"
@@ -422,9 +424,13 @@ class PermitsTypeDeclarationsTest {
     assertTrue(indexed.imports().get(1).staticImport());
     assertEquals("p.Holder.CONST",
         indexed.imports().get(1).qualifiedName());
-    PermitsTypeDeclarations.Authority fallback =
+    PermitsTypeDeclarations.Authority empty =
         PermitsTypeDeclarations.authority(
             "%%%%%%", masked("%%%%%%"), false);
-    assertTrue(fallback.imports().isEmpty());
+    assertTrue(empty.indexUsed(),
+        "the unparsable-but-recoverable source stays index-owned");
+    assertEquals(textLayer(masked("%%%%%%")), empty.declarations());
+    assertTrue(empty.imports().isEmpty(),
+        "an index-owned unit with no imports exposes zero facts");
   }
 }

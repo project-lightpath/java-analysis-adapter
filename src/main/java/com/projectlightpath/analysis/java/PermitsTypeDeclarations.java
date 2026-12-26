@@ -61,13 +61,6 @@ final class PermitsTypeDeclarations {
       boolean indexUsed,
       java.util.Map<Integer, PermitsAstIndex.TypeFacts> factsByStart,
       List<PermitsAstIndex.ImportFact> imports) {
-    /** The pre-S1a three-arg shape (the test seams). */
-    Authority(
-        List<SourceMetadataScannerState.TypeInfo> declarations,
-        boolean indexUsed,
-        java.util.Map<Integer, PermitsAstIndex.TypeFacts> factsByStart) {
-      this(declarations, indexUsed, factsByStart, List.of());
-    }
   }
 
   private PermitsTypeDeclarations() {}
@@ -231,8 +224,10 @@ final class PermitsTypeDeclarations {
     int us = 0;
     // JLS 3.3: only a lowercase 'u' — javac rejects \U0063 as an
     // illegal escape (probed 17.0.21.1+2/25.0.5.1+2), so the fold
-    // mirrors javac exactly and never validates a keyword over an
-    // escape javac would not translate (the ImportGuards discipline).
+    // never validates a keyword over an escape javac would not
+    // translate. The us<8 cap diverges from javac (which folds any
+    // number of u's): beyond eight the fold stops consuming, so a
+    // nine-u escape is read as malformed here, folded there.
     while (cursor < maskedSource.length()
         && maskedSource.charAt(cursor) == 'u'
         && us < 8) {

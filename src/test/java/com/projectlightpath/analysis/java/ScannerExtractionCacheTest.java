@@ -667,7 +667,7 @@ class ScannerExtractionCacheTest {
   private static SourceFile importLaneSource(String source, boolean implicitClass) {
     String structural = JavaSourceText.stripComments(source);
     return new SourceFile(
-        Path.of("importlane" + Math.abs(source.hashCode())
+        Path.of("importlane" + Math.floorMod(source.hashCode(), Integer.MAX_VALUE)
             + SYNTHETIC.incrementAndGet() + ".java"),
         "synthetic.java",
         source,
