@@ -26,6 +26,10 @@ final class ArcVetoScanning {
   private static final Set<String> VETOED_CANONICAL_NAMES =
       Set.of("jakarta.enterprise.inject.Vetoed");
 
+  /** The canonical FQN of the method-level ArC producer veto. */
+  private static final Set<String> VETOED_PRODUCER_CANONICAL_NAMES =
+      Set.of("io.quarkus.arc.VetoedProducer");
+
   /**
    * True when the declaring type carries a canonical `@Vetoed`
    * (jakarta only) on its own annotation block. Deliberately does NOT
@@ -96,11 +100,41 @@ final class ArcVetoScanning {
     if (qualified) {
       return true;
     }
+    // The qualified spelling is self-identifying and ALWAYS applies
+    // (the class contract) — the root-shadow consult declines
+    // qualified occurrences on escape-bearing files, so this RAW
+    // fallback re-arms the veto there: a kept veto abstains evidence,
+    // a lost one fabricates a bean (the fail-armed direction; the
+    // over-veto on an escape file whose root is genuinely shadowed
+    // is the accepted decline-direction residual, closure: #409).
+    if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
+        && annotationQualifiedPresent(block, "Vetoed", VETOED_CANONICAL_NAMES)) {
+      return true;
+    }
     return simple
         && !SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
             file, "Vetoed", declaringType)
         && !InheritedSuperclassResolution.inheritedMemberTypeShadowsImport(
             scanner, file, "Vetoed", declaringType);
+  }
+
+  /**
+   * Whether an argument-masked block textually carries a QUALIFIED
+   * canonical occurrence of one annotation family — the escape-file
+   * fallback's raw probe (the qualified spelling needs no import
+   * resolution, so the raw view suffices for the fail-armed
+   * direction). An escape INSIDE the annotation name itself
+   * ({@code Vetoed}) matches neither this probe nor the occurrence
+   * scan above — the same fail-open shape the textual occurrence scan
+   * always had; closure: #409.
+   */
+  private static boolean annotationQualifiedPresent(
+      String block, String simpleName, Set<String> canonical) {
+    return SourceMetadataScanner.annotationOccurrences(block, simpleName)
+        .stream()
+        .map(occurrence -> SourceMetadataScanner.annotationType(
+            occurrence.source()))
+        .anyMatch(canonical::contains);
   }
 
   /**
@@ -110,6 +144,51 @@ final class ArcVetoScanning {
    */
   static boolean isCanonicalVetoedName(String capture) {
     return VETOED_CANONICAL_NAMES.contains(capture);
+  }
+
+  /**
+   * Whether one METHOD's annotation block declares a canonical
+   * {@code io.quarkus.arc.VetoedProducer} — the METHOD-level producer
+   * veto: ArC excludes a vetoed producer method before the findBeans
+   * add, so such a method grants its declaring class NO bean
+   * evidence. The canonical set is the single FQN — javax has no
+   * VetoedProducer (the annotation is ArC-specific, introduced
+   * jakarta-only; javax.enterprise.inject never carried it); a simple spelling binds through the canonical
+   * single-type import (the first arm's canonical occurrences) or,
+   * without one, through the shared wildcard-shadow consult
+   * ({@code wildcardSimpleNameAdmitted}, the drift rule). The
+   * consumer is #356's
+   * {@code FrameworkBeanScanning.producerEvidenceOwners} — the method
+   * is interim-dead until that wiring lands (the
+   * {@code explicitCdiProducerImport} precedent).
+   */
+  static boolean isArcVetoedProducerMethod(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock) {
+    String block = SourceMetadataScanner.maskAnnotationArguments(rawBlock);
+    boolean canonicalVeto = !SourceMetadataScanner.canonicalAnnotationOccurrences(
+            scanner, InheritedShadowScope.BODY,
+            file, owner, block, "VetoedProducer",
+            VETOED_PRODUCER_CANONICAL_NAMES, false)
+            .isEmpty();
+    // The same fail-armed fallback as the class-level veto: a
+    // QUALIFIED canonical VetoedProducer occurrence on an
+    // escape-bearing file vetoes. RESIDUAL (the same fail-open
+    // class the class-level helper receipts to #409): a SIMPLE
+    // spelling whose canonical import is escape-spelled is invisible
+    // to every arm here (the raw occurrence scan, the qualified-only
+    // fallback, and the wildcard consult's escape guard), so the
+    // veto is lost on that one shape; closure: #409.
+    if (canonicalVeto
+        || (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
+            && annotationQualifiedPresent(
+                block, "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES))) {
+      return true;
+    }
+    return MintArbitration.wildcardSimpleNameAdmitted(
+        scanner, file, owner, block,
+        "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES);
   }
 
   private ArcVetoScanning() {}

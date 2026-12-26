@@ -114,21 +114,71 @@ final class FrameworkConditionProfileValues {
     Map<String, List<String>> trustedPerName = new LinkedHashMap<>();
     Map<String, Boolean> mirrorAnsweredPerName = new LinkedHashMap<>();
     for (AnnotationSurfaceRegistry.AnnotationSurfaceRow row : rows) {
-      textualPerName.put(row.simpleName(),
+      List<String> guarded =
           AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
-              scanner, row, file, owner, block));
-      // #268-CR §1.3 (CodeRabbit F3/F4): the trust-and-mark probe per
-      // row — NULL when it declines. The probe's trusted SOURCES feed
-      // the core's trusted arm; the mirror-answered flag feeds the
-      // marker rule.
-      trustedPerName.put(row.simpleName(),
-          AnnotationSurfaceWildcard.trustedSources(scanner, row, file, owner, block));
+              scanner, row, file, owner, block);
+      boolean escapeRestored = false;
+      if (guarded.isEmpty()
+          && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
+        // The escape-decline consequence (the row-form sibling of the
+        // Spring boolean arm's fix): the canonical gate may have
+        // dropped a QUALIFIED canonical occurrence the raw block
+        // still carries. Only QUALIFIED canonical occurrences
+        // restore presence (simple-name occurrences are not restored
+        // — the matrix's escape-spelled simple fixtures keep their
+        // receipted lanes; genuine namesake declines are not
+        // resurrected — not escape-bearing).
+        // MASKED-locate, PRESENCE-ONLY restoration: the mask
+        // (literal/comment/argument interiors blanked, offsets
+        // preserved) locates the occurrences (pseudo-matches never
+        // count), and the restored entry carries only the masked
+        // occurrence — the controller's outcome for restored
+        // presence is the UNPROVABLE CONFLICT (the abstention), which
+        // never reads the argument values, so the blanked arguments
+        // are the correct restoration (the raw values are neither
+        // needed nor safely extractable across literal interiors).
+        String maskedBlock = SourceMetadataScanner.maskAnnotationArguments(block);
+        guarded = SourceMetadataScanner.annotationOccurrences(
+                maskedBlock, row.simpleName())
+            .stream()
+            .filter(occurrence -> {
+              String type = SourceMetadataScanner.annotationType(
+                  occurrence.source());
+              return type.contains(".")
+                  && AnnotationSurfaceRegistry.canonicalSet(row).contains(type);
+            })
+            .map(occurrence -> occurrence.arguments())
+            .toList();
+        escapeRestored = !guarded.isEmpty();
+      }
+      // The mirror-answered flag is computed BEFORE the escape check
+      // reads it (the check and the tail evidence both read the map;
+      // the put must precede the first read for the current row).
       mirrorAnsweredPerName.put(row.simpleName(),
           JavacFrameworkAnnotationValues
               .uniqueMirror(mirrors, row.simpleName(),
                   AnnotationSurfaceRegistry.canonicalSet(row))
               .flatMap(JavacFrameworkAnnotationValues::mirrorAnswer)
               .isPresent());
+      if (escapeRestored) {
+        // Restored presence answers as the UNATTRIBUTED CONFLICT
+        // directly (the boolean arm's semantics): the re-guess path
+        // would read the RAW block and could mint a textual answer
+        // over an unattributable occurrence. An ANSWERING mirror is
+        // also abstained — the blanked restored arguments can never
+        // satisfy the core's mirror-coverage parity, so the
+        // mirror-answered evidence is unreachable through this lane;
+        // the over-close is the receipted decline direction (the
+        // mirror's own lane answers when the occurrence is not
+        // escape-declined). Closure: #403.
+        return new BlockValues(List.of(), true, JavacAbstentionEvidence.NONE);
+      }
+      textualPerName.put(row.simpleName(), guarded);
+      // #268-CR §1.3: the trust-and-mark probe per row — NULL when
+      // it declines. The probe's trusted SOURCES feed the core's
+      // trusted arm.
+      trustedPerName.put(row.simpleName(),
+          AnnotationSurfaceWildcard.trustedSources(scanner, row, file, owner, block));
     }
     JavacFrameworkAnnotationValues.ValuesOutcome outcome =
         JavacFrameworkConditionValues.conditionAnnotationsOutcome(

@@ -191,6 +191,153 @@ final class WildcardBindingSkeletonTest {
         "the seam returns PROVEN_CANONICAL for the canonical single-type import");
   }
 
+  /**
+   * An ISO-CONTROL ignorable at a segment boundary of the canonical
+   * import is the SAME import to javac (probed: exit 0 — the
+   * four-case compile battery drops the ISO-CONTROL class anywhere
+   * in a token and the FORMAT class at a token's first position;
+   * only the FORMAT class mid-token is kept, k353u's premise), so
+   * the normalized capture must identify the canonical explicit
+   * import — PROVEN, never a fabricated SHADOWED verdict from the
+   * unnormalized FQN comparison.
+   */
+  @Test
+  void identifierIgnorableImportNormalizesToProvenCanonical()
+      throws IOException {
+    Path root = root("ignorable-import");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import jakarta.ws.rs\u0000.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+            + " { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the ignorable-bearing canonical import binds the site — "
+            + "PROVEN, no marker; facts: "
+            + AnnotationSurfaceMatrixSupport.routes(facts, CALLEE));
+    assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seamVerdict(root),
+        "the normalized capture identifies the canonical import");
+  }
+
+  /**
+   * The qualified-canonical value arm through the annotation-surface
+   * collectors: a member type named {@code jakarta} in scope at the
+   * method body binds the qualified {@code @jakarta.ws.rs.Path}
+   * spelling's root through itself (JLS 6.5.2/6.5.5.1) — javac binds
+   * the lookalike member annotation, so no real method mapping
+   * exists and no route is the javac-faithful outcome. Instrumented
+   * probe: the ladder's wildcard-binding adjudication answers
+   * NOT_WILDCARD_BOUND for every Path site in the root (a member
+   * type named jakarta shadows the on-demand import's package
+   * qualifier in the supply consult); the identical chain named
+   * {@code net} (the third fixture arm below) keeps the /api/items
+   * route, so the jakarta-root machinery is the discriminator. NO route mints for either
+   * method — decline-direction, never a fabricated value; closure:
+   * #409. The shadowed root mints NO fact at all (probed), so no
+   * fact-level abstention marker exists to assert beside the
+   * emptiness; the control root one over (/api/items) is the
+   * liveness proof against a scan abort or a silent drop.
+   */
+  @Test
+  void qualifiedCanonicalRootShadowDropsTheTrustedValueArm()
+      throws IOException {
+    Path root = root("qualified-root-shadow");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  public static class jakarta {\n"
+            + "    public static class ws {\n"
+            + "      public static class rs {\n"
+            + "        public @interface Path { String value() default \"\"; }\n"
+            + "        public @interface GET { }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "  @jakarta.ws.rs.Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  @Path(\"/plain\") @GET"
+            + " public String plain(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of());
+    assertRoutePaths(facts, "demo.Usage#plain", List.of());
+    Path controlRoot = root("qualified-root-shadow-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @jakarta.ws.rs.Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts control = quarkusRoutes(temp, controlRoot);
+    assertRoutePaths(control, CALLEE, List.of("/api/items"));
+    // The NET-chain discriminator: the identical nested chain named
+    // net does NOT shadow the on-demand import's package qualifier,
+    // so the qualified spellings bind the real annotations and the
+    // route stands — the jakarta-root machinery is what drops it.
+    Path netRoot = root("qualified-root-shadow-net");
+    write(netRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  public static class net {\n"
+            + "    public static class ws {\n"
+            + "      public static class rs {\n"
+            + "        public @interface Path { String value() default \"\"; }\n"
+            + "        public @interface GET { }\n"
+            + "      }\n"
+            + "    }\n"
+            + "  }\n"
+            + "  @jakarta.ws.rs.Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts net = quarkusRoutes(temp, netRoot);
+    assertRoutePaths(net, CALLEE, List.of("/api/items"));
+  }
+
+  /**
+   * An escape-bearing file's QUALIFIED method path must never degrade
+   * into an absent path: the class-level simple path plus the
+   * escape-declined qualified method value would otherwise emit the
+   * WRONG route (/api instead of /api/items) — the route is
+   * suppressed instead (a missed route, never a wrong one).
+   */
+  @Test
+  void escapeDeclinedQualifiedMethodPathSuppressesTheRoute() throws IOException {
+    Path root = root("escape-qualified-method-path");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") public class Usage {\n"
+            + "  int \\u0061ux = 1;\n"
+            + "  @jakarta.ws.rs.Path(\"/items\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of());
+    // The escape-free control twin: the identical fixture without the
+    // escape keeps the /api/items route — the zero above is the
+    // suppression's, never a scan abort or a silent drop.
+    Path controlRoot = root("escape-qualified-method-path-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") public class Usage {\n"
+            + "  @jakarta.ws.rs.Path(\"/items\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts control = quarkusRoutes(temp, controlRoot);
+    assertRoutePaths(control, CALLEE, List.of("/api/items"));
+  }
+
   @Test
   void nonCanonicalSingleTypeImportShadowsUnmarked() throws IOException {
     Path root = root("noncanonical-single-type");

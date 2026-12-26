@@ -126,7 +126,6 @@ final class SourceMetadataScanner extends SourceMetadataScannerFrameworkSupport 
     return isAnonymousOwner(owner) ? "unknown" : owner;
   }
 
-
   List<Route> routes(AnalysisContext.Framework framework) {
     return FrameworkScanning.routes(this, framework);
   }

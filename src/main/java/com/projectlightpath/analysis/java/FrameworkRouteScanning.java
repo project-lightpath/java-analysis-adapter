@@ -157,6 +157,18 @@ final class FrameworkRouteScanning {
           && quarkusClassPath && classPaths.isEmpty()) {
         return false;
       }
+      // The class-lane escape decline (the mirror image of the method
+      // arm's suppression): an escape-declined qualified class-level
+      // @Path drops surfaceDeclared, so the gate above cannot fire —
+      // the raw probe restores the unestablishable-path suppression
+      // (a missed route, never a degraded method-only route).
+      if (framework == AnalysisContext.Framework.QUARKUS
+          && !quarkusClassPath && classPaths.isEmpty()
+          && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
+          && rawBlockCarriesQualifiedPath(classBlock, "Path",
+              AnnotationSurfaceRegistry.Kind.ROUTE_CLASS_GATE)) {
+        return false;
+      }
       return framework != AnalysisContext.Framework.SPRING_BOOT
           || !scanner.canonicalSpringAnnotation(file, classBlock, "RequestMapping")
           || !classPaths.isEmpty();
@@ -393,6 +405,34 @@ final class FrameworkRouteScanning {
           abstention));
     }
 
+    /**
+     * Whether the MASKED method block carries a QUALIFIED canonical
+     * Path occurrence the escape-declined canonical consult dropped
+     * (the masked form matches the veto fallback's discipline: a
+     * value-nested occurrence never counts).
+     */
+    private static boolean rawMethodBlockCarriesQualifiedPath(MethodInfo method) {
+      return rawBlockCarriesQualifiedPath(method.annotationBlock(), "Path",
+          AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE);
+    }
+
+    /**
+     * Whether the MASKED block carries a QUALIFIED canonical Path
+     * occurrence of the given row kind — the escape-decline probe
+     * shared by the method and class lanes.
+     */
+    private static boolean rawBlockCarriesQualifiedPath(
+        String block, String name, AnnotationSurfaceRegistry.Kind kind) {
+      String masked = SourceMetadataScanner.maskAnnotationArguments(block);
+      java.util.Set<String> canonical = AnnotationSurfaceRegistry.canonicalSet(
+          AnnotationSurfaceRegistry.row(kind, name));
+      return SourceMetadataScanner.annotationOccurrences(masked, name)
+          .stream()
+          .map(occurrence -> SourceMetadataScanner.annotationType(
+              occurrence.source()))
+          .anyMatch(type -> type.contains(".") && canonical.contains(type));
+    }
+
     private static boolean methodPathsAllowed(
         RouteAnnotationRequest request, List<String> methodPaths) {
       SourceMetadataScanner scanner = request.scanner();
@@ -412,6 +452,23 @@ final class FrameworkRouteScanning {
           && methodPaths.isEmpty()) {
         return false;
       }
+      // The escape-decline consequence : the canonical
+      // consult may have DROPPED a qualified method path on an
+      // escape-bearing file — the raw block still carries it. Such a
+      // path is unestablishable: suppress the route (a missed route,
+      // never the degraded class-prefix-only /api route).
+      if (framework == AnalysisContext.Framework.QUARKUS && !quarkusExplicitPath
+          && methodPaths.isEmpty()
+          && MintArbitrationImportGuards.unicodeEscapePresent(scanner, request.file())
+          && rawMethodBlockCarriesQualifiedPath(method)) {
+        return false;
+      }
+      // RESIDUAL (the sweep gap, receipted): the Spring mapping family
+      // has the same escape-decline shape as the Quarkus arm above (an
+      // escape-declined qualified mapping degrades to the
+      // class-prefix-only route) but a multi-row canonical surface —
+      // the symmetric suppression lands with the Spring route cells;
+      // closure: the next fix batch.
       if (framework == AnalysisContext.Framework.SPRING_BOOT && methodPaths.isEmpty()
           && JavacFrameworkAnnotationValues.hasExplicitMappingPath(
               request.methodMirrors(), request.file(), method.annotationBlock(), annotationName)

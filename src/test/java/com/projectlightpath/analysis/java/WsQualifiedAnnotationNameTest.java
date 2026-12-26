@@ -56,6 +56,46 @@ final class WsQualifiedAnnotationNameTest {
         SourceMetadataScanner.stripComments(source));
   }
 
+  /**
+   * The tier-2 qualified-canonical capture: a same-CU TOP-LEVEL type
+   * named {@code jakarta} binds the qualified
+   * {@code @jakarta.enterprise.inject.Vetoed} through itself (JLS
+   * 6.5.2/6.5.5.1) — javac binds the LOOKALIKE member annotation,
+   * never the canonical one, so the capture must
+   * take tier 3's identity-preserving FULL-NAME family, never the
+   * simple-key {@code Vetoed} family. The control block with no
+   * namesake keeps the simple-key family (the canonical path).
+   */
+  @Test
+  void qualifiedCanonicalRootShadowsTheTierTwoQualifierCapture() {
+    SourceFile shadowed = syntheticSource("""
+        package demo;
+        class jakarta {
+          static class enterprise {
+            static class inject {
+              public @interface Vetoed { }
+            }
+          }
+        }
+        class Synthetic { void m() {} }
+        """);
+    List<String> shadowedFamilies = SourceMetadataScannerTextLayer18
+        .qualifierNames(shadowed, "@jakarta.enterprise.inject.Vetoed void m();");
+    assertEquals(List.of("jakarta.enterprise.inject.Vetoed"), shadowedFamilies,
+        "the same-CU jakarta namesake binds the qualified root through "
+            + "itself — tier 3's full-name identity family, never the "
+            + "simple-key Vetoed family; families: " + shadowedFamilies);
+    SourceFile control = syntheticSource("""
+        package demo;
+        class Synthetic { void m() {} }
+        """);
+    List<String> controlFamilies = SourceMetadataScannerTextLayer18
+        .qualifierNames(control, "@jakarta.enterprise.inject.Vetoed void m();");
+    assertEquals(List.of("Vetoed"), controlFamilies,
+        "the canonical path keeps the simple-key family; families: "
+            + controlFamilies);
+  }
+
   // ------------------------------------------------------------------
   // S1 — the occurrence matcher (TextLayer09.annotationOccurrences)
   // ------------------------------------------------------------------
@@ -1443,9 +1483,19 @@ final class WsQualifiedAnnotationNameTest {
   }
 
   @Test
-  void spacedWildcardImportArmsAndDisarmsTheProducesShadow() {
+  void spacedWildcardImportArmsAndDisarmsTheProducesShadow() throws IOException {
+    // cdiProducerAnnotation consults the scanner (the inherited
+    // namesake and cross-file conjuncts); both arms build one through
+    // the quarkusContext helper. The synthetic fixtures declare no
+    // superclass and no same-package namesake, so the consults
+    // contribute nothing and the unit arms pin exactly the
+    // import/shadow parsing.
+    SourceMetadataScanner scanner = new SourceMetadataScanner(
+        quarkusContext("ws-produces-shadow", Map.of(
+            "demo/Nothing.java", "package demo;\nclass Nothing {}\n")));
     // No top-level Produces namesake: the spaced wildcard import arms.
     assertTrue(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+        scanner,
         syntheticSource("import jakarta . enterprise . inject . *;\n"
             + "class C {}\n"),
         "demo.C", "@Produces"),
@@ -1455,6 +1505,7 @@ final class WsQualifiedAnnotationNameTest {
     // one (the bot's regression: pre-fix the spaced import never armed
     // the guard, misclassifying a lookalike as a CDI producer).
     assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+        scanner,
         syntheticSource("import jakarta . enterprise . inject . *;\n"
             + "@interface Produces {}\nclass C {}\n"),
         "demo.C", "@Produces"),

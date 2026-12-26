@@ -105,11 +105,38 @@ static List<String> onDemandImportedTypeNames(
         || normalized.equals("java.lang.reflect.InvocationHandler")) {
       return Optional.of(normalized);
     }
-    if (normalized.equals("Class")) {
+    // The implicit java.lang.Class admit fail-closes on an
+    // escape-bearing requesting file: an escape-spelled
+    // `import <pkg>.Class;` shadows the implicit java.lang binding
+    // (JLS 6.4.1/6.3) and is invisible to every raw-view scan —
+    // the Proxy arm two branches down carries the same class.
+    // Closure: #403; discriminating escape cells ride #419.
+    if (normalized.equals("Class")
+        && !MintArbitrationImportGuards.unicodeEscapePresent(
+            (SourceMetadataScanner) this, sourceFile)) {
       return Optional.of("java.lang.Class");
     }
-    if (normalized.equals("Proxy") && hasOnDemandImport(sourceFile, "java.lang.reflect")) {
+    if (normalized.equals("Proxy")
+        // The wildcard-dependent Proxy admit fails closed on an
+        // escape-bearing requesting file: an escaped single-type
+        // import of another Proxy shadows the on-demand import (JLS
+        // 6.4.1) and is invisible to hasOnDemandImport's raw scan.
+        // This conjunct keeps the SITE independently safe.
+        // Closure: #403; discriminating escape cells ride #419.
+        && !MintArbitrationImportGuards.unicodeEscapePresent(
+            (SourceMetadataScanner) this, sourceFile)
+        && hasOnDemandImport(sourceFile, "java.lang.reflect")) {
       return Optional.of("java.lang.reflect.Proxy");
+    }
+    // The implicit java.lang / java.lang.reflect admits fail closed
+    // on an escape-bearing requesting file: an escape-spelled single-type
+    // import of the same simple name shadows the implicit binding
+    // (JLS 6.4.1/6.3) and is invisible to every raw-view scan —
+    // the Class and Proxy arms above carry the same class.
+    // Closure: #403; discriminating escape cells ride #419.
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+            (SourceMetadataScanner) this, sourceFile)) {
+      return Optional.empty();
     }
     return switch (normalized) {
       case "Method" -> Optional.of("java.lang.reflect.Method");

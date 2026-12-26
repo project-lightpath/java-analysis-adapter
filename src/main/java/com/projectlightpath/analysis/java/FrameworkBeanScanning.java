@@ -197,8 +197,8 @@ final class FrameworkBeanScanning {
         SourceMetadataScanner scanner, AnalysisContext.Framework framework,
         SourceFile file, MethodInfo method) {
       return framework == AnalysisContext.Framework.QUARKUS
-          ? scanner.cdiProducerAnnotation(
-              file, scanner.ownerTypeFor(file, method), method.annotationBlock())
+          ? SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+              scanner, file, scanner.ownerTypeFor(file, method), method.annotationBlock())
           : scanner.springBeanAnnotation(file, method.annotationBlock());
     }
 

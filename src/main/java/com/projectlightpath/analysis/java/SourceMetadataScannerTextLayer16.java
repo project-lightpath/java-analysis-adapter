@@ -293,7 +293,7 @@ static List<String> annotationQualifiers(
       return List.of();
     }
     if (qualified
-        && !canonicalQualifiedAnnotationName(capture, annotation.name())) {
+        && !canonicalQualifiedAnnotationName(file, capture, annotation.name())) {
       // #300 (PLAN-300 §4.1) — a FOREIGN/unknown qualified capture takes
       // the identity-preserving abstention: tier 1, a NON_QUALIFIER simple
       // suffix mints nothing (scope/route/verb parity with today's
@@ -385,15 +385,32 @@ static List<String> annotationQualifiers(
    * preempts) — SPRING_PROXY/SPRING_ROUTE values included). Unknown
    * qualified annotations keep their qualifier family under tier 3's
    * full-name identity.
+   *
+   * <p>The table-listed answer additionally requires the capture's
+   * ROOT to resolve to the package (JLS 6.5.2/6.5.5.1): a root that
+   * names an in-scope type binds the qualified name through the type,
+   * and javac binds no annotation — the capture takes tier 3's
+   * identity-preserving full-name family or the NON_QUALIFIER
+   * abstention, never a fabricated simple-key mint. Only the
+   * FILE-LOCAL arms of
+   * {@link QualifiedCanonicalResolution#qualifiedCanonicalRootShadows}
+   * run here (null scanner/owner — the helper's null-wrapper
+   * residual); a NULL file (the JavacFrameworkQualifierFamilies
+   * unguarded channel's own null-file contract) keeps the textual
+   * answer — an ADMIT-direction residual: that channel's
+   * pre-slice shape, fail-open by design; closure: #409.
    */
-  private static boolean canonicalQualifiedAnnotationName(String capture, String simpleKey) {
-    if (ArcVetoScanning.isCanonicalVetoedName(capture)) {
-      return true;
-    }
-    if (CDI_PRODUCER_ANNOTATIONS.contains(capture)) {
-      return true;
-    }
+  private static boolean canonicalQualifiedAnnotationName(
+      SourceMetadataScannerState.SourceFile file, String capture, String simpleKey) {
+    boolean tableListed = ArcVetoScanning.isCanonicalVetoedName(capture)
+        || CDI_PRODUCER_ANNOTATIONS.contains(capture);
     List<String> canonical = SPRING_BEAN_ANNOTATION_TYPES.get(simpleKey);
-    return canonical != null && canonical.contains(capture);
+    boolean springListed = canonical != null && canonical.contains(capture);
+    if (!tableListed && !springListed) {
+      return false;
+    }
+    return !(file != null
+        && QualifiedCanonicalResolution.qualifiedCanonicalRootShadows(
+            null, file, null, false, capture));
   }
 }

@@ -53,10 +53,32 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
         .filter(imported -> files().stream().anyMatch(file -> file.typeName().equals(imported)))
         .distinct()
         .toList();
-    if (importedSourceTypes.size() == 1) {
+    // The explicit-import admit's escape gate (the resolveOwnerType
+    // arm's rationale, applied symmetrically): an inherited member
+    // type of any enclosing level outranks the single-type import in
+    // a type body (JLS 6.4.1/6.5.5.1) and an escape-spelled extends
+    // clause is invisible to the raw header scan. Closure: #403.
+    if (importedSourceTypes.size() == 1
+        && !MintArbitrationImportGuards.unicodeEscapePresent(
+            (SourceMetadataScanner) this, sourceFile)) {
       return Optional.of(importedSourceTypes.get(0));
     }
     if (importedSourceTypes.size() > 1) {
+      return Optional.empty();
+    }
+    // The same-package arm of resolveContractType fail-closes on an
+    // escape-bearing requesting file: an escape-spelled single-type
+    // import of the
+    // same simple name shadows the same-package type (JLS 6.4.1) and
+    // is invisible to the raw import scan — the sibling escape guards
+    // in this file carry the same class. Unlike the TL14 same-package
+    // arm (which stays ungated — its escape-hybrid matrix consumers
+    // regress under a blanket hoist, probed), this arm has no
+    // escape-bearing legitimate consumer: the lane stayed green with
+    // the gate in place, probed. Closure: #403;
+    // discriminating escape cells ride #419.
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, sourceFile)) {
       return Optional.empty();
     }
     List<String> samePackage = files().stream()
@@ -83,7 +105,17 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
       }
     }
     List<String> imported = importedTypes(normalized, sourceFile);
-    if (imported.size() == 1) {
+    // On an escape-bearing file the inherited-member precedence over
+    // the single-type import is UNDECIDABLE (JLS 6.4.1: an inherited
+    // member type — of ANY enclosing level, JLS 6.5.5.1 — outranks
+    // the single-type import in the body; an escape-spelled extends
+    // keyword is invisible to the raw header scan): the explicit-
+    // import admit fails closed for the WHOLE file (the over-close
+    // direction, receipted — an escape file with provably no parents
+    // also declines; closure: #403).
+    boolean fileUndecidable = MintArbitrationImportGuards
+        .unicodeEscapePresent((SourceMetadataScanner) this, sourceFile);
+    if (imported.size() == 1 && !fileUndecidable) {
       return Optional.of(normalizeDeclaredTypeName(imported.get(0), sourceFile));
     }
     List<String> declared = declaredOwnerCandidates(normalized, sourceFile, offset);
@@ -91,6 +123,18 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
       return Optional.of(declared.get(0));
     }
     if (!declared.isEmpty()) {
+      return Optional.empty();
+    }
+    // An escape-bearing requesting file declines the on-demand owner
+    // admit: an escape-spelled single-type import of the same simple
+    // name shadows the on-demand import (JLS 6.4.1) and is invisible
+    // to every raw-view import scan — admitting would mint a
+    // fabricated DEFINITE owner. The explicit-import and declared
+    // arms above stay ungated (provable without the raw import
+    // scans). Closure: the filed follow-up #403.
+    // Discriminating escape cells ride #419.
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, sourceFile)) {
       return Optional.empty();
     }
     List<String> onDemand = new ArrayList<>(onDemandImportedTypes(normalized, sourceFile));
@@ -132,6 +176,13 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
     }
     if (declared.size() == 1) {
       return declared.get(0);
+    }
+    // An escape-spelled single-type import shadows the on-demand
+    // import for a PARENT spelling too — fail closed identically.
+    // Closure: #403; discriminating escape cells ride #419.
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, reference.file())) {
+      return null;
     }
     List<String> onDemand = new ArrayList<>(onDemandImportedTypes(spelling, reference.file()));
     onDemand.addAll(onDemandImportedJdkTypes(spelling, reference.file()));

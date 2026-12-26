@@ -136,6 +136,201 @@ final class DeclaredCandidateLiteralDollarTest {
         "C1-control: the verbatim spelling resolves the owner");
   }
 
+  /**
+   * The escape-free bare Proxy keeps its on-demand owner admit: a
+   * bare {@code Proxy} over {@code import java.lang.reflect.*;}
+   * resolves {@code java.lang.reflect.Proxy}. Pins that the
+   * escape fail-close at the on-demand owner admit never widens into
+   * a dead on-demand consult — only escape-bearing files decline.
+   * By the slice's contract the DECLINE twins are #419's cells (its
+   * tracker cell list names them; the guard sites carry the in-tree
+   * receipts); the one in-tree escape fixture in this class is the
+   * #409 current-behavior pin, not a decline twin.
+   */
+  @Test
+  void escapeFreeBareProxyOnDemandOwnerResolutionKeepsTheAdmit()
+      throws IOException {
+    // lib.Proxy, not java.lang.reflect.Proxy: the JDK name would
+    // resolve through knownOwnerType's java.lang table even with the
+    // on-demand arm dead (a pins-nothing shape); a wildcard-supplied
+    // non-JDK type is resolvable ONLY by the on-demand owner admit.
+    SourceMetadataScanner controlScanner = scanner("r7-wildcard-proxy",
+        "lib/Proxy.java", """
+            package lib;
+            public class Proxy { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import lib.*;
+            public class Usage {
+              public void h(Proxy p) { }
+            }
+            """);
+    SourceFile controlUsage = fileNamed(controlScanner, "demo.Usage");
+    int siteOffset = controlUsage.source().indexOf("Proxy p");
+    assertEquals(Optional.of("lib.Proxy"),
+        controlScanner.resolveOwnerType("Proxy", controlUsage, siteOffset),
+        "the escape-free twin resolves the bare Proxy through the "
+            + "wildcard — the on-demand admit is alive; the escape-decline "
+            + "twin rides #419 (the tracker issue's cell list)");
+  }
+
+  /**
+   * The escape-free on-demand reference admit stays alive for the same
+   * reason: a bare name over a wildcard supplier keeps resolving when
+   * the requesting file carries no eligible escape. By the slice's
+   * contract the DECLINE twins are #419's cells (its tracker cell
+   * list names them; the guard sites carry the in-tree receipts);
+   * the one in-tree escape fixture in this class is the #409
+   * current-behavior pin, not a decline twin.
+   */
+  @Test
+  void escapeFreeOnDemandReferenceResolutionKeepsTheAdmit()
+      throws IOException {
+    SourceMetadataScanner controlScanner = scanner("r9-wildcard-proxy",
+        "lib/Proxy.java", """
+            package lib;
+            public class Proxy { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import lib.*;
+            public class Usage {
+              public void h(Proxy p) { }
+            }
+            """);
+    SourceFile controlUsage = fileNamed(controlScanner, "demo.Usage");
+    assertEquals(Optional.of("lib.Proxy"),
+        controlScanner.resolveReferenceType("Proxy", controlUsage),
+        "the escape-free twin resolves through the wildcard — the guard "
+            + "declines only escape-bearing files; the decline twin rides "
+            + "#419 (the tracker issue's cell list)");
+  }
+
+  /**
+   * PINS CURRENT BEHAVIOR (the receipted #409 residual): the
+   * same-package arm admits on an escape-bearing requesting file even
+   * though an escape-spelled single-type import of the same simple
+   * name would shadow the namesake (JLS 6.4.1) and is invisible to
+   * the raw scan — the fabrication is the pre-existing
+   * declaration-side gap's resolution twin, probed and pinned here so
+   * the residual is visible rather than silently drifting; closure:
+   * #409. The fixture provides com.other.Foo, so the escaped import
+   * resolves and javac binds com.other.Foo over the same-package
+   * namesake (JLS 6.4.1) in a compiling world — the fabricated
+   * p.Foo answer is the live counterfactual. The escape-free twin
+   * admits identically.
+   */
+  @Test
+  void escapeShadowedSamePackageReferenceResolutionAdmitsCurrentBehavior()
+      throws IOException {
+    SourceMetadataScanner scanner = scanner("r10-escaped-same-package",
+        "com/other/Foo.java", """
+            package com.other;
+            public class Foo { }
+            """,
+        "p/Foo.java", """
+            package p;
+            public class Foo { }
+            """,
+        "p/Usage.java", """
+            package p;
+            import com.other.\\u0046oo;
+            public class Usage {
+              public void h(Foo f) { }
+            }
+            """);
+    SourceFile usage = fileNamed(scanner, "p.Usage");
+    assertEquals(Optional.of("p.Foo"),
+        scanner.resolveReferenceType("Foo", usage),
+        "CURRENT: the same-package admit stands on escape-bearing files "
+            + "(the receipted #409 residual — an escaped single-type "
+            + "import owning the binding is invisible here; javac binds "
+            + "com.other.Foo over the namesake, JLS 6.4.1)");
+    SourceMetadataScanner controlScanner = scanner("r10-same-package",
+        "p/Foo.java", """
+            package p;
+            public class Foo { }
+            """,
+        "p/Usage.java", """
+            package p;
+            public class Usage {
+              public void h(Foo f) { }
+            }
+            """);
+    SourceFile controlUsage = fileNamed(controlScanner, "p.Usage");
+    assertEquals(Optional.of("p.Foo"),
+        controlScanner.resolveReferenceType("Foo", controlUsage),
+        "the escape-free twin admits the same-package type identically");
+  }
+
+  /**
+   * An escape-declined PARENT must fail the owner lookup closed: the
+   * on-demand parent could not be resolved (the file is
+   * escape-bearing), so the inherited member type's shadowing
+   * precedence is undecidable — falling through to the explicit
+   * single-type import would fabricate a binding the inherited member
+   * may own. Never other.Token; empty or the inherited member.
+   */
+  @Test
+  void escapeDeclinedParentFailsOwnerLookupClosed() throws IOException {
+    SourceMetadataScanner scanner = scanner("r11-escaped-parent",
+        "lib/Base.java", """
+            package lib;
+            public class Base {
+              public static class Token { }
+            }
+            """,
+        "other/Token.java", """
+            package other;
+            public class Token { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import lib.*;
+            import other.Token;
+            public class Usage extends Base {
+              int \\u0061ux = 1;
+              public void h(Token t) { }
+            }
+            """);
+    SourceFile usage = fileNamed(scanner, "demo.Usage");
+    int siteOffset = usage.source().indexOf("Token t");
+    Optional<String> got = scanner.resolveOwnerType("Token", usage, siteOffset);
+    assertTrue(got.isEmpty(),
+        "the escape-declined parent makes the owner binding undecidable "
+            + "— the explicit import never binds: " + got);
+    // The escape-free control twin: the inherited member type wins as
+    // javac binds it, proving the decline above is the escape guard's.
+    SourceMetadataScanner controlScanner = scanner("r11-escaped-parent-control",
+        "lib/Base.java", """
+            package lib;
+            public class Base {
+              public static class Token { }
+            }
+            """,
+        "other/Token.java", """
+            package other;
+            public class Token { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import lib.*;
+            import other.Token;
+            public class Usage extends Base {
+              public void h(Token t) { }
+            }
+            """);
+    SourceFile controlUsage = fileNamed(controlScanner, "demo.Usage");
+    int controlOffset = controlUsage.source().indexOf("Token t");
+    assertEquals(Optional.of("lib.Base$Token"),
+        controlScanner.resolveOwnerType("Token", controlUsage, controlOffset),
+        "the escape-free twin binds the inherited member over the "
+            + "explicit import (JLS 6.4.1) — the fail-close direction "
+            + "is attributable to the escape");
+  }
+
+
   // ------------------------------------------------------------------
   // C2: the inheritance-resolution surface
   // ------------------------------------------------------------------

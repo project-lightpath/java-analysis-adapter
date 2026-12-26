@@ -25,9 +25,11 @@ final class MintArbitrationImportGuards {
    * 1): most of the arbiter's arms depend only on
    * (file, simpleName) — the whole-file passes re-ran per annotation
    * block — so their verdicts are memoized under that key (the
-   * scanner-keyed WeakHashMap precedent; no re-entry — the guarded
-   * computations never consult the memo). The block/owner-keyed
-   * admit memo in MintArbitration stays for the masked-view arms.
+   * scanner-keyed WeakHashMap precedent). A guarded verdict MAY
+   * consult another file-scoped guard mid-compute; the re-entrant
+   * call computes directly (the fileScoped sentinel). The
+   * block/owner-keyed admit memo in MintArbitration stays for the
+   * masked-view arms.
    */
   private static final Map<SourceMetadataScanner,
       Map<FileConjunctKey, Boolean>> FILE_SCOPED_MEMO =
@@ -39,34 +41,86 @@ final class MintArbitrationImportGuards {
       java.nio.file.Path file, String name, String conjunct) {}
 
   /**
+   * Re-entrancy sentinel for {@link #fileScoped}: a guarded verdict may
+   * consult another file-scoped guard WHILE the memo's compute is
+   * running on the same thread (an escape fail-close inside a consult
+   * that runs inside the arbiter's memo lambda). A nested
+   * {@code computeIfAbsent} on the same map can try to update a bin
+   * the outer compute already holds — ConcurrentHashMap then fails
+   * with its "Recursive update" IllegalStateException —
+   * so a thread already inside a verdict computes nested verdicts
+   * DIRECTLY, never touching the map (the outer call still memoizes;
+   * verdicts are deterministic, so this only skips caching). The
+   * sentinel is deliberately BLANKET (any nested consult, any
+   * scanner): the Recursive-update hazard is same-MAP, but the
+   * nested consult's map is only known mid-compute, and nested
+   * consults are rare (the escape guards inside arbiter lambdas)
+   * — the skipped caching is the accepted cost of a one-line
+   * invariant. A nested consult takes the EARLY RETURN before any
+   * flag write, so a verdict consulting guard A then guard B keeps
+   * the flag armed through BOTH (cleared exactly once, by the
+   * outermost compute's finally) — a multi-guard verdict cannot
+   * re-arm the bin hazard mid-compute.
+   */
+  private static final ThreadLocal<Boolean> IN_PROGRESS =
+      ThreadLocal.withInitial(() -> false);
+
+  /**
    * Consults one file-scoped conjunct through the memo — the verdict
-   * supplier runs at most once per (scanner, file, name, conjunct).
+   * supplier runs at most once per (scanner, file, name, conjunct) on
+   * non-re-entrant paths; a re-entrant call computes directly. A
+   * NULL scanner is a LIVE input (QualifiedCanonicalResolution's
+   * tier-2 consumer, TextLayer16.canonicalQualifiedAnnotationName,
+   * passes one) and computes directly TOO: a null-key entry in the
+   * backing WeakHashMap has NO weak referent, so it is never
+   * expunged — memoizing under it retains every file the null path
+   * ever touched, for the map's lifetime. The null path's volume is
+   * the tier-2 capture and the condition-name consults (both
+   * bounded, per-occurrence); the uncached recomputation is the
+   * accepted trade against the retention.
    */
   static boolean fileScoped(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName, String conjunct,
       java.util.function.BooleanSupplier verdict) {
+    if (scanner == null || IN_PROGRESS.get()) {
+      return verdict.getAsBoolean();
+    }
+    FileConjunctKey key = new FileConjunctKey(
+        file.path().toAbsolutePath().normalize(), simpleName, conjunct);
     Map<FileConjunctKey, Boolean> byScanner = FILE_SCOPED_MEMO.computeIfAbsent(
         scanner, ignored -> new java.util.concurrent.ConcurrentHashMap<>());
-    return byScanner.computeIfAbsent(
-        new FileConjunctKey(
-            file.path().toAbsolutePath().normalize(), simpleName, conjunct),
-        ignored -> verdict.getAsBoolean());
+    IN_PROGRESS.set(true);
+    try {
+      return byScanner.computeIfAbsent(key, ignored -> verdict.getAsBoolean());
+    } finally {
+      IN_PROGRESS.remove();
+    }
   }
 
   /**
-   * The unicode-escape fail-closed detector (#357 rounds 5-7; PLAN-302
-   * (e)): TRUE when the RAW source contains an eligible JLS 3.3
-   * unicode escape — a backslash run of ODD length whose last
-   * {@code \} is followed by one-or-more {@code u} and ZERO-OR-MORE
-   * hex digits (an empty digit run COUNTS: a {@code \}+{@code u} with
-   * no digits is a non-compiling file whose bindings are unprovable).
-   * A single left-to-right pass — no regex, no backtracking; each
-   * character is visited once (a 100k-backslash run scans in ~2ms,
-   * probed). Probed boundaries
-   * (PLAN-353 §5): position 0, lone-{@code \} EOF, odd/even backslash
-   * runs, multi-{@code u}, truncated and empty digit runs.
+   * TRUE when the file's RAW source contains an eligible JLS 3.3
+   * unicode escape: a backslash run of ODD length whose last
+   * {@code \} is followed by one-or-more {@code u} and zero-or-more
+   * hex digits (an empty digit run counts — a non-compiling file
+   * whose bindings are unprovable). An escape-bearing file's import
+   * lines and declared-type scans are unmatchable-raw, so every
+   * wildcard-dependent admit consulting this guard FAILS CLOSED: a
+   * missed admit, never a false DEFINITE (the accepted over-decline).
+   * Receipts: PLAN-418; closure: the filed follow-up #403.
+   *
+   * <p>Mechanism: a single left-to-right pass, no regex, no
+   * backtracking; each character is visited once (a 100k-backslash
+   * run scans in ~2ms, probed). Memoized per (scanner, file) under
+   * the file-scoped key — O(1) per occurrence through the per-arm
+   * consults; a NULL scanner is accepted and computes directly (the
+   * {@link #fileScoped} null routing — the retention trade); a
+   * re-entrant consult computes directly (the {@link #fileScoped}
+   * sentinel).
+   * Probed boundaries: position 0, lone-{@code \} EOF, odd/even
+   * backslash runs, multi-{@code u}, truncated and empty digit
+   * runs.
    */
   static boolean unicodeEscapePresent(
       SourceMetadataScanner scanner,
@@ -78,11 +132,11 @@ final class MintArbitrationImportGuards {
   private static boolean unicodeEscapePresentUncached(
       SourceMetadataScannerState.SourceFile file) {
     String source = file.source();
-    // CodeRabbit round 1 (thread 5001512362): the forward scan TRACKS
-    // the current backslash-run parity — no backward re-walk (the
-    // former runStart loop was quadratic on long backslash runs). A
-    // run of even length is all escaped-backslash pairs; a run of odd
-    // length leaves one plain escape whose char sits at the run's end.
+    // The forward scan TRACKS the current backslash-run parity — no
+    // backward re-walk, no regex, no backtracking; each character is
+    // visited once (linear on long backslash runs). A run of even
+    // length is all escaped-backslash pairs; a run of odd length
+    // leaves one plain escape whose char sits at the run's end.
     int index = 0;
     while (index < source.length()) {
       int run = 0;

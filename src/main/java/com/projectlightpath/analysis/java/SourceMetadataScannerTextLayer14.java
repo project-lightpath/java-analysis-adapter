@@ -84,6 +84,23 @@ static List<String> values(List<String> arguments, String attribute) {
     if (imported.size() > 1) {
       return Optional.empty();
     }
+    // On an escape-bearing file the explicit-import admit is
+    // UNDECIDABLE (an inherited member type of any enclosing level
+    // outranks the single-type import in a type body, JLS
+    // 6.4.1/6.5.5.1, and an escape-spelled extends clause is
+    // invisible to the raw header scan — the resolveOwnerType gate's
+    // rationale, applied symmetrically here). Closure: #403.
+    if (imported.size() == 1
+        && MintArbitrationImportGuards.unicodeEscapePresent(
+            (SourceMetadataScanner) this, sourceFile)) {
+      // The undecidable explicit-import admit declines the WHOLE
+      // lookup on escape files: the inherited-member precedence is
+      // undecidable (an escape-spelled extends clause is invisible to
+      // the raw header scan), and falling through to the same-package
+      // arm below would fabricate the LOWER-precedence binding. The
+      // over-close is the receipted decline direction. Closure: #403.
+      return Optional.empty();
+    }
     if (imported.size() == 1) {
       return Optional.of(imported.get(0));
     }
@@ -125,8 +142,35 @@ static List<String> values(List<String> arguments, String attribute) {
     if (samePackage.size() > 1) {
       return Optional.empty();
     }
+    // The same-package arm above stays UNGATED by the escape guard
+    // (the escape-hybrid matrix cells resolve same-package names
+    // through escape-bearing candidate files — a blanket hoist
+    // regressed them, probed). RESIDUAL: an escape-spelled
+    // single-type import of the same simple name shadows the
+    // same-package type (JLS 6.4.1) and is invisible to the raw scan,
+    // so this arm can fabricate the binding the escaped import owns
+    // on an escape-bearing file — the pre-existing #409 declaration-
+    // side gap's resolution twin; probed and pinned CURRENT by
+    // escapeShadowedSamePackageReferenceResolutionAdmitsCurrent
+    // Behavior; closure: #409. WHY UNGATED where the TL21
+    // resolveContractType twin is gated: the escape-hybrid matrix
+    // cells resolve same-package names through escape-bearing
+    // candidate files VIA THIS ARM (a blanket hoist regressed them,
+    // probed) while the TL21 arm has no escape-bearing legitimate
+    // consumer (its lane stayed green with the gate in place,
+    // probed).
     if (samePackage.size() == 1) {
       return Optional.of(samePackage.get(0));
+    }
+    // An escape-bearing file declines the on-demand admit and the
+    // java.lang tail below: an escape-spelled single-type import of
+    // the same simple name shadows both (JLS 6.4.1) and is invisible
+    // to the raw import scan, so admitting would fabricate the
+    // binding the escaped import owns.
+    // Closure: #403; discriminating escape cells ride #419.
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, sourceFile)) {
+      return Optional.empty();
     }
     List<String> onDemandImported = onDemandImportedTypes(normalized, sourceFile);
     if (onDemandImported.size() > 1) {

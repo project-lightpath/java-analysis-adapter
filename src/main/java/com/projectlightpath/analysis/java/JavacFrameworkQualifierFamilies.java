@@ -303,6 +303,14 @@ final class JavacFrameworkQualifierFamilies {
     // #300: the pairing key is the NORMALIZED capture (whitespace is
     // always dot-adjacent); malformed/past-bound captures were declined
     // by the walk before reaching here.
+    // Receipt: an identifier-ignorable control inside this capture
+    // stays in the raw capture while javac's observed binding varies
+    // by class and position (the four-case compile battery: the
+    // ISO-CONTROL class folds to the stripped spelling anywhere in a
+    // token; the FORMAT class folds only at a token's first
+    // position) — either way the raw/normalized mismatch fails the
+    // mirror pairing: a decline, never a mint; the same-family
+    // normalization question is receipted to #409/#417.
     String capture = matcher.group(1).replaceAll("\\s+", "");
     for (int index = 0; index < remaining.size(); index++) {
       if (captureMatches(remaining.get(index), capture, occurrenceArguments)) {

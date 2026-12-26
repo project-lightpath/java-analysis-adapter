@@ -92,6 +92,10 @@ final class AnnotationSurfaceWildcard {
    * type-on-demand/package-on-demand flavors and the PROVEN
    * baseline stay T-6's).
    */
+  // Receipt: qualifiedCanonicalRootShadows runs per occurrence here;
+  // its arms are file-scoped-memoized predicates over memoized
+  // per-file data (the fileScoped lane, typeDeclarations, extracts),
+  // so the per-occurrence cost is consult overhead, never re-parsing.
   static List<String> ladderTrustedArguments(
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
       SourceMetadataScanner scanner,
@@ -117,7 +121,15 @@ final class AnnotationSurfaceWildcard {
         }
       }
       if (type.equals(row.simpleName())
-          || AnnotationSurfaceRegistry.canonicalSet(row).contains(type)) {
+          || (AnnotationSurfaceRegistry.canonicalSet(row).contains(type)
+              // A root-shadowed qualified spelling never contributes
+              // values (JLS 6.5.2/6.5.5.1 — the root binds through an
+              // in-scope type); the header scope follows the row's own.
+              && !QualifiedCanonicalResolution
+                  .qualifiedCanonicalRootShadows(
+                      scanner, file, owner,
+                      row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
+                      type))) {
         result.add(occurrence.arguments());
       }
     }
@@ -221,7 +233,17 @@ final class AnnotationSurfaceWildcard {
         : SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())) {
       String type = SourceMetadataScanner.annotationType(occurrence.source());
       if (type.equals(row.simpleName())
-          || AnnotationSurfaceRegistry.canonicalSet(row).contains(type)) {
+          || (AnnotationSurfaceRegistry.canonicalSet(row).contains(type)
+              // Trusted-sources sibling of the value-arm root-shadow
+              // filter above (JLS 6.5.2/6.5.5.1); the collectors keep
+              // their own identical filter call by the reviewed
+              // reference shape (extraction would couple the two
+              // collectors' loops for no behavior change).
+              && !QualifiedCanonicalResolution
+                  .qualifiedCanonicalRootShadows(
+                      scanner, file, owner,
+                      row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
+                      type))) {
         result.add(sources ? occurrence.source() : occurrence.arguments());
       }
     }
@@ -291,10 +313,10 @@ final class AnnotationSurfaceWildcard {
    * {@code @VetoedProducer} veto (no row exists) and the gate's
    * jakarta-only {@code @Inject} eligibility consult (the row carries
    * javax too) share ONE implementation with every row consumer (the
-   * drift rule). The row form delegates byte-identically. Since the
-   * S2a slice (#353) the ARBITER's bare-pair consult is in-tree
-   * (MintArbitration.wildcardSimpleNameAdmitted); the @VetoedProducer
-   * veto's consult rides the S2b slice (#354).
+   * drift rule). The row form delegates byte-identically.
+   * {@code @VetoedProducer} veto's consult
+   * (ArcVetoScanning.isArcVetoedProducerMethod) is live in this tree
+   * — its consumer is itself dead until #356 wires it.
    */
   static boolean canonicalAmbiguity(
       SourceMetadataScanner scanner, String simpleName,

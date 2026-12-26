@@ -345,8 +345,9 @@ final class WildcardBindingResolution {
     // member shadow; an unparseable clause COLLECTS the abstention
     // (the M-1 sentinel mapping: no clause ⇒ empty; failed parse ⇒
     // abstain — never conflated). The TWO UNPROVABLE early returns
-    // (the method-clause NAMESAKE here and the chain NAMESAKE below)
-    // and the arm-degrade exit are the only #347 exits that bypass
+    // (the method-clause NAMESAKE here and the chain NAMESAKE below),
+    // the import-arm escape decline (#418), and the arm-degrade exit
+    // are the only exits that bypass
     // the poison wrapper — joining the pre-existing UNPROVABLE exits
     // (the conflict return, rungs 3/5, the guard); all UNPROVABLE,
     // nothing to degrade.
@@ -398,6 +399,23 @@ final class WildcardBindingResolution {
       // over a cross-file namesake — the 4996330679 finding).
       definite = namesakeOrArmVerdict(site, view, simpleName,
           canonicalFqns, sameTypeCollapse, chain.ambiguous());
+      // An escape-bearing requesting file answers UNPROVABLE on the
+      // import arm's PROVEN_CANONICAL — the one exit minted from the
+      // escape-blind raw scans: the escaped import lines are
+      // unmatchable-raw, so the unguarded mint would answer PROVEN
+      // over a file whose bindings javac alone can prove. The
+      // STRUCTURAL answers above stay untouched (every SHADOWED
+      // verdict is decline-direction anyway). The reason is collected
+      // BEFORE the clauseAbstained degrade below, so the COMBINED case
+      // still surfaces unicode_escape_present.
+      // Discriminating escape cells ride #419.
+      // Closure: the filed follow-up #403.
+      if (definite == Verdict.PROVEN_CANONICAL
+          && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
+        addDeduplicated(scanner.wildcardEntryGateAbstentionReasons,
+            "unicode_escape_present");
+        return Verdict.UNPROVABLE;
+      }
       if (definite == Verdict.PROVEN_CANONICAL && clauseAbstained) {
         // The arm's PROVEN degraded by an unestablishable clause scope
         // (2b), an unenumerable inherited set (rung 4), or the
@@ -707,7 +725,8 @@ final class WildcardBindingResolution {
    * {@code import static P.N;} with N == simpleName and a DOT
    * present, whitespace-tolerant around every dot (the identifier
    * classes keep {@code other.$Holder.Query} legal — P5), the
-   * captured prefix whitespace-stripped. The one-segment shape
+   * captured prefix normalized (whitespace AND identifier-ignorable
+   * controls stripped). The one-segment shape
    * never reaches this scan (the malformed branch owns it); the
    * keyword-dot form never matches (a dot follows the keyword, the
    * name group cannot start); {@code import static P.*;} never
@@ -730,7 +749,42 @@ final class WildcardBindingResolution {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      String imported = matcher.group(1).replaceAll("\\s+", "");
+      // The IGNORABLE-CHARACTER normalization, matching javac's
+      // OBSERVED behavior (four-case compile battery under the
+      // pinned JDK 17.0.21.1 — the receipt; no mechanism is
+      // claimed). The JLS's JavaLetterOrDigit definition (JLS 3.8,
+      // via Character.isJavaIdentifierPart) admits identifier-
+      // ignorable characters as identifier PARTS; javac's observed
+      // behavior differs by class and position (the battery, and
+      // k198's collide probe) — the definition/implementation
+      // divergence those probes receipt:
+      // an import carrying an ISO-CONTROL ignorable (\u0000-class)
+      // anywhere in its name COMPILES AND RESOLVES to the
+      // un-ignorable spelling (probes: `jakarta.ws.rs.P\u0000ath`
+      // and segment-leading `jakarta.ws.rs.\u0000Path`, both exit
+      // 0); a FORMAT ignorable (\u200B-\u200F class, all
+      // isIdentifierIgnorable=true, probed) at a segment-leading
+      // position compiles and resolves too (probe:
+      // `jakarta.ws.rs.\u200CPath`, exit 0), while the same
+      // character MID-segment does NOT resolve (probe:
+      // `jakart\u200Ca`, package-does-not-exist). Stripping both
+      // classes therefore matches the observable bindings except
+      // the mid-segment FORMAT shape, which RE-JOINS a capture javac
+      // leaves unresolved — the tolerance family's deliberate
+      // boundary, pinned by k353u (the parser-recognition PIN), k198.
+      // normalizeAnnotationText strips \\s AND
+      // \\p{javaIdentifierIgnorable} (a superset of the former
+      // whitespace-only strip, byte-identical for ignorable-free
+      // captures). A SEGMENT-LEADING ignorable still never enters the
+      // capture (the segment class requires identifier-Start) — that
+      // line falls to the loose/unparsed guards and fails closed.
+      // The capture sites OUTSIDE this normalization (the malformed
+      // body scans, the loose matchers, JavacFrameworkQualifier
+      // Families/TextLayer07's package capture) keep their raw
+      // shapes — each decline-direction receipted; closure:
+      // #409/#417.
+      String imported =
+          SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       int dot = imported.lastIndexOf('.');
       if (dot < 0) {
         // The R18-5 one-segment malformed shape is the malformed
@@ -854,7 +908,14 @@ final class WildcardBindingResolution {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      String imported = matcher.group(1).replaceAll("\\s+", "");
+      // The IGNORABLE-CHARACTER normalization — the four-case
+      // compile-battery receipt at the sibling capture above (no
+      // mechanism claimed): stripping \\s AND
+      // \\p{javaIdentifierIgnorable} matches javac's observable
+      // bindings except the mid-segment FORMAT shape (k353u's
+      // parser-recognition PIN, the deliberate tolerance boundary).
+      String imported =
+          SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       int dot = imported.lastIndexOf('.');
       if (dot <= 0 || imported.startsWith("static.")) {
         // dot == -1: a one-segment (illegal) type import; dot == 0
