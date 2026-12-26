@@ -377,9 +377,8 @@ final class MintArbitration {
     // unprovable, decline (PLAN-302 :513-521). Inert wildcards (no
     // in-scan same-named supplier) do not veto; the canonical
     // packages are EXCLUDED from the TYPE-on-demand candidate set
-    // (k222/k230/k202/k202b/k203b regression guards; the static
-    // holders arm is unfiltered — the Suppliers class receipt).
-    // Open-world residual: a wildcard
+    // (k222/k230/k202/k202b/k203b guards; the static holders arm is
+    // unfiltered). Open-world residual: a wildcard
     // whose package/holder is not in the scan cannot be proven to
     // supply — the marker stays (tracker #302, the scan-coverage
     // class). Canonical-vs-canonical double supply
@@ -474,14 +473,9 @@ final class MintArbitration {
   static boolean staticImportShadowsSimpleName(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String simpleName) {
-    // Facts-first — the Authority's
-    // ImportFacts replace the SINGLE_STATIC_IMPORT capture (the
-    // folded spelling is exact; the on-demand form and sentinels are
-    // excluded exactly like the capture's tail shapes); the per-import verdict is SHARED with the
-    // textual arm below (the drift rule). The escaped shapes are
-    // pre-neutralized at the mint by the unicode-escape
-    // fail-closed — this lane's strictly-more-exact class is empty;
-    // parity is the contract.
+    // Facts-first (folded spellings exact; the tail shapes excluded
+    // like the capture's); the verdict is shared with the textual arm
+    // below (parity is the contract).
     java.util.List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (facts != null) {
@@ -497,14 +491,9 @@ final class MintArbitration {
         }
         unresolvedShadows |= verdict == Boolean.FALSE;
       }
-      // The shape-scoped sentinel veto: a single-static-shaped
-      // SENTINEL is an unresolved holder and vetoes (fail-closed, the
-      // open-world direction); an on-demand-shaped sentinel never
-      // shadows (JLS 6.4.1) — the wildcard admit stands. The
-      // errorSentinel() conjunct is LOAD-BEARING: a well-formed
-      // single-static import (a resolved field or type) must never
-      // trip the veto on a unit that merely CONTAINS an unrelated
-      // sentinel.
+      // Shape-scoped sentinel veto (fail-closed): a single-static-shaped
+      // SENTINEL vetoes, an on-demand-shaped one never shadows (JLS 6.4.1).
+      // errorSentinel() is load-bearing: unrelated sentinels must not veto.
       if (facts.stream().anyMatch(fact -> fact.staticImport()
           && fact.errorSentinel()
           && !fact.onDemandShapedSentinel(file.source()))) {
@@ -529,12 +518,10 @@ final class MintArbitration {
   }
 
   /**
-   * One single-static import's shadow verdict (the shared body of the
-   * facts and textual arms): TRUE when the holder binds a type member
-   * of the name, FALSE when the holder is textually indistinguishable
-   * from the type form (the decline-direction residual),
-   * null when the import is vacuous (the member-static form) or a
-   * resolved holder with no type member of the name (the FIELD form).
+   * One single-static import's shadow verdict: TRUE when the holder
+   * binds a type member of the name, FALSE when textually
+   * indistinguishable (decline direction), null when vacuous or the
+   * FIELD form.
    */
   private static java.lang.Boolean singleStaticImportVerdict(
       SourceMetadataScanner scanner,
@@ -546,11 +533,9 @@ final class MintArbitration {
     }
     String holder =
         imported.substring(0, imported.length() - simpleName.length() - 1);
-    // The holder spelling resolves
-    // CONTEXTUALLY from the requesting unit (JLS 6.5.5.1) — the
-    // resolved name feeds BOTH the bind walk and the resolution
-    // check, so a same-package or on-demand-resolved simple holder
-    // gets the TRUE verdict instead of the raw-name veto.
+    // The holder resolves CONTEXTUALLY from the requesting unit (JLS
+    // 6.5.5.1) — the resolved name feeds BOTH the bind walk and the
+    // resolution check.
     java.util.Optional<String> resolvedHolder =
         scanner.resolveReferenceType(holder, file);
     String matchName = resolvedHolder.isEmpty()

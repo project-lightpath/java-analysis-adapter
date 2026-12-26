@@ -93,11 +93,10 @@ class SpringDataDelegationLadderTest {
 
   /**
    * The folded-malformed sentinel decline:
-   * {@code import foreign..Q\u0075ery;} folds to a malformed spelling
-   * javac rejects (a sentinel, name emptied) that the textual retain
-   * the union restores can NEVER see — its shadowing name is
-   * unrecoverable, so the bare {@code @Query}'s binding is unprovable
-   * and the classification must equal the UNANNOTATED control.
+   * {@code import foreign..Q\u0075ery;} folds to a spelling javac rejects
+   * (a sentinel, name emptied) whose shadowing name is unrecoverable —
+   * the bare {@code @Query}'s binding is unprovable and the
+   * classification must equal the UNANNOTATED control.
    */
   @Test
   void foldedMalformedQuerySentinelDeclinesTheQueryClassification()
@@ -183,11 +182,10 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * ConfigurationLayer's inline on-demand
-   * regex is facts-first. The whitespace spelling resolves only on the
-   * facts lane (ConfigurationLayer's inline degradation regex is
-   * compact-only, unlike TL06's spaced-tolerant extractor); the compact
-   * spelling resolves on both lanes — each must resolve NowhereFragment
+   * ConfigurationLayer's inline on-demand regex is
+   * facts-first: the whitespace spelling resolves only on the facts
+   * lane (the inline degradation regex is compact-only); the compact
+   * spelling resolves on both — each must resolve NowhereFragment
    * from the dependency classpath with NO unresolved diagnostic.
    */
   @Test
@@ -530,8 +528,7 @@ class SpringDataDelegationLadderTest {
    * The masked-contains on-demand probe is
    * facts-first — the WHITESPACE-spelled
    * {@code import org...repository.* ;} is legal Java the substring
-   * probe cannot see, so the canonical Query evidence stays minted
-   * (the textual arm declined it, a missed override-possible fact).
+   * probe cannot see, so the canonical Query evidence stays minted.
    */
   @Test
   void whitespaceSpelledQueryWildcardImportKeepsOverrideEvidence()

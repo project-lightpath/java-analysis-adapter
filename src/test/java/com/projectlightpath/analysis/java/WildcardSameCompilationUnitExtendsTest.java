@@ -2516,14 +2516,11 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * The universe rung's sentinel gate:
-   * a MULTI-SEGMENT single-type
-   * sentinel ({@code import other.int.Base;} — int is a keyword)
-   * drops out of the imported-names rung, leaving one surviving
-   * import that would HIT — the sentinel abstains the rung
-   * fail-closed (its name is unrecoverable; it may be a duplicate of
-   * anything). The one-segment shape stays cell 11's registered
-   * residual (no dot — the gate excludes it).
+   * The universe rung's sentinel gate: a
+   * MULTI-SEGMENT single-type sentinel ({@code import other.int.Base;}
+   * — int is a keyword) has an unrecoverable name and abstains the
+   * rung fail-closed; the one-segment shape stays cell 11's
+   * registered residual (no dot — the gate excludes it).
    */
   @Test
   void multiSegmentSentinelAbstainsTheUniverseImportRung() throws java.io.IOException {

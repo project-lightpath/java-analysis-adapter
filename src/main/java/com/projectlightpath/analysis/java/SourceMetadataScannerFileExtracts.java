@@ -364,22 +364,16 @@ final class SourceMetadataScannerFileExtracts {
   }
 
   /**
-   * The unit's import facts when the parse index is authoritative AND
-   * its import coverage is complete, or null on the degradation lane
-   * (the textual-arm signal).
-   *
-   * <p>Recovery-drop guard: javac's error recovery
-   * can swallow an import line WHOLE — no ImportTree, no sentinel (a
-   * top-level statement before the imports drops every import of the
-   * unit). The facts are authoritative only when they account for
-   * every {@code import} keyword of the literal-masked source; a
-   * shortfall routes the unit to the textual arms, byte-identical.
-   * The count comparison is directional — facts may legitimately
-   * EXCEED the token count (a folded keyword spelling is no textual
-   * token); the contrived balanced shortfall (one dropped import
-   * beside one folded-keyword import) is a known residual (a folded
-   * {@code import} keyword parses as a real fact with zero textual
-   * tokens, so the masked shortfall serves incomplete facts).
+   * The unit's import facts when the index is authoritative AND its
+   * import coverage is complete; null routes to the textual arms.
+   * Recovery-drop guard: javac's recovery can swallow an import line
+   * WHOLE (no ImportTree, no sentinel — a top-level statement before
+   * the imports drops every import), so the facts are authoritative
+   * only when every masked-source {@code import} token falls in a
+   * fact span; a shortfall degrades, byte-identical. Facts may
+   * legitimately EXCEED the token count (a folded keyword spelling
+   * is no textual token); the contrived balanced shortfall is a known
+   * residual.
    */
   static List<PermitsAstIndex.ImportFact> importFacts(SourceFile file) {
     return of(file).coveredImportFacts();
@@ -392,12 +386,9 @@ final class SourceMetadataScannerFileExtracts {
     }
     List<PermitsAstIndex.ImportFact> facts = typeDeclarationAuthority().imports();
     // The coverage guard is memoized — the O(file-size) scan runs once
-    // per file (the lazy-slot discipline), not per consult. The
-    // synchronized block is the guard's own monitor (the holder's
-    // lazy-slot convention): coveredImportFacts has TWO entry paths
-    // (the synchronized slots AND the static importFacts accessor),
-    // so the block — not the callers — owns the check-then-act; the
-    // worst race is a redundant recompute of a pure function.
+      // per file. coveredImportFacts has TWO entry paths, so the
+      // block — not the callers — owns the check-then-act (worst
+      // race: a redundant recompute of a pure function).
     synchronized (this) {
       if (importTokenPositions == null) {
         importTokenPositions = collectImportTokenPositions(literalMaskedSource);
@@ -408,13 +399,11 @@ final class SourceMetadataScannerFileExtracts {
     if (memo != null && memo.facts() == facts) {
       return memo.verdict();
     }
-    // Coverage is one-directional: every COUNTED import token must be
-    // covered by a fact span; a fact without a counted token (the
-    // folded keyword) imposes no requirement, so clean folded units
-    // never degrade. The masking is length-preserving, so masked
-    // positions align with the parse spans. An uncovered token means
-    // javac dropped an import the textual arm still sees — the facts
-    // are incomplete, never served as authoritative.
+    // Coverage is one-directional: every COUNTED token must fall in a
+    // fact span; a fact without a token (the folded keyword) imposes
+    // no requirement. Masking is length-preserving, so positions
+    // align; an uncovered token means javac dropped an import — the
+    // facts are incomplete, never authoritative.
     List<PermitsAstIndex.ImportFact> verdict;
     if (facts.size() < importTokenPositions.length) {
       verdict = null;
@@ -461,20 +450,19 @@ final class SourceMetadataScannerFileExtracts {
     return out;
   }
 
-  /** True when the unit's covered import facts contain a sentinel
-   *  (the union/veto sites' shared gate; false when the facts are
-   *  absent — those sites' null-path already serves the textual arm). */
+  /** True when the unit's covered import facts contain a sentinel (the
+   *  union/veto sites' shared gate; false on the absent path — those
+   *  sites' null-path already serves the textual arm). */
   static boolean importSentinelPresent(SourceFile file) {
     List<PermitsAstIndex.ImportFact> facts = importFacts(file);
     return facts != null
         && facts.stream().anyMatch(PermitsAstIndex.ImportFact::errorSentinel);
   }
 
-  /** The index's raw import facts when the index is used (never null
-   *  then; null when unused) — the incomplete-coverage union arm's
-   *  input: a coverage-failed unit's facts are incomplete but its
-   *  folded admits are real, so the direct admits OR them in beside
-   *  the textual retains (the roots' union contract). */
+  /** The index's raw import facts when the index is used (null when
+   *  unused) — the incomplete-coverage union arm's input: a
+   *  coverage-failed unit's folded admits are real, so they OR in
+   *  beside the textual retains (the roots' union contract). */
   static List<PermitsAstIndex.ImportFact> uncoveredIndexImports(
       SourceFile file) {
     SourceMetadataScannerFileExtracts extracts = of(file);
@@ -484,13 +472,10 @@ final class SourceMetadataScannerFileExtracts {
 
   synchronized List<String> importedNames() {
     if (importedNames == null) {
-      // Facts-first when the index is authoritative — static imports
-      // and sentinels stay out (a sentinel is never a name). The
-      // UNION lane fires when the facts are incomplete (coverage
-      // failed) or a sentinel is present: the textual arm's
-      // malformed retains restore the declines, the facts' folded
-      // admits survive — the union never exceeds facts ∪ the
-       // textual arm alone.
+      // Facts-first (static imports and sentinels out). The UNION lane
+      // fires when coverage failed or a sentinel is present: textual
+      // malformed retains ∪ folded admits — never exceeding facts ∪
+      // the textual arm alone.
       List<PermitsAstIndex.ImportFact> facts = coveredImportFacts();
       boolean union = facts == null
           ? typeDeclarationAuthority().indexUsed()
@@ -521,11 +506,9 @@ final class SourceMetadataScannerFileExtracts {
 
   synchronized Set<String> onDemandImportPackages() {
     if (onDemandImportPackages == null) {
-      // The on-demand twin — static on-demand imports
-      // (import static p.C.*) import MEMBERS, never the package's
-      // types, so they must not become package facts. The union
-      // discipline matches importedNames (incomplete or sentinel
-      // present → textual retains ∪ folded admits).
+      // The on-demand twin: a static on-demand import (import static
+      // p.C.*) imports MEMBERS, never package types. The union
+      // discipline matches importedNames.
       List<PermitsAstIndex.ImportFact> facts = coveredImportFacts();
       boolean union = facts == null
           ? typeDeclarationAuthority().indexUsed()

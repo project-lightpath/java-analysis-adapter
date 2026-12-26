@@ -241,9 +241,8 @@ static List<String> proxyInterfaceNames(String source, int proxyOffset) {
   }
 
   /**
-   * Facts-first — the Class.forName
-   * static-import lane reads the Authority's ImportFacts (folded and
-   * whitespace spellings are exact by construction); the regex stays
+   * Facts-first: the Class.forName static-import lane reads the
+   * ImportFacts (folded/whitespace spellings exact); the regex stays
    * the degradation lane, byte-identical.
    */
   private static boolean staticForNameImportPresent(

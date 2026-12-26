@@ -435,16 +435,15 @@ class ScannerExtractionCacheTest {
   }
 
   // ------------------------------------------------------------------
-  // The FileExtracts import slots are
-  // FACTS-FIRST — the index-used Authority's ImportFacts derive them
-  // (the textual arms stay the degradation lane, byte-identical).
+  // The FileExtracts import slots are FACTS-FIRST — the index-used
+  // Authority's ImportFacts derive them (the textual arms stay the
+  // degradation lane, byte-identical).
   // ------------------------------------------------------------------
 
   /**
-   * The folded-name cell (the increment's primary RED): JLS 3.3 folds
-   * the escape before lexing, so javac imports {@code p.Holder} while
-   * the textual regex sees NO import (backslash is not an identifier
-   * part — the regex fails the whole line, observed pre-GREEN).
+   * The folded name: JLS 3.3 folds the escape before
+   * lexing, so javac imports {@code p.Holder} while the textual regex
+   * sees NO import (backslash is not an identifier part).
    */
   @Test
   void importedNamesFoldTheEscapedSpellingWhenIndexUsed() {
@@ -457,13 +456,10 @@ class ScannerExtractionCacheTest {
   }
 
   /**
-   * The whitespace-spelled on-demand import folds on the FACTS lane
-   * (JLS 3.3 tokenization: javac ignores inter-token whitespace, so
-   * the parse sees {@code java.util.*}). The textual degradation lane
-   * ALSO admits this spelling (TL06's on-demand extractor carries the
-   * possessive {@code \s*\.\s*} alternation) — no divergence for this
-   * shape; the cell pins the facts arm's fold so it cannot
-   * regress to a spaced-dot blindness.
+   * The whitespace-spelled on-demand import folds on
+   * the FACTS lane (javac ignores inter-token whitespace); the textual
+   * lane admits this spelling too — the cell pins the facts arm's
+   * fold against a spaced-dot blindness regression.
    */
   @Test
   void whitespaceSpelledOnDemandImportFoldsOnTheFactsLane() {
@@ -476,15 +472,11 @@ class ScannerExtractionCacheTest {
   }
 
   /**
-   * The sentinel-kept-separately cell (the union contract): a
-   * javac-rejected import line yields
-   * an {@code errorSentinel} fact visible in
-   * {@code Authority.imports()} whose own (empty) name never mints —
-   * but on a sentinel unit the slots now carry the TEXTUAL arm's
-   * malformed retains (the union's decline-restoring direction: the
-   * raw entries shadow wrong admits at the consumers; the admit never
-   * exceeds the textual arm alone). The static-on-demand shape still
-   * pins that a well-formed STATIC import never reaches either slot.
+   * A javac-rejected import line yields an {@code
+   * errorSentinel} fact whose empty name never mints — but a sentinel
+   * unit's slots carry the TEXTUAL arm's malformed retains (the
+   * union's decline-restoring direction); a well-formed STATIC import
+   * never reaches either slot.
    */
   @Test
   void sentinelUnitsCarryTheTextualRetainsNotSentinelNames() {
@@ -531,12 +523,10 @@ class ScannerExtractionCacheTest {
   }
 
   /**
-   * The recovery-drop guard's DIRECT pin: a statement before the
-   * imports makes javac's
+   * A statement before the imports makes javac's
    * recovery DROP them — the Authority stays index-used but the facts
    * fall short of the token count, so coveredImportFacts returns null
-   * and the TEXTUAL arms serve (probed: importFacts=null while
-   * indexUsed=true).
+   * and the TEXTUAL arms serve.
    */
   @Test
   void recoveryDroppedImportsRouteToTheTextualArmsByTheCountGuard() {
@@ -552,12 +542,11 @@ class ScannerExtractionCacheTest {
   }
 
   /**
-   * The balanced shortfall (position coverage): a folded-keyword
-   * import contributes a FACT but no counted token, and a
+   * The balanced shortfall: a folded-keyword import
+   * contributes a FACT but no counted token, and a
    * post-type-declaration import contributes a counted TOKEN but no
-   * fact (javac discards it — probed). The counts balance, so the
-   * count guard passes; only the POSITION check sees the uncovered
-   * token and routes the unit to the incomplete lane.
+   * fact — the counts balance; only the POSITION check sees the
+   * uncovered token and routes the unit to the incomplete lane.
    */
   @Test
   void balancedShortfallFailsPositionCoverage() {
@@ -572,10 +561,9 @@ class ScannerExtractionCacheTest {
   }
 
   /**
-   * The incomplete lane serves the UNION (the malformed-retain
-   * discipline): the textual arm retains the discarded q.B, the
-   * incomplete facts keep the folded p.A the regex cannot see —
-   * neither lane alone serves both.
+   * The incomplete lane serves the UNION: the textual
+   * arm retains the discarded q.B, the incomplete facts keep the
+   * folded p.A the regex cannot see — neither lane alone serves both.
    */
   @Test
   void balancedShortfallServesBothLanesAsTheUnion() {
@@ -590,9 +578,9 @@ class ScannerExtractionCacheTest {
   }
 
   /**
-   * Folded keywords carry no counted token, so a CLEAN folded unit
-   * never false-degrades: the coverage requirement is one-directional
-   * (counted tokens must be covered; extra facts impose none).
+   * Folded keywords carry no counted token, so a CLEAN
+   * folded unit never false-degrades — the coverage requirement is
+   * one-directional.
    */
   @Test
   void cleanFoldedUnitStaysOnTheFactsLane() {
@@ -605,11 +593,10 @@ class ScannerExtractionCacheTest {
 
   /**
    * The textual arm retains the malformed
-   * {@code import foreign..Query;} spelling — as the RAW entry
-   * {@code foreign..Query} (not normalized), which still satisfies
-   * the bare-@Query shadowing gate (the last segment IS Query).
-   * Pinned on the degradation lane; the sentinel-unit union cell
-   * below restores it on the facts lane.
+   * {@code import foreign..Query;} spelling as the RAW entry — it
+   * still satisfies the bare-@Query shadowing gate (the last segment
+   * IS Query); the sentinel-unit union cell below restores it on the
+   * facts lane.
    */
   @Test
   void textualLaneRetainsMalformedQuerySpelling() {
@@ -622,10 +609,9 @@ class ScannerExtractionCacheTest {
   }
 
   /**
-   * On a sentinel unit (the malformed Query import) the union
-   * restores the textual retain, so the bare-@Query shadowing gate
-   * sees a competing Query import and the package fallback cannot
-   * classify the method — the malformed import must decline it.
+   * On a sentinel unit the union restores the textual
+   * retain, so the bare-@Query shadowing gate sees a competing Query
+   * import — the malformed import must decline the classification.
    */
   @Test
   void sentinelUnitUnionsTheMalformedQueryRetain() {
@@ -645,10 +631,10 @@ class ScannerExtractionCacheTest {
   }
 
   /**
-   * The degradation-lane contract clause 3: through a fallback channel
-   * (implicitClass here) the SAME fixtures keep the textual arms
-   * byte-identical — the folded spelling stays invisible and the
-   * malformed shapes keep their raw entries.
+   * Through a fallback channel (implicitClass here)
+   * the SAME fixtures keep the textual arms byte-identical — the
+   * folded spelling stays invisible and the malformed shapes keep
+   * their raw entries.
    */
   @Test
   void importSlotsKeepTheTextualArmsOnTheDegradationLane() {
@@ -675,10 +661,9 @@ class ScannerExtractionCacheTest {
     }
   }
 
-  /** A synthetic file for the import-lane cells (implicitClass varies).
-   * The path is an ASCII-identifier base name so unitNameOf derives a
-   * REAL per-file unit name (a '-' would route every cell to the
-   * fixed fallback and leave the threading unpinned). */
+  /** A synthetic file for the import-lane cells (implicitClass
+   *  varies). The path is an ASCII-identifier base name so unitNameOf
+   *  derives a REAL per-file unit name. */
   private static SourceFile importLaneSource(String source, boolean implicitClass) {
     String structural = JavaSourceText.stripComments(source);
     return new SourceFile(

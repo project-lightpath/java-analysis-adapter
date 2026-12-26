@@ -88,24 +88,18 @@ static boolean importsCdiProducer(SourceFile file) {
    * for the tolerance receipts).
    */
   private static CdiProducerImports cdiProducerImports(SourceFile file) {
-    // Facts-first — the Authority's ImportFacts are the primary
-    // parse (folded spellings exact; a SENTINEL fact is the file's
-    // own malformed-presence refusal — a non-compiling file's
-    // bindings are unprovable, and the static-line blindness of the
-    // textual presence arm closes, decline-direction). BOTH TL05 and
-    // TL06 read the same facts. The textual parse below stays the
-    // degradation lane, byte-identical.
+    // Facts-first: the ImportFacts are the primary parse (folded
+    // spellings exact; a SENTINEL fact is the file's own
+    // malformed-presence refusal, decline-direction). The textual
+    // parse below stays the degradation lane, byte-identical.
     List<PermitsAstIndex.ImportFact> importFacts =
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (importFacts != null) {
       return cdiProducerImportsFromFacts(importFacts);
     }
     // The incomplete-coverage union: the raw index keeps the folded
-    // admits the textual lane cannot see; the textual lane keeps the
-    // DROPPED imports the raw list lost (the recovery-drop shape:
-    // statement-before-imports empties the facts while the masked
-    // source still shows the line). MERGE the tri-states, never
-    // replace — a raw sentinel still refuses (the decline contract).
+    // admits; the textual lane keeps the DROPPED imports. MERGE the
+    // tri-states, never replace — a raw sentinel still refuses.
     List<PermitsAstIndex.ImportFact> raw =
         SourceMetadataScannerFileExtracts.uncoveredIndexImports(file);
     CdiProducerImports textual = cdiProducerImportsTextual(file);
@@ -183,16 +177,12 @@ static boolean importsCdiProducer(SourceFile file) {
       if (fact.errorSentinel()) {
         sentinel = true;
       } else {
-        // Static imports participate in the single arm ONLY as the
-        // refusal: a single-static .Produces either names a MEMBER
-        // type (a legal foreign capture of the bare name — the
-        // single-static import shadows the on-demand import, JLS
-        // 6.4.1) or a top-level annotation (an impossible program —
-        // static import only from classes and interfaces). Both
-        // refuse the admit; neither can establish it. A static
-        // ON-DEMAND import never mints the wildcard: it imports
-        // members of a type, never the package's types (JLS 7.5.4 —
-        // the shared predicate's contract).
+        // Static imports participate ONLY as the refusal: a single-static
+        // .Produces names a MEMBER type (shadowing the on-demand
+        // import, JLS 6.4.1) or is impossible (static import only
+        // from classes and interfaces) — both refuse the admit. A
+        // static ON-DEMAND import never mints the wildcard (it
+        // imports members, never package types — JLS 7.5.4).
         if (!fact.onDemand()) {
           if (!fact.staticImport()
               && CDI_PRODUCER_ANNOTATIONS.contains(fact.qualifiedName())) {

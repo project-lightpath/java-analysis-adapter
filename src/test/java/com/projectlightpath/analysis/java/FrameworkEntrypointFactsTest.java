@@ -2412,11 +2412,10 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * The static-String import probe is
-   * facts-first. The FOLDED spelling
-   * ({@code import static other.Holder.Strin\u0067;}) is invisible to
-   * the textual regex yet shadows java.lang.String exactly like the
-   * j25 compact form (JLS 3.3 folds before lexing).
+   * The FOLDED static-String spelling
+   * ({@code import static other.Holder.Strin\u0067;}) is invisible to the
+   * textual regex yet shadows java.lang.String (JLS 3.3 folds before
+   * lexing).
    */
   @Test
   void j25bFoldedSingleStaticImportShadows() throws IOException {
@@ -2442,11 +2441,10 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * Strictly-more-exact pin (the lookalike class):
-   * a STRING-RESIDENT lookalike ("import static x.String;" inside a
-   * literal) is not an import — the parse never sees string contents,
-   * and the textual arm's LINE-ANCHORED regex cannot match this
-   * mid-line literal either — the classic main keeps its launchability.
+   * A STRING-RESIDENT lookalike ("import static
+   * x.String;" inside a literal) is not an import — the parse never
+   * sees string contents and the line-anchored regex cannot match it;
+   * the classic main keeps its launchability.
    */
   @Test
   void j25cStringResidentImportLookalikeDoesNotShadow() throws IOException {
@@ -12330,15 +12328,10 @@ final class FrameworkEntrypointFactsTest {
 
 
   /**
-   * The static-String import probe is facts-first. The FOLDED
-   * spelling ({@code import static other.Holder.Strin\u0067;}) is
-   * invisible to the textual regex yet shadows java.lang.String at
-   * the anonymous main's parameter — the "launchable as Outer$1"
-   * coverage note must NOT fire for it (and stays absent for the
-   * compact form, the textual parity control). The third spelling
-   * imports a NON-shadowing member, so the note MUST fire — the
-   * negatives pin shadowing, not silence (a scan abort or a parse
-   * failure of Holder157.java fails the control).
+   * The FOLDED and compact static-String
+   * spellings shadow the anonymous main's String — the launchability
+   * note must NOT fire; the non-shadowing member spelling keeps the
+   * note (the negatives pin shadowing, not silence).
    */
   @Test
   void k157bFoldedStaticStringImportSilencesTheAnonMainNote()
@@ -18801,13 +18794,10 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * The keyword-dot sentinel ({@code import static.other.*;} —
-   * javac-rejected, errorSentinel) must NEVER reach the
-   * single-static veto: a sentinel is never a name, so the wildcard
-   * {@code jakarta.inject.*} admit stands — on whichever lane serves
-   * the file; the facts arm must not over-collect the sentinel into
-   * a veto. k202b/k202 pin the on-demand and member-static vacuity
-   * arms.
+   * The keyword-dot sentinel ({@code import
+   * static.other.*;}) must never reach the single-static veto — a
+   * sentinel is never a name, so the wildcard admit stands (k202b/k202
+   * pin the vacuity arms).
    */
   @Test
   void k202cKeywordDotSentinelNeverVetoesTheStaticImportConjunct()
@@ -18888,11 +18878,9 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * A single-static-shaped SENTINEL ({@code import static other.int.Inject;}
-   * — int is a keyword, javac rejects the line) is an unresolved holder and
-   * VETOES the {@code jakarta.inject.*} admit — the facts lane must
-   * not lose the veto the textual matcher kept. The no-sentinel
-   * control below pins the clean-unresolved-holder path.
+   * A single-static-shaped SENTINEL ({@code
+   * import static other.int.Inject;} — int is a keyword) is an
+   * unresolved holder and VETOES the wildcard admit.
    */
   @Test
   void k202dSingleStaticShapedSentinelVetoesTheWildcardAdmit()
@@ -18944,10 +18932,9 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * The k202d no-sentinel control: an UNRESOLVED holder through a
-   * CLEAN import ({@code import static nowhere.Inject;}) declines via
-   * singleStaticImportVerdict — the facts lane's pre-existing
-   * behavior, unchanged by the sentinel veto.
+   * The no-sentinel control: an UNRESOLVED holder
+   * through a CLEAN import declines through singleStaticImportVerdict
+   * — no sentinel involved.
    */
   @Test
   void k202dCleanUnresolvedHolderStillDeclines() throws IOException {
@@ -18981,10 +18968,9 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * The errorSentinel-conjunct regression pin (the v1 ensemble's 4/4
-   * HIGH, never cell-pinned): a WELL-FORMED single-static FIELD
-   * import beside an UNRELATED sentinel must never trip the
-   * single-static veto — only sentinel imports veto. The admit stands.
+   * A WELL-FORMED single-static FIELD import beside an
+   * UNRELATED sentinel never trips the single-static veto — only
+   * sentinel imports veto; the admit stands.
    */
   @Test
   void k202fWellFormedSingleStaticBesideAnUnrelatedSentinelNeverVetoes()
@@ -19025,10 +19011,10 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * The missing-semi star (the r3 residual): {@code import static
-   * p.Holder.*} without its semicolon — no escape, no textual match —
-   * supplies through the unterminatedStar retain (the under-supply
-   * was the false-DEFINITE class). The admit abstains.
+   * The missing-semi star ({@code import static
+   * p.Holder.*} without its semicolon) supplies through the
+   * unterminatedStar retain — the admit abstains; the terminated twin
+   * admits.
    */
   @Test
   void k202gMissingSemiStarSuppliesThroughTheUnterminatedRetain()

@@ -35,11 +35,10 @@ import org.junit.jupiter.api.io.TempDir;
  * header window (probe: headerErrors=1, permits dropped) — the
  * error-attribution decline (plan §4/§7), never an inferred clear;
  * <li>unicode-escaped {@code \u0066inal} SUPERCLASS and
- * {@code non-se\u0061led} spellings parse WITH the flags (JLS 3.3,
- * the item-3 probe family) — the S1a increment-6 coverage pins: the
- * structural reads abstain over the error-typed extends-final CU and
- * admit the legal non-sealed interface entry the word regex is
- * structurally blind to.
+   * {@code non-se\u0061led} spellings parse WITH the flags (JLS 3.3) —
+   * the structural reads abstain over the error-typed extends-final
+   * CU and admit the legal non-sealed entry the word regex is blind
+   * to.
  * </ul>
  *
  * <p>The 52 pinned cells of
@@ -281,12 +280,10 @@ final class PermitsIndexBoundaryMigrationTest {
 
   @Test
   void unicodeEscapedFinalSuperclassAbstains() throws IOException {
-    // superclassIsFinal's facts arm — the FINAL flag is STRUCTURAL,
-    // `\u0066inal` parses with the flag (JLS 3.3), and the textual word
-    // regex cannot see the folded spelling. Extending a final
-    // superclass is javac-rejected ("cannot inherit from final Base")
-    // — the B1 gate abstains, never a definite verdict the textual
-    // arm would mint over the error-typed CU.
+    // The FINAL flag is STRUCTURAL — `\u0066inal` parses with the flag
+    // (JLS 3.3), invisible to the textual word regex. Extending a final
+    // superclass is javac-rejected — the B1 gate abstains, never a
+    // definite verdict over the error-typed CU.
     Path root = root("permits-index-unicode-final-superclass");
     write(root, "demo/Usage.java",
         usageOver("public", "\\u0066inal class Base"));
@@ -301,14 +298,10 @@ final class PermitsIndexBoundaryMigrationTest {
 
   @Test
   void unicodeEscapedNonSealedInterfaceEntryAdmits() throws IOException {
-    // S1a increment 6: permitsEntryCarriesRequiredModifier's
-    // INTERFACE branch and extendingDeclarationHasSealedModifier on
-    // the explicit arm — `non-se\u0061led` parses WITH the nonSealed
-    // flag; the hyphen-aware word regex requires the literal token and
-    // is structurally blind to the folded spelling. The hierarchy is
-    // javac-VALID (a non-sealed interface extending a sealed one, JLS
-    // 9.1.4): the facts arm admits the listed entry; the textual arm
-    // would over-decline the legal list.
+    // The INTERFACE branch on the explicit arm: `non-se\u0061led`
+    // parses WITH the nonSealed flag (JLS 9.1.4 legal); the hyphen-aware
+    // word regex is blind to the folded spelling — the facts arm admits
+    // the listed entry, the textual arm would over-decline it.
     Path root = root("permits-index-unicode-non-sealed-entry");
     write(root, "demo/Usage.java",
         "package demo;\n"
@@ -334,13 +327,11 @@ final class PermitsIndexBoundaryMigrationTest {
   @Test
   void unicodeEscapedNonSealedOccurrenceOverUnsealedBaseDeclines()
       throws IOException {
-    // S1a increment 6: extendingDeclarationIsNonSealed's facts arm
-    // (the D3-T1 disjunct: !non-sealed || sealed superclass || sealed
-    // superinterface) — `non-se\u0061led` over a superclass that is NOT
-    // sealed is javac-rejected; the structural flag fails the
-    // disjunct and the edge abstains, while the textual word regex
-    // would read the occurrence as modifier-less and admit — the
-    // false-DEFINITE direction.
+    // The D3-T1 disjunct (!non-sealed || sealed superclass || sealed
+    // superinterface): `non-se\u0061led` over a superclass that is NOT
+    // sealed is javac-rejected — the structural flag fails the
+    // disjunct and the edge abstains; the textual word regex would
+    // admit it (the false-DEFINITE direction).
     Path root = root("permits-index-unicode-non-sealed-unsealed-base");
     write(root, "demo/Usage.java",
         usageOver("public non-se\\u0061led", "class Base"));

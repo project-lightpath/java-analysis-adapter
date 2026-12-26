@@ -66,14 +66,11 @@ final class MintArbitrationSuppliers {
    *     duplicate-match fail-closed, and the hiding finality.
    * </ul>
    * The canonical FQNs' packages are EXCLUDED before the two
-   * TYPE-on-demand supplier checks (k222/k230/k202/k202b/k203b
-   * regression guards); the STATIC-on-demand arm consults its
-   * holders UNFILTERED — canonical FQNs resolve against the
-   * classpath only (no in-scan declaring file), and excluding them
-   * there would REMOVE a fail-closed veto — the open-world
-   * residual governs: a wildcard whose package/holder
-   * is not in the scan cannot be proven to supply, so the marker
-   * stays.
+    * TYPE-on-demand supplier checks (k222/k230/k202/k202b/k203b
+    * guards); the STATIC-on-demand arm consults its holders
+    * UNFILTERED — excluding them there would REMOVE a fail-closed
+    * veto (the open-world residual: an out-of-scan wildcard cannot
+    * be proven to supply, so the marker stays).
    */
   static boolean competingWildcardSupplierPresent(
       SourceMetadataScanner scanner,
@@ -127,15 +124,11 @@ final class MintArbitrationSuppliers {
   }
 
   /**
-   * Conjunct (g)'s static-on-demand holders arm (the S1a extraction;
-   * PMD placement receipt): the {@code import static p.Holder.*;}
-   * prefixes come facts-first from the Authority's ImportFacts (the
-   * folded spelling exact; the single-static form and sentinels
-   * excluded by the onDemand/static flags — k202b pins the vacuous
-   * on-demand arm), the possessive regex the degradation lane,
-   * byte-identical; the holder consult itself is unchanged.
-   * Canonical FQNs are NOT filtered on this arm (the class javadoc
-   * receipt above: excluding them would remove a fail-closed veto).
+   * Conjunct (g)'s static-on-demand holders arm: the prefixes come
+    * facts-first (folded exact; onDemand/static flags exclude the tail
+    * shapes — k202b), the possessive regex the degradation lane,
+    * byte-identical. Canonical FQNs are NOT filtered here (excluding
+    * them would remove a fail-closed veto).
    */
   private static boolean staticOnDemandHolderSupplies(
       SourceMetadataScanner scanner,
@@ -150,14 +143,9 @@ final class MintArbitrationSuppliers {
           return true;
         }
       }
-      // The union arm (a sentinel unit keeps the textual retain): the
-      // possessive regex's malformed retains (an unresolvable holder
-      // supplies — the open-world residual) stay; the keyword-dot
-      // shape matches NEITHER arm (a sentinel is never a name). The
-      // FOLDED on-demand sentinel (an escape
-      // the regex cannot see) supplies through the facts arm's shape
-      // check — the same folded-hole closure as the prefix view's
-      // marker.
+      // Union arm (a sentinel unit keeps the textual retain); a FOLDED
+      // on-demand sentinel supplies through the facts arm's shape
+      // check — the keyword-dot shape matches neither arm.
       if (facts.stream().anyMatch(
           fact -> fact.sentinelSupplies(file.source()))) {
         return true;
@@ -169,8 +157,7 @@ final class MintArbitrationSuppliers {
   }
 
   /** The textual arm of {@link #staticOnDemandHolderSupplies}: the
-   *  malformed-retain matcher, shared by the degradation lane and the
-   *  sentinel-present union. */
+   *  malformed-retain matcher for both lanes. */
   private static boolean textualHolderSupplies(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
@@ -188,10 +175,9 @@ final class MintArbitrationSuppliers {
   }
 
   /**
-   * One holder's supply consult (the shared body of both lanes): the
-   * holder spelling resolves CONTEXTUALLY from the requesting unit
-   * (JLS 6.5.5.1); an unresolvable spelling
-   * contributes nothing (the out-of-scan residual).
+   * One holder's supply consult: the holder resolves CONTEXTUALLY from
+    *  the requesting unit (JLS 6.5.5.1); an unresolvable spelling
+    *  contributes nothing (the out-of-scan residual).
    */
   private static boolean holderSupplies(
       SourceMetadataScanner scanner,

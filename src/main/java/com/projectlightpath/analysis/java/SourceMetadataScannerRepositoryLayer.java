@@ -150,14 +150,11 @@ abstract class SourceMetadataScannerRepositoryLayer
     if (!importedTypes("Query", file).isEmpty()) {
       return false;
     }
-    // The sentinel-decline (the bot's option (a)): a FOLDED malformed
-    // import is a sentinel invisible to the textual retain the union
-    // restores — its shadowing name is unrecoverable, so the bare
-    // @Query's binding is unprovable and the package fallback must
-    // not classify a compile-error unit. Per-file, never scan-global.
-    // The raw lane: a coverage-failed unit's sentinel is invisible to
-    // the covered-facts gate, so the raw index is consulted when the
-    // covered list is absent.
+    // The sentinel-decline: a FOLDED malformed import's shadowing name
+    // is unrecoverable, so the bare @Query's binding is unprovable —
+    // per-file, never scan-global. The raw lane: a coverage-failed
+    // unit's sentinel is invisible to the covered-facts gate, so the
+    // raw index is consulted when the covered list is absent.
     if (SourceMetadataScannerFileExtracts.importSentinelPresent(file)
         || rawIndexSentinelPresent(file)) {
       return false;
@@ -195,10 +192,9 @@ abstract class SourceMetadataScannerRepositoryLayer
   }
 
   /**
-   * Facts-first — the canonical
-   * on-demand membership reads the Authority's ImportFacts (whitespace
-   * spellings exact by construction); the masked-contains probe stays
-   * the degradation lane, byte-identical.
+   * Facts-first: the canonical on-demand membership reads the
+   * ImportFacts (whitespace spellings exact); the masked-contains
+   * probe stays the degradation lane, byte-identical.
    */
   private static boolean queryPackageImported(
       String packageName, String masked, SourceFile file) {

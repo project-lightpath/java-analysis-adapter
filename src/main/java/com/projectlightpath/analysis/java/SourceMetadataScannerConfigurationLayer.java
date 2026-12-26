@@ -110,10 +110,10 @@ abstract class SourceMetadataScannerConfigurationLayer
   private boolean resolvableOnDependencyClasspath(String simpleType, SourceFile file) {
     Set<String> packages = new LinkedHashSet<>();
     packages.add(file.packageName());
-    // Facts-first — the Authority's
-    // ImportFacts carry the on-demand packages structurally (static
-    // on-demand imports import members, never the package's types);
-    // the inline regex stays the degradation lane, byte-identical.
+    // Facts-first: the facts carry the on-demand packages structurally
+    // (a static on-demand imports members, never the package's
+    // types); the inline regex stays the degradation lane,
+    // byte-identical.
     List<PermitsAstIndex.ImportFact> importFacts =
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (importFacts != null) {
@@ -122,9 +122,8 @@ abstract class SourceMetadataScannerConfigurationLayer
           packages.add(fact.qualifiedName());
         }
       }
-      // The union arm (a sentinel unit keeps the textual retain —
-      // the same discipline as the other migrated lanes; the
-      // malformed retains never resolve, decline-safe).
+      // Union arm (a sentinel unit keeps the textual retain); the
+      // malformed retains never resolve, decline-safe.
       if (SourceMetadataScannerFileExtracts.importSentinelPresent(file)) {
         addTextualOnDemandRetains(packages, file);
       }

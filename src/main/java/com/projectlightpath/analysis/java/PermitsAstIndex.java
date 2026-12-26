@@ -138,37 +138,32 @@ final class PermitsAstIndex {
   }
 
   /**
-   * One import declaration, tree-extracted:
-   * staticImport from ImportTree.isStatic(), qualifiedName from the
-   * folded qualified identifier, onDemand structural (the member-select
-   * is the star, never a string endsWith), errorSentinel true for the
-   * <error> shapes (keyword-dot, escaped keyword) — the fail-closed
-   * both-levels form.
+   * One import declaration, tree-extracted: staticImport from
+   * ImportTree.isStatic(), onDemand structural (the member-select IS
+   * the star, never a string endsWith), errorSentinel for the <error>
+   * shapes (keyword-dot, escaped keyword) — fail-closed, both probes.
    */
   record ImportFact(
       boolean staticImport, String qualifiedName, boolean onDemand,
       boolean errorSentinel, long start, long end) {
 
     /**
-     * A type-on-demand package import: on-demand, non-static (a
-     * static on-demand imports MEMBERS of a type, JLS 7.5.4 — never
-     * the package's types), non-sentinel. Single owner of the facts
-     * lanes' package filter: every lane consults this predicate, so
-     * a copy cannot drift.
+     * A type-on-demand package import: on-demand, non-static (a static
+     * on-demand imports MEMBERS, JLS 7.5.4 — never the package's
+     * types), non-sentinel. Single owner of the facts lanes' package
+     * filter — a copy cannot drift.
      */
     boolean typeOnDemandPackageFact() {
       return onDemand && !staticImport && !errorSentinel;
     }
 
     /**
-     * The slice-reading predicates' bounds guards (start>=0,
+     * True for a sentinel whose source slice carries a unicode escape —
+     * the folded spellings every textual lane is blind to (JLS 3.3
+     * folds before lexing; the raw slice keeps the escape text; only
+     * the LOWERCASE-u form folds). The bounds guards (start>=0,
      * end<=length) defend the PUBLIC constructor surface: tests build
-     * facts by hand, so malformed spans are constructible even though
-     * the parser never produces them (the 15-shape probe receipt).
-     * A sentinel whose source slice carries a unicode escape     * A sentinel whose source slice carries a unicode escape — the
-     * folded spellings every textual lane is blind to (JLS 3.3 folds
-     * before lexing; the raw slice keeps the escape text, so a folded
-     * dot is not a literal '.'). Conservative: any LOWERCASE-u escape gates (JLS 3.3 folds only the lowercase-u form, never the capital).
+     * facts by hand, the parser never produces malformed spans.
      */
     boolean foldedSentinel(String source) {
       return errorSentinel && start >= 0 && end > start
@@ -178,10 +173,9 @@ final class PermitsAstIndex {
 
     /**
      * A sentinel that supplies (the supplier sites' shared retain):
-     * folded (any escape — the precedence rule's over-abstain
-     * direction) or an unterminated star (the missing-semi shape —
-     * no escape, no textual match; the semicolon-terminated slice
-     * stays excluded).
+     * folded (any escape — the over-abstain direction) or an
+     * unterminated star (the missing-semi shape; the
+     * semicolon-terminated slice stays excluded).
      */
     boolean sentinelSupplies(String source) {
       if (!errorSentinel) {
@@ -223,11 +217,9 @@ final class PermitsAstIndex {
 
   /**
    * Parses one source string (a whole compilation unit). Never returns
-   * null; {@code parseFailed} is set ONLY when javac yields NO tree at
-   * all (a throwing parse degrades here too). Partial recovery is NOT
-   * parseFailed — it stays visible through the per-fact error sentinels
-   * and the per-declaration header-error counts, never silently dropped
-   * (the incomplete-scan-visibility rule).
+   * null; parseFailed ONLY when javac yields NO tree at all. Partial
+   * recovery stays visible through the error sentinels and
+   * header-error counts — never silently dropped.
    */
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   static UnitFacts parse(String source) {
@@ -252,10 +244,9 @@ final class PermitsAstIndex {
       return parseUnit(source, unitName);
     } catch (IOException | RuntimeException | StackOverflowError parseFailure) {
       // Fail-closed: a throwing parse is parseFailed, never silent.
-      // RuntimeException AND StackOverflowError included (the
-      // AdvisoryJavacPartitioner containment discipline the comment
-      // cites): javac's recursive-descent parser overflows on deeply
-      // nested input, and the whole unit must degrade, not the scan.
+      // RuntimeException AND StackOverflowError included: javac's
+      // recursive-descent parser overflows on deeply nested input —
+      // the whole unit must degrade, not the scan.
       return new UnitFacts(List.of(), List.of(), true);
     }
   }
@@ -285,14 +276,11 @@ final class PermitsAstIndex {
   }
 
   /**
-   * One import's tree facts: the qualified name is rebuilt by
-   * tree descent (IdentifierTree / MemberSelectTree), never from the
-   * rendered source; on-demand is structural (the member-select
-   * identifier IS the star); the <error> sentinel (keyword-dot,
-   * escaped keyword — the shapes the textual layer was blind to) is
-   * detected both structurally (ErroneousTree) and by an error
-   * diagnostic overlapping the import's span — javac's recovery shape
-   * varies, so both probes fire fail-closed.
+   * One import's tree facts: the qualified name is rebuilt by tree
+   * descent, never from the rendered source; on-demand is structural;
+   * the <error> sentinel is detected BOTH structurally (ErroneousTree)
+   * and by an error diagnostic overlapping the span — javac's
+   * recovery shape varies, both probes fire fail-closed.
    */
   private static ImportFact importFact(
       ImportTree imp, Trees trees, CompilationUnitTree cut,
@@ -304,20 +292,15 @@ final class PermitsAstIndex {
         trees.getSourcePositions();
     long start = positions.getStartPosition(cut, imp);
     long end = positions.getEndPosition(cut, imp);
-    // Every recovery shape yields a VALID span (empty/empty-middle
-    // segments, bare keywords, missing semicolons,
-    // statement-before-import: start>=0, end>=start always; the
-    // end==NOPOS corner is unreachable). The start>=0 guard keeps
-    // NOPOS-start trees out of the probe; the clean-render
-    // recovery-drop shape is the separation working as designed.
+    // Every recovery shape yields a VALID span (start>=0, end>=start;
+    // the end==NOPOS corner is unreachable; the clean-render
+    // recovery-drop shape is the separation working as designed).
     // Boundary rule: an error INSIDE [start,end) always counts; an
-    // error exactly AT end counts IFF the source slice does not end
-    // with ';' (backward whitespace skip) — a completed import's
-    // boundary-adjacent error is not its own, while the
+    // error exactly AT end counts IFF the slice does not end with ';'
+    // — a completed import's boundary error is not its own, while the
     // missing-semicolon/EOF errors sit AT the boundary of an
     // incomplete tree and stay fail-closed (probed under the pinned
-    // JDK; completed spans exclude trailing comments, so the scan
-    // always finds its semicolon on completed shapes).
+    // JDK).
     if (start >= 0 && end >= start) {
       for (Diagnostic<? extends JavaFileObject> diagnostic
           : collector.getDiagnostics()) {
@@ -332,12 +315,10 @@ final class PermitsAstIndex {
       }
     }
     boolean errorSentinel = errorInSpan || sentinel[0] || name.isEmpty()
-        // Javac recovery can
-        // render an erroneous SEGMENT as the literal error name
-        // (`foreign..Produces` → `foreign.<error>`) with neither an
-        // ErroneousTree in the descent nor an error diagnostic inside
-        // the import's span — no legal identifier contains '<', so a
-        // rendered error fragment fails closed here.
+        // Javac recovery can render an erroneous SEGMENT as the literal
+        // error name (`foreign.<error>`) with neither an ErroneousTree
+        // nor an in-span diagnostic — no legal identifier contains
+        // '<', so a rendered error fragment fails closed here.
         || name.indexOf('<') >= 0;
     return new ImportFact(imp.isStatic(), errorSentinel ? "" : name,
         !errorSentinel && imp.getQualifiedIdentifier() != null

@@ -384,27 +384,20 @@ final class FrameworkMainMethodScanning {
   /**
    * True when the file single-static-imports a type named String (the
    * last import segment): such an import shadows java.lang.String
-   * (JLS 6.4.1, javac-probed). The facts lane is primary — folded
-   * spellings ({@code Strin\u0067}) shadow and string-literal
-   * lookalikes never false-positive on it; the raw-source regex is
-   * the degradation lane AND the sentinel-present retain arm —
-   * line-anchored over the RAW source, so a string-literal lookalike
-   * CAN false-positive the retain — decline direction only, never an
-    * admit. The on-demand
-   * spelling ({@code import static x.*;}) never shadows (JLS 6.4.1
-   * gives shadowing to single static imports only — the shape is
-   * excluded from the retain arm by its own regex). A single-static
-   * import of a static FIELD named String also matches — parse-only
-   * cannot distinguish type from field, a recorded safe
-   * over-approximation.
+   * (JLS 6.4.1, javac-probed). The facts lane is primary — folded spellings shadow, lookalikes
+   * never false-positive on it; the raw-source regex is the
+   * degradation lane AND the sentinel-present retain arm —
+   * line-anchored, so a string-literal lookalike CAN false-positive
+   * the retain: decline direction only, never an admit. The
+   * on-demand spelling never shadows (JLS 6.4.1; its own regex
+   * excludes the shape). A single-static import of a static FIELD
+   * named String also matches — parse-only cannot distinguish type
+   * from field, a recorded safe over-approximation.
    */
   private static boolean singleStaticImportNamesString(
       SourceMetadataScannerState.SourceFile file) {
-    // Facts-first — the Authority's
-    // ImportFacts carry the folded spelling the regex cannot see; a
-    // sentinel or on-demand static import never shadows (the javadoc's
-    // over-approximation note stays: parse-only cannot distinguish a
-    // field named String). The regex over the raw source stays the
+    // Facts-first (the folded spelling the regex cannot see; a sentinel
+    // or on-demand static import never shadows). The regex stays the
     // degradation lane, byte-identical.
     List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);

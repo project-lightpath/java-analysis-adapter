@@ -20,12 +20,9 @@ class PermitsAstIndexTest {
 
   @Test
   void deeplyNestedSourceDegradesFailClosedNeverThrows() {
-    // The catch carries StackOverflowError (the
-    // AdvisoryJavacPartitioner containment convention the comment
-    // cites). The assertion is THROW-ONLY — parseFailed vs recovered
-    // depends on the JVM's thread stack at runtime, so the cell pins
-    // the containment (never an escaping throw) and accepts either
-    // degraded outcome; 50k nesting depth, stack-size independent.
+    // THROW-ONLY pin: parseFailed vs recovered depends on the JVM's
+    // thread stack at runtime — the cell pins containment (never an
+    // escaping throw) and accepts either degraded outcome.
     String deep = "class A {" + "void m(){int x=(".repeat(50_000)
         + "1" + ")".repeat(50_000) + ";}}";
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(deep);
@@ -68,11 +65,8 @@ class PermitsAstIndexTest {
 
   @Test
   void ignorableCharImportNameIsCanonical() {
-    // MEDIUM-triage probe receipt (2026-12-25): javac itself drops
-    // identifier-ignorable controls during lexing — the tree name is
-    // already canonical, so the facts arm needs no
-    // normalizeAnnotationText pass (the textual lane's normalization
-    // covers ITS raw-capture spelling, which keeps the escape text).
+    // javac itself drops identifier-ignorable controls during lexing —
+    // the tree name is already canonical; no normalization pass needed.
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
         "import jakart\\u0000a.b.C;\nclass C {}");
     assertEquals(1, facts.imports().size());
@@ -111,8 +105,8 @@ class PermitsAstIndexTest {
   @Test
   void completedImportWithTrailingBoundaryErrorIsNotSentinel() {
     // The illegal-# error starts exactly at the import's exclusive
-    // end; the slice ends with ';' (a completed import) — the
-    // boundary error is OUTSIDE the import.
+    // end; the slice ends with ';' (a completed import) — the boundary
+    // error is OUTSIDE the import.
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
         "import p.Holder;#class C {}");
     assertEquals(1, facts.imports().size());
@@ -132,8 +126,7 @@ class PermitsAstIndexTest {
   @Test
   void eofMissingSemicolonStaysSentinel() {
     // The error sits AT the boundary on an INCOMPLETE tree — the
-    // slice ends without ';' so the boundary error counts
-    // (fail-closed; the plain `<` variant is refuted by this shape).
+    // slice ends without ';' so the boundary error counts (fail-closed).
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
         "import p.Holder");
     assertEquals(1, facts.imports().size());
@@ -184,12 +177,9 @@ class PermitsAstIndexTest {
 
   @Test
   void commentTrailingCompletedImportStaysClean() {
-    // Probed (pinned JDK): a COMPLETED import's span ends at the ';'
-    // and EXCLUDES trailing comments (only incomplete imports'
-    // spans swallow them) — the boundary error at 16 sits far
-    // outside [0,11), so the import stays clean and the
-    // over-sentinel corner is unreachable. The backward ';' scan
-    // therefore always finds its semicolon on completed shapes.
+    // A COMPLETED import's span ends at the ';' and EXCLUDES trailing
+    // comments (only incomplete spans swallow them) — the boundary
+    // error at 16 sits outside [0,11), so the import stays clean.
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
         "import p.A; //c\n#class C {}");
     assertEquals(1, facts.imports().size());

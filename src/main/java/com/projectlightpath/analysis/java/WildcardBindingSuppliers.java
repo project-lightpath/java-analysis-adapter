@@ -1169,11 +1169,10 @@ final class WildcardBindingSuppliers {
       SourceMetadataScannerState.SourceFile file,
       String simpleName) {
     List<String> reasons = new ArrayList<>();
-    // Facts-first — the Authority's
-    // ImportFacts carry the folded holder spelling the regex cannot
-    // see; the on-demand/star shape and the static flag are
-    // structural, a sentinel is never a prefix. The possessive regex
-    // below stays the degradation lane, byte-identical.
+    // Facts-first: the facts carry the folded holder spelling; the
+    // star shape and static flag are structural, a sentinel is never
+    // a prefix. The regex below stays the degradation lane,
+    // byte-identical.
     List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (facts != null) {
@@ -1185,14 +1184,9 @@ final class WildcardBindingSuppliers {
           }
         }
       }
-      // The union arm (a sentinel unit keeps the textual retain): the
-      // possessive regex's malformed retains register their reasons
-      // (an unresolvable holder supplies — the open-world residual);
-      // the keyword-dot shape matches NEITHER arm (a sentinel is
-      // never a name). The FOLDED on-demand
-      // sentinel (an escape the regex cannot see) registers the
-      // sentinel marker — the same folded-hole closure as the prefix
-      // view's marker.
+      // Union arm (a sentinel unit keeps the textual retain); the FOLDED
+      // on-demand sentinel registers the sentinel marker — the same
+      // folded-hole closure as the prefix view's marker.
       for (PermitsAstIndex.ImportFact fact : facts) {
         if (fact.sentinelSupplies(file.source())) {
           addDeduplicated(reasons, "static_on_demand_supplier:<sentinel>");
@@ -1208,8 +1202,7 @@ final class WildcardBindingSuppliers {
   }
 
   /** The textual arm of {@link #staticOnDemandSupplierReasons}: the
-   *  malformed-retain matcher, shared by the degradation lane and the
-   *  sentinel-present union. */
+   *  malformed-retain matcher for both lanes. */
   private static void addTextualSupplierReasons(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,

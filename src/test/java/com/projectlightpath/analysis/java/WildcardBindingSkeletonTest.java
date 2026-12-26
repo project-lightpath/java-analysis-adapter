@@ -193,11 +193,9 @@ final class WildcardBindingSkeletonTest {
 
   /**
    * The sentinel single-type abstention:
-   * {@code import other.int.Path;} is a sentinel (int is a
-   * keyword) whose name is unrecoverable — it may be a duplicate of
-   * anything — so the compile-error unit must NOT resolve the
-   * canonical as proven. Boolean abstention, no reason (the mint
-   * channel's precedent; the frozen malformed vocabulary untouched).
+   * {@code import other.int.Path;} is a sentinel (int is a keyword)
+   * whose name is unrecoverable — the compile-error unit must NOT
+   * resolve the canonical as proven (boolean abstention, no reason).
    */
   @Test
   void sentinelSingleTypeImportAbstainsTheCanonicalProof() throws IOException {
@@ -212,12 +210,10 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The folded static conflict:
-   * a folded single-static {@code import static other.Holder.P\u0061th;}
-   * is invisible to the textual prefix matcher yet conflicts with the
-   * folded canonical — the union view keeps it, so the unit abstains
-   * instead of proving the canonical. The control below pins the
-   * canonical-alone acceptance.
+   * The folded static conflict: a folded
+   * single-static {@code import static other.Holder.P\u0061th;} is
+   * invisible to the textual prefix matcher yet conflicts with the
+   * folded canonical — the union view keeps it, so the unit abstains.
    */
   @Test
   void foldedConflictingStaticImportAbstainsTheCanonicalProof()
@@ -236,13 +232,11 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The sentinel retain:
-   * the single-static-shaped sentinel {@code import static
-   * other.int.Path;} is matched by the textual arm of the prefix view
-   * (int is identifier-chars) and must STAY there — the kind
-   * consult's UNKNOWN → {@code static_import_kind_unresolved} →
-   * UNPROVABLE chain. Without the retain the sentinel vanishes and
-   * the canonical wrongly proves.
+   * The sentinel retain: the single-static-shaped
+   * sentinel {@code import static other.int.Path;} is matched by the
+   * textual arm of the prefix view and must STAY there — the kind
+   * consult's UNKNOWN → UNPROVABLE chain; without the retain the
+   * sentinel vanishes and the canonical wrongly proves.
    */
   @Test
   void sentinelSingleStaticPrefixStaysInTheKindConsult() throws IOException {
@@ -256,7 +250,7 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The canonical-alone control for the retain: the SAME canonical
+   * The canonical-alone control: the SAME canonical
    * pair with NO competing static import proves — the retain never
    * abstains a clean unit.
    */
@@ -271,11 +265,11 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The folded-DOT static sentinel at the kind consult (the marker's
-   * conjunct delta): {@code import static other\u002eint\u002ePath;} folds
-   * to keyword-separated segments — no literal dot, no textual match —
+   * The folded-DOT static sentinel at the kind
+   * consult: {@code import static other\u002eint\u002ePath;} folds to
+   * keyword-separated segments — no literal dot, no textual match —
    * the marker's foldedSentinel disjunct carries it and the canonical
-   * cannot prove on the compile-error unit.
+   * cannot prove.
    */
   @Test
   void foldedDotStaticSentinelFiresTheKindConsultMarker() throws IOException {
@@ -290,10 +284,10 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The escaped-star (inside): {@code import static p.int.\u002a;} — the
-   * raw slice has no literal star, so starRobust is false and the
-   * marker fires — over-abstain, the precedence rule's decline
-   * direction. UNPROVABLE, never PROVEN.
+   * The escaped-star (inside): {@code import
+   * static p.int.\u002a;} — the raw slice has no literal star, so the
+   * marker fires — over-abstain, the decline direction. UNPROVABLE,
+   * never PROVEN.
    */
   @Test
   void escapedStarSentinelAbstainsViaTheMarker() throws IOException {
@@ -310,8 +304,8 @@ final class WildcardBindingSkeletonTest {
    * The escape-OUTSIDE-star (the both-true shape):
    * {@code import static \u0073tatic.other.*;} — starRobust is TRUE (the
    * raw slice ends {@code .*;}), so the marker is SUPPRESSED and the
-   * star never shadows (JLS 6.4.1): the canonical
-   * PROVES. The suppliers' folded disjunct still supplies there.
+   * star never shadows (JLS 6.4.1): the canonical PROVES; the
+   * suppliers' folded disjunct still supplies there.
    */
   @Test
   void escapeOutsideStarStillNeverShadows() throws IOException {
@@ -535,10 +529,10 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The ladder's single-type-import view is facts-first — the FOLDED
-   * spelling (JLS 3.3) is invisible to the whitespace-tolerant regex
-   * (the unicode-escape-dot residual family) but exact on the facts
-   * lane; the compact spelling keeps its parity on both arms.
+   * The single-type-import view is facts-first — the
+   * FOLDED spelling (JLS 3.3) is invisible to the regex but exact on
+   * the facts lane; the compact spelling keeps its parity on both
+   * arms.
    */
   @Test
   void singleTypeImportFqnsFoldTheEscapedSpelling() throws IOException {

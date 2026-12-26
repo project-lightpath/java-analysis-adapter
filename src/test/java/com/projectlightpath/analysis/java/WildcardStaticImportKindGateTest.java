@@ -95,12 +95,11 @@ final class WildcardStaticImportKindGateTest {
   // ------------------------------------------------------------------
 
   /**
-   * Rung 6's on-demand supplier consult
-   * is facts-first — the FOLDED holder spelling
-   * ({@code import static other.Hold\u0065r.*;}) is invisible to the
-   * possessive regex yet names a supplier prefix the facts lane sees
-   * (an unresolvable prefix is the supplier-UNKNOWN, fail-closed); the
-   * compact spelling keeps its parity on both arms.
+   * Rung 6's on-demand supplier consult is
+   * facts-first — the FOLDED holder spelling ({@code import static
+   * other.Hold\u0065r.*;}) is invisible to the possessive regex yet names
+   * a supplier prefix the facts lane sees; the compact spelling keeps
+   * its parity on both arms.
    */
   @Test
   void staticOnDemandSupplierReasonFoldsTheEscapedSpelling()
