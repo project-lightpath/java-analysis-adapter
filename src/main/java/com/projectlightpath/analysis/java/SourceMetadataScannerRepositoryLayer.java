@@ -188,10 +188,21 @@ abstract class SourceMetadataScannerRepositoryLayer
     MethodInfo method = row.guaranteed()
         ? methodsByName.get(row.name())
         : methodsBySignature.get(row.identity());
-    return method != null
-        && bareQuerySpelling(method.annotationBlock())
+    if (method == null) {
+      return false;
+    }
+    // A QUALIFIED canonical @Query spelling on an escape-bearing file
+    // declines through the canonical arm's root-shadow consult (the
+    // QCR escape arm fires for any escape file) — the same
+    // escape-decline class as the bare-spelling arms. Closure: #403.
+    boolean qualifiedCanonicalDeclined =
+        requestingEscape
+            && SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS.stream()
+                .anyMatch(canonical -> method.annotationBlock()
+                    .contains("@" + canonical + "("));
+    return (bareQuerySpelling(method.annotationBlock()) || qualifiedCanonicalDeclined)
         && !queryAnnotated(file, method)
-        && onDemandQueryImportPresent
+        && (qualifiedCanonicalDeclined || onDemandQueryImportPresent)
         && !visibleNamesakeDeclinesAdmission(file, method, requestingEscape);
   }
 
