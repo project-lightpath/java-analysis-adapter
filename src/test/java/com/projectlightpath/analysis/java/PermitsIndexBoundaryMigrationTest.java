@@ -33,13 +33,19 @@ import org.junit.jupiter.api.io.TempDir;
  * JLS 3.3 coverage the text layer structurally cannot see;
  * <li>the unbalanced-paren header carries a parse error INSIDE the
  * header window (probe: headerErrors=1, permits dropped) — the
- * error-attribution decline (plan §4/§7), never an inferred clear.
+ * error-attribution decline (plan §4/§7), never an inferred clear;
+ * <li>unicode-escaped {@code \u0066inal} SUPERCLASS and
+ * {@code non-se\u0061led} spellings parse WITH the flags (JLS 3.3,
+ * the item-3 probe family) — the S1a increment-6 coverage pins: the
+ * structural reads abstain over the error-typed extends-final CU and
+ * admit the legal non-sealed interface entry the word regex is
+ * structurally blind to.
  * </ul>
  *
- * <p>The 51 pinned cells of
+ * <p>The 52 pinned cells of
  * {@code WildcardSameCompilationUnitExtendsTest} run UNCHANGED as the
- * no-flip contract; this class pins the sanctioned flips with their
- * receipts (each closes a #264 residual named in the cell).
+ * no-flip contract (tree-verified count); this class pins the
+ * sanctioned flips (each closes a residual named in the cell).
  */
 final class PermitsIndexBoundaryMigrationTest {
 
@@ -271,5 +277,79 @@ final class PermitsIndexBoundaryMigrationTest {
         "the unicode-escaped final direct subtype satisfies the"
             + " inferred-permits modifier gate — the sealed superclass"
             + " without an explicit clause infers it");
+  }
+
+  @Test
+  void unicodeEscapedFinalSuperclassAbstains() throws IOException {
+    // superclassIsFinal's facts arm — the FINAL flag is STRUCTURAL,
+    // `\u0066inal` parses with the flag (JLS 3.3), and the textual word
+    // regex cannot see the folded spelling. Extending a final
+    // superclass is javac-rejected ("cannot inherit from final Base")
+    // — the B1 gate abstains, never a definite verdict the textual
+    // arm would mint over the error-typed CU.
+    Path root = root("permits-index-unicode-final-superclass");
+    write(root, "demo/Usage.java",
+        usageOver("public", "\\u0066inal class Base"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-index-unicode-final-superclass", root,
+            "demo.Usage", "Path").verdict(),
+        "the unicode-escaped final superclass is REAL to javac — the"
+            + " final gate abstains, never a definite verdict over the"
+            + " error-typed CU");
+  }
+
+  @Test
+  void unicodeEscapedNonSealedInterfaceEntryAdmits() throws IOException {
+    // S1a increment 6: permitsEntryCarriesRequiredModifier's
+    // INTERFACE branch and extendingDeclarationHasSealedModifier on
+    // the explicit arm — `non-se\u0061led` parses WITH the nonSealed
+    // flag; the hyphen-aware word regex requires the literal token and
+    // is structurally blind to the folded spelling. The hierarchy is
+    // javac-VALID (a non-sealed interface extending a sealed one, JLS
+    // 9.1.4): the facts arm admits the listed entry; the textual arm
+    // would over-decline the legal list.
+    Path root = root("permits-index-unicode-non-sealed-entry");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public non-se\\u0061led"
+            + " interface Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public default String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed interface Base permits Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("permits-index-unicode-non-sealed-entry", root,
+            "demo.Usage", "Path").verdict(),
+        "the unicode-escaped non-sealed interface entry carries the"
+            + " required modifier structurally — the legal explicit"
+            + " list admits it");
+  }
+
+  @Test
+  void unicodeEscapedNonSealedOccurrenceOverUnsealedBaseDeclines()
+      throws IOException {
+    // S1a increment 6: extendingDeclarationIsNonSealed's facts arm
+    // (the D3-T1 disjunct: !non-sealed || sealed superclass || sealed
+    // superinterface) — `non-se\u0061led` over a superclass that is NOT
+    // sealed is javac-rejected; the structural flag fails the
+    // disjunct and the edge abstains, while the textual word regex
+    // would read the occurrence as modifier-less and admit — the
+    // false-DEFINITE direction.
+    Path root = root("permits-index-unicode-non-sealed-unsealed-base");
+    write(root, "demo/Usage.java",
+        usageOver("public non-se\\u0061led", "class Base"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-index-unicode-non-sealed-unsealed-base", root,
+            "demo.Usage", "Path").verdict(),
+        "the unicode-escaped non-sealed occurrence is REAL to javac —"
+            + " over an unsealed superclass the modifier is illegal and"
+            + " the edge abstains, never a definite verdict");
   }
 }

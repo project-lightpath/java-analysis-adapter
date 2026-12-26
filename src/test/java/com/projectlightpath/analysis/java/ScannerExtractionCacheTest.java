@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -17,6 +18,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -430,6 +432,267 @@ class ScannerExtractionCacheTest {
     assertFalse(SourceMetadataScannerTextLayer06.hasOnDemandImport(file, "java.util"));
     assertTrue(SourceMetadataScannerTextLayer06.hasOnDemandImport(file, "a$b"),
         "a '$' package is outside the cached capture pattern and must still match");
+  }
+
+  // ------------------------------------------------------------------
+  // The FileExtracts import slots are
+  // FACTS-FIRST — the index-used Authority's ImportFacts derive them
+  // (the textual arms stay the degradation lane, byte-identical).
+  // ------------------------------------------------------------------
+
+  /**
+   * The folded-name cell (the increment's primary RED): JLS 3.3 folds
+   * the escape before lexing, so javac imports {@code p.Holder} while
+   * the textual regex sees NO import (backslash is not an identifier
+   * part — the regex fails the whole line, observed pre-GREEN).
+   */
+  @Test
+  void importedNamesFoldTheEscapedSpellingWhenIndexUsed() {
+    SourceFile file = importLaneSource("import p.Hold\\u0065r;\nclass Sample { }", false);
+    SourceMetadataScannerFileExtracts extracts =
+        SourceMetadataScannerFileExtracts.of(file);
+    assertTrue(extracts.typeDeclarationAuthority().indexUsed());
+    assertEquals(List.of("p.Holder"), extracts.importedNames());
+    assertTrue(extracts.onDemandImportPackages().isEmpty());
+  }
+
+  /**
+   * The whitespace-spelled on-demand import folds on the FACTS lane
+   * (JLS 3.3 tokenization: javac ignores inter-token whitespace, so
+   * the parse sees {@code java.util.*}). The textual degradation lane
+   * ALSO admits this spelling (TL06's on-demand extractor carries the
+   * possessive {@code \s*\.\s*} alternation) — no divergence for this
+   * shape; the cell pins the facts arm's fold so it cannot
+   * regress to a spaced-dot blindness.
+   */
+  @Test
+  void whitespaceSpelledOnDemandImportFoldsOnTheFactsLane() {
+    SourceFile file = importLaneSource("import java . util . *;\nclass Sample { }", false);
+    SourceMetadataScannerFileExtracts extracts =
+        SourceMetadataScannerFileExtracts.of(file);
+    assertTrue(extracts.typeDeclarationAuthority().indexUsed());
+    assertEquals(Set.of("java.util"), extracts.onDemandImportPackages());
+    assertTrue(extracts.importedNames().isEmpty());
+  }
+
+  /**
+   * The sentinel-kept-separately cell (AMENDED for the union
+   * contract, PLAN-439-CR1 §0): a javac-rejected import line yields
+   * an {@code errorSentinel} fact visible in
+   * {@code Authority.imports()} whose own (empty) name never mints —
+   * but on a sentinel unit the slots now carry the TEXTUAL arm's
+   * malformed retains (the union's decline-restoring direction: the
+   * raw entries shadow wrong admits at the consumers, exactly the
+   * receipted pre-S1a baseline). The static-on-demand shape still
+   * pins that a well-formed STATIC import never reaches either slot.
+   */
+  @Test
+  void sentinelUnitsCarryTheTextualRetainsNotSentinelNames() {
+    SourceFile keywordDot =
+        importLaneSource("import static.other.*;\nclass Sample { }", false);
+    SourceMetadataScannerFileExtracts keywordDotExtracts =
+        SourceMetadataScannerFileExtracts.of(keywordDot);
+    assertTrue(keywordDotExtracts.typeDeclarationAuthority().indexUsed());
+    assertEquals(1,
+        keywordDotExtracts.typeDeclarationAuthority().imports().size());
+    assertTrue(keywordDotExtracts.typeDeclarationAuthority()
+        .imports().get(0).errorSentinel());
+    assertTrue(keywordDotExtracts.onDemandImportPackages()
+            .contains("static.other"),
+        "the textual retain is restored (the false package is"
+            + " decline-safe — it never resolves): "
+            + keywordDotExtracts.onDemandImportPackages());
+    assertTrue(keywordDotExtracts.importedNames().stream()
+            .noneMatch(name -> name.isEmpty()),
+        "the sentinel's own (empty) name never mints: "
+            + keywordDotExtracts.importedNames());
+
+    SourceFile malformedWhitespace =
+        importLaneSource("import a b.c;\nclass Sample { }", false);
+    SourceMetadataScannerFileExtracts malformedExtracts =
+        SourceMetadataScannerFileExtracts.of(malformedWhitespace);
+    assertTrue(malformedExtracts.typeDeclarationAuthority().indexUsed());
+    assertEquals(1,
+        malformedExtracts.typeDeclarationAuthority().imports().size());
+    assertTrue(malformedExtracts.typeDeclarationAuthority()
+        .imports().get(0).errorSentinel());
+    assertTrue(malformedExtracts.importedNames().stream()
+            .noneMatch(name -> name.isEmpty()),
+        "the sentinel's own (empty) name never mints: "
+            + malformedExtracts.importedNames());
+
+    SourceFile staticOnDemand =
+        importLaneSource("import static p.Util.*;\nclass Sample { }", false);
+    SourceMetadataScannerFileExtracts staticExtracts =
+        SourceMetadataScannerFileExtracts.of(staticOnDemand);
+    assertTrue(staticExtracts.typeDeclarationAuthority().indexUsed());
+    assertTrue(staticExtracts.importedNames().isEmpty());
+    assertTrue(staticExtracts.onDemandImportPackages().isEmpty());
+  }
+
+  /**
+   * The recovery-drop guard's DIRECT pin: a statement before the
+   * imports makes javac's
+   * recovery DROP them — the Authority stays index-used but the facts
+   * fall short of the token count, so coveredImportFacts returns null
+   * and the TEXTUAL arms serve (probed: importFacts=null while
+   * indexUsed=true).
+   */
+  @Test
+  void recoveryDroppedImportsRouteToTheTextualArmsByTheCountGuard() {
+    SourceFile file = importLaneSource(
+        "int x;\nimport java.util.List;\nclass Sample { }", false);
+    SourceMetadataScannerFileExtracts extracts =
+        SourceMetadataScannerFileExtracts.of(file);
+    assertTrue(extracts.typeDeclarationAuthority().indexUsed());
+    assertNull(SourceMetadataScannerFileExtracts.importFacts(file),
+        "the count guard routes the shortfall to the textual arms");
+    assertEquals(List.of("java.util.List"), extracts.importedNames(),
+        "the textual arm still serves the import");
+  }
+
+  /**
+   * The balanced shortfall (position coverage): a folded-keyword
+   * import contributes a FACT but no counted token, and a
+   * post-type-declaration import contributes a counted TOKEN but no
+   * fact (javac discards it — probed). The counts balance, so the
+   * count guard passes; only the POSITION check sees the uncovered
+   * token and routes the unit to the incomplete lane.
+   */
+  @Test
+  void balancedShortfallFailsPositionCoverage() {
+    SourceFile file = importLaneSource(
+        "\\u0069mport p.A;\nclass Sample {}\nimport q.B;", false);
+    SourceMetadataScannerFileExtracts extracts =
+        SourceMetadataScannerFileExtracts.of(file);
+    assertTrue(extracts.typeDeclarationAuthority().indexUsed());
+    assertNull(SourceMetadataScannerFileExtracts.importFacts(file),
+        "the uncovered q.B token fails position coverage even though"
+            + " the counts balance");
+  }
+
+  /**
+   * The incomplete lane serves the UNION (the malformed-retain
+   * discipline): the textual arm retains the discarded q.B, the
+   * incomplete facts keep the folded p.A the regex cannot see —
+   * neither lane alone serves both.
+   */
+  @Test
+  void balancedShortfallServesBothLanesAsTheUnion() {
+    SourceFile file = importLaneSource(
+        "\\u0069mport p.A;\nclass Sample {}\nimport q.B;", false);
+    SourceMetadataScannerFileExtracts extracts =
+        SourceMetadataScannerFileExtracts.of(file);
+    assertEquals(
+        java.util.Set.of("p.A", "q.B"),
+        new java.util.HashSet<>(extracts.importedNames()),
+        "the union keeps the folded fact AND the textual retain");
+  }
+
+  /**
+   * Folded keywords carry no counted token, so a CLEAN folded unit
+   * never false-degrades: the coverage requirement is one-directional
+   * (counted tokens must be covered; extra facts impose none).
+   */
+  @Test
+  void cleanFoldedUnitStaysOnTheFactsLane() {
+    SourceFile file = importLaneSource(
+        "\\u0069mport p.A;\nclass Sample { }", false);
+    SourceMetadataScannerFileExtracts extracts =
+        SourceMetadataScannerFileExtracts.of(file);
+    assertEquals(List.of("p.A"), extracts.importedNames());
+  }
+
+  /**
+   * CR#4's premise, PROBED: the textual arm retains the malformed
+   * {@code import foreign..Query;} spelling — as the RAW entry
+   * {@code foreign..Query} (not normalized), which still satisfies
+   * the bare-@Query shadowing gate (the last segment IS Query).
+   * Pinned on the degradation lane; the sentinel-unit union cell
+   * below restores it on the facts lane.
+   */
+  @Test
+  void textualLaneRetainsMalformedQuerySpelling() {
+    SourceFile file = importLaneSource(
+        "import foreign..Query;\nclass Sample { }", true);
+    SourceMetadataScannerFileExtracts extracts =
+        SourceMetadataScannerFileExtracts.of(file);
+    assertTrue(extracts.importedNames().contains("foreign..Query"),
+        "the textual retain: " + extracts.importedNames());
+  }
+
+  /**
+   * CR#4: on a sentinel unit (the malformed Query import) the union
+   * restores the textual retain, so the bare-@Query shadowing gate
+   * sees a competing Query import and the package fallback cannot
+   * classify the method — the malformed import must decline it.
+   */
+  @Test
+  void sentinelUnitUnionsTheMalformedQueryRetain() {
+    SourceFile file = importLaneSource(
+        "import foreign..Query;\n"
+            + "import org.springframework.data.jpa.repository.*;\n"
+            + "class Sample { }", false);
+    SourceMetadataScannerFileExtracts extracts =
+        SourceMetadataScannerFileExtracts.of(file);
+    assertTrue(extracts.importedNames().contains("foreign..Query"),
+        "the union restores the retain the facts lane dropped: "
+            + extracts.importedNames());
+    assertTrue(extracts.onDemandImportPackages()
+            .contains("org.springframework.data.jpa.repository"),
+        "the clean wildcard survives the union (the folded-admit"
+            + " discipline): " + extracts.onDemandImportPackages());
+  }
+
+  /**
+   * The degradation-lane contract clause 3: through a fallback channel
+   * (implicitClass here) the SAME fixtures keep the textual arms
+   * byte-identical — the folded spelling stays invisible and the
+   * malformed shapes keep their raw entries.
+   */
+  @Test
+  void importSlotsKeepTheTextualArmsOnTheDegradationLane() {
+    for (String raw : List.of(
+        "import p.Hold\\u0065r;\nclass Sample { }",
+        "import static.other.*;\nclass Sample { }",
+        "import a b.c;\nclass Sample { }",
+        "import java . util . *;\nclass Sample { }",
+        "import java.util.List;\nimport a.b.*;\nclass Sample { }")) {
+      SourceFile file = importLaneSource(raw, true);
+      SourceMetadataScannerFileExtracts extracts =
+          SourceMetadataScannerFileExtracts.of(file);
+      assertFalse(extracts.typeDeclarationAuthority().indexUsed());
+      assertEquals(
+          SourceMetadataScannerTextLayer06.extractImportedNames(
+              JavaSourceText.maskStringLiterals(file.structuralSource())),
+          extracts.importedNames(),
+          "byte-identical textual arm: " + raw);
+      assertEquals(
+          SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(
+              JavaSourceText.maskStringLiterals(file.structuralSource())),
+          extracts.onDemandImportPackages(),
+          "byte-identical textual arm: " + raw);
+    }
+  }
+
+  /** A synthetic file for the import-lane cells (implicitClass varies).
+   * The path is an ASCII-identifier base name so unitNameOf derives a
+   * REAL per-file unit name (a '-' would route every cell to the
+   * fixed fallback and leave the threading unpinned). */
+  private static SourceFile importLaneSource(String source, boolean implicitClass) {
+    String structural = JavaSourceText.stripComments(source);
+    return new SourceFile(
+        Path.of("importlane" + Math.abs(source.hashCode())
+            + SYNTHETIC.incrementAndGet() + ".java"),
+        "synthetic.java",
+        source,
+        structural,
+        "demo",
+        "demo.Synthetic",
+        "Synthetic",
+        0,
+        false,
+        implicitClass);
   }
 
   private static List<String> methodNames(SourceFile file) {

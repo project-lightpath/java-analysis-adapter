@@ -95,6 +95,32 @@ final class WildcardStaticImportKindGateTest {
   // ------------------------------------------------------------------
 
   /**
+   * Rung 6's on-demand supplier consult
+   * is facts-first — the FOLDED holder spelling
+   * ({@code import static other.Hold\u0065r.*;}) is invisible to the
+   * possessive regex yet names a supplier prefix the facts lane sees
+   * (an unresolvable prefix is the supplier-UNKNOWN, fail-closed); the
+   * compact spelling keeps its parity on both arms.
+   */
+  @Test
+  void staticOnDemandSupplierReasonFoldsTheEscapedSpelling()
+      throws IOException {
+    for (String spelling : List.of(
+        "import static other.Hold\\u0065r.*;\nimport jakarta.ws.rs.*;\n",
+        "import static other.Holder.*;\nimport jakarta.ws.rs.*;\n")) {
+      Path root = root("folded-on-demand-supplier");
+      write(root, "demo/Usage.java", usage(spelling));
+      WildcardBindingResolution.Adjudication adjudication =
+          seam("folded-on-demand-supplier", root);
+      Assertions.assertTrue(adjudication.reasons()
+              .contains("static_on_demand_supplier:other.Holder"),
+          "the " + spelling.replace('\n', '|')
+              + " spelling collects the supplier reason: "
+              + adjudication.reasons());
+    }
+  }
+
+  /**
    * Cell 1 (RED): a static FIELD import beside the canonical
    * single-type import keeps the arm's PROVEN — the binding is the
    * import's (P-k1b/P-k2b: both compile clean and bind the import).

@@ -3,7 +3,9 @@ package com.projectlightpath.analysis.java;
 import com.sun.source.tree.AnnotatedTypeTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.ErroneousTree;
 import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.ImportTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.ModifiersTree;
 import com.sun.source.tree.ParameterizedTypeTree;
@@ -127,15 +129,78 @@ final class PermitsAstIndex {
       String dottedName) {}
 
   /** The parsed facts of one compilation unit. */
-  record UnitFacts(List<TypeFacts> types, boolean parseFailed) {}
+  record UnitFacts(
+      List<TypeFacts> types, List<ImportFact> imports, boolean parseFailed) {
+    /** The two-arg shape (the test seams). */
+    UnitFacts(List<TypeFacts> types, boolean parseFailed) {
+      this(types, List.of(), parseFailed);
+    }
+  }
+
+  /**
+   * One import declaration, tree-extracted:
+   * staticImport from ImportTree.isStatic(), qualifiedName from the
+   * folded qualified identifier, onDemand structural (the member-select
+   * is the star, never a string endsWith), errorSentinel true for the
+   * <error> shapes (keyword-dot, escaped keyword) — the fail-closed
+   * both-levels form.
+   */
+  record ImportFact(
+      boolean staticImport, String qualifiedName, boolean onDemand,
+      boolean errorSentinel, long start, long end) {
+
+    /**
+     * A type-on-demand package import: on-demand, non-static (a
+     * static on-demand imports MEMBERS of a type, JLS 7.5.4 — never
+     * the package's types), non-sentinel. Single owner of the facts
+     * lanes' package filter: every lane consults this predicate, so
+     * a copy cannot drift.
+     */
+    boolean typeOnDemandPackageFact() {
+      return onDemand && !staticImport && !errorSentinel;
+    }
+
+    /**
+     * A sentinel whose source slice carries a unicode escape — the
+     * folded spellings every textual lane is blind to (JLS 3.3 folds
+     * before lexing; the raw slice keeps the escape text, so a folded
+     * dot is not a literal '.'). Conservative: any escape gates.
+     */
+    boolean foldedSentinel(String source) {
+      return errorSentinel && start >= 0 && end > start
+          && end <= source.length()
+          && source.substring((int) start, (int) end).indexOf("\\u") >= 0;
+    }
+
+    /**
+     * A sentinel whose source slice is on-demand-shaped (ends
+     * {@code .*;} after whitespace strip) — never a single-shaped
+     * shadow (JLS 6.4.1); a NON-star sentinel is single-shaped.
+     * A zero-length slice is single-shaped (conservative: it vetoes).
+     */
+    boolean onDemandShapedSentinel(String source) {
+      if (!errorSentinel || start < 0 || end <= start
+          || end > source.length()) {
+        return false;
+      }
+      // Boundary-robust: the missing-semi tail (an unterminated star
+      // at EOF or before the next token) counts — the star shape is
+      // the semantics, the semicolon is not.
+      String stripped = source.substring((int) start, (int) end)
+          .replaceAll("\\s+", "");
+      return stripped.endsWith(".*;") || stripped.endsWith(".*");
+    }
+  }
 
   private PermitsAstIndex() {}
 
   /**
    * Parses one source string (a whole compilation unit). Never returns
-   * null; a source javac cannot make usable trees of yields
-   * {@code parseFailed} rather than silently empty facts (the
-   * incomplete-scan-visibility rule).
+   * null; {@code parseFailed} is set ONLY when javac yields NO tree at
+   * all (a throwing parse degrades here too). Partial recovery is NOT
+   * parseFailed — it stays visible through the per-fact error sentinels
+   * and the per-declaration header-error counts, never silently dropped
+   * (the incomplete-scan-visibility rule).
    */
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   static UnitFacts parse(String source) {
@@ -158,12 +223,13 @@ final class PermitsAstIndex {
   static UnitFacts parse(String source, String unitName) {
     try {
       return parseUnit(source, unitName);
-    } catch (IOException | RuntimeException parseFailure) {
+    } catch (IOException | RuntimeException | StackOverflowError parseFailure) {
       // Fail-closed: a throwing parse is parseFailed, never silent.
-      // RuntimeException included deliberately (the AdvisoryJavacPartitioner
-      // containment discipline): javac's recovery can throw on pathological
-      // input, and the whole unit must degrade, not the scan.
-      return new UnitFacts(List.of(), true);
+      // RuntimeException AND StackOverflowError included (the
+      // AdvisoryJavacPartitioner containment discipline the comment
+      // cites): javac's recursive-descent parser overflows on deeply
+      // nested input, and the whole unit must degrade, not the scan.
+      return new UnitFacts(List.of(), List.of(), true);
     }
   }
 
@@ -179,12 +245,119 @@ final class PermitsAstIndex {
     Iterable<? extends CompilationUnitTree> parsed = task.parse();
     Trees trees = Trees.instance(task);
     List<TypeFacts> types = new ArrayList<>();
+    List<ImportFact> imports = new ArrayList<>();
     boolean anyTree = false;
     for (CompilationUnitTree cut : parsed) {
       anyTree = true;
       collect(cut, trees, source, collector, types);
+      for (ImportTree imp : cut.getImports()) {
+        imports.add(importFact(imp, trees, cut, collector, source));
+      }
     }
-    return new UnitFacts(List.copyOf(types), !anyTree);
+    return new UnitFacts(List.copyOf(types), List.copyOf(imports), !anyTree);
+  }
+
+  /**
+   * One import's tree facts: the qualified name is rebuilt by
+   * tree descent (IdentifierTree / MemberSelectTree), never from the
+   * rendered source; on-demand is structural (the member-select
+   * identifier IS the star); the <error> sentinel (keyword-dot,
+   * escaped keyword — the shapes the textual layer was blind to) is
+   * detected both structurally (ErroneousTree) and by an error
+   * diagnostic overlapping the import's span — javac's recovery shape
+   * varies, so both probes fire fail-closed.
+   */
+  private static ImportFact importFact(
+      ImportTree imp, Trees trees, CompilationUnitTree cut,
+      DiagnosticCollector<JavaFileObject> collector, String source) {
+    boolean[] sentinel = { false };
+    String name = qualifiedName(imp.getQualifiedIdentifier(), sentinel);
+    boolean errorInSpan = false;
+    com.sun.source.util.SourcePositions positions =
+        trees.getSourcePositions();
+    long start = positions.getStartPosition(cut, imp);
+    long end = positions.getEndPosition(cut, imp);
+    // Every recovery shape yields a VALID span (empty/empty-middle
+    // segments, bare keywords, missing semicolons,
+    // statement-before-import: start>=0, end>=start always; the
+    // end==NOPOS corner is unreachable). The start>=0 guard keeps
+    // NOPOS-start trees out of the probe; the clean-render
+    // recovery-drop shape is the separation working as designed.
+    // Boundary rule: an error INSIDE [start,end) always counts; an
+    // error exactly AT end counts IFF the source slice does not end
+    // with ';' (backward whitespace skip) — a completed import's
+    // boundary-adjacent error is not its own, while the
+    // missing-semicolon/EOF errors sit AT the boundary of an
+    // incomplete tree and stay fail-closed (probed under the pinned
+    // JDK; completed spans exclude trailing comments, so the scan
+    // always finds its semicolon on completed shapes).
+    if (start >= 0 && end >= start) {
+      for (Diagnostic<? extends JavaFileObject> diagnostic
+          : collector.getDiagnostics()) {
+        if (diagnostic.getKind() == Diagnostic.Kind.ERROR
+            && diagnostic.getPosition() >= start
+            && (diagnostic.getPosition() < end
+                || (diagnostic.getPosition() == end
+                    && !sliceEndsWithSemicolon(source, start, end)))) {
+          errorInSpan = true;
+          break;
+        }
+      }
+    }
+    boolean errorSentinel = errorInSpan || sentinel[0] || name.isEmpty()
+        // Javac recovery can
+        // render an erroneous SEGMENT as the literal error name
+        // (`foreign..Produces` → `foreign.<error>`) with neither an
+        // ErroneousTree in the descent nor an error diagnostic inside
+        // the import's span — no legal identifier contains '<', so a
+        // rendered error fragment fails closed here.
+        || name.indexOf('<') >= 0;
+    return new ImportFact(imp.isStatic(), errorSentinel ? "" : name,
+        !errorSentinel && imp.getQualifiedIdentifier() != null
+            && imp.getQualifiedIdentifier().getKind()
+                == Tree.Kind.MEMBER_SELECT
+            && ((MemberSelectTree) imp.getQualifiedIdentifier())
+                .getIdentifier().contentEquals("*"),
+        errorSentinel, start, end);
+  }
+
+  /** True when the source slice [start,end) terminates a completed
+   *  import: the last non-whitespace character is ';'. */
+  private static boolean sliceEndsWithSemicolon(
+      String source, long start, long end) {
+    for (int i = (int) end - 1; i >= (int) start; i--) {
+      char c = source.charAt(i);
+      if (!Character.isWhitespace(c)) {
+        return c == ';';
+      }
+    }
+    return false;
+  }
+
+  /** Renders the qualified identifier by tree descent; the sentinel
+   * flag is set when the descent hits an erroneous node. */
+  private static String qualifiedName(Tree tree, boolean[] sentinel) {
+    if (tree == null) {
+      sentinel[0] = true;
+      return "";
+    }
+    if (tree instanceof ErroneousTree) {
+      sentinel[0] = true;
+      return "";
+    }
+    if (tree instanceof IdentifierTree identifier) {
+      return identifier.getName().toString();
+    }
+    if (tree instanceof MemberSelectTree select) {
+      String qualifier = qualifiedName(select.getExpression(), sentinel);
+      String identifier = select.getIdentifier().toString();
+      if (identifier.contentEquals("*")) {
+        return qualifier;
+      }
+      return qualifier.isEmpty() ? identifier : qualifier + "." + identifier;
+    }
+    sentinel[0] = true;
+    return "";
   }
 
   /**

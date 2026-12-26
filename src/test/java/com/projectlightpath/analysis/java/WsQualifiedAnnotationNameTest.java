@@ -314,6 +314,84 @@ final class WsQualifiedAnnotationNameTest {
   }
 
   // ------------------------------------------------------------------
+  // TL05's ONE CDI parse is facts-first — the Authority's ImportFacts
+  // replace the tolerant textual capture; the textual arms stay the
+  // degradation lane. Both TL05 and TL06 now read the same facts.
+  // ------------------------------------------------------------------
+
+  /**
+   * The folded-spelling admit (the increment's primary RED): JLS 3.3
+   * folds the escape before lexing, so the import IS the canonical
+   * producer import — but the textual arm's malformed-presence
+   * refusal fire-closed it (the strict capture cannot span the
+   * backslash). The facts lane admits.
+   */
+  @Test
+  void foldedCanonicalCdiProducerImportAdmits() {
+    assertTrue(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import jakarta.enterprise.inject.Prod\\u0075ces;
+                class C {}
+                """)),
+        "the folded canonical Produces import admits (a compiling file's"
+            + " binding is the canonical one)");
+  }
+
+  /**
+   * A single-static {@code .Produces} import always refuses the
+   * canonical admit. Probed against javac: a MEMBER-type Produces
+   * captures the bare {@code @Produces} (the single-static import
+   * shadows the on-demand import, JLS 6.4.1 — the binding goes to
+   * the foreign annotation), and a TOP-LEVEL annotation spelling is
+   * an impossible program (static import only from classes and
+   * interfaces — no binding exists to admit). The textual arm never
+   * matches static lines; the facts lane's refusal is the
+   * strictly-more-exact, fail-closed direction.
+   */
+  @Test
+  void staticProducesImportsAlwaysRefuseTheCanonicalAdmit() {
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import static com.example.Produces;
+                import jakarta.enterprise.inject.*;
+                class C { @Produces Object p; }
+                """)),
+        "the static foreign Produces captures the bare @Produces"
+            + " — the admit is refused");
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import static jakarta.enterprise.inject.Produces;
+                import jakarta.enterprise.inject.*;
+                class C { @Produces Object p; }
+                """)),
+        "the top-level static spelling is an impossible program"
+            + " — no binding exists, the admit is refused");
+  }
+
+  /**
+   * The sentinel refusal pin (the strictly-more-exact decline,
+   * contract §3's escaped-keyword/malformed-static class): a
+   * javac-rejected static line types the whole compilation unit —
+   * the producer admit must refuse. The textual arm was BLIND to
+   * static lines by main-parity design; the facts lane closes that
+   * blindness, decline-direction.
+   */
+  @Test
+  void malformedStaticSentinelRefusesTheProducerAdmit() {
+    assertFalse(
+        SourceMetadataScannerTextLayer05.importsCdiProducer(
+            syntheticSource("""
+                import static.other.*;
+                import jakarta.enterprise.inject.*;
+                class C {}
+                """)),
+        "a non-compiling file's producer bindings are unprovable");
+  }
+
+  // ------------------------------------------------------------------
   // S11/S12 — the qualifier capture, the three-tier rule, mirror identity
   // ------------------------------------------------------------------
 

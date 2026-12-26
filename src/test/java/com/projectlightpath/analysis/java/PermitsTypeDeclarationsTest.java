@@ -141,6 +141,20 @@ class PermitsTypeDeclarationsTest {
   }
 
   @Test
+  void uppercaseUEscapeIsRejectedNeverFolded() {
+    // JLS 3.3: only lowercase 'u' folds — javac reports \U0063 as an
+    // illegal escape (probed) yet synthesizes a recovered ClassTree;
+    // the pin holds the end-to-end outcome: the erroneous spelling
+    // yields NO declaration on any path (today the body check drops
+    // the recovered tree before kindSpelledAt; the fold itself now
+    // refuses the uppercase spelling too — guard against a future
+    // admission route).
+    String raw = "\\U0063lass U { }";
+    String masked = masked(raw);
+    assertEquals(List.of(), PermitsTypeDeclarations.of(raw, masked, false));
+  }
+
+  @Test
   void commentedOutDeclarationIsInvisibleOnBothLayers() {
     // Through the PRODUCTION chain the comment is stripped before the
     // regex runs, so the text layer does not see the ghost either — the
@@ -353,5 +367,72 @@ class PermitsTypeDeclarationsTest {
             "void main() { class L { } }", compactMasked, true);
     assertFalse(implicit.indexUsed());
     assertTrue(implicit.factsByStart().isEmpty());
+  }
+
+  @Test
+  void containmentGuardDegradesOnlyJavacRejectedSources() {
+    // The guard's REAL-source trigger
+    // is the javac-REJECTED semi-body shape — `class A;` parses with
+    // trees, but javac trims at the recovery boundary while the regex
+    // pairs A with B's braces, so the text tuple set is not covered
+    // and the file degrades whole (indexUsed=false, NO facts, the
+    // text list served). Every javac-VALID probed shape keeps the
+    // index authoritative: comment-resident lookalikes never reach
+    // the text list (the authority parses the comment-stripped
+    // structural source), unicode-escaped keywords are the sanctioned
+    // SUPERSET direction, and unterminated braces or stray brackets
+    // stay covered — the WBU modifier consults reach the FACTS arm
+    // for every parse-recoverable unit, the regex arms fire only in
+    // the degradation lane.
+    String semi = "class A;\nclass B { }";
+    PermitsTypeDeclarations.Authority rejected =
+        PermitsTypeDeclarations.authority(semi, masked(semi), false);
+    assertFalse(rejected.indexUsed(), "the semi-body shape degrades");
+    assertTrue(rejected.factsByStart().isEmpty());
+    assertEquals(textLayer(masked(semi)), rejected.declarations());
+    for (String raw : List.of(
+        "/* class Fake { } */\nsealed class Base { }",
+        "// class Fake { }\nsealed class Base { }",
+        "sealed \\u0063lass Esc { }",
+        "sealed class A { class B { }",
+        "class A { }\n)\nclass B { }",
+        "record R(int x) { }\nclass B { }",
+        "class A { Object o = new Object() { class Deep { } }; }",
+        "class $Base { }")) {
+      PermitsTypeDeclarations.Authority valid =
+          PermitsTypeDeclarations.authority(raw, masked(raw), false);
+      assertTrue(valid.indexUsed(),
+          "javac-valid shape must stay index-owned: " + raw);
+      for (SourceMetadataScannerState.TypeInfo type
+          : valid.declarations()) {
+        assertTrue(valid.factsByStart().containsKey(type.start()),
+            "served start must carry facts: " + type.name());
+      }
+    }
+  }
+
+  @Test
+  void authorityCarriesImportFactsWhenIndexUsed() {
+    // The index-used Authority exposes the unit's import facts
+    // (file-keyed — the import readers' lane); the fallback channels
+    // expose NONE: import reads fall back to the textual arms, never
+    // read facts that were not made authoritative.
+    PermitsTypeDeclarations.Authority indexed =
+        PermitsTypeDeclarations.authority(
+            "import p.Holder;\nimport static p.Holder.CONST;\n"
+                + "class A { }",
+            masked("import p.Holder;\nimport static p.Holder.CONST;\n"
+                + "class A { }"), false);
+    assertTrue(indexed.indexUsed());
+    assertEquals(2, indexed.imports().size());
+    assertFalse(indexed.imports().get(0).staticImport());
+    assertEquals("p.Holder", indexed.imports().get(0).qualifiedName());
+    assertTrue(indexed.imports().get(1).staticImport());
+    assertEquals("p.Holder.CONST",
+        indexed.imports().get(1).qualifiedName());
+    PermitsTypeDeclarations.Authority fallback =
+        PermitsTypeDeclarations.authority(
+            "%%%%%%", masked("%%%%%%"), false);
+    assertTrue(fallback.imports().isEmpty());
   }
 }

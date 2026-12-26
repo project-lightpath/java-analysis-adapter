@@ -110,10 +110,26 @@ abstract class SourceMetadataScannerConfigurationLayer
   private boolean resolvableOnDependencyClasspath(String simpleType, SourceFile file) {
     Set<String> packages = new LinkedHashSet<>();
     packages.add(file.packageName());
-    Matcher onDemand = Pattern.compile("import\\s+([\\w.]+)\\.\\*\\s*;").matcher(
-        maskStringLiterals(file.structuralSource()));
-    while (onDemand.find()) {
-      packages.add(onDemand.group(1));
+    // Facts-first — the Authority's
+    // ImportFacts carry the on-demand packages structurally (static
+    // on-demand imports import members, never the package's types);
+    // the inline regex stays the degradation lane, byte-identical.
+    List<PermitsAstIndex.ImportFact> importFacts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (importFacts != null) {
+      for (PermitsAstIndex.ImportFact fact : importFacts) {
+        if (fact.typeOnDemandPackageFact()) {
+          packages.add(fact.qualifiedName());
+        }
+      }
+      // The union arm (a sentinel unit keeps the textual retain —
+      // the same discipline as the other migrated lanes; the
+      // malformed retains never resolve, decline-safe).
+      if (SourceMetadataScannerFileExtracts.importSentinelPresent(file)) {
+        addTextualOnDemandRetains(packages, file);
+      }
+    } else {
+      addTextualOnDemandRetains(packages, file);
     }
     for (String packageName : packages) {
       if (packageName.isBlank()) {
@@ -127,6 +143,18 @@ abstract class SourceMetadataScannerConfigurationLayer
       }
     }
     return false;
+  }
+
+  /** The textual on-demand retains (the malformed-retain arm, shared
+   *  by the degradation lane and the sentinel-present union). */
+  private static void addTextualOnDemandRetains(
+      java.util.Set<String> packages,
+      SourceMetadataScannerState.SourceFile file) {
+    Matcher onDemand = Pattern.compile("import\\s+([\\w.]+)\\.\\*\\s*;").matcher(
+        maskStringLiterals(file.structuralSource()));
+    while (onDemand.find()) {
+      packages.add(onDemand.group(1));
+    }
   }
 
   /**

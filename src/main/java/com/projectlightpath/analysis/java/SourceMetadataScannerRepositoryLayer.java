@@ -150,6 +150,14 @@ abstract class SourceMetadataScannerRepositoryLayer
     if (!importedTypes("Query", file).isEmpty()) {
       return false;
     }
+    // The sentinel-decline (the bot's option (a)): a FOLDED malformed
+    // import is a sentinel invisible to the textual retain the union
+    // restores — its shadowing name is unrecoverable, so the bare
+    // @Query's binding is unprovable and the package fallback must
+    // not classify a compile-error unit. Per-file, never scan-global.
+    if (SourceMetadataScannerFileExtracts.importSentinelPresent(file)) {
+      return false;
+    }
     String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     if (declaresQueryType(masked)) {
       return false;
@@ -165,7 +173,29 @@ abstract class SourceMetadataScannerRepositoryLayer
     }
     for (String canonical : SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS) {
       String packageName = canonical.substring(0, canonical.lastIndexOf('.'));
-      if (masked.contains("import " + packageName + ".*;")) {
+      if (queryPackageImported(packageName, masked, file)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Facts-first — the canonical
+   * on-demand membership reads the Authority's ImportFacts (whitespace
+   * spellings exact by construction); the masked-contains probe stays
+   * the degradation lane, byte-identical.
+   */
+  private static boolean queryPackageImported(
+      String packageName, String masked, SourceFile file) {
+    List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts == null) {
+      return masked.contains("import " + packageName + ".*;");
+    }
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      if (fact.typeOnDemandPackageFact()
+          && fact.qualifiedName().equals(packageName)) {
         return true;
       }
     }

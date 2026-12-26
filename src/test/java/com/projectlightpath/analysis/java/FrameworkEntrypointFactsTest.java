@@ -2412,6 +2412,59 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * The static-String import probe is
+   * facts-first. The FOLDED spelling
+   * ({@code import static other.Holder.Strin\u0067;}) is invisible to
+   * the textual regex yet shadows java.lang.String exactly like the
+   * j25 compact form (JLS 3.3 folds before lexing).
+   */
+  @Test
+  void j25bFoldedSingleStaticImportShadows() throws IOException {
+    Path root = springRoot("jep512-static-import-folded/src/main/java");
+    write(root, "other/Holder.java", """
+        package other;
+        public class Holder {
+          public static class String {}
+        }
+        """);
+    write(root, "demo/App.java", """
+        package demo;
+        import static other.Holder.Strin\\u0067;
+        public class App {
+          public static void main(String[] args) {}
+        }
+        """);
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertTrue(entrypoints(facts, "demo.App#main").isEmpty(),
+        "the folded single-static-imported Holder.String shadows"
+            + " java.lang.String; facts: " + facts.frameworkFacts());
+  }
+
+  /**
+   * Strictly-more-exact pin (the lookalike class):
+   * a STRING-RESIDENT lookalike ("import static x.String;" inside a
+   * literal) is not an import — the parse never sees string contents,
+   * and the textual arm's LINE-ANCHORED regex cannot match this
+   * mid-line literal either — the classic main keeps its launchability.
+   */
+  @Test
+  void j25cStringResidentImportLookalikeDoesNotShadow() throws IOException {
+    Path root = springRoot("jep512-static-import-literal/src/main/java");
+    write(root, "demo/App.java",
+        "package demo;\n"
+            + "public class App {\n"
+            + "  String fakeImport = \"import static other.Holder.String;\";\n"
+            + "  public static void main(String[] args) {}\n"
+            + "}\n");
+    SemanticCallFacts facts =
+        analyze(AnalysisContext.Framework.SPRING_BOOT, root, List.of(), 17);
+    assertEquals(1, entrypoints(facts, "demo.App#main").size(),
+        "a string-resident lookalike is not an import; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
    * J26 (appendix D, shadow-space cell 1 pin): a CU-top-level
    * {@code class String {}} is in scope throughout the unit (JLS 6.4.1)
    * and shadows at {@code App.main}.
@@ -12277,6 +12330,82 @@ final class FrameworkEntrypointFactsTest {
 
 
   /**
+   * The static-String import probe is facts-first. The FOLDED
+   * spelling ({@code import static other.Holder.Strin\u0067;}) is
+   * invisible to the textual regex yet shadows java.lang.String at
+   * the anonymous main's parameter — the "launchable as Outer$1"
+   * coverage note must NOT fire for it (and stays absent for the
+   * compact form, the textual parity control). The third spelling
+   * imports a NON-shadowing member, so the note MUST fire — the
+   * negatives pin shadowing, not silence (a scan abort or a parse
+   * failure of Holder157.java fails the control).
+   */
+  @Test
+  void k157bFoldedStaticStringImportSilencesTheAnonMainNote()
+      throws IOException {
+    for (String spelling : List.of(
+        "import static other.Holder.Strin\\u0067;",
+        "import static other.Holder.String;",
+        "import static other.Holder.Other;")) {
+      boolean shadows = !spelling.contains("Other");
+      Path root = springRoot(
+          "k157b-folded-static-string/src/main/java");
+      write(root, "other/Holder.java", """
+          package other;
+          public class Holder {
+            public static class String {}
+            public static class Other {}
+          }
+          """);
+      write(root, "Holder157.java", """
+          %s
+          public class Holder157 {
+            Object anonymous = new Object() {
+              public static void main(String[] args) { }
+            };
+          }
+          """.formatted(spelling));
+      AnalysisContext context = AnalysisContext.builder()
+          .id("spring-production")
+          .framework(AnalysisContext.Framework.SPRING_BOOT)
+          .frameworkVersion("2.7.18")
+          .fixtureId("fsi-spring-boot")
+          .javaRelease(17)
+          .repositoryRoot(temp)
+          .applicationClasses(temp.resolve("classes"))
+          .selectedProfile("production")
+          .analysisScope(AnalysisContext.Scope.PRODUCTION)
+          .sourceRoot("src/main/java", root,
+              AnalysisContext.Scope.PRODUCTION, true)
+          .dependencyClasspathRequired(false)
+          .provenance(AnalysisContext.Provenance.forTesting())
+          .build();
+      SemanticCallFacts facts =
+          new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+      List<SemanticCallFacts.Diagnostic> visibility =
+          facts.declinedDeclarations();
+      if (shadows) {
+        assertTrue(visibility.stream().noneMatch(item ->
+                item.path().contains("Holder157.java")
+                    && item.detail().contains("launchable as")),
+            "the " + spelling + " import shadows java.lang.String — the"
+                + " anonymous main is NOT launchable, no coverage note;"
+                + " records: " + visibility);
+        assertTrue(facts.frameworkFacts().stream()
+            .noneMatch(item -> item.callee().contains("Holder157")),
+            "no anonymous main mints (k148's discipline)");
+      } else {
+        assertTrue(visibility.stream().anyMatch(item ->
+                item.path().contains("Holder157.java")
+                    && item.detail().contains("launchable as")),
+            "the non-shadowing " + spelling + " keeps the anonymous"
+                + " main launchable — the coverage note fires (the"
+                + " positive control); records: " + visibility);
+      }
+    }
+  }
+
+  /**
    * K150c (#246 §CR1 P1, impl-review round-1 fold F2): the header
    * variant's FIRES half — a member namesake of a PROPER ANCESTOR class
    * does shadow the import at the nested class's header (JLS 6.3: the
@@ -13336,7 +13465,8 @@ final class FrameworkEntrypointFactsTest {
         .map(candidate -> candidate.candidateId())
         .toList();
   }
-    // ------------------------------------------------------------------
+
+  // ------------------------------------------------------------------
   // K105-K106b (#238 item 1, R2): the PER-SIGNATURE witness channel.
   // ------------------------------------------------------------------
 
@@ -18671,6 +18801,47 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * The keyword-dot sentinel ({@code import static.other.*;} —
+   * javac-rejected, errorSentinel) must NEVER reach the
+   * single-static veto: a sentinel is never a name, so the wildcard
+   * {@code jakarta.inject.*} admit stands — on whichever lane serves
+   * the file; the facts arm must not over-collect the sentinel into
+   * a veto. k202b/k202 pin the on-demand and member-static vacuity
+   * arms.
+   */
+  @Test
+  void k202cKeywordDotSentinelNeverVetoesTheStaticImportConjunct()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-k202c/src/main/java");
+    write(root, "demo/Widget202c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget202c { }
+        """);
+    write(root, "demo/Host202c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static.other.*;
+        \u0040ApplicationScoped
+        public class Host202c {
+          \u0040Inject Widget202c widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host202c#widget"))
+            .count(),
+        "the keyword-dot sentinel never vetoes the single-static conjunct"
+            + " (a sentinel is never a name); facts: " + injections);
+  }
+
+  /**
    * K202 (#302 D1, RED on main — the member-static arm): `import static x.Inject.REGION;` imports the
    * NAME REGION, never the type Inject (JLS 7.5.3) — it neither shadows
    * nor conflicts on the simple name, and the wildcard-bound `@Inject`
@@ -18714,6 +18885,169 @@ final class FrameworkEntrypointFactsTest {
         "the member-static import (import static x.Inject.REGION;) "
             + "imports the NAME REGION, never the type — the wildcard-"
             + "bound @Inject admits vacuously; facts: " + injections);
+  }
+
+  /**
+   * K202d (the CodeRabbit round on #439, CR#1): a single-static-shaped
+   * SENTINEL ({@code import static other.int.Inject;} — int is a
+   * keyword, javac rejects the line) is an unresolved holder and
+   * VETOES the {@code jakarta.inject.*} admit — the facts lane must
+   * not lose the veto the textual matcher kept. The no-sentinel
+   * control below pins the clean-unresolved-holder path.
+   */
+  @Test
+  void k202dSingleStaticShapedSentinelVetoesTheWildcardAdmit()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-k202d/src/main/java");
+    write(root, "demo/Widget202d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget202d { }
+        """);
+    write(root, "demo/Host202d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static other.int.Inject;
+        \u0040ApplicationScoped
+        public class Host202d {
+          \u0040Inject Widget202d widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host202d#widget"))
+            .count(),
+        "the single-static-shaped sentinel is an unresolved holder —"
+            + " the admit is refused; facts: " + injections);
+  }
+
+  /**
+   * The k202d no-sentinel control: an UNRESOLVED holder through a
+   * CLEAN import ({@code import static nowhere.Inject;}) declines via
+   * singleStaticImportVerdict — the facts lane's pre-existing
+   * behavior, unchanged by the sentinel veto.
+   */
+  @Test
+  void k202dCleanUnresolvedHolderStillDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k202d-control/src/main/java");
+    write(root, "demo/Widget202e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget202e { }
+        """);
+    write(root, "demo/Host202e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static nowhere.Inject;
+        \u0040ApplicationScoped
+        public class Host202e {
+          \u0040Inject Widget202e widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host202e#widget"))
+            .count(),
+        "the clean unresolved holder declines through the verdict"
+            + " (no sentinel involved); facts: " + injections);
+  }
+
+  /**
+   * The errorSentinel-conjunct regression pin (the v1 ensemble's 4/4
+   * HIGH, never cell-pinned): a WELL-FORMED single-static FIELD
+   * import beside an UNRELATED sentinel must never trip the
+   * single-static veto — only sentinel imports veto. The admit stands.
+   */
+  @Test
+  void k202fWellFormedSingleStaticBesideAnUnrelatedSentinelNeverVetoes()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-k202f/src/main/java");
+    write(root, "x/Consts.java", """
+        package x;
+        public class Consts { public static final String REGION = "r"; }
+        """);
+    write(root, "demo/Widget202f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget202f { }
+        """);
+    write(root, "demo/Host202f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Consts.REGION;
+        import a..b;
+        \u0040ApplicationScoped
+        public class Host202f {
+          \u0040Inject Widget202f widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host202f#widget"))
+            .count(),
+        "the well-formed field import never vetoes; the unrelated"
+            + " sentinel does not either — the admit stands; facts: "
+            + injections);
+  }
+
+  /**
+   * The missing-semi star (the r3 residual): {@code import static
+   * p.Holder.*} without its semicolon — no escape, no textual match —
+   * supplies through the unterminatedStar retain (the under-supply
+   * was the false-DEFINITE class). The admit abstains.
+   */
+  @Test
+  void k202gMissingSemiStarSuppliesThroughTheUnterminatedRetain()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-k202g/src/main/java");
+    write(root, "p/Holder.java", """
+        package p;
+        public class Holder { }
+        """);
+    write(root, "demo/Widget202g.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget202g { }
+        """);
+    write(root, "demo/Host202g.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static p.Holder.*
+        \u0040ApplicationScoped
+        public class Host202g {
+          \u0040Inject Widget202g widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host202g#widget"))
+            .count(),
+        "the unterminated star supplies — the admit abstains; facts: "
+            + injections);
   }
 
   /**
@@ -23325,9 +23659,10 @@ final class FrameworkEntrypointFactsTest {
    * Fix: the captured body ends before a following
    * {@code import} keyword (a keyword is never a segment of a
    * qualified name) — the relevance check fires, the veto runs.
-   * Control: the well-formed twin (both imports terminated) keeps
-   * the unshadowed admit — the relevant static import is captured
-   * and vetoes.
+   * Control: the well-formed twin (both imports terminated) — the
+   * relevant static import is captured and vetoes the wildcard there
+   * too (DECLINE, for the right reason: a clean capture, not a
+   * keyword-joined body).
    */
   @Test
   void k425SecondImportKeywordDoesNotJoinTheBody() throws IOException {

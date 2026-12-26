@@ -88,6 +88,18 @@ static boolean importsCdiProducer(SourceFile file) {
    * for the tolerance receipts).
    */
   private static CdiProducerImports cdiProducerImports(SourceFile file) {
+    // Facts-first — the Authority's ImportFacts are the primary
+    // parse (folded spellings exact; a SENTINEL fact is the file's
+    // own malformed-presence refusal — a non-compiling file's
+    // bindings are unprovable, and the static-line blindness of the
+    // textual presence arm closes, decline-direction). BOTH TL05 and
+    // TL06 read the same facts. The textual parse below stays the
+    // degradation lane, byte-identical.
+    List<PermitsAstIndex.ImportFact> importFacts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (importFacts != null) {
+      return cdiProducerImportsFromFacts(importFacts);
+    }
     String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     // PR #366 CR1 (thread 4994833894): REFUSAL-ONLY malformed arm —
     // any malformed import line refuses the producer admit (never
@@ -136,6 +148,45 @@ static boolean importsCdiProducer(SourceFile file) {
    */
   static boolean wildcardCdiImporter(SourceFile file) {
     return cdiProducerImports(file).cdiWildcard();
+  }
+
+  /** The facts lane of {@link #cdiProducerImports} (the S1a extraction; PMD placement receipt). */
+  private static CdiProducerImports cdiProducerImportsFromFacts(
+      List<PermitsAstIndex.ImportFact> importFacts) {
+    boolean explicitCdi = false;
+    boolean explicitOther = false;
+    boolean cdiWildcard = false;
+    boolean sentinel = false;
+    for (PermitsAstIndex.ImportFact fact : importFacts) {
+      if (fact.errorSentinel()) {
+        sentinel = true;
+      } else {
+        // Static imports participate in the single arm ONLY as the
+        // refusal: a single-static .Produces either names a MEMBER
+        // type (a legal foreign capture of the bare name — the
+        // single-static import shadows the on-demand import, JLS
+        // 6.4.1) or a top-level annotation (an impossible program —
+        // static import only from classes and interfaces). Both
+        // refuse the admit; neither can establish it. A static
+        // ON-DEMAND import never mints the wildcard: it imports
+        // members of a type, never the package's types (JLS 7.5.4 —
+        // the shared predicate's contract).
+        if (!fact.onDemand()) {
+          if (!fact.staticImport()
+              && CDI_PRODUCER_ANNOTATIONS.contains(fact.qualifiedName())) {
+            explicitCdi = true;
+          } else if (fact.qualifiedName().endsWith(".Produces")) {
+            explicitOther = true;
+          }
+        } else if (fact.typeOnDemandPackageFact()
+            && (fact.qualifiedName().equals("jakarta.enterprise.inject")
+                || fact.qualifiedName().equals("javax.enterprise.inject"))) {
+          cdiWildcard = true;
+        }
+      }
+    }
+    return new CdiProducerImports(
+        explicitCdi, explicitOther || sentinel, cdiWildcard);
   }
 
   /**

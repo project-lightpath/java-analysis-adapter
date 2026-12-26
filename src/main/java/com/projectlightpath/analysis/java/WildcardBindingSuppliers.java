@@ -1168,9 +1168,73 @@ final class WildcardBindingSuppliers {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName) {
+    List<String> reasons = new ArrayList<>();
+    // Facts-first — the Authority's
+    // ImportFacts carry the folded holder spelling the regex cannot
+    // see; the on-demand/star shape and the static flag are
+    // structural, a sentinel is never a prefix. The possessive regex
+    // below stays the degradation lane, byte-identical.
+    List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts != null) {
+      for (PermitsAstIndex.ImportFact fact : facts) {
+        if (fact.staticImport() && fact.onDemand() && !fact.errorSentinel()) {
+          String prefix = fact.qualifiedName();
+          if (onDemandSupplierPresent(scanner, file, prefix, simpleName)) {
+            addDeduplicated(reasons, "static_on_demand_supplier:" + prefix);
+          }
+        }
+      }
+      // The union arm (a sentinel unit keeps the textual retain): the
+      // possessive regex's malformed retains register their reasons
+      // (an unresolvable holder supplies — the open-world residual);
+      // the keyword-dot shape matches NEITHER arm (a sentinel is
+      // never a name — k202c's receipt). The FOLDED on-demand
+      // sentinel (an escape the regex cannot see) registers the
+      // sentinel marker — the same folded-hole closure as the prefix
+      // view's marker.
+      for (PermitsAstIndex.ImportFact fact : facts) {
+        if (fact.errorSentinel()
+            && (fact.foldedSentinel(file.source())
+                || unterminatedStar(fact, file.source()))) {
+          addDeduplicated(reasons, "static_on_demand_supplier:<sentinel>");
+        }
+      }
+      if (SourceMetadataScannerFileExtracts.importSentinelPresent(file)) {
+        addTextualSupplierReasons(scanner, file, simpleName, reasons);
+      }
+      return reasons;
+    }
+    addTextualSupplierReasons(scanner, file, simpleName, reasons);
+    return reasons;
+  }
+
+  /** An unterminated star-shaped static sentinel: the stripped slice
+   *  contains a star tail without a closing semicolon (the
+   *  missing-semi shape — no escape, no textual match; the
+   *  under-supply residual). k202c's keyword-dot slice ends ';' and
+   *  stays excluded. */
+  private static boolean unterminatedStar(
+      PermitsAstIndex.ImportFact fact, String source) {
+    if (!fact.staticImport() || !fact.errorSentinel()
+        || fact.start() < 0 || fact.end() <= fact.start()
+        || fact.end() > source.length()) {
+      return false;
+    }
+    String stripped = source.substring((int) fact.start(), (int) fact.end())
+        .replaceAll("\\s+", "");
+    return stripped.contains(".*") && !stripped.endsWith(";");
+  }
+
+  /** The textual arm of {@link #staticOnDemandSupplierReasons}: the
+   *  malformed-retain matcher, shared by the degradation lane and the
+   *  sentinel-present union. */
+  private static void addTextualSupplierReasons(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName, List<String> reasons) {
     String masked =
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
-    List<String> reasons = new ArrayList<>();
     Matcher matcher = Pattern
         // REVIEW_320 (the adversarial round): every quantifier
         // POSSESSIVE — the non-possessive dotted chain overflows
@@ -1190,7 +1254,6 @@ final class WildcardBindingSuppliers {
         addDeduplicated(reasons, "static_on_demand_supplier:" + prefix);
       }
     }
-    return reasons;
   }
 
   /** True when the on-demand base type supplies (or may supply) the name. */
