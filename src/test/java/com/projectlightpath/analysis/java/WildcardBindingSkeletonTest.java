@@ -282,7 +282,7 @@ final class WildcardBindingSkeletonTest {
     Path root = root("folded-dot-kind-consult");
     write(root, "demo/Usage.java",
         usage("import jakarta.ws.rs.*;\nimport jakarta.ws.rs.Path;\n"
-            + "import static other\\\\u002eint\\\\u002ePath;\n"));
+            + "import static other\\u002eint\\u002ePath;\n"));
     assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
         seamVerdict(root),
         "the folded-DOT sentinel reaches the kind consult via the"
@@ -300,7 +300,7 @@ final class WildcardBindingSkeletonTest {
     Path root = root("escaped-star-marker");
     write(root, "demo/Usage.java",
         usage("import jakarta.ws.rs.*;\nimport jakarta.ws.rs.Path;\n"
-            + "import static p.int.\\\\u002a;\n"));
+            + "import static p.int.\\u002a;\n"));
     assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
         seamVerdict(root),
         "the escaped star over-abstains — decline-safe, receipted");
@@ -318,7 +318,7 @@ final class WildcardBindingSkeletonTest {
     Path root = root("escape-outside-star");
     write(root, "demo/Usage.java",
         usage("import jakarta.ws.rs.*;\nimport jakarta.ws.rs.Path;\n"
-            + "import static \\\\u0073tatic.other.*;\n"));
+            + "import static \\u0073tatic.other.*;\n"));
     assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
         seamVerdict(root),
         "the star-shaped both-true sentinel never shadows — the"
