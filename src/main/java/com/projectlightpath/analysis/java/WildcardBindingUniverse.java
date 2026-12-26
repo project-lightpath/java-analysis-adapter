@@ -1142,12 +1142,6 @@ final class WildcardBindingUniverse {
     List<String> importedNames =
         new ArrayList<>(WildcardBindingResolution.singleTypeImportFqns(
             file, spelling));
-    // A single-type-shaped sentinel's name is unrecoverable (it may
-    // be a duplicate of anything) — a compile-error unit never
-    // resolves as a HIT here.
-    if (WildcardBindingResolution.singleTypeShapedSentinelPresent(file)) {
-      return TypeResolution.abstainOf();
-    }
     // R18-fold7: DISTINCT duplicate imports of the SAME type are
     // legal (JLS 7.5.1) and collapse; DISTINCT types are a
     // non-compilable ambiguity — ABSTAIN, never a first-match
@@ -1960,12 +1954,6 @@ final class WildcardBindingUniverse {
       // types).
       List<String> scanned = WildcardBindingResolution
           .singleTypeImportFqns(file, spelling);
-      // A single-type-shaped sentinel's name is unrecoverable — the
-      // co-presence conflict check cannot see a duplicate it drops,
-      // so the sentinel itself abstains fail-closed.
-      if (WildcardBindingResolution.singleTypeShapedSentinelPresent(file)) {
-        return TypeResolution.abstainOf();
-      }
       for (String fqn : scanned) {
         if (!decision.declaration()
             .equals(resolveDotted(scanner, fqn))) {
@@ -2169,12 +2157,6 @@ final class WildcardBindingUniverse {
       List<SourceMetadataScannerState.TypeInfo> matches,
       String matchFqn,
       boolean implementsContext) {
-    // A single-type-shaped sentinel's name is unrecoverable — the
-    // clash guard cannot see a competing import it drops, so the
-    // sentinel itself abstains fail-closed.
-    if (WildcardBindingResolution.singleTypeShapedSentinelPresent(file)) {
-      return true;
-    }
     for (String importedName :
         WildcardBindingResolution.singleTypeImportFqns(file, spelling)) {
       if (!importedName.equals(matchFqn)) {

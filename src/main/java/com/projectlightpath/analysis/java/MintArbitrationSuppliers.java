@@ -150,32 +150,8 @@ final class MintArbitrationSuppliers {
           return true;
         }
       }
-      // The union arm (a sentinel unit keeps the textual retain): the
-      // possessive regex's malformed retains (an unresolvable holder
-      // supplies — the open-world residual) stay; the keyword-dot
-      // shape matches NEITHER arm (a sentinel is never a name —
-      // k202c's receipt). The FOLDED on-demand sentinel (an escape
-      // the regex cannot see) supplies through the facts arm's shape
-      // check — the same folded-hole closure as the prefix view's
-      // marker.
-      if (facts.stream().anyMatch(fact -> fact.errorSentinel()
-          && fact.foldedSentinel(file.source())
-          && fact.onDemandShapedSentinel(file.source()))) {
-        return true;
-      }
-      return SourceMetadataScannerFileExtracts.importSentinelPresent(file)
-          && textualHolderSupplies(scanner, file, simpleName);
+      return false;
     }
-    return textualHolderSupplies(scanner, file, simpleName);
-  }
-
-  /** The textual arm of {@link #staticOnDemandHolderSupplies}: the
-   *  malformed-retain matcher, shared by the degradation lane and the
-   *  sentinel-present union. */
-  private static boolean textualHolderSupplies(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String simpleName) {
     java.util.regex.Matcher matcher = STATIC_ON_DEMAND_IMPORT.matcher(
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     while (matcher.find()) {

@@ -91,48 +91,6 @@ class SpringDataDelegationLadderTest {
         "an @Query redeclaration with the exact contract shape is override evidence");
   }
 
-  /**
-   * The folded-malformed sentinel decline (the CodeRabbit round on
-   * #439, CR#4's folded hole — the bot's option (a)):
-   * {@code import foreign..Q\u0075ery;} folds to a malformed spelling
-   * javac rejects (a sentinel, name emptied) that the textual retain
-   * the union restores can NEVER see — its shadowing name is
-   * unrecoverable, so the bare {@code @Query}'s binding is unprovable
-   * and the classification must equal the UNANNOTATED control.
-   */
-  @Test
-  void foldedMalformedQuerySentinelDeclinesTheQueryClassification()
-      throws IOException {
-    SemanticCallFacts sentinel = analyze(List.of("""
-        package demo;
-        import foreign..Q\\u0075ery;
-        import org.springframework.data.jpa.repository.*;
-        public interface AccountRepository
-            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
-          @Query("select a from Account a")
-          java.util.List<Account> findAll();
-        }
-        """));
-    SemanticCallFacts plain = analyze(List.of("""
-        package demo;
-        import org.springframework.data.jpa.repository.*;
-        public interface AccountRepository
-            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
-          java.util.List<Account> findAll();
-        }
-        """));
-    SemanticCallFacts.Fact sentinelFindAll =
-        delegationFact(sentinel, "demo.AccountRepository#findAll");
-    SemanticCallFacts.Fact plainFindAll =
-        delegationFact(plain, "demo.AccountRepository#findAll");
-    assertEquals(plainFindAll.certainty(), sentinelFindAll.certainty(),
-        "the folded malformed sentinel declines the bare @Query —"
-            + " the method classifies exactly like the unannotated"
-            + " control");
-    assertEquals(plainFindAll.evidence(), sentinelFindAll.evidence(),
-        "the evidence matches the unannotated control too");
-  }
-
   @Test
   void unrelatedOverloadDoesNotDowngradeCrud() throws IOException {
     SemanticCallFacts facts = analyze(List.of("""

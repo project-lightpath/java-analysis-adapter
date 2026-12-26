@@ -498,19 +498,6 @@ final class MintArbitration {
         }
         unresolvedShadows |= verdict == Boolean.FALSE;
       }
-      // The shape-scoped sentinel veto: a single-static-shaped
-      // SENTINEL is an unresolved holder and vetoes (fail-closed, the
-      // open-world direction); an on-demand-shaped sentinel never
-      // shadows (JLS 6.4.1) — the wildcard admit stands. The
-      // errorSentinel() conjunct is LOAD-BEARING: a well-formed
-      // single-static import (a resolved field or type) must never
-      // trip the veto on a unit that merely CONTAINS an unrelated
-      // sentinel.
-      if (facts.stream().anyMatch(fact -> fact.staticImport()
-          && fact.errorSentinel()
-          && !fact.onDemandShapedSentinel(file.source()))) {
-        unresolvedShadows = true;
-      }
       return unresolvedShadows;
     }
     java.util.regex.Matcher matcher = SINGLE_STATIC_IMPORT.matcher(

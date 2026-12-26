@@ -147,7 +147,7 @@ final class PermitsAstIndex {
    */
   record ImportFact(
       boolean staticImport, String qualifiedName, boolean onDemand,
-      boolean errorSentinel, long start, long end) {
+      boolean errorSentinel) {
 
     /**
      * A type-on-demand package import: on-demand, non-static (a
@@ -158,33 +158,6 @@ final class PermitsAstIndex {
      */
     boolean typeOnDemandPackageFact() {
       return onDemand && !staticImport && !errorSentinel;
-    }
-
-    /**
-     * A sentinel whose source slice carries a unicode escape — the
-     * folded spellings every textual lane is blind to (JLS 3.3 folds
-     * before lexing; the raw slice keeps the escape text, so a folded
-     * dot is not a literal '.'). Conservative: any escape gates.
-     */
-    boolean foldedSentinel(String source) {
-      return errorSentinel && start >= 0 && end > start
-          && end <= source.length()
-          && source.substring((int) start, (int) end).indexOf("\\u") >= 0;
-    }
-
-    /**
-     * A sentinel whose source slice is on-demand-shaped (ends
-     * {@code .*;} after whitespace strip) — never a single-shaped
-     * shadow (JLS 6.4.1); a NON-star sentinel is single-shaped.
-     * A zero-length slice is single-shaped (conservative: it vetoes).
-     */
-    boolean onDemandShapedSentinel(String source) {
-      if (!errorSentinel || start < 0 || end <= start
-          || end > source.length()) {
-        return false;
-      }
-      return source.substring((int) start, (int) end)
-          .replaceAll("\\s+", "").endsWith(".*;");
     }
   }
 
@@ -247,7 +220,7 @@ final class PermitsAstIndex {
       anyTree = true;
       collect(cut, trees, source, collector, types);
       for (ImportTree imp : cut.getImports()) {
-        imports.add(importFact(imp, trees, cut, collector, source));
+        imports.add(importFact(imp, trees, cut, collector));
       }
     }
     return new UnitFacts(List.copyOf(types), List.copyOf(imports), !anyTree);
@@ -265,7 +238,7 @@ final class PermitsAstIndex {
    */
   private static ImportFact importFact(
       ImportTree imp, Trees trees, CompilationUnitTree cut,
-      DiagnosticCollector<JavaFileObject> collector, String source) {
+      DiagnosticCollector<JavaFileObject> collector) {
     boolean[] sentinel = { false };
     String name = qualifiedName(imp.getQualifiedIdentifier(), sentinel);
     boolean errorInSpan = false;
@@ -279,22 +252,12 @@ final class PermitsAstIndex {
     // end==NOPOS corner is unreachable). The start>=0 guard keeps
     // NOPOS-start trees out of the probe; the clean-render
     // recovery-drop shape is the separation working as designed.
-    // Boundary rule: an error INSIDE [start,end) always counts; an
-    // error exactly AT end counts IFF the source slice does not end
-    // with ';' (backward whitespace skip) — a completed import's
-    // boundary-adjacent error is not its own, while the
-    // missing-semicolon/EOF errors sit AT the boundary of an
-    // incomplete tree and stay fail-closed (probed under the pinned
-    // JDK; completed spans exclude trailing comments, so the scan
-    // always finds its semicolon on completed shapes).
     if (start >= 0 && end >= start) {
       for (Diagnostic<? extends JavaFileObject> diagnostic
           : collector.getDiagnostics()) {
         if (diagnostic.getKind() == Diagnostic.Kind.ERROR
             && diagnostic.getPosition() >= start
-            && (diagnostic.getPosition() < end
-                || (diagnostic.getPosition() == end
-                    && !sliceEndsWithSemicolon(source, start, end)))) {
+            && diagnostic.getPosition() <= end) {
           errorInSpan = true;
           break;
         }
@@ -314,20 +277,7 @@ final class PermitsAstIndex {
                 == Tree.Kind.MEMBER_SELECT
             && ((MemberSelectTree) imp.getQualifiedIdentifier())
                 .getIdentifier().contentEquals("*"),
-        errorSentinel, start, end);
-  }
-
-  /** True when the source slice [start,end) terminates a completed
-   *  import: the last non-whitespace character is ';'. */
-  private static boolean sliceEndsWithSemicolon(
-      String source, long start, long end) {
-    for (int i = (int) end - 1; i >= (int) start; i--) {
-      char c = source.charAt(i);
-      if (!Character.isWhitespace(c)) {
-        return c == ';';
-      }
-    }
-    return false;
+        errorSentinel);
   }
 
   /** Renders the qualified identifier by tree descent; the sentinel

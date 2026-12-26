@@ -8,13 +8,13 @@
     "findings": [
       {
         "classification": "maintainability",
-        "fingerprint": "453f6cd1ead135733e59b49eb05adbb342fc85d6b4232dae33432802dd2c452b",
-        "rationale": "#320 round-2 refresh: adjudicateRaw's NPath (18337) — the ladder's composition matrix; the interaction surface the review rounds re-derived cell-by-cell. Re-derived at NPath 24289 after the #363 B9 ambiguous branch. Round-6 round-trip: the surgical fold restored the PRE-#363 measurement (NPath 18337) — the whole-call suppression had raised it to 24289. Re-derived at NPath 18341 after the #439 CR1 round (the sentinel abstention gate's paths)."
+        "fingerprint": "023c197c09b319c8a30346f7eab0d95bd548b0c852f332e041da25ef42a2bdad",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's NPath (18337) — the ladder's composition matrix; the interaction surface the review rounds re-derived cell-by-cell. Re-derived at NPath 24289 after the #363 B9 ambiguous branch. Round-6 round-trip: the surgical fold restored the PRE-#363 measurement (NPath 18337) — the whole-call suppression had raised it to 24289."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "3a0a7dd32f5bc8ba98bc32df239b3a56bfdce0bf8289d14b626867fd429f7212",
-        "rationale": "#320 round-2 refresh: adjudicateRaw's cyclomatic complexity (26) — same shape as the cognitive entry. Re-derived at cyclomatic 27 after the #363 B9 ambiguous branch. Round-6 round-trip: the surgical fold restored the PRE-#363 measurement (cyclomatic 26) — the whole-call suppression had raised it to 27. Re-derived at cyclomatic 27 after the #439 CR1 round (the single-type sentinel abstention gate)."
+        "fingerprint": "035af4482f77446df97903ce00315ea772378fc3f82efb9c2e886e0915bf3044",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's cyclomatic complexity (26) — same shape as the cognitive entry. Re-derived at cyclomatic 27 after the #363 B9 ambiguous branch. Round-6 round-trip: the surgical fold restored the PRE-#363 measurement (cyclomatic 26) — the whole-call suppression had raised it to 27."
       },
       {
         "classification": "intentional",
@@ -33,8 +33,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "a1ee1e098f90620b317c9de4bbad0d17f7ebca5648319f8a0d7800fa8bb5ea06",
-        "rationale": "#320 round-2 refresh: adjudicateRaw's cognitive complexity (36, reduced from 56 by the importConflictState extraction — the AGENTS PMD-placement fold, behavior identical): the ladder rung sequence plus the kind-aware entry gate in one reviewable method; the orderings are javadoc-pinned and cell-pinned. Re-derived at cognitive 38 after the #363 B9 ambiguous branch. Round-6 round-trip: the CodeRabbit surgical fold (suppress only the render-keyed member lookup) restored the PRE-#363 measurement (cognitive 36) — the whole-call suppression had raised it to 38. Re-derived at cognitive 37 after the #439 CR1 round (the sentinel abstention gate)."
+        "fingerprint": "1ef2ad44504e3890aad86c83db09ad5872f4f23f5232d2f178990f8e184930ba",
+        "rationale": "#320 round-2 refresh: adjudicateRaw's cognitive complexity (36, reduced from 56 by the importConflictState extraction — the AGENTS PMD-placement fold, behavior identical): the ladder rung sequence plus the kind-aware entry gate in one reviewable method; the orderings are javadoc-pinned and cell-pinned. Re-derived at cognitive 38 after the #363 B9 ambiguous branch. Round-6 round-trip: the CodeRabbit surgical fold (suppress only the render-keyed member lookup) restored the PRE-#363 measurement (cognitive 36) — the whole-call suppression had raised it to 38."
       },
       {
         "classification": "maintainability",
@@ -83,8 +83,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "956b0aa697eeaef5d2e8d831cbcb80263710f0f1b08db9a5b4da857dafbdc23e",
-        "rationale": "#320 round-2 refresh: the WBR GodClass entry (WMC=93) — the all-static ladder seam at the identity-collapse metrics; the degenerate TCC class (0.000%), the #244 precedent; the predecessors' receipts carried forward. Re-derived at WMC=94 after the #363 B6 anonymous-owner short-circuit (the one-branch entry guard in interleavedOwnerChain). Re-derived at WMC=95 after the #363 B9 ambiguous-render fallback suppression (the AMBIGUOUS bit and the adjudicateRaw branch). Re-derived at WMC=101 after the S1a #403 facts-first singleTypeImportFqns arm (PLAN-434-S1 §1.1: the folded-spelling lane + the sentinel exclusions; the textual regex stays the degradation lane). Re-derived at WMC=118 after the #439 CR1 round (the sentinel abstention, the singleTypeShapedSentinelPresent/sliceContainsDot helpers, the facts-arm extraction, and the folded-sentinel marker — each receipted to a CodeRabbit finding)."
+        "fingerprint": "68de3030793acc2a8f63ac2bb6ca8d49a79d0b725e5799b8e3bc42d747ff9720",
+        "rationale": "#320 round-2 refresh: the WBR GodClass entry (WMC=93) — the all-static ladder seam at the identity-collapse metrics; the degenerate TCC class (0.000%), the #244 precedent; the predecessors' receipts carried forward. Re-derived at WMC=94 after the #363 B6 anonymous-owner short-circuit (the one-branch entry guard in interleavedOwnerChain). Re-derived at WMC=95 after the #363 B9 ambiguous-render fallback suppression (the AMBIGUOUS bit and the adjudicateRaw branch). Re-derived at WMC=101 after the S1a #403 facts-first singleTypeImportFqns arm (PLAN-434-S1 §1.1: the folded-spelling lane + the sentinel exclusions; the textual regex stays the degradation lane)."
       },
       {
         "classification": "maintainability",
@@ -143,8 +143,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "a391f3652193429812049d55f418fef25156d9f3d9b5a5b8253d21e7f14ec362",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at WMC=708 after the #368 CodeRabbit round-7 refinement and its fan-out pass (the positional headResolvesToTargetEnclosure walk; no method-level finding survived). Re-derived at WMC=711 after the #439 CR1 round (the three sentinel gates)."
+        "fingerprint": "b4b842fb9fa367e0db309b99402974c277627eb453e0db474c2a00ccbf4ed31b",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at WMC=708 after the #368 CodeRabbit round-7 refinement and its fan-out pass (the positional headResolvesToTargetEnclosure walk; no method-level finding survived)."
       },
       {
         "classification": "maintainability",
@@ -163,8 +163,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "944badd66772c2c5018cadcee4da6d0ab2ffb163b788c87303511170f2057a18",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at total CC=708 (highest method 16) after the #368 CodeRabbit round-7 refinement and its fan-out pass (the positional headResolvesToTargetEnclosure walk; no method-level finding survived). Re-derived at total CC=711 (highest method 16) after the #439 CR1 round (the three singleTypeImportFqns sentinel gates)."
+        "fingerprint": "c9c5ed355e7a55e219c9d023eae28149ceb4a3d9e755e3959024493e51d1f689",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at total CC=708 (highest method 16) after the #368 CodeRabbit round-7 refinement and its fan-out pass (the positional headResolvesToTargetEnclosure walk; no method-level finding survived)."
       },
       {
         "classification": "intentional",
@@ -178,8 +178,8 @@
       },
       {
         "classification": "config-noise",
-        "fingerprint": "9bfce40c988c96199c670065bf9bf1f2dc3288a7a0773b52928c8f7b5434973c",
-        "rationale": "#368 item-5: PermitsAstIndex — the GodClass metric fires on this all-static parse-only index solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%; the MavenEvidenceJson/MavenProjectPoms precedent). The class is the javac-first ruling's SINGLE syntax-fact source: one JavacTask.parse() pass producing the declaration facts, the permits/supertype clean-name entries (tree descent through annotations and generics), the locallyEnclosed walk, the dotted-name chain, the header-window error attribution, and (S1a) the import facts — one index over one parse, not separable state machines; every extraction shape is probe-receipted under the pinned JDKs and cell-pinned in PermitsAstIndexTest. Measured at WMC=71 (#368 item-6), re-derived at WMC=85 (the S1a '<' render-conjunct), at WMC=87 (the S1a round-2 NOPOS span guard) — a move chain, never an extension. Re-derived at WMC=92 after the #439 CR1 round (the slice distinguisher's boundary rule, the ImportFact record's shape predicates, and the slice-contains-dot helper)."
+        "fingerprint": "a964ac4fce9a3255928157bb47656f8f7d771b9dc1006cc04952a6588eb79201",
+        "rationale": "#368 item-5: PermitsAstIndex — the GodClass metric fires on this all-static parse-only index solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%; the MavenEvidenceJson/MavenProjectPoms precedent). The class is the javac-first ruling's SINGLE syntax-fact source: one JavacTask.parse() pass producing the declaration facts, the permits/supertype clean-name entries (tree descent through annotations and generics), the locallyEnclosed walk, the dotted-name chain, the header-window error attribution, and (S1a) the import facts — one index over one parse, not separable state machines; every extraction shape is probe-receipted under the pinned JDKs and cell-pinned in PermitsAstIndexTest. Measured at WMC=71 (#368 item-6), re-derived at WMC=85 (the S1a '<' render-conjunct), at WMC=87 (the S1a round-2 NOPOS span guard) — a move chain, never an extension."
       },
       {
         "classification": "intentional",
@@ -213,13 +213,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "d208f9bb34bb7d8060c7547a4e54e129dbed37799a908232685b597de3d15365",
-        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers is the PMD-forced split of the kind gate from WildcardBindingUniverse (the reference ISR split precedent) - the single-static-import tri-state, the prefix/hierarchy/inherited consults, and the field-declarator grammar are one consult surface over one input shape; the metrics are the class's creation measurements. Re-derived at total CC=233 after the #439 CR1 round (the textual-retain arm's addTextualSupplierReasones extraction). Re-derived at total CC=237 after the #439 ensemble round-1 fixes (the folded-on-demand sentinel retain)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "ff0d310eb329c3c0bdde6167a68d6d5f9aa90ebc3e40f79b0b94f43ccf0851d3",
-        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers' prefixHierarchyKindResolving — the prefix hierarchy kind consult (the single-static tri-state's resolution walk; the same one-consult-surface receipt as the class entry). CC 18, first baselined at the #439 CR1 round's re-derivation pass: the method is UNTOUCHED by the round (a pre-existing metric; the prior baseline carried only the class-level entry — this fills the gap the round's fingerprint recomputation exposed)."
+        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers is the PMD-forced split of the kind gate from WildcardBindingUniverse (the reference ISR split precedent) - the single-static-import tri-state, the prefix/hierarchy/inherited consults, and the field-declarator grammar are one consult surface over one input shape; the metrics are the class's creation measurements."
       }
     ],
     "includeTests": false,

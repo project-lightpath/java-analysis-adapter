@@ -270,15 +270,6 @@ final class WildcardBindingResolution {
         .addAll(malformedStaticImportReasons(file));
     scanner.wildcardEntryGateAbstentionReasons
         .addAll(malformedSingleTypeImportReasons(file));
-    // The shape-scoped sentinel abstention: a single-type-shaped
-    // sentinel's binding is unresolvable (its name is unrecoverable,
-    // so it may be a duplicate of anything) — a compile-error unit
-    // must not resolve as proven. Boolean, no reason — the mint
-    // channel's own sentinel precedent; the frozen malformed
-    // vocabulary is untouched.
-    if (singleTypeShapedSentinelPresent(file)) {
-      return Verdict.UNPROVABLE;
-    }
     TypeImportView view =
         TypeImportView.of(file, simpleName, effectiveTypeImports);
     // The IDENTITY collapse (the CodeRabbit round-2 fold on #350,
@@ -710,100 +701,25 @@ final class WildcardBindingResolution {
   }
 
   /**
-   * A single-type-shaped sentinel (non-static, non-star slice, and
-   * MULTI-SEGMENT — the slice contains a dot): its binding is
-   * unresolvable on a compile-error unit. The one-segment shape
-   * (`import Base;`) stays the registered blindness residual — the
-   * same-CU hit stands (cell 11's receipt); a zero-length slice has
-   * no dot and is excluded the same way.
-   */
-  static boolean singleTypeShapedSentinelPresent(
-      SourceMetadataScannerState.SourceFile file) {
-    List<PermitsAstIndex.ImportFact> facts =
-        SourceMetadataScannerFileExtracts.importFacts(file);
-    if (facts == null) {
-      return false;
-    }
-    String source = file.source();
-    return facts.stream().anyMatch(fact ->
-        fact.errorSentinel() && !fact.staticImport()
-            && !fact.onDemandShapedSentinel(source)
-            && (sliceContainsDot(source, fact)
-                || fact.foldedSentinel(source)));
-  }
-
-  /** True when the fact's source slice contains a segment dot. */
-  private static boolean sliceContainsDot(
-      String source, PermitsAstIndex.ImportFact fact) {
-    if (fact.start() < 0 || fact.end() <= fact.start()
-        || fact.end() > source.length()) {
-      return false;
-    }
-    return source.substring((int) fact.start(), (int) fact.end())
-        .indexOf('.') >= 0;
-  }
-
-  /** The facts arm of the prefix view: the folded spellings the
-   *  regex cannot see, plus the folded-sentinel marker (the inline
-   *  contract lives at the call site). */
-  private static void addFactsArmStaticPrefixes(
-      List<String> prefixes, List<PermitsAstIndex.ImportFact> facts,
-      String source, String simpleName) {
-    for (PermitsAstIndex.ImportFact fact : facts) {
-      if (!fact.staticImport() || fact.onDemand()) {
-        continue;
-      }
-      if (fact.errorSentinel()) {
-        // The FOLDED sentinel retain: the escape folds to a keyword,
-        // javac rejects the line, the name is emptied, and BOTH the
-        // textual regex and the clean-facts filter are blind — the
-        // marker registers the unresolved-kind abstention (the R18-5
-        // name-independence; a fixed marker, never a spelling).
-        if (!fact.onDemandShapedSentinel(source)
-            && sliceContainsDot(source, fact)) {
-          addDeduplicated(prefixes, SENTINEL_PREFIX_MARKER);
-        }
-        continue;
-      }
-      int dot = fact.qualifiedName().lastIndexOf('.');
-      if (dot > 0
-          && fact.qualifiedName().substring(dot + 1).equals(simpleName)) {
-        addDeduplicated(prefixes, fact.qualifiedName().substring(0, dot));
-      }
-    }
-  }
-
-  /** The kind consult's sentinel marker: a single-static-shaped
-   *  multi-segment sentinel names something unresolvable — the kind
-   *  consult returns UNKNOWN for it and the unresolved-kind
-   *  abstention fires (never a legal prefix: '<' is not an
-   *  identifier). */
-  private static final String SENTINEL_PREFIX_MARKER = "<sentinel>";
-
-  /**
    * The WELL-FORMED single-static prefixes naming {@code simpleName}
-   * (the kind gate's consult surface), as the facts ∪ textual union —
-   * the inline contract below carries the two arms' division.
+   * (T-5, #320: the kind gate's consult surface), read from the
+   * COMMENT-STRIPPED, LITERAL-MASKED source: every
+   * {@code import static P.N;} with N == simpleName and a DOT
+   * present, whitespace-tolerant around every dot (the identifier
+   * classes keep {@code other.$Holder.Query} legal — P5), the
+   * captured prefix whitespace-stripped. The one-segment shape
+   * never reaches this scan (the malformed branch owns it); the
+   * keyword-dot form never matches (a dot follows the keyword, the
+   * name group cannot start); {@code import static P.*;} never
+   * matches (the identifier classes cannot capture the on-demand
+   * form — the supplier consult's own scan owns it); {@code
+   * import staticx.y.Path;} never matches (the keyword boundary).
    */
   static List<String> wellFormedSingleStaticPrefixes(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
-    // The union view (facts ∪ textual, unconditional — the view's own
-    // migration): the covered facts carry the folded spellings the
-    // regex cannot see; the textual arm is the MALFORMED-RETAIN arm —
-    // a single-static-shaped sentinel (import static other.int.Path;)
-    // is matched by the possessive regex (int is identifier-chars)
-    // and must stay in the view, else the kind consult's UNKNOWN →
-    // static_import_kind_unresolved → UNPROVABLE chain is lost. The
-    // one-segment shape stays the malformed family's (dot < 0 both
-    // arms; the facts arm requires a dot).
-    List<String> prefixes = new ArrayList<>();
-    List<PermitsAstIndex.ImportFact> facts =
-        SourceMetadataScannerFileExtracts.importFacts(file);
-    if (facts != null) {
-      addFactsArmStaticPrefixes(prefixes, facts, file.source(), simpleName);
-    }
     String masked =
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    List<String> prefixes = new ArrayList<>();
     Matcher matcher = Pattern
         // REVIEW_320: every quantifier POSSESSIVE (the deep-dotted
         // stack-overflow probe; the TextLayer06 REVIEW_300_01
@@ -930,12 +846,9 @@ final class WildcardBindingResolution {
     // Facts-first — the Authority's
     // ImportFacts carry the folded spelling the regex cannot see (the
     // §10.3 unicode-escape residual closes); static imports, on-demand
-    // imports, and sentinels stay out. NOT exactly like the textual
-    // arm's exclusions: the identifier classes are KEYWORD-BLIND (the
-    // textual regex retains `import other.int.Path;` as a competing
-    // FQN where the facts arm drops it as a sentinel — the sentinel
-    // abstentions at the adjudication and the Universe gates carry
-    // that class, never this list). The regex stays the degradation
+    // imports, and sentinels stay out exactly like the textual arm's
+    // exclusions (the keyword-dot form is a sentinel; a one-segment
+    // type import is a sentinel). The regex stays the degradation
     // lane, byte-identical.
     List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);
