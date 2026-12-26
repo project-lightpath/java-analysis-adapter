@@ -213,8 +213,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "c0f45a428d6a6196ed525cfc2d28a439a4004a8cc33ffe2f6e168f0fba1baa5b",
-        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers is the PMD-forced split of the kind gate from WildcardBindingUniverse (the reference ISR split precedent) - the single-static-import tri-state, the prefix/hierarchy/inherited consults, and the field-declarator grammar are one consult surface over one input shape; the metrics are the class's creation measurements. Re-derived at total CC=233 after the #439 CR1 round (the textual-retain arm's addTextualSupplierReasones extraction). Re-derived at total CC=242 after the CR2 retry (the shared sentinelSupplies extraction; the class entry carries the total-CC identity, the method entry the prefixHierarchy finding)."
+        "fingerprint": "17587f48e16d0bc33a2bfc5e68fa1c607ab45864f188a7945fb3184c53230428",
+        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers is the PMD-forced split of the kind gate from WildcardBindingUniverse (the reference ISR split precedent) - the single-static-import tri-state, the prefix/hierarchy/inherited consults, and the field-declarator grammar are one consult surface over one input shape; the metrics are the class's creation measurements. Re-derived at total CC=233 after the #439 CR1 round (the textual-retain arm's addTextualSupplierReasones extraction). Re-derived at total CC=242 after the CR2 retry (the shared sentinelSupplies extraction; the class entry carries the total-CC identity, the method entry the prefixHierarchy finding). Re-derived at total CC=235 after the CR2b single-owner refactor (the predicate moved to the ImportFact record)."
       },
       {
         "classification": "maintainability",
