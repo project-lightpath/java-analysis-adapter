@@ -1,6 +1,7 @@
 package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -514,6 +515,67 @@ class SpringDataDelegationLadderTest {
    * {@code Query} declaration still declines; {@code Query_Other}
    * never matched either way.
    */
+  /**
+   * An escape-declined @Query must not receive a DEFINITE default
+   * CRUD backing: the wildcard admission was declined on an escape
+   * guard, so the method's execution route is unestablishable — the
+   * backing abstains (UNRESOLVED with the decline reason), never
+   * SimpleJpaRepository with DEFINITE certainty.
+   */
+  @Test
+  void escapeDeclinedQueryAbstainsInsteadOfDefiniteCrudBacking()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        class Sibling { int \\u0061ux = 1; }
+        """, """
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertNotEquals(
+        "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        findAll.callee(),
+        "the escape-declined query method must not take the DEFINITE "
+            + "default CRUD backing");
+    assertNotEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
+        "the escape-declined query method's backing abstains");
+  }
+
+  /**
+   * A declaration named Query followed by a literal identifier-ignorable
+   * control still declares Query to javac (the ISO-CONTROL class folds
+   * anywhere in a token, the compile battery): the wildcard @Query must
+   * decline — the old word boundary matched this shape; the identifier
+   * lookahead alone regressed it.
+   */
+  @Test
+  void trailingIgnorableQueryDeclarationStillShadowsTheWildcardAdmit()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        @interface Query\u0001 { String value(); }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        findAll.callee(),
+        "Query followed by an ignorable control is the SAME name to "
+            + "javac (the compile battery's ISO-CONTROL fold) — the "
+            + "shadow declines the wildcard admit");
+  }
+
   @Test
   void dollarSuffixedSameUnitQueryNamesakeKeepsTheWildcardAdmit()
       throws IOException {

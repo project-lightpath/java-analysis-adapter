@@ -264,6 +264,44 @@ final class DeclaredCandidateLiteralDollarTest {
         "the escape-free twin admits the same-package type identically");
   }
 
+  /**
+   * An escape-declined PARENT must fail the owner lookup closed: the
+   * on-demand parent could not be resolved (the file is
+   * escape-bearing), so the inherited member type's shadowing
+   * precedence is undecidable — falling through to the explicit
+   * single-type import would fabricate a binding the inherited member
+   * may own. Never other.Token; empty or the inherited member.
+   */
+  @Test
+  void escapeDeclinedParentFailsOwnerLookupClosed() throws IOException {
+    SourceMetadataScanner scanner = scanner("r11-escaped-parent",
+        "lib/Base.java", """
+            package lib;
+            public class Base {
+              public static class Token { }
+            }
+            """,
+        "other/Token.java", """
+            package other;
+            public class Token { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import lib.*;
+            import other.Token;
+            public class Usage extends Base {
+              int \\u0061ux = 1;
+              public void h(Token t) { }
+            }
+            """);
+    SourceFile usage = fileNamed(scanner, "demo.Usage");
+    int siteOffset = usage.source().indexOf("Token t");
+    Optional<String> got = scanner.resolveOwnerType("Token", usage, siteOffset);
+    assertTrue(got.isEmpty() || got.get().equals("lib.Base$Token"),
+        "the escape-declined parent makes the owner binding undecidable "
+            + "— never the explicit import: " + got);
+  }
+
   // ------------------------------------------------------------------
   // C2: the inheritance-resolution surface
   // ------------------------------------------------------------------

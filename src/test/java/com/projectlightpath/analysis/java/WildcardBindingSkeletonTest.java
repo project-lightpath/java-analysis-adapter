@@ -279,6 +279,29 @@ final class WildcardBindingSkeletonTest {
     assertRoutePaths(control, CALLEE, List.of("/api/items"));
   }
 
+  /**
+   * An escape-bearing file's QUALIFIED method path must never degrade
+   * into an absent path: the class-level simple path plus the
+   * escape-declined qualified method value would otherwise emit the
+   * WRONG route (/api instead of /api/items) — the route is
+   * suppressed instead (a missed route, never a wrong one).
+   */
+  @Test
+  void escapeDeclinedQualifiedMethodPathSuppressesTheRoute() throws IOException {
+    Path root = root("escape-qualified-method-path");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") public class Usage {\n"
+            + "  int \\u0061ux = 1;\n"
+            + "  @jakarta.ws.rs.Path(\"/items\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of());
+  }
+
   @Test
   void nonCanonicalSingleTypeImportShadowsUnmarked() throws IOException {
     Path root = root("noncanonical-single-type");
