@@ -103,6 +103,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "6a0aa11e74b9591b96ca53a3b8dd1270cd1e7fd7abc33fd3186b147d6b690c0d",
+        "rationale": "The RepositoryLayer GodClass metric (WMC=74, re-derived after the FIX_21 row-consult rewrite and the N3 exclusions gate): the repository-method lane at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent) — re-derived after the escape-decline identity builder and its visible-namesake/super-file/identity helpers (+4 methods, no method-level finding).; re-derived at WMC=76 after the requestingEscape import-gate override and the extracted row predicate; re-derived at WMC=77 after the qualified-@Query mirror (+1 decision point)"
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "6a6643067101d279a7d40454b52ffe563f26802e5b14bf4b2dc67fec1c470667",
         "rationale": "quarkusValues' cyclomatic complexity (15) — same shape as the cognitive entry."
       },
@@ -255,11 +260,6 @@
         "classification": "maintainability",
         "fingerprint": "f692877b0b761b163cccd4aa3517f8a1ac6af883a772b50e0382430da74f6635",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "fe4037855456d58b01c3183a5babf846346378388f59b1058ce7f318d96e7c14",
-        "rationale": "The RepositoryLayer GodClass metric (WMC=74, re-derived after the FIX_21 row-consult rewrite and the N3 exclusions gate): the repository-method lane at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent) — re-derived after the escape-decline identity builder and its visible-namesake/super-file/identity helpers (+4 methods, no method-level finding).; re-derived at WMC=76 after the requestingEscape import-gate override and the extracted row predicate"
       },
       {
         "classification": "maintainability",
