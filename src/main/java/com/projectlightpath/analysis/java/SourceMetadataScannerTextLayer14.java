@@ -84,7 +84,15 @@ static List<String> values(List<String> arguments, String attribute) {
     if (imported.size() > 1) {
       return Optional.empty();
     }
-    if (imported.size() == 1) {
+    // On an escape-bearing file the explicit-import admit is
+    // UNDECIDABLE (an inherited member type of any enclosing level
+    // outranks the single-type import in a type body, JLS
+    // 6.4.1/6.5.5.1, and an escape-spelled extends clause is
+    // invisible to the raw header scan — the resolveOwnerType gate's
+    // rationale, applied symmetrically here). Closure: #403.
+    if (imported.size() == 1
+        && !MintArbitrationImportGuards.unicodeEscapePresent(
+            (SourceMetadataScanner) this, sourceFile)) {
       return Optional.of(imported.get(0));
     }
     if (normalized.contains(".") && Character.isLowerCase(normalized.charAt(0))) {

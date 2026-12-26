@@ -156,7 +156,7 @@ abstract class SourceMetadataScannerRepositoryLayer
       if (method == null
           || !bareQuerySpelling(method.annotationBlock())
           || queryAnnotated(file, method)
-          || visibleNamesakeDeclinesAdmission(file, method)) {
+          || visibleNamesakeDeclinesAdmission(file, method, requestingEscape)) {
         continue;
       }
       result.add(row.identity());
@@ -173,12 +173,24 @@ abstract class SourceMetadataScannerRepositoryLayer
    * declines are javac-truth — the default CRUD backing is the
    * correct answer for them.
    */
-  private boolean visibleNamesakeDeclinesAdmission(SourceFile file, MethodInfo method) {
-    if (!importedTypes("Query", file).isEmpty()) {
-      return true;
-    }
+  private boolean visibleNamesakeDeclinesAdmission(
+      SourceFile file, MethodInfo method, boolean requestingEscape) {
+    // A same-CU Query declaration is decidable even on an escape
+    // file (the declaration is IN the file, raw-visible). The other
+    // three exclusions rest on import/same-package/super-file
+    // PRECEDENCE that an inherited member type can overturn (JLS
+    // 6.4.1/6.5.5.1) — undecidable on an escape-bearing REQUESTING
+    // file (an escape-spelled extends clause is invisible to the raw
+    // header scan), so they only exclude when the requesting file is
+    // clean. Closure: #403.
     String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     if (declaresQueryType(masked)) {
+      return true;
+    }
+    if (requestingEscape) {
+      return false;
+    }
+    if (!importedTypes("Query", file).isEmpty()) {
       return true;
     }
     boolean visibleSamePackageQuery = files().stream()
@@ -189,6 +201,7 @@ abstract class SourceMetadataScannerRepositoryLayer
     }
     return visibleSuperFileDeclaresQuery(file);
   }
+
 
   /**
    * Whether an extended interface's file, when it is NOT

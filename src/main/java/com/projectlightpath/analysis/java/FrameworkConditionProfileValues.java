@@ -127,53 +127,27 @@ final class FrameworkConditionProfileValues {
         // — the matrix's escape-spelled simple fixtures keep their
         // receipted lanes; genuine namesake declines are not
         // resurrected — not escape-bearing).
-        // MASKED-locate, RAW-extract: the mask (literal/comment
-        // interiors blanked, offsets preserved) locates the
-        // occurrences (a string-literal pseudo-match never counts),
-        // and the arguments are re-extracted from the RAW block at
-        // the same offsets (the masked form would yield
-        // whitespace-only values). Only QUALIFIED canonical
-        // occurrences restore presence.
+        // MASKED-locate, PRESENCE-ONLY restoration: the mask
+        // (literal/comment/argument interiors blanked, offsets
+        // preserved) locates the occurrences (pseudo-matches never
+        // count), and the restored entry carries only the masked
+        // occurrence — the controller's outcome for restored
+        // presence is the UNPROVABLE CONFLICT (the abstention), which
+        // never reads the argument values, so the blanked arguments
+        // are the correct restoration (the raw values are neither
+        // needed nor safely extractable across literal interiors).
         String maskedBlock = SourceMetadataScanner.maskAnnotationArguments(block);
-        java.util.List<SourceMetadataScannerState.AnnotationOccurrence> located =
-            SourceMetadataScanner.annotationOccurrences(maskedBlock, row.simpleName())
-                .stream()
-                .filter(occurrence -> {
-                  String type = SourceMetadataScanner.annotationType(
-                      occurrence.source());
-                  return type.contains(".")
-                      && AnnotationSurfaceRegistry.canonicalSet(row).contains(type);
-                })
-                .toList();
-        guarded = new java.util.ArrayList<>();
-        for (SourceMetadataScannerState.AnnotationOccurrence occurrence : located) {
-          String maskedSource = occurrence.source();
-          int rawStart = maskedBlock.indexOf(maskedSource);
-          if (rawStart < 0) {
-            continue;
-          }
-          int parenStart = block.indexOf('(', rawStart);
-          if (parenStart < 0) {
-            continue;
-          }
-          int depth = 0;
-          int scan = parenStart;
-          while (scan < block.length()) {
-            char current = block.charAt(scan);
-            if (current == '(') {
-              depth++;
-            } else if (current == ')') {
-              depth--;
-              if (depth == 0) {
-                break;
-              }
-            }
-            scan++;
-          }
-          if (scan < block.length()) {
-            guarded.add(block.substring(parenStart + 1, scan));
-          }
-        }
+        guarded = SourceMetadataScanner.annotationOccurrences(
+                maskedBlock, row.simpleName())
+            .stream()
+            .filter(occurrence -> {
+              String type = SourceMetadataScanner.annotationType(
+                  occurrence.source());
+              return type.contains(".")
+                  && AnnotationSurfaceRegistry.canonicalSet(row).contains(type);
+            })
+            .map(occurrence -> occurrence.arguments())
+            .toList();
       }
       textualPerName.put(row.simpleName(), guarded);
       // #268-CR §1.3 (CodeRabbit F3/F4): the trust-and-mark probe per

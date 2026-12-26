@@ -28,8 +28,23 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "0f74fe5641f78de0d4ed91a7078ce2ecb92361f45ee63ba5fcb987550790341a",
+        "rationale": "The FrameworkRouteScanning GodClass metric (WMC=47): the route-variant construction seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent) — re-derived after the escape-decline route-suppression conjunct in methodPathsAllowed (+1 decision point, no method-level finding).; re-derived at WMC=48 after the masked raw-probe helper extraction (+1 decision point); re-derived at WMC=54/ATFD=10 after the class-lane suppression and the shared raw-probe helper (+2 decision points)"
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "1c9455c5874bd5cb91fc2df2226ec4764b3c0bb0b70267284c086adebb92faa5",
+        "rationale": "The TextLayer21 GodClass metric (WMC=50, final): the on-demand owner/parent resolution ladder's all-static seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent). Re-derived at WMC=48 after the #418 escape fail-closes at the owner/parent on-demand admits, WMC=49 after the resolveContractType same-package arm's twin fail-close, and WMC=50 after the parentResolutionEscapeDeclined channel (+1 decision point, no method-level finding) (+1 decision point, no method-level finding).; re-derived at WMC=53 after the parentDeclined order-independence self-heal (+3 decision points, no method-level finding); re-derived at WMC=51 after the resolveContractType imported-arm escape gate (the WMC=53 self-heal removed, +1 gate)"
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "23b6ff2e7b77649ccd069c0ed61f936dcfa813369b4a93343d8a1df401c8d1d6",
         "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath — the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "27e53d3bae6b6d1a189089931cf38f21fa1047bf7d3d1065cfcd3951d63c19da",
+        "rationale": "The RepositoryLayer GodClass metric (WMC=74, re-derived after the FIX_21 row-consult rewrite and the N3 exclusions gate): the repository-method lane at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent) — re-derived after the escape-decline identity builder and its visible-namesake/super-file/identity helpers (+4 methods, no method-level finding)."
       },
       {
         "classification": "config-noise",
@@ -73,11 +88,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "5f6df608ef36869ec74c65d27227e002672dea55f2659cc4a35ed646da3a398f",
-        "rationale": "The RepositoryLayer GodClass metric (WMC=75): the repository-method lane at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent) — re-derived after the escape-decline identity builder and its visible-namesake/super-file/identity helpers (+4 methods, no method-level finding)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "6379377d37185f60f6fbe0b0449e9116962e418dbf7c4ccd54347bf09ba460da",
         "rationale": "#320 9e-positional: declaratorCandidateQualifies cyclomatic — same shape as the cognitive entry."
       },
@@ -85,6 +95,16 @@
         "classification": "maintainability",
         "fingerprint": "648f4d6c22b77e44c2fc5afe93b990cc2408993dd56ba07da6a220d6ba6b0661",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "6a6643067101d279a7d40454b52ffe563f26802e5b14bf4b2dc67fec1c470667",
+        "rationale": "quarkusValues' cyclomatic complexity (15) — same shape as the cognitive entry."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "6e1ac297746d0248c0a0177fde248a411cc7572e0404840179ad129165379d72",
+        "rationale": "quarkusValues' cognitive complexity (39): the condition-row assembly (presence, trust-and-mark, mirror-answered flags, the escape restoration) in one pass — every branch cell-pinned by the condition matrix; the escape restoration rides the row loop's existing structure."
       },
       {
         "classification": "maintainability",
@@ -113,6 +133,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "8059b5bd52bb21a8f21cddaad3b5d252dc4710fc1ccd7bf4815a4b9dac8edcf8",
+        "rationale": "The FrameworkConditionProfileValues GodClass metric (WMC=49): the condition-arms seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent) — re-derived after the escape-decline presence restoration (+1 method, no method-level finding)."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "92260b79098cc645c235b42502676d7791f3abce076296d90ac41358261f356f",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -135,6 +160,11 @@
         "classification": "maintainability",
         "fingerprint": "a4703233a2a8bfe533ccd4dab7d5a7545d728a12f5bcc7e9196dbbb2f31374e0",
         "rationale": "knownOwnerType's cyclomatic complexity (17, final): the implicit java.lang / java.lang.reflect on-demand admit ladder — one resolution pass per simple name, every boundary probe-pinned. Re-derived at 15 after the #418 escape fail-close on the Proxy arm, 16 after the implicit java.lang.Class arm's twin fail-close, and 17 after the java.lang.reflect switch's blanket fail-close (+1 decision point each, no other method-level finding)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "ace722d63ea1cab1c094cb508e281e704c707ee3c1ddb2f4268b3a1c585ea5ac",
+        "rationale": "resolveReferenceType's cyclomatic complexity (15): the on-demand type-admit ladder (explicit, same-package, declared, on-demand, java.lang) — one resolution pass per simple name. Re-derived at 16 after the explicit-import arm's escape gate (+1 decision point)."
       },
       {
         "classification": "maintainability",
@@ -163,11 +193,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "c2c415514e5e4616ea84d7b6a0decc20994b361d77c1b486d0e4dfe36981e497",
-        "rationale": "The FrameworkRouteScanning GodClass metric (WMC=47): the route-variant construction seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent) — re-derived after the escape-decline route-suppression conjunct in methodPathsAllowed (+1 decision point, no method-level finding).; re-derived at WMC=48 after the masked raw-probe helper extraction (+1 decision point)"
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "c5d17d98bba98c77c3b139fbbaa789f74605a465028de1a8ee1c24211dc4a6a7",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -180,11 +205,6 @@
         "classification": "intentional",
         "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
         "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 §2.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "d9fa8ab0e69b288df0f84e6263086cab55abb44484812d286e7953737e06e783",
-        "rationale": "The TextLayer21 GodClass metric (WMC=50, final): the on-demand owner/parent resolution ladder's all-static seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent). Re-derived at WMC=48 after the #418 escape fail-closes at the owner/parent on-demand admits, WMC=49 after the resolveContractType same-package arm's twin fail-close, and WMC=50 after the parentResolutionEscapeDeclined channel (+1 decision point, no method-level finding) (+1 decision point, no method-level finding).; re-derived at WMC=53 after the parentDeclined order-independence self-heal (+3 decision points, no method-level finding)"
       },
       {
         "classification": "maintainability",
