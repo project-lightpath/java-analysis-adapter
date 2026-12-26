@@ -24,7 +24,10 @@ the textual regex lacks. The rule is per-family:
   sentinel-present: the textual arm's malformed retains (foreign.Query)
   restore the declines, the facts arm's folded admits survive, and the
   union never exceeds facts ∪ the receipted pre-S1a baseline. Sites:
-  the two roots (importedNames :424, onDemandImportPackages :442) +
+  the two roots (importedNames :424, onDemandImportPackages :442)
+  — the importedNames union is ORDER-PRESERVING and DEDUPED
+  (LinkedHashSet semantics; the List-equality pins at
+  ScannerExtractionCacheTest:455 must hold) — +
   direct admits (RepositoryLayer.queryPackageImported :185,
   SourceMetadataScanner.staticForNameImportPresent :253 and
   staticProxyImportPresent :276, FrameworkMainMethodScanning :407).
@@ -46,9 +49,21 @@ the textual regex lacks. The rule is per-family:
   HolderSupplies :153 (return true), WildcardBindingSuppliers.static-
   OnDemandSupplierReasons :1188 (add sentinel-present reason),
   WildcardBindingResolution.singleTypeImportFqns :863 (force the
-  duplicate/abstention guard). Each gets a probe cell for its
-  k202c-class counter-shape (on-demand-shaped sentinel must NOT veto;
-  r1 finding 8 — the k202c definite-exit ordering receipt).
+  duplicate/abstention guard). THE SHAPE PREDICATE IS PER-SITE (r2
+  finding A — one universal scope makes the veto INERT at the two
+  on-demand sites, whose only relevant shape the `.*;` rule excludes):
+  the sentinel vetoes IFF its slice matches the site's OWN facts
+  filter — staticImportShadowsSimpleName (single-static shapes) and
+  singleTypeImportFqns (single-type shapes) veto non-`.*;` slices; the
+  two static-on-demand supplier sites veto `.*;` slices (their filter
+  is staticImport && onDemand; a single-shaped sentinel is not their
+  concern). The slice shape check strips ALL whitespace before the
+  `.*;` test (r2 finding B — `import static other.Holder . * ;` is
+  legal Java and must classify on-demand-shaped, matching the
+  codebase's spaced-dot precedent at :873/:1203). Each site gets a
+  probe cell for its OWN counter-shape (r1 finding 8: the shadow
+  site's k202c on-demand counter must NOT veto; the supplier sites'
+  on-demand-shaped sentinel MUST veto — the inverted counter).
 - TL05.cdiProducerImportsFromFacts is CARVED OUT (already the
   reference: sentinel ⇒ refusal). ConfigurationLayer :117 is
   decline-direction (dropped facts only shrink the package set → more
@@ -150,7 +165,10 @@ over-sentinels → decline-safe receipt; single-char name + boundary
 error; `import p..A;class C{}` mid-span error stays sentinel; exact
 boundary `import p.A` + error at the offset past the name; missing
 semi then clean import (the second import NEVER sentinels);
-`import p.A.;` trailing-dot family, CR#3 (the folded+post-type fixture
+`import p.A.;` trailing-dot family, the ZERO-LENGTH slice
+(start==end — empty slice → not `.*;` → conservative veto, probed),
+the SPACED-DOT sentinel (`import static other.Holder . * ;` —
+on-demand-shaped after whitespace-strip), CR#3 (the folded+post-type fixture
 → union serves BOTH p.A and q.B), CR#4 (foreign..Query + jpa wildcard
 → NOT classified; the compound sentinel+folded unit keeps the folded
 admit — the union cell), CR#5 (the three-import unit → UNPROVABLE not
