@@ -53,11 +53,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "5301340e244cd183250fd71dbd05cbbc438890032ccc11fb0422f2a19a3477f0",
-        "rationale": "The TextLayer21 GodClass metric (WMC=50, final): the on-demand owner/parent resolution ladder's all-static seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent). Re-derived at WMC=48 after the #418 escape fail-closes at the owner/parent on-demand admits, WMC=49 after the resolveContractType same-package arm's twin fail-close, and WMC=50 after the parentResolutionEscapeDeclined channel (+1 decision point, no method-level finding) (+1 decision point, no method-level finding)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "55f3a7280c26d217e43f709f238e982c0e97d65953433665d56c813a86f0bf13",
         "rationale": "#320 9g: depthTrackedSegmentStart NPath (354) — the boundary-class matrix of the segment split (comparisons, constructor generics, nested type arguments, initializer commas); linear per character, cell-pinned."
       },
@@ -78,6 +73,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "5f6df608ef36869ec74c65d27227e002672dea55f2659cc4a35ed646da3a398f",
+        "rationale": "The RepositoryLayer GodClass metric (WMC=75): the repository-method lane at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent) — re-derived after the escape-decline identity builder and its visible-namesake/super-file/identity helpers (+4 methods, no method-level finding)."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "6379377d37185f60f6fbe0b0449e9116962e418dbf7c4ccd54347bf09ba460da",
         "rationale": "#320 9e-positional: declaratorCandidateQualifies cyclomatic — same shape as the cognitive entry."
       },
@@ -85,6 +85,11 @@
         "classification": "maintainability",
         "fingerprint": "648f4d6c22b77e44c2fc5afe93b990cc2408993dd56ba07da6a220d6ba6b0661",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "71d580970f214e42aba5f776d0a9a8c7869bd667baad4fd381bfbdae0d92769f",
+        "rationale": "The JavacFrameworkConditionValues GodClass metric (WMC=49): the condition-arms seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent) — re-derived after the escape-decline qualified-canonical fallback (+1 method, +2 decision points, no method-level finding)."
       },
       {
         "classification": "maintainability",
@@ -158,6 +163,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "c2c415514e5e4616ea84d7b6a0decc20994b361d77c1b486d0e4dfe36981e497",
+        "rationale": "The FrameworkRouteScanning GodClass metric (WMC=47): the route-variant construction seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent) — re-derived after the escape-decline route-suppression conjunct in methodPathsAllowed (+1 decision point, no method-level finding).; re-derived at WMC=48 after the masked raw-probe helper extraction (+1 decision point)"
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "c5d17d98bba98c77c3b139fbbaa789f74605a465028de1a8ee1c24211dc4a6a7",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -170,6 +180,11 @@
         "classification": "intentional",
         "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
         "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 §2.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "d9fa8ab0e69b288df0f84e6263086cab55abb44484812d286e7953737e06e783",
+        "rationale": "The TextLayer21 GodClass metric (WMC=50, final): the on-demand owner/parent resolution ladder's all-static seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent). Re-derived at WMC=48 after the #418 escape fail-closes at the owner/parent on-demand admits, WMC=49 after the resolveContractType same-package arm's twin fail-close, and WMC=50 after the parentResolutionEscapeDeclined channel (+1 decision point, no method-level finding) (+1 decision point, no method-level finding).; re-derived at WMC=53 after the parentDeclined order-independence self-heal (+3 decision points, no method-level finding)"
       },
       {
         "classification": "maintainability",
@@ -210,11 +225,6 @@
         "classification": "intentional",
         "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "ee6f9f22e1999b27e2ef79a3288c1e3cdbba516de7dd9ca870a689daccedf14c",
-        "rationale": "The FrameworkRouteScanning GodClass metric (WMC=47): the route-variant construction seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent) — re-derived after the escape-decline route-suppression conjunct in methodPathsAllowed (+1 decision point, no method-level finding)."
       },
       {
         "classification": "maintainability",
