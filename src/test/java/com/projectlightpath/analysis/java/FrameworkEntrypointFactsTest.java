@@ -18888,6 +18888,169 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K202d (the CodeRabbit round on #439, CR#1): a single-static-shaped
+   * SENTINEL ({@code import static other.int.Inject;} — int is a
+   * keyword, javac rejects the line) is an unresolved holder and
+   * VETOES the {@code jakarta.inject.*} admit — the facts lane must
+   * not lose the veto the textual matcher kept. The no-sentinel
+   * control below pins the clean-unresolved-holder path.
+   */
+  @Test
+  void k202dSingleStaticShapedSentinelVetoesTheWildcardAdmit()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-k202d/src/main/java");
+    write(root, "demo/Widget202d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget202d { }
+        """);
+    write(root, "demo/Host202d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static other.int.Inject;
+        \u0040ApplicationScoped
+        public class Host202d {
+          \u0040Inject Widget202d widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host202d#widget"))
+            .count(),
+        "the single-static-shaped sentinel is an unresolved holder —"
+            + " the admit is refused; facts: " + injections);
+  }
+
+  /**
+   * The k202d no-sentinel control: an UNRESOLVED holder through a
+   * CLEAN import ({@code import static nowhere.Inject;}) declines via
+   * singleStaticImportVerdict — the facts lane's pre-existing
+   * behavior, unchanged by the sentinel veto.
+   */
+  @Test
+  void k202dCleanUnresolvedHolderStillDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k202d-control/src/main/java");
+    write(root, "demo/Widget202e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget202e { }
+        """);
+    write(root, "demo/Host202e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static nowhere.Inject;
+        \u0040ApplicationScoped
+        public class Host202e {
+          \u0040Inject Widget202e widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host202e#widget"))
+            .count(),
+        "the clean unresolved holder declines through the verdict"
+            + " (no sentinel involved); facts: " + injections);
+  }
+
+  /**
+   * The errorSentinel-conjunct regression pin (the v1 ensemble's 4/4
+   * HIGH, never cell-pinned): a WELL-FORMED single-static FIELD
+   * import beside an UNRELATED sentinel must never trip the
+   * single-static veto — only sentinel imports veto. The admit stands.
+   */
+  @Test
+  void k202fWellFormedSingleStaticBesideAnUnrelatedSentinelNeverVetoes()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-k202f/src/main/java");
+    write(root, "x/Consts.java", """
+        package x;
+        public class Consts { public static final String REGION = "r"; }
+        """);
+    write(root, "demo/Widget202f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget202f { }
+        """);
+    write(root, "demo/Host202f.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Consts.REGION;
+        import a..b;
+        \u0040ApplicationScoped
+        public class Host202f {
+          \u0040Inject Widget202f widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host202f#widget"))
+            .count(),
+        "the well-formed field import never vetoes; the unrelated"
+            + " sentinel does not either — the admit stands; facts: "
+            + injections);
+  }
+
+  /**
+   * The missing-semi star (the r3 residual): {@code import static
+   * p.Holder.*} without its semicolon — no escape, no textual match —
+   * supplies through the unterminatedStar retain (the under-supply
+   * was the false-DEFINITE class). The admit abstains.
+   */
+  @Test
+  void k202gMissingSemiStarSuppliesThroughTheUnterminatedRetain()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-k202g/src/main/java");
+    write(root, "p/Holder.java", """
+        package p;
+        public class Holder { }
+        """);
+    write(root, "demo/Widget202g.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget202g { }
+        """);
+    write(root, "demo/Host202g.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static p.Holder.*
+        \u0040ApplicationScoped
+        public class Host202g {
+          \u0040Inject Widget202g widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host202g#widget"))
+            .count(),
+        "the unterminated star supplies — the admit abstains; facts: "
+            + injections);
+  }
+
+  /**
    * K202b (#302 D1, RED on main — the on-demand-static arm): `import static x.Inject.*;` NEVER shadows
    * (JLS 6.4.1: an on-demand static import is below every declared
    * type) — the wildcard-bound `@Inject` ADMITS VACUOUSLY.

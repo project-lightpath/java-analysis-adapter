@@ -191,6 +191,157 @@ final class WildcardBindingSkeletonTest {
         "the seam returns PROVEN_CANONICAL for the canonical single-type import");
   }
 
+  /**
+   * The sentinel single-type abstention (the CodeRabbit round on
+   * #439, CR#5): {@code import other.int.Path;} is a sentinel (int is
+   * a keyword) whose name is unrecoverable — it may be a duplicate of
+   * anything — so the compile-error unit must NOT resolve the
+   * canonical as proven. Boolean abstention, no reason (the mint
+   * channel's precedent; the frozen malformed vocabulary untouched).
+   */
+  @Test
+  void sentinelSingleTypeImportAbstainsTheCanonicalProof() throws IOException {
+    Path root = root("sentinel-single-type");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\nimport jakarta.ws.rs.Path;\n"
+            + "import other.int.Path;\n"));
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        seamVerdict(root),
+        "the sentinel import must not let the canonical resolve as"
+            + " proven");
+  }
+
+  /**
+   * The folded static conflict (the CodeRabbit round on #439, CR#6):
+   * a folded single-static {@code import static other.Holder.P\u0061th;}
+   * is invisible to the textual prefix matcher yet conflicts with the
+   * folded canonical — the union view keeps it, so the unit abstains
+   * instead of proving the canonical. The control below pins the
+   * canonical-alone acceptance.
+   */
+  @Test
+  void foldedConflictingStaticImportAbstainsTheCanonicalProof()
+      throws IOException {
+    Path root = root("folded-static-conflict");
+    write(root, "other/Holder.java",
+        "package other;\npublic class Holder {\n"
+            + "  public @interface Path { String value() default \"\"; }\n}\n");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\nimport jakarta.ws.rs.P\\u0061th;\n"
+            + "import static other.Holder.P\\u0061th;\n"));
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        seamVerdict(root),
+        "the conflicting folded static import must not vanish behind"
+            + " the textual matcher's blindness");
+  }
+
+  /**
+   * The CR#6 sentinel retain (the r3 amendment's load-bearing cell):
+   * the single-static-shaped sentinel {@code import static
+   * other.int.Path;} is matched by the textual arm of the prefix view
+   * (int is identifier-chars) and must STAY there — the kind
+   * consult's UNKNOWN → {@code static_import_kind_unresolved} →
+   * UNPROVABLE chain. Without the retain the sentinel vanishes and
+   * the canonical wrongly proves.
+   */
+  @Test
+  void sentinelSingleStaticPrefixStaysInTheKindConsult() throws IOException {
+    Path root = root("sentinel-static-prefix");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\nimport jakarta.ws.rs.Path;\n"
+            + "import static other.int.Path;\n"));
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        seamVerdict(root),
+        "the sentinel prefix keeps the kind-consult abstention chain");
+  }
+
+  /**
+   * The canonical-alone control for the retain: the SAME canonical
+   * pair with NO competing static import proves — the retain never
+   * abstains a clean unit.
+   */
+  @Test
+  void canonicalPairWithoutStaticCompetitionStillProves() throws IOException {
+    Path root = root("canonical-pair-alone");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\nimport jakarta.ws.rs.Path;\n"));
+    assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seamVerdict(root),
+        "the canonical pair proves without a competing static");
+  }
+
+  /**
+   * The folded-DOT static sentinel at the kind consult (the marker's
+   * conjunct delta): {@code import static other\u002eint\u002ePath;} folds
+   * to keyword-separated segments — no literal dot, no textual match —
+   * the marker's foldedSentinel disjunct carries it and the canonical
+   * cannot prove on the compile-error unit.
+   */
+  @Test
+  void foldedDotStaticSentinelFiresTheKindConsultMarker() throws IOException {
+    Path root = root("folded-dot-kind-consult");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\nimport jakarta.ws.rs.Path;\n"
+            + "import static other\\\\u002eint\\\\u002ePath;\n"));
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        seamVerdict(root),
+        "the folded-DOT sentinel reaches the kind consult via the"
+            + " marker — never vanishes");
+  }
+
+  /**
+   * The escaped-star (inside): {@code import static p.int.\u002a;} — the
+   * raw slice has no literal star, so starRobust is false and the
+   * marker fires (over-abstain, the precedence rule's receipted
+   * direction). UNPROVABLE, never PROVEN.
+   */
+  @Test
+  void escapedStarSentinelAbstainsViaTheMarker() throws IOException {
+    Path root = root("escaped-star-marker");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\nimport jakarta.ws.rs.Path;\n"
+            + "import static p.int.\\\\u002a;\n"));
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        seamVerdict(root),
+        "the escaped star over-abstains — decline-safe, receipted");
+  }
+
+  /**
+   * The escape-OUTSIDE-star (the both-true shape):
+   * {@code import static \u0073tatic.other.*;} — starRobust is TRUE (the
+   * raw slice ends {@code .*;}), so the marker is SUPPRESSED and the
+   * star never shadows (JLS 6.4.1 — k202c's class): the canonical
+   * PROVES. The suppliers' folded disjunct still supplies there.
+   */
+  @Test
+  void escapeOutsideStarStillNeverShadows() throws IOException {
+    Path root = root("escape-outside-star");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\nimport jakarta.ws.rs.Path;\n"
+            + "import static \\\\u0073tatic.other.*;\n"));
+    assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seamVerdict(root),
+        "the star-shaped both-true sentinel never shadows — the"
+            + " canonical proves (k202c's class)");
+  }
+
+  /**
+   * The CR#6 folded-recognition control: the FOLDED canonical alone
+   * ({@code jakarta.ws.rs.P\u0061th;}) proves — the union view's
+   * folded recognition never abstains a clean unit. (Distinct from
+   * the plain-pair control: this cell fails if the folded spelling
+   * alone stops being recognized.)
+   */
+  @Test
+  void foldedCanonicalAloneStillProves() throws IOException {
+    Path root = root("folded-canonical-alone");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.*;\nimport jakarta.ws.rs.P\\u0061th;\n"));
+    assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seamVerdict(root),
+        "the folded canonical import proves — no competing static");
+  }
+
   @Test
   void nonCanonicalSingleTypeImportShadowsUnmarked() throws IOException {
     Path root = root("noncanonical-single-type");
