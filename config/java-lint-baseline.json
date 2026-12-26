@@ -38,11 +38,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "2d93488f5dc9b56268acab82c3118f94f5afcade9a86dde1d3a38fd8b945ead0",
-        "rationale": "The TextLayer21 GodClass metric (WMC=49, final): the on-demand owner/parent resolution ladder's all-static seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent). Re-derived at WMC=48 after the #418 escape fail-closes at the owner/parent on-demand admits, and at WMC=49 after the resolveSimpleTypeName same-package arm's twin fail-close (+1 decision point, no method-level finding)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "378516911df4f727134031dbd69cd1426deaca6ead52662b91fa1762492e8539",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -55,6 +50,11 @@
         "classification": "maintainability",
         "fingerprint": "5266d659c1487f7a8d7ffbfd4cc96b7728554d0c34a338bc8e4cb46ab58c7fbf",
         "rationale": "#320 9h (4991316023): methodReferenceTypeArgumentsFollow's cognitive complexity — the forward :: lookahead over the paren-shielded, angle-depth-tracked scan with the statement-boundary stops; one bounded forward pass per expression-context angle bracket, every branch probe-pinned (the 21-shape reflection family, cells 16h/16l/16m)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "5301340e244cd183250fd71dbd05cbbc438890032ccc11fb0422f2a19a3477f0",
+        "rationale": "The TextLayer21 GodClass metric (WMC=50, final): the on-demand owner/parent resolution ladder's all-static seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent). Re-derived at WMC=48 after the #418 escape fail-closes at the owner/parent on-demand admits, WMC=49 after the resolveContractType same-package arm's twin fail-close, and WMC=50 after the parentResolutionEscapeDeclined channel (+1 decision point, no method-level finding) (+1 decision point, no method-level finding)."
       },
       {
         "classification": "maintainability",
@@ -210,6 +210,11 @@
         "classification": "intentional",
         "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "ee6f9f22e1999b27e2ef79a3288c1e3cdbba516de7dd9ca870a689daccedf14c",
+        "rationale": "The FrameworkRouteScanning GodClass metric (WMC=47): the route-variant construction seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent) — re-derived after the escape-decline route-suppression conjunct in methodPathsAllowed (+1 decision point, no method-level finding)."
       },
       {
         "classification": "maintainability",
