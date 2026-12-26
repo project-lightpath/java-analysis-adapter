@@ -98,30 +98,19 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
       }
     }
     List<String> imported = importedTypes(normalized, sourceFile);
-    // A parent-resolving escape decline makes the inherited-member
-    // precedence UNDECIDABLE for this file (JLS 6.4.1: an inherited
+    // On an escape-bearing file the inherited-member precedence over
+    // the single-type import is UNDECIDABLE whenever the enclosing
+    // type has — or may have — any parent (JLS 6.4.1: an inherited
     // member type outranks the single-type import in the body): the
-    // explicit-import admit must fail closed — never fabricate the
-    // binding an inherited member may own. The recording happens in
-    // resolveParentType's escape arm; this read SELF-HEALS the ordering
-    // (resolveParentTypes runs here first when not yet recorded, so a
-    // lookup that precedes the walk still sees the decline).
-    if (!((SourceMetadataScanner) this).parentResolutionEscapeDeclined.contains(
-            sourceFile.path().toAbsolutePath().normalize())
-        && MintArbitrationImportGuards.unicodeEscapePresent(
-            (SourceMetadataScanner) this, sourceFile)) {
-      // Force the walk: resolveParentTypes reaches every parent
-      // spelling's escape arm and records the decline for this file.
-      TypeReference self = findTypeReference(
-          typeContaining(sourceFile, offset));
-      if (self != null) {
-        resolveParentTypes(self);
-      }
-    }
-    boolean parentDeclined = ((SourceMetadataScanner) this)
-        .parentResolutionEscapeDeclined.contains(
-            sourceFile.path().toAbsolutePath().normalize());
-    if (imported.size() == 1 && !parentDeclined) {
+    // explicit-import admit fails closed locally (no walk, no
+    // ordering dependency — the enclosing type's own header is the
+    // only input). A type with NO extends/implements clause has no
+    // inherited members and keeps the admit; an unlocatable enclosing
+    // type is undecidable and fails closed too.
+    boolean parentsUndecidable = MintArbitrationImportGuards
+        .unicodeEscapePresent((SourceMetadataScanner) this, sourceFile)
+        && enclosingTypeMayHaveParents(sourceFile, offset);
+    if (imported.size() == 1 && !parentsUndecidable) {
       return Optional.of(normalizeDeclaredTypeName(imported.get(0), sourceFile));
     }
     List<String> declared = declaredOwnerCandidates(normalized, sourceFile, offset);
@@ -163,6 +152,30 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
         .toList();
   }
 
+  /**
+   * Whether the enclosing type at the site offset has — or may
+   * have — any parent: TRUE when an extends/implements clause is
+   * present in the type's header, or when the enclosing type cannot
+   * be located (undecidable). A type with no clause and a locatable
+   * reference has no inherited members.
+   */
+  private boolean enclosingTypeMayHaveParents(SourceFile sourceFile, int offset) {
+    TypeReference reference = findTypeReference(
+        typeContaining(sourceFile, offset));
+    if (reference == null) {
+      return true;
+    }
+    String source = SourceMetadataScannerFileExtracts.of(sourceFile)
+        .literalMaskedSource();
+    int opening = typeBodyOpening(source, reference.type().start());
+    if (opening < 0) {
+      return true;
+    }
+    String header = source.substring(reference.type().start(), opening);
+    return parentSpellings(reference.type(), header).stream()
+        .anyMatch(spelling -> !spelling.isBlank());
+  }
+
   String resolveParentType(String spelling, TypeReference reference) {
     List<String> declared = declaredTypeCandidates(
         spelling, reference.file(), reference.type().start());
@@ -184,17 +197,10 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
       return declared.get(0);
     }
     // An escape-spelled single-type import shadows the on-demand
-    // import for a PARENT spelling too — fail closed identically,
-    // and RECORD the decline: dropping the parent silently would let
-    // the owner lookup fall through to a lower-precedence explicit
-    // import (the inherited member type's shadowing is undecidable);
-    // the recorded file makes that lookup fail closed instead
-    // . Closure: #403; discriminating escape cells
-    // ride #419.
+    // import for a PARENT spelling too — fail closed identically.
+    // Closure: #403; discriminating escape cells ride #419.
     if (MintArbitrationImportGuards.unicodeEscapePresent(
         (SourceMetadataScanner) this, reference.file())) {
-      ((SourceMetadataScanner) this).parentResolutionEscapeDeclined.add(
-          reference.file().path().toAbsolutePath().normalize());
       return null;
     }
     List<String> onDemand = new ArrayList<>(onDemandImportedTypes(spelling, reference.file()));

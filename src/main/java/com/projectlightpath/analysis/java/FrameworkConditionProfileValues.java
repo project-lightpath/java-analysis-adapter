@@ -122,15 +122,21 @@ final class FrameworkConditionProfileValues {
         // The escape-decline consequence (the row-form sibling of the
         // Spring boolean arm's fix): the canonical gate may have
         // dropped a QUALIFIED canonical occurrence the raw block
-        // still carries. The MASKED raw lane restores ONLY the
-        // qualified canonical occurrences' arguments (a value-nested
-        // occurrence never counts; simple-name occurrences are not
-        // restored — the matrix's escape-spelled simple fixtures keep
-        // their receipted lanes; genuine namesake declines are not
-        // resurrected — not escape-bearing).
-        String maskedBlock = SourceMetadataScanner.maskAnnotationArguments(block);
+        // still carries. The RAW lane restores ONLY the qualified
+        // canonical occurrences' arguments (simple-name occurrences
+        // are not restored — the matrix's escape-spelled simple
+        // fixtures keep their receipted lanes; genuine namesake
+        // declines are not resurrected — not escape-bearing).
+        // The RAW block (arguments preserved — maskAnnotationArguments
+        // blanks argument interiors, so the masked form would yield
+        // whitespace-only values); the QUALIFIED-canonical filter
+        // carries the nesting discipline. RESIDUAL (receipted): a
+        // value-nested qualified canonical occurrence
+        // (@Carrier(@ConditionalOnProperty(...))) also restores
+        // presence on an escape file — the decline direction (the
+        // abstention fires), never a mint; closure: #409.
         guarded = SourceMetadataScanner.annotationOccurrences(
-                maskedBlock, row.simpleName())
+                block, row.simpleName())
             .stream()
             .filter(occurrence -> {
               String type = SourceMetadataScanner.annotationType(

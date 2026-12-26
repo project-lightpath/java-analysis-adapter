@@ -124,11 +124,10 @@ abstract class SourceMetadataScannerRepositoryLayer
     // The escape arms queryAnnotated itself consults: the same-package
     // sibling arm (a file is its own candidate, so this covers the
     // requesting file too), the super-file arm, and the wildcard-arm
-    // requesting-file guard. A method lands here only when the bare
-    // spelling is present, the admission is escape-triggered, and NO
-    // VISIBLE namesake decline fired (a visible single-type import,
-    // same-CU declaration, same-package type, or super-file
-    // declaration is javac-truth; its default backing is correct).
+    // requesting-file guard. The identity keys come from the ACTUAL
+    // springRepositoryMethods rows (never re-derived here — the
+    // redeclaration interaction with an escape-declined @Query flips
+    // the row set, so any local mirror diverges).
     boolean siblingEscape = files().stream()
         .filter(candidate -> candidate.packageName().equals(file.packageName()))
         .anyMatch(candidate -> MintArbitrationImportGuards.unicodeEscapePresent(
@@ -140,18 +139,31 @@ abstract class SourceMetadataScannerRepositoryLayer
       return Set.of();
     }
     Set<String> result = new LinkedHashSet<>();
+    Map<String, MethodInfo> methodsByName = new LinkedHashMap<>();
+    Map<String, MethodInfo> methodsBySignature = new LinkedHashMap<>();
     for (MethodInfo method : methods(file)) {
       if (!typeContaining(file, declarationStart(file, method.start())).equals(file.typeName())
-          || !abstractInstanceRepositoryMethod(method)
+          || !abstractInstanceRepositoryMethod(method)) {
+        continue;
+      }
+      methodsByName.putIfAbsent(method.name(), method);
+      methodsBySignature.putIfAbsent(repositoryMethodSignature(file, method), method);
+    }
+    for (SourceMetadataScannerState.RepositoryMethod row : springRepositoryMethods(file)) {
+      MethodInfo method = row.guaranteed()
+          ? methodsByName.get(row.name())
+          : methodsBySignature.get(row.identity());
+      if (method == null
           || !bareQuerySpelling(method.annotationBlock())
           || queryAnnotated(file, method)
           || visibleNamesakeDeclinesAdmission(file, method)) {
         continue;
       }
-      result.add(repositoryMethodIdentity(file, method));
+      result.add(row.identity());
     }
     return result;
   }
+
 
   /**
    * Whether a VISIBLE namesake decline (not escape-triggered) rejected
@@ -217,29 +229,9 @@ abstract class SourceMetadataScannerRepositoryLayer
     return false;
   }
 
-  /**
-   * The identity key mirroring {@code RepositoryMethod.identity()}
-   * exactly: guaranteed CRUD methods (arity-checked contract names,
-   * not redeclared) key by NAME; declared methods key by signature.
-   */
-  private String repositoryMethodIdentity(SourceFile file, MethodInfo method) {
-    int parameterCount = parameters(method.parameters()).size();
-    boolean guaranteed = SourceMetadataScannerState
-        .springDataContractMethodArities(method.name()).contains(parameterCount)
-        && !redeclaresGuaranteedContractMethod(file, method, guaranteedMethodMap(file));
-    return guaranteed ? method.name() : repositoryMethodSignature(file, method);
-  }
 
-  /** The guaranteed-contract method map from {@link #springRepositoryMethods}. */
-  private Map<String, RepositoryMethod> guaranteedMethodMap(SourceFile file) {
-    Map<String, RepositoryMethod> result = new LinkedHashMap<>();
-    for (String contract : springRepositoryContracts(file)) {
-      for (String name : guaranteedContractMethods(contract)) {
-        result.putIfAbsent(name, new RepositoryMethod(name, name, true));
-      }
-    }
-    return result;
-  }
+
+
 
 
   /**

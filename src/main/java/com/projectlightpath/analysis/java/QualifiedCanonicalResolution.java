@@ -109,7 +109,13 @@ final class QualifiedCanonicalResolution {
       return true;
     }
     // Discriminating escape cells ride #419.
-    if (!SourceMetadataScanner.importedTypes(root, file).isEmpty()) {
+    // The single-TYPE-imported-root arm: a single-static import is
+    // captured by the extraction with a `static.` prefix (the field
+    // form never binds the type context, JLS 6.5.2), so the arm
+    // filters it out — only a genuine single-type import of a type
+    // named like the root binds the root to the TYPE here.
+    if (SourceMetadataScanner.importedTypes(root, file).stream()
+        .anyMatch(imported -> !imported.startsWith("static."))) {
       return true;
     }
     if (scanner != null

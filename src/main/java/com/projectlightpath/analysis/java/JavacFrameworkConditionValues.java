@@ -184,9 +184,12 @@ final class JavacFrameworkConditionValues {
       // unattributed outcome (condition_mirror_unattributed) fails
       // the bean closed, never an unconditioned bean. A
       // provably-answering mirror takes the normal path (its
-      // attribution is authoritative); a genuine namesake decline is
-      // NOT resurrected (namesake-shadow files are not
-      // escape-bearing). The null scanner is the fileScoped
+      // attribution is authoritative). A root-shadow namesake decline
+      // CAN coexist with escape presence (a same-CU member type named
+      // jakarta while an unrelated string literal carries an escape):
+      // the restored conflict abstains on that shape too — the
+      // over-close direction (a missed condition answer, never a
+      // mint); closure: #409. The null scanner is the fileScoped
       // contract's compute-direct path.
       return new ConditionName(true, false, false, null);
     }
@@ -263,24 +266,6 @@ final class JavacFrameworkConditionValues {
    * mirror did not answer); then today's arms (the capture-invisible
    * escape semantics, the probe-false raw-visible skip).
    */
-  /**
-   * Whether the RAW block carries a QUALIFIED canonical occurrence of
-   * the name (the masked form, matching the row-form sibling's
-   * discipline: a value-nested occurrence never counts).
-   */
-  private static boolean rawCarriesQualifiedCanonicalOccurrence(
-      String block, String name, java.util.Set<String> canonicalSet) {
-    if (canonicalSet == null) {
-      return false;
-    }
-    String masked = SourceMetadataScanner.maskAnnotationArguments(block);
-    return SourceMetadataScanner.annotationOccurrences(masked, name).stream()
-        .map(occurrence -> SourceMetadataScanner.annotationType(
-            occurrence.source()))
-        .anyMatch(type -> type.contains(".")
-            && canonicalSet.contains(type));
-  }
-
   private static List<ConditionName> notPresentOutcome(
       String name,
       Optional<JavacSourceSymbolIndex.AnnotationInfo> mirror,
@@ -337,6 +322,23 @@ final class JavacFrameworkConditionValues {
       return List.of(new ConditionName(true, false, false, null));
     }
     return List.of(new ConditionName(false, false, false, null));
+  }
+  /**
+   * Whether the RAW block carries a QUALIFIED canonical occurrence of
+   * the name (the masked form, matching the row-form sibling's
+   * discipline: a value-nested occurrence never counts).
+   */
+  private static boolean rawCarriesQualifiedCanonicalOccurrence(
+      String block, String name, java.util.Set<String> canonicalSet) {
+    if (canonicalSet == null) {
+      return false;
+    }
+    String masked = SourceMetadataScanner.maskAnnotationArguments(block);
+    return SourceMetadataScanner.annotationOccurrences(masked, name).stream()
+        .map(occurrence -> SourceMetadataScanner.annotationType(
+            occurrence.source()))
+        .anyMatch(type -> type.contains(".")
+            && canonicalSet.contains(type));
   }
 
   /** The mirror-rendered condition evidence string (the clean-path shape). */
