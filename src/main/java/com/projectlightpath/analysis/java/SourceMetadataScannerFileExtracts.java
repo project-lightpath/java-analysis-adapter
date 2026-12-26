@@ -442,7 +442,7 @@ final class SourceMetadataScannerFileExtracts {
       if (facts != null) {
         Set<String> packages = new java.util.LinkedHashSet<>();
         for (PermitsAstIndex.ImportFact fact : facts) {
-          if (fact.onDemand() && !fact.staticImport() && !fact.errorSentinel()) {
+          if (fact.typeOnDemandPackageFact()) {
             packages.add(fact.qualifiedName());
           }
         }

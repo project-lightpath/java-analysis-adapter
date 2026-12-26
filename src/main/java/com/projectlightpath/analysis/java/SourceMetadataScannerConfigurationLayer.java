@@ -118,7 +118,7 @@ abstract class SourceMetadataScannerConfigurationLayer
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (importFacts != null) {
       for (PermitsAstIndex.ImportFact fact : importFacts) {
-        if (fact.onDemand() && !fact.staticImport() && !fact.errorSentinel()) {
+        if (fact.typeOnDemandPackageFact()) {
           packages.add(fact.qualifiedName());
         }
       }

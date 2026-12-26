@@ -161,20 +161,22 @@ static boolean importsCdiProducer(SourceFile file) {
       if (fact.errorSentinel()) {
         sentinel = true;
       } else {
-        // Static imports PARTICIPATE — a single-static import
-        // shadows an on-demand import (JLS 6.4.1), so a static
-        // FOREIGN Produces refuses the canonical admit (the
-        // @Produces binds to the foreign one — the textual arm's
-        // blindness here was fail-OPEN) and a static CANONICAL admit
-        // fires.
+        // Static imports PARTICIPATE in the single arm — a
+        // single-static import shadows an on-demand import (JLS
+        // 6.4.1), so a static FOREIGN Produces refuses the canonical
+        // admit and a static CANONICAL admit fires. A static
+        // ON-DEMAND import never mints the wildcard: it imports
+        // members of a type, never the package's types (JLS 7.5.4 —
+        // the shared predicate's contract).
         if (!fact.onDemand()) {
           if (CDI_PRODUCER_ANNOTATIONS.contains(fact.qualifiedName())) {
             explicitCdi = true;
           } else if (fact.qualifiedName().endsWith(".Produces")) {
             explicitOther = true;
           }
-        } else if (fact.qualifiedName().equals("jakarta.enterprise.inject")
-            || fact.qualifiedName().equals("javax.enterprise.inject")) {
+        } else if (fact.typeOnDemandPackageFact()
+            && (fact.qualifiedName().equals("jakarta.enterprise.inject")
+                || fact.qualifiedName().equals("javax.enterprise.inject"))) {
           cdiWildcard = true;
         }
       }

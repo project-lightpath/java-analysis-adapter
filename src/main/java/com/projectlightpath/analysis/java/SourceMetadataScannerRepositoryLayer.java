@@ -186,7 +186,7 @@ abstract class SourceMetadataScannerRepositoryLayer
       return masked.contains("import " + packageName + ".*;");
     }
     for (PermitsAstIndex.ImportFact fact : facts) {
-      if (fact.onDemand() && !fact.staticImport() && !fact.errorSentinel()
+      if (fact.typeOnDemandPackageFact()
           && fact.qualifiedName().equals(packageName)) {
         return true;
       }

@@ -12335,20 +12335,26 @@ final class FrameworkEntrypointFactsTest {
    * invisible to the textual regex yet shadows java.lang.String at
    * the anonymous main's parameter — the "launchable as Outer$1"
    * coverage note must NOT fire for it (and stays absent for the
-   * compact form, the textual parity control).
+   * compact form, the textual parity control). The third spelling
+   * imports a NON-shadowing member, so the note MUST fire — the
+   * negatives pin shadowing, not silence (a scan abort or a parse
+   * failure of Holder157.java fails the control).
    */
   @Test
   void k157bFoldedStaticStringImportSilencesTheAnonMainNote()
       throws IOException {
     for (String spelling : List.of(
         "import static other.Holder.Strin\\u0067;",
-        "import static other.Holder.String;")) {
+        "import static other.Holder.String;",
+        "import static other.Holder.Other;")) {
+      boolean shadows = !spelling.contains("Other");
       Path root = springRoot(
           "k157b-folded-static-string/src/main/java");
       write(root, "other/Holder.java", """
           package other;
           public class Holder {
             public static class String {}
+            public static class Other {}
           }
           """);
       write(root, "Holder157.java", """
@@ -12378,15 +12384,24 @@ final class FrameworkEntrypointFactsTest {
           new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
       List<SemanticCallFacts.Diagnostic> visibility =
           facts.declinedDeclarations();
-      assertTrue(visibility.stream().noneMatch(item ->
-              item.path().contains("Holder157.java")
-                  && item.detail().contains("launchable as")),
-          "the " + spelling + " import shadows java.lang.String — the"
-              + " anonymous main is NOT launchable, no coverage note;"
-              + " records: " + visibility);
-      assertTrue(facts.frameworkFacts().stream()
-          .noneMatch(item -> item.callee().contains("Holder157")),
-          "no anonymous main mints (k148's discipline)");
+      if (shadows) {
+        assertTrue(visibility.stream().noneMatch(item ->
+                item.path().contains("Holder157.java")
+                    && item.detail().contains("launchable as")),
+            "the " + spelling + " import shadows java.lang.String — the"
+                + " anonymous main is NOT launchable, no coverage note;"
+                + " records: " + visibility);
+        assertTrue(facts.frameworkFacts().stream()
+            .noneMatch(item -> item.callee().contains("Holder157")),
+            "no anonymous main mints (k148's discipline)");
+      } else {
+        assertTrue(visibility.stream().anyMatch(item ->
+                item.path().contains("Holder157.java")
+                    && item.detail().contains("launchable as")),
+            "the non-shadowing " + spelling + " keeps the anonymous"
+                + " main launchable — the coverage note fires (the"
+                + " positive control); records: " + visibility);
+      }
     }
   }
 

@@ -147,7 +147,19 @@ final class PermitsAstIndex {
    */
   record ImportFact(
       boolean staticImport, String qualifiedName, boolean onDemand,
-      boolean errorSentinel) {}
+      boolean errorSentinel) {
+
+    /**
+     * A type-on-demand package import: on-demand, non-static (a
+     * static on-demand imports MEMBERS of a type, JLS 7.5.4 — never
+     * the package's types), non-sentinel. Single owner of the facts
+     * lanes' package filter: every lane consults this predicate, so
+     * a copy cannot drift.
+     */
+    boolean typeOnDemandPackageFact() {
+      return onDemand && !staticImport && !errorSentinel;
+    }
+  }
 
   private PermitsAstIndex() {}
 
