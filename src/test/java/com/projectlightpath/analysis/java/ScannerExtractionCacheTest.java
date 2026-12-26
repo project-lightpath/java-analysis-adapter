@@ -545,6 +545,58 @@ class ScannerExtractionCacheTest {
   }
 
   /**
+   * The balanced shortfall (position coverage): a folded-keyword
+   * import contributes a FACT but no counted token, and a
+   * post-type-declaration import contributes a counted TOKEN but no
+   * fact (javac discards it — probed). The counts balance, so the
+   * count guard passes; only the POSITION check sees the uncovered
+   * token and routes the unit to the incomplete lane.
+   */
+  @Test
+  void balancedShortfallFailsPositionCoverage() {
+    SourceFile file = importLaneSource(
+        "\\u0069mport p.A;\nclass Sample {}\nimport q.B;", false);
+    SourceMetadataScannerFileExtracts extracts =
+        SourceMetadataScannerFileExtracts.of(file);
+    assertTrue(extracts.typeDeclarationAuthority().indexUsed());
+    assertNull(SourceMetadataScannerFileExtracts.importFacts(file),
+        "the uncovered q.B token fails position coverage even though"
+            + " the counts balance");
+  }
+
+  /**
+   * The incomplete lane serves the UNION (the malformed-retain
+   * discipline): the textual arm retains the discarded q.B, the
+   * incomplete facts keep the folded p.A the regex cannot see —
+   * neither lane alone serves both.
+   */
+  @Test
+  void balancedShortfallServesBothLanesAsTheUnion() {
+    SourceFile file = importLaneSource(
+        "\\u0069mport p.A;\nclass Sample {}\nimport q.B;", false);
+    SourceMetadataScannerFileExtracts extracts =
+        SourceMetadataScannerFileExtracts.of(file);
+    assertEquals(
+        java.util.Set.of("p.A", "q.B"),
+        new java.util.HashSet<>(extracts.importedNames()),
+        "the union keeps the folded fact AND the textual retain");
+  }
+
+  /**
+   * Folded keywords carry no counted token, so a CLEAN folded unit
+   * never false-degrades: the coverage requirement is one-directional
+   * (counted tokens must be covered; extra facts impose none).
+   */
+  @Test
+  void cleanFoldedUnitStaysOnTheFactsLane() {
+    SourceFile file = importLaneSource(
+        "\\u0069mport p.A;\nclass Sample { }", false);
+    SourceMetadataScannerFileExtracts extracts =
+        SourceMetadataScannerFileExtracts.of(file);
+    assertEquals(List.of("p.A"), extracts.importedNames());
+  }
+
+  /**
    * The degradation-lane contract clause 3: through a fallback channel
    * (implicitClass here) the SAME fixtures keep the textual arms
    * byte-identical — the folded spelling stays invisible and the
