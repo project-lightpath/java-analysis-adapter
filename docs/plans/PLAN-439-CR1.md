@@ -173,7 +173,12 @@ it is the malformed-retain arm: a single-static-shaped sentinel like
 (`int` is identifier-chars) and must stay in the view, else the
 kind consult's UNKNOWN → static_import_kind_unresolved → UNPROVABLE
 chain is LOST and the fix re-creates the very wrong-definite class
-this plan closes). Dedup by addDeduplicated. The R18-5 malformed
+this plan closes). Dedup by addDeduplicated. THE GATE DIFFERENCE IS DELIBERATE:
+§0's root unions fire only when a sentinel is present (degradation
+semantics); CR#6's union is UNCONDITIONAL (the view itself migrates —
+its own fixture has no sentinel, and the "never exceeds the
+receipted baseline" scoping is the roots', not this view's). Dedup
+by addDeduplicated. The R18-5 malformed
 REASON rules (:747+) stay untouched (frozen family); without the
 competing static import the folded canonical must remain accepted
 (the control cell). RED cell + coverage row added for the sentinel
