@@ -215,6 +215,11 @@
         "classification": "maintainability",
         "fingerprint": "0b3632240315fe6edaa06e184e741bfa03e3bcab11b8431b40a401db07e4ce92",
         "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers is the PMD-forced split of the kind gate from WildcardBindingUniverse (the reference ISR split precedent) - the single-static-import tri-state, the prefix/hierarchy/inherited consults, and the field-declarator grammar are one consult surface over one input shape; the metrics are the class's creation measurements. Re-derived at total CC=233 after the #439 CR1 round (the textual-retain arm's addTextualSupplierReasones extraction)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "ff0d310eb329c3c0bdde6167a68d6d5f9aa90ebc3e40f79b0b94f43ccf0851d3",
+        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers' prefixHierarchyKindResolving — the prefix hierarchy kind consult (the single-static tri-state's resolution walk; the same one-consult-surface receipt as the class entry). CC 18, first baselined at the #439 CR1 round's re-derivation pass: the method is UNTOUCHED by the round (a pre-existing metric; the prior baseline carried only the class-level entry — this fills the gap the round's fingerprint recomputation exposed)."
       }
     ],
     "includeTests": false,
