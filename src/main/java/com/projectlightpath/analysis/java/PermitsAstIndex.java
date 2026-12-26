@@ -164,7 +164,7 @@ final class PermitsAstIndex {
      * A sentinel whose source slice carries a unicode escape — the
      * folded spellings every textual lane is blind to (JLS 3.3 folds
      * before lexing; the raw slice keeps the escape text, so a folded
-     * dot is not a literal '.'). Conservative: any LOWERCASE-u escape gates (JLS 3.3 folds only \u, never \U).
+     * dot is not a literal '.'). Conservative: any LOWERCASE-u escape gates (JLS 3.3 folds only the lowercase-u form, never the capital).
      */
     boolean foldedSentinel(String source) {
       return errorSentinel && start >= 0 && end > start
