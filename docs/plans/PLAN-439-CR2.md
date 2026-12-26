@@ -31,8 +31,11 @@ tail (the EOF-star shape probed). Probes added to §3: escaped-star-inside
 (`p.int.\u002a;`), escape-OUTSIDE-star (`import static \u0073tatic.other.*;` —
 the both-true shape: starRobust wins at the veto/marker, foldedSentinel
 at the suppliers, the direct errorSentinel at the decline), missing-semi-star
-(`import static p.Holder.*` EOF), — each pairwise with the veto and the
-supply sites.
+(`import static p.Holder.*` EOF — at BOTH the veto sites (starRobust) and
+the SUPPLIERS (unterminatedStar — the r3 residual: no escape, no
+semicolon, the only shape neither arm caught; the under-supply was the
+false-DEFINITE class)), — each pairwise with the veto and the supply
+sites.
 
 DESIGN RULES (from the RCA):
 - Every veto/abstention predicate carries the FULL conjunct set at
@@ -84,7 +87,7 @@ choice stands) + CR#6's unconditional prefix-view union.
 | MintArbitration shadow veto | staticImport && errorSentinel && !starRobust(slice) — NO dot conjunct (a one-segment STATIC sentinel vetoes; row 2 scoped per site) |
 | WBR single-type abstention (adjudication + 3 Universe gates) | errorSentinel && !staticImport && !starRobust(slice) && (sliceContainsDot \|\| foldedSentinel) |
 | Prefix-view marker | staticImport && errorSentinel && !starRobust(slice) && (sliceContainsDot \|\| foldedSentinel) |
-| Suppliers retains (both) | errorSentinel && foldedSentinel (any folded sentinel supplies — the precedence rule) \|\| (!foldedSentinel && the textual arm's retains — a folded shape is NEVER textually retained; the facts arm owns it) |
+| Suppliers retains (both) | errorSentinel && (foldedSentinel \|\| unterminatedStar) — the precedence rule; unterminatedStar = staticImport && the stripped slice endsWith ".*" WITHOUT a semicolon (the missing-semi star: no escape, no textual match — the under-supply residual CLOSED; the k202c keyword-dot shape ends ';' and stays excluded) \|\| (!foldedSentinel && !unterminatedStar && the textual arm's retains) |
 | Root unions | incomplete-coverage \|\| anyMatch(errorSentinel) — the lane condition |
 | Direct admits | factsArm(covered \|\| raw) \|\| (importSentinelPresent && !foldedSentinelPresent && textual) — the raw lane only; the textual retain never covers a folded shape |
 | queryAnnotated decline | importSentinelPresent = anyMatch(errorSentinel) over the facts DIRECTLY (never the marker — the both-true folded star is starRobust-suppressed at the marker but still trips the decline here), AFTER the explicit-import gate |
