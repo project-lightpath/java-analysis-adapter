@@ -6,6 +6,18 @@ PR, including finding 3 (the #436 receipt is superseded by the
 position-coverage fix). Chartered by the AGENTS standing loop; the
 sweep census is the sibling-sweep step of record.
 
+## 0.0 Blame-based classification (the loop skill's RCA step)
+
+All six flagged lines are THIS PR's own S1a commits (git blame at the
+reviewed head e4dc8fab): findings 1, 2, 4, 5, 6 are NEW (defects in
+the PR's own new code — full loop treatment); finding 3 is a
+RE-DERIVED RECEIPT (the #436 balanced-shortfall contrivance,
+receipted in the PR body and the resolution record — the reviewer
+rejected the receipt and the owner ruled 2026-12-26 to fix it on
+this PR, which is the owner override the receipt mechanism defers
+to; recorded here so the next pass does not re-litigate). Zero
+findings pre-date the PR's base.
+
 ## 0. The class and the per-family rule
 
 An errorSentinel import fact silently dropped by a facts-lane consumer
@@ -137,6 +149,32 @@ RECOMMENDED: the boolean no-reason abstention (the mint channel's own
 precedent); ruled at implementation if the abstention contract demands
 a reason.
 
+1.6 CR#6 WildcardBindingResolution:860 (the sixth inline comment,
+id 5058854797): "Migrate the single-static view with the single-type
+view. This change recognizes folded single-type imports, but
+wellFormedSingleStaticPrefixes still reads raw text. A conflicting
+folded static import can therefore disappear while the canonical
+import becomes authoritative." Prompt-field fix: "Read single-static
+prefixes from the same covered facts before constructing
+effectiveTypeImports. Preserve the existing malformed-import reason
+rules. Without the competing static import, the folded canonical
+import must remain accepted." Fixture: `import jakarta.ws.rs.*;`
++ `import jakarta.ws.rs.P\u0061th;` + `import static
+other.Holder.P\u0061th;` + `@Path("/") class Usage {}` where
+other.Holder declares a public member annotation named Path →
+UNPROVABLE, never PROVEN_CANONICAL. Fix: wellFormedSingleStaticPrefixes
+(:718-745) migrates to the covered facts (staticImport && !onDemand
+&& !errorSentinel, name ends with the simpleName → prefix); the
+textual regex becomes the degradation lane; the R18-5 malformed
+REASON rules (:747+) stay untouched (frozen family); without the
+competing static import the folded canonical must remain accepted
+(the control cell). SIBLING SWEEP RECEIPT (inverse census): the
+OTHER raw-text import matchers in main are the receipted degradation
+lanes (TL05/TL06/ConfigurationLayer/FrameworkMainMethodScanning/
+MalformedImportScanning) or always-textual by receipt
+(MintArbitration guards) — wellFormedSingleStaticPrefixes is the
+ONLY un-migrated non-fallback reader.
+
 ## 2. Sweep-found siblings (same class, not flagged — fix in this PR)
 
 2.1 AnnotationSurfaceWildcard :321 — importedNames().isEmpty() as
@@ -195,9 +233,52 @@ every probe re-run at head, the boundary-fix blast-radius receipt =
 the FULL adapter-test green run (r1 finding 7 — the #264 four-pin
 check alone under-receipts; any existing fixture relying on
 pos==end over-sentinel flips and the suite is the detector), the saga
-detector at zero. Push, then inline replies to the five CR comments
-quoting pushed hashes ≥65s apart; threads are NOT resolved without
-owner authorization.
+detector at zero. PRE-PUSH TOPOLOGY: the fan-out area subagents
+(plan-conformance + finding-grounded fresh-eyes over the CUMULATIVE
+diff, fresh context, narrow charters) then ONE chained synthesis
+subagent (dedupe + second-order interactions); then the OCR GATE
+re-run (the marker is stale at 7c48bf9d) — ensemble form for the
+exit pass (4 config-verified runs; a single zero is weak). The
+round's dispositions land in docs/resolutions/ (GitHub is not the
+ledger). Push, then inline replies to the six CR comments quoting
+pushed hashes ≥65s apart, one line per requirement: requirement →
+code location → observed probe result and pushed hash; threads are
+NOT resolved without owner authorization.
+
+## 4b. Producer-input audits (the plan-prompt's (b) second half)
+
+The family gates consume three producers, each probed end-to-end:
+PermitsAstIndex.parse (the span/sentinel producer — 15 probed shapes
+under the pinned JDK; the sentinel zeroing at :274-280 receipted),
+the literal-masked source (length-preserving, TL07:129 receipt —
+masked positions align with raw spans), countImportTokens (the token
+producer — becomes collectImportTokenPositions; its identifier-bound
+discipline unchanged). A guard whose safety rests on an upstream
+blindness is not verified: the folded-keyword blindness of the TOKEN
+counter is the load-bearing one — the coverage check requires every
+COUNTED token to be covered, and folded spellings are deliberately
+not counted (their facts exist without tokens), probed.
+
+## 4c. Coverage map (one row per requirement; results filled at push)
+
+| Req | Code location | Probe/evidence | Observed |
+|---|---|---|---|
+| CR#1 veto restored | MintArbitration:501 | the malformed static Inject cell | |
+| CR#1 k202c counter | same | the on-demand-shaped sentinel cell | |
+| CR#2 boundary exclusion | PermitsAstIndex importFact | 9-cell boundary set | |
+| CR#2 fail-closed EOF | same | the EOF cells | |
+| CR#3 position coverage | FileExtracts coveredImportFacts | the folded+post-type fixture | |
+| CR#3 escaped-keyword support | same | folded keywords uncounted, facts still served | |
+| CR#4 package-fallback decline | RepositoryLayer:185 | the foreign..Query cell | |
+| CR#4 union keeps folded admit | FileExtracts roots | the compound sentinel+folded cell | |
+| CR#5 duplicate abstention holds | WBR adjudication | the three-import unit cell | |
+| CR#5 no new reason minted | WBR conflict block | the frozen-vocabulary receipt | |
+| CR#6 static-prefix migration | WBR:718-745 | the folded Path conflict cell | |
+| CR#6 canonical-alone accepted | same | the control cell | |
+| Sibling 2.1 isEmpty-no-proof | AnnotationSurfaceWildcard:321 | the control cell | |
+| Siblings 2.2/2.4 admits | SourceMetadataScanner:253/:276 | the staticForName/proxy cells | |
+| Producer: spans valid | PermitsAstIndex | 15-shape probe set (pinned JDK) | |
+| Producer: masking aligned | TL07 | the :129 length-preservation receipt | |
 
 ## 5. Owner gates
 
