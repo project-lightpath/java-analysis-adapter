@@ -411,8 +411,7 @@ final class FrameworkRouteScanning {
      * (the masked form matches the veto fallback's discipline: a
      * value-nested occurrence never counts).
      */
-    private static boolean rawMethodBlockCarriesQualifiedPath(
-        RouteAnnotationRequest request, MethodInfo method) {
+    private static boolean rawMethodBlockCarriesQualifiedPath(MethodInfo method) {
       return rawBlockCarriesQualifiedPath(method.annotationBlock(), "Path",
           AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE);
     }
@@ -461,7 +460,7 @@ final class FrameworkRouteScanning {
       if (framework == AnalysisContext.Framework.QUARKUS && !quarkusExplicitPath
           && methodPaths.isEmpty()
           && MintArbitrationImportGuards.unicodeEscapePresent(scanner, request.file())
-          && rawMethodBlockCarriesQualifiedPath(request, method)) {
+          && rawMethodBlockCarriesQualifiedPath(method)) {
         return false;
       }
       // RESIDUAL (the sweep gap, receipted): the Spring mapping family

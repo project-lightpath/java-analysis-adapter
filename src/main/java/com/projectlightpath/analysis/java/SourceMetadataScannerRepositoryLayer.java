@@ -149,6 +149,15 @@ abstract class SourceMetadataScannerRepositoryLayer
       methodsByName.putIfAbsent(method.name(), method);
       methodsBySignature.putIfAbsent(repositoryMethodSignature(file, method), method);
     }
+    String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    boolean onDemandQueryImportPresent = false;
+    for (String canonical : SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS) {
+      String packageName = canonical.substring(0, canonical.lastIndexOf('.'));
+      if (masked.contains("import " + packageName + ".*;")) {
+        onDemandQueryImportPresent = true;
+        break;
+      }
+    }
     for (SourceMetadataScannerState.RepositoryMethod row : springRepositoryMethods(file)) {
       MethodInfo method = row.guaranteed()
           ? methodsByName.get(row.name())
@@ -156,6 +165,11 @@ abstract class SourceMetadataScannerRepositoryLayer
       if (method == null
           || !bareQuerySpelling(method.annotationBlock())
           || queryAnnotated(file, method)
+          // The decline must be ESCAPE-attributable: with no on-demand
+          // import the wildcard loop declines for a NON-escape reason
+          // (the file simply never imports the annotation), and that
+          // decline is javac-truth — the default backing stands.
+          || !onDemandQueryImportPresent
           || visibleNamesakeDeclinesAdmission(file, method, requestingEscape)) {
         continue;
       }
@@ -163,7 +177,6 @@ abstract class SourceMetadataScannerRepositoryLayer
     }
     return result;
   }
-
 
   /**
    * Whether a VISIBLE namesake decline (not escape-triggered) rejected
@@ -202,7 +215,6 @@ abstract class SourceMetadataScannerRepositoryLayer
     return visibleSuperFileDeclaresQuery(file);
   }
 
-
   /**
    * Whether an extended interface's file, when it is NOT
    * escape-bearing, declares a Query member type (the visible
@@ -210,9 +222,7 @@ abstract class SourceMetadataScannerRepositoryLayer
    */
   private boolean visibleSuperFileDeclaresQuery(SourceFile file) {
     for (String superType : extendedFragmentInterfaces(file)) {
-      Optional<SourceFile> superFile = files().stream()
-          .filter(candidate -> candidate.typeName().equals(superType))
-          .findFirst();
+      Optional<SourceFile> superFile = superFileOf(file, superType);
       if (superFile.isPresent()
           && !MintArbitrationImportGuards.unicodeEscapePresent(
               (SourceMetadataScanner) this, superFile.get())
@@ -224,15 +234,20 @@ abstract class SourceMetadataScannerRepositoryLayer
     return false;
   }
 
+  /** The selected super-file of one extended interface (shared by both super-file arms). */
+  private Optional<SourceFile> superFileOf(SourceFile file, String superType) {
+    return files().stream()
+        .filter(candidate -> candidate.typeName().equals(superType))
+        .findFirst();
+  }
+
   /**
    * Whether any extended interface's file is escape-bearing (the
    * super-file escape arm of the admission decline).
    */
   private boolean superFileEscapePresent(SourceFile file) {
     for (String superType : extendedFragmentInterfaces(file)) {
-      Optional<SourceFile> superFile = files().stream()
-          .filter(candidate -> candidate.typeName().equals(superType))
-          .findFirst();
+      Optional<SourceFile> superFile = superFileOf(file, superType);
       if (superFile.isPresent()
           && MintArbitrationImportGuards.unicodeEscapePresent(
               (SourceMetadataScanner) this, superFile.get())) {
@@ -241,11 +256,6 @@ abstract class SourceMetadataScannerRepositoryLayer
     }
     return false;
   }
-
-
-
-
-
 
   /**
    * Returns the source signatures of declared repository methods carrying

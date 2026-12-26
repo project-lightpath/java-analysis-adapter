@@ -151,6 +151,15 @@ final class FrameworkConditionProfileValues {
             .toList();
         escapeRestored = !guarded.isEmpty();
       }
+      // The mirror-answered flag is computed BEFORE the escape check
+      // reads it (the check and the tail evidence both read the map;
+      // the put must precede the first read for the current row).
+      mirrorAnsweredPerName.put(row.simpleName(),
+          JavacFrameworkAnnotationValues
+              .uniqueMirror(mirrors, row.simpleName(),
+                  AnnotationSurfaceRegistry.canonicalSet(row))
+              .flatMap(JavacFrameworkAnnotationValues::mirrorAnswer)
+              .isPresent());
       if (escapeRestored
           && !mirrorAnsweredPerName.get(row.simpleName())) {
         // Restored presence without an answering mirror answers as
@@ -164,16 +173,9 @@ final class FrameworkConditionProfileValues {
       textualPerName.put(row.simpleName(), guarded);
       // #268-CR §1.3 (CodeRabbit F3/F4): the trust-and-mark probe per
       // row — NULL when it declines. The probe's trusted SOURCES feed
-      // the core's trusted arm; the mirror-answered flag feeds the
-      // marker rule.
+      // the core's trusted arm.
       trustedPerName.put(row.simpleName(),
           AnnotationSurfaceWildcard.trustedSources(scanner, row, file, owner, block));
-      mirrorAnsweredPerName.put(row.simpleName(),
-          JavacFrameworkAnnotationValues
-              .uniqueMirror(mirrors, row.simpleName(),
-                  AnnotationSurfaceRegistry.canonicalSet(row))
-              .flatMap(JavacFrameworkAnnotationValues::mirrorAnswer)
-              .isPresent());
     }
     JavacFrameworkAnnotationValues.ValuesOutcome outcome =
         JavacFrameworkConditionValues.conditionAnnotationsOutcome(
