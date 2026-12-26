@@ -89,7 +89,9 @@ final class SourceMetadataScannerFileExtracts {
 
   /** The memoized coverage verdict, keyed by the facts list identity. */
   private record CoverageMemo(List<PermitsAstIndex.ImportFact> facts,
-      List<PermitsAstIndex.ImportFact> verdict) {}  private final Map<Integer, SourceMetadataScannerTextLayer16.ContainingName> typeContaining =
+      List<PermitsAstIndex.ImportFact> verdict) {}
+
+  private final Map<Integer, SourceMetadataScannerTextLayer16.ContainingName> typeContaining =
       new HashMap<>();
   private final Map<Integer, MethodInfo> methodContaining = new HashMap<>();
   private Map<Integer, Integer> localOrdinals;
@@ -402,8 +404,9 @@ final class SourceMetadataScannerFileExtracts {
         importCoverageMemo = null;
       }
     }
-    if (importCoverageMemo != null && importCoverageMemo.facts() == facts) {
-      return importCoverageMemo.verdict();
+    CoverageMemo memo = importCoverageMemo;
+    if (memo != null && memo.facts() == facts) {
+      return memo.verdict();
     }
     // Coverage is one-directional: every COUNTED import token must be
     // covered by a fact span; a fact without a counted token (the
@@ -536,7 +539,7 @@ final class SourceMetadataScannerFileExtracts {
         }
         onDemandImportPackages = Collections.unmodifiableSet(packages);
       } else {
-        onDemandImportPackages = unionOnDemandPackages(facts);
+        onDemandImportPackages = unionOnDemandPackages();
       }
     }
     return onDemandImportPackages;
@@ -544,8 +547,7 @@ final class SourceMetadataScannerFileExtracts {
 
   /** The union lane: the textual retains ∪ the index's folded
    *  admits, deduped, order-preserving. */
-  private Set<String> unionOnDemandPackages(
-      List<PermitsAstIndex.ImportFact> facts) {
+  private Set<String> unionOnDemandPackages() {
     java.util.LinkedHashSet<String> combined =
         new java.util.LinkedHashSet<>(
             SourceMetadataScannerTextLayer06.extractOnDemandImportPackages(

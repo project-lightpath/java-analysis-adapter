@@ -1207,8 +1207,6 @@ final class WildcardBindingSuppliers {
     return reasons;
   }
 
-
-
   /** The textual arm of {@link #staticOnDemandSupplierReasons}: the
    *  malformed-retain matcher, shared by the degradation lane and the
    *  sentinel-present union. */
