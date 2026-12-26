@@ -74,13 +74,15 @@ wiring seam), firstNameVerdict, levelInheritedVerdict, samePackageAdju-
 dication, binaryShadowVerdict + WildcardBinaryLookup, declaredUniverse-
 Healthy, resolveSamePackageUnique, singleStaticTypeImportResolution,
 resolveDotted (the conflating-null twin), parsedFactsAt, uniqueRender-
-Declaration, dottedFormOf, memberTypesOfName, prefixAccessibleToImporter,
+Declaration, dottedFormOf, memberTypesOfName, locallyEnclosedOrFact
+(the #368 item-5 facts-first shape — REUSE the tree's version; diff
+the reference's signature at port time), prefixAccessibleToImporter,
 onDemandSupplierPresent, staticOnDemandSupplierReasons (the S1a facts
 arm), isInheritedIntoPackage, the facts-first views (onDemandImport-
 Packages, singleTypeImportFqns). ABSENT → ported from the reference as
 content: qualifiedSpellingResolution (the (a)/(b')/(b'')/(b)/(c)
 stages), tailWalk, qualifiedMemberAccessible, declarationEndOf,
-locallyEnclosedOrFact, classfileSpelling, javaLangTypePresent,
+classfileSpelling, javaLangTypePresent,
 binaryLookupHit, binaryBackEdgeReadableFound, binaryMediaMightHold-
 Package, namesSourcePackage, firstSegmentNamesSourcePackage,
 dottedSingleLevelResolution, resolveDottedResolution + dottedTypePrefix-
@@ -117,8 +119,8 @@ ladder NEVER reads raw regex for syntax — every import fact flows
 through the S1a Authority/lazy-slot views whose textual fallback fires
 ONLY on the three degradation channels; the ladder must not bypass the
 Authority (no direct PermitsAstIndex.parse, no fresh JavacTask.parse in
-Universe/Suppliers); parsedFactsAt is the only facts entry (the 24-site
-census).
+Universe/Suppliers); parsedFactsAt is the only facts entry (the 18-site census — all
+in WildcardBindingUniverse, tree-verified per the r1 review).
 
 2.4 The three fixes (all REUSE/EXTEND; option-selection audit):
 #405 — insert prefixAccessibleToImporter(prefixResolution's file,
@@ -149,8 +151,8 @@ public-Head control; same-package control); #413 (final-superclass head
 abstain; intermediate-owner abstain; valid-edge control; cyclic-owner
 inProgress pin).
 
-3.2 Ported discriminating cells (17, seeded VERBATIM — audited zero
-removable): inheritedHeadFromOnDemandImportBindsParent, directHead-
+3.2 Ported discriminating cells (23, seeded VERBATIM — audited zero
+removable; the count corrected per the r1 review): inheritedHeadFromOnDemandImportBindsParent, directHead-
 ThroughTypeOnDemandResolves, onDemandHeadDirectOverInvalidEdgeAbstains,
 binaryTypePrefixInheritedHeadAbstains, typeOnDemandDuplicatePrefixHead-
 Abstains, memberlessTypeOnDemandCandidateKeepsDefinite, tailMultiLevel-
@@ -160,7 +162,10 @@ PrefixBindsInheritedHead, finalClassSubinterfaceControlResolves,
 importedQualifierPairHeadResolves, singleStaticTypeImportHead,
 singleTypeImportHeadBeatsOnDemandHead, sameCompilationUnitHeadResolves,
 samePackageHeadUnique, packageReadingResolves, javaLangHeadAbstains,
-staticOnDemandHeadSupplierAbstains, importedInaccessibleHeadAbstains,
+staticOnDemandHeadSupplierAbstains, staticOnDemandHeadResolves
+(NEW — the (b') resolve arm's cell: `import static q.Parent.Head.*`
+resolving the head through the supplier arm; the abstain cell alone
+pins only half the rung), importedInaccessibleHeadAbstains,
 importedPublicHeadResolves, headNamingTypeAndPackageBindsType. (The
 stage-skeleton minimums are discriminated by this set; the remaining
 ~58 ported cells are S1b2's matrix.)
@@ -193,21 +198,38 @@ unchanged). None may mint a NEW definite without a discriminating cell;
 each gets a before/after probe receipt at EVIDENCE.
 
 4.2 The four #264 pinned expectations: run all four at S1b1's head;
-EXPECTED: hold (their rungs are unchanged by the dotted-seam removal on
-their shapes). Any flip = STOP and escalate (the flip's sanction is
-S1b2's; a flip here means the S1b1/S1b2 boundary is wrong).
+EXPECTED: hold — the two SpringData pins' fixtures DO carry dotted
+extends spellings (JpaRepository<...>) so the rung-4 qualified path
+goes live on them, but the dotted spelling resolves to a MISS on
+those shapes (no universe hit, dependencies empty, no binary match)
+and the verdicts hold through the miss path. Any flip = STOP and
+escalate (the flip's sanction is S1b2's; a flip here means either
+the boundary is wrong or the miss-path assumption is — probe first).
 
 4.3 Tail consumers: the E2 candidate join, the back-edge family, the
 qualifiedSupertypeIdentity consult — each audited for the newly-live
 owner check not over-abstaining a legal back-edge shape.
 
-4.4 The pre-implementation review verifies this census against the
-tree (symbol-anchored, coordinates re-derived at review time).
+4.4 Out-of-seam negative space (receipted, none is a fullUniverse-
+TypeFile caller): SpiClauseResolution.resolveHeaderSpelling (the
+canonical-equality header mode, PLAN-266 receipt);
+MintArbitrationSameUnit (the #354/S2b mirror deferral);
+InheritedSuperclassResolution (delegates to resolveReferenceType,
+not an abstain). The pre-implementation review verifies the census
+against the tree (symbol-anchored, coordinates re-derived at review
+time).
 
 ## 5. Sequencing, gates, lanes
 
-5.1 RED_s1b1_1: the new suite's 27 cells (17 ported + 10 fix) — ALL
-fail (dotted spellings abstain at the seam). Quote RED.
+5.1 RED_s1b1_1: the new suite's 33 cells (23 ported + 10 fix),
+written against the BASE tree's vocabulary (no reference vocabulary
+— the cells port as content, adapted to the base's TypeResolution
+API). The RESOLVE-expecting cells are the RED subset (dotted spellings
+abstain at the seam — quote their failures); the ABSTAIN-expecting
+cells pass vacuously pre-skeleton and their discrimination is taken
+at the GREEN_s1b1_1 head (mutation-verified, the neutralization
+discipline). The fix cells' RED is observed against the GREEN_s1b1_1
+skeleton head.
 5.2 GREEN_s1b1_1 (skeleton): port the production census + the wiring
 seam; the 17 pass; the 10 fix cells STAY RED.
 5.3 GREEN_s1b1_2/3/4: one commit per fix; run-and-diff receipts.
@@ -218,7 +240,8 @@ PMD — split the (b'') loop and the candidate join into named predicates
 defect).
 5.5 EVIDENCE_s1b1: the three gates, JDK pinned; every §3.3 probe; the
 §4.1 before/after receipts; the §4.2 four-pin hold receipt.
-5.6 Total ≈2.0-2.2k — within the guard.
+5.6 Total ≈2.2k — at the guard ceiling (33 cells); growth past
+    ~2.3k escalates before implementation continues.
 
 ## 6. Risks + probes
 
