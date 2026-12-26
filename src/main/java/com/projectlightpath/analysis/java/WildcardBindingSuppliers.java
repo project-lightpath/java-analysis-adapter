@@ -1189,7 +1189,7 @@ final class WildcardBindingSuppliers {
       // possessive regex's malformed retains register their reasons
       // (an unresolvable holder supplies — the open-world residual);
       // the keyword-dot shape matches NEITHER arm (a sentinel is
-      // never a name — k202c's receipt). The FOLDED on-demand
+      // never a name). The FOLDED on-demand
       // sentinel (an escape the regex cannot see) registers the
       // sentinel marker — the same folded-hole closure as the prefix
       // view's marker.

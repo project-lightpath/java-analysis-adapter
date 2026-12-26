@@ -476,14 +476,14 @@ class ScannerExtractionCacheTest {
   }
 
   /**
-   * The sentinel-kept-separately cell (AMENDED for the union
-   * contract, PLAN-439-CR1 §0): a javac-rejected import line yields
+   * The sentinel-kept-separately cell (the union contract): a
+   * javac-rejected import line yields
    * an {@code errorSentinel} fact visible in
    * {@code Authority.imports()} whose own (empty) name never mints —
    * but on a sentinel unit the slots now carry the TEXTUAL arm's
    * malformed retains (the union's decline-restoring direction: the
-   * raw entries shadow wrong admits at the consumers, exactly the
-   * receipted pre-S1a baseline). The static-on-demand shape still
+   * raw entries shadow wrong admits at the consumers; the admit never
+   * exceeds the textual arm alone). The static-on-demand shape still
    * pins that a well-formed STATIC import never reaches either slot.
    */
   @Test
@@ -604,7 +604,7 @@ class ScannerExtractionCacheTest {
   }
 
   /**
-   * CR#4's premise, PROBED: the textual arm retains the malformed
+   * The textual arm retains the malformed
    * {@code import foreign..Query;} spelling — as the RAW entry
    * {@code foreign..Query} (not normalized), which still satisfies
    * the bare-@Query shadowing gate (the last segment IS Query).
@@ -622,7 +622,7 @@ class ScannerExtractionCacheTest {
   }
 
   /**
-   * CR#4: on a sentinel unit (the malformed Query import) the union
+   * On a sentinel unit (the malformed Query import) the union
    * restores the textual retain, so the bare-@Query shadowing gate
    * sees a competing Query import and the package fallback cannot
    * classify the method — the malformed import must decline it.

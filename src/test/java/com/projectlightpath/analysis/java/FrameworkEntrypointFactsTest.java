@@ -18888,9 +18888,8 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K202d (the CodeRabbit round on #439, CR#1): a single-static-shaped
-   * SENTINEL ({@code import static other.int.Inject;} — int is a
-   * keyword, javac rejects the line) is an unresolved holder and
+   * A single-static-shaped SENTINEL ({@code import static other.int.Inject;}
+   * — int is a keyword, javac rejects the line) is an unresolved holder and
    * VETOES the {@code jakarta.inject.*} admit — the facts lane must
    * not lose the veto the textual matcher kept. The no-sentinel
    * control below pins the clean-unresolved-holder path.

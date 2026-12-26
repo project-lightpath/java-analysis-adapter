@@ -172,7 +172,7 @@ static boolean importsCdiProducer(SourceFile file) {
     return cdiProducerImports(file).cdiWildcard();
   }
 
-  /** The facts lane of {@link #cdiProducerImports} (the S1a extraction; PMD placement receipt). */
+  /** The facts lane of {@link #cdiProducerImports}. */
   private static CdiProducerImports cdiProducerImportsFromFacts(
       List<PermitsAstIndex.ImportFact> importFacts) {
     boolean explicitCdi = false;

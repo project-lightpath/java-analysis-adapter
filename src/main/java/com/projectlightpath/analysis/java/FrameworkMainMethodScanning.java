@@ -389,8 +389,8 @@ final class FrameworkMainMethodScanning {
    * lookalikes never false-positive on it; the raw-source regex is
    * the degradation lane AND the sentinel-present retain arm —
    * line-anchored over the RAW source, so a string-literal lookalike
-   * CAN false-positive the retain (decline direction, never
-   * exceeding the receipted pre-S1a baseline). The on-demand
+   * CAN false-positive the retain — decline direction only, never an
+    * admit. The on-demand
    * spelling ({@code import static x.*;}) never shadows (JLS 6.4.1
    * gives shadowing to single static imports only — the shape is
    * excluded from the retain arm by its own regex). A single-static

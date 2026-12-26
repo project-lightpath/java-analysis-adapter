@@ -180,8 +180,8 @@ final class PermitsAstIndex {
      * A sentinel that supplies (the supplier sites' shared retain):
      * folded (any escape — the precedence rule's over-abstain
      * direction) or an unterminated star (the missing-semi shape —
-     * no escape, no textual match; k202c's semicolon-terminated
-     * slice stays excluded).
+     * no escape, no textual match; the semicolon-terminated slice
+     * stays excluded).
      */
     boolean sentinelSupplies(String source) {
       if (!errorSentinel) {

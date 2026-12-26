@@ -477,8 +477,7 @@ final class MintArbitration {
     // Facts-first — the Authority's
     // ImportFacts replace the SINGLE_STATIC_IMPORT capture (the
     // folded spelling is exact; the on-demand form and sentinels are
-    // excluded exactly like the capture's tail shapes — k202b/k202c
-    // pin those arms); the per-import verdict is SHARED with the
+    // excluded exactly like the capture's tail shapes); the per-import verdict is SHARED with the
     // textual arm below (the drift rule). The escaped shapes are
     // pre-neutralized at the mint by the unicode-escape
     // fail-closed — this lane's strictly-more-exact class is empty;

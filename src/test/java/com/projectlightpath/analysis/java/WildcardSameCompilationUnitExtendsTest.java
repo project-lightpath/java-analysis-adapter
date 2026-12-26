@@ -2516,8 +2516,8 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * The universe rung's sentinel gate (the CodeRabbit round on #439,
-   * the CR#5 universe consumers): a MULTI-SEGMENT single-type
+   * The universe rung's sentinel gate:
+   * a MULTI-SEGMENT single-type
    * sentinel ({@code import other.int.Base;} — int is a keyword)
    * drops out of the imported-names rung, leaving one surviving
    * import that would HIT — the sentinel abstains the rung

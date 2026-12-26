@@ -261,7 +261,7 @@ static List<String> proxyInterfaceNames(String source, int proxyOffset) {
       return true;
     }
     // The union arm (a sentinel unit keeps the textual retain): the
-    // admit never exceeds facts ∪ the receipted pre-S1a baseline.
+    // admit never exceeds facts ∪ the textual arm alone.
     return SourceMetadataScannerFileExtracts.importSentinelPresent(file)
         && STATIC_FOR_NAME_IMPORT.matcher(dynamicSource).find();
   }

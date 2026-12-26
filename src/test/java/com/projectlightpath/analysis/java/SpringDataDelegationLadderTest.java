@@ -92,8 +92,7 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * The folded-malformed sentinel decline (the CodeRabbit round on
-   * #439, CR#4's folded hole — the bot's option (a)):
+   * The folded-malformed sentinel decline:
    * {@code import foreign..Q\u0075ery;} folds to a malformed spelling
    * javac rejects (a sentinel, name emptied) that the textual retain
    * the union restores can NEVER see — its shadowing name is

@@ -153,8 +153,8 @@ final class MintArbitrationSuppliers {
       // The union arm (a sentinel unit keeps the textual retain): the
       // possessive regex's malformed retains (an unresolvable holder
       // supplies — the open-world residual) stay; the keyword-dot
-      // shape matches NEITHER arm (a sentinel is never a name —
-      // k202c's receipt). The FOLDED on-demand sentinel (an escape
+      // shape matches NEITHER arm (a sentinel is never a name). The
+      // FOLDED on-demand sentinel (an escape
       // the regex cannot see) supplies through the facts arm's shape
       // check — the same folded-hole closure as the prefix view's
       // marker.

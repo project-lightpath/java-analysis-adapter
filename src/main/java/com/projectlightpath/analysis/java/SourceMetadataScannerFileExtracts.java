@@ -490,7 +490,7 @@ final class SourceMetadataScannerFileExtracts {
       // failed) or a sentinel is present: the textual arm's
       // malformed retains restore the declines, the facts' folded
       // admits survive — the union never exceeds facts ∪ the
-      // receipted pre-S1a baseline.
+       // textual arm alone.
       List<PermitsAstIndex.ImportFact> facts = coveredImportFacts();
       boolean union = facts == null
           ? typeDeclarationAuthority().indexUsed()

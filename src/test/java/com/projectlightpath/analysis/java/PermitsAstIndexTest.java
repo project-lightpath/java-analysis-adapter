@@ -106,7 +106,7 @@ class PermitsAstIndexTest {
     assertEquals(0, facts.imports().size());
   }
 
-  // --- CR#2 boundary set (PLAN-439-CR1 §3): the slice distinguisher ---
+  // --- boundary set: the slice distinguisher ---
 
   @Test
   void completedImportWithTrailingBoundaryErrorIsNotSentinel() {

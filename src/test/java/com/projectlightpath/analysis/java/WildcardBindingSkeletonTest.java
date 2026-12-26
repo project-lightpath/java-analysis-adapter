@@ -192,9 +192,9 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The sentinel single-type abstention (the CodeRabbit round on
-   * #439, CR#5): {@code import other.int.Path;} is a sentinel (int is
-   * a keyword) whose name is unrecoverable — it may be a duplicate of
+   * The sentinel single-type abstention:
+   * {@code import other.int.Path;} is a sentinel (int is a
+   * keyword) whose name is unrecoverable — it may be a duplicate of
    * anything — so the compile-error unit must NOT resolve the
    * canonical as proven. Boolean abstention, no reason (the mint
    * channel's precedent; the frozen malformed vocabulary untouched).
@@ -212,7 +212,7 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The folded static conflict (the CodeRabbit round on #439, CR#6):
+   * The folded static conflict:
    * a folded single-static {@code import static other.Holder.P\u0061th;}
    * is invisible to the textual prefix matcher yet conflicts with the
    * folded canonical — the union view keeps it, so the unit abstains
@@ -236,7 +236,7 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The CR#6 sentinel retain (the r3 amendment's load-bearing cell):
+   * The sentinel retain:
    * the single-static-shaped sentinel {@code import static
    * other.int.Path;} is matched by the textual arm of the prefix view
    * (int is identifier-chars) and must STAY there — the kind
@@ -292,8 +292,8 @@ final class WildcardBindingSkeletonTest {
   /**
    * The escaped-star (inside): {@code import static p.int.\u002a;} — the
    * raw slice has no literal star, so starRobust is false and the
-   * marker fires (over-abstain, the precedence rule's receipted
-   * direction). UNPROVABLE, never PROVEN.
+   * marker fires — over-abstain, the precedence rule's decline
+   * direction. UNPROVABLE, never PROVEN.
    */
   @Test
   void escapedStarSentinelAbstainsViaTheMarker() throws IOException {
@@ -310,7 +310,7 @@ final class WildcardBindingSkeletonTest {
    * The escape-OUTSIDE-star (the both-true shape):
    * {@code import static \u0073tatic.other.*;} — starRobust is TRUE (the
    * raw slice ends {@code .*;}), so the marker is SUPPRESSED and the
-   * star never shadows (JLS 6.4.1 — k202c's class): the canonical
+   * star never shadows (JLS 6.4.1): the canonical
    * PROVES. The suppliers' folded disjunct still supplies there.
    */
   @Test
@@ -326,7 +326,7 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The CR#6 folded-recognition control: the FOLDED canonical alone
+   * The folded-recognition control: the FOLDED canonical alone
    * ({@code jakarta.ws.rs.P\u0061th;}) proves — the union view's
    * folded recognition never abstains a clean unit. (Distinct from
    * the plain-pair control: this cell fails if the folded spelling
