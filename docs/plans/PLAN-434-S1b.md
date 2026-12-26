@@ -14,13 +14,15 @@ never rebated. Anchor by SYMBOL, never line number.
    #405/#406/#413 + their RED cells.
 2. S1b2 owns (NOT here): the four #264-ledger residuals, the full
    75-cell matrix port, the #264 pin flips.
-3. Size verdict — FITS the guard at ~2.0-2.2k under the discriminating-
-   cell split: production delta ~1.0k (the port census + the three fix
-   insertions) + tests ~1.0-1.2k (11 fix cells + 17 discriminating cells
-   seeded verbatim from the reference — WildcardQualifiedNameResolution-
-   Test does NOT exist on this branch; S1b1 creates it). The all-75
-   reading (~3.8k) contradicts the owner-ruled split and is not
-   recommended; it is the §7.4 owner gate.
+3. Size verdict — FITS the guard at its CEILING, ~2.2k under the
+   discriminating-cell split (amended per the r1/r2 reviews' count
+   reconciliation): production delta ~1.0k (the port census + the
+   three fix insertions) + tests ~1.2k (10 fix cells + 24
+   discriminating cells = 34 cells at the reference's measured 36
+   lines/cell — WildcardQualifiedNameResolutionTest does NOT exist
+   on this branch; S1b1 creates it). The all-75 reading (~3.8k)
+   contradicts the owner-ruled split and is not recommended; the
+   count amendment posts to the ratifying issue.
 
 ## 1. Verbatim requirements (spec of record)
 
@@ -151,7 +153,7 @@ public-Head control; same-package control); #413 (final-superclass head
 abstain; intermediate-owner abstain; valid-edge control; cyclic-owner
 inProgress pin).
 
-3.2 Ported discriminating cells (23, seeded VERBATIM — audited zero
+3.2 Ported discriminating cells (24, seeded VERBATIM — audited zero
 removable; the count corrected per the r1 review): inheritedHeadFromOnDemandImportBindsParent, directHead-
 ThroughTypeOnDemandResolves, onDemandHeadDirectOverInvalidEdgeAbstains,
 binaryTypePrefixInheritedHeadAbstains, typeOnDemandDuplicatePrefixHead-
@@ -221,7 +223,7 @@ time).
 
 ## 5. Sequencing, gates, lanes
 
-5.1 RED_s1b1_1: the new suite's 33 cells (23 ported + 10 fix),
+5.1 RED_s1b1_1: the new suite's 34 cells (24 ported + 10 fix),
 written against the BASE tree's vocabulary (no reference vocabulary
 — the cells port as content, adapted to the base's TypeResolution
 API). The RESOLVE-expecting cells are the RED subset (dotted spellings
@@ -240,7 +242,7 @@ PMD — split the (b'') loop and the candidate join into named predicates
 defect).
 5.5 EVIDENCE_s1b1: the three gates, JDK pinned; every §3.3 probe; the
 §4.1 before/after receipts; the §4.2 four-pin hold receipt.
-5.6 Total ≈2.2k — at the guard ceiling (33 cells); growth past
+5.6 Total ≈2.2k — at the guard ceiling (34 cells); growth past
     ~2.3k escalates before implementation continues.
 
 ## 6. Risks + probes
