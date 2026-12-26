@@ -728,7 +728,8 @@ final class WildcardBindingResolution {
     return facts.stream().anyMatch(fact ->
         fact.errorSentinel() && !fact.staticImport()
             && !fact.onDemandShapedSentinel(source)
-            && sliceContainsDot(source, fact));
+            && (sliceContainsDot(source, fact)
+                || fact.foldedSentinel(source)));
   }
 
   /** True when the fact's source slice contains a segment dot. */
@@ -929,9 +930,12 @@ final class WildcardBindingResolution {
     // Facts-first — the Authority's
     // ImportFacts carry the folded spelling the regex cannot see (the
     // §10.3 unicode-escape residual closes); static imports, on-demand
-    // imports, and sentinels stay out exactly like the textual arm's
-    // exclusions (the keyword-dot form is a sentinel; a one-segment
-    // type import is a sentinel). The regex stays the degradation
+    // imports, and sentinels stay out. NOT exactly like the textual
+    // arm's exclusions: the identifier classes are KEYWORD-BLIND (the
+    // textual regex retains `import other.int.Path;` as a competing
+    // FQN where the facts arm drops it as a sentinel — the sentinel
+    // abstentions at the adjudication and the Universe gates carry
+    // that class, never this list). The regex stays the degradation
     // lane, byte-identical.
     List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);

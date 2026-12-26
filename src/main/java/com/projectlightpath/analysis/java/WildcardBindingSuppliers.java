@@ -1189,7 +1189,17 @@ final class WildcardBindingSuppliers {
       // possessive regex's malformed retains register their reasons
       // (an unresolvable holder supplies — the open-world residual);
       // the keyword-dot shape matches NEITHER arm (a sentinel is
-      // never a name — k202c's receipt).
+      // never a name — k202c's receipt). The FOLDED on-demand
+      // sentinel (an escape the regex cannot see) registers the
+      // sentinel marker — the same folded-hole closure as the prefix
+      // view's marker.
+      for (PermitsAstIndex.ImportFact fact : facts) {
+        if (fact.errorSentinel()
+            && fact.foldedSentinel(file.source())
+            && fact.onDemandShapedSentinel(file.source())) {
+          addDeduplicated(reasons, "static_on_demand_supplier:<sentinel>");
+        }
+      }
       if (SourceMetadataScannerFileExtracts.importSentinelPresent(file)) {
         addTextualSupplierReasons(scanner, file, simpleName, reasons);
       }

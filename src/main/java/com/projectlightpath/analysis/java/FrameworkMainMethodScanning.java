@@ -386,10 +386,14 @@ final class FrameworkMainMethodScanning {
    * last import segment): such an import shadows java.lang.String
    * (JLS 6.4.1, javac-probed). The facts lane is primary — folded
    * spellings ({@code Strin\u0067}) shadow and string-literal
-   * lookalikes never false-positive; the raw-source regex is the
-   * degradation lane, blind to folded spellings. The on-demand
+   * lookalikes never false-positive on it; the raw-source regex is
+   * the degradation lane AND the sentinel-present retain arm —
+   * line-anchored over the RAW source, so a string-literal lookalike
+   * CAN false-positive the retain (decline direction, never
+   * exceeding the receipted pre-S1a baseline). The on-demand
    * spelling ({@code import static x.*;}) never shadows (JLS 6.4.1
-   * gives shadowing to single static imports only). A single-static
+   * gives shadowing to single static imports only — the shape is
+   * excluded from the retain arm by its own regex). A single-static
    * import of a static FIELD named String also matches — parse-only
    * cannot distinguish type from field, a recorded safe
    * over-approximation.

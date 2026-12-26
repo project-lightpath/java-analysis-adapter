@@ -81,8 +81,7 @@ final class SourceMetadataScannerFileExtracts {
   private List<FieldCandidate> fieldCandidates;
   private List<String> importedNames;
   private Set<String> onDemandImportPackages;
-  private int[] importTokenPositions;
-  private final Map<Integer, SourceMetadataScannerTextLayer16.ContainingName> typeContaining =
+  private volatile int[] importTokenPositions;  private final Map<Integer, SourceMetadataScannerTextLayer16.ContainingName> typeContaining =
       new HashMap<>();
   private final Map<Integer, MethodInfo> methodContaining = new HashMap<>();
   private Map<Integer, Integer> localOrdinals;

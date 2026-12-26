@@ -154,7 +154,15 @@ final class MintArbitrationSuppliers {
       // possessive regex's malformed retains (an unresolvable holder
       // supplies — the open-world residual) stay; the keyword-dot
       // shape matches NEITHER arm (a sentinel is never a name —
-      // k202c's receipt).
+      // k202c's receipt). The FOLDED on-demand sentinel (an escape
+      // the regex cannot see) supplies through the facts arm's shape
+      // check — the same folded-hole closure as the prefix view's
+      // marker.
+      if (facts.stream().anyMatch(fact -> fact.errorSentinel()
+          && fact.foldedSentinel(file.source())
+          && fact.onDemandShapedSentinel(file.source()))) {
+        return true;
+      }
       return SourceMetadataScannerFileExtracts.importSentinelPresent(file)
           && textualHolderSupplies(scanner, file, simpleName);
     }

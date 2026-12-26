@@ -161,6 +161,18 @@ final class PermitsAstIndex {
     }
 
     /**
+     * A sentinel whose source slice carries a unicode escape — the
+     * folded spellings every textual lane is blind to (JLS 3.3 folds
+     * before lexing; the raw slice keeps the escape text, so a folded
+     * dot is not a literal '.'). Conservative: any escape gates.
+     */
+    boolean foldedSentinel(String source) {
+      return errorSentinel && start >= 0 && end > start
+          && end <= source.length()
+          && source.substring((int) start, (int) end).indexOf("\\u") >= 0;
+    }
+
+    /**
      * A sentinel whose source slice is on-demand-shaped (ends
      * {@code .*;} after whitespace strip) — never a single-shaped
      * shadow (JLS 6.4.1); a NON-star sentinel is single-shaped.
