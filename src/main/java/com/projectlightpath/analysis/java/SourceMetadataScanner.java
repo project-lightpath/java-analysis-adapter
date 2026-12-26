@@ -288,6 +288,45 @@ static List<String> proxyInterfaceNames(String source, int proxyOffset) {
         && STATIC_PROXY_IMPORT.matcher(source).find();
   }
 
+  /** The facts arm of the forName lane — the shared filter over
+   *  either the covered or the raw list (null-safe). */
+  private static boolean forNameFactPresent(
+      List<PermitsAstIndex.ImportFact> facts) {
+    if (facts == null) {
+      return false;
+    }
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      if (fact.staticImport() && !fact.errorSentinel()
+          && ((!fact.onDemand()
+                  && fact.qualifiedName().equals("java.lang.Class.forName"))
+              || (fact.onDemand()
+                  && fact.qualifiedName().equals("java.lang.Class")))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** The facts arm of the proxy lane (the forName twin). */
+  private static boolean proxyFactPresent(
+      List<PermitsAstIndex.ImportFact> facts) {
+    if (facts == null) {
+      return false;
+    }
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      if (fact.staticImport() && !fact.errorSentinel()
+          && ((!fact.onDemand()
+                  && fact.qualifiedName()
+                      .equals("java.lang.reflect.Proxy.newProxyInstance"))
+              || (fact.onDemand()
+                  && fact.qualifiedName()
+                      .equals("java.lang.reflect.Proxy")))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /** Finds each executable reflection marker without treating strings or comments as code. */
   List<DynamicSite> reflectionSites(SourceFile file) {
     String source = file.structuralSource();
@@ -604,45 +643,6 @@ final class FrameworkScanning {
   static List<BeanCandidate> beanCandidates(
       SourceMetadataScanner scanner, AnalysisContext.Framework framework) {
     return FrameworkBeanScanning.beanCandidates(scanner, framework);
-  }
-
-  /** The facts arm of the forName lane — the shared filter over
-   *  either the covered or the raw list (null-safe). */
-  private static boolean forNameFactPresent(
-      List<PermitsAstIndex.ImportFact> facts) {
-    if (facts == null) {
-      return false;
-    }
-    for (PermitsAstIndex.ImportFact fact : facts) {
-      if (fact.staticImport() && !fact.errorSentinel()
-          && ((!fact.onDemand()
-                  && fact.qualifiedName().equals("java.lang.Class.forName"))
-              || (fact.onDemand()
-                  && fact.qualifiedName().equals("java.lang.Class")))) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /** The facts arm of the proxy lane (the forName twin). */
-  private static boolean proxyFactPresent(
-      List<PermitsAstIndex.ImportFact> facts) {
-    if (facts == null) {
-      return false;
-    }
-    for (PermitsAstIndex.ImportFact fact : facts) {
-      if (fact.staticImport() && !fact.errorSentinel()
-          && ((!fact.onDemand()
-                  && fact.qualifiedName()
-                      .equals("java.lang.reflect.Proxy.newProxyInstance"))
-              || (fact.onDemand()
-                  && fact.qualifiedName()
-                      .equals("java.lang.reflect.Proxy")))) {
-        return true;
-      }
-    }
-    return false;
   }
 }
 
