@@ -191,7 +191,9 @@ abstract class SourceMetadataScannerRepositoryLayer
         return true;
       }
     }
-    return false;
+    // The union arm (a sentinel unit keeps the textual retain).
+    return facts.stream().anyMatch(PermitsAstIndex.ImportFact::errorSentinel)
+        && masked.contains("import " + packageName + ".*;");
   }
 
   /** Checks one masked compilation unit for any type declaration named Query. */

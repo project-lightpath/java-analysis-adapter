@@ -159,6 +159,21 @@ final class PermitsAstIndex {
     boolean typeOnDemandPackageFact() {
       return onDemand && !staticImport && !errorSentinel;
     }
+
+    /**
+     * A sentinel whose source slice is on-demand-shaped (ends
+     * {@code .*;} after whitespace strip) — never a single-shaped
+     * shadow (JLS 6.4.1); a NON-star sentinel is single-shaped.
+     * A zero-length slice is single-shaped (conservative: it vetoes).
+     */
+    boolean onDemandShapedSentinel(String source) {
+      if (!errorSentinel || start < 0 || end <= start
+          || end > source.length()) {
+        return false;
+      }
+      return source.substring((int) start, (int) end)
+          .replaceAll("\\s+", "").endsWith(".*;");
+    }
   }
 
   private PermitsAstIndex() {}

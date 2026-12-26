@@ -270,6 +270,15 @@ final class WildcardBindingResolution {
         .addAll(malformedStaticImportReasons(file));
     scanner.wildcardEntryGateAbstentionReasons
         .addAll(malformedSingleTypeImportReasons(file));
+    // The shape-scoped sentinel abstention: a single-type-shaped
+    // sentinel's binding is unresolvable (its name is unrecoverable,
+    // so it may be a duplicate of anything) — a compile-error unit
+    // must not resolve as proven. Boolean, no reason — the mint
+    // channel's own sentinel precedent; the frozen malformed
+    // vocabulary is untouched.
+    if (singleTypeShapedSentinelPresent(file)) {
+      return Verdict.UNPROVABLE;
+    }
     TypeImportView view =
         TypeImportView.of(file, simpleName, effectiveTypeImports);
     // The IDENTITY collapse (the CodeRabbit round-2 fold on #350,
@@ -715,11 +724,48 @@ final class WildcardBindingResolution {
    * form — the supplier consult's own scan owns it); {@code
    * import staticx.y.Path;} never matches (the keyword boundary).
    */
+  /**
+   * A single-type-shaped sentinel (non-static, non-star slice): its
+   * binding is unresolvable on a compile-error unit. Conservative on
+   * the zero-length slice (vetoes).
+   */
+  private static boolean singleTypeShapedSentinelPresent(
+      SourceMetadataScannerState.SourceFile file) {
+    List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    return facts != null && facts.stream().anyMatch(fact ->
+        fact.errorSentinel() && !fact.staticImport()
+            && !fact.onDemandShapedSentinel(file.source()));
+  }
+
   static List<String> wellFormedSingleStaticPrefixes(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
+    // The union view (facts ∪ textual, unconditional — the view's own
+    // migration): the covered facts carry the folded spellings the
+    // regex cannot see; the textual arm is the MALFORMED-RETAIN arm —
+    // a single-static-shaped sentinel (import static other.int.Path;)
+    // is matched by the possessive regex (int is identifier-chars)
+    // and must stay in the view, else the kind consult's UNKNOWN →
+    // static_import_kind_unresolved → UNPROVABLE chain is lost. The
+    // one-segment shape stays the malformed family's (dot < 0 both
+    // arms; the facts arm requires a dot).
+    List<String> prefixes = new ArrayList<>();
+    List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts != null) {
+      for (PermitsAstIndex.ImportFact fact : facts) {
+        if (!fact.staticImport() || fact.onDemand() || fact.errorSentinel()) {
+          continue;
+        }
+        int dot = fact.qualifiedName().lastIndexOf('.');
+        if (dot > 0
+            && fact.qualifiedName().substring(dot + 1).equals(simpleName)) {
+          addDeduplicated(prefixes, fact.qualifiedName().substring(0, dot));
+        }
+      }
+    }
     String masked =
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
-    List<String> prefixes = new ArrayList<>();
     Matcher matcher = Pattern
         // REVIEW_320: every quantifier POSSESSIVE (the deep-dotted
         // stack-overflow probe; the TextLayer06 REVIEW_300_01

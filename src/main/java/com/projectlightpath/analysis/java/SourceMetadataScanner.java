@@ -262,7 +262,10 @@ static List<String> proxyInterfaceNames(String source, int proxyOffset) {
         return true;
       }
     }
-    return false;
+    // The union arm (a sentinel unit keeps the textual retain): the
+    // admit never exceeds facts ∪ the receipted pre-S1a baseline.
+    return facts.stream().anyMatch(PermitsAstIndex.ImportFact::errorSentinel)
+        && STATIC_FOR_NAME_IMPORT.matcher(dynamicSource).find();
   }
 
   /**
@@ -287,7 +290,9 @@ static List<String> proxyInterfaceNames(String source, int proxyOffset) {
         return true;
       }
     }
-    return false;
+    // The union arm (a sentinel unit keeps the textual retain).
+    return facts.stream().anyMatch(PermitsAstIndex.ImportFact::errorSentinel)
+        && STATIC_PROXY_IMPORT.matcher(source).find();
   }
 
   /** Finds each executable reflection marker without treating strings or comments as code. */

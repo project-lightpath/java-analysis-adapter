@@ -411,7 +411,9 @@ final class FrameworkMainMethodScanning {
           return true;
         }
       }
-      return false;
+      // The union arm (a sentinel unit keeps the textual retain).
+      return facts.stream().anyMatch(PermitsAstIndex.ImportFact::errorSentinel)
+          && SINGLE_STATIC_IMPORT_STRING.matcher(file.source()).find();
     }
     return SINGLE_STATIC_IMPORT_STRING.matcher(file.source()).find();
   }
