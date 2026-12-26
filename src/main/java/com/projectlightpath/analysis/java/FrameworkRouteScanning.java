@@ -419,6 +419,29 @@ final class FrameworkRouteScanning {
                   request.file(), method.annotationBlock(), annotationName))) {
         return false;
       }
+      // The wholesale escape decline: the canonical consult drops every
+      // qualified spelling on an escape-bearing file, so a qualified
+      // canonical occurrence with an empty method-path supply is a
+      // DROPPED path, never an absent one — suppress the route (a
+      // missed route, never the degraded class-prefix-only one). The
+      // Quarkus probe always reads the PATH-SUPPLYING row (the verb
+      // annotations iterate this gate with the same empty supply);
+      // the masked probe mirrors the consult's always-mask
+      // discipline: a value-nested occurrence never counts. Closure:
+      // #419.
+      String probeName = framework == AnalysisContext.Framework.QUARKUS
+          ? "Path" : annotationName;
+      if (methodPaths.isEmpty()
+          && MintArbitrationImportGuards.unicodeEscapePresent(scanner, request.file())
+          && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+              SourceMetadataScanner.maskAnnotationArguments(method.annotationBlock()),
+              probeName,
+              framework == AnalysisContext.Framework.QUARKUS
+                  ? AnnotationSurfaceRegistry.canonicalSet(AnnotationSurfaceRegistry.row(
+                      AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, probeName))
+                  : SourceMetadataScanner.canonicalSpringAnnotationTypes(probeName))) {
+        return false;
+      }
       return framework != AnalysisContext.Framework.QUARKUS || request.quarkusClassPath();
     }
 

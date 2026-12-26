@@ -51,6 +51,8 @@ abstract class BoundedFrameworkModelSpringFacts extends BoundedFrameworkModelDyn
           candidate.ownerType(), Map.of());
       Set<String> queryOverriddenNames = scanner.queryOverriddenGuaranteedNames(candidate.file());
       Set<String> queryAnnotatedIdentities = scanner.queryAnnotatedMethodIdentities(candidate.file());
+      Set<String> queryAdmissionDeclined =
+          scanner.queryAdmissionEscapeDeclinedIdentities(candidate.file());
       for (SourceMetadataScannerState.RepositoryMethod repositoryMethod
           : scanner.springRepositoryMethods(candidate.file())) {
         if (fragmentTargets.containsKey(repositoryMethod.identity())) {
@@ -88,7 +90,8 @@ abstract class BoundedFrameworkModelSpringFacts extends BoundedFrameworkModelDyn
           facts.add(delegationFact(
               context, scanner, candidates,
               new DelegationContext(candidate, repositoryMethod, repositoryContract,
-                  metadataAvailable, fragmentTargets, baseClasses, queryAnnotatedIdentities)));
+                  metadataAvailable, fragmentTargets, baseClasses, queryAnnotatedIdentities,
+                  queryAdmissionDeclined)));
         }
       }
       for (Map.Entry<String, String> fragment : fragmentTargets.entrySet()) {
@@ -146,7 +149,8 @@ abstract class BoundedFrameworkModelSpringFacts extends BoundedFrameworkModelDyn
       boolean metadataAvailable,
       Map<String, String> fragmentTargets,
       List<SourceMetadataScannerState.RepositoryBaseClass> baseClasses,
-      Set<String> queryAnnotatedIdentities) {}
+      Set<String> queryAnnotatedIdentities,
+      Set<String> queryAdmissionDeclinedIdentities) {}
 
   /** The selected backing target and its certainty-ladder outcome. */
   private record DelegationSelection(
@@ -220,6 +224,22 @@ abstract class BoundedFrameworkModelSpringFacts extends BoundedFrameworkModelDyn
           "Reactive repository backing is module-specific and outside"
               + " the analyzed dependencies; no backing class can be selected.",
           null);
+    }
+    if (delegation.queryAdmissionDeclinedIdentities()
+        .contains(delegation.repositoryMethod().identity())) {
+      // The wholesale escape decline: the admission was declined on an
+      // escape-bearing compilation unit, so the method's execution
+      // route is unprovable — abstain to the proxy identity, never a
+      // default backing.
+      return new DelegationSelection(
+          "spring-data-proxy:" + delegation.candidate().ownerType()
+              + "#" + delegation.repositoryMethod().name(),
+          SemanticCallFacts.Certainty.UNRESOLVED,
+          "The query annotation's admission was declined on an "
+              + "escape-bearing compilation unit (the requesting file, "
+              + "a same-package sibling, or an extended interface); "
+              + "the method's execution route is unprovable.",
+          "spring_data_query_admission_declined");
     }
     if (delegation.repositoryMethod().guaranteed()) {
       return crudBacking(delegation);

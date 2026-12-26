@@ -97,6 +97,16 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
         return lexical.size() == 1 ? Optional.of(lexical.get(0)) : Optional.empty();
       }
     }
+    // The wholesale escape decline: an escape-bearing compilation
+    // unit's import and declaration view is unprovable (an
+    // escape-spelled single-type import, extends clause, or same-CU
+    // declaration is invisible to every raw scan and outranks the
+    // arms below, JLS 6.4.1), so the owner lookup fails closed —
+    // never a lower-precedence fall-through binding. Closure: #419.
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, sourceFile)) {
+      return Optional.empty();
+    }
     List<String> imported = importedTypes(normalized, sourceFile);
     if (imported.size() == 1) {
       return Optional.of(normalizeDeclaredTypeName(imported.get(0), sourceFile));
@@ -106,18 +116,6 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
       return Optional.of(declared.get(0));
     }
     if (!declared.isEmpty()) {
-      return Optional.empty();
-    }
-    // An escape-bearing requesting file declines the on-demand owner
-    // admit: an escape-spelled single-type import of the same simple
-    // name shadows the on-demand import (JLS 6.4.1) and is invisible
-    // to every raw-view import scan — admitting would mint a
-    // fabricated DEFINITE owner. The explicit-import and declared
-    // arms above stay ungated (provable without the raw import
-    // scans). Closure: the filed follow-up #403.
-    // Discriminating escape cells ride #419.
-    if (MintArbitrationImportGuards.unicodeEscapePresent(
-        (SourceMetadataScanner) this, sourceFile)) {
       return Optional.empty();
     }
     List<String> onDemand = new ArrayList<>(onDemandImportedTypes(normalized, sourceFile));

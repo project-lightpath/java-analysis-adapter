@@ -64,6 +64,20 @@ final class FrameworkConditionProfileValues {
       Optional<List<JavacSourceSymbolIndex.AnnotationInfo>> mirrors,
       String kind,
       ValuesSite site) {
+    if (kind.equals("condition")
+        && MintArbitrationImportGuards.unicodeEscapePresent(scanner, site.file())
+        && conditionRows(site.methodBlock()).stream().anyMatch(row ->
+            SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+                site.block(), row.simpleName(),
+                AnnotationSurfaceRegistry.canonicalSet(row)))) {
+      // The wholesale escape decline: the canonical consult drops
+      // every qualified spelling on an escape-bearing file, so the
+      // block's condition presence is unattributable — abstain
+      // through the existing unattributed channel, never an
+      // unconditioned bean. A mirror-answered condition abstains too:
+      // the over-close is the decline direction. Closure: #419.
+      return new BlockValues(List.of(), true, JavacAbstentionEvidence.NONE);
+    }
     if (framework == AnalysisContext.Framework.QUARKUS) {
       // #268: the Quarkus arm consults the REGISTRY ROWS — canonical
       // presence, canonical parity sets, canonical mirror identity,

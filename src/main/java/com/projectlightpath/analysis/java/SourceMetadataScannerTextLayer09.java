@@ -66,6 +66,22 @@ static List<AnnotationOccurrence> annotationOccurrences(String block, String nam
     return List.copyOf(result);
   }
 
+  /**
+   * Whether the block carries a QUALIFIED occurrence whose spelling is
+   * one of the canonical types: the escape-decline probe shared by the
+   * abstention seams. The occurrence matcher masks string literals and
+   * comments, so literal text never counts; a qualified canonical
+   * occurrence on an escape-bearing file is certainly declined by the
+   * canonical consult (the always-run QCR arm) - what the abstention
+   * consumers need to detect, never the occurrence's value.
+   */
+static boolean carriesQualifiedCanonicalOccurrence(
+      String block, String name, Set<String> canonical) {
+    return annotationOccurrences(block, name).stream()
+        .map(occurrence -> annotationType(occurrence.source()))
+        .anyMatch(type -> type.contains(".") && canonical.contains(type));
+  }
+
   /** Returns the outermost generic argument text from one declared type. */
 static String genericArguments(String source) {
     int opening = source.indexOf('<');

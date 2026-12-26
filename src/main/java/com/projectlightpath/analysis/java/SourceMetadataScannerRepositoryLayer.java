@@ -126,6 +126,89 @@ abstract class SourceMetadataScannerRepositoryLayer
     return result;
   }
 
+  /**
+   * Returns the identities of repository methods whose {@code @Query}
+   * admission was escape-declined: the wildcard admit's shadow checks
+   * read the raw masked view and are blind on escape-bearing
+   * compilation units (the requesting file, a same-package sibling, or
+   * an extended interface — the same reach the admission's escape arms
+   * consult), so the method's execution route — the annotated query or
+   * the derived/default one — is unprovable. Declared rows key by
+   * signature; a guaranteed slot keys by name when a contract-arity
+   * redeclaration carries the declined spelling (the
+   * queryOverriddenGuaranteedNames discipline). Consumers abstain;
+   * never a default backing. Closure: #403/#419.
+   */
+  Set<String> queryAdmissionEscapeDeclinedIdentities(SourceFile file) {
+    if (!queryAdmissionEscapeReach(file)) {
+      return Set.of();
+    }
+    Set<String> guaranteedNames = springRepositoryMethods(file).stream()
+        .filter(RepositoryMethod::guaranteed)
+        .map(RepositoryMethod::name)
+        .collect(Collectors.toCollection(LinkedHashSet::new));
+    Set<String> result = new LinkedHashSet<>();
+    for (MethodInfo method : methods(file)) {
+      if (!typeContaining(file, declarationStart(file, method.start())).equals(file.typeName())
+          || !abstractInstanceRepositoryMethod(method)
+          || queryAnnotated(file, method)
+          || !carriesQuerySpelling(method.annotationBlock())) {
+        continue;
+      }
+      result.add(repositoryMethodSignature(file, method));
+      int parameterCount = parameters(method.parameters()).size();
+      if (guaranteedNames.contains(method.name())
+          && SourceMetadataScannerState
+              .springDataContractMethodArities(method.name()).contains(parameterCount)) {
+        result.add(method.name());
+      }
+    }
+    return result;
+  }
+
+  /**
+   * The escape reach of the {@code @Query} admission decline: an
+   * escape-bearing requesting file (its own same-package candidate),
+   * same-package sibling, or extended interface's file. The reach is
+   * the decline's, not the javac-truth namesake arms' — a visible
+   * namesake decline with no escape in reach keeps its definite
+   * default backing.
+   */
+  private boolean queryAdmissionEscapeReach(SourceFile file) {
+    boolean siblingEscape = files().stream()
+        .filter(candidate -> candidate.packageName().equals(file.packageName()))
+        .anyMatch(candidate -> MintArbitrationImportGuards.unicodeEscapePresent(
+            (SourceMetadataScanner) this, candidate));
+    if (siblingEscape) {
+      return true;
+    }
+    for (String superType : extendedFragmentInterfaces(file)) {
+      Optional<SourceFile> superFile = files().stream()
+          .filter(candidate -> candidate.typeName().equals(superType))
+          .findFirst();
+      if (superFile.isPresent()
+          && MintArbitrationImportGuards.unicodeEscapePresent(
+              (SourceMetadataScanner) this, superFile.get())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Whether the block carries a Spring Data {@code @Query} spelling —
+   * bare or qualified canonical — the abstention set's occurrence
+   * probe. The shared occurrence matcher masks string literals, so
+   * literal text never counts.
+   */
+  private static boolean carriesQuerySpelling(String block) {
+    if (bareQuerySpelling(block)) {
+      return true;
+    }
+    return carriesQualifiedCanonicalOccurrence(
+        block, "Query", SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS);
+  }
+
   /** Matches only the canonical Spring Data query annotation, not lookalikes. */
   boolean queryAnnotated(SourceFile file, MethodInfo method) {
     if (!canonicalAnnotationOccurrences(
@@ -209,7 +292,12 @@ abstract class SourceMetadataScannerRepositoryLayer
    * lookahead, not {@code \\b}: {@code $} is an identifier part (JLS
    * 3.8) but not a word character, so {@code \\b} wrongly matched
    * {@code Query$Other}; the lookahead rejects any name that merely
-   * starts with Query. An identifier-ignorable control INSIDE the
+   * starts with Query. Trailing identifier-ignorable characters fold
+   * into the declared name before the boundary check (javac-probed
+   * folding a TRAILING {@code \u0001}, {@code \u200C}, and
+   * {@code \u00AD} — the declared name IS Query in all three; a FORMAT
+   * ignorable MID-name stays distinct, k353u's premise). An
+   * identifier-ignorable control INSIDE the
    * declared name ({@code Que\u0001ry}, legal Java to javac) is
    * invisible to this raw scan — the pre-existing declaration-side
    * gap, a missed shadow; closure: #409. Two more pre-existing gaps
@@ -222,7 +310,8 @@ abstract class SourceMetadataScannerRepositoryLayer
    */
   private static boolean declaresQueryType(String maskedSource) {
     return java.util.regex.Pattern
-        .compile("\\b(?:@?interface|class|enum|record)\\s+Query(?![\\p{javaJavaIdentifierPart}])")
+        .compile("\\b(?:@?interface|class|enum|record)\\s+Query"
+            + "[\\p{javaIdentifierIgnorable}\\u00AD]*(?![\\p{javaJavaIdentifierPart}])")
         .matcher(maskedSource).find();
   }
 
