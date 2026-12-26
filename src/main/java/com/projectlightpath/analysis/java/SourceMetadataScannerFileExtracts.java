@@ -470,14 +470,6 @@ final class SourceMetadataScannerFileExtracts {
         && facts.stream().anyMatch(PermitsAstIndex.ImportFact::errorSentinel);
   }
 
-  /** True when the unit's covered facts contain a FOLDED sentinel —
-   *  the textual retain arms' exclusion (a folded shape is never
-   *  textually retained; the facts arm owns it — the plan's row). */
-  static boolean foldedSentinelPresent(SourceFile file) {
-    List<PermitsAstIndex.ImportFact> facts = importFacts(file);
-    return facts != null && facts.stream()
-        .anyMatch(fact -> fact.foldedSentinel(file.source()));
-  }
 
   /** The index's raw import facts when the index is used (never null
    *  then; null when unused) — the incomplete-coverage union arm's

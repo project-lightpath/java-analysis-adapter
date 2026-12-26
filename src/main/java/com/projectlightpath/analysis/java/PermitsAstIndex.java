@@ -348,6 +348,9 @@ final class PermitsAstIndex {
    *  import: the last non-whitespace character is ';'. */
   private static boolean sliceEndsWithSemicolon(
       String source, long start, long end) {
+    if (end > source.length()) {
+      return false;
+    }
     for (int i = (int) end - 1; i >= (int) start; i--) {
       char c = source.charAt(i);
       if (!Character.isWhitespace(c)) {

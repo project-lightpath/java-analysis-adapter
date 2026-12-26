@@ -168,8 +168,6 @@ final class MintArbitrationSuppliers {
     return textualHolderSupplies(scanner, file, simpleName);
   }
 
-
-
   /** The textual arm of {@link #staticOnDemandHolderSupplies}: the
    *  malformed-retain matcher, shared by the degradation lane and the
    *  sentinel-present union. */

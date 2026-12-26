@@ -414,7 +414,6 @@ final class FrameworkMainMethodScanning {
       }
       // The union arm (a sentinel unit keeps the textual retain).
       return SourceMetadataScannerFileExtracts.importSentinelPresent(file)
-            && !SourceMetadataScannerFileExtracts.foldedSentinelPresent(file)
           && SINGLE_STATIC_IMPORT_STRING.matcher(file.source()).find();
     }
     // The incomplete-coverage union: the raw index keeps the folded
