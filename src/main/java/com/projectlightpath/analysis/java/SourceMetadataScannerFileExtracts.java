@@ -470,7 +470,6 @@ final class SourceMetadataScannerFileExtracts {
         && facts.stream().anyMatch(PermitsAstIndex.ImportFact::errorSentinel);
   }
 
-
   /** The index's raw import facts when the index is used (never null
    *  then; null when unused) — the incomplete-coverage union arm's
    *  input: a coverage-failed unit's facts are incomplete but its

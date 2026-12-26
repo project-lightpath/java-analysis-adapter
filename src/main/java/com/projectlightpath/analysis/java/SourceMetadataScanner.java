@@ -645,4 +645,3 @@ final class FrameworkScanning {
     return FrameworkBeanScanning.beanCandidates(scanner, framework);
   }
 }
-

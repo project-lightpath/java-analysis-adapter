@@ -161,7 +161,11 @@ final class PermitsAstIndex {
     }
 
     /**
-     * A sentinel whose source slice carries a unicode escape — the
+     * The slice-reading predicates' bounds guards (start>=0,
+     * end<=length) defend the PUBLIC constructor surface: tests build
+     * facts by hand, so malformed spans are constructible even though
+     * the parser never produces them (the 15-shape probe receipt).
+     * A sentinel whose source slice carries a unicode escape     * A sentinel whose source slice carries a unicode escape — the
      * folded spellings every textual lane is blind to (JLS 3.3 folds
      * before lexing; the raw slice keeps the escape text, so a folded
      * dot is not a literal '.'). Conservative: any LOWERCASE-u escape gates (JLS 3.3 folds only the lowercase-u form, never the capital).
