@@ -100,6 +100,31 @@ final class GeneratedConditionSurfaceMatrixTest {
         "the escape-declined qualified condition must surface the "
             + "abstention, never an unconditioned bean; facts: "
             + facts.frameworkFacts());
+    // The escape-free control twin: the identical bean without the
+    // escape carries the condition textually (no abstention) — the
+    // abstention above is attributable to the escape decline.
+    Path controlRoot = temp.resolve("cr-row-escape-control/src/main/java");
+    ConditionProfileSurfaceMatrixSupport.write(controlRoot,
+        ConditionProfileSurfaceMatrixSupport.stubPath(
+            "jakarta.enterprise.context.ApplicationScoped"),
+        ConditionProfileSurfaceMatrixSupport.stubSource(
+            "jakarta.enterprise.context.ApplicationScoped"));
+    ConditionProfileSurfaceMatrixSupport.write(controlRoot, "demo/Helper.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "flag")
+        public class Helper { }
+        """);
+    ConditionProfileSurfaceMatrixSupport.write(controlRoot, "demo/Bean.java",
+        ConditionProfileSurfaceMatrixSupport.consumerSource());
+    SemanticCallFacts control = ConditionProfileSurfaceMatrixSupport.analyze(temp, controlRoot);
+    assertTrue(
+        control.frameworkFacts().stream().noneMatch(fact ->
+            !ConditionProfileSurfaceMatrixSupport.attribute(fact,
+                "javacConditionAbstention").isEmpty()),
+        "the escape-free twin carries no abstention — the condition "
+            + "is attributed textually; facts: " + control.frameworkFacts());
   }
 
   @TestFactory

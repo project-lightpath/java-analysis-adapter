@@ -158,24 +158,41 @@ abstract class SourceMetadataScannerRepositoryLayer
         break;
       }
     }
+    // On an escape-bearing REQUESTING file the raw import check is
+    // itself undecidable (an escape-spelled on-demand import is
+    // invisible), so the gate below would wrongly exclude the method;
+    // the escape-declined abstention stands for the whole file
+    // instead. Closure: #403.
+    if (requestingEscape) {
+      onDemandQueryImportPresent = true;
+    }
     for (SourceMetadataScannerState.RepositoryMethod row : springRepositoryMethods(file)) {
-      MethodInfo method = row.guaranteed()
-          ? methodsByName.get(row.name())
-          : methodsBySignature.get(row.identity());
-      if (method == null
-          || !bareQuerySpelling(method.annotationBlock())
-          || queryAnnotated(file, method)
-          // The decline must be ESCAPE-attributable: with no on-demand
-          // import the wildcard loop declines for a NON-escape reason
-          // (the file simply never imports the annotation), and that
-          // decline is javac-truth — the default backing stands.
-          || !onDemandQueryImportPresent
-          || visibleNamesakeDeclinesAdmission(file, method, requestingEscape)) {
-        continue;
+      if (escapeDeclinedAdmitsRow(file, methodsByName, methodsBySignature,
+              row, onDemandQueryImportPresent, requestingEscape)) {
+        result.add(row.identity());
       }
-      result.add(row.identity());
     }
     return result;
+  }
+
+  /**
+   * The per-method membership filter of
+   * {@link #queryAdmissionEscapeDeclinedIdentities} (the extracted
+   * row-scan predicate; behavior-identical, the PMD placement).
+   */
+  private boolean escapeDeclinedAdmitsRow(
+      SourceFile file, Map<String, MethodInfo> methodsByName,
+      Map<String, MethodInfo> methodsBySignature,
+      SourceMetadataScannerState.RepositoryMethod row,
+      boolean onDemandQueryImportPresent, boolean requestingEscape) {
+    MethodInfo method = row.guaranteed()
+        ? methodsByName.get(row.name())
+        : methodsBySignature.get(row.identity());
+    return method != null
+        && bareQuerySpelling(method.annotationBlock())
+        && !queryAnnotated(file, method)
+        && onDemandQueryImportPresent
+        && !visibleNamesakeDeclinesAdmission(file, method, requestingEscape);
   }
 
   /**
@@ -391,9 +408,7 @@ abstract class SourceMetadataScannerRepositoryLayer
    */
   private boolean inheritedQueryMemberType(SourceFile file) {
     for (String superType : extendedFragmentInterfaces(file)) {
-      Optional<SourceFile> superFile = files().stream()
-          .filter(candidate -> candidate.typeName().equals(superType))
-          .findFirst();
+      Optional<SourceFile> superFile = superFileOf(file, superType);
       // An escape-spelled declaration in the EXTENDED interface is
       // invisible to the raw-view declaresQueryType scan below — fail
       // closed for an escape-bearing super file.

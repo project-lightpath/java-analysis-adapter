@@ -330,9 +330,6 @@ final class JavacFrameworkConditionValues {
    */
   private static boolean rawCarriesQualifiedCanonicalOccurrence(
       String block, String name, java.util.Set<String> canonicalSet) {
-    if (canonicalSet == null) {
-      return false;
-    }
     String masked = SourceMetadataScanner.maskAnnotationArguments(block);
     return SourceMetadataScanner.annotationOccurrences(masked, name).stream()
         .map(occurrence -> SourceMetadataScanner.annotationType(

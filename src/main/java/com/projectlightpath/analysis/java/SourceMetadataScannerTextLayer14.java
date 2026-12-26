@@ -91,8 +91,17 @@ static List<String> values(List<String> arguments, String attribute) {
     // invisible to the raw header scan — the resolveOwnerType gate's
     // rationale, applied symmetrically here). Closure: #403.
     if (imported.size() == 1
-        && !MintArbitrationImportGuards.unicodeEscapePresent(
+        && MintArbitrationImportGuards.unicodeEscapePresent(
             (SourceMetadataScanner) this, sourceFile)) {
+      // The undecidable explicit-import admit declines the WHOLE
+      // lookup on escape files: the inherited-member precedence is
+      // undecidable (an escape-spelled extends clause is invisible to
+      // the raw header scan), and falling through to the same-package
+      // arm below would fabricate the LOWER-precedence binding. The
+      // over-close is the receipted decline direction. Closure: #403.
+      return Optional.empty();
+    }
+    if (imported.size() == 1) {
       return Optional.of(imported.get(0));
     }
     if (normalized.contains(".") && Character.isLowerCase(normalized.charAt(0))) {

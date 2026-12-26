@@ -160,20 +160,23 @@ final class FrameworkConditionProfileValues {
                   AnnotationSurfaceRegistry.canonicalSet(row))
               .flatMap(JavacFrameworkAnnotationValues::mirrorAnswer)
               .isPresent());
-      if (escapeRestored
-          && !mirrorAnsweredPerName.get(row.simpleName())) {
-        // Restored presence without an answering mirror answers as
-        // the UNATTRIBUTED CONFLICT directly (the boolean arm's
-        // semantics): the re-guess path would read the RAW block and
-        // could mint a textual answer over an unattributable
-        // occurrence — the abstention is the only fail-closed
-        // outcome. Closure: #403.
+      if (escapeRestored) {
+        // Restored presence answers as the UNATTRIBUTED CONFLICT
+        // directly (the boolean arm's semantics): the re-guess path
+        // would read the RAW block and could mint a textual answer
+        // over an unattributable occurrence. An ANSWERING mirror is
+        // also abstained — the blanked restored arguments can never
+        // satisfy the core's mirror-coverage parity, so the
+        // mirror-answered evidence is unreachable through this lane;
+        // the over-close is the receipted decline direction (the
+        // mirror's own lane answers when the occurrence is not
+        // escape-declined). Closure: #403.
         return new BlockValues(List.of(), true, JavacAbstentionEvidence.NONE);
       }
       textualPerName.put(row.simpleName(), guarded);
-      // #268-CR §1.3 (CodeRabbit F3/F4): the trust-and-mark probe per
-      // row — NULL when it declines. The probe's trusted SOURCES feed
-      // the core's trusted arm.
+      // #268-CR §1.3: the trust-and-mark probe per row — NULL when
+      // it declines. The probe's trusted SOURCES feed the core's
+      // trusted arm.
       trustedPerName.put(row.simpleName(),
           AnnotationSurfaceWildcard.trustedSources(scanner, row, file, owner, block));
     }

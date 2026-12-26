@@ -38,13 +38,18 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "22e90fb363b19094599e6430de4a24cc29775967f1b3bbb2e42a93e6c25f42b4",
+        "rationale": "The JavacFrameworkConditionValues GodClass metric (WMC=49): the condition-arms seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent) — re-derived after the escape-decline qualified-canonical fallback (+1 method, +2 decision points, no method-level finding).; re-derived at WMC=48 after the null-branch removal"
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "23b6ff2e7b77649ccd069c0ed61f936dcfa813369b4a93343d8a1df401c8d1d6",
         "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath — the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "27e53d3bae6b6d1a189089931cf38f21fa1047bf7d3d1065cfcd3951d63c19da",
-        "rationale": "The RepositoryLayer GodClass metric (WMC=74, re-derived after the FIX_21 row-consult rewrite and the N3 exclusions gate): the repository-method lane at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent) — re-derived after the escape-decline identity builder and its visible-namesake/super-file/identity helpers (+4 methods, no method-level finding)."
+        "fingerprint": "275de30de43739507f4fa0c788a0b40f5aa32e4d224116154a159fc47dbfc792",
+        "rationale": "resolveReferenceType's cognitive complexity (20, AT the threshold): the on-demand type-admit ladder — every branch cell-pinned; the escape gates ride the ladder's existing rung order."
       },
       {
         "classification": "config-noise",
@@ -108,11 +113,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "71d580970f214e42aba5f776d0a9a8c7869bd667baad4fd381bfbdae0d92769f",
-        "rationale": "The JavacFrameworkConditionValues GodClass metric (WMC=49): the condition-arms seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent) — re-derived after the escape-decline qualified-canonical fallback (+1 method, +2 decision points, no method-level finding)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "750d950f564198d58d43aba9bc4a2387f524600bd0b3534b2e98709d4ce9a9b7",
         "rationale": "#320 9h refresh: the WBS class-CC entry (225, was the 11b-merge 201) — the 9h folds' helpers (outsideBraceBodies, the ::-form openers, the forward lookahead) joined the kind gate's consult surface; measured at the fold head, the 9e-9g precedents."
       },
@@ -163,11 +163,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "ace722d63ea1cab1c094cb508e281e704c707ee3c1ddb2f4268b3a1c585ea5ac",
-        "rationale": "resolveReferenceType's cyclomatic complexity (16, final): the on-demand type-admit ladder (explicit, same-package, declared, on-demand, java.lang) — one resolution pass per simple name. Re-derived at 16 after the explicit-import arm's escape gate (+1 decision point)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "b294be9831b992290c02e05d47461534a3469d5baae34b5a0a840b9db1a06331",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -180,6 +175,11 @@
         "classification": "maintainability",
         "fingerprint": "b51db80c5392e5c0f6f34647ff5620ac168bca6bce09af0b10995aaf3594b557",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "bb2e152353af0bd1bb92981fd78d77f3196c7a4b46516c5f1bde967859977095",
+        "rationale": "resolveReferenceType's cyclomatic complexity (16, final): the on-demand type-admit ladder (explicit, same-package, declared, on-demand, java.lang) — one resolution pass per simple name. Re-derived at 16 after the explicit-import arm's escape gate (+1 decision point).; re-derived at 17 after the escape-gate merge (the fall-through decline, net +1 decision point)"
       },
       {
         "classification": "maintainability",
@@ -255,6 +255,11 @@
         "classification": "maintainability",
         "fingerprint": "f692877b0b761b163cccd4aa3517f8a1ac6af883a772b50e0382430da74f6635",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "fe4037855456d58b01c3183a5babf846346378388f59b1058ce7f318d96e7c14",
+        "rationale": "The RepositoryLayer GodClass metric (WMC=74, re-derived after the FIX_21 row-consult rewrite and the N3 exclusions gate): the repository-method lane at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent) — re-derived after the escape-decline identity builder and its visible-namesake/super-file/identity helpers (+4 methods, no method-level finding).; re-derived at WMC=76 after the requestingEscape import-gate override and the extracted row predicate"
       },
       {
         "classification": "maintainability",
