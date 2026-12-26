@@ -387,11 +387,12 @@ final class SourceMetadataScannerFileExtracts {
     // PLAN-434-S1 §2.2: the count guard memoized — the O(file-size)
     // scan runs once per file (the lazy-slot discipline), not per
     // consult (the fresh-eyes + ensemble + gate round-2 receipt: three
-    // review generations flagged the rescan). Both lazy slots
-    // (importedNames/onDemandImportPackages) are synchronized methods
-    // over this holder, and coveredImportFacts runs only under them —
-    // the check-then-act rides the holder's monitor, the class's own
-    // lazy-slot convention; the worst race is a redundant recompute.
+    // review generations flagged the rescan). The synchronized block
+    // is the guard's own monitor (the holder's lazy-slot convention):
+    // coveredImportFacts has TWO entry paths (the synchronized slots
+    // AND the static importFacts accessor), so the block — not the
+    // callers — owns the check-then-act; the worst race is a
+    // redundant recompute of a pure function.
     synchronized (this) {
       if (importTokenCount < 0) {
         importTokenCount = countImportTokens(literalMaskedSource);

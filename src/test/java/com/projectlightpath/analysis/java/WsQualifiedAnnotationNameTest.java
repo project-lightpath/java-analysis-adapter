@@ -341,35 +341,34 @@ final class WsQualifiedAnnotationNameTest {
   }
 
   /**
-   * Static-import lane agreement (the ensemble's 4/4 HIGH, REFUTED by
-   * probe — the PROBED premise, corrected): TL05's CDI_PRODUCER_
-   * IMPORT pattern cannot match a static import line (probed directly
-   * against the pattern: "no match" for both static shapes — the
-   * capture stalls at {@code static}, which sits in no segment class
-   * before the first dot-join); the facts lane's deliberate
-   * !staticImport skip closes that blindness in the DECLINE direction.
-   * Both lanes return false for the pinned static shapes (foreign and
-   * canonical) — a future lane change cannot silently admit static
-   * imports (probe: javac parses isStatic=true,
-   * qid=com.example.Produces; the decision stays false).
+   * Static-import shadowing (the gate round-2 HIGH — the strictly-more-
+   * exact change, decline direction, JLS 6.4.1 cited): a single-static
+   * import shadows an on-demand import, so a static FOREIGN Produces
+   * beside the canonical wildcard REFUSES the canonical admit (the
+   * @Produces binds to the foreign one). The textual arm stays blind
+   * (probed: CDI_PRODUCER_IMPORT matches nothing for static lines) —
+   * the facts lane's refusal is the strictly-more-exact direction,
+   * pinned here. A static CANONICAL Produces admits (the control).
    */
   @Test
-  void staticImportsNeverAdmitTheProducerOnEitherLane() {
+  void staticForeignProducesRefusesTheCanonicalWildcardAdmit() {
     assertFalse(
         SourceMetadataScannerTextLayer05.importsCdiProducer(
             syntheticSource("""
                 import static com.example.Produces;
-                class C {}
+                import jakarta.enterprise.inject.*;
+                class C { @Produces Object p; }
                 """)),
-        "the foreign static Produces import: both lanes decline");
-    assertFalse(
+        "the static foreign Produces shadows the canonical wildcard"
+            + " (JLS 6.4.1) — the admit is refused");
+    assertTrue(
         SourceMetadataScannerTextLayer05.importsCdiProducer(
             syntheticSource("""
                 import static jakarta.enterprise.inject.Produces;
-                class C {}
+                import jakarta.enterprise.inject.*;
+                class C { @Produces Object p; }
                 """)),
-        "the CANONICAL static Produces import also declines — the"
-            + " deliberate blindness-closure, decline-direction");
+        "the static CANONICAL Produces admits — the control");
   }
 
   /**
