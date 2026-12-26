@@ -448,9 +448,11 @@ final class FrameworkRouteScanning {
       String probeName = request.framework() == AnalysisContext.Framework.QUARKUS
           ? "Path" : annotationName;
       // The canonical-set authorities differ by arm BY DESIGN: the
-      // Quarkus arm reads the path-supplying row (annotationName is
-      // always "Path" here, so the row always resolves); the Spring
-      // arm reads the same route-annotation registry families
+      // Quarkus arm always reads the path-supplying row through
+      // probeName ("Path" — annotationName itself iterates the verb
+      // names here, and the verb iterations share this gate with the
+      // same empty supply); the Spring arm reads the same
+      // route-annotation registry families
       // (SPRING_*_ANNOTATION_TYPES) that routeAnnotations itself
       // enumerates from, so an unknown name cannot reach this call
       // and the empty-set shape is unreachable.

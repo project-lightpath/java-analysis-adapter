@@ -108,6 +108,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "8456b9c50dda3594f33c56d0f06042e605e887f0b50342f35cf54b847a6afa22",
+        "rationale": "The SourceMetadataScannerRepositoryLayer GodClass metric (WMC=65, re-derived after the wholesale escape decline added the abstention set with its escape-reach walk, occurrence probe, and the requesting-escape/declined-spelling disjunction): the repository-method lane at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent)."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "92260b79098cc645c235b42502676d7791f3abce076296d90ac41358261f356f",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -185,11 +190,6 @@
         "classification": "maintainability",
         "fingerprint": "e070f8093ff8a251bc22a9319bf10fdcca8fa353d6eb46f728003001d225f99e",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "eac920e7ea4199cca4ac6d0ea2597cddbc4b1ba5bcd4f5e7a4af7b9743ee6700",
-        "rationale": "The SourceMetadataScannerRepositoryLayer GodClass metric (WMC=63, re-derived after the wholesale escape decline added the abstention set, the escape-reach walk, and the occurrence probe): the repository-method lane at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent)."
       },
       {
         "classification": "config-noise",

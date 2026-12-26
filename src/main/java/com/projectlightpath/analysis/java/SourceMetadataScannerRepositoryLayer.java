@@ -135,18 +135,25 @@ abstract class SourceMetadataScannerRepositoryLayer
    * consult), so the method's execution route — the annotated query or
    * the derived/default one — is unprovable. Declared rows key by
    * signature when a visible Query spelling was declined; a guaranteed
-   * slot keys by name when a contract-arity redeclaration exists — the
-   * redeclaration's annotation surface is itself invisible to the raw
-   * scan on escape reach (an escape-spelled {@code @Query}), so the
-   * slot's route is unprovable without any visible spelling (probed:
-   * an escape-spelled {@code @Quer\u0079} redeclaration left a DEFINITE
-   * default backing before this arm). Consumers abstain; never a
-   * default backing. Closure: #403/#419.
+   * slot keys by name when a contract-arity redeclaration exists. On
+   * an escape-bearing REQUESTING file the row's own annotation surface
+   * is unprovable (an escape-spelled {@code @Query} is invisible to
+   * every raw probe, probed: an escape-spelled
+   * {@code @Quer\u0079} redeclaration left a DEFINITE default backing
+   * before this arm), so every declared row and every redeclared slot
+   * abstains without any visible spelling; on an escape-free file
+   * (only the sibling/super reach escapes) the surface is provable and
+   * only a DECLINED visible spelling abstains — an admitted @Query
+   * overrides its slot through queryOverriddenGuaranteedNames and
+   * never enters this set. Consumers abstain; never a default backing.
+   * Closure: #403/#419.
    */
   Set<String> queryAdmissionEscapeDeclinedIdentities(SourceFile file) {
     if (!queryAdmissionEscapeReach(file)) {
       return Set.of();
     }
+    boolean requestingEscape = MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, file);
     Set<String> guaranteedNames = springRepositoryMethods(file).stream()
         .filter(RepositoryMethod::guaranteed)
         .map(RepositoryMethod::name)
@@ -158,16 +165,17 @@ abstract class SourceMetadataScannerRepositoryLayer
         continue;
       }
       int parameterCount = parameters(method.parameters()).size();
+      boolean declinedSpelling = !queryAnnotated(file, method)
+          && carriesQuerySpelling(method.annotationBlock());
+      if (requestingEscape || declinedSpelling) {
+        result.add(repositoryMethodSignature(file, method));
+      }
       if (guaranteedNames.contains(method.name())
           && SourceMetadataScannerState
-              .springDataContractMethodArities(method.name()).contains(parameterCount)) {
+              .springDataContractMethodArities(method.name()).contains(parameterCount)
+          && (requestingEscape || declinedSpelling)) {
         result.add(method.name());
       }
-      if (queryAnnotated(file, method)
-          || !carriesQuerySpelling(method.annotationBlock())) {
-        continue;
-      }
-      result.add(repositoryMethodSignature(file, method));
     }
     return result;
   }
@@ -301,11 +309,13 @@ abstract class SourceMetadataScannerRepositoryLayer
    * starts with Query. Trailing identifier-ignorable characters fold
    * into the declared name before the boundary check (javac-probed
    * folding a TRAILING {@code \u0001}, {@code \u200C}, and
-   * {@code \u00AD} — the declared name IS Query in all three; a FORMAT
-   * ignorable MID-name stays distinct, k353u's premise; a LEADING raw
-   * ignorable between the keyword and the name is rejected by javac
-   * outright — probed: "illegal character: '\u0001'" — so the fold is
-   * trailing-only). An
+   * {@code \u00AD} — the declared name IS Query in all three;
+   * re-probed decisively: {@code javac} on {@code public class
+   * Query<SOH> \{} in Other.java reports "class Query is public,
+   * should be declared in a file named Query.java" — the reported name
+   * IS Query; a LEADING raw ignorable is rejected outright, probed
+   * "illegal character: '\u0001'"; a FORMAT ignorable MID-name stays
+   * distinct, k353u's premise). An
    * identifier-ignorable control INSIDE the
    * declared name ({@code Que\u0001ry}, legal Java to javac) is
    * invisible to this raw scan — the pre-existing declaration-side

@@ -238,6 +238,11 @@ final class WildcardBindingSkeletonTest {
    * {@code net} (the third fixture arm below) keeps the /api/items
    * route, so the jakarta-root machinery is the discriminator. NO route mints for either
    * method — decline-direction, never a fabricated value; closure:
+   * #409. The SIMPLE site (plain's {@code @Path("/plain")}) is
+   * javac-BINDABLE — the nested namesake's simple name is not in
+   * scope at the method body — so its empty assertion is the supply
+   * consult's receipted over-decline (the same NOT_WILDCARD_BOUND
+   * reach), NOT the qualified-site shadow this cell pins; closure:
    * #409. The shadowed root mints NO fact at all (probed), so no
    * fact-level abstention marker exists to assert beside the
    * emptiness; the control root one over (/api/items) is the

@@ -777,7 +777,9 @@ class JavacValuesDeclineAuthorityTest {
             import org.springframework.stereotype.Component;
             @Component
             @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "flag")
-            public class QualifiedCond { }
+            public class QualifiedCond {
+              int aux = 1;
+            }
             """,
         "demo/Consumer.java", """
             package demo;
@@ -788,7 +790,6 @@ class JavacValuesDeclineAuthorityTest {
             }
             """),
         List.of());
-    System.setProperty(FLAG, "true");
     SourceMetadataScannerState.BeanCandidate controlBean =
         new SourceMetadataScanner(control)
             .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
