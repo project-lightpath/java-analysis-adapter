@@ -1194,9 +1194,7 @@ final class WildcardBindingSuppliers {
       // sentinel marker — the same folded-hole closure as the prefix
       // view's marker.
       for (PermitsAstIndex.ImportFact fact : facts) {
-        if (fact.errorSentinel()
-            && (fact.foldedSentinel(file.source())
-                || unterminatedStar(fact, file.source()))) {
+        if (sentinelSupplies(fact, file.source())) {
           addDeduplicated(reasons, "static_on_demand_supplier:<sentinel>");
         }
       }
@@ -1207,6 +1205,18 @@ final class WildcardBindingSuppliers {
     }
     addTextualSupplierReasons(scanner, file, simpleName, reasons);
     return reasons;
+  }
+
+
+  /** A sentinel that supplies: folded (any escape — the precedence
+   *  rule's over-abstain direction) or an unterminated star (the
+   *  missing-semi shape; k202c's semicolon-terminated slice stays
+   *  excluded). Shared by both supplier sites. */
+  private static boolean sentinelSupplies(
+      PermitsAstIndex.ImportFact fact, String source) {
+    return fact.errorSentinel()
+        && (fact.foldedSentinel(source)
+            || unterminatedStar(fact, source));
   }
 
   /** An unterminated star-shaped static sentinel: the stripped slice

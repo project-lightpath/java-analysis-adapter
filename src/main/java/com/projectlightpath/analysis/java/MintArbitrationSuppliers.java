@@ -158,15 +158,26 @@ final class MintArbitrationSuppliers {
       // the regex cannot see) supplies through the facts arm's shape
       // check — the same folded-hole closure as the prefix view's
       // marker.
-      if (facts.stream().anyMatch(fact -> fact.errorSentinel()
-          && (fact.foldedSentinel(file.source())
-              || unterminatedStar(fact, file.source())))) {
+      if (facts.stream().anyMatch(
+          fact -> sentinelSupplies(fact, file.source()))) {
         return true;
       }
       return SourceMetadataScannerFileExtracts.importSentinelPresent(file)
           && textualHolderSupplies(scanner, file, simpleName);
     }
     return textualHolderSupplies(scanner, file, simpleName);
+  }
+
+
+  /** A sentinel that supplies: folded (any escape — the precedence
+   *  rule's over-abstain direction) or an unterminated star (the
+   *  missing-semi shape; k202c's semicolon-terminated slice stays
+   *  excluded). Shared by both supplier sites. */
+  private static boolean sentinelSupplies(
+      PermitsAstIndex.ImportFact fact, String source) {
+    return fact.errorSentinel()
+        && (fact.foldedSentinel(source)
+            || unterminatedStar(fact, source));
   }
 
   /** An unterminated star-shaped static sentinel: the stripped slice
