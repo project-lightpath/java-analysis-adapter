@@ -332,27 +332,24 @@ final class FrameworkRouteValues {
     JavacAbstentionEvidence classEscape = escapeDeclinedMediaEvidence(
         scanner, question.file(), classBlock, classAnnotation, classRow,
         question.file().typeName(), classOutcome.value().isPresent());
-    // The Spring method arm (owner-authorized, the exit-ensemble run3
-    // HIGH, probe-confirmed): the row-based evidence never arms there
-    // (rows are null on Spring), so the flag carries its own probe —
-    // escape + a qualified canonical MAPPING occurrence in the method
-    // block + an EMPTY method supply (the mirror-present rule is
-    // inherent: a mirror-answered supply is non-empty and the flag
-    // stays false). The probe reads the RAW block (the class guard's
-    // discipline); a value-nested dropped shape evades it -
-    // miss-direction, the standing mask-divergence residual.
-    boolean methodEscapeDeclined =
-        question.framework() == AnalysisContext.Framework.QUARKUS
-            ? escapeDeclinedMediaEvidence(
-                scanner, question.file(), methodBlock, classAnnotation, methodRow,
-                methodIdentity, methodOutcome.value().isPresent()).present()
-            : methodValues.isEmpty()
-                && MintArbitrationImportGuards.unicodeEscapePresent(
-                    scanner, question.file())
-                && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-                    methodBlock, annotationName,
-                    SourceMetadataScanner.canonicalSpringAnnotationTypes(
-                        annotationName));
+    // The unified method-media decline (the out9 3/4 HIGH fix, the
+    // design-reviewed predicate): single-sourced for both frameworks
+    // with the four irreducible terms - the mirror answered
+    // (methodOutcome, NOT the final list: a mirror can answer the
+    // mapping while the attribute is absent), the textual supply
+    // empty (a simple-occurrence-supplied media is partial-but-real:
+    // no suppression, the #444 mixed-supply residual), the escape
+    // present, and a qualified canonical occurrence the consult
+    // dropped. The occurrence probe reads the RAW block on BOTH arms
+    // - both consults count value-nested occurrences (TextLayer09
+    // masks only comments and literals; AnnotationSurfaceRegistry's
+    // VALUES adapter and the Spring canonical chain both receipt
+    // this) - closing the masked-probe evasion that published the
+    // INHERITED class media on the value-nested shape.
+    boolean methodEscapeDeclined = methodMediaEscapeDeclined(
+        scanner, question.file(), methodBlock, classAnnotation, methodRow,
+        methodOutcome.value().isPresent(), methodValues.isEmpty(),
+        question.framework(), annotationName);
     // CodeRabbit round 2 (PR #263): the wildcard-ambiguity markers on the
     // media arms (visibility-only; null rows on the Spring arm). The
     // LADDER channel (#316): the per-kind marker fires only on the
@@ -395,19 +392,59 @@ final class FrameworkRouteValues {
   }
 
   /**
-   * The escape-declined qualified-canonical media marker for one
-   * block: the canonical consult drops every qualified spelling on an
+   * The unified method-media escape decline (CR-R12 + the out9 3/4
+   * HIGH): fires when the mirror stayed silent, the textual supply is
+   * empty, the file is escape-bearing, and the method block carries a
+   * qualified canonical occurrence the consult dropped. The occurrence
+   * probe reads the RAW block on both frameworks (both consults count
+   * value-nested occurrences); the annotation and canonical set differ
+   * per framework BY DESIGN - the Quarkus consult enumerates the MEDIA
+   * annotation (Consumes/Produces via the registry row), the Spring
+   * consult the MAPPING annotation (the media ride its attributes).
+   * The CLASS arm stays on escapeDeclinedMediaEvidence (mark-only);
+   * this helper's contract is suppression.
+   */
+  private static boolean methodMediaEscapeDeclined(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String methodBlock,
+      String mediaAnnotation,
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow methodRow,
+      boolean mirrorAnswered,
+      boolean methodSupplyEmpty,
+      AnalysisContext.Framework framework,
+      String springMappingAnnotation) {
+    if (mirrorAnswered || !methodSupplyEmpty
+        || !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
+      return false;
+    }
+    return framework == AnalysisContext.Framework.QUARKUS
+        ? SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+            methodBlock, mediaAnnotation,
+            AnnotationSurfaceRegistry.canonicalSet(methodRow))
+        : SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+            methodBlock, springMappingAnnotation,
+            SourceMetadataScanner.canonicalSpringAnnotationTypes(
+                springMappingAnnotation));
+  }
+
+  /**
+   * The escape-declined qualified-canonical CLASS-media marker: the
+   * canonical consult drops every qualified spelling on an
    * escape-bearing file, so a qualified canonical occurrence with no
    * supplied value is a DROPPED value, never an absent one — the
-   * block's true media are unattributable. The CLASS arm rides the
-   * existing route-values abstention (mark-only, miss-direction); the
-   * METHOD arm suppresses the route at the caller (the
-   * methodEscapeDeclined flag, CR-R12) — never the inherited class
-   * media into the selection criteria. Rows are null on
-   * the Spring arm BY DESIGN: the Spring media are attributes of the
-   * mapping annotation itself, so every dropped qualified spelling
-   * also empties that block's path supply and the path lanes
-   * suppress the route first — the media never silently degrade.
+   * class block's true media are unattributable and the existing
+   * route-values abstention marks the built route (mark-only,
+   * miss-direction; the route keeps its own partial media). The
+   * METHOD arm lives in methodMediaEscapeDeclined (suppression,
+   * CR-R12) — this helper serves the CLASS arm only. Rows are null
+   * on the Spring arm BY DESIGN: the Spring class media ride the
+   * RequestMapping attributes, and the mixed class block is
+   * springClassMediaEscapeDeclined's contract (the scan seam).
+   * RESIDUAL: the masked probe is weaker than the raw consult on
+   * value-nested class-block shapes — the marker evades and the
+   * class's own partial media publish unmarked (miss-direction); the
+   * method arm's raw probe closed its mirror of this residual.
    */
   private static JavacAbstentionEvidence escapeDeclinedMediaEvidence(
       SourceMetadataScanner scanner,

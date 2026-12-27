@@ -383,16 +383,21 @@ final class FrameworkRouteScanning {
           FrameworkRouteValues.mediaValues(question, "produces");
       // The wholesale escape decline at the media seam (CR-R12,
       // 5064164911): an escape-dropped qualified canonical METHOD media
-      // occurrence makes the method's true media unattributable — the
-      // route suppresses (a missed route, never the inherited class
-      // media the method never declared riding the selection
-      // criteria). Single-sourced from the marker's own computation
-      // (the mirror-present rule included); the CLASS arm stays
-      // mark-only (miss-direction). RESIDUAL: a VALUE-LESS qualified
-      // spelling suppresses too — wider than the path lane's residual
-      // (there the prefix-only route was wrong; here the inherited
-      // media could be correct) — the owner-gated value-less
-      // restriction is the standing follow-up.
+      // occurrence with NO mirror answer and an EMPTY textual supply
+      // makes the method's true media unattributable — the route
+      // suppresses (a missed route, never the inherited class media
+      // the method never declared riding the selection criteria).
+      // Single-sourced across both frameworks in
+      // methodMediaEscapeDeclined (the mirror-answer keying and the
+      // supply conjunct included — the out9 3/4 HIGH fix); the CLASS
+      // arm stays mark-only (miss-direction). RESIDUALS: a VALUE-LESS
+      // qualified spelling suppresses too — wider than the path
+      // lane's residual (there the prefix-only route was wrong; here
+      // the inherited media could be correct); and a MIXED-SUPPLY
+      // shape (a simple occurrence supplies the media beside the
+      // dropped qualified one) publishes partial real media with no
+      // marker — miss-direction; both ride the owner-gated follow-up
+      // family.
       if (consumes.methodEscapeDeclined() || produces.methodEscapeDeclined()) {
         return List.of();
       }

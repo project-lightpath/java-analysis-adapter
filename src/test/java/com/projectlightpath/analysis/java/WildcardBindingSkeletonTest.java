@@ -810,6 +810,60 @@ final class WildcardBindingSkeletonTest {
     assertRouteConsumes(control, CALLEE, List.of("application/json"));
   }
 
+  /**
+   * The mixed-supply conjunct (the out9 HIGH, defect 2): a SIMPLE
+   * Consumes supplying real media beside the qualified dropped one
+   * does not suppress - the method's own partial real media publish
+   * (miss-direction, the #444 residual). The pre-fix Quarkus arm
+   * lacked the supply conjunct and suppressed this shape (RED:
+   * expected [/api/items], was []).
+   */
+  @Test
+  void mixedSupplyMethodMediaKeepsTheRoute()
+      throws IOException {
+    Path root = root("mixed-supply-method-media");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.Consumes;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") public class Usage {\n"
+            + "  int \\u0061ux = 1;\n"
+            + "  @Path(\"/items\") @Consumes(\"text/plain\")"
+            + " @jakarta.ws.rs.Consumes(\"application/json\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertRouteConsumes(facts, CALLEE, List.of("text/plain"));
+    Path controlRoot = root("mixed-supply-method-media-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.Consumes;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @Consumes(\"text/plain\")"
+            + " @jakarta.ws.rs.Consumes(\"application/json\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts control = quarkusRoutes(temp, controlRoot);
+    assertRoutePaths(control, CALLEE, List.of("/api/items"));
+    // Both spellings attribute escape-free - the union's ORDER is
+    // consult-dependent, so the pin is set-shaped, not order-shaped.
+    assertTrue(control.frameworkFacts().stream()
+        .filter(item -> item.callee().equals(CALLEE))
+        .findFirst().orElseThrow()
+        .selectionCriteria().consumes().stream()
+        .anyMatch(c -> c.contains("text/plain"))
+        && control.frameworkFacts().stream()
+        .filter(item -> item.callee().equals(CALLEE))
+        .findFirst().orElseThrow()
+        .selectionCriteria().consumes().stream()
+        .anyMatch(c -> c.contains("application/json")),
+        "the escape-free twin unions both spellings' media");
+  }
+
   @Test
   void nonCanonicalSingleTypeImportShadowsUnmarked() throws IOException {
     Path root = root("noncanonical-single-type");
