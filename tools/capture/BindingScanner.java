@@ -38,8 +38,9 @@ import java.util.Set;
  * source-recovered identity for ordinary beans — {@link #bindingOwnerType},
  * introduced here and reused by S5's count passes BY IMPORT. Explicit
  * constructor argument values and property values read the MERGED
- * definition (S2's {@code ContainerSurface.mergedDefinition}) — never a
- * second merge path.
+ * definition ({@code ContainerSurface.effectiveDefinition} — the
+ * merged-then-raw fold; the bound-target site consults it directly)
+ * — never a second merge path.
  *
  * <p>Rule E seam (issues #373/#374): {@code emitBinding} calls
  * {@code GenericQualifierMatcher.compatible(...)}, whose body S4
@@ -55,7 +56,7 @@ import java.util.Set;
  * + factoryTargetObservable (the CR3 binding arm; the binding edge is
  * the proven-creation leg, the cache read the non-null evidence). The
  * partial-observation guard
- * (FactoryProductRules.partiallyObservedOwnerKeys, keyed by THIS
+ * (FactoryProductRules.ownerObservation, keyed by THIS
  * class's bindingOwnerType) abstains a whole owner class when any
  * eligible singleton definition of it is unobserved — the S3-boundary
  * fail-open residual is closed.
@@ -112,17 +113,22 @@ final class BindingScanner {
     // S5 (issue #375): the partial-observation guard — one
     // bindingOwnerType key for both count passes, the guard, and member
     // discovery; a class with an unobserved eligible singleton
-    // definition abstains whole.
-    Set<String> partiallyObservedOwners = FactoryProductRules
-        .partiallyObservedOwnerKeys(factory, packages,
+    // definition abstains whole. ownerObservation computes each active
+    // bean's owner type ONCE; this loop reuses them — never a second
+    // reflective owner consult per bean.
+    FactoryProductRules.ActiveOwnerObservation observation =
+        FactoryProductRules.ownerObservation(factory, packages,
             scanResult.activeBeans());
-    for (Object[] active : scanResult.activeBeans()) {
+    List<Object[]> activeBeans = scanResult.activeBeans();
+    // activeOwnerTypes is positionally parallel to activeBeans —
+    // ownerObservation appends exactly one never-null owner per bean
+    // it walks, so activeOwnerTypes[i] is activeBeans[i]'s owner.
+    for (int beanIndex = 0; beanIndex < activeBeans.size(); beanIndex++) {
+      Object[] active = activeBeans.get(beanIndex);
       String name = (String) active[0];
-      Class<?> runtimeType = (Class<?>) active[1];
       Object effectiveDefinition = active[3];
-      Class<?> ownerType = bindingOwnerType(factory, name, runtimeType,
-          effectiveDefinition, packages);
-      if (partiallyObservedOwners.contains(ownerType.getName())) {
+      Class<?> ownerType = observation.activeOwnerTypes().get(beanIndex);
+      if (observation.partialOwnerKeys().contains(ownerType.getName())) {
         // Some eligible singleton definition of this owner class was not
         // scanned (failed the gate, was lazy, or was excluded): a
         // partial observation — the whole class abstains.
@@ -150,6 +156,12 @@ final class BindingScanner {
    * identity for ordinary (possibly JDK-proxied) beans. S5's count passes
    * and partial-observation guard reuse this helper BY IMPORT — never a
    * second implementation.
+   *
+   * <p>NEVER NULL: every exit is a non-null class — the factory-method
+   * arm returns the runtime type, the source-recovery arm's {@code
+   * resolveSourceType} falls back to the runtime type itself, and its
+   * catch-all returns the runtime type; callers neither null-check nor
+   * dereference-guard around it.
    */
   static Class<?> bindingOwnerType(Object factory, String name,
       Class<?> runtimeType, Object effectiveDefinition, Set<String> packages)
@@ -389,11 +401,8 @@ final class BindingScanner {
     }
     Object boundRawDefinition = ContainerSurface.invoke(factory,
         "getBeanDefinition", bound);
-    Object definition = ContainerSurface.mergedDefinition(factory, bound,
-        boundRawDefinition);
-    if (definition == null) {
-      definition = boundRawDefinition;
-    }
+    Object definition = ContainerSurface.effectiveDefinition(
+        factory, bound, boundRawDefinition);
     // The Rule E seam (issues #373/#374): S4 owns the matching body; at
     // this boundary the body verifies PARAMETERIZED members (raw/erased
     // members pass; a bare type-variable member passes the seam and is
