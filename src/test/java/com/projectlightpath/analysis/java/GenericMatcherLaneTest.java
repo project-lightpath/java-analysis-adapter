@@ -1,5 +1,6 @@
 package com.projectlightpath.analysis.java;
 
+import static com.projectlightpath.analysis.java.CaptureLaneSupport.onlyBinding;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -8,7 +9,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -46,22 +46,9 @@ class GenericMatcherLaneTest {
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
-  private static final List<Path> HARNESS = List.of(
-      Path.of("tools/capture/CaptureMain.java"),
-      Path.of("tools/capture/ContainerSurface.java"),
-      Path.of("tools/capture/CandidateScanner.java"),
-      Path.of("tools/capture/BindingScanner.java"),
-      Path.of("tools/capture/GenericQualifierMatcher.java"),
-      Path.of("tools/capture/FactoryProductRules.java"));
-
-  /** S5 (issue #375): the SIXth harness file — CandidateScanner
-   *  references FactoryProductRules, and the empty-classpath compile
-   *  fails without it. Behavior-neutral for this lane's fixtures (no S4
-   *  fixture is factory-shaped; PLAN-375 blast-radius pass). */
-
   private static CaptureLaneSupport.Fixture harnessFixture() {
     return new CaptureLaneSupport.Fixture()
-        .harnessSource(HARNESS.toArray(Path[]::new));
+        .harnessSource(CaptureLaneSupport.HARNESS_SOURCES.toArray(Path[]::new));
   }
 
   /** Runs the harness and parses the written envelope; asserts success. */
@@ -73,12 +60,6 @@ class GenericMatcherLaneTest {
           "a successful capture writes the envelope");
       return JSON.readTree(Files.readString(session.run.outputFile()));
     }
-  }
-
-  private static JsonNode onlyBinding(JsonNode envelope) {
-    assertEquals(1, envelope.path("resolvedBindings").size(),
-        "exactly one binding row expected");
-    return envelope.path("resolvedBindings").get(0);
   }
 
   // ---------------------------------------------------------------------

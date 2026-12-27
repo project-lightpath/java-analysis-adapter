@@ -1,5 +1,8 @@
 package com.projectlightpath.analysis.java;
 
+import static com.projectlightpath.analysis.java.CaptureLaneSupport.candidateRow;
+import static com.projectlightpath.analysis.java.CaptureLaneSupport.candidateRows;
+import static com.projectlightpath.analysis.java.CaptureLaneSupport.onlyBinding;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -7,8 +10,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -37,18 +38,9 @@ class FactoryProductLaneTest {
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
-  /** The six harness files (S5 widens the S3/S4 five, issue #375). */
-  private static final List<Path> HARNESS = List.of(
-      Path.of("tools/capture/CaptureMain.java"),
-      Path.of("tools/capture/ContainerSurface.java"),
-      Path.of("tools/capture/CandidateScanner.java"),
-      Path.of("tools/capture/BindingScanner.java"),
-      Path.of("tools/capture/GenericQualifierMatcher.java"),
-      Path.of("tools/capture/FactoryProductRules.java"));
-
   private static CaptureLaneSupport.Fixture harnessFixture() {
     return new CaptureLaneSupport.Fixture()
-        .harnessSource(HARNESS.toArray(Path[]::new));
+        .harnessSource(CaptureLaneSupport.HARNESS_SOURCES.toArray(Path[]::new));
   }
 
   /** One capture execution's parseable outcome: envelope + harness run. */
@@ -71,28 +63,6 @@ class FactoryProductLaneTest {
           JSON.readTree(Files.readString(session.run.outputFile())),
           session.run);
     }
-  }
-
-  private static JsonNode onlyBinding(JsonNode envelope) {
-    assertEquals(1, envelope.path("resolvedBindings").size(),
-        "exactly one binding row expected");
-    return envelope.path("resolvedBindings").get(0);
-  }
-
-  private static List<JsonNode> candidateRows(JsonNode envelope, String id) {
-    List<JsonNode> rows = new ArrayList<>();
-    for (JsonNode row : envelope.path("candidates")) {
-      if (id.equals(row.path("id").asText())) {
-        rows.add(row);
-      }
-    }
-    return rows;
-  }
-
-  private static JsonNode candidateRow(JsonNode envelope, String id) {
-    List<JsonNode> rows = candidateRows(envelope, id);
-    assertEquals(1, rows.size(), "exactly one candidates row for '" + id + "'");
-    return rows.get(0);
   }
 
   /** The eager-SmartFactoryBean singleton-product stub every eager cell
@@ -308,6 +278,33 @@ class FactoryProductLaneTest {
             + " product's creation state is unobservable");
     assertEquals(0, outcome.run().getBeanCalls(),
         "the unproven path must abstain without probing getBean");
+  }
+
+  /** H29h: an ABSTRACT template's registered dependency is NOT
+   *  proven-creation evidence — a template never instantiates (Spring
+   *  5.3.31 {@code BeanDefinition#isAbstract}), so it records no
+   *  dereference edge; the mini's {@code productCreated} knob models
+   *  the phantom reference, so the product cache holds a value and ONLY
+   *  the edge leg separates this shape from h29b. The false-DEFINITE
+   *  class: the template "proves" a creation the runtime never
+   *  performed, and an active:true row fabricates the bean. */
+  @Test
+  void h29hAbstractTemplateDependencyIsNotCreationEvidence() throws Exception {
+    CaptureOutcome outcome = capture(harnessFixture()
+        .factoryBean("accountRepository", "repo.support.JpaFactory",
+            "demo.AccountRepository", true)
+        .abstractTemplate("template", "demo.TemplateHolder",
+            new String[] {"accountRepository"})
+        .sources(JPA_FACTORY, ACCOUNT_REPOSITORY,
+            "package demo;\npublic class TemplateHolder {}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(outcome.envelope(), "accountRepository").isEmpty(),
+        "a template's registered dependency is not dereference evidence"
+            + " — the row abstains without a real inbound edge");
+    assertTrue(candidateRows(outcome.envelope(), "template").isEmpty(),
+        "the template's own row abstains (h94d's leg)");
+    assertEquals(0, outcome.run().getBeanCalls(),
+        "the abstention never probes getBean");
   }
 
   // ---------------------------------------------------------------------

@@ -4,8 +4,10 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -84,19 +86,34 @@ final class CandidateScanner {
     // can be a getBean("&name") factory dereference (the #315 residual),
     // which the non-creating cache read inside factoryProductRow
     // resolves.
+    // ONE merged-definition pass shared by the edge scan and the main
+    // loop: every producer-fact read consults the same merged view,
+    // merged once per name — never two independent merges.
+    Map<String, Object> mergedDefs = new LinkedHashMap<>();
+    for (String name : names) {
+      Object raw = ContainerSurface.invoke(factory, "getBeanDefinition", name);
+      mergedDefs.put(name, ContainerSurface.effectiveDefinition(factory, name, raw));
+    }
     Set<String> inboundEdges = new LinkedHashSet<>();
     for (String edgeSource : names) {
+      // An ABSTRACT template never instantiates (Spring 5.3.31) — it
+      // records NO dependency edges through dereference, so its
+      // (mini-stub-registered) dependencies must not falsely satisfy
+      // the proven-creation leg (the false-DEFINITE class).
+      if (ContainerSurface.abstractTemplate(factory,
+          mergedDefs.get(edgeSource), edgeSource)) {
+        continue;
+      }
       for (String dep : (String[]) ContainerSurface.invoke(factory,
           "getDependenciesForBean", edgeSource)) {
         inboundEdges.add(dep);
       }
     }
     for (String name : names) {
-      Object definition = ContainerSurface.invoke(factory, "getBeanDefinition", name);
-      Object merged = ContainerSurface.mergedDefinition(factory, name, definition);
-      Object identityDefinition = merged != null ? merged : definition;
-      if (merged == null || definition == null
-          || !((Boolean) ContainerSurface.invoke(merged, "isSingleton"))) {
+      Object identityDefinition = mergedDefs.get(name);
+      if (identityDefinition == null
+          || !((Boolean) ContainerSurface.invoke(identityDefinition,
+              "isSingleton"))) {
         // Non-singleton scopes are a declared abstention: the
         // instantiation probes are singleton-only, so an active flag for
         // a prototype would synthesize a negative observation.
@@ -224,11 +241,12 @@ final class CandidateScanner {
         continue;
       }
       // Template-ness is a property of the DEFINITION, not the predicted
-      // Java type (h94d/h94e). isAbstract() is read on the MERGED
-      // definition; the Java-modifier check survives only as the
-      // fallback for definition surfaces without the accessor.
+      // Java type (h94d/h94e). isAbstract() is read on the EFFECTIVE
+      // (merged-then-raw) definition; the Java-modifier check survives
+      // only as the fallback for definition surfaces without the
+      // accessor.
       Boolean definitionAbstract = ContainerSurface.reflectivelyInvokeBoolean(
-          merged, "isAbstract");
+          identityDefinition, "isAbstract");
       boolean abstractTemplate = definitionAbstract != null
           ? definitionAbstract.booleanValue()
           : productType != null
