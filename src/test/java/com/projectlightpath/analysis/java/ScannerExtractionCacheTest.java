@@ -685,6 +685,23 @@ class ScannerExtractionCacheTest {
         .map(MethodInfo::name).toList();
   }
 
+  /**
+   * The synthetic-path hash segment renders UNSIGNED: the pattern is
+   * {@code <kind>-<digits>-<digits>.java}, never a negative segment.
+   * Math.abs(hashCode) is NEGATIVE for Integer.MIN_VALUE ("xfjfxtf"
+   * probed: hash == -2147483648), which minted
+   * "synthetic--2147483648-1.java". Both variants: synthetic, implicit.
+   */
+  @Test
+  void syntheticPathRendersTheHashUnsigned() {
+    assertTrue("xfjfxtf".hashCode() == Integer.MIN_VALUE,
+        "the probe string's hash must be Integer.MIN_VALUE");
+    assertTrue(syntheticSource("xfjfxtf").path().getFileName().toString()
+        .matches("synthetic-\\d+-\\d+\\.java"));
+    assertTrue(implicitSource("xfjfxtf").path().getFileName().toString()
+        .matches("implicit-\\d+-\\d+\\.java"));
+  }
+
   private static SourceFile syntheticSource(String source) {
     String structural = JavaSourceText.stripComments(source);
     return new SourceFile(
