@@ -1767,12 +1767,15 @@ final class WildcardBindingUniverse {
     }
     List<String> names = new ArrayList<>();
     for (PermitsAstIndex.SupertypeEntry entry : ext) {
-      // #399: a WILDCARD-bearing entry is present-but-never-admitted —
-      // the same observable as extractable=false (skipped from the
-      // names, PRESERVING the clause's presence): the wildcard shape
-      // is javac-rejected, and the present-with-no-names slice
-      // abstains per the uniform empty-slice rule, never a fabricated
-      // "no hierarchy" clear.
+      // #399: a WILDCARD- or ARRAY-bearing entry is
+      // present-but-never-admitted — the clause reads present with
+      // NO names (the parse-error shape), even beside a live
+      // sibling: the javac-rejected shape never silently drops
+      // behind one. Both consumers abstain — the error-typed CU
+      // never flows a hierarchy clear.
+      if (entry.wildcardPresent() || entry.arrayPresent()) {
+        return new ExtendsClause(true, true, List.of());
+      }
       if (entry.extractable() && !entry.wildcardPresent()) {
         names.add(entry.spelling());
       }
@@ -4505,12 +4508,13 @@ final class WildcardBindingUniverse {
           : "interface".equals(typeKind(resolved))
               ? superFacts.implementsEntries()
               : superFacts.extendsEntries()) {
-        // #399: a WILDCARD-bearing back-edge entry can never be
-        // admitted by name (the clean spelling names the RAW type, not
-        // the javac-rejected wildcard shape) — the back-edge identity
-        // is UNESTABLISHABLE, so the read takes the malformed-header
-        // ABSTAIN (NULL, fail-closed) rather than a clean not-cyclic.
-        if (entry.wildcardPresent()) {
+        // #399: a WILDCARD- or ARRAY-bearing back-edge entry can
+        // never be admitted by name (the clean spelling names the
+        // RAW type, not the javac-rejected shape) — the back-edge
+        // identity is UNESTABLISHABLE, so the read takes the
+        // malformed-header ABSTAIN (NULL, fail-closed) rather than
+        // a clean not-cyclic.
+        if (entry.wildcardPresent() || entry.arrayPresent()) {
           return null;
         }
         if (entry.extractable()) {
@@ -5934,8 +5938,7 @@ final class WildcardBindingUniverse {
     if (!targetIsSealed) {
       boolean permitsWithoutSealed;
       if (targetFacts != null) {
-        permitsWithoutSealed = targetFacts.parseErrorsInHeader() > 0
-            || !targetFacts.permits().isEmpty();
+        permitsWithoutSealed = !targetFacts.permits().isEmpty();
       } else {
         String targetHeader = preparedHeaderOf(supertype);
         permitsWithoutSealed = malformedPermitsIndex(targetHeader, 0) >= 0
@@ -6029,14 +6032,16 @@ final class WildcardBindingUniverse {
       String preparedSuperHeader) {
     String superHeader =
         preparedOrBuiltHeader(supertype, preparedSuperHeader);
-    // Round-4 union (the D04 lane-divergence fix): the TEXTUAL
-    // malformed-permits gate fires ONLY on the FALLBACK arm (the
-    // caller PASSED a header) — on facts-owned files the parsed
-    // permits presence decides (the G2 fold); a malformed clause
-    // without parse errors does not exist there (javac recovers
-    // `permits {` WITH errors, retained upstream by the callers'
-    // parse-error gates).
-    if (preparedSuperHeader != null
+    // D04/G2 boundary: the TEXTUAL malformed-permits gate fires on
+    // every supertype the index does NOT own (passed OR built
+    // header — the 4-arg callers reach here with facts==null and
+    // no upstream parse-error gate); on facts-owned files the
+    // parsed permits presence decides (the G2 fold) — a malformed
+    // clause there recovers WITH parse errors, retained upstream by
+    // the callers' gates.
+    boolean supertypeFactsOwned =
+        parsedFactsAt(supertype.file(), supertype.declarationStart()) != null;
+    if (!supertypeFactsOwned
         && malformedPermitsIndex(superHeader, 0) >= 0) {
       return false;
     }
@@ -6131,7 +6136,10 @@ final class WildcardBindingUniverse {
     PermitsAstIndex.TypeFacts facts =
         parsedFactsAt(file, declarationStart);
     if (facts != null) {
-      return facts.nonSealed();
+      // The plan-§4 uniform gate: a recovered-but-error-typed header
+      // must retain (a misread nonSealed=false never clears the
+      // R17-4 tail over rejected source).
+      return facts.parseErrorsInHeader() > 0 || facts.nonSealed();
     }
     String prefix = commentStrippedPrefix(file, declarationStart);
     return NON_SEALED_WORD.matcher(prefix).find();

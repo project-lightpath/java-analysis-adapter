@@ -1,6 +1,7 @@
 package com.projectlightpath.analysis.java;
 
 import com.sun.source.tree.AnnotatedTypeTree;
+import com.sun.source.tree.ArrayTypeTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.ErroneousTree;
@@ -98,11 +99,13 @@ final class PermitsAstIndex {
    * whether the name was extractable at all (recovered
    * {@code ErroneousTree}/empty entries are not: they read as the
    * classpath shape the sibling gates already ignore, the #264
-   * sibling-side residual). {@code wildcardPresent} (#399) is set
+   * sibling-side residual — an ARRAY entry is NOT that class:
+   * arrays are javac-rejected in every supertype position at
+   * attribution time, so {@code arrayPresent} (#399) marks them
+   * present-but-never-admitted). {@code wildcardPresent} (#399) is set
     * when the entry's OWN (first-level) type arguments contained a
     * wildcard ({@code I<?>} reduces to {@code I}; a DIRECT argument
     * wildcard is javac-rejected in every supertype clause position
-    * — probes-wildcard-depth/w1-w3 and probes-round3/e1-e2, both under the pinned 17.0.21.1+2 —
     * while NESTED wildcards like {@code I<L<?>>} are legal Java
     * and must not flag): the entry is present-but-never-admitted,
     * the same observable as {@code extractable == false} at the
@@ -110,7 +113,8 @@ final class PermitsAstIndex {
    */
   record SupertypeEntry(
       boolean simple, String spelling, String dottedForm, long start,
-      long end, boolean extractable, boolean wildcardPresent) {}
+      long end, boolean extractable, boolean wildcardPresent,
+      boolean arrayPresent) {}
 
   /**
    * The parsed facts of one class-like declaration, in document order.
@@ -508,38 +512,53 @@ final class PermitsAstIndex {
     // the ParameterizedTypeTree branch below DISCARDS the type
     // arguments the wildcard scan reads.
     boolean wildcardPresent = containsWildcard(t);
+    // #399: an ARRAY entry is javac-rejected in every
+    // supertype position at ATTRIBUTION time (parse-clean) — the
+    // entry is never-admitted by its shape alone; the recovery
+    // shapes (ErroneousTree, primitives) remain the classpath class.
+    boolean arrayPresent = topLevelArray(t);
     Tree name = cleanNameTree(t);
     if (name instanceof IdentifierTree id && !id.getName().isEmpty()) {
       String spelling = id.getName().toString();
       return new SupertypeEntry(true, spelling, spelling,
-          spans.start(t), spans.end(t), true, wildcardPresent);
+          spans.start(t), spans.end(t), true, wildcardPresent,
+          arrayPresent);
     }
     if (name instanceof MemberSelectTree memberSelect) {
       String qualifier = dottedQualifier(memberSelect.getExpression());
       if (qualifier != null) {
         String spelling = qualifier + "." + memberSelect.getIdentifier();
         return new SupertypeEntry(false, spelling, spelling,
-            spans.start(t), spans.end(t), true, wildcardPresent);
+            spans.start(t), spans.end(t), true, wildcardPresent,
+            arrayPresent);
       }
     }
     return new SupertypeEntry(false, "", "",
-        spans.start(t), spans.end(t), false, wildcardPresent);
+        spans.start(t), spans.end(t), false, wildcardPresent,
+        arrayPresent);
+  }
+
+  /** True when the entry's own type is an array (annotations unwrapped). */
+  private static boolean topLevelArray(Tree t) {
+    Tree probe = t;
+    while (probe instanceof AnnotatedTypeTree annotated) {
+      probe = annotated.getUnderlyingType();
+    }
+    return probe instanceof ArrayTypeTree;
   }
 
   /**
    * True when the type expression carries a DIRECT type-argument
    * WILDCARD (#399): javac rejects a first-level argument wildcard in
-   * every supertype clause position — a class's implements (probes
-   * probes-wildcard-depth/w1/w3), an interface's or class's extends
-   * (probes-round3/e1/e2 — the round-3 claim that extends wildcards
-   * are legal is REFUTED: "unexpected type"), and a permits entry
-   * (w9, a parse error). G&lt;?[]&gt; is likewise a parse error (w8)
-   * so the flag never sees it (the header-error gates retain it).
-   * NESTED wildcards are legal Java (G&lt;L&lt;?&gt;&gt;,
-   * G&lt;G&lt;?&gt;[]&gt;, p.G&lt;?&gt;'s qualifier is the head, not an
-   * argument) and must not flag — the round-2 union's over-decline
-   * findings, probe receipts under the pinned 17.0.21.1+2. Annotation
-   * wrappers unwrap; the entry's OWN argument list is the only level
+   * every supertype clause position — a class's implements, an
+   * interface's or class's extends, and a permits entry (a parse
+   * error). {@code G&lt;?[]&gt;} is likewise a parse error (the
+   * header-error gates retain it). NESTED wildcards are legal Java
+   * ({@code G&lt;L&lt;?&gt;&gt;}, {@code G&lt;G&lt;?&gt;[]&gt;}) and must not
+   * flag. A wildcard under an ARRAY entry ({@code G&lt;?&gt;[]}) is
+   * covered by the entry's {@code arrayPresent} shape — arrays are
+   * never-admitted regardless of their element. Annotation wrappers
+   * unwrap; the entry's OWN argument list is the only level
    * scanned.
    */
   private static boolean containsWildcard(Tree t) {
