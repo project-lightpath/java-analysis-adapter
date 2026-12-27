@@ -310,6 +310,33 @@ class FactoryProductLaneTest {
         "the unproven path must abstain without probing getBean");
   }
 
+  /** H29h (#433): an ABSTRACT template's registered dependency is NOT
+   *  proven-creation evidence — a template never instantiates (Spring
+   *  5.3.31 {@code BeanDefinition#isAbstract}), so it records no
+   *  dereference edge; the mini's {@code productCreated} knob models
+   *  the phantom reference, so the product cache holds a value and ONLY
+   *  the edge leg separates this shape from h29b. The false-DEFINITE
+   *  class: the template "proves" a creation the runtime never
+   *  performed, and an active:true row fabricates the bean. */
+  @Test
+  void h29hAbstractTemplateDependencyIsNotCreationEvidence() throws Exception {
+    CaptureOutcome outcome = capture(harnessFixture()
+        .factoryBean("accountRepository", "repo.support.JpaFactory",
+            "demo.AccountRepository", true)
+        .abstractTemplate("template", "demo.TemplateHolder",
+            new String[] {"accountRepository"})
+        .sources(JPA_FACTORY, ACCOUNT_REPOSITORY,
+            "package demo;\npublic class TemplateHolder {}\n")
+        .appPackages("demo"));
+    assertTrue(candidateRows(outcome.envelope(), "accountRepository").isEmpty(),
+        "a template's registered dependency is not dereference evidence"
+            + " — the row abstains without a real inbound edge");
+    assertTrue(candidateRows(outcome.envelope(), "template").isEmpty(),
+        "the template's own row abstains (h94d's leg)");
+    assertEquals(0, outcome.run().getBeanCalls(),
+        "the abstention never probes getBean");
+  }
+
   // ---------------------------------------------------------------------
   // CR3 observability — the binding-pass arm (h30/h70).
   // ---------------------------------------------------------------------
