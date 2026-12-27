@@ -246,6 +246,15 @@ abstract class SourceMetadataScannerRepositoryLayer
     if (!importedTypes("Query", file).isEmpty()) {
       return false;
     }
+    // The sentinel-decline: a FOLDED malformed import's shadowing name
+    // is unrecoverable, so the bare @Query's binding is unprovable —
+    // per-file, never scan-global. The raw lane: a coverage-failed
+    // unit's sentinel is invisible to the covered-facts gate, so the
+    // raw index is consulted when the covered list is absent.
+    if (SourceMetadataScannerFileExtracts.importSentinelPresent(file)
+        || rawIndexSentinelPresent(file)) {
+      return false;
+    }
     String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     if (declaresQueryType(masked)) {
       return false;
@@ -289,7 +298,45 @@ abstract class SourceMetadataScannerRepositoryLayer
     }
     for (String canonical : SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS) {
       String packageName = canonical.substring(0, canonical.lastIndexOf('.'));
-      if (masked.contains("import " + packageName + ".*;")) {
+      if (queryPackageImported(packageName, masked, file)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** A sentinel in the RAW index imports (the incomplete-coverage
+   *  lane's sentinel gate; false when the index is unused). */
+  private static boolean rawIndexSentinelPresent(
+      SourceMetadataScannerState.SourceFile file) {
+    List<PermitsAstIndex.ImportFact> raw =
+        SourceMetadataScannerFileExtracts.uncoveredIndexImports(file);
+    return raw != null && raw.stream()
+        .anyMatch(PermitsAstIndex.ImportFact::errorSentinel);
+  }
+
+  /**
+   * Facts-first: the canonical on-demand membership reads the
+   * ImportFacts (whitespace spellings exact); the masked-contains
+   * probe stays the degradation lane, byte-identical.
+   */
+  private static boolean queryPackageImported(
+      String packageName, String masked, SourceFile file) {
+    List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts == null) {
+      // The incomplete-coverage union: the raw index keeps the folded
+      // on-demand admits the textual contains cannot see.
+      List<PermitsAstIndex.ImportFact> raw =
+          SourceMetadataScannerFileExtracts.uncoveredIndexImports(file);
+      boolean rawArm = raw != null && raw.stream().anyMatch(fact ->
+          fact.typeOnDemandPackageFact()
+              && fact.qualifiedName().equals(packageName));
+      return rawArm || masked.contains("import " + packageName + ".*;");
+    }
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      if (fact.typeOnDemandPackageFact()
+          && fact.qualifiedName().equals(packageName)) {
         return true;
       }
     }

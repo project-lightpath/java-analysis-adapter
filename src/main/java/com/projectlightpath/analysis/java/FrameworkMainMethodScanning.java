@@ -384,15 +384,52 @@ final class FrameworkMainMethodScanning {
   /**
    * True when the file single-static-imports a type named String (the
    * last import segment): such an import shadows java.lang.String
-   * (javac-probed). The on-demand spelling ({@code import static x.*;})
-   * never shadows and is deliberately not matched. A single-static
-   * import of a static FIELD named String also matches — the textual
-   * detection cannot distinguish type from field, a recorded safe
-   * over-approximation.
+   * (JLS 6.4.1, javac-probed). The facts lane is primary — folded spellings shadow, lookalikes
+   * never false-positive on it; the raw-source regex is the
+   * degradation lane AND the sentinel-present retain arm —
+   * line-anchored, so a string-literal lookalike CAN false-positive
+   * the retain: decline direction only, never an admit. The
+   * on-demand spelling never shadows (JLS 6.4.1; its own regex
+   * excludes the shape). A single-static import of a static FIELD
+   * named String also matches — parse-only cannot distinguish type
+   * from field, a recorded safe over-approximation.
    */
   private static boolean singleStaticImportNamesString(
       SourceMetadataScannerState.SourceFile file) {
-    return SINGLE_STATIC_IMPORT_STRING.matcher(file.source()).find();
+    // Facts-first (the folded spelling the regex cannot see; a sentinel
+    // or on-demand static import never shadows). The regex stays the
+    // degradation lane, byte-identical.
+    List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts != null) {
+      if (singleStaticStringFact(facts)) {
+        return true;
+      }
+      // The union arm (a sentinel unit keeps the textual retain).
+      return SourceMetadataScannerFileExtracts.importSentinelPresent(file)
+          && SINGLE_STATIC_IMPORT_STRING.matcher(file.source()).find();
+    }
+    // The incomplete-coverage union: the raw index keeps the folded
+    // admits the textual arm cannot see; the retains stay textual.
+    return singleStaticStringFact(
+            SourceMetadataScannerFileExtracts.uncoveredIndexImports(file))
+        || SINGLE_STATIC_IMPORT_STRING.matcher(file.source()).find();
+  }
+
+  /** The facts arm of {@link #singleStaticImportNamesString} — the
+   *  shared filter over either list (null-safe). */
+  private static boolean singleStaticStringFact(
+      List<PermitsAstIndex.ImportFact> facts) {
+    if (facts == null) {
+      return false;
+    }
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      if (fact.staticImport() && !fact.onDemand() && !fact.errorSentinel()
+          && fact.qualifiedName().endsWith(".String")) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static final Pattern SINGLE_STATIC_IMPORT_STRING =

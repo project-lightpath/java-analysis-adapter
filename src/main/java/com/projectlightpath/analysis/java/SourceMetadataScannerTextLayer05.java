@@ -88,6 +88,34 @@ static boolean importsCdiProducer(SourceFile file) {
    * for the tolerance receipts).
    */
   private static CdiProducerImports cdiProducerImports(SourceFile file) {
+    // Facts-first: the ImportFacts are the primary parse (folded
+    // spellings exact; a SENTINEL fact is the file's own
+    // malformed-presence refusal, decline-direction). The textual
+    // parse below stays the degradation lane, byte-identical.
+    List<PermitsAstIndex.ImportFact> importFacts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (importFacts != null) {
+      return cdiProducerImportsFromFacts(importFacts);
+    }
+    // The incomplete-coverage union: the raw index keeps the folded
+    // admits; the textual lane keeps the DROPPED imports. MERGE the
+    // tri-states, never replace — a raw sentinel still refuses.
+    List<PermitsAstIndex.ImportFact> raw =
+        SourceMetadataScannerFileExtracts.uncoveredIndexImports(file);
+    CdiProducerImports textual = cdiProducerImportsTextual(file);
+    if (raw != null) {
+      CdiProducerImports fromRaw = cdiProducerImportsFromFacts(raw);
+      return new CdiProducerImports(
+          fromRaw.explicitCdi() || textual.explicitCdi(),
+          fromRaw.explicitOther() || textual.explicitOther(),
+          fromRaw.cdiWildcard() || textual.cdiWildcard());
+    }
+    return textual;
+  }
+
+  /** The textual parse (the degradation lane AND the recovery-drop
+   *  retain arm — one body, two callers). */
+  private static CdiProducerImports cdiProducerImportsTextual(SourceFile file) {
     String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
     // PR #366 CR1 (thread 4994833894): REFUSAL-ONLY malformed arm —
     // any malformed import line refuses the producer admit (never
@@ -136,6 +164,41 @@ static boolean importsCdiProducer(SourceFile file) {
    */
   static boolean wildcardCdiImporter(SourceFile file) {
     return cdiProducerImports(file).cdiWildcard();
+  }
+
+  /** The facts lane of {@link #cdiProducerImports}. */
+  private static CdiProducerImports cdiProducerImportsFromFacts(
+      List<PermitsAstIndex.ImportFact> importFacts) {
+    boolean explicitCdi = false;
+    boolean explicitOther = false;
+    boolean cdiWildcard = false;
+    boolean sentinel = false;
+    for (PermitsAstIndex.ImportFact fact : importFacts) {
+      if (fact.errorSentinel()) {
+        sentinel = true;
+      } else {
+        // Static imports participate ONLY as the refusal: a single-static
+        // .Produces names a MEMBER type (shadowing the on-demand
+        // import, JLS 6.4.1) or is impossible (static import only
+        // from classes and interfaces) — both refuse the admit. A
+        // static ON-DEMAND import never mints the wildcard (it
+        // imports members, never package types — JLS 7.5.4).
+        if (!fact.onDemand()) {
+          if (!fact.staticImport()
+              && CDI_PRODUCER_ANNOTATIONS.contains(fact.qualifiedName())) {
+            explicitCdi = true;
+          } else if (fact.qualifiedName().endsWith(".Produces")) {
+            explicitOther = true;
+          }
+        } else if (fact.typeOnDemandPackageFact()
+            && (fact.qualifiedName().equals("jakarta.enterprise.inject")
+                || fact.qualifiedName().equals("javax.enterprise.inject"))) {
+          cdiWildcard = true;
+        }
+      }
+    }
+    return new CdiProducerImports(
+        explicitCdi, explicitOther || sentinel, cdiWildcard);
   }
 
   /**
