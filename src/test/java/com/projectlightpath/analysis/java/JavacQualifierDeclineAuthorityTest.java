@@ -587,7 +587,7 @@ class JavacQualifierDeclineAuthorityTest {
   // ------------------------------------------------------------------
   // CR-R11 sibling pin: the UNGUARDED arms (Quarkus, injection) keep
   // the null-file tier-2 mint — the qualified canonical name SURVIVES
-  // there (the receipted null-file fail-open, TL16:398-414). The pin
+  // there (the standing null-file fail-open, TL16:398-414). The pin
   // must stay GREEN through the guarded-only conjunct.
   // ------------------------------------------------------------------
 
@@ -626,8 +626,8 @@ class JavacQualifierDeclineAuthorityTest {
   // CR-R11 sibling pin: the PARAMETER textual path
   // (qualifierNames -> parameters) shares the defective guard and has
   // NO abstention channel (TL19:195-198 returns List<Parameter>) —
-  // this pin records the current silent drop; the arm is receipted to
-  // a follow-up issue (the census row names it).
+  // this pin records the current silent drop; the arm stays open in
+  // the follow-up family (the census row names it).
   // ------------------------------------------------------------------
 
   @Test
@@ -672,8 +672,8 @@ class JavacQualifierDeclineAuthorityTest {
   // ------------------------------------------------------------------
   // CR-R11 sibling pin: beanKind (the escape-filtered consult) — the
   // qualified-only Service shape. The probe records what the kind
-  // consult answers on an escape file; the wrong-kind arm is receipted
-  // to a follow-up issue (no kind-decline channel exists on the
+  // consult answers on an escape file; the wrong-kind arm stays open
+  // in the follow-up family (no kind-decline channel exists on the
   // candidate record).
   // ------------------------------------------------------------------
 
@@ -712,7 +712,7 @@ class JavacQualifierDeclineAuthorityTest {
     // NO candidate (miss-direction, safe); the both-annotations shape
     // admits through the simple @Component and the kind reads
     // "Component" (the qualified @Service is escape-dropped — a kind
-    // precedence imprecision receipted to the follow-up family; the
+    // precedence imprecision tracked in the follow-up family; the
     // "repository_interface" wrong-kind shape is unreachable: the
     // candidate gate and the kind consult share the filtered view).
     assertEquals(1, beans.size(),
