@@ -407,13 +407,8 @@ final class FrameworkRouteScanning {
       // the textual seam scans it; the route suppresses — never a
       // wrong-media attribute. RESIDUAL: a value-less qualified
       // occurrence suppresses too (same class as the method arm's).
-      if (framework == AnalysisContext.Framework.SPRING_BOOT
-          && (consumes.values().isEmpty() || produces.values().isEmpty())
-          && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
-          && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-              classBlock, "RequestMapping",
-              SourceMetadataScanner.canonicalSpringAnnotationTypes(
-                  "RequestMapping"))) {
+      if (springClassMediaEscapeDeclined(
+          framework, scanner, file, classBlock, consumes, produces)) {
         return List.of();
       }
       classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, consumes.classAbstention());
@@ -502,6 +497,35 @@ final class FrameworkRouteScanning {
      * the probe: miss-direction, the standing mask-divergence
      * residual.
      */
+    /**
+     * The owner-authorized Spring class-media suppression predicate
+     * (the CR-R12 mixed-block hole): an escape-bearing Spring class
+     * block carrying a qualified canonical RequestMapping occurrence
+     * with an empty media supply - the path came from a DIFFERENT
+     * (simple) occurrence while the qualified occurrence's media
+     * dropped. The route suppresses, never silently-unconstrained
+     * media. RESIDUAL: a value-less qualified occurrence suppresses
+     * too (the owner-gated value-less restriction is the standing
+     * follow-up).
+     */
+    private static boolean springClassMediaEscapeDeclined(
+        AnalysisContext.Framework framework,
+        SourceMetadataScanner scanner,
+        SourceFile file,
+        String classBlock,
+        FrameworkRouteValues.MediaValues consumes,
+        FrameworkRouteValues.MediaValues produces) {
+      if (framework != AnalysisContext.Framework.SPRING_BOOT
+          || (!consumes.values().isEmpty() && !produces.values().isEmpty())) {
+        return false;
+      }
+      return MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
+          && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+              classBlock, "RequestMapping",
+              SourceMetadataScanner.canonicalSpringAnnotationTypes(
+                  "RequestMapping"));
+    }
+
     private static boolean escapeDeclinedMethodPath(
         RouteAnnotationRequest request, List<String> methodPaths, String annotationName) {
       if (!methodPaths.isEmpty()

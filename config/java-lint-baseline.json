@@ -28,11 +28,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "0f74fe5641f78de0d4ed91a7078ce2ecb92361f45ee63ba5fcb987550790341a",
-        "rationale": "The FrameworkRouteScanning GodClass metric (WMC=52, re-derived after the wholesale escape decline's extracted escapeDeclinedMethodPath predicate and the Spring class-lane conjunct): the route-variant construction seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent). Re-derived at WMC=54 after the CR-R12 method-media route suppression (the 3-line early return consuming the MediaValues flag, one decision point, no method-level finding)."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "23b6ff2e7b77649ccd069c0ed61f936dcfa813369b4a93343d8a1df401c8d1d6",
         "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath — the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
       },
@@ -60,6 +55,11 @@
         "classification": "maintainability",
         "fingerprint": "5266d659c1487f7a8d7ffbfd4cc96b7728554d0c34a338bc8e4cb46ab58c7fbf",
         "rationale": "#320 9h (4991316023): methodReferenceTypeArgumentsFollow's cognitive complexity — the forward :: lookahead over the paren-shielded, angle-depth-tracked scan with the statement-boundary stops; one bounded forward pass per expression-context angle bracket, every branch probe-pinned (the 21-shape reflection family, cells 16h/16l/16m)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "539913c35adb53017cbc45912e8bae8d3a627c73289cea1e4597c6f8f47122d5",
+        "rationale": "The FrameworkRouteScanning GodClass metric (WMC=52, re-derived after the wholesale escape decline's extracted escapeDeclinedMethodPath predicate and the Spring class-lane conjunct): the route-variant construction seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent). Re-derived at WMC=54 after the CR-R12 method-media route suppression; at WMC=59 after the Spring class-media guard and its REFACTOR_06 named-predicate extraction (the mixed-block hole, owner-authorized; method-level findings retired by the extraction)."
       },
       {
         "classification": "maintainability",
