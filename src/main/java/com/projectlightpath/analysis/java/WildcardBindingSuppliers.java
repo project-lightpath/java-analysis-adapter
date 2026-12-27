@@ -112,6 +112,11 @@ final class WildcardBindingSuppliers {
       return KindDecision.of(StaticImportKind.UNKNOWN);
     }
     String importerPackage = file.packageName();
+    // CROSS-SLICE RECEIPT (S2b-3): this kind-gate lane still consumes
+    // the NAME-RENDER 3-arg overloads (prefixAccessibleToImporter by
+    // declared render, memberTypesOfName without the positional
+    // identity) — the :94/:122 migration hunks ride S2b-3 by owner
+    // ruling; NOT migrated in S2a.
     // The CodeRabbit round on #350 (P-k22): JLS 7.5.3/7.5.4 require
     // the NAMED TYPE itself to be accessible — a package-private
     // holder cross-package errors the import line ("Holder is not
@@ -197,6 +202,10 @@ final class WildcardBindingSuppliers {
     // declarationStart is in hand — never re-resolve the header by
     // name render (a literal-$ collision picks the wrong
     // declaration).
+    // CROSS-SLICE RECEIPT (S2b-3): this kind-gate lane's 3-arg
+    // name-render reads (memberTypesOfName below) stay un-migrated —
+    // the :94/:122 hunks ride S2b-3 by owner ruling; NOT migrated
+    // in S2a (the consumed-fact sweep's registered residual).
     String header = SourceMetadataScanner.maskStringLiterals(
         WildcardBindingUniverse.headerAtDeclaration(
             prefixType.file(), prefixType.declarationStart()));
@@ -1325,11 +1334,18 @@ final class WildcardBindingSuppliers {
    *
    * <p>Recursion guard (R1-6): the inherited consult's
    * {@code fullUniverseTypeFile} call must receive the CALLER'S
-   * guard set VERBATIM (entry gates pass {@code null} — one
-   * persistent set per entry; the ladder passes its live set);
-   * minting a fresh set here would recurse to StackOverflowError
-   * on the cyclic shape. The SAME set threads through
-   * directMemberEdgeValid too.
+   * guard set VERBATIM — minting a fresh set at the inherited
+   * resolution would recurse to StackOverflowError on the cyclic
+   * shape. Both production callers (the facts lane and the textual
+   * degradation lane of this consult) pass {@code null} at entry —
+   * one persistent set per entry — and the ladder threads its live
+   * set; the guard set rides through
+   * {@code directMemberEdgeValid}/{@code hierarchyEdgesValid} into
+   * their own resolutions. The #400 declaration-IDENTITY set is a
+   * SEPARATE per-admission set that {@code hierarchyEdgesValid}
+   * mints fresh — it is not the recursion guard and does not thread
+   * here (the supplier-lane cross-clause dup is the #400 follow-up's
+   * registered residual).
    */
   static boolean onDemandSupplierPresent(
       SourceMetadataScanner scanner,
@@ -1455,8 +1471,13 @@ final class WildcardBindingSuppliers {
             || !superFacts.implementsEntries().isEmpty();
       }
       String superHeader = SourceMetadataScanner.maskStringLiterals(
-          WildcardBindingUniverse.headerAtDeclaration(
-              resolved.file(), resolved.declarationStart()));
+          SourceMetadataScanner.stripComments(
+              WildcardBindingUniverse.headerAtDeclaration(
+                  resolved.file(), resolved.declarationStart())));
+      // The stripComments discipline the prefix-side preparedHeader
+      // carries (S2a round-1 parity fold): a `/* extends Foo */`
+      // comment inside the superclass header must never read as a
+      // live extends.
       return WildcardBindingUniverse.topLevelKeywordIndex(superHeader,
               "extends", 0) >= 0
           || WildcardBindingUniverse.topLevelKeywordIndex(superHeader,
@@ -1467,10 +1488,12 @@ final class WildcardBindingSuppliers {
     }
     SourceMetadataScannerState.TypeInfo member = inheritedTypes.get(0);
     // The staticEligible gate mirrors the direct-member branch:
-    // conditional on staticRequired — an inherited NON-STATIC member
-    // type through a type-import-on-demand (staticRequired=false)
-    // still records as a supplier; the static-required caller keeps
-    // its gate.
+    // conditional on staticRequired. REGISTERED RESIDUAL: every
+    // in-tree caller passes staticRequired=true (the two static
+    // on-demand consult lanes); the false arm — an inherited
+    // NON-STATIC member type recorded as a supplier through a
+    // type-import-on-demand — has no in-tree caller today and rides
+    // the S2b type-on-demand lane that will call it.
     return InheritedSuperclassResolution.isInheritedIntoPackage(scanner,
             resolved.file(), member, prefixType.file().packageName())
         && importableToImporter(resolved.file(), member, importerPackage)
@@ -1572,6 +1595,19 @@ final class WildcardBindingSuppliers {
       return new ExtendsClauseParse(true, implementsClause, false,
           List.of());
     }
+    // #399 (the TEXTUAL lane): a WILDCARD in the extends slice
+    // makes the clause present-but-NON-PARSEABLE (the facts lane's
+    // wildcardPresent observable, mirrored) — typeNames would strip
+    // the wildcard to a clean name and the consumers would admit over
+    // the shape javac rejects; both callers retain on parseable=false
+    // (hierarchyEdgesValid's unparseable arm, the on-demand
+    // consult's retain). The slice scan reuses the Universe-side
+    // paren-shielded helper (the same END discipline as clauseEnd).
+    if (WildcardBindingUniverse.sliceContainsWildcard(
+            header, extendsIndex, "extends".length(), true)) {
+      return new ExtendsClauseParse(true, implementsClause, false,
+          List.of());
+    }
     List<String> names = SourceMetadataScanner.typeNames(
         header.substring(extendsIndex + "extends".length(), end));
     return new ExtendsClauseParse(true, implementsClause, true, names);
@@ -1583,8 +1619,10 @@ final class WildcardBindingSuppliers {
    * {@link #hierarchyEdgesValid} — the extends
    * and implements halves compose there for CLASS prefixes; for
    * INTERFACE prefixes the extends half owns the whole admission
-   * and the implements half is vacuous. Both callers (the supplier
-   * lanes and the T-5 kind gate) inherit.
+   * and the implements half is vacuous. The SUPPLIER LANES inherit
+   * (the on-demand consult's direct-member clear runs the edge
+   * gates first); the T-5 kind gate does NOT — its own hierarchy
+   * consult rides the S2b-3 hunks (the :94/:122 kind-gate lane).
    */
   private static boolean directMemberEdgeValid(
       SourceMetadataScanner scanner,
@@ -1710,9 +1748,15 @@ final class WildcardBindingSuppliers {
             prefixType.file(), prefixType.declarationStart());
     // #399: a WILDCARD-bearing implements entry is present-but-
     // never-admitted — the implements clause reads NON-PARSEABLE
-    // (retain), presence preserved; the textual fallback stays
-    // wildcard-blind (its registered residual).
-    if (prefixFacts != null && implementsWildcardPresent(prefixFacts)) {
+    // (retain), presence preserved. BOTH lanes: the facts arm reads
+    // the parsed wildcardPresent flag; the TEXTUAL fallback reads the
+    // clause SLICE — implementsNames strips the generic arguments
+    // (`I<?>` reads the clean "I"), so a `?` in the masked/stripped
+    // implements slice is the wildcard's only textual trace.
+    if (prefixFacts != null
+        ? implementsWildcardPresent(prefixFacts)
+        : WildcardBindingUniverse.textualWildcardInClauses(
+            preparedHeader)) {
       return Boolean.FALSE;
     }
     // On the facts path the CLAUSE
@@ -1917,8 +1961,11 @@ final class WildcardBindingSuppliers {
       WildcardBindingUniverse.TypeResolution superResolution) {
     // The caller hoists ONE consult and threads it — this predicate
     // sits on the resolveDotted hot path, so the identical consult
-    // must never run twice.
-    if (superResolution == null || superResolution.abstain()
+    // must never run twice. fullUniverseTypeFile NEVER returns null
+    // (every overload funnels through fullUniverseTypeFileInner,
+    // whose miss paths return the abstention as a VALUE) — the
+    // former defensive null arm was dead code, removed.
+    if (superResolution.abstain()
         || superResolution.resolved() == null) {
       return false;
     }
@@ -1986,6 +2033,12 @@ final class WildcardBindingSuppliers {
    * ("source-UNRESOLVABLE superclass") is exactly this test's
    * negative. O(files x types) per consult.
    */
+  // ROUTED (#408, S2b-1 territory, owner-mapped; S2a round-1 union
+  // LOW/perf rows): the O(walkedSources x typeDeclarations) scan runs
+  // on EVERY abstention reaching the A6 exemption arm — incl. once
+  // per name inside multiNameExtendsAdmits' loop — on the
+  // resolveDotted hot path; the memoization/caching redesign is
+  // #408's, deliberately untouched here (verify-only disposition).
   static boolean anySourceDeclaration(
       SourceMetadataScanner scanner, String simpleName) {
     // The scan covers the

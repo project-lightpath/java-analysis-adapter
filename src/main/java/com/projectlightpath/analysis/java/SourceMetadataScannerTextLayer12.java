@@ -195,10 +195,25 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
   // required): the no-encloser arm returns TRUE (the vacuous
   // top-level pass) — the cross-slice divergence is receipted on
   // #431; this transplant carries the predicate as-designed.
+  // PROBE RECEIPT (S2a round-1 union, pinned 17.0.21.1+2): the
+  // anyMatch is VACUOUS on its own motivating render-collision
+  // shape — a local class L declared in Top renders
+  // "p.Top$1L" at its own start (the ic3 $-ordinal), so the ENCLOSER
+  // SELF-MATCHES (typeContaining(L.start)=="p.Top$1L" &&
+  // L.start within [L.start,L.end)), and memberTypeShadowsImportFor
+  // over a member of L with ownerTypeName "p.Top$1L" (a top-level
+  // literal-$ type NOT in L's scope) reads TRUE — the false-shadow
+  // direction. The fix is #431's (the self-match exclusion);
+  // behavior unchanged here per the owner disposition.
   private static boolean enclosingPositionallyContainsOwner(
       SourceFile file, SourceMetadataScannerState.TypeInfo member,
       String ownerTypeName) {
     SourceMetadataScannerState.TypeInfo innermost = null;
+    // RECEIPT (S2a round-1 union, LOW/maintainability): this
+    // innermost-enclosing-declaration scan is byte-identical to
+    // WildcardBindingUniverse.isDirectMemberOf's positional loop —
+    // deliberately NOT deduplicated here (the shared helper would
+    // cross the S2b slice boundary; receipted, not fixed).
     for (SourceMetadataScannerState.TypeInfo candidate
         : SourceMetadataScanner.typeDeclarations(file)) {
       if (candidate.start() < member.start()
