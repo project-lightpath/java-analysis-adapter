@@ -148,8 +148,8 @@ public final class MiniFactory {
       String factoryMethodName, Class<?> configClass) {
     types.put(name, predictedType);
     // A lazy static @Bean definition carries a factory method, never an
-    // instance supplier; the 8-arg constructor is spelled out so the
-    // boolean arity is unambiguous.
+    // instance supplier; the 8-arg constructor spells supplierPresent
+    // false explicitly.
     definitions.put(name, new MiniBeanDefinition(
         configClass.getName(), null, factoryMethodName, true, false, true,
         true, false));
