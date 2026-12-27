@@ -301,9 +301,9 @@ review) instead of paying one public review cycle per batch.
   lane boots probe sources instead and carries no HARNESS list.
 - Six lanes in `make adapter-test`: S1 smoke (`CaptureLaneS1SmokeTest`,
   1), `BootAndCandidateLaneTest` (49), `BindingRulesLaneTest` (44),
-  `GenericMatcherLaneTest` (85), `FactoryProductLaneTest` (32),
-  `AssemblyLaneTest` (5, the integration/loader round-trip lane). A cell
-  that builds a SootUp scene carries `@Tag("sootup")` (#206); the
+  `GenericMatcherLaneTest` (85), `FactoryProductLaneTest` (33, +h29h in
+  #433), `AssemblyLaneTest` (5, the integration/loader round-trip lane). A
+  cell that builds a SootUp scene carries `@Tag("sootup")` (#206); the
   capture lanes do not.
 - PR granularity / LOC thresholds for the harness family (receipts in
   the slice plans): S2 2.02k, S3 2.097k, S4 2.19k (two stacked PRs),

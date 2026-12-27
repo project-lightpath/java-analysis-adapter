@@ -1,5 +1,7 @@
 package com.projectlightpath.analysis.java;
 
+import static com.projectlightpath.analysis.java.CaptureLaneSupport.candidateRow;
+import static com.projectlightpath.analysis.java.CaptureLaneSupport.onlyBinding;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -42,15 +44,6 @@ class AssemblyLaneTest {
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
-  /** The six harness files (the landed S5 surface, d8668ee2). */
-  private static final List<Path> HARNESS = List.of(
-      Path.of("tools/capture/CaptureMain.java"),
-      Path.of("tools/capture/ContainerSurface.java"),
-      Path.of("tools/capture/CandidateScanner.java"),
-      Path.of("tools/capture/BindingScanner.java"),
-      Path.of("tools/capture/GenericQualifierMatcher.java"),
-      Path.of("tools/capture/FactoryProductRules.java"));
-
   /** One capture's outcome: the RAW envelope file bytes (what the
    *  harness wrote — embedded into context documents VERBATIM, so the
    *  strict loader MAPPER faces the writer's bytes, never a test-side
@@ -60,7 +53,7 @@ class AssemblyLaneTest {
 
   private static CaptureLaneSupport.Fixture harnessFixture() {
     return new CaptureLaneSupport.Fixture()
-        .harnessSource(HARNESS.toArray(Path[]::new));
+        .harnessSource(CaptureLaneSupport.HARNESS_SOURCES.toArray(Path[]::new));
   }
 
   /** The happy-path application: one repository bean, one service with
@@ -90,19 +83,6 @@ class AssemblyLaneTest {
       String raw = Files.readString(session.run.outputFile());
       return new Captured(raw, JSON.readTree(raw));
     }
-  }
-
-  private static JsonNode candidateRow(JsonNode envelope, String id) {
-    JsonNode found = null;
-    int matches = 0;
-    for (JsonNode row : envelope.path("candidates")) {
-      if (id.equals(row.path("id").asText())) {
-        found = row;
-        matches++;
-      }
-    }
-    assertEquals(1, matches, "exactly one candidates row for '" + id + "'");
-    return found;
   }
 
   // ---------------------------------------------------------------------
@@ -244,13 +224,17 @@ class AssemblyLaneTest {
         "the control-character-bearing applicationClasses must round-trip");
     assertEquals(quoteSource, context.sourceRoots().get(0).path(),
         "the quote-bearing source root path must round-trip");
-    assertEquals(weirdName,
+    // The round-trip's content is the ROW'S PRESENCE plus its shape —
+    // assert the row's TYPE, not the id the filter already matched.
+    assertEquals(
+        "demo.Bean",
         context.frameworkBindingMetadata().candidates().stream()
             .filter(candidate -> weirdName.equals(candidate.candidateId()))
-            .findFirst().orElseThrow().candidateId(),
-        "a quote/control-bearing bean name round-trips through the"
+            .findFirst().orElseThrow().candidateType(),
+        "the quote/control-bearing bean name round-trips through the"
             + " envelope's raw bytes into the loader — the writer's"
-            + " named escapes and the \\u0007 unicode arm both re-parse");
+            + " named escapes and the \\u0007 unicode arm both re-parse"
+            + " (the row's TYPE carried alongside the id)");
   }
 
   /** H12c: token-bearing paths substitute in a SINGLE pass and
@@ -279,10 +263,11 @@ class AssemblyLaneTest {
         "the @CLS@-named path must round-trip — its value contains the"
             + " @CLS@ token literal, which a sequential SRC-then-CLS"
             + " chain would have rewritten");
-    assertEquals("accountRepository",
+    // The row's TYPE, not the id the filter already matched.
+    assertEquals("demo.AccountRepository",
         context.frameworkBindingMetadata().candidates().stream()
             .filter(candidate -> "accountRepository".equals(candidate.candidateId()))
-            .findFirst().orElseThrow().candidateId(),
+            .findFirst().orElseThrow().candidateType(),
         "the embedded capture envelope round-trips alongside the"
             + " token-bearing paths");
   }
@@ -348,12 +333,6 @@ class AssemblyLaneTest {
   // ---------------------------------------------------------------------
   // Lane helpers.
   // ---------------------------------------------------------------------
-
-  private static JsonNode onlyBinding(JsonNode envelope) {
-    assertEquals(1, envelope.path("resolvedBindings").size(),
-        "exactly one binding row expected");
-    return envelope.path("resolvedBindings").get(0);
-  }
 
   /** Embeds the RAW capture envelope bytes into a full 0.2.0 context
    *  document built through the shared single-pass substitution helper
