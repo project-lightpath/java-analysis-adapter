@@ -22,6 +22,11 @@
         "rationale": "#320 round-2 refresh: the WBR GodClass entry (WMC=93) — the all-static ladder seam at the identity-collapse metrics; the degenerate TCC class (0.000%), the #244 precedent; the predecessors' receipts carried forward. Re-derived at WMC=94 after the #363 B6 anonymous-owner short-circuit, WMC=95 after the B9 ambiguous-render fallback. Re-derived at WMC=97 after the #418 import-arm escape guard (the PROVEN_CANONICAL poison branch, one decision point, no method-level finding)."
       },
       {
+        "classification": "maintainability",
+        "fingerprint": "0cf4022c61d4512b76cfd326bc7c2f2e231a337a369786c1672214126697b7bd",
+        "rationale": "The FrameworkRouteScanning GodClass metric (WMC=52, re-derived after the wholesale escape decline's extracted escapeDeclinedMethodPath predicate and the Spring class-lane conjunct): the route-variant construction seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent). Re-derived at WMC=54 after the CR-R12 method-media route suppression; at WMC=59 after the Spring class-media guard and its named-predicate extraction; at WMC=57 after the flag-consumption fold deleted the scan-seam helper (FIX_41, subtractive)."
+      },
+      {
         "classification": "config-noise",
         "fingerprint": "0d67f4b69e26f6450fd69c0124b8da61f210e9223ae2964f48998be86cb9e56a",
         "rationale": "#244 MavenEvidenceJson: the GodClass metric fires on this all-static JSON codec solely through its degenerate TCC term (static methods share no instance state, TCC 0.654%); the codec was split per REFACTOR_244 (Grammar/Fields extracted) and hardened by REVIEW_244_3 (the F4 surrogate guard lives in the grammar, string-token decoding behind two sentinel branches); the remaining parse+canonical-writer pair is the smallest cohesive unit - a JSON codec halved further would be artificial shards."
@@ -55,11 +60,6 @@
         "classification": "maintainability",
         "fingerprint": "5266d659c1487f7a8d7ffbfd4cc96b7728554d0c34a338bc8e4cb46ab58c7fbf",
         "rationale": "#320 9h (4991316023): methodReferenceTypeArgumentsFollow's cognitive complexity — the forward :: lookahead over the paren-shielded, angle-depth-tracked scan with the statement-boundary stops; one bounded forward pass per expression-context angle bracket, every branch probe-pinned (the 21-shape reflection family, cells 16h/16l/16m)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "539913c35adb53017cbc45912e8bae8d3a627c73289cea1e4597c6f8f47122d5",
-        "rationale": "The FrameworkRouteScanning GodClass metric (WMC=52, re-derived after the wholesale escape decline's extracted escapeDeclinedMethodPath predicate and the Spring class-lane conjunct): the route-variant construction seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent). Re-derived at WMC=54 after the CR-R12 method-media route suppression; at WMC=59 after the Spring class-media guard and its REFACTOR_06 named-predicate extraction (the mixed-block hole, owner-authorized; method-level findings retired by the extraction)."
       },
       {
         "classification": "maintainability",

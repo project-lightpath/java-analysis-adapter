@@ -351,27 +351,10 @@ final class FrameworkRouteValues {
         question, classAnnotation, methodRow,
         methodOutcome.value().isPresent(), methodValues.isEmpty());
     // The class-media escape decline (the out10 2/4 HIGH fix): the
-    // same four-term shape on the class block - the class mirror
-    // stayed silent, the class's OWN media supply is empty (NOT the
-    // method-merged list), the file is escape-bearing, and the class
-    // block carries a qualified canonical mapping occurrence the
-    // consult dropped. The Quarkus arm keys the existing mark-only
-    // evidence; the Spring arm probes the RequestMapping occurrence
-    // (the mixed class block's owner-authorized suppression consumes
-    // this flag at the scan seam). RESIDUAL: a genuinely-absent
-    // attribute beside a qualified occurrence suppresses too - the
-    // owner-gated value-less restriction family.
-    boolean classEscapeDeclined =
-        question.framework() == AnalysisContext.Framework.QUARKUS
-            ? classEscape.present()
-            : classValues.isEmpty()
-                && !classOutcome.value().isPresent()
-                && MintArbitrationImportGuards.unicodeEscapePresent(
-                    scanner, question.file())
-                && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-                    classBlock, "RequestMapping",
-                    SourceMetadataScanner.canonicalSpringAnnotationTypes(
-                        "RequestMapping"));
+    // same four-term shape on the class block, single-sourced in the
+    // named predicate (the method arm's discipline).
+    boolean classEscapeDeclined = classMediaEscapeDeclined(
+        question, classValues, classOutcome, classEscape);
     // CodeRabbit round 2 (PR #263): the wildcard-ambiguity markers on the
     // media arms (visibility-only; null rows on the Spring arm). The
     // LADDER channel (#316): the per-kind marker fires only on the
@@ -412,6 +395,37 @@ final class FrameworkRouteValues {
             methodWildcard),
         methodEscapeDeclined,
         classEscapeDeclined);
+  }
+
+  /**
+   * The class-media escape decline (the out10 2/4 HIGH fix): fires
+   * when the class mirror stayed silent, the class's OWN media supply
+   * is empty (NOT the method-merged list), the file is
+   * escape-bearing, and the class block carries a qualified canonical
+   * mapping occurrence the consult dropped. The Quarkus arm keys the
+   * existing mark-only evidence; the Spring arm probes the
+   * RequestMapping occurrence (the mixed class block's
+   * owner-authorized suppression consumes this flag at the scan
+   * seam). RESIDUAL: a genuinely-absent attribute beside a qualified
+   * occurrence suppresses too - the owner-gated value-less
+   * restriction family.
+   */
+  private static boolean classMediaEscapeDeclined(
+      ValuesQuestion question,
+      List<String> classValues,
+      JavacFrameworkAnnotationValues.ValuesOutcome classOutcome,
+      JavacAbstentionEvidence classEscape) {
+    if (question.framework() == AnalysisContext.Framework.QUARKUS) {
+      return classEscape.present();
+    }
+    return classValues.isEmpty()
+        && !classOutcome.value().isPresent()
+        && MintArbitrationImportGuards.unicodeEscapePresent(
+            question.scanner(), question.file())
+        && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+            question.classBlock(), "RequestMapping",
+            SourceMetadataScanner.canonicalSpringAnnotationTypes(
+                "RequestMapping"));
   }
 
   /**
