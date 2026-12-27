@@ -101,10 +101,13 @@ abstract class BoundedFrameworkModelRouteFacts extends BoundedFrameworkModelType
 
   /**
    * The fixed route evidence attributes plus the issue #209 route
-   * values abstention (visibility-only: a route fact whose textual
-   * values survived an unprovable conflict carries
+   * values abstention (visibility-only on the CLASS arm: a route fact
+   * whose textual values survived an unprovable conflict carries
    * {@code route_values_mirror_unattributed} under the
-   * {@code javacRouteAbstention} keys; nothing else changes).
+   * {@code javacRouteAbstention} keys; nothing else changes. The
+   * escape-declined METHOD media arm suppresses the route at the
+   * scan seam — CR-R12 — so no minted route carries a method escape
+   * marker).
    */
   private Map<String, String> routeEvidenceAttributes(
       String metadataId,

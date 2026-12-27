@@ -378,6 +378,20 @@ final class FrameworkRouteScanning {
           FrameworkRouteValues.mediaValues(question, "consumes");
       FrameworkRouteValues.MediaValues produces =
           FrameworkRouteValues.mediaValues(question, "produces");
+      // The wholesale escape decline at the media seam (CR-R12,
+      // 5064164911): an escape-dropped qualified canonical METHOD media
+      // occurrence makes the method's true media unattributable — the
+      // route suppresses (a missed route, never the inherited class
+      // media the method never declared riding the selection
+      // criteria). Single-sourced from the marker's own computation
+      // (the mirror-present rule included); the CLASS arm stays
+      // mark-only (miss-direction). RESIDUAL: a VALUE-LESS qualified
+      // spelling suppresses too — wider than the path lane's residual
+      // (there the prefix-only route was wrong; here the inherited
+      // media could be correct) — issue #444 row 5.
+      if (consumes.methodEscapeDeclined() || produces.methodEscapeDeclined()) {
+        return List.of();
+      }
       classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, consumes.classAbstention());
       methodSlot = FrameworkRouteValues.firstPresentMerged(methodSlot, consumes.methodAbstention());
       classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, produces.classAbstention());

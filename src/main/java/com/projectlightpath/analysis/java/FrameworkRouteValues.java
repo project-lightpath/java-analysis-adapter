@@ -14,7 +14,11 @@ import java.util.List;
  * unique covering mirror that cannot yield a usable answer) keep the
  * caller's textual re-guess and mark every route fact built from the
  * affected block with {@code route_values_mirror_unattributed}
- * evidence (visibility-only: the route certainty ladder is untouched).
+ * evidence (visibility-only: the route certainty ladder is untouched)
+ * — EXCEPT the escape-declined METHOD media arm (CR-R12,
+ * 5064164911): the method block's unattributable media suppress the
+ * route outright (a missed route, never the inherited class media
+ * riding the selection criteria); the class arm stays mark-only.
  */
 final class FrameworkRouteValues {
   private FrameworkRouteValues() {}
@@ -53,12 +57,18 @@ final class FrameworkRouteValues {
    * selected block (suppressed when the method's non-empty values
    * override); the METHOD abstention is always kept (the method's
    * empty textual fallback under an unprovable conflict drove the
-   * inheritance — its true values are unreadable).
+   * inheritance — its true values are unreadable). The
+   * {@code methodEscapeDeclined} flag is the method arm's
+   * escape-decline verdict (single-sourced from the marker
+   * computation): the ROUTE suppresses on it (CR-R12), so the method
+   * escape term no longer rides the abstention — the class arm stays
+   * mark-only (miss-direction).
    */
   record MediaValues(
       List<String> values,
       JavacAbstentionEvidence classAbstention,
-      JavacAbstentionEvidence methodAbstention) {}
+      JavacAbstentionEvidence methodAbstention,
+      boolean methodEscapeDeclined) {}
 
   /** Asks the class-level values questions once, flag-first. */
   static ClassValues classValues(
@@ -300,31 +310,30 @@ final class FrameworkRouteValues {
     }
     // CodeRabbit CR-3 + the CR-round follow-up F2 (PR #216): the CLASS
     // marker follows the selected block (suppressed when the method's
-    // non-empty values override); the METHOD marker is ALWAYS kept —
-    // when the method's textual fallback is EMPTY under an unprovable
-    // conflict, that contamination drove the class inheritance and the
-    // method's true media values are unreadable (they may have
-    // overridden). The two-slot merge in the caller decides precedence.
+    // non-empty values override); the METHOD marker's escape term now
+    // SUPPRESSES the route (CR-R12, 5064164911) — the flag below — so
+    // the abstention's method slot keeps only the mirror-unattributable
+    // and wildcard terms.
     boolean methodSelected = !methodValues.isEmpty();
     // The wholesale escape decline at the media seam: a qualified
     // canonical media occurrence the canonical consult dropped
     // (certain on escape-bearing files) makes that block's values
-    // unattributable — the decline rides the existing media
-    // abstention slots, never the silent class-media inheritance or
-    // the silent media loss. The masked probe mirrors the consult's
-    // always-mask discipline: a value-nested occurrence never
-    // counts. An authoritative mirror answer suppresses the marker
-    // (the wildcard markers' rule): the mirror folds escapes before
-    // parsing, so a resolved value is attributable regardless of
-    // what the textual consult dropped. The METHOD marker is always
-    // kept (mirroring the wildcard marker's rule); the CLASS marker
-    // follows the selected block like every class-slot entry.
+    // unattributable — the CLASS arm rides the existing media
+    // abstention slot (mark-only, miss-direction); the METHOD arm
+    // suppresses the route at the caller (never the silent class-media
+    // inheritance into the selection criteria). The masked probe
+    // mirrors the consult's always-mask discipline: a value-nested
+    // occurrence never counts. An authoritative mirror answer
+    // suppresses the decline (the wildcard markers' rule): the mirror
+    // folds escapes before parsing, so a resolved value is
+    // attributable regardless of what the textual consult dropped.
     JavacAbstentionEvidence classEscape = escapeDeclinedMediaEvidence(
         scanner, question.file(), classBlock, classAnnotation, classRow,
         question.file().typeName(), classOutcome.value().isPresent());
-    JavacAbstentionEvidence methodEscape = escapeDeclinedMediaEvidence(
-        scanner, question.file(), methodBlock, classAnnotation, methodRow,
-        methodIdentity, methodOutcome.value().isPresent());
+    boolean methodEscapeDeclined =
+        escapeDeclinedMediaEvidence(
+            scanner, question.file(), methodBlock, classAnnotation, methodRow,
+            methodIdentity, methodOutcome.value().isPresent()).present();
     // CodeRabbit round 2 (PR #263): the wildcard-ambiguity markers on the
     // media arms (visibility-only; null rows on the Spring arm). The
     // LADDER channel (#316): the per-kind marker fires only on the
@@ -362,7 +371,8 @@ final class FrameworkRouteValues {
                 FrameworkRouteValues.firstPresent(classWildcard, classEscape)),
         FrameworkRouteValues.firstPresent(
             routeAbstention(methodIdentity, methodOutcome.mirrorUnattributed()),
-            FrameworkRouteValues.firstPresent(methodWildcard, methodEscape)));
+            methodWildcard),
+        methodEscapeDeclined);
   }
 
   /**
@@ -370,8 +380,11 @@ final class FrameworkRouteValues {
    * block: the canonical consult drops every qualified spelling on an
    * escape-bearing file, so a qualified canonical occurrence with no
    * supplied value is a DROPPED value, never an absent one — the
-   * block's true media are unattributable and the existing
-   * route-values abstention carries the decline. Rows are null on
+   * block's true media are unattributable. The CLASS arm rides the
+   * existing route-values abstention (mark-only, miss-direction); the
+   * METHOD arm suppresses the route at the caller (the
+   * methodEscapeDeclined flag, CR-R12) — never the inherited class
+   * media into the selection criteria. Rows are null on
    * the Spring arm BY DESIGN: the Spring media are attributes of the
    * mapping annotation itself, so every dropped qualified spelling
    * also empties that block's path supply and the path lanes

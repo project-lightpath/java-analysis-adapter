@@ -227,17 +227,19 @@ final class WildcardBindingSkeletonTest {
 
   /**
    * A FORMAT-class ignorable MID-TOKEN in the single-type import
-   * (k353u's premise: javac KEEPS it — {@code jakart\u200Ca} names a
-   * package that does not exist, probed: package-does-not-exist)
-   * must never mint PROVEN over an import javac rejects — the
-   * normalization's superset strip must not fabricate identity (the
-   * mitigation-collateral divergent shape, probed: the seam minted
-   * PROVEN_CANONICAL before the guard). The shape declines; a raw
-   * ignorable is not a backslash-u escape so the escape gate does
-   * not fire — this guard is the boundary.
+   * resolves to the un-ignorable spelling — javac DROPS the whole
+   * ignorable class mid-token (the boundary-probe correction, probed
+   * against a guaranteed-present package: `import
+   * ja\u200Cva.util.List` compiles and resolves, exit 0, like every
+   * other isIdentifierIgnorable char). The normalization's superset
+   * strip is javac-faithful UNIFORMLY — the capture identifies the
+   * canonical import and the seam answers PROVEN_CANONICAL, the
+   * javac-faithful verdict. (The earlier mid-token-FORMAT guard was
+   * an over-decline against a confounded probe — reverted; the
+   * boundary-probe table is receipted in the revert commit.)
    */
   @Test
-  void midTokenFormatIgnorableImportDeclinesNeverProves()
+  void midTokenFormatIgnorableImportResolvesToProvenCanonical()
       throws IOException {
     Path root = root("midtoken-format-import");
     write(root, "demo/Usage.java",
@@ -248,13 +250,10 @@ final class WildcardBindingSkeletonTest {
             + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
             + " { return r; }\n"
             + "}\n");
-    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+    assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
         seamVerdict(root),
-        "the javac-unresolved import declines — never a fabricated "
-            + "PROVEN identity");
-    // The site still binds through the WILDCARD import (the
-    // javac-faithful outcome: the wildcard admits the site; the
-    // broken explicit import proves nothing).
+        "the ignorable-bearing canonical import identifies the "
+            + "canonical import — javac drops the ignorable mid-token");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of("/api/items"));
   }
@@ -421,53 +420,6 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * An escape-bearing file's QUALIFIED method media must never degrade
-   * into the class media: the route keeps its (correct) path and the
-   * decline rides the existing route-values abstention marker — the
-   * route is marked, never silently wrong. The escape-free control
-   * twin carries the qualified media textually with no marker.
-   */
-  @Test
-  void escapeDeclinedQualifiedMethodMediaMarksTheRoute() throws IOException {
-    Path root = root("escape-qualified-method-media");
-    write(root, "demo/Usage.java",
-        "package demo;\n"
-            + "import jakarta.ws.rs.Path;\n"
-            + "import jakarta.ws.rs.Consumes;\n"
-            + "import jakarta.ws.rs.GET;\n"
-            + "@Path(\"/api\") @Consumes(\"text/plain\") public class Usage {\n"
-            + "  int \\u0061ux = 1;\n"
-            + "  @Path(\"/items\") @jakarta.ws.rs.Consumes(\"application/json\") @GET"
-            + " public String h(String r) { return r; }\n"
-            + "}\n");
-    SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
-    assertEquals("route_values_mirror_unattributed",
-        routeAbstentionCode(facts, CALLEE),
-        "the escape-dropped qualified method media must mark the route — "
-            + "never the silent class-media inheritance: "
-            + facts.frameworkFacts());
-    // The escape-free control twin carries the qualified media
-    // textually — no marker.
-    Path controlRoot = root("escape-qualified-method-media-control");
-    write(controlRoot, "demo/Usage.java",
-        "package demo;\n"
-            + "import jakarta.ws.rs.Path;\n"
-            + "import jakarta.ws.rs.Consumes;\n"
-            + "import jakarta.ws.rs.GET;\n"
-            + "@Path(\"/api\") @Consumes(\"text/plain\") public class Usage {\n"
-            + "  @Path(\"/items\") @jakarta.ws.rs.Consumes(\"application/json\") @GET"
-            + " public String h(String r) { return r; }\n"
-            + "}\n");
-    SemanticCallFacts control = quarkusRoutes(temp, controlRoot);
-    assertRoutePaths(control, CALLEE, List.of("/api/items"));
-    assertRouteConsumes(control, CALLEE, List.of("application/json"));
-    assertEquals("", routeAbstentionCode(control, CALLEE),
-        "the escape-free twin carries the qualified media textually — "
-            + "no marker: " + control.frameworkFacts());
-  }
-
-  /**
    * An escape-bearing file's QUALIFIED class media must never degrade
    * into media-free silence: with no method override the route would
    * emit with NO media at all (the class constraint lost) — the
@@ -557,6 +509,141 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts control = springRoutes(temp, controlRoot);
     assertRoutePaths(control, CALLEE, List.of("/api/items"));
+  }
+
+  /**
+   * An escape-bearing file's QUALIFIED method media must never degrade
+   * into the inherited class media: the canonical consult dropped the
+   * occurrence, so the method's true media are unattributable — the
+   * route suppresses (a missed route, never a wrong-media attribute
+   * riding the selection criteria). Single-sourced from the marker
+   * computation; an authoritative mirror answer attributes and no
+   * suppression fires. The class arm stays mark-only (miss-direction).
+   */
+  @Test
+  void escapeDeclinedQualifiedMethodMediaSuppressesTheRoute()
+      throws IOException {
+    Path root = root("escape-qualified-method-media");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.Consumes;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") @Consumes(\"text/plain\") public class Usage {\n"
+            + "  int \\u0061ux = 1;\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.Consumes(\"application/json\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of());
+    // The suppression is silent (the F1 family's method-lane pin): no
+    // scan diagnostic — facts.diagnostics() is the scan channel (the
+    // routeDiagnostics helper reads a per-fact attribute and returns
+    // "" vacuously with zero facts).
+    assertTrue(facts.diagnostics().isEmpty(),
+        "pinned current behavior — the media-lane suppression emits no "
+            + "scan diagnostic: " + facts.diagnostics());
+    // The escape-free control twin carries the qualified media
+    // textually — the suppression above is the escape decline's alone.
+    Path controlRoot = root("escape-qualified-method-media-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.Consumes;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") @Consumes(\"text/plain\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.Consumes(\"application/json\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts control = quarkusRoutes(temp, controlRoot);
+    assertRoutePaths(control, CALLEE, List.of("/api/items"));
+    assertRouteConsumes(control, CALLEE, List.of("application/json"));
+    assertEquals("", routeAbstentionCode(control, CALLEE),
+        "the escape-free twin carries the qualified media textually — "
+            + "no marker: " + control.frameworkFacts());
+  }
+
+  /**
+   * The Produces twin (CR 5064164911's coverage ask): the qualified
+   * method Produces occurrence drops on the escape file — the route
+   * suppresses identically; the escape-free control keeps its
+   * produces value.
+   */
+  @Test
+  void escapeDeclinedQualifiedMethodProducesSuppressesTheRoute()
+      throws IOException {
+    Path root = root("escape-qualified-method-produces");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.Produces;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") @Produces(\"text/plain\") public class Usage {\n"
+            + "  int \\u0061ux = 1;\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.Produces(\"application/json\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of());
+    Path controlRoot = root("escape-qualified-method-produces-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.Produces;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") @Produces(\"text/plain\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.Produces(\"application/json\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts control = quarkusRoutes(temp, controlRoot);
+    assertRoutePaths(control, CALLEE, List.of("/api/items"));
+    assertRouteProduces(control, CALLEE, List.of("application/json"));
+    assertEquals("", routeAbstentionCode(control, CALLEE),
+        "the escape-free twin carries the qualified produces textually"
+            + " — no marker: " + control.frameworkFacts());
+  }
+
+  /**
+   * The Produes CLASS-scope coverage pin (CR 5064164911's coverage
+   * ask): the qualified class Produces occurrence drops on the escape
+   * file — the class arm stays MARK-ONLY (miss-direction: the class's
+   * own media are lost, no wrong-value inheritance); the escape-free
+   * control keeps its produces value.
+   */
+  @Test
+  void escapeDeclinedQualifiedClassProducesMarksTheRoute()
+      throws IOException {
+    Path root = root("escape-qualified-class-produces");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.Produces;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") @jakarta.ws.rs.Produces(\"text/plain\") public class Usage {\n"
+            + "  int \\u0061ux = 1;\n"
+            + "  @Path(\"/items\") @GET public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("route_values_mirror_unattributed",
+        routeAbstentionCode(facts, CALLEE),
+        "the escape-dropped qualified class produces marks the route "
+            + "(miss-direction, mark-only): " + facts.frameworkFacts());
+    Path controlRoot = root("escape-qualified-class-produces-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.Produces;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") @jakarta.ws.rs.Produces(\"text/plain\") public class Usage {\n"
+            + "  @Path(\"/items\") @GET public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts control = quarkusRoutes(temp, controlRoot);
+    assertRoutePaths(control, CALLEE, List.of("/api/items"));
+    assertRouteProduces(control, CALLEE, List.of("text/plain"));
+    assertEquals("", routeAbstentionCode(control, CALLEE),
+        "the escape-free twin carries the qualified produces textually"
+            + " — no marker: " + control.frameworkFacts());
   }
 
   /**
