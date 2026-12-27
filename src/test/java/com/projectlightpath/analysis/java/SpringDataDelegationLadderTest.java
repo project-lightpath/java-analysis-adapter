@@ -188,7 +188,7 @@ class SpringDataDelegationLadderTest {
    * default on a file whose blindness was swallowed.
    */
   @Test
-  void sameLineTerminatedImportEscapeSpelledQueryAbstains()
+  void sameLineTerminatedImportEscapeAbstainsTheCrudRedeclaration()
       throws IOException {
     SemanticCallFacts facts = analyze(List.of("""
         package demo;

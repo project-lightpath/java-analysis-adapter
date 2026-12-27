@@ -195,8 +195,8 @@ final class MintArbitrationImportGuards {
    * statements javac-grounded (the folded spellings resolved like
    * javac's), so an escape INSIDE an import statement no longer
    * blinds THE CONSULTS RIDING THIS PREDICATE (the @Query
-   * admission's requesting-file arms and the abstention reach — the
-   * arm-parity drift rule: the admission and its abstention must
+   * admission's requesting-file arms, the qualified-canonical root
+   * consult, and the abstention reach — the arm-parity drift rule: the admission and its abstention must
    * share one blindness view, or a declined spelling loses its
    * abstention and a DEFINITE default is minted over it); every
    * OTHER blanket escape consumer keeps its own receipt. An escape
@@ -214,11 +214,14 @@ final class MintArbitrationImportGuards {
    * territory). The extension serves the incomplete recovery spans
    * (javac's recovery stops at the parse error), stops at the first
    * line terminator (the territory never crosses lines), and a
-   * missing terminator keeps the span as-is (the tail stays blind).
-   * RESIDUALS: a FOLDED semicolon terminator ({@code \u003B}) evades
-   * the raw tail check, so the extension swallows same-line code —
-   * FAIL-OPEN, pre-existing; a degenerate recovery span (an empty
-   * body) extends the same way — FAIL-OPEN, pre-existing; a
+   * missing terminator at EOF keeps the span as-is (the tail stays
+   * blind). RESIDUALS: a FOLDED semicolon terminator
+   * ({@code \u003B}) evades the raw tail check, so the extension
+   * swallows same-line code — FAIL-OPEN, pre-existing; a MISSING
+   * semicolon with same-line code beyond (the recovery span stops
+   * mid-statement and the extension reaches the next same-line
+   * semicolon) mis-covers the same way — FAIL-OPEN, pre-existing
+   * (probed: the swallow persists identically pre- and post-fix); a
    * {@code ;} inside a trailing comment shortens the territory —
    * decline-direction; escapes in the raw text of string literals
    * count exactly like the blanket detector's semantics.

@@ -227,10 +227,12 @@ abstract class BoundedFrameworkModelSpringFacts extends BoundedFrameworkModelDyn
     }
     if (delegation.queryAdmissionDeclinedIdentities()
         .contains(delegation.repositoryMethod().identity())) {
-      // The wholesale escape decline: the admission was declined on an
-      // escape-bearing compilation unit, so the method's execution
-      // route is unprovable — abstain to the proxy identity, never a
-      // default backing.
+      // The wholesale escape decline: the admission was declined on
+      // an escape-blind compilation unit (the degradation lane or
+      // escapes outside import territory — the admission and this
+      // abstention share one facts-gated blindness view), so the
+      // method's execution route is unprovable — abstain to the proxy
+      // identity, never a default backing.
       return new DelegationSelection(
           "spring-data-proxy:" + delegation.candidate().ownerType()
               + "#" + delegation.repositoryMethod().name(),

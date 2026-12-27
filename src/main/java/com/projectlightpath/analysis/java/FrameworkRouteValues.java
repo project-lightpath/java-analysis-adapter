@@ -407,8 +407,12 @@ final class FrameworkRouteValues {
   /**
    * The class-media escape decline (the out10 2/4 HIGH fix): fires
    * when the class mirror stayed silent, the class's OWN media supply
-   * is empty (NOT the method-merged list), the file is
-   * escape-bearing, and the class block carries a qualified canonical
+   * is empty (NOT the method-merged list), the METHOD supplies no
+   * media of its own (a method-supplied override keeps the route -
+   * the effective media comes from the method), the file is
+   * escape-blind (the degradation lane or escapes OUTSIDE import
+   * territory; an import-position escape is javac-grounded and the
+   * consult admits), and the class block carries a qualified canonical
    * mapping occurrence the consult dropped. The Quarkus arm keys the
    * existing mark-only evidence; the Spring arm probes the
    * RequestMapping occurrence (the mixed class block's
@@ -445,7 +449,9 @@ final class FrameworkRouteValues {
   /**
    * The unified method-media escape decline (CR-R12 + the out9 3/4
    * HIGH): fires when the mirror stayed silent, the textual supply is
-   * empty, the file is escape-bearing, and the method block carries a
+   * empty, the file is escape-blind (the degradation lane or escapes
+   * OUTSIDE import territory; an import-position escape is
+   * javac-grounded and the consult admits), and the method block carries a
    * qualified canonical occurrence the consult dropped. The occurrence
    * probe reads the RAW block on both frameworks (both consults count
    * value-nested occurrences); the annotation and canonical set differ
@@ -479,8 +485,10 @@ final class FrameworkRouteValues {
 
   /**
    * The escape-declined qualified-canonical CLASS-media marker: the
-   * canonical consult drops every qualified spelling on an
-   * escape-bearing file, so a qualified canonical occurrence with no
+   * canonical consult drops every qualified spelling on the
+   * degradation lane and for escapes OUTSIDE import territory (an
+   * import-position escape is javac-grounded and the consult
+   * admits), so a qualified canonical occurrence with no
    * supplied value is a DROPPED value, never an absent one — the
    * class block's true media are unattributable and the existing
    * route-values abstention marks the built route (mark-only,

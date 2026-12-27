@@ -176,7 +176,8 @@ final class JavacFrameworkQualifierFamilies {
       return true;
     }
     // CR-R11 (5064147775): the wholesale escape decline at the qualifier
-    // seam. On an escape-bearing file the guarded consult drops every
+    // seam. On an escape-blind file (the degradation lane or escapes
+    // outside import territory) the guarded consult drops every
     // qualified canonical spelling, so a QUALIFIED CANONICAL occurrence
     // whose admitting-shape answer is non-empty is a DROPPED name,
     // never an absent one — the site declines
@@ -196,9 +197,12 @@ final class JavacFrameworkQualifierFamilies {
 
   /**
    * CR-R11 (5064147775): whether this textual occurrence is a QUALIFIED
-   * CANONICAL name-bearing qualifier annotation on an escape-bearing
-   * file — the guarded consult's certain drop (the escape check fires
-   * for ANY escape file). The canonical set is REUSED from the
+   * CANONICAL name-bearing qualifier annotation on an escape-blind
+   * file — the guarded consult's certain drop on the degradation lane
+   * and for escapes outside import territory (the LOCAL trigger is
+   * the blanket approximation: it also fires on import-position-escape
+   * files where the consult admits — over-decline, the threading-
+   * family residual). The canonical set is REUSED from the
    * spring-bean table; the admitting-shape answer is the null-file
    * consult (the escape-free answer). Cheapest first: the capture
    * filters, the table lookup, and the uncached whole-file escape

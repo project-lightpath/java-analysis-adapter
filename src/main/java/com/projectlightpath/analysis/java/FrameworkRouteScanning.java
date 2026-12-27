@@ -162,7 +162,9 @@ final class FrameworkRouteScanning {
       // qualified canonical class-level mapping the canonical consult
       // dropped (certain on the degradation lane and for escapes
       // OUTSIDE import territory; an import-position escape is
-      // javac-grounded and the consult admits) would emit the
+      // javac-grounded and the consult admits — the LOCAL trigger is
+      // the blanket approximation, over-declining there: the
+      // threading-family residual) would emit the
       // method routes WITHOUT the class prefix — the class's routes
       // suppress instead (a missed route, never a wrong prefix). The
       // probe masks annotation arguments while the consult's parity
@@ -494,7 +496,9 @@ final class FrameworkRouteScanning {
      * The wholesale escape decline at the route seam: the canonical
      * consult drops every qualified spelling on the degradation lane
      * and for escapes OUTSIDE import territory (an import-position
-     * escape is javac-grounded and the consult admits), so a
+     * escape is javac-grounded and the consult admits — the LOCAL
+     * trigger is the blanket approximation, over-declining there:
+     * the threading-family residual), so a
      * qualified canonical occurrence with an empty
      * method-path supply is a DROPPED path, never an absent one —
      * the route suppresses (a missed route, never the degraded
