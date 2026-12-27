@@ -205,7 +205,15 @@ final class WildcardBindingSuppliers {
     // CROSS-SLICE RECEIPT (S2b-3): this kind-gate lane's 3-arg
     // name-render reads (memberTypesOfName below) stay un-migrated —
     // the :94/:122 hunks ride S2b-3 by owner ruling; NOT migrated
-    // in S2a (the consumed-fact sweep's registered residual).
+    // in S2a (the consumed-fact sweep's registered residual). The
+    // lane's TEXTUAL header reads below are un-migrated in the SAME
+    // class (round-3 extension of the enumeration): the header at
+    // :209 is literal-masked but NOT comment-stripped (a
+    // /* extends Foo */ comment reads as a live extends), and the
+    // extends slice feeding typeNames at :228 carries no #399
+    // wildcard scan (a G<?> extends slice reduces to "G"); the
+    // :271 twin reads share both gaps. All three ride S2b-3 with
+    // the kind gate.
     String header = SourceMetadataScanner.maskStringLiterals(
         WildcardBindingUniverse.headerAtDeclaration(
             prefixType.file(), prefixType.declarationStart()));
@@ -1475,9 +1483,17 @@ final class WildcardBindingSuppliers {
           WildcardBindingUniverse.parsedFactsAt(
               resolved.file(), resolved.declarationStart());
       if (superFacts != null) {
+        // Round-3 union (the R17-4 twin): a NON-SEALED declaration
+        // with no extends/implements is a javac SEMANTIC error
+        // (parseErrorsInHeader == 0), so the clause presence checks
+        // alone would clear over the rejected hierarchy — the
+        // declaresNonSealed retain mirrors the prefix-side no-extends
+        // arm.
         return superFacts.parseErrorsInHeader() > 0
             || superFacts.extendsClause() != null
-            || !superFacts.implementsEntries().isEmpty();
+            || !superFacts.implementsEntries().isEmpty()
+            || WildcardBindingUniverse.declaresNonSealed(
+                resolved.file(), resolved.declarationStart());
       }
       String superHeader = SourceMetadataScanner.maskStringLiterals(
           SourceMetadataScanner.stripComments(
@@ -1486,11 +1502,14 @@ final class WildcardBindingSuppliers {
       // The stripComments discipline the prefix-side preparedHeader
       // carries (S2a round-1 parity fold): a `/* extends Foo */`
       // comment inside the superclass header must never read as a
-      // live extends.
+      // live extends. The declaresNonSealed twin of the facts arm
+      // rides the textual fallback too (round-3).
       return WildcardBindingUniverse.topLevelKeywordIndex(superHeader,
               "extends", 0) >= 0
           || WildcardBindingUniverse.topLevelKeywordIndex(superHeader,
-              "implements", 0) >= 0;
+              "implements", 0) >= 0
+          || WildcardBindingUniverse.declaresNonSealed(
+              resolved.file(), resolved.declarationStart());
     }
     if (inheritedTypes.size() > 1) {
       return true;
@@ -1702,7 +1721,7 @@ final class WildcardBindingSuppliers {
       // direct supertype can exist — the flag is false).
       return WildcardBindingUniverse.sealedSuperinterfaceAdmits(
           scanner, prefixType, implementsList, inProgress, false,
-          resolvedIdentities);
+          resolvedIdentities, preparedHeader);
     }
     if (!clause.parseable()) {
       // The unparseable clause retains (fail-closed), before any
@@ -1732,7 +1751,34 @@ final class WildcardBindingSuppliers {
                     scanner, prefixType, implementsList,
                     inProgress,
                     sealedSuperclassPresent(superResolution),
-                    resolvedIdentities));
+                    resolvedIdentities, preparedHeader));
+  }
+
+  /**
+   * The PRESENT-but-EMPTY implements reject, both lanes (round-3
+   * union): TEXTUAL — a present keyword with an empty parsed list is
+   * javac-rejected; FACTS — a present implementsEntries list whose
+   * names all vanish (non-extractable or wildcard) parses CLEAN (the
+   * rejection is attribution-time — probe probes-round3/e3: `class C
+   * implements I<?>[]` -> "unexpected type" with parseErrorsInHeader
+   * == 0), so the parse-error gate does not close the facts path.
+   * CLASS-kind only on the facts arm (an interface's
+   * implementsEntries ARE its extends list by the kind-paired
+   * mapping — present-empty is the interface's normal shape there).
+   */
+  private static boolean presentButEmptyImplementsEitherLane(
+      PermitsAstIndex.TypeFacts prefixFacts,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      String preparedHeader,
+      List<String> implementsList) {
+    if (prefixFacts == null) {
+      return presentButEmptyImplements(preparedHeader,
+          implementsList);
+    }
+    return !"interface".equals(
+               WildcardBindingUniverse.typeKind(prefixType))
+        && !prefixFacts.implementsEntries().isEmpty()
+        && implementsList.isEmpty();
   }
 
   /**
@@ -1774,9 +1820,13 @@ final class WildcardBindingSuppliers {
     // clause-less prefix. The illegal shapes produce header parse
     // errors retained by the gate above, so the presence checks and
     // kind-clause rejects below are the FALLBACK path's own.
-    if (prefixFacts == null
-        && presentButEmptyImplements(preparedHeader,
-            implementsList)) {
+    // The PRESENT-but-EMPTY implements reject, BOTH lanes: the
+    // textual arm reads the keyword + the parsed list; the facts
+    // twin (round-3 union) closes the attribution-time shape
+    // (probes-round3/e3: `class C implements I<?>[]` parses CLEAN,
+    // so the parse-error gate does not close the facts path).
+    if (presentButEmptyImplementsEitherLane(prefixFacts, prefixType,
+        preparedHeader, implementsList)) {
       return Boolean.FALSE;
     }
     if (annotationPrefix) {

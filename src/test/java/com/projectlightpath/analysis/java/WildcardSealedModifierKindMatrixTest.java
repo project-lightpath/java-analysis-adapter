@@ -21,6 +21,16 @@ import org.junit.jupiter.api.io.TempDir;
  * discipline: the head's compile stub admits unconditionally, so
  * the abstain cell FAILS at RED and the two controls PASS.
  *
+ * <p>COVERAGE RESIDUAL (round-3 union): the cells pin the FACTS arm
+ * (the index owns these clean fixtures, so ModifiersTree flags
+ * decide); the textual-fallback regex arm of the matrix — the
+ * {@code (final|sealed|non-sealed)} vs {@code (sealed|non-sealed)}
+ * kind-split pattern — is unreachable in this harness (forcing
+ * prefixFacts == null requires a file the index declines to parse;
+ * the malformed-header cells in the rung file pin the parse-error
+ * retain instead). The textual arm rides the #383 facts-first
+ * migration's cells.
+ *
  * <p>Every cell is deterministic and fires under any user.
  */
 final class WildcardSealedModifierKindMatrixTest {

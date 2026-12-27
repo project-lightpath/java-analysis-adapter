@@ -205,6 +205,9 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
   // literal-$ type NOT in L's scope) reads TRUE — the false-shadow
   // direction. The fix is #431's (the self-match exclusion);
   // behavior unchanged here per the owner disposition.
+  // PERF RECEIPT (#408-family): the double typeDeclarations
+  // materialization + the per-owner typeContaining recompute is
+  // quadratic-plus; the per-scanner memoization follow-up owns it.
   private static boolean enclosingPositionallyContainsOwner(
       SourceFile file, SourceMetadataScannerState.TypeInfo member,
       String ownerTypeName) {

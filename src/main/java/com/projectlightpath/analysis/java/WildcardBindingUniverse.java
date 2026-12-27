@@ -5183,8 +5183,12 @@ final class WildcardBindingUniverse {
       if (permitsIndex >= 0) {
         return false;
       }
+      // Round-3 threading: the header is built ONCE and threaded
+      // (implementsNames + the consult's #399 gate share it).
+      String prefixHeader = preparedHeaderOf(prefixType);
       return sealedSuperinterfaceAdmits(scanner, prefixType,
-          implementsNames(prefixType), inProgress);
+          implementsNames(prefixType, prefixHeader), inProgress,
+          false, new HashSet<>(), prefixHeader);
     }
     // The sealed-hierarchy modifier requirement (the r13-a receipt):
     // final, sealed, or non-sealed on the extending declaration.
@@ -5193,17 +5197,28 @@ final class WildcardBindingUniverse {
       return false;
     }
     // The admission (malformed gate, cross-file
-    // permits-omitted rule JLS 8.1.6, A13 entry matching) is the
-    // SHARED permitsEntryAdmitsSupertype consult. §35 + F1: the
+    // permits-omitted reject, A13 entry matching) is the
+    // SHARED permitsEntryAdmitsSupertype consult. The cross-file
+    // permits-omitted REJECT is javac-grounded by probe
+    // (probes-round3/i1+i2, pinned 17.0.21.1+2: a sealed class
+    // omitting permits with a subclass in ANOTHER file of the SAME
+    // package — one javac run — is REJECTED, "sealed class must
+    // have subclasses"; the round-3 JLS module-wide-inference claim
+    // does not hold at this shape; the same-CU inference is the
+    // permits-omitted arm's own).
+    // §35 + F1: the
     // cross-file sealed-superclass and superinterface admissions must
     // BOTH pass; the flag form subsumes the empty-implements guard.
     // The pre-built superHeader is REUSED (the facts==null arm
     // already paid the strip+mask chain; a null header means the
     // facts arm owns the file and the consult builds its own).
+    // Round-3 threading: the header is built ONCE and threaded.
+    String prefixHeader = preparedHeaderOf(prefixType);
     return permitsEntryAdmitsSupertype(scanner, resolved, prefixType,
         inProgress, superHeader)
         && sealedSuperinterfaceAdmits(scanner, prefixType,
-            implementsNames(prefixType), inProgress, true);
+            implementsNames(prefixType, prefixHeader),
+            inProgress, true, new HashSet<>(), prefixHeader);
   }
 
   /**
@@ -5261,15 +5276,18 @@ final class WildcardBindingUniverse {
           return false;
         }
       }
-      List<String> implementsNames = implementsNames(prefixType);
-      if (!implementsNames.isEmpty()) {
+      String prefixHeader = preparedHeaderOf(prefixType);
+      List<String> implementsList = implementsNames(prefixType,
+          prefixHeader);
+      if (!implementsList.isEmpty()) {
         // REGISTERED RESIDUAL (#400 follow-up, the ~5475 union row):
         // the fresh set means a cross-clause duplicate reaching this
         // consult through the NON-sealed branch (where the superclass
         // half is NOT a sealed adjudication) does not dedup — see the
         // 6-arg sealedSuperinterfaceAdmits javadoc.
         return sealedSuperinterfaceAdmits(scanner, prefixType,
-            implementsNames, inProgress);
+            implementsList, inProgress, false, new HashSet<>(),
+            prefixHeader);
       }
       // No implements clause: the R17-4 rule over the ordinary
       // superclass (non-sealed rejects, plain clears).
@@ -5283,10 +5301,12 @@ final class WildcardBindingUniverse {
         inProgress);
     // §35 + the F1 fold: the flag form subsumes the
     // empty-implements guard (a sealed superclass already provides
-    // the sealed direct supertype).
+    // the sealed direct supertype). Round-3 threading: header ONCE.
+    String sealedBranchHeader = preparedHeaderOf(prefixType);
     return superclassAdmits
         && sealedSuperinterfaceAdmits(scanner, prefixType,
-            implementsNames(prefixType), inProgress, true);
+            implementsNames(prefixType, sealedBranchHeader),
+            inProgress, true, new HashSet<>(), sealedBranchHeader);
   }
 
   /**
@@ -5326,8 +5346,12 @@ final class WildcardBindingUniverse {
    * arguments, so a wildcard-carrying {@code I<?>} reads the clean
    * "I" and the entry would sail through as an admitted clean name;
    * only a DIRECT type-argument {@code ?} (angle depth 1) is
-    * javac-rejected — nested wildcards are legal Java and never flag
-    * (the probes-wildcard-depth receipts, pinned 17.0.21.1+2);
+    * javac-rejected in EVERY supertype clause position — class
+    * implements AND interface/class extends (probes-round3/e1+e2,
+    * pinned 17.0.21.1+2: the round-3 "extends wildcards are legal"
+    * claim is REFUTED — "unexpected type" in both arms) — nested
+    * wildcards are legal Java and never flag
+    * (the probes-wildcard-depth receipts);
     * the type-parameter section's own {@code extends} bounds sit at
     * angle depth and never enter the slice — {@code
     * topLevelKeywordIndex} skips them; literals are masked;
@@ -5688,11 +5712,31 @@ final class WildcardBindingUniverse {
       Set<String> inProgress,
       boolean sealedSuperclassPresent,
       Set<String> preResolvedIdentities) {
+    return sealedSuperinterfaceAdmits(scanner, prefixType,
+        implementsNames, inProgress, sealedSuperclassPresent,
+        preResolvedIdentities, null);
+  }
+
+  /**
+   * The HEADER-THREADED form (round-3 union, 4/8-corroborated perf):
+   * {@code preBuiltHeader} is the caller's already-paid
+   * preparedHeaderOf chain — null means the consult builds its own
+   * (the once-and-thread discipline the Suppliers side established).
+   */
+  static boolean sealedSuperinterfaceAdmits(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      List<String> implementsNames,
+      Set<String> inProgress,
+      boolean sealedSuperclassPresent,
+      Set<String> preResolvedIdentities,
+      String preBuiltHeader) {
     // #399 (the TEXTUAL lane's own gate): a wildcard in the prefix's
     // clause slice makes the implements entries
     // present-but-never-admitted — retain, never a clear over the
     // shape javac rejects.
-    if (textualWildcardInClauses(preparedHeaderOf(prefixType))) {
+    if (textualWildcardInClauses(preBuiltHeader != null
+        ? preBuiltHeader : preparedHeaderOf(prefixType))) {
       return false;
     }
     boolean prefixHasModifier = extendingDeclarationHasSealedModifier(
