@@ -2410,11 +2410,13 @@ final class WildcardBindingUniverse {
     }
     // The SEALED-SUBCLASS MODIFIER requirement (CodeRabbit round 10
     // on #349, javac receipt: "sealed, non-sealed or final modifiers
-    // expected"): a permitted edge still requires the extending
-    // declaration to carry final, sealed, or non-sealed — a plain
-    // class extending a sealed superclass is error-typed even when
-    // listed. The extending declaration's header is the occurrence
-    // level's own.
+    // expected"), decided per-kind through
+    // extendingDeclarationHasSealedModifier's matrix (thread
+    // 5052243161): classes accept final, sealed, or non-sealed;
+    // INTERFACES require sealed or non-sealed (final is
+    // javac-rejected there, JLS 9.1.1.4); records and enums carry
+    // implicit final and read TRUE unconditionally. The extending
+    // declaration's header is the occurrence level's own.
     if (!extendingDeclarationHasSealedModifier(file, level)) {
       return false;
     }
@@ -5124,69 +5126,8 @@ final class WildcardBindingUniverse {
       return false;
     }
     if (samePhysicalFile(resolved.file(), prefixType.file())) {
-      // The same-file R17-4 gap:
-      // the delegation's non-sealed-superclass branch checks only
-      // the permits clause — the R18-2/B.1 fold: the
-      // superinterface consult runs for PLAIN prefixes too (the
-      // modifier requirement rejects them over a sealed
-      // superinterface — javac "sealed, non-sealed or final
-      // modifiers expected"); the sealed-superclass shapes stay
-      // with the full same-file machinery (the modifier rules
-      // ride sealedPermitsOccurrence's own branches).
-      if (!superclassIsSealed(resolved.file(),
-              resolved.declarationStart())) {
-        // The G2 fold: the
-        // FACTS-FIRST arm — a unicode-escaped permits spelling
-        // (JLS 3.3 folds before lexing; javac rejects in Attr, so
-        // parseErrorsInHeader==0 and no upstream facts gate
-        // retains it) is invisible to the textual keyword scan;
-        // the parsed permits presence decides when the index owns
-        // the file, the textual scan stays the fallback.
-        PermitsAstIndex.TypeFacts superFacts = parsedFactsAt(
-            resolved.file(), resolved.declarationStart());
-        // The textual header is read ONLY on the fallback path (the
-        // supplier-lane hot-path discipline). The plan-§4 uniform
-        // gate every sibling facts arm applies: a parse error inside
-        // the header window RETAINS — the permits
-        // list can parse back empty over an
-        // error-typed header (the F5 empty-slice rule), reading
-        // permits-absent where the textual arm would have declined.
-        if (superFacts != null) {
-          if (superFacts.parseErrorsInHeader() > 0
-              || !superFacts.permits().isEmpty()) {
-            return false;
-          }
-        } else {
-          // The header is read ONCE into a local — the full
-          // slice+strip+mask chain is the fallback arm's hot-path
-          // cost.
-          String fallbackHeader = preparedHeaderOf(resolved);
-          if (malformedPermitsIndex(fallbackHeader, 0) >= 0
-              || positionalPermitsIndex(fallbackHeader, 0) >= 0) {
-            return false;
-          }
-        }
-        List<String> implementsNames = implementsNames(prefixType);
-        if (!implementsNames.isEmpty()) {
-          return sealedSuperinterfaceAdmits(scanner, prefixType,
-              implementsNames, inProgress);
-        }
-        // No implements clause: the R17-4 rule over the ordinary
-        // superclass (non-sealed rejects, plain clears).
-        return !declaresNonSealed(prefixType.file(),
-            prefixType.declarationStart());
-      }
-      // The sealed-SUPERCLASS and the
-      // superinterface admission must BOTH pass.
-      boolean superclassAdmits = sealedPermitsOccurrence(scanner,
-          prefixType.file(), prefixType.declaredName(), resolved,
+      return sameFileSealedEdgeAdmits(scanner, prefixType, resolved,
           inProgress);
-      // §35 + the F1 fold: the flag form subsumes the
-      // empty-implements guard (a sealed superclass already provides
-      // the sealed direct supertype).
-      return superclassAdmits
-          && sealedSuperinterfaceAdmits(scanner, prefixType,
-              implementsNames(prefixType), inProgress, true);
     }
     // D04 (#428): the cross-file arm is FACTS-FIRST — the superHeader
     // build and the malformed-permits gate run ONLY on the
@@ -5249,6 +5190,84 @@ final class WildcardBindingUniverse {
     // BOTH pass; the flag form subsumes the empty-implements guard.
     return permitsEntryAdmitsSupertype(scanner, resolved, prefixType,
         inProgress)
+        && sealedSuperinterfaceAdmits(scanner, prefixType,
+            implementsNames(prefixType), inProgress, true);
+  }
+
+  /**
+   * The SAME-FILE arm of the supplier sealed-edge admission: the
+   * non-sealed-superclass branch checks only the permits clause
+   * (facts-first, textual fallback) and dispatches to the
+   * superinterface consult or the R17-4 non-sealed clear; a sealed
+   * superclass keeps the full same-file machinery — the superclass
+   * and superinterface admissions must BOTH pass (§35 + F1).
+   */
+  private static boolean sameFileSealedEdgeAdmits(
+      SourceMetadataScanner scanner,
+      ResolvedType prefixType,
+      ResolvedType resolved,
+      Set<String> inProgress) {
+    // The same-file R17-4 gap:
+    // the delegation's non-sealed-superclass branch checks only
+    // the permits clause — the R18-2/B.1 fold: the
+    // superinterface consult runs for PLAIN prefixes too (the
+    // modifier requirement rejects them over a sealed
+    // superinterface — javac "sealed, non-sealed or final
+    // modifiers expected"); the sealed-superclass shapes stay
+    // with the full same-file machinery (the modifier rules
+    // ride sealedPermitsOccurrence's own branches).
+    if (!superclassIsSealed(resolved.file(),
+            resolved.declarationStart())) {
+      // The G2 fold: the
+      // FACTS-FIRST arm — a unicode-escaped permits spelling
+      // (JLS 3.3 folds before lexing; javac rejects in Attr, so
+      // parseErrorsInHeader==0 and no upstream facts gate
+      // retains it) is invisible to the textual keyword scan;
+      // the parsed permits presence decides when the index owns
+      // the file, the textual scan stays the fallback.
+      PermitsAstIndex.TypeFacts superFacts = parsedFactsAt(
+          resolved.file(), resolved.declarationStart());
+      // The textual header is read ONLY on the fallback path (the
+      // supplier-lane hot-path discipline). The plan-§4 uniform
+      // gate every sibling facts arm applies: a parse error inside
+      // the header window RETAINS — the permits
+      // list can parse back empty over an
+      // error-typed header (the F5 empty-slice rule), reading
+      // permits-absent where the textual arm would have declined.
+      if (superFacts != null) {
+        if (superFacts.parseErrorsInHeader() > 0
+            || !superFacts.permits().isEmpty()) {
+          return false;
+        }
+      } else {
+        // The header is read ONCE into a local — the full
+        // slice+strip+mask chain is the fallback arm's hot-path
+        // cost.
+        String fallbackHeader = preparedHeaderOf(resolved);
+        if (malformedPermitsIndex(fallbackHeader, 0) >= 0
+            || positionalPermitsIndex(fallbackHeader, 0) >= 0) {
+          return false;
+        }
+      }
+      List<String> implementsNames = implementsNames(prefixType);
+      if (!implementsNames.isEmpty()) {
+        return sealedSuperinterfaceAdmits(scanner, prefixType,
+            implementsNames, inProgress);
+      }
+      // No implements clause: the R17-4 rule over the ordinary
+      // superclass (non-sealed rejects, plain clears).
+      return !declaresNonSealed(prefixType.file(),
+          prefixType.declarationStart());
+    }
+    // The sealed-SUPERCLASS and the
+    // superinterface admission must BOTH pass.
+    boolean superclassAdmits = sealedPermitsOccurrence(scanner,
+        prefixType.file(), prefixType.declaredName(), resolved,
+        inProgress);
+    // §35 + the F1 fold: the flag form subsumes the
+    // empty-implements guard (a sealed superclass already provides
+    // the sealed direct supertype).
+    return superclassAdmits
         && sealedSuperinterfaceAdmits(scanner, prefixType,
             implementsNames(prefixType), inProgress, true);
   }
@@ -5531,100 +5550,21 @@ final class WildcardBindingUniverse {
           prefixType.file(), prefixType.declaredName(), name,
           inProgress, true);
       if (resolution.abstain() || resolution.resolved() == null) {
-        // The G1 fold: the A6
-        // carve-out, INTERFACE prefixes only — their implementsNames
-        // carry the EXTENDS list the extends half already validated, so
-        // re-adjudicating an A6-exempt unresolvable name poisons the
-        // admission (Q17bv false-UNPROVABLE). CLASS prefixes keep the
-        // undecidable discipline (Q17ae: a dangling implements name
-        // beside an admitting sealed one retains).
-        if (!"interface".equals(typeKind(prefixType))) {
+        if (unresolvableImplementsRetains(scanner, prefixType, name)) {
           sawUndecidable = true;
-        } else if (scopedAbstentionTracesTypeParameter(
-            prefixType.file(), prefixType.declaredName(), name)) {
-          // The sibling gate: a
-          // type-parameter superinterface is javac-rejected too
-          // ("unexpected type", probe r24-3b) — never the A6
-          // binary-only miss; retain (fail-closed).
-          sawUndecidable = true;
-        } else {
-          int lastDot = name.lastIndexOf('.');
-          String simple = lastDot < 0 ? name
-              : name.substring(lastDot + 1);
-          if (WildcardBindingSuppliers.anySourceDeclaration(scanner,
-                  simple)) {
-            sawUndecidable = true;
-          }
         }
         continue;
       }
-      ResolvedType supertype = resolution.resolved();
-      // #400: the SHARED declaration-identity set — an implements
-      // target resolving to a declaration the extends half (or an
-      // earlier implements name) already resolved is a repeated
-      // supertype and rejects, never a double admission.
-      String targetIdentity = supertype.file().path()
-          + "::" + supertype.declarationStart();
-      if (preResolvedIdentities.contains(targetIdentity)) {
+      ImplementsTargetVerdict verdict = implementsTargetAdmits(
+          scanner, prefixType, prefixHasModifier,
+          resolution.resolved(), inProgress, preResolvedIdentities,
+          resolvedSupertypes);
+      if (verdict == ImplementsTargetVerdict.REJECT) {
         return false;
       }
-      preResolvedIdentities.add(targetIdentity);
-      // A repeated direct
-      // supertype ("repeated interface", r24-2) must not admit twice
-      // — the key is (file, declarationStart), the E2 dedup
-      // discipline.
-      if (resolvedSupertypes.stream().anyMatch(seen ->
-          samePhysicalFile(seen.file(), supertype.file())
-              && seen.declarationStart()
-                  == supertype.declarationStart())) {
-        return false;
+      if (verdict == ImplementsTargetVerdict.ADMIT) {
+        anyAdmitted = true;
       }
-      resolvedSupertypes.add(supertype);
-      // #404 (the r16-3 superclass-arm twin): a resolved implements
-      // target carrying permits WITHOUT the sealed modifier is
-      // javac-rejected source ("invalid permits clause") — reject
-      // before the kind/sealed checks, never a clear over the
-      // error-typed hierarchy; ordinary non-sealed targets fall
-      // through unchanged.
-      if (!superclassIsSealed(supertype.file(),
-              supertype.declarationStart())) {
-        PermitsAstIndex.TypeFacts targetFacts = parsedFactsAt(
-            supertype.file(), supertype.declarationStart());
-        boolean permitsWithoutSealed = targetFacts != null
-            ? !targetFacts.permits().isEmpty()
-            : positionalPermitsIndex(preparedHeaderOf(supertype), 0)
-                >= 0;
-        if (permitsWithoutSealed) {
-          return false;
-        }
-      }
-      // Every
-      // resolved implements target must be INTERFACE-kind — a class
-      // target rejects the whole hierarchy.
-      if (!"interface".equals(typeKind(supertype))) {
-        return false;
-      }
-      // An ANNOTATION
-      // interface IS a valid supertype (javac's Attr.checkBase only
-      // requires the INTERFACE flag) — never an isAnnotation
-      // reject here (the false-UNPROVABLE direction).
-      if (!superclassIsSealed(supertype.file(),
-              supertype.declarationStart())) {
-        continue;
-      }
-      // A sealed direct supertype exists: the modifier
-      // requirement applies regardless of admission.
-      if (!prefixHasModifier) {
-        return false;
-      }
-      // Any/all discipline (JLS 8.1.1.2/9.1.1.3): the prefix
-      // must be a permitted subtype of EVERY resolved sealed direct
-      // supertype — a single non-admitting one retains.
-      if (!permitsEntryAdmitsSupertype(scanner, supertype, prefixType,
-          inProgress)) {
-        return false;
-      }
-      anyAdmitted = true;
     }
     if (sawUndecidable) {
       return false;
@@ -5642,6 +5582,134 @@ final class WildcardBindingUniverse {
     // No sealed superinterface found: the R17-4 rule.
     return !declaresNonSealed(prefixType.file(),
         prefixType.declarationStart());
+  }
+
+  /** The per-target implements verdict: REJECT fails the whole
+   *  admission, SKIP keeps the loop (an ordinary non-sealed target),
+   *  ADMIT keeps the loop and marks a sealed supertype admitted. */
+  private enum ImplementsTargetVerdict {
+    REJECT, SKIP, ADMIT
+  }
+
+  /**
+   * The unresolvable-implements arm: whether an abstaining/unhit
+   * implements name RETAINS (fail-closed) — the A6 carve-out,
+   * INTERFACE prefixes only (their implementsNames carry the
+   * extends list the extends half already validated), with the
+   * type-parameter sibling gate and the any-source-declaration
+   * criterion closing the two non-exempt abstention classes.
+   */
+  private static boolean unresolvableImplementsRetains(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      String name) {
+    // The G1 fold: the A6
+    // carve-out, INTERFACE prefixes only — their implementsNames
+    // carry the EXTENDS list the extends half already validated, so
+    // re-adjudicating an A6-exempt unresolvable name poisons the
+    // admission (Q17bv false-UNPROVABLE). CLASS prefixes keep the
+    // undecidable discipline (Q17ae: a dangling implements name
+    // beside an admitting sealed one retains).
+    if (!"interface".equals(typeKind(prefixType))) {
+      return true;
+    }
+    // The sibling gate: a
+    // type-parameter superinterface is javac-rejected too
+    // ("unexpected type", probe r24-3b) — never the A6
+    // binary-only miss; retain (fail-closed).
+    if (scopedAbstentionTracesTypeParameter(
+        prefixType.file(), prefixType.declaredName(), name)) {
+      return true;
+    }
+    int lastDot = name.lastIndexOf('.');
+    String simple = lastDot < 0 ? name
+        : name.substring(lastDot + 1);
+    return WildcardBindingSuppliers.anySourceDeclaration(scanner,
+        simple);
+  }
+
+  /**
+   * The per-target implements gate for one RESOLVED supertype: the
+   * #400 shared-identity reject, the E2 same-file dedup, the #404
+   * permits-without-sealed reject, the interface-kind check, the
+   * sealed-modifier requirement, and the permits admission —
+   * SKIP for an ordinary non-sealed target, ADMIT for an admitted
+   * sealed one, REJECT for any failed gate.
+   */
+  private static ImplementsTargetVerdict implementsTargetAdmits(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      boolean prefixHasModifier,
+      ResolvedType supertype,
+      Set<String> inProgress,
+      Set<String> preResolvedIdentities,
+      List<ResolvedType> resolvedSupertypes) {
+    // #400: the SHARED declaration-identity set — an implements
+    // target resolving to a declaration the extends half (or an
+    // earlier implements name) already resolved is a repeated
+    // supertype and rejects, never a double admission.
+    String targetIdentity = supertype.file().path()
+        + "::" + supertype.declarationStart();
+    if (preResolvedIdentities.contains(targetIdentity)) {
+      return ImplementsTargetVerdict.REJECT;
+    }
+    preResolvedIdentities.add(targetIdentity);
+    // A repeated direct
+    // supertype ("repeated interface", r24-2) must not admit twice
+    // — the key is (file, declarationStart), the E2 dedup
+    // discipline.
+    if (resolvedSupertypes.stream().anyMatch(seen ->
+        samePhysicalFile(seen.file(), supertype.file())
+            && seen.declarationStart()
+                == supertype.declarationStart())) {
+      return ImplementsTargetVerdict.REJECT;
+    }
+    resolvedSupertypes.add(supertype);
+    // #404 (the r16-3 superclass-arm twin): a resolved implements
+    // target carrying permits WITHOUT the sealed modifier is
+    // javac-rejected source ("invalid permits clause") — reject
+    // before the kind/sealed checks, never a clear over the
+    // error-typed hierarchy; ordinary non-sealed targets fall
+    // through unchanged.
+    if (!superclassIsSealed(supertype.file(),
+            supertype.declarationStart())) {
+      PermitsAstIndex.TypeFacts targetFacts = parsedFactsAt(
+          supertype.file(), supertype.declarationStart());
+      boolean permitsWithoutSealed = targetFacts != null
+          ? !targetFacts.permits().isEmpty()
+          : positionalPermitsIndex(preparedHeaderOf(supertype), 0)
+              >= 0;
+      if (permitsWithoutSealed) {
+        return ImplementsTargetVerdict.REJECT;
+      }
+    }
+    // Every
+    // resolved implements target must be INTERFACE-kind — a class
+    // target rejects the whole hierarchy.
+    if (!"interface".equals(typeKind(supertype))) {
+      return ImplementsTargetVerdict.REJECT;
+    }
+    // An ANNOTATION
+    // interface IS a valid supertype (javac's Attr.checkBase only
+    // requires the INTERFACE flag) — never an isAnnotation
+    // reject here (the false-UNPROVABLE direction).
+    if (!superclassIsSealed(supertype.file(),
+            supertype.declarationStart())) {
+      return ImplementsTargetVerdict.SKIP;
+    }
+    // A sealed direct supertype exists: the modifier
+    // requirement applies regardless of admission.
+    if (!prefixHasModifier) {
+      return ImplementsTargetVerdict.REJECT;
+    }
+    // Any/all discipline (JLS 8.1.1.2/9.1.1.3): the prefix
+    // must be a permitted subtype of EVERY resolved sealed direct
+    // supertype — a single non-admitting one retains.
+    if (!permitsEntryAdmitsSupertype(scanner, supertype, prefixType,
+        inProgress)) {
+      return ImplementsTargetVerdict.REJECT;
+    }
+    return ImplementsTargetVerdict.ADMIT;
   }
 
   /**
@@ -5716,6 +5784,9 @@ final class WildcardBindingUniverse {
       }
     }
     if (prefixSimpleName == null) {
+      // UNREACHABLE for source-resolved prefixes — the start comes
+      // from typeDeclarations-backed resolution, so the loop above
+      // always finds the declaration; the split serves other callers.
       String declared = prefixType.declaredName();
       prefixSimpleName = declared.substring(
           Math.max(declared.lastIndexOf('$'),
