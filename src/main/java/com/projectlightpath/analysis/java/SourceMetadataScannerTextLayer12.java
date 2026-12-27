@@ -169,15 +169,13 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
         continue;
       }
       if (ownerNestedInEnclosing(file, ownerTypeName, enclosing)
-          // The #443 D19/D20 enclosing-side IDENTITY tie — the
-          // member's ACTUAL
-          // enclosing declaration (by position) must contain the
-          // owner. The K90 filter never excludes MEMBERS of local
-          // classes (isLocalType is false for them), and a local's
-          // `$`-ordinal render string-equals a literal-`$` type,
-          // so the render alone lies (the render collision; the
-          // owner is not inside the local, the shadow never
-          // fires at javac).
+          // The #443 D19/D20 enclosing-side IDENTITY tie (contract):
+          // the member's ACTUAL enclosing declaration (by position)
+          // must contain the owner — the same conjunct as the
+          // body-scoped form; it binds the NON-colliding identity
+          // shapes (on the local-class render-collision shape the
+          // encloser self-matches and the tie is vacuous there —
+          // that shape's handling is #431's).
           && enclosingPositionallyContainsOwner(file, type, ownerTypeName)) {
         return true;
       }

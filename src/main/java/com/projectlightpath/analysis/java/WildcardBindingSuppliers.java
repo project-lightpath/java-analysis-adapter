@@ -1472,17 +1472,18 @@ final class WildcardBindingSuppliers {
         inProgress)) {
       return true;
     }
-    // Round-4/5 union (the inherited-arm R17-4/F1 composition), AFTER
-    // the cheap immediate-edge gates (round-5 perf order): the REAL
-    // sealedSuperclassPresent flag threads here (round-5 fix — the
-    // round-4 gate hardcoded false, re-applying the R17-4 reject over
-    // the LEGAL non-sealed-over-sealed shape, probe
-    // probes-round5/i1); the empty-implements consult is the F1 fold
-    // (sealed superclass admits) or the R17-4 tail (non-sealed over
-    // ordinary retains, probe probes-round5/i2). This arm is
-    // reachable only WITHOUT an implements clause (the early retain),
-    // so the consult is the modifier-rule composition, never an
-    // implements walk.
+    // The inherited-arm R17-4/F1 composition, AFTER the cheap
+    // immediate-edge gates (perf order): the REAL
+    // sealedSuperclassPresent flag threads here (the F1 fold: the
+    // modifier rule rides the superclass admission; the implements
+    // fallback must not re-apply the reject); the empty-implements
+    // consult admits (sealed superclass) or retains (the R17-4
+    // tail over non-sealed/ordinary). Reached when the clause read
+    // reports no extends AND no implements clause; on the facts
+    // lane the implementsClause flag is kind-masked for INTERFACE
+    // prefixes, so an interface prefix with an ILLEGAL implements
+    // clause reaches this arm too — the consult here is the
+    // modifier-rule composition, never an implements walk.
     String prefixHeader =
         WildcardBindingUniverse.preparedHeaderOf(prefixType);
     if (!WildcardBindingUniverse.sealedSuperinterfaceAdmits(scanner,
