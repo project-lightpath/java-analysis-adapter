@@ -1776,7 +1776,7 @@ final class WildcardBindingUniverse {
       if (entry.wildcardPresent() || entry.arrayPresent()) {
         return new ExtendsClause(true, true, List.of());
       }
-      if (entry.extractable() && !entry.wildcardPresent()) {
+      if (entry.extractable()) {
         names.add(entry.spelling());
       }
     }

@@ -99,17 +99,20 @@ final class PermitsAstIndex {
    * whether the name was extractable at all (recovered
    * {@code ErroneousTree}/empty entries are not: they read as the
    * classpath shape the sibling gates already ignore, the #264
-   * sibling-side residual — an ARRAY entry is NOT that class:
-   * arrays are javac-rejected in every supertype position at
-   * attribution time, so {@code arrayPresent} (#399) marks them
-   * present-but-never-admitted). {@code wildcardPresent} (#399) is set
-    * when the entry's OWN (first-level) type arguments contained a
-    * wildcard ({@code I<?>} reduces to {@code I}; a DIRECT argument
-    * wildcard is javac-rejected in every supertype clause position
-    * while NESTED wildcards like {@code I<L<?>>} are legal Java
-    * and must not flag): the entry is present-but-never-admitted,
-    * the same observable as {@code extractable == false} at the
-    * entry-based consumers.
+   * sibling-side residual — an ARRAY entry is NOT that class, and
+   * it is NOT extractable either: `I[]` takes the fallback branch
+   * with an EMPTY spelling, because arrays are javac-rejected in
+   * every supertype position at attribution time (parse-clean) —
+   * {@code arrayPresent} (#399) is the ONLY never-admitted marker
+   * an array entry carries; the extractable-keyed filters never
+   * see it by name). {@code wildcardPresent} (#399) is set
+   * when the entry's OWN (first-level) type arguments contained a
+   * wildcard ({@code I<?>} reduces to {@code I}; a DIRECT argument
+   * wildcard is javac-rejected in every supertype clause position
+   * while NESTED wildcards like {@code I<L<?>>} are legal Java
+   * and must not flag): the entry is present-but-never-admitted,
+   * the same observable as {@code extractable == false} at the
+   * entry-based consumers.
    */
   record SupertypeEntry(
       boolean simple, String spelling, String dottedForm, long start,

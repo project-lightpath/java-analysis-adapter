@@ -1537,12 +1537,15 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Decision: the slice probes resolve — the generic strip and the
-   * annotation-qualified arm both ADMIT (assertTrue on
-   * sealedSuperinterfaceAdmits with the STRIPPED spellings the
-   * production entries read produces).
+   * Decision: the slice probes resolve — the consult ADMITS over the
+   * SUPPLIED list; the stripping itself is the facts ENTRIES read's
+   * job, pinned by its own cells — this cell supplies the already-
+   * stripped spellings that read produces (the generic arm's
+   * {@code Box}, the annotation-qualified arm's entry).
    *
-   * <p>Q17bh (pin — the slice probes, round-2 union scope note): the cell pins the CONSULT's contract over the supplied list — the strip itself is the facts ENTRIES read's job (the round-3 comment-strip cell pins the textual reader directly; the annotation strip rides the same facts read); generic strips and resolves; the annotation-qualified arm carries a TYPE_USE fixture annotation — the consult resolves the (facts-read-supplied) annotation-qualified entry (the over-decline stays scoped to the textual fallback, whose slice cannot strip the annotation).
+   * <p>Q17bh: the generic and annotation-qualified arms of the
+   * supplied-list contract; the over-decline stays scoped to the
+   * textual fallback, whose slice cannot strip the annotation.
    */
   @Test
   void sliceProbeGenericAndAnnotationQualifiedNames()
@@ -2143,19 +2146,17 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: the escaped interface-implements keyword RETAINS —
    * assertFalse on hierarchyEdgesValid.
    *
-   * <p>Q17bs (RED — the escaped implements keyword): an
-   * interface-implements clause spelled with a UNICODE-ESCAPED
-   * keyword ({@code \u0069mplements}) — javac-rejected identically
-   * to the literal spelling, but invisible to every textual read in
-   * the predicate; the parse-only index's HEADER-ERROR fact retains.
-   
-   *
-   * <p>Round-5 scope note: the fixture's implements-with-no-list is a
-   * javac PARSE error, so this cell's retain is dominated by the
-   * parse-error gate — the DISCRIMINATING facts-arm shape (parse-clean,
-   * entries non-extractable: {@code implements I<?>[]}, probe
-   * probes-round3/e3) is pinned by presentButEmptyNonExtractableRetains
-   * below.*/
+   * <p>Q17bs: an interface-implements clause spelled with a
+   * UNICODE-ESCAPED keyword ({@code \u0069mplements}) —
+   * javac-rejected identically to the literal spelling, but
+   * invisible to every textual read in the predicate; the
+   * parse-only index's HEADER-ERROR fact retains. The fixture's
+   * implements-with-no-list is a javac PARSE error, so this
+   * cell's retain is dominated by the parse-error gate — the
+   * DISCRIMINATING facts-arm shape (parse-clean, entries
+   * non-extractable: {@code implements I<?>[]}) is pinned by
+   * presentButEmptyNonExtractableRetains below.
+   */
   @Test
   void escapedInterfaceImplementsKeywordRetains() throws IOException {
     Path root = root("q17bs-escaped-implements");
@@ -2339,7 +2340,7 @@ final class WildcardOnDemandSupplierRungTest {
         "package p;\n"
             + "class Ordinary {\n"
             + "}\n"
-            + "sealed interface I permits GoodChild {\n"
+            + "sealed interface I permits GoodChild, PlainChild {\n"
             + "}\n"
             + "public class PlainChild extends Ordinary implements I {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
@@ -2670,13 +2671,13 @@ final class WildcardOnDemandSupplierRungTest {
    * entry carries a wildcard makes the edge validation RETAIN —
    * assertFalse on supplierEdgeValid (#399's back-edge cell).
    *
-   * <p>#399 (RED, the back edge): an interface P extending an
+   * <p>#399 (the back edge): an interface P extending an
    * interface S whose own supertype entry carries a WILDCARD
    * ({@code S extends I<?>}) — the cyclic guard's back-edge read
-   * consumes S's kind-paired entries; the pre-fix spelling reduction
-   * strips the wildcard and the back edge reads clean, letting the
-   * edge admit over S's error-typed hierarchy. The wildcardPresent
-   * back-edge entry must retain. S and P share ONE file (the
+   * is the FIRST gate over S's error-typed hierarchy (the edge
+   * consult's own clause read backstops the same wildcard; this
+   * cell pins the END-TO-END retain over the composition, not the
+   * back-edge gate in isolation). S and P share ONE file (the
    * back-edge read is the same-file consult).
    */
   @Test
