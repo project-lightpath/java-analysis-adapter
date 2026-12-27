@@ -1718,15 +1718,16 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: a parseable-but-nameless extends slice RETAINS —
    * assertFalse on hierarchyEdgesValid (round-5 reshape).
    *
-   * <p>Q17bo (RED; round-5 reshape — the fixture's extends-with-no-list
-   * is a javac PARSE error, so the facts-arm cell was shadowed by
+   * <p>Q17bo (the fixture's extends-with-no-list is a javac PARSE
+   * error, so the facts-arm cell was shadowed by
    * hierarchyEdgesValid's parse-error gate and pinned nothing on the
    * R10-8 arm): the R10-8 empty-slice retention lives on the TEXTUAL
    * fallback (an unparsed file's slice can be nameless WITHOUT a
    * parse error — no parse-clean facts shape exists, the grammar
    * requires a type list). The cell pins the TEXTUAL reader
-   * directly: parseExtendsClause over the nameless slice reads
-   * hasExtends &amp; &amp;!parseable, and the empty-slice rule retains.
+   * directly: parseExtendsClause over the whitespace-nameless slice
+   * reads hasExtends &amp;&amp; parseable &amp;&amp; empty names, and
+   * the empty-slice rule retains (zero names never clear).
    */
   @Test
   void interfaceWithEmptyExtendsSliceRetains() throws IOException {
@@ -2955,9 +2956,14 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: the inherited arm RETAINS a non-sealed prefix over an
-   * ORDINARY superclass — assertFalse on onDemandSupplierPresent
-   * (round-5; probe probes-round5/i2: "non-sealed modifier not
-   * allowed here" — the R17-4 reject over javac-rejected source).
+   * ORDINARY superclass — assertTrue on onDemandSupplierPresent
+   * (the retain observable: a non-sealed declaration with no sealed
+   * supertype is javac-rejected source, so the consult retains,
+   * never a clear). The boolean cannot discriminate the
+   * sealedSuperclassPresent wiring at predicate level — the
+   * reason-channel seam (S2b-1) owns that discrimination; this
+   * cell pins the correct post-fix behavior so a regression to a
+   * clear (false) fires.
    */
   @Test
   void inheritedArmNonSealedOverOrdinaryRetains() throws IOException {
@@ -2981,5 +2987,119 @@ final class WildcardOnDemandSupplierRungTest {
         "the non-sealed-over-ordinary shape is javac-rejected — the"
             + " consult RETAINS (supplier-unknown), never a clear"
             + " (false) over the illegal hierarchy");
+  }
+
+  /**
+   * Decision: an ARRAY entry in the extends clause RETAINS — assertFalse
+   * on hierarchyEdgesValid (#399: an array type is javac-rejected in
+   * every supertype position at attribution time; the entry must read
+   * present-but-never-admitted, never dropped behind a live sibling).
+   *
+   * <p>The plain-array-with-sibling shape: `extends A[], B` parses
+   * clean (the rejection is attribution-time), so the parse-error gate
+   * never fires; a reader that silently drops the array entry admits
+   * over the sibling.
+   */
+  @Test
+  void interfaceExtendsWithPlainArrayRetains() throws IOException {
+    Path root = root("r6a-extends-plain-array");
+    write(root, "p/A.java",
+        "package p;\n"
+            + "public interface A {\n"
+            + "}\n");
+    write(root, "p/B.java",
+        "package p;\n"
+            + "public interface B {\n"
+            + "}\n");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public interface I extends A[], B {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("r6a-extends-plain-array", root, "p.I"),
+        "an array supertype entry is javac-rejected source — the"
+            + " clause must retain, never admit over the sibling");
+  }
+
+  /**
+   * Decision: a WILDCARD-UNDER-ARRAY extends entry RETAINS — assertFalse
+   * on hierarchyEdgesValid (#399: `A<?>[]` is attribution-rejected; the
+   * wildcard never reaches the wildcard scan because the array wraps
+   * it — the entry is never-admitted by its array shape alone).
+   */
+  @Test
+  void interfaceExtendsWithWildcardUnderArrayRetains() throws IOException {
+    Path root = root("r6a-extends-wildcard-array");
+    write(root, "p/A.java",
+        "package p;\n"
+            + "public interface A {\n"
+            + "}\n");
+    write(root, "p/B.java",
+        "package p;\n"
+            + "public interface B {\n"
+            + "}\n");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public interface I extends A<?>[], B {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("r6a-extends-wildcard-array", root, "p.I"),
+        "a wildcard-under-array supertype entry is javac-rejected"
+            + " source — the clause must retain, never admit over"
+            + " the sibling");
+  }
+
+  /**
+   * Decision: a CLASS with an ARRAY implements entry RETAINS —
+   * assertFalse on hierarchyEdgesValid (#399: `implements I[], J` is
+   * attribution-rejected; the array entry must read present-but-never-
+   * admitted, never dropped behind the live J).
+   */
+  @Test
+  void classImplementsPlainArrayWithSiblingRetains() throws IOException {
+    Path root = root("r6a-implements-plain-array");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public interface I {\n"
+            + "}\n");
+    write(root, "p/J.java",
+        "package p;\n"
+            + "public interface J {\n"
+            + "}\n");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "public class C implements I[], J {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("r6a-implements-plain-array", root, "p.C"),
+        "an array implements entry is javac-rejected source — the"
+            + " consult must retain, never clear over the sibling");
+  }
+
+  /**
+   * Decision: a WILDCARD-UNDER-ARRAY implements entry RETAINS (the
+   * regression pin — the belt-and-braces textual ?-scan retains this
+   * shape today; the facts-lane gate must keep it retained, #399).
+   */
+  @Test
+  void classImplementsWildcardUnderArrayRetains() throws IOException {
+    Path root = root("r6a-implements-wildcard-array");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public interface I {\n"
+            + "}\n");
+    write(root, "p/J.java",
+        "package p;\n"
+            + "public interface J {\n"
+            + "}\n");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "public class C implements I<?>[], J {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("r6a-implements-wildcard-array", root, "p.C"),
+        "a wildcard-under-array implements entry is javac-rejected"
+            + " source — the consult retains (the textual ?-scan and"
+            + " the facts-lane gate agree)");
   }
 }
