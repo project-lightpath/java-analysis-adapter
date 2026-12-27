@@ -261,6 +261,12 @@ green in isolation do not prove their composition.
   so the phantom arm cannot fire there — re-check at the next
   java25-fixture rename.
 - Zero edits to existing tests unless the plan sanctions one explicitly.
+- Scripted or bulk-applied edit batches get a per-hunk read-back BEFORE
+  commit: the gates prove behavior, not edit integrity — dead parameters,
+  malformed javadoc indentation, and misplaced blocks pass all six gates
+  (receipt: the 2026-12-27 round-14 batch; same RCA as the methodology's
+  fix-the-fix receipt — multi-edit passes applied faster than per-edit
+  verification).
 - Pre-push adversarial reviews are FULL-tree sweeps, not round-
   verifications. When a review finding is fixed, the pre-push
   subagent must (a) verify the round's fixes, (b) re-hunt the fixed

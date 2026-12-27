@@ -878,44 +878,6 @@ class JavacQualifierDeclineAuthorityTest {
         "pinned current behavior — the kind consult's answer: " + beans);
   }
 
-  // ------------------------------------------------------------------
-  // Helpers
-  // ------------------------------------------------------------------
-
-  private SemanticCallFacts.Fact injectionFact(
-      AnalysisContext context, String owner) {
-    List<SemanticCallFacts.Fact> matches = facts(context, owner,
-        "dependency_injection");
-    assertFalse(matches.isEmpty(), "no injection fact for " + owner);
-    return matches.get(0);
-  }
-
-  private List<SemanticCallFacts.Fact> facts(
-      AnalysisContext context, String owner, String relationship) {
-    // Issue #209 rider (PLAN-209 §3.4): owner-exact ANCHORED matching —
-    // the injection caller is "prefix:injection:owner#member(type)"
-    // and the callee "owner#<init>"/"owner#method", so the anchors
-    // (":" before, "#" after) match the owner exactly where plain
-    // contains() also matched demo.Owner2.
-    return new JavaAnalysisAdapter().analyze(context).frameworkFacts()
-        .stream()
-        .filter(item -> item.relationshipType().equals(relationship))
-        .filter(item -> item.callee().startsWith(owner + "#")
-            || item.caller().contains(":" + owner + "#"))
-        .toList();
-  }
-
-  private static String attribute(SemanticCallFacts.Fact fact, String key) {
-    if (fact == null) {
-      return null;
-    }
-    return fact.evidence().stream()
-        .filter(item -> item.attributes().containsKey(key))
-        .map(item -> item.attributes().get(key))
-        .findFirst().orElse(null);
-  }
-
-
   /**
    * F3 (CR 5068339293): an escape-declined qualified @Primary must
    * keep its candidate in the primary set - the primary decision
@@ -1047,6 +1009,43 @@ class JavacQualifierDeclineAuthorityTest {
         "A REMAINS a candidate (candidateCount=2 - only its primary "
             + "status is declined, the shadow never drops the bean): "
             + proven.frameworkFacts());
+  }
+
+  // ------------------------------------------------------------------
+  // Helpers
+  // ------------------------------------------------------------------
+
+  private SemanticCallFacts.Fact injectionFact(
+      AnalysisContext context, String owner) {
+    List<SemanticCallFacts.Fact> matches = facts(context, owner,
+        "dependency_injection");
+    assertFalse(matches.isEmpty(), "no injection fact for " + owner);
+    return matches.get(0);
+  }
+
+  private List<SemanticCallFacts.Fact> facts(
+      AnalysisContext context, String owner, String relationship) {
+    // Issue #209 rider (PLAN-209 §3.4): owner-exact ANCHORED matching —
+    // the injection caller is "prefix:injection:owner#member(type)"
+    // and the callee "owner#<init>"/"owner#method", so the anchors
+    // (":" before, "#" after) match the owner exactly where plain
+    // contains() also matched demo.Owner2.
+    return new JavaAnalysisAdapter().analyze(context).frameworkFacts()
+        .stream()
+        .filter(item -> item.relationshipType().equals(relationship))
+        .filter(item -> item.callee().startsWith(owner + "#")
+            || item.caller().contains(":" + owner + "#"))
+        .toList();
+  }
+
+  private static String attribute(SemanticCallFacts.Fact fact, String key) {
+    if (fact == null) {
+      return null;
+    }
+    return fact.evidence().stream()
+        .filter(item -> item.attributes().containsKey(key))
+        .map(item -> item.attributes().get(key))
+        .findFirst().orElse(null);
   }
 
   private AnalysisContext springContext(String id, Map<String, String> files)

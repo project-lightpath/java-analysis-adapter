@@ -153,11 +153,7 @@ final class FrameworkBeanScanning {
       // arms) still declines; RESIDUAL: an escape AND a proven shadow
       // together keep a spurious primary - over-abstention.
       return scanner.canonicalSpringAnnotation(file, block, "Primary")
-          || (MintArbitrationImportGuards.unicodeEscapeOutsideImports(scanner, file)
-              && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-                  SourceMetadataScanner.maskAnnotationArguments(block),
-                  "Primary",
-                  SourceMetadataScanner.canonicalSpringAnnotationTypes("Primary")));
+          || escapeDeclinedQualifiedPrimary(scanner, file, block);
     }
 
     private static void addProducerCandidates(
@@ -434,7 +430,7 @@ final class FrameworkBeanScanning {
           || escapeDeclinedQualifiedPrimary(scanner, file, method.annotationBlock());
     }
 
-    /** Both producer blocks' fail-armed qualified @Primary probe (see primary). */
+    /** The fail-armed qualified @Primary probe (see primary and producerPrimary). */
     private static boolean escapeDeclinedQualifiedPrimary(
         SourceMetadataScanner scanner, SourceFile file, String block) {
       return MintArbitrationImportGuards.unicodeEscapeOutsideImports(scanner, file)

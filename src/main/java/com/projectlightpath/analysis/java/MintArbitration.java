@@ -519,22 +519,24 @@ final class MintArbitration {
    * resolves and declares the member - javac-truth shadow, never
    * re-armed by the veto fallbacks) and the field form. The fold is
    * the VALUE lane's (parse sentinels excluded - the declined
-   * consult is the value-lane one); the multi-import fold is
-   * ANY-unresolved (two imports ending .simpleName cannot legally
-   * coexist, but the fold is fail-armed regardless).
+   * consult is the value-lane one). TRUE PRIORITY: a PROVEN shadow of
+   * the same name wins regardless of import order (the boolean
+   * mapping's original priority), so a proven-and-unresolved pair -
+   * an illegal file shape; two imports ending .simpleName cannot
+   * legally coexist - keeps the consult's javac-truth decline, never
+   * the re-arm.
    */
   static boolean staticImportRootUnresolved(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String simpleName) {
-    return staticImportTriState(scanner, file, simpleName, false)
-        == java.lang.Boolean.FALSE;
+    return staticImportTriState(scanner, file, simpleName) == Boolean.FALSE;
   }
 
   private static boolean staticImportShadows(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String simpleName,
       boolean bindingLane) {
-    Boolean triState = staticImportTriState(scanner, file, simpleName, bindingLane);
+    Boolean triState = staticImportTriState(scanner, file, simpleName);
     if (triState == Boolean.TRUE || triState == Boolean.FALSE) {
       return true;
     }
@@ -561,14 +563,15 @@ final class MintArbitration {
    * null when every matching import is vacuous or the field form.
    * Facts-first (folded spellings exact; the tail shapes excluded
    * like the capture's); the verdict is shared with the textual arm
-   * below (parity is the contract). The sentinel veto folds into the
-   * BINDING lane's boolean mapping only (the value lane's malformed
-   * tolerance is the ValueLane entry's contract).
+   * below (parity is the contract). TRUE-priority: a PROVEN shadow
+   * returns regardless of import order. Parse sentinels are excluded
+   * here - the sentinel veto lives in the BINDING lane's boolean
+   * mapping (staticImportShadows), the value lane's malformed
+   * tolerance the ValueLane entry's contract.
    */
   private static Boolean staticImportTriState(
       SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file, String simpleName,
-      boolean bindingLane) {
+      SourceMetadataScannerState.SourceFile file, String simpleName) {
     java.util.List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (facts != null) {

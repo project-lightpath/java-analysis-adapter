@@ -402,17 +402,17 @@ abstract class SourceMetadataScannerRepositoryLayer
    * into the declared name before the boundary check (javac-probed
    * folding a TRAILING {@code \u0001}, {@code \u200C}, and
    * {@code \u00AD} — the declared name IS Query in all three;
-    * re-probed decisively twice: {@code javac} on {@code public class
-    * Query<SOH>} in Other.java reports "class Query is public,
-    * should be declared in a file named Query.java" with no SOH byte
-    * in the reported name, AND a reference {@code Use { Query q; }}
-    * resolves cleanly against the {@code Query<SOH>} declaration —
-    * under the distinct-name reading both probes fail; a LEADING raw
-    * ignorable is rejected outright, probed
-    * "illegal character: '\u0001'"; a FORMAT ignorable MID-name is
-    * DROPPED from the declared name like every ignorable (the
-    * boundary-probe correction: `class ja\u200CaB` declares the name
-    * "jaaB", probed). An
+   * re-probed decisively twice: {@code javac} on {@code public class
+   * Query<SOH>} in Other.java reports "class Query is public,
+   * should be declared in a file named Query.java" with no SOH byte
+   * in the reported name, AND a reference {@code Use { Query q; }}
+   * resolves cleanly against the {@code Query<SOH>} declaration —
+   * under the distinct-name reading both probes fail; a LEADING raw
+   * ignorable is rejected outright, probed
+   * "illegal character: '\u0001'"; a FORMAT ignorable MID-name is
+   * DROPPED from the declared name like every ignorable (the
+   * boundary-probe correction: `class ja\u200CaB` declares the name
+   * "jaaB", probed). An
    * identifier-ignorable control INSIDE the
    * declared name ({@code Que\u0001ry}, legal Java to javac) is
    * invisible to this raw scan — the pre-existing declaration-side

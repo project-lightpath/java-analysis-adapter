@@ -114,7 +114,8 @@ final class ArcVetoScanning {
     // escape INSIDE the annotation name itself matches neither the
     // consult nor the fallback probe — the same fail-open shape the
     // textual occurrence scan always had.
-    if (vetoDeclinedByUnresolvedRoot(scanner, file, block)) {
+    if (vetoDeclinedByUnresolvedRoot(
+        scanner, file, block, "Vetoed", VETOED_CANONICAL_NAMES)) {
       return true;
     }
     if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
@@ -173,7 +174,8 @@ final class ArcVetoScanning {
     // fallback, and the wildcard consult's escape guard), so the
     // veto is lost on that one shape.
     if (canonicalVeto
-        || vetoDeclinedByUnresolvedRoot(scanner, file, block)
+        || vetoDeclinedByUnresolvedRoot(
+            scanner, file, block, "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES)
         || (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
             && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
                 block, "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES))) {
@@ -198,30 +200,21 @@ final class ArcVetoScanning {
    */
   private static boolean vetoDeclinedByUnresolvedRoot(
       SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file, String block) {
-    // PER-FAMILY scoping: each family's root check runs only when
-    // THAT family's qualified occurrence is present in the block - a
-    // Vetoed-only block never consults the VetoedProducer root (and
-    // vice versa), so an unrelated unresolved static import of the
-    // other family's root cannot re-arm a veto that was never
-    // declined.
-    String masked = SourceMetadataScanner.maskAnnotationArguments(block);
-    if (SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-        masked, "Vetoed", VETOED_CANONICAL_NAMES)) {
-      for (String canonical : VETOED_CANONICAL_NAMES) {
-        String root = canonical.substring(0, canonical.indexOf('.'));
-        if (MintArbitration.staticImportRootUnresolved(scanner, file, root)) {
-          return true;
-        }
-      }
+      SourceMetadataScannerState.SourceFile file, String maskedBlock,
+      String annotationName, Set<String> canonicalNames) {
+    // Family-scoped by the CALL SITE: the class gate consults only
+    // the Vetoed family, the producer gate only VetoedProducer - an
+    // unrelated unresolved static import of the other family's root
+    // can never re-arm a veto that was never declined. The block
+    // arrives argument-masked from both callers.
+    if (!SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+        maskedBlock, annotationName, canonicalNames)) {
+      return false;
     }
-    if (SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-        masked, "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES)) {
-      for (String canonical : VETOED_PRODUCER_CANONICAL_NAMES) {
-        String root = canonical.substring(0, canonical.indexOf('.'));
-        if (MintArbitration.staticImportRootUnresolved(scanner, file, root)) {
-          return true;
-        }
+    for (String canonical : canonicalNames) {
+      String root = canonical.substring(0, canonical.indexOf('.'));
+      if (MintArbitration.staticImportRootUnresolved(scanner, file, root)) {
+        return true;
       }
     }
     return false;
