@@ -257,31 +257,38 @@ final class MintArbitrationImportGuards {
       if (start < 0 || end < start || end > source.length()) {
         continue;
       }
-      long territoryEnd = end;
-      // A span whose tail already reaches its ';' is TERMINATED —
-      // javac's end position sits past the semicolon, and a forward
-      // scan from there would run to the NEXT same-line semicolon,
-      // covering same-line code as import territory. The extension
-      // below runs only for incomplete recovery spans.
-      if (!PermitsAstIndex.sliceEndsWithSemicolon(source, start, end)) {
-        int scan = (int) end;
-        while (scan < source.length()) {
-          char c = source.charAt(scan);
-          if (c == ';') {
-            territoryEnd = scan + 1;
-            break;
-          }
-          if (c == '\n' || c == '\r') {
-            break;
-          }
-          scan++;
-        }
-      }
-      if (start <= escapeAt && escapeAt < territoryEnd) {
+      if (start <= escapeAt && escapeAt < territoryEnd(source, start, end)) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * The statement territory's end: the span itself when its tail
+   * already reaches its own {@code ';'} (javac's end position for a
+   * terminated import sits past the semicolon — a forward scan from
+   * there would run to the NEXT same-line semicolon and cover
+   * same-line code as import territory), else the first same-line
+   * semicolon for the incomplete recovery spans; a missing terminator
+   * keeps the span as-is.
+   */
+  private static long territoryEnd(String source, long start, long end) {
+    if (PermitsAstIndex.sliceEndsWithSemicolon(source, start, end)) {
+      return end;
+    }
+    int scan = (int) end;
+    while (scan < source.length()) {
+      char c = source.charAt(scan);
+      if (c == ';') {
+        return scan + 1;
+      }
+      if (c == '\n' || c == '\r') {
+        break;
+      }
+      scan++;
+    }
+    return end;
   }
 
   /**
