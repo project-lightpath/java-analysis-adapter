@@ -193,6 +193,35 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * The facts-gate scoping: an escape-spelled MEMBER namesake beside
+   * the visible canonical import — javac binds the member type (JLS
+   * 6.4.1: a same-CU member type shadows the single-type import),
+   * but the namesake consult reads the raw view and misses it. The
+   * escape gate declines the PROVEN (unicode_escape_present): PROBED,
+   * this fixture runs the degradation lane (the facts index yields
+   * null for it), where the blanket decline holds; the facts-gated
+   * predicate preserves that lane by construction while opening only
+   * the javac-grounded import-position escapes.
+   */
+  @Test
+  void escapeSpelledMemberNamesakeBesideProvenImportDeclines()
+      throws IOException {
+    Path root = root("escape-member-namesake-beside-import");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  public @interface P\\u0061th { String value() default \"\"; }\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+            + " { return r; }\n"
+            + "}\n");
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE, seamVerdict(root),
+        "the escape-spelled member namesake blinds the raw consult - "
+            + "the gate declines, never a PROVEN over the blind file");
+  }
+
+  /**
    * An ISO-CONTROL ignorable at a segment boundary of the canonical
    * import is the SAME import to javac (probed: exit 0 — javac drops
    * the whole ignorable class mid-token UNIFORMLY, the boundary-probe

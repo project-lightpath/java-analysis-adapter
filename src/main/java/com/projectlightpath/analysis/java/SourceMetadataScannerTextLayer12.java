@@ -465,10 +465,14 @@ static boolean hasModifier(String block, String modifier) {
                 // bounded parsers DROPPED (a malformed body, or an
                 // unterminated line at EOF) is never proof the simple
                 // Produces is unshadowed — decline the admit. An
-                // ESCAPE-SPELLED dropped line is invisible to this
-                // conjunct's relevance check too; the escape fail-close
-                // below carries this arm as well. A null scanner keeps the
-                // memo path's own null handling.
+                // ESCAPE-SPELLED single-type import naming Produces is
+                // invisible to every raw conjunct here (this arm's own
+                // relevance check, the shadow arms, and the unparsed
+                // probe all read the unfolded text) — the arm carries
+                // NO escape fail-close of its own; the decline lives
+                // in the qualified-canonical consult this arm never
+                // reaches. A null scanner keeps the memo path's own
+                // null handling.
                 && !MintArbitration.unparsedImportMentions(scanner, file, "Produces"));
   }
 

@@ -407,13 +407,13 @@ final class FrameworkRouteValues {
   /**
    * The class-media escape decline (the out10 2/4 HIGH fix): fires
    * when the class mirror stayed silent, the class's OWN media supply
-   * is empty (NOT the method-merged list), the METHOD supplies no
-   * media of its own (a method-supplied override keeps the route -
-   * the effective media comes from the method), the file is
+   * is empty (NOT the method-merged list), and the file is
    * escape-blind (the degradation lane or escapes OUTSIDE import
    * territory; an import-position escape is javac-grounded and the
-   * consult admits), and the class block carries a qualified canonical
-   * mapping occurrence the consult dropped. The Quarkus arm keys the
+   * consult admits). THE SPRING ARM adds the method-supply conjunct
+   * (a method-supplied override keeps the route - the effective media
+   * comes from the method) and the qualified-canonical occurrence
+   * probe. The Quarkus arm keys the
    * existing mark-only evidence; the Spring arm probes the
    * RequestMapping occurrence (the mixed class block's
    * owner-authorized suppression consumes this flag at the scan

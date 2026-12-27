@@ -55,6 +55,12 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
         (SourceMetadataScanner) this, sourceFile)) {
       return Optional.empty();
     }
+    // (The LOCAL trigger is the blanket approximation: on
+    // facts-bearing files an import-position escape is
+    // javac-grounded and the import views resolve it, so the
+    // blanket decline over-declines there — the threading-
+    // family residual, the ledger row.)
+
     return resolveReferenceType(reference, sourceFile);
   }
 

@@ -126,6 +126,9 @@ static List<String> onDemandImportedTypeNames(
     // `import <pkg>.Class;` shadows the implicit java.lang binding
     // (JLS 6.4.1/6.3) and is invisible to every raw-view scan —
     // the Proxy arm two branches down carries the same class.
+    // (The escape conjunct is the blanket approximation: on
+    // facts-bearing files an import-position escape is javac-grounded
+    // and over-declines there — the threading-family residual.)
     if (normalized.equals("Class")
         && !MintArbitrationImportGuards.unicodeEscapePresent(
             (SourceMetadataScanner) this, sourceFile)) {

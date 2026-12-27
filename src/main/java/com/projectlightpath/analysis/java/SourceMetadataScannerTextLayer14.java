@@ -166,6 +166,12 @@ static List<String> values(List<String> arguments, String attribute) {
         (SourceMetadataScanner) this, sourceFile)) {
       return Optional.empty();
     }
+    // (The LOCAL trigger is the blanket approximation: on
+    // facts-bearing files an import-position escape is
+    // javac-grounded and the import views resolve it, so the
+    // blanket decline over-declines there — the threading-
+    // family residual, the ledger row.)
+
     List<String> onDemandImported = onDemandImportedTypes(normalized, sourceFile);
     if (onDemandImported.size() > 1) {
       return Optional.empty();

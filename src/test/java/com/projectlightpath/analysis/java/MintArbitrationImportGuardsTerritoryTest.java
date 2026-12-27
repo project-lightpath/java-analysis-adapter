@@ -134,13 +134,25 @@ class MintArbitrationImportGuardsTerritoryTest {
 
   @Test
   void foldedSemicolonTerminatorKeepsTheFailOpenCover() {
-    // javac folds \u003B to ';' (the import is terminated to javac),
-    // but the RAW tail check sees a hex digit: the span classifies
-    // unterminated and the forward extension covers same-line code —
-    // the pre-existing fail-open residual, pinned as observed.
-    assertFalse(blind("import a.B\\u003B class Sample { @Quer\\u0079 int x; }"),
-        "pinned fail-open: the folded terminator evades the raw tail "
-            + "check and the extension swallows same-line code");
+    // javac folds \u003B to ';' — the import parses CLEANLY, and a
+    // clean (non-sentinel) fact means the statement was terminated:
+    // the territory is the span itself and the same-line code beyond
+    // stays blind (the extension never runs for parsed statements).
+    assertTrue(blind("import a.B\\u003B class Sample { @Quer\\u0079 int x; }"),
+        "the folded terminator's clean fact ends the territory: "
+            + "same-line code beyond stays blind");
+  }
+
+  @Test
+  void missingSemicolonSameLineCodeKeepsTheFailOpenCover() {
+    // PROBED: the missing-semicolon shape errors to javac (a sentinel
+    // fact), so the recovery-span extension reaches the next
+    // same-line semicolon and covers same-line code — the
+    // NEW-relative-to-the-blanket-baseline fail-open residual, pinned
+    // as observed (the ledger's tracking row).
+    assertFalse(blind("import a.B class Sample { @Quer\\u0079 int x; }"),
+        "pinned fail-open: the errored span's extension covers "
+            + "same-line code beyond the presumed terminator");
   }
 
   @Test

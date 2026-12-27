@@ -215,16 +215,18 @@ final class MintArbitrationImportGuards {
    * (javac's recovery stops at the parse error), stops at the first
    * line terminator (the territory never crosses lines), and a
    * missing terminator at EOF keeps the span as-is (the tail stays
-   * blind). RESIDUALS: a FOLDED semicolon terminator
-   * ({@code \u003B}) evades the raw tail check, so the extension
-   * swallows same-line code — FAIL-OPEN, pre-existing; a MISSING
-   * semicolon with same-line code beyond (the recovery span stops
-   * mid-statement and the extension reaches the next same-line
-   * semicolon) mis-covers the same way — FAIL-OPEN, pre-existing
-   * (probed: the swallow persists identically pre- and post-fix); a
-   * {@code ;} inside a trailing comment shortens the territory —
-   * decline-direction; escapes in the raw text of string literals
-   * count exactly like the blanket detector's semantics.
+   * blind). RESIDUALS: a MISSING semicolon with same-line code
+   * beyond (the recovery span stops mid-statement and the extension
+   * reaches the next same-line semicolon) mis-covers — FAIL-OPEN,
+   * NEW relative to the blanket detector this predicate replaces
+   * (the blanket view blinded the whole file; probed: the swallow
+   * persists identically pre- and post-fix) — the ledger's tracking
+   * row; a {@code ;} inside a trailing comment shortens the
+   * territory — decline-direction; escapes in the raw text of string
+   * literals count exactly like the blanket detector's semantics.
+   * A FOLDED semicolon terminator ({@code \u003B}) is NOT residual:
+   * the statement parses cleanly (a non-sentinel fact), and the
+   * clean-fact rule ends the territory at the span.
    */
   static boolean unicodeEscapeOutsideImports(
       SourceMetadataScanner scanner,
@@ -260,7 +262,8 @@ final class MintArbitrationImportGuards {
       if (start < 0 || end < start || end > source.length()) {
         continue;
       }
-      if (start <= escapeAt && escapeAt < territoryEnd(source, start, end)) {
+      if (start <= escapeAt
+          && escapeAt < territoryEnd(fact.errorSentinel(), source, start, end)) {
         return true;
       }
     }
@@ -268,16 +271,21 @@ final class MintArbitrationImportGuards {
   }
 
   /**
-   * The statement territory's end: the span itself when its tail
-   * already reaches its own {@code ';'} (javac's end position for a
-   * terminated import sits past the semicolon — a forward scan from
-   * there would run to the NEXT same-line semicolon and cover
-   * same-line code as import territory), else the first same-line
-   * semicolon for the incomplete recovery spans; a missing terminator
-   * keeps the span as-is.
+   * The statement territory's end: the span itself when the statement
+   * was TERMINATED — either the raw tail already reaches its own
+   * {@code ';'} (javac's end position for a terminated import sits
+   * past the semicolon — a forward scan from there would run to the
+   * NEXT same-line semicolon and cover same-line code as import
+   * territory) or the fact parsed CLEANLY (a non-sentinel ImportTree
+   * means javac completed the statement — every legal import ends
+   * with its semicolon, folded spellings included, so a folded
+   * {@code \u003B} terminator needs no raw decoding); else the first
+   * same-line semicolon for the incomplete recovery spans; a missing
+   * terminator keeps the span as-is.
    */
-  private static long territoryEnd(String source, long start, long end) {
-    if (PermitsAstIndex.sliceEndsWithSemicolon(source, start, end)) {
+  private static long territoryEnd(
+      boolean errorSentinel, String source, long start, long end) {
+    if (!errorSentinel || PermitsAstIndex.sliceEndsWithSemicolon(source, start, end)) {
       return end;
     }
     int scan = (int) end;
