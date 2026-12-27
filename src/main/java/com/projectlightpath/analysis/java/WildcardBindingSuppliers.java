@@ -1,6 +1,7 @@
 package com.projectlightpath.analysis.java;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -293,6 +294,34 @@ final class WildcardBindingSuppliers {
   }
 
   /**
+   * The member TYPES of the name declared DIRECTLY on one level
+   * ({@code typeContaining == declared + "$" + name}), in
+   * declaration order; duplicates are illegal Java, scanned
+   * textually. R9-2: render equality PLUS the
+   * resolved-declaration positional identity (S2a #428's 4-arg form —
+   * the on-demand consult's B9 identity reads pass the resolved
+   * {@code declarationStart}, never a name-render re-resolution).
+   */
+  static List<SourceMetadataScannerState.TypeInfo> memberTypesOfName(
+      SourceMetadataScannerState.SourceFile file,
+      String declared,
+      int ownerDeclarationStart,
+      String simpleName) {
+    List<SourceMetadataScannerState.TypeInfo> matches = new ArrayList<>();
+    for (SourceMetadataScannerState.TypeInfo member
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (simpleName.equals(member.name())
+          && SourceMetadataScanner.typeContaining(file, member.start())
+              .equals(declared + "$" + simpleName)
+          && WildcardBindingUniverse.isDirectMemberOf(
+              file, member, declared, ownerDeclarationStart)) {
+        matches.add(member);
+      }
+    }
+    return matches;
+  }
+
+  /**
    * The import-site accessibility discipline (the GROUP H predicate,
    * P1/P7/P9): private never; public always; interface-declared
    * members always (JLS 9.x implicit-public); protected and
@@ -332,6 +361,39 @@ final class WildcardBindingSuppliers {
         : SourceMetadataScanner.typeDeclarations(file)) {
       if (SourceMetadataScanner.typeContaining(file, type.start())
           .equals(declared)) {
+        level = type;
+        break;
+      }
+    }
+    if (level == null) {
+      return false;
+    }
+    SourceMetadataScannerState.TypeInfo current = level;
+    while (current != null) {
+      if (!importableToImporter(file, current, importerPackage)) {
+        return false;
+      }
+      current = innermostEnclosing(file, current);
+    }
+    return true;
+  }
+
+  /**
+   * The POSITIONAL-IDENTITY form (S2a #428's Proposal A wiring — the
+   * frozen 3-arg-int overload): the level is located by its
+   * declarationStart, never a name-render re-resolution (a literal-$
+   * render collision picks the wrong declaration). The
+   * {@code (SourceFile, String, String)} form stays for the S2b-3
+   * region's callers, byte-identical.
+   */
+  static boolean prefixAccessibleToImporter(
+      SourceMetadataScannerState.SourceFile file,
+      int declarationStart,
+      String importerPackage) {
+    SourceMetadataScannerState.TypeInfo level = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (type.start() == declarationStart) {
         level = type;
         break;
       }
@@ -1179,7 +1241,13 @@ final class WildcardBindingSuppliers {
       for (PermitsAstIndex.ImportFact fact : facts) {
         if (fact.staticImport() && fact.onDemand() && !fact.errorSentinel()) {
           String prefix = fact.qualifiedName();
-          if (onDemandSupplierPresent(scanner, file, prefix, simpleName)) {
+          // Proposal A (S2a #428): the 6-arg form threads the
+          // hierarchy edge gates (directMemberEdgeValid /
+          // inheritedEdgeGatesValid) — the static lane passes
+          // staticRequired=true, the caller's guard set stays NULL
+          // (the entry-gate discipline the 4-arg form kept).
+          if (onDemandSupplierPresent(scanner, file, prefix, simpleName,
+              true, null)) {
             addDeduplicated(reasons, "static_on_demand_supplier:" + prefix);
           }
         }
@@ -1232,38 +1300,77 @@ final class WildcardBindingSuppliers {
       String prefix =
           SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       if (onDemandSupplierPresent(scanner, file, prefix, simpleName)) {
+      // Proposal A (S2a #428): the textual arm's call migrates to the
+      // 6-arg form with the same static-lane observable
+      // (staticRequired=true, guard set NULL).
+      if (onDemandSupplierPresent(scanner, file, prefix, simpleName,
+          true, null)) {
         addDeduplicated(reasons, "static_on_demand_supplier:" + prefix);
       }
     }
   }
 
-  /** True when the on-demand base type supplies (or may supply) the name. */
-  private static boolean onDemandSupplierPresent(
+  /**
+   * True when the on-demand base type supplies (or may supply) the
+   * name — the Proposal A delta (S2a #428, owner-ruled static-lane
+   * live): the R17-2/3/4 hierarchy edge gates run BEFORE every clear
+   * (the direct-member path through {@code directMemberEdgeValid},
+   * the inherited path through {@code inheritedEdgeGatesValid} — an
+   * error-typed edge RETAINS the supplier, never a PROVEN over the
+   * illegal hierarchy; the A6 exemption keeps the binary-superclass
+   * clear); the clause read is FACTS-FIRST
+   * ({@code clauseOfFactsOrTextual} — an escaped {@code \u0065xtends}
+   * spelling reaches the gates; R18-6's unnamed-package retain and
+   * R17-4's non-sealed retain ride the no-extends arm).
+   *
+   * <p>Recursion guard (R1-6): the inherited consult's
+   * {@code fullUniverseTypeFile} call must receive the CALLER'S
+   * guard set VERBATIM (entry gates pass {@code null} — one
+   * persistent set per entry; the ladder passes its live set);
+   * minting a fresh set here would recurse to StackOverflowError
+   * on the cyclic shape. The SAME set threads through
+   * directMemberEdgeValid too.
+   */
+  static boolean onDemandSupplierPresent(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String prefix,
-      String simpleName) {
+      String simpleName,
+      boolean staticRequired,
+      Set<String> inProgress) {
     WildcardBindingUniverse.ResolvedType prefixType =
         WildcardBindingUniverse.resolveDotted(scanner, prefix);
     if (prefixType == null) {
       return true;
     }
     String importerPackage = file.packageName();
-    // The CodeRabbit round on #350 (P-k22): JLS 7.5.3/7.5.4 require
-    // the NAMED TYPE itself to be accessible — a package-private
-    // holder cross-package errors the import line. The on-demand
-    // consult treats the inaccessible prefix as a supplier-UNKNOWN
+    // R18-6: a resolved prefix in the UNNAMED
+    // package makes the import javac-INVALID (JLS 7.5.1/7.5.3) —
+    // the consult retains (supplier-UNKNOWN), never a PROVEN over
+    // the invalid import line.
+    if (prefixType.file().packageName().isBlank()) {
+      return true;
+    }
+    // P-k22: an inaccessible named prefix is a supplier-UNKNOWN
     // (the reason rides — the fail-closed observable is identical
     // to the confirmed-supplier one at this tier).
     if (!prefixAccessibleToImporter(
-            prefixType.file(), prefixType.declaredName(),
+            prefixType.file(), prefixType.declarationStart(),
             importerPackage)) {
       return true;
     }
     List<SourceMetadataScannerState.TypeInfo> memberTypes =
         memberTypesOfName(prefixType.file(), prefixType.declaredName(),
-            simpleName);
+            prefixType.declarationStart(), simpleName);
     if (!memberTypes.isEmpty()) {
+      // R17-2/3/4: immediate-edge validation
+      // runs BEFORE the direct-member clear — an error-typed edge
+      // RETAINS the supplier, never a PROVEN over the illegal
+      // hierarchy; the A6 exemption keeps the binary-superclass
+      // clear.
+      if (!directMemberEdgeValid(scanner, prefixType, inProgress)) {
+        return true;
+      }
       // Determinate: the declared member cuts the inherited chain
       // (JLS 8.5); the inherited consult never runs.
       if (memberTypes.size() > 1) {
@@ -1271,49 +1378,61 @@ final class WildcardBindingSuppliers {
       }
       SourceMetadataScannerState.TypeInfo member = memberTypes.get(0);
       return importableToImporter(prefixType.file(), member, importerPackage)
-          && staticEligible(prefixType.file(), member);
+          && (!staticRequired
+              || staticEligible(prefixType.file(), member));
     }
     // No direct member type: the single-level inherited consult,
     // both directions; fields never supply type names.
-    // The #351 item-20 / B9 identity read: the resolved prefix's
-    // declarationStart is in hand — never re-resolve the header by
-    // name render (a literal-$ collision picks the wrong
-    // declaration).
-    String header = SourceMetadataScanner.maskStringLiterals(
-        WildcardBindingUniverse.headerAtDeclaration(
-            prefixType.file(), prefixType.declarationStart()));
-    int extendsIndex =
-        WildcardBindingUniverse.topLevelKeywordIndex(header, "extends", 0);
-    boolean implementsClause =
-        WildcardBindingUniverse.topLevelKeywordIndex(header, "implements", 0)
-            >= 0;
-    if (extendsIndex < 0) {
-      return implementsClause;
+    // B9 identity read: never re-resolve the header by name render.
+    // The clause read is FACTS-FIRST — an escaped \u0065xtends spelling reads
+    // clause-less to the textual scan; the textual read stays as
+    // the facts == null fallback.
+    ExtendsClauseParse clause = clauseOfFactsOrTextual(prefixType);
+    if (!clause.hasExtends()) {
+      // R17-4 as amended by R18-2: non-sealed with no extends fails
+      // closed; the direct-vs-inherited implements asymmetry is a
+      // documented divergence.
+      return clause.implementsClause()
+          || WildcardBindingUniverse.declaresNonSealed(
+              prefixType.file(), prefixType.declarationStart());
     }
-    int end = WildcardBindingUniverse.clauseEnd(header, extendsIndex);
-    if (end < 0 || end <= extendsIndex + "extends".length()) {
-      return true;
-    }
-    List<String> names = SourceMetadataScanner.typeNames(
-        header.substring(extendsIndex + "extends".length(), end));
-    if (names.isEmpty() || names.size() > 1 || implementsClause) {
+    if (!clause.parseable() || !clause.singleName()
+        || clause.implementsClause()) {
       return true;
     }
     WildcardBindingUniverse.TypeResolution superResolution =
         WildcardBindingUniverse.fullUniverseTypeFile(scanner,
-            prefixType.file(), prefixType.declaredName(), names.get(0),
-            null);
+            prefixType.file(), prefixType.declaredName(),
+            clause.names().get(0), inProgress);
     if (superResolution.abstain() || superResolution.resolved() == null) {
       return true;
     }
     WildcardBindingUniverse.ResolvedType resolved =
         superResolution.resolved();
+    // R17-2/3/4: the inherited arm runs the
+    // SAME shared immediate-edge gates (R15-3 accessibility against
+    // the PREFIX's package, R14-1 final, R15-4 kind pairing, the
+    // cyclic/sealed consults) — a failed gate RETAINS the supplier.
+    if (!inheritedEdgeGatesValid(scanner, prefixType, resolved,
+        inProgress)) {
+      return true;
+    }
     List<SourceMetadataScannerState.TypeInfo> inheritedTypes =
         memberTypesOfName(resolved.file(), resolved.declaredName(),
-            simpleName);
+            resolved.declarationStart(), simpleName);
     if (inheritedTypes.isEmpty()) {
-      // The #351 item-20 / B9 identity read (the resolved
-      // superclass's own header, at its declarationStart).
+      // B9 identity read (the superclass's own header). FACTS-FIRST
+      // presence — any extends OR implements entry or a header
+      // parse error retains; the
+      // textual scan is the facts == null fallback.
+      PermitsAstIndex.TypeFacts superFacts =
+          WildcardBindingUniverse.parsedFactsAt(
+              resolved.file(), resolved.declarationStart());
+      if (superFacts != null) {
+        return superFacts.parseErrorsInHeader() > 0
+            || superFacts.extendsClause() != null
+            || !superFacts.implementsEntries().isEmpty();
+      }
       String superHeader = SourceMetadataScanner.maskStringLiterals(
           WildcardBindingUniverse.headerAtDeclaration(
               resolved.file(), resolved.declarationStart()));
@@ -1326,10 +1445,16 @@ final class WildcardBindingSuppliers {
       return true;
     }
     SourceMetadataScannerState.TypeInfo member = inheritedTypes.get(0);
+    // The staticEligible gate mirrors the direct-member branch:
+    // conditional on staticRequired — an inherited NON-STATIC member
+    // type through a type-import-on-demand (staticRequired=false)
+    // still records as a supplier; the static-required caller keeps
+    // its gate.
     return InheritedSuperclassResolution.isInheritedIntoPackage(scanner,
             resolved.file(), member, prefixType.file().packageName())
         && importableToImporter(resolved.file(), member, importerPackage)
-        && staticEligible(resolved.file(), member);
+        && (!staticRequired
+            || staticEligible(resolved.file(), member));
   }
 
   /** Adds one reason unless an identical one is already collected. */
@@ -1339,21 +1464,532 @@ final class WildcardBindingSuppliers {
     }
   }
 
-  // RED_01 compile stubs (behavior-neutral: NEW methods, no existing
-  // behavior; the pre-fix observable is "admits" so every retain cell
-  // fails for its named defect). GREEN_01 replaces these with the
-  // transplanted bodies.
-  static boolean hierarchyEdgesValid(SourceMetadataScanner scanner,
-      WildcardBindingUniverse.ResolvedType prefixType,
-      Set<String> inProgress) {
-    return true;
+  /**
+   * The parsed extends clause of one resolved prefix's masked
+   * header (the B9 identity read — the declarationStart is in
+   * hand, never a
+   * name-render re-resolution). Shapes: {@code hasExtends} false —
+   * no extends keyword in the header; {@code parseable} false — an
+   * unparseable (empty or bad) slice, never a fabricated "no
+   * hierarchy" clear (the T-4 empty-slice rule); {@code names} —
+   * the clause's type names (empty when unparseable).
+   */
+  private record ExtendsClauseParse(
+      boolean hasExtends,
+      boolean implementsClause,
+      boolean parseable,
+      List<String> names) {
+
+    boolean singleName() {
+      return parseable && names.size() == 1;
+    }
   }
 
-  static boolean inheritedEdgeGatesValid(SourceMetadataScanner scanner,
+  static ExtendsClauseParse parseExtendsClause(
+      WildcardBindingUniverse.ResolvedType prefixType) {
+    return parseExtendsClause(prefixType, preparedHeader(prefixType));
+  }
+
+  /**
+   * The FACTS-FIRST clause read the inherited-member consults
+   * consume: {@code parsedFactsAt}
+   * + the header-error retention + the kind-paired entries. A
+   * legal escaped {@code \u0065xtends} spelling (JLS 3.3 folds
+   * before lexing, {@code parseErrorsInHeader == 0}) reaches the
+   * clause here where the textual keyword scan read it clause-less;
+   * {@code parseErrorsInHeader > 0} maps to the UNPARSEABLE clause
+   * so both callers retain BEFORE any implements read — never a
+   * clear over the error-typed header. The textual read stays as
+   * the facts == null fallback (the R3 discipline).
+   */
+  static ExtendsClauseParse clauseOfFactsOrTextual(
+      WildcardBindingUniverse.ResolvedType prefixType) {
+    PermitsAstIndex.TypeFacts prefixFacts =
+        WildcardBindingUniverse.parsedFactsAt(
+            prefixType.file(), prefixType.declarationStart());
+    if (prefixFacts == null) {
+      return parseExtendsClause(prefixType);
+    }
+    if (prefixFacts.parseErrorsInHeader() > 0) {
+      return new ExtendsClauseParse(true, false, false, List.of());
+    }
+    return factsExtendsClause(prefixFacts);
+  }
+
+  /** The comment-stripped, literal-masked header — the shared read
+   *  every TEXTUAL clause consult uses; built ONCE per call and
+   *  scoped to the FALLBACK path only (the facts path consumes the
+   *  parse index's entries instead). */
+  private static String preparedHeader(
+      WildcardBindingUniverse.ResolvedType prefixType) {
+    // The comment-strip discipline every sibling clause read carries
+    // (implementsNames, the permits/sealed reads): a
+    // commented name must never feed typeNames and flip a verdict
+    // in either direction (`extends /* Base */ Base` reads the
+    // garbage token and abstains into the A6 exemption otherwise).
+    return SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(
+            WildcardBindingUniverse.headerAtDeclaration(
+                prefixType.file(), prefixType.declarationStart())));
+  }
+
+  private static ExtendsClauseParse parseExtendsClause(
+      WildcardBindingUniverse.ResolvedType prefixType,
+      String preparedHeader) {
+    String header = preparedHeader;
+    int extendsIndex =
+        WildcardBindingUniverse.topLevelKeywordIndex(header, "extends", 0);
+    boolean implementsClause =
+        WildcardBindingUniverse.topLevelKeywordIndex(header, "implements", 0)
+            >= 0;
+    if (extendsIndex < 0) {
+      return new ExtendsClauseParse(false, implementsClause, false,
+          List.of());
+    }
+    int end = WildcardBindingUniverse.clauseEnd(header, extendsIndex);
+    if (end < 0 || end <= extendsIndex + "extends".length()) {
+      return new ExtendsClauseParse(true, implementsClause, false,
+          List.of());
+    }
+    List<String> names = SourceMetadataScanner.typeNames(
+        header.substring(extendsIndex + "extends".length(), end));
+    return new ExtendsClauseParse(true, implementsClause, true, names);
+  }
+
+  /**
+   * The DIRECT-MEMBER path's hierarchy validation: a one-line
+   * delegation to the ONE admission predicate
+   * {@link #hierarchyEdgesValid} — the extends
+   * and implements halves compose there for CLASS prefixes; for
+   * INTERFACE prefixes the extends half owns the whole admission
+   * and the implements half is vacuous. Both callers (the supplier
+   * lanes and the T-5 kind gate) inherit.
+   */
+  private static boolean directMemberEdgeValid(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      Set<String> inProgress) {
+    return hierarchyEdgesValid(scanner, prefixType, inProgress);
+  }
+
+  /**
+   * The ONE admission predicate: a prefix P's
+   * hierarchy is valid iff EVERY extends and implements edge
+   * admits per the JLS matrix (kind pairing, final,
+   * accessibility, sealed-permits; the A6 anySource exemption
+   * covers the extends target only, over the WALKED universe).
+   * MODIFIER (across the complete supertype list): with a resolved
+   * sealed direct supertype P carries final/sealed/non-sealed or
+   * is record/enum; with none, plain clears and non-sealed
+   * rejects. COMPOSITION: CLASS prefixes require BOTH halves;
+   * INTERFACE prefixes' extends half owns the whole admission.
+   * #400: ONE shared declaration-identity set threads through the
+   * extends AND implements halves — a repeated resolution across
+   * the clauses ("repeated interface"/duplicate hierarchy) rejects.
+   */
+  static boolean hierarchyEdgesValid(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      Set<String> inProgress) {
+    // The parse index's HEADER-ERROR fact is consulted FIRST — a
+    // header javac recovered with errors
+    // RETAINS, never a clear over the error-typed hierarchy (NULL
+    // facts keep the textual path, the R3 fallback).
+    PermitsAstIndex.TypeFacts prefixFacts =
+        WildcardBindingUniverse.parsedFactsAt(
+            prefixType.file(), prefixType.declarationStart());
+    if (prefixFacts != null
+        && prefixFacts.parseErrorsInHeader() > 0) {
+      return false;
+    }
+    // The kind derivation precedes everything (the @interface
+    // "interface" hazard: TypeInfo.kind() reads "interface" for
+    // annotation types — isAnnotationType is the separate check).
+    boolean annotationPrefix = WildcardBindingUniverse.isAnnotationType(
+        prefixType.file(), prefixType.declarationStart());
+    boolean recordOrEnumPrefix = !annotationPrefix
+        && WildcardBindingUniverse.declaresRecordOrEnum(
+            prefixType.file(), prefixType.declarationStart());
+    // The textual header reads run ONLY on the FALLBACK path
+    // (facts == null); the presence check consumes the
+    // ALREADY-COMPUTED implements list (once-and-thread).
+    String preparedHeader = prefixFacts == null
+        ? preparedHeader(prefixType)
+        : null;
+    ExtendsClauseParse clause = prefixFacts != null
+        ? factsExtendsClause(prefixFacts)
+        : parseExtendsClause(prefixType, preparedHeader);
+    List<String> implementsList = prefixFacts != null
+        ? factsImplementsNames(prefixFacts)
+        : WildcardBindingUniverse.implementsNames(prefixType,
+            preparedHeader);
+    // #399: a WILDCARD-bearing implements entry is present-but-
+    // never-admitted — the implements clause reads NON-PARSEABLE
+    // (retain), presence preserved; the textual fallback stays
+    // wildcard-blind (its registered residual).
+    if (prefixFacts != null && implementsWildcardPresent(prefixFacts)) {
+      return false;
+    }
+    // On the facts path the CLAUSE
+    // READS are facts-first — a legal escaped {@code \u0065xtends}
+    // spelling reaches the extends gates instead of reading as a
+    // clause-less prefix. The illegal shapes produce header parse
+    // errors retained by the gate above, so the presence checks and
+    // kind-clause rejects below are the FALLBACK path's own.
+    if (prefixFacts == null
+        && presentButEmptyImplements(preparedHeader,
+            implementsList)) {
+      return false;
+    }
+    if (annotationPrefix) {
+      // An @interface takes NEITHER clause (javac: "'extends' not
+      // allowed", JLS 9.6.1 has no implements).
+      return implementsList.isEmpty()
+          && !clause.hasExtends();
+    }
+    if (recordOrEnumPrefix && clause.hasExtends()) {
+      // A record/enum takes NO extends clause.
+      return false;
+    }
+    if (prefixFacts == null
+        && plainInterfaceWithImplements(prefixType,
+            preparedHeader)) {
+      return false;
+    }
+    // #400: the shared declaration-identity set across the extends
+    // AND implements halves (keyed (path, declarationStart)).
+    Set<String> resolvedIdentities = new HashSet<>();
+    if (!clause.hasExtends()) {
+      // No extends clause: the R17-4 fallback applies (no sealed
+      // direct supertype can exist — the flag is false).
+      return WildcardBindingUniverse.sealedSuperinterfaceAdmits(
+          scanner, prefixType, implementsList, inProgress, false,
+          resolvedIdentities);
+    }
+    if (!clause.parseable()) {
+      // The unparseable clause retains (fail-closed), before any
+      // implements work.
+      return false;
+    }
+    if (!clause.singleName()) {
+      // Multi-name extends: legal ONLY for an interface prefix,
+      // NEVER over an empty slice (the R10-8 empty-slice
+      // retention); the early rejects run BEFORE the implements
+      // walk (never resolve on a discarded path).
+      if (clause.names().isEmpty()
+          || !"interface".equals(
+              WildcardBindingUniverse.typeKind(prefixType))) {
+        return false;
+      }
+      // #400: duplicate extends names resolving to one declaration
+      // are javac-rejected too ('repeated interface') — the shared
+      // resolved-identity set rejects the repeat.
+      for (String name : clause.names()) {
+        if (!directMemberEdgeNameValid(scanner, prefixType, name,
+            WildcardBindingUniverse.fullUniverseTypeFile(scanner,
+                prefixType.file(), prefixType.declaredName(), name,
+                inProgress),
+            inProgress, resolvedIdentities)) {
+          return false;
+        }
+      }
+      // For an INTERFACE prefix the extends half OWNS the whole
+      // superinterface admission — the implements half is VACUOUS
+      // here (re-adjudication would retain the A6-exempt
+      // binary-only name via sawUndecidable, and reject a legal
+      // non-sealed interface over an admitted sealed
+      // superinterface).
+      return true;
+    }
+    // The single-name tail: for an INTERFACE prefix the extends
+    // half owns the admission; a CLASS prefix keeps the composition
+    // with the sealedSuperclassPresent flag. G7: the single
+    // resolution consult is hoisted ONCE and threaded (this
+    // predicate sits on the resolveDotted hot path).
+    boolean interfacePrefix = "interface".equals(
+        WildcardBindingUniverse.typeKind(prefixType));
+    WildcardBindingUniverse.TypeResolution superResolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(scanner,
+            prefixType.file(), prefixType.declaredName(),
+            clause.names().get(0), inProgress);
+    return directMemberEdgeNameValid(scanner, prefixType,
+               clause.names().get(0), superResolution, inProgress,
+               resolvedIdentities)
+        && (interfacePrefix
+              || WildcardBindingUniverse.sealedSuperinterfaceAdmits(
+                    scanner, prefixType, implementsList,
+                    inProgress,
+                    sealedSuperclassPresent(superResolution),
+                    resolvedIdentities));
+  }
+
+  /**
+   * The facts arm's extends clause — the clean tree-descended
+   * names, with the KIND-PAIRED mapping (an INTERFACE prefix's
+   * supertypes ride implementsEntries; reading extendsEntries there
+   * silently skipped the extends half for interfaces). Illegal
+   * kinds cannot appear here (header parse errors retain above), so
+   * parseable is unconditionally true and the presence semantics
+   * ride the entry list — EXCEPT the #399 wildcard shape: a
+   * WILDCARD-bearing entry makes the clause NON-PARSEABLE (retain),
+   * presence preserved, never a name admitted over the shape javac
+   * rejects.
+   */
+  private static ExtendsClauseParse factsExtendsClause(
+      PermitsAstIndex.TypeFacts facts) {
+    List<PermitsAstIndex.SupertypeEntry> entries =
+        facts.kind() == com.sun.source.tree.Tree.Kind.INTERFACE
+            ? facts.implementsEntries()
+            : facts.extendsEntries();
+    boolean implementsClause = !facts.implementsEntries().isEmpty()
+        && facts.kind() != com.sun.source.tree.Tree.Kind.INTERFACE;
+    boolean wildcardPresent = false;
+    List<String> names = new ArrayList<>();
+    for (PermitsAstIndex.SupertypeEntry entry : entries) {
+      if (entry.extractable()) {
+        if (entry.wildcardPresent()) {
+          wildcardPresent = true;
+          continue;
+        }
+        // spelling(), the same accessor every Universe-side facts
+        // reader consumes — ONE accessor across the lanes keeps the
+        // textual-fallback parity checkable.
+        names.add(entry.spelling());
+      }
+    }
+    if (wildcardPresent) {
+      return new ExtendsClauseParse(true, implementsClause, false,
+          List.of());
+    }
+    return new ExtendsClauseParse(!entries.isEmpty(),
+        implementsClause, true, names);
+  }
+
+  /**
+   * The implements list from the parse-only index — the clean
+   * tree-descended names (implementsEntries). The kind-paired
+   * mapping: an INTERFACE's implementsEntries ARE its extends list
+   * (consumed by the extends half above), and an interface takes NO
+   * implements clause — the list is empty for interface prefixes.
+   * An @interface or interface with implements entries is a header
+   * parse error (retained above); a class's entries feed the sealed
+   * admission loop directly, so an escaped {@code \u0069mplements}
+   * ENTRY reaches the gates the textual slice could not see.
+   */
+  private static List<String> factsImplementsNames(
+      PermitsAstIndex.TypeFacts facts) {
+    if (facts.kind() == com.sun.source.tree.Tree.Kind.INTERFACE) {
+      return List.of();
+    }
+    List<String> names = new ArrayList<>();
+    for (PermitsAstIndex.SupertypeEntry entry
+        : facts.implementsEntries()) {
+      if (entry.extractable()) {
+        // spelling(), never dottedForm() — the factsExtendsClause
+        // accessor discipline.
+        names.add(entry.spelling());
+      }
+    }
+    return names;
+  }
+
+  /**
+   * #399: a WILDCARD-bearing implements entry is present-but-never-
+   * admitted — the implements clause reads NON-PARSEABLE (retain);
+   * the same observable the extends half's factsExtendsClause
+   * produces. Interface prefixes are exempt (their implementsEntries
+   * ARE the extends list, consumed by the extends half).
+   */
+  private static boolean implementsWildcardPresent(
+      PermitsAstIndex.TypeFacts facts) {
+    if (facts.kind() == com.sun.source.tree.Tree.Kind.INTERFACE) {
+      return false;
+    }
+    for (PermitsAstIndex.SupertypeEntry entry
+        : facts.implementsEntries()) {
+      if (entry.extractable() && entry.wildcardPresent()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * A PRESENT-but-EMPTY implements clause is javac-rejected — the
+   * textual fallback read
+   * it as absent and cleared (the facts path is closed by the
+   * parse-error gate; this check closes the FALLBACK path,
+   * consuming the already-computed implements list). Known
+   * fallback blindness: the textual scan is
+   * escaped-keyword-blind — a legal {@code \u0069mplements}
+   * spelling reads absent here and clears; the facts path's
+   * parse-error gate owns every parse-covered file.
+   */
+  private static boolean presentButEmptyImplements(
+      String preparedHeader, List<String> implementsList) {
+    return WildcardBindingUniverse.topLevelKeywordIndex(
+               preparedHeader, "implements", 0) >= 0
+        && implementsList.isEmpty();
+  }
+
+  /**
+   * JLS 9.1.4: a plain INTERFACE takes NO implements clause —
+   * implementsNames reads the EXTENDS clause for interface prefixes,
+   * so the illegal entries would be silently dropped and the edge
+   * could clear over the error-typed hierarchy.
+   */
+  private static boolean plainInterfaceWithImplements(
+      WildcardBindingUniverse.ResolvedType prefixType,
+      String preparedHeader) {
+    return "interface".equals(WildcardBindingUniverse.typeKind(prefixType))
+        && WildcardBindingUniverse.topLevelKeywordIndex(
+               preparedHeader, "implements", 0) >= 0;
+  }
+
+  /**
+   * A resolved sealed
+   * direct SUPERCLASS (the single-name class extends target; a
+   * multi-name clause is interface-only and never carries a
+   * superclass — the flag stays false there). The scope discipline
+   * matches directMemberEdgeNameValid's own resolution (the same
+   * consult, one extra read).
+   */
+  private static boolean sealedSuperclassPresent(
+      WildcardBindingUniverse.TypeResolution superResolution) {
+    // The caller hoists ONE consult and threads it — this predicate
+    // sits on the resolveDotted hot path, so the identical consult
+    // must never run twice.
+    if (superResolution == null || superResolution.abstain()
+        || superResolution.resolved() == null) {
+      return false;
+    }
+    return WildcardBindingUniverse.superclassIsSealed(
+        superResolution.resolved().file(),
+        superResolution.resolved().declarationStart());
+  }
+
+  /**
+   * The per-name immediate-edge consult: one extends-clause name
+   * resolved and gated — the A6 anySource exemption on abstention,
+   * the
+   * shared inherited-edge gates on a hit — with the #400
+   * declaration-identity set threaded (a name resolving to an
+   * already-resolved supertype of this prefix rejects). Shared by
+   * the single-name and the interface multi-name paths.
+   */
+  private static boolean directMemberEdgeNameValid(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      String name,
+      WildcardBindingUniverse.TypeResolution superResolution,
+      Set<String> inProgress,
+      Set<String> resolvedIdentities) {
+    if (superResolution.abstain() || superResolution.resolved() == null) {
+      // A TYPE-VARIABLE supertype is javac-rejected ("unexpected
+      // type", probe
+      // r24-3) — never the binary-only miss the A6 exemption below
+      // exists for; T4's scopedAbstentionTracesTypeParameter
+      // predicate preserves the tp abstention (fail-closed).
+      if (WildcardBindingUniverse
+          .scopedAbstentionTracesTypeParameter(
+              prefixType.file(), prefixType.declaredName(), name)) {
+        return false;
+      }
+      // R18-3: the A6 exemption fires ONLY
+      // when NO source declaration of the name exists anywhere
+      // (the binary-only shape); ANY source declaration means the
+      // abstention is ambiguity/error-typed and the supplier
+      // RETAINS (the abstention-cause map).
+      int lastDot = name.lastIndexOf('.');
+      String simple = lastDot < 0 ? name
+          : name.substring(lastDot + 1);
+      return !anySourceDeclaration(scanner, simple);
+    }
+    // #400: the declaration-identity dedup — the key is (path,
+    // declarationStart); a repeat (this clause or the cross-clause
+    // extends-vs-implements duplicate) is javac-rejected and the
+    // edge rejects before the gates.
+    String identity = superResolution.resolved().file().path()
+        + "::" + superResolution.resolved().declarationStart();
+    if (!resolvedIdentities.add(identity)) {
+      return false;
+    }
+    return inheritedEdgeGatesValid(scanner, prefixType,
+        superResolution.resolved(), inProgress);
+  }
+
+  /**
+   * The R18-3 A6 criterion:
+   * true when ANY scanned source file declares a type with this
+   * simple name (NESTED declarations included; the scan covers the
+   * WALKED universe, matching the resolution's own
+   * duplicate-abstention scope). The direct-member A6 exemption
+   * ("source-UNRESOLVABLE superclass") is exactly this test's
+   * negative. O(files x types) per consult.
+   */
+  static boolean anySourceDeclaration(
+      SourceMetadataScanner scanner, String simpleName) {
+    // The scan covers the
+    // WALKED universe — every declared root, admitted or not —
+    // matching the resolution's own duplicate-abstention scope;
+    // scanner.files() alone misses unselected-root declarations
+    // whose duplicates drive the very abstention being exempted.
+    for (SourceMetadataScannerState.SourceFile file
+        : WildcardBindingUniverse.walkedSources(scanner)) {
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(file)) {
+        if (simpleName.equals(type.name())) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The shared immediate-edge gates (R15-3 accessibility, R14-1
+   * final, R15-4 kind, plus the R17-2/3/4 cyclic-pair and
+   * sealed-permits consults via
+   * {@link WildcardBindingUniverse#supplierEdgeValid}): the
+   * inherited arm and the direct-member path run the SAME
+   * predicate, wired against the PREFIX's package for
+   * accessibility (the amendment-1 discipline — never the
+   * importer's), the comment-stripped declaration prefix for the
+   * modifiers, and the SYMMETRIC kind pairing. Package-private for
+   * the B' predicate cells (round-2 finding 2).
+   */
+  static boolean inheritedEdgeGatesValid(
+      SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType prefixType,
       WildcardBindingUniverse.ResolvedType resolved,
       Set<String> inProgress) {
-    return true;
+    // R15-3: the imported superclass's
+    // ACCESSIBILITY, wired against the PREFIX's package — javac's
+    // error is superclass-vs-PREFIX-package at the extends site.
+    if (!prefixAccessibleToImporter(
+            resolved.file(), resolved.declarationStart(),
+            prefixType.file().packageName())) {
+      return false;
+    }
+    // R14-1: the FINAL-superclass gate —
+    // a final superclass makes every hierarchy over it error-typed.
+    if (WildcardBindingUniverse.superclassIsFinal(
+            resolved.file(), resolved.declarationStart())) {
+      return false;
+    }
+    // R15-4: the SYMMETRIC
+    // compatibleSuperclassKind pairing — never a one-sided
+    // interface test.
+    if (!WildcardBindingUniverse.compatibleSuperclassKind(
+            WildcardBindingUniverse.typeKind(prefixType),
+            WildcardBindingUniverse.typeKind(resolved))) {
+      return false;
+    }
+    // The R17-2/3/4 consult: the direct cyclic pair and
+    // the sealed-permits admission (the cross-file directional
+    // extension included).
+    return WildcardBindingUniverse.supplierEdgeValid(scanner, prefixType,
+        resolved, inProgress);
   }
 
   private WildcardBindingSuppliers() {}
