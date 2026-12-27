@@ -82,8 +82,9 @@ implementation missed; the TL05 merge-never-replace lesson).
    complying with a review demand.
 7. **The confirmed-correct fix hashes** (a6eee32a, fff97758,
    14ff3457, 52b557de — the CR#2/CR#3/CR#4 content re-verification
-   anchors) live in git history only as of the de-transcript pass;
-   the final fixed state is 987b3f45.
+   anchors; branch-pinned to s1a-403-import-facts, not ancestors of
+   main — the merged state is 93799a7f) live in git history only as
+   of the de-transcript pass.
 
 ## The gates at the head (987b3f45)
 

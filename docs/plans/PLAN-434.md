@@ -21,13 +21,29 @@ shapes — do not restate them in the plan.
 
 ## Regex ledger (2026-12-25, 144 sites)
 
-1. A-class, 105 syntax-parsing sites: migrate per successor. S1: 22
-   (landed). S2: 1. S3: 3. S4: 84 (splits at expansion).
+1. A-class, 105 syntax-parsing sites: migrate per successor. Reconciled
+   rows: S1: 19 (WBU's 8 fallback sites + the 11 import matchers —
+   landed). S2: 1 (WBS hasModifierToken). S3: 1 (CompactSourceFile-
+   Detection:166; the row's other item, TL09's escape detector, is
+   B-class). S4: 84 (splits at expansion) — site inventory:
+   SourceMetadataScannerState's 40 non-import sites (the
+   INJECT_FIELD field regex, the 30 reflection call-expression
+   shapes), the TextLayer18/19/RL01 modifier family, the
+   TextLayer14/15/17 declaration/for/implements scans, the Framework*
+   constructor/main/route header patterns, TL19's replaceAll
+   parameter-normalization ladder (retained copy: 60676bf0).
+   19+1+1+84 = 105.
 2. B-class, 7 deliberately textual: quoted-string mask,
    CACHEABLE_PACKAGE charset gate, unicode-escape detector, RequestMethod
    tokens, Spring XML, version strings, binary $-prefix algebra.
 3. C-class, 32 outside the split: the S6 successor. A-class does not
    wait on S6.
+
+The 2026-12-25 snapshot total: A 105 + B 7 + C 32 = 144. One B/C
+boundary question is receipted for the S6 plan-expansion: the binary
+$-prefix algebra (B) vs binary-name algebra (C) may be one family
+double-counted. Each successor re-derives its exact site list at
+plan-expansion.
 
 ## Rules for every successor
 
