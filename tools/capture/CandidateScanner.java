@@ -111,9 +111,9 @@ final class CandidateScanner {
     }
     for (String name : names) {
       Object identityDefinition = mergedDefs.get(name);
-      Object merged = identityDefinition;
-      if (merged == null
-          || !((Boolean) ContainerSurface.invoke(merged, "isSingleton"))) {
+      if (identityDefinition == null
+          || !((Boolean) ContainerSurface.invoke(identityDefinition,
+              "isSingleton"))) {
         // Non-singleton scopes are a declared abstention: the
         // instantiation probes are singleton-only, so an active flag for
         // a prototype would synthesize a negative observation.
@@ -241,11 +241,12 @@ final class CandidateScanner {
         continue;
       }
       // Template-ness is a property of the DEFINITION, not the predicted
-      // Java type (h94d/h94e). isAbstract() is read on the MERGED
-      // definition; the Java-modifier check survives only as the
-      // fallback for definition surfaces without the accessor.
+      // Java type (h94d/h94e). isAbstract() is read on the EFFECTIVE
+      // (merged-then-raw) definition; the Java-modifier check survives
+      // only as the fallback for definition surfaces without the
+      // accessor.
       Boolean definitionAbstract = ContainerSurface.reflectivelyInvokeBoolean(
-          merged, "isAbstract");
+          identityDefinition, "isAbstract");
       boolean abstractTemplate = definitionAbstract != null
           ? definitionAbstract.booleanValue()
           : productType != null
