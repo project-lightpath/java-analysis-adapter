@@ -972,6 +972,105 @@ class SpringDataDelegationLadderTest {
         AnalysisGraph.empty());
   }
 
+
+  /**
+   * F2 (CR 5067858396), the PROVEN form: a single-static import of a
+   * member annotation named Query binds the bare spelling ABOVE the
+   * on-demand import (JLS 6.4.1) — the method is NOT a Spring query
+   * method; the contract default backing stands, DEFINITE
+   * (javac-truth).
+   */
+  @Test
+  void singleStaticMemberTypeQueryShadowsTheWildcardAdmit()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package other;
+        public class Holder {
+          public @interface Query { String value() default ""; }
+        }
+        """, """
+        package demo;
+        import static other.Holder.Query;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        findAll.callee(),
+        "the single-static member annotation binds the bare @Query - the "
+            + "default CRUD backing");
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
+        "javac-truth: the certainty is pinned");
+  }
+
+  /**
+   * F2, the FIELD-form control: a single-static import of a FIELD
+   * named exactly Query never binds the type context (JLS 6.5.2) —
+   * the admit stands, the query backing with it.
+   */
+  @Test
+  void fieldOnlyStaticQueryImportKeepsTheAdmit() throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package other;
+        public class Holder {
+          public static String Query = "";
+        }
+        """, """
+        package demo;
+        import static other.Holder.Query;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        findAll.callee(),
+        "the field-only static import never shadows the type context - "
+            + "the query backing stands");
+  }
+
+  /**
+   * F2, the UNRESOLVED holder: a dependency-only holder cannot be
+   * proven to supply a type member (the open-world veto) - the bare
+   * @Query's binding is unprovable, so the abstention fires: never a
+   * DEFINITE default backing over the unprovable spelling.
+   */
+  @Test
+  void unresolvedStaticQueryHolderAbstainsNeverDefiniteDefault()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        import static other.Holder.Query;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
+        "the unresolved holder makes the binding unprovable - the "
+            + "abstention fires, never a definite default");
+    assertEquals(
+        "spring-data-proxy:demo.AccountRepository#findAll",
+        findAll.callee(),
+        "the abstention's proxy identity");
+    assertTrue(findAll.evidence().stream()
+            .anyMatch(evidence -> "spring_data_query_admission_declined"
+                .equals(evidence.attributes().get("diagnosticCode"))),
+        "the decline's marker rides the fact: " + findAll.evidence());
+  }
+
   private AnalysisContext context(Path source, Path classes, List<Path> dependencies) {
     return AnalysisContext.builder()
         .id("spring-boot-production")

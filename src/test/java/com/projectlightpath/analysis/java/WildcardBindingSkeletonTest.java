@@ -449,14 +449,15 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * An escape-bearing file's QUALIFIED class media must never degrade
-   * into media-free silence: with no method override the route would
-   * emit with NO media at all (the class constraint lost) — the
-   * decline rides the class slot of the existing route-values
-   * abstention marker instead.
+   * An escape-bearing file's QUALIFIED class media never degrades into
+   * media-free silence: with no method override the route would emit
+   * with NO media at all (the class constraint lost) — the class's
+   * routes SUPPRESS on both frameworks (the Spring arm's own rule),
+   * never a silently-unconstrained route. The suppression is silent
+   * (the scan-channel receipt).
    */
   @Test
-  void escapeDeclinedQualifiedClassMediaMarksTheRoute() throws IOException {
+  void escapeDeclinedQualifiedClassMediaSuppressesTheRoute() throws IOException {
     Path root = root("escape-qualified-class-media");
     write(root, "demo/Usage.java",
         "package demo;\n"
@@ -468,12 +469,10 @@ final class WildcardBindingSkeletonTest {
             + " public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
-    assertRouteConsumes(facts, CALLEE, List.of());
-    assertEquals("route_values_mirror_unattributed",
-        routeAbstentionCode(facts, CALLEE),
-        "the escape-dropped qualified class media must mark the route — "
-            + "never the silent media loss: " + facts.frameworkFacts());
+    assertRoutePaths(facts, CALLEE, List.of());
+    assertTrue(facts.diagnostics().isEmpty(),
+        "the suppression is silent (the scan-channel receipt): "
+            + facts.diagnostics());
     // The escape-free control twin inherits the class media
     // textually — no marker.
     Path controlRoot = root("escape-qualified-class-media-control");
@@ -637,14 +636,14 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The Produces CLASS-scope coverage pin (CR 5064164911's coverage
-   * ask): the qualified class Produces occurrence drops on the escape
-   * file — the class arm stays MARK-ONLY (miss-direction: the class's
-   * own media are lost, no wrong-value inheritance); the escape-free
-   * control keeps its produces value.
+   * The Produces CLASS-scope pin (CR 5064164911's coverage ask): the
+   * qualified class Produces occurrence drops on the escape file — the
+   * class's routes SUPPRESS on both frameworks (never a
+   * silently-unconstrained route); the escape-free control keeps its
+   * produces value.
    */
   @Test
-  void escapeDeclinedQualifiedClassProducesMarksTheRoute()
+  void escapeDeclinedQualifiedClassProducesSuppressesTheRoute()
       throws IOException {
     Path root = root("escape-qualified-class-produces");
     write(root, "demo/Usage.java",
@@ -657,12 +656,10 @@ final class WildcardBindingSkeletonTest {
             + "  @Path(\"/items\") @GET public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
-    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
-    assertRouteProduces(facts, CALLEE, List.of());
-    assertEquals("route_values_mirror_unattributed",
-        routeAbstentionCode(facts, CALLEE),
-        "the escape-dropped qualified class produces marks the route "
-            + "(miss-direction, mark-only): " + facts.frameworkFacts());
+    assertRoutePaths(facts, CALLEE, List.of());
+    assertTrue(facts.diagnostics().isEmpty(),
+        "the suppression is silent (the scan-channel receipt): "
+            + facts.diagnostics());
     Path controlRoot = root("escape-qualified-class-produces-control");
     write(controlRoot, "demo/Usage.java",
         "package demo;\n"
@@ -819,6 +816,32 @@ final class WildcardBindingSkeletonTest {
     assertRoutePaths(facts, CALLEE, List.of("/api/x"));
     assertRouteConsumes(facts, CALLEE, List.of("text/plain"));
     assertRouteProduces(facts, CALLEE, List.of("application/json"));
+  }
+
+  /**
+   * The Quarkus method-override keep pin: the class qualified Consumes
+   * occurrence drops on the escape file, but the method supplies its
+   * own media — the effective media comes from the method (the slot
+   * merge discards the class abstention), so the class-media decline
+   * must NOT suppress the route on the Quarkus lane either.
+   */
+  @Test
+  void escapeDeclinedQuarkusClassMediaMethodOverrideKeepsTheRoute()
+      throws IOException {
+    Path root = root("escape-quarkus-class-media-method-override");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.Consumes;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") @jakarta.ws.rs.Consumes(\"text/plain\") public class Usage {\n"
+            + "  int \\u0061ux = 1;\n"
+            + "  @Path(\"/items\") @Consumes(\"application/json\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertRouteConsumes(facts, CALLEE, List.of("application/json"));
   }
 
   /**

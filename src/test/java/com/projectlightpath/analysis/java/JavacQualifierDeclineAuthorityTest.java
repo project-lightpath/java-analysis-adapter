@@ -915,6 +915,134 @@ class JavacQualifierDeclineAuthorityTest {
         .findFirst().orElse(null);
   }
 
+
+  /**
+   * F3 (CR 5068339293): an escape-declined qualified @Primary must
+   * keep its candidate in the primary set - the primary decision
+   * never silently omits a candidate the source declares primary.
+   * The injection names BOTH candidates (non-DEFINITE, the
+   * multi-primary selection), never B alone; the escape-free control
+   * keeps both; the PROVEN-shadow control (a same-CU type named org
+   * binding the qualified root, escape-free) still declines A - the
+   * probe never keeps a proven-shadowed primary.
+   */
+  @Test
+  void escapeDeclinedQualifiedPrimaryKeepsBothCandidates()
+      throws IOException {
+    java.util.Map<String, String> files = new java.util.LinkedHashMap<>();
+    files.put("org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}");
+    files.put("org/springframework/context/annotation/Primary.java",
+        "package org.springframework.context.annotation; public @interface Primary {}");
+    files.put("org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation; public @interface Autowired {}");
+    files.put("demo/Widget.java", "package demo; public class Widget { }");
+    files.put("demo/A.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        @Component
+        @org.springframework.context.annotation.Primary
+        public class A extends Widget {
+          int \\u0061ux = 1;
+        }
+        """);
+    files.put("demo/B.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.context.annotation.Primary;
+        @Component @Primary
+        public class B extends Widget { }
+        """);
+    files.put("demo/Consumer.java", """
+        package demo;
+        import org.springframework.beans.factory.annotation.Autowired;
+        import org.springframework.stereotype.Component;
+        @Component public class Consumer {
+          @Autowired Widget widget;
+          public void run() { widget.toString(); }
+        }
+        """);
+    SemanticCallFacts facts =
+        new JavaAnalysisAdapter().analyze(springContext("r14-primary-escape", files));
+    List<String> named = facts.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("dependency_injection"))
+        .filter(f -> f.caller().contains("widget"))
+        .map(f -> f.callee())
+        .sorted()
+        .toList();
+    assertTrue(named.stream().anyMatch(c -> c.startsWith("demo.A"))
+            && named.stream().anyMatch(c -> c.startsWith("demo.B")),
+        "BOTH primary candidates are named - never B alone: " + named);
+    assertTrue(named.stream().noneMatch(c -> c.contains("DEFINITE")),
+        "the multi-primary selection is non-DEFINITE: " + named);
+
+    java.util.Map<String, String> controlFiles = new java.util.LinkedHashMap<>(files);
+    controlFiles.put("demo/A.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        @Component
+        @org.springframework.context.annotation.Primary
+        public class A extends Widget { }
+        """);
+    SemanticCallFacts control = new JavaAnalysisAdapter()
+        .analyze(springContext("r14-primary-control", controlFiles));
+    List<String> controlNamed = control.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("dependency_injection"))
+        .filter(f -> f.caller().contains("widget"))
+        .map(f -> f.callee())
+        .sorted()
+        .toList();
+    assertTrue(controlNamed.stream().anyMatch(c -> c.startsWith("demo.A"))
+            && controlNamed.stream().anyMatch(c -> c.startsWith("demo.B")),
+        "the escape-free control keeps both: " + controlNamed);
+
+    java.util.Map<String, String> provenFiles = new java.util.LinkedHashMap<>();
+    provenFiles.put("org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}");
+    provenFiles.put("org/springframework/context/annotation/Primary.java",
+        "package org.springframework.context.annotation; public @interface Primary {}");
+    provenFiles.put("org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation; public @interface Autowired {}");
+    provenFiles.put("demo/Widget.java", "package demo; public class Widget { }");
+    provenFiles.put("demo/A.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        @Component
+        @org.springframework.context.annotation.Primary
+        public class A extends Widget {
+          class org { }
+        }
+        """);
+    provenFiles.put("demo/B.java", """
+        package demo;
+        import org.springframework.stereotype.Component;
+        import org.springframework.context.annotation.Primary;
+        @Component @Primary
+        public class B extends Widget { }
+        """);
+    provenFiles.put("demo/Consumer.java", """
+        package demo;
+        import org.springframework.beans.factory.annotation.Autowired;
+        import org.springframework.stereotype.Component;
+        @Component public class Consumer {
+          @Autowired Widget widget;
+          public void run() { widget.toString(); }
+        }
+        """);
+    SemanticCallFacts proven = new JavaAnalysisAdapter()
+        .analyze(springContext("r14-primary-proven", provenFiles));
+    List<String> provenNamed = proven.frameworkFacts().stream()
+        .filter(f -> f.relationshipType().equals("dependency_injection"))
+        .filter(f -> f.caller().contains("widget"))
+        .map(f -> f.callee())
+        .sorted()
+        .toList();
+    assertTrue(provenNamed.stream().noneMatch(c -> c.startsWith("demo.A")),
+        "the PROVEN shadow (a same-CU type named org binding the qualified "
+            + "root) still declines A - the probe never keeps a "
+            + "proven-shadowed primary: " + provenNamed);
+  }
+
   private AnalysisContext springContext(String id, Map<String, String> files)
       throws IOException {
     return context(id, AnalysisContext.Framework.SPRING_BOOT, files, List.of());

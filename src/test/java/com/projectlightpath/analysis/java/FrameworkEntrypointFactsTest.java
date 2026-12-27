@@ -13342,6 +13342,169 @@ final class FrameworkEntrypointFactsTest {
     return temp.resolve(relative);
   }
 
+
+  /**
+   * F1 (CR 5067858388): a single-static import whose holder is out of
+   * scan (dependency-only) cannot be proven to supply a type member
+   * named like the qualified veto's root - the unresolved binding
+   * keeps the veto (a lost veto would fabricate a bean). The PROVEN
+   * control (an in-scan holder declaring the member type) keeps the
+   * javac-truth decline - the annotation binds the member type, not
+   * the veto.
+   */
+  @Test
+  void unresolvedStaticRootVetoStillVetoes() throws IOException {
+    Path root = quarkusRoot("quarkus-r14-unresolved-veto/src/main/java");
+    write(root, "jakarta/enterprise/context/ApplicationScoped.java", """
+        package jakarta.enterprise.context;
+        public @interface ApplicationScoped {}
+        """);
+    write(root, "jakarta/enterprise/inject/Vetoed.java", """
+        package jakarta.enterprise.inject;
+        public @interface Vetoed {}
+        """);
+    write(root, "demo/VetoedBean.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import static lib.Constants.jakarta;
+        @ApplicationScoped
+        @jakarta.enterprise.inject.Vetoed
+        public class VetoedBean {
+          public void go() { }
+        }
+        """);
+    write(root, "demo/PlainBean.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class PlainBean {
+          public void go() { }
+        }
+        """);
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-cdi-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertTrue(facts.frameworkFacts().stream()
+            .filter(item -> item.callee().startsWith("demo.VetoedBean"))
+            .toList()
+            .isEmpty(),
+        "the unresolved static root keeps the veto - no bean candidate "
+            + "for the vetoed class; facts: " + facts.frameworkFacts());
+    assertTrue(facts.frameworkFacts().stream()
+            .anyMatch(item -> item.callee().startsWith("demo.PlainBean")),
+        "the plain control registers - the zero above is the veto's, "
+            + "never a scan abort; facts: " + facts.frameworkFacts());
+
+    Path provenRoot = quarkusRoot("quarkus-r14-proven-veto/src/main/java");
+    write(provenRoot, "jakarta/enterprise/context/ApplicationScoped.java", """
+        package jakarta.enterprise.context;
+        public @interface ApplicationScoped {}
+        """);
+    write(provenRoot, "jakarta/enterprise/inject/Vetoed.java", """
+        package jakarta.enterprise.inject;
+        public @interface Vetoed {}
+        """);
+    write(provenRoot, "lib/Constants.java", """
+        package lib;
+        public class Constants {
+          public static class jakarta { }
+        }
+        """);
+    write(provenRoot, "demo/VetoedBean.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import static lib.Constants.jakarta;
+        @ApplicationScoped
+        @jakarta.enterprise.inject.Vetoed
+        public class VetoedBean {
+          public void go() { }
+        }
+        """);
+    SemanticCallFacts proven = analyze(
+        AnalysisContext.Framework.QUARKUS, provenRoot, metadata);
+    assertTrue(proven.frameworkFacts().stream()
+            .filter(item -> item.callee().startsWith("demo.VetoedBean"))
+            .toList()
+            .isEmpty(),
+        "the PROVEN control keeps the javac-truth decline - the qualified "
+            + "veto's root binds through the in-scan member type; facts: "
+            + proven.frameworkFacts());
+  }
+
+  /**
+   * F1, the producer arm (unit pin - the consumer is interim-dead):
+   * the unresolved static root re-arms the method-level veto the same
+   * way; the PROVEN control keeps the decline.
+   */
+  @Test
+  void producerVetoReArmsOnUnresolvedStaticRoot() throws IOException {
+    Path root = quarkusRoot("quarkus-r14-producer-veto/src/main/java");
+    write(root, "io/quarkus/arc/VetoedProducer.java", """
+        package io.quarkus.arc;
+        public @interface VetoedProducer {}
+        """);
+    write(root, "demo/HostVeto.java", """
+        package demo;
+        import io.quarkus.arc.VetoedProducer;
+        import static lib.Constants.io;
+        public class HostVeto {
+          @io.quarkus.arc.VetoedProducer
+          public Widget make() { return null; }
+        }
+        """);
+    write(root, "demo/Widget.java", "package demo; public class Widget { }");
+    SourceMetadataScanner scanner = scannerFor(root, "quarkus-r14-producer-veto", 21);
+    SourceMetadataScannerState.SourceFile host = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("HostVeto.java"))
+        .findFirst().orElseThrow();
+    String owner = scanner.ownerTypeFor(host,
+        SourceMetadataScanner.methods(host).stream()
+            .filter(m -> m.name().equals("make")).findFirst().orElseThrow());
+    assertTrue(ArcVetoScanning.isArcVetoedProducerMethod(
+            scanner, host, owner,
+            SourceMetadataScanner.methods(host).stream()
+                .filter(m -> m.name().equals("make"))
+                .findFirst().orElseThrow().annotationBlock()),
+        "the unresolved static root re-arms the method-level veto");
+
+    Path provenRoot = quarkusRoot("quarkus-r14-producer-veto-proven/src/main/java");
+    write(provenRoot, "io/quarkus/arc/VetoedProducer.java", """
+        package io.quarkus.arc;
+        public @interface VetoedProducer {}
+        """);
+    write(provenRoot, "lib/Constants.java", """
+        package lib;
+        public class Constants {
+          public static class io { }
+        }
+        """);
+    write(provenRoot, "demo/HostVeto.java", """
+        package demo;
+        import io.quarkus.arc.VetoedProducer;
+        import static lib.Constants.io;
+        public class HostVeto {
+          @io.quarkus.arc.VetoedProducer
+          public Widget make() { return null; }
+        }
+        """);
+    write(provenRoot, "demo/Widget.java", "package demo; public class Widget { }");
+    SourceMetadataScanner provenScanner =
+        scannerFor(provenRoot, "quarkus-r14-producer-veto-proven", 21);
+    SourceMetadataScannerState.SourceFile provenHost = provenScanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("HostVeto.java"))
+        .findFirst().orElseThrow();
+    String provenOwner = provenScanner.ownerTypeFor(provenHost,
+        SourceMetadataScanner.methods(provenHost).stream()
+            .filter(m -> m.name().equals("make")).findFirst().orElseThrow());
+    assertFalse(ArcVetoScanning.isArcVetoedProducerMethod(
+            provenScanner, provenHost, provenOwner,
+            SourceMetadataScanner.methods(provenHost).stream()
+                .filter(m -> m.name().equals("make"))
+                .findFirst().orElseThrow().annotationBlock()),
+        "the PROVEN control keeps the decline - the qualified veto's "
+            + "root binds through the in-scan member type");
+  }
+
   /**
    * A scanner over one fixture root for predicate-surface pins — the
    * same builder shape as {@link #analyze} but returning the scanner

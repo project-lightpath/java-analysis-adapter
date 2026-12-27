@@ -34,6 +34,50 @@ final class DeclaredCandidateLiteralDollarTest {
     Files.writeString(file, contents);
   }
 
+
+  /**
+   * Primitive keywords resolve BEFORE the escape decline on the
+   * offset-aware path: primitives are keywords — no declaration,
+   * import, or type parameter can bind them — so the CR-R11
+   * decline-propagation gate must not reach them. Arrays compose
+   * through the recursive component (depth-2 probed), varargs
+   * normalize through the wrapper's own normalization, and void is
+   * the table's own entry. A REFERENCE type on the same file still
+   * declines (the gate's own pin).
+   */
+  @Test
+  void escapeFilePrimitivesResolveBeforeTheDecline() throws IOException {
+    SourceMetadataScanner scanner = scanner("r12-escaped-primitives",
+        "demo/Usage.java", """
+            package demo;
+            public class Usage {
+              int \\u0061ux = 1;
+              public int f(int x, int[] xs, int[][] grid, int... many) { return x; }
+              public void g(String s) { }
+            }
+            """);
+    SourceFile usage = fileNamed(scanner, "demo.Usage");
+    int site = usage.source().indexOf("(int x");
+    assertEquals(Optional.of("int"),
+        scanner.resolveReferenceType("int", usage, site),
+        "a primitive keyword resolves through the escape decline");
+    assertEquals(Optional.of("int[]"),
+        scanner.resolveReferenceType("int[]", usage, site),
+        "a primitive array composes through the recursive component");
+    assertEquals(Optional.of("int[][]"),
+        scanner.resolveReferenceType("int[][]", usage, site),
+        "depth-2 arrays compose");
+    assertEquals(Optional.of("int[]"),
+        scanner.resolveReferenceType("int...", usage, site),
+        "varargs normalize then compose");
+    assertEquals(Optional.of("void"),
+        scanner.resolveReferenceType("void", usage, site),
+        "void is the table's own entry");
+    assertTrue(scanner.resolveReferenceType("String", usage, site).isEmpty(),
+        "a REFERENCE type on the same escape-bearing file still declines "
+            + "(the CR-R11 gate's own pin)");
+  }
+
   private SourceMetadataScanner scanner(String id, String... files)
       throws IOException {
     return scanner(id, 17, files);
