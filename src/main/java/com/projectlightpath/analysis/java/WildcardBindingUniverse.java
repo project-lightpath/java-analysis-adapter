@@ -2423,6 +2423,15 @@ final class WildcardBindingUniverse {
     // The #368 fresh-eyes hoist: the entry list is computed ONCE (the
     // duplicated typeNames slice was behavior-identical churn from the
     // item-3 signature change).
+    // #399 parity (round-4 union): a DIRECT type-argument wildcard in
+    // a permits entry is javac-rejected (probe probes-wildcard-depth/
+    // w9); typeNames strips the arguments, so the entry would reduce
+    // to a clean name — the same depth-1 gate as
+    // permitsEntryAdmitsSupertype's own slice.
+    if (permitsSliceWildcardPresent(superHeader,
+        permitsIndex + "permits".length(), close)) {
+      return false;
+    }
     List<String> permitted = SourceMetadataScanner.typeNames(
         superHeader.substring(permitsIndex + "permits".length(), close));
     return permitsListAdmits(scanner, permitted,
@@ -2609,7 +2618,11 @@ final class WildcardBindingUniverse {
       names = "interface".equals(occurrence.kind())
           ? List.of()
           : facts.implementsEntries().stream()
-              .filter(PermitsAstIndex.SupertypeEntry::extractable)
+              // #399 (round-4 sweep): a wildcard-bearing entry is
+              // javac-rejected source and never names a live
+              // supertype — dropped like the :2857 sibling gate.
+              .filter(entry -> entry.extractable()
+                  && !entry.wildcardPresent())
               .map(PermitsAstIndex.SupertypeEntry::spelling).toList();
     } else {
       String header = SourceMetadataScanner.maskStringLiterals(
@@ -3564,7 +3577,12 @@ final class WildcardBindingUniverse {
     // spells @interface as "interface" (the sibling's mapping).
     String kind = declaration.kind();
     if (!"class".equals(kind) && !"interface".equals(kind)) {
-      return true;
+      // Round-4 union (fail-closed narrowing): the implicit-final
+      // TRUE is the RECORD/ENUM matrix arm — an UNKNOWN kind
+      // spelling (including the empty string of an unkinded
+      // recovered declaration) must NOT admit; the closed set
+      // mirrors permitsEntryCarriesRequiredModifier's own.
+      return "record".equals(kind) || "enum".equals(kind);
     }
     boolean isInterface = "interface".equals(kind);
     PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
@@ -5145,7 +5163,10 @@ final class WildcardBindingUniverse {
     // build and the malformed-permits gate run ONLY on the
     // crossFileFacts == null fallback branch (mirroring the same-file
     // arm's structure above); the facts arm reads the parsed permits
-    // presence.
+    // presence. The SHARED consult matches (round-4 fix): its textual
+    // malformed gate fires only when the caller PASSES a header — on
+    // facts-owned files the passed header is null and the parsed
+    // presence decides.
     PermitsAstIndex.TypeFacts crossFileFacts = parsedFactsAt(
         resolved.file(), resolved.declarationStart());
     String superHeader = null;
@@ -5320,10 +5341,8 @@ final class WildcardBindingUniverse {
   // escaped \u0069mplements keyword is invisible to
   // topLevelKeywordIndex (Q17bs/Q17bu hazard class). The facts-first
   // kind-paired arm is the follow-up's scope.
-  static List<String> implementsNames(
-      WildcardBindingUniverse.ResolvedType prefixType) {
-    return implementsNames(prefixType, preparedHeaderOf(prefixType));
-  }
+  // (round-4: the 1-arg convenience overload retired with the
+  // threading — the 2-arg header-threaded form is the only shape.)
 
   /** The comment-stripped, literal-masked header — the shared read
    *  (the predicate builds it once and
@@ -5424,6 +5443,23 @@ final class WildcardBindingUniverse {
       }
     }
     return false;
+  }
+
+  /**
+   * The permits slice's END bound (round-4 CC fold, behavior
+   * identical): the header length, capped by the top-level extends
+   * clause's end when the permits clause follows it.
+   */
+  private static int permitsSliceEnd(String superHeader,
+      int permitsIndex) {
+    int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
+    int end = extendsIndex < 0
+        ? superHeader.length()
+        : clauseEnd(superHeader, extendsIndex);
+    if (end < 0 || end <= permitsIndex) {
+      end = superHeader.length();
+    }
+    return Math.min(end, superHeader.length());
   }
 
   /**
@@ -5637,8 +5673,7 @@ final class WildcardBindingUniverse {
    * prefix. Rules: a resolved SEALED superinterface runs the same
    * admission as the superclass path (modifier requirement; permits
    * listing against the prefix's spellings; same-CU permits omitted
-   * infers admission). An unresolvable superinterface is UNDECIDABLE
-   * (fail-closed) unless another resolved sealed supertype validates.
+   * infers admission). An unresolvable superinterface RETAINS the consult (sawUndecidable rejects BEFORE the anyAdmitted clear — an admitting sealed supertype beside it does not validate past the undecidable one; the round-4 receipt of the prior sentence).
    * A plain prefix with ANY resolved sealed supertype rejects; a
    * non-sealed prefix with an ADMITTING sealed supertype validates; no
    * sealed supertypes at all falls back to R17-4.
@@ -5665,22 +5700,6 @@ final class WildcardBindingUniverse {
    * the non-sealed reject over the legal shape. The admission loop is
    * unchanged: a non-admitting sealed superinterface still retains
    * (5023297648).
-   */
-  static boolean sealedSuperinterfaceAdmits(
-      SourceMetadataScanner scanner,
-      WildcardBindingUniverse.ResolvedType prefixType,
-      List<String> implementsNames,
-      Set<String> inProgress,
-      boolean sealedSuperclassPresent) {
-    // REGISTERED RESIDUAL (#400 follow-up): the fresh set here means
-    // a cross-clause extends-vs-implements duplicate reaching the
-    // consult through the SUPPLIER lane does not dedup — threading
-    // would false-retain legal interface multi-name extends (see the
-    // 6-arg form's javadoc).
-    return sealedSuperinterfaceAdmits(scanner, prefixType,
-        implementsNames, inProgress, sealedSuperclassPresent,
-        new HashSet<>());
-  }
 
   /**
    * The #400 declaration-identity form: the
@@ -5835,6 +5854,9 @@ final class WildcardBindingUniverse {
     int lastDot = name.lastIndexOf('.');
     String simple = lastDot < 0 ? name
         : name.substring(lastDot + 1);
+    // Round-4 receipt: the WBU->WBS reverse edge is the binding
+    // clique's documented mutual shape (PLAN-367-split compile-closure
+    // §1) — the A6 criterion lives with its consult.
     return WildcardBindingSuppliers.anySourceDeclaration(scanner,
         simple);
   }
@@ -5993,7 +6015,15 @@ final class WildcardBindingUniverse {
       String preparedSuperHeader) {
     String superHeader =
         preparedOrBuiltHeader(supertype, preparedSuperHeader);
-    if (malformedPermitsIndex(superHeader, 0) >= 0) {
+    // Round-4 union (the D04 lane-divergence fix): the TEXTUAL
+    // malformed-permits gate fires ONLY on the FALLBACK arm (the
+    // caller PASSED a header) — on facts-owned files the parsed
+    // permits presence decides (the G2 fold); a malformed clause
+    // without parse errors does not exist there (javac recovers
+    // `permits {` WITH errors, retained upstream by the callers'
+    // parse-error gates).
+    if (preparedSuperHeader != null
+        && malformedPermitsIndex(superHeader, 0) >= 0) {
       return false;
     }
     int permitsIndex = positionalPermitsIndex(superHeader, 0);
@@ -6010,14 +6040,7 @@ final class WildcardBindingUniverse {
     if (permitsIndex < 0) {
       return false;
     }
-    int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
-    int end = extendsIndex < 0
-        ? superHeader.length()
-        : clauseEnd(superHeader, extendsIndex);
-    if (end < 0 || end <= permitsIndex) {
-      end = superHeader.length();
-    }
-    int close = Math.min(end, superHeader.length());
+    int close = permitsSliceEnd(superHeader, permitsIndex);
     if (permitsIndex >= close) {
       return false;
     }

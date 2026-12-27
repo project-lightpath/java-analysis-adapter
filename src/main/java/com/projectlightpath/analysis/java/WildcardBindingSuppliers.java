@@ -1337,7 +1337,8 @@ final class WildcardBindingSuppliers {
    * illegal hierarchy; the A6 exemption keeps the binary-superclass
    * clear); the clause read is FACTS-FIRST
    * ({@code clauseOfFactsOrTextual} — an escaped {@code \u0065xtends}
-   * spelling reaches the gates; R18-6's unnamed-package retain and
+   * spelling reaches the gates ONLY on the facts arm (the textual
+   * fallback stays escape-blind, its registered residual); R18-6's unnamed-package retain and
    * R17-4's non-sealed retain ride the no-extends arm).
    *
    * <p>Recursion guard (R1-6, round-2 union reword): the inherited
@@ -1461,6 +1462,22 @@ final class WildcardBindingSuppliers {
     if (superResolution.abstain() || superResolution.resolved() == null) {
       return true;
     }
+    // Round-4 union (the inherited-arm implements half): the
+    // direct-member arm validates the prefix's COMPLETE hierarchy;
+    // the inherited arm gated only the EXTENDS edge — a prefix with
+    // an error-typed implements edge beside a VALID extends edge
+    // would CLEAR over the illegal hierarchy. The R17 rationale
+    // applies to both halves: the implements consult retains
+    // (fail-closed), never a clear over an error-typed edge.
+    String prefixHeader =
+        WildcardBindingUniverse.preparedHeaderOf(prefixType);
+    if (!WildcardBindingUniverse.sealedSuperinterfaceAdmits(scanner,
+        prefixType,
+        WildcardBindingUniverse.implementsNames(prefixType,
+            prefixHeader),
+        inProgress, false, new HashSet<>(), prefixHeader)) {
+      return true;
+    }
     WildcardBindingUniverse.ResolvedType resolved =
         superResolution.resolved();
     // R17-2/3/4: the inherited arm runs the
@@ -1546,7 +1563,7 @@ final class WildcardBindingSuppliers {
    * hierarchy" clear (the T-4 empty-slice rule); {@code names} —
    * the clause's type names (empty when unparseable).
    */
-  private record ExtendsClauseParse(
+  record ExtendsClauseParse(
       boolean hasExtends,
       boolean implementsClause,
       boolean parseable,
