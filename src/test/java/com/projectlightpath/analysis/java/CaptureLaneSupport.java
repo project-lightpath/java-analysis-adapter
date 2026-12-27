@@ -1,5 +1,6 @@
 package com.projectlightpath.analysis.java;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -47,6 +48,51 @@ final class CaptureLaneSupport {
    *  directory is the module basedir), never the copied
    *  target/test-classes tree (AGENTS #231 stale-fixture lesson). */
   private static final Path STUB_ROOT = Path.of("src/test/resources/capture/stubs");
+
+  /** All candidates rows carrying the given id. */
+  static List<JsonNode> candidateRows(JsonNode envelope, String id) {
+    List<JsonNode> rows = new ArrayList<>();
+    for (JsonNode row : envelope.path("candidates")) {
+      if (id.equals(row.path("id").asText())) {
+        rows.add(row);
+      }
+    }
+    return rows;
+  }
+
+  /** The single candidates row carrying the given id. */
+  static JsonNode candidateRow(JsonNode envelope, String id) {
+    List<JsonNode> rows = candidateRows(envelope, id);
+    if (rows.size() != 1) {
+      throw new AssertionError(
+          "exactly one candidates row expected for '" + id + "' but found "
+              + rows.size());
+    }
+    return rows.get(0);
+  }
+
+  /** The single resolved binding of an envelope. */
+  static JsonNode onlyBinding(JsonNode envelope) {
+    if (envelope.path("resolvedBindings").size() != 1) {
+      throw new AssertionError(
+          "exactly one binding row expected but found "
+              + envelope.path("resolvedBindings").size());
+    }
+    return envelope.path("resolvedBindings").get(0);
+  }
+
+  /**
+   * The SIX capture-harness sources, read from the SOURCE tree (AGENTS:
+   * every HARNESS-listing lane must carry ALL SIX — an empty-classpath
+   * compile fails any missing file; the #231 stale-fixture lesson).
+   */
+  static final List<Path> HARNESS_SOURCES = List.of(
+      Path.of("tools/capture/CaptureMain.java"),
+      Path.of("tools/capture/ContainerSurface.java"),
+      Path.of("tools/capture/CandidateScanner.java"),
+      Path.of("tools/capture/BindingScanner.java"),
+      Path.of("tools/capture/GenericQualifierMatcher.java"),
+      Path.of("tools/capture/FactoryProductRules.java"));
 
   private CaptureLaneSupport() {}
 

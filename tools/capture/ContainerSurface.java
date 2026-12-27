@@ -1,4 +1,5 @@
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.Set;
 
 /**
@@ -156,6 +157,37 @@ final class ContainerSurface {
     } catch (Throwable noMergeSurface) {
       return rawDefinition;
     }
+  }
+
+  /** The effective definition for one bean: the MERGED view with the
+   *  RAW as the null fallback — the single implementation of the
+   *  merged-then-raw idiom every producer-fact read uses. */
+  static Object effectiveDefinition(Object factory, String name,
+      Object rawDefinition) {
+    Object merged = mergedDefinition(factory, name, rawDefinition);
+    return merged != null ? merged : rawDefinition;
+  }
+
+  /** True when the definition is an ABSTRACT template: isAbstract off
+   *  the definition when the surface is readable, else the
+   *  Java-modifier check on the non-initializing getType — the
+   *  classification shared by the candidate edge scan and the guard's
+   *  defined pass (the candidate main loop keeps its local check,
+   *  whose fallback reuses the already-computed productType; an
+   *  abstract template never instantiates: it records no dereference
+   *  edges and is never an eligible defined definition). */
+  static boolean abstractTemplate(Object factory, Object definition,
+      String name) throws Exception {
+    Boolean definitionAbstract = definition == null ? null
+        : reflectivelyInvokeBoolean(definition, "isAbstract");
+    if (definitionAbstract == null) {
+      Class<?> type = (Class<?>) invoke(factory, "getType", name,
+          Boolean.FALSE);
+      return type != null
+          && !type.isInterface()
+          && Modifier.isAbstract(type.getModifiers());
+    }
+    return definitionAbstract.booleanValue();
   }
 
   /**

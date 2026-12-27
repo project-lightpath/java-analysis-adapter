@@ -35,9 +35,10 @@ import java.util.Set;
  * <p>Merged definitions (the #315 sweep-close bug class): every
  * producer fact this class reads — factory-method name, declared
  * return, supplier, laziness, scope, abstractness — arrives on the
- * MERGED definition from the caller
- * ({@code ContainerSurface.mergedDefinition} is applied upstream); no
- * raw read exists here.
+ * EFFECTIVE (merged-then-raw) definition: passed by the caller for
+ * the row gates, applied via the shared
+ * {@code ContainerSurface.effectiveDefinition} in the guard's defined
+ * pass; no raw read and no second merge path exists here.
  *
  * <p>Abstention is always the safe direction (AGENTS: a false DEFINITE
  * is the primary bug class). The gates COMPOSE: the cache read
@@ -95,6 +96,10 @@ final class FactoryProductRules {
     // whose runtime product is a lambda KEEPS its row (the S2 h33d
     // receipt); the generated-name and package checks stay conditional
     // on the classes differing.
+    // The bare $$Lambda substring also abstains a legitimate class
+    // whose binary name merely contains it (a user-written
+    // Outer$$LambdaHolder) — the SAFE-direction over-match; HotSpot's
+    // actual shape is $$Lambda$N (digits after the final $).
     if (rowIdentity.getName().contains("$$Lambda")
         || (rowIdentity != productType
             && (ContainerSurface.isGeneratedName(rowIdentity.getName())
@@ -186,8 +191,10 @@ final class FactoryProductRules {
    * through a non-FactoryBean interface); for a factory-method target,
    * the DECLARED return assignable to FactoryBean, falling back to the
    * registered instance (a factory declared through a non-FactoryBean
-   * interface). Imported
-   * helpers — never a second factory-return resolver or shape test.
+   * interface). Imported helpers — CandidateScanner.isFactoryShaped
+   * and factoryMethodGenericReturnType — never a second
+   * factory-return resolver or shape test (the BY IMPORT
+   * discipline).
    *
    * <p>Routing precedence (CodeRabbit PR #384 thread 5022218437 — the
    * binding mirror of the candidate-pass 5021519815 fix): the MERGED
@@ -262,6 +269,32 @@ final class FactoryProductRules {
   }
 
   /**
+   * The active beans' owner observation: each bean's bindingOwnerType
+   * result (computed ONCE — the binding loop reuses them instead of a
+   * second reflective consult per bean) plus the partial-observation
+   * owner keys. A plain static nested class — the Java-8 harness
+   * cannot use records.
+   */
+  static final class ActiveOwnerObservation {
+    private final Set<String> partialOwnerKeys;
+    private final List<Class<?>> activeOwnerTypes;
+
+    ActiveOwnerObservation(Set<String> partialOwnerKeys,
+        List<Class<?>> activeOwnerTypes) {
+      this.partialOwnerKeys = partialOwnerKeys;
+      this.activeOwnerTypes = activeOwnerTypes;
+    }
+
+    Set<String> partialOwnerKeys() {
+      return partialOwnerKeys;
+    }
+
+    List<Class<?>> activeOwnerTypes() {
+      return activeOwnerTypes;
+    }
+  }
+
+  /**
    * The partial-observation guard (the #315 CodeRabbit round-22 rule):
    * owner-type names whose class has an UNOBSERVED eligible singleton
    * definition — the whole class abstains (the missing definition might
@@ -300,6 +333,15 @@ final class FactoryProductRules {
    * follow-up (it would need a second factory-return resolver surface,
    * which the ownership contract forbids).
    *
+   * <p>Safe-direction residual: an INSTANTIATED singleton whose product
+   * type is generated or out-of-package is absent from activeBeans
+   * (the row-side identity gates drop it) yet present in
+   * definedTypeCounts (only the singleton/abstract pre-filters apply
+   * here) — a key collision with an active owner then abstains the
+   * whole owner class even though the definition was fully observed;
+   * aligning the two filters would couple the row-side identity gates
+   * into the guard's denominator.
+   *
    * <p>Receipted residual (safe direction): a factory-shaped definition
    * counts under the bindingOwnerType key of its factory class when
    * that class is app-package, its PRODUCT type when the factory class
@@ -308,22 +350,21 @@ final class FactoryProductRules {
    * Spring), so such a key is permanently defined>active and any
    * same-key producer or ordinary bean abstains. Corpus-conformant.
    */
-  static Set<String> partiallyObservedOwnerKeys(Object factory,
+  static ActiveOwnerObservation ownerObservation(Object factory,
       Set<String> packages, List<Object[]> activeBeans) throws Exception {
     // The owner key of each active bean is computed ONCE (the OCR round-1
     // finding): both the active count and the guard consult read the
     // same list — bindingOwnerType must not run twice per bean.
     List<String> activeOwnerKeys = new ArrayList<>();
     List<Class<?>> activeOwnerClasses = new ArrayList<>();
+    List<Class<?>> activeOwnerTypes = new ArrayList<>();
     Set<String> activeNames = new LinkedHashSet<>();
     Map<String, Integer> activeTypeCounts = new LinkedHashMap<>();
     for (Object[] active : activeBeans) {
       activeNames.add((String) active[0]);
       Class<?> ownerType = BindingScanner.bindingOwnerType(factory,
           (String) active[0], (Class<?>) active[1], active[3], packages);
-      if (ownerType == null) {
-        continue;
-      }
+      activeOwnerTypes.add(ownerType);
       activeOwnerKeys.add(ownerType.getName());
       activeOwnerClasses.add(ownerType);
       increment(activeTypeCounts, ownerType.getName());
@@ -339,16 +380,16 @@ final class FactoryProductRules {
     for (String definedName : names) {
       Object rawDefinition = ContainerSurface.invoke(factory,
           "getBeanDefinition", definedName);
-      Object merged = ContainerSurface.mergedDefinition(factory,
-          definedName, rawDefinition);
-      Object definition = merged != null ? merged : rawDefinition;
+      Object definition = ContainerSurface.effectiveDefinition(
+          factory, definedName, rawDefinition);
       if (definition == null
           || !((Boolean) ContainerSurface.invoke(definition, "isSingleton"))) {
         continue;
       }
-      Boolean definitionAbstract = ContainerSurface.reflectivelyInvokeBoolean(
-          definition, "isAbstract");
-      if (definitionAbstract != null && definitionAbstract.booleanValue()) {
+      // The same abstract-template classification the candidate pass
+      // applies, so the defined-count pass and the active pass agree.
+      if (ContainerSurface.abstractTemplate(factory, definition,
+          definedName)) {
         continue;
       }
       Class<?> type = (Class<?>) ContainerSurface.invoke(factory, "getType",
@@ -357,16 +398,15 @@ final class FactoryProductRules {
         // Thread 5021624651: an eligible definition whose product type
         // cannot be read is never silently dropped — the classes it can
         // produce are unobservable, so every active owner abstains.
-        if (!activeNames.contains(definedName)) {
-          unobservableProductType = true;
-        }
+        // A bean in the active set always has a non-null type
+        // (CandidateScanner.scanDetailed abstains on a null getType
+        // BEFORE adding to activeBeans), so type==null here implies
+        // the bean is not active — the flag is unconditional.
+        unobservableProductType = true;
         continue;
       }
       Class<?> ownerType = BindingScanner.bindingOwnerType(factory,
           definedName, type, definition, packages);
-      if (ownerType == null) {
-        continue;
-      }
       increment(definedTypeCounts, ownerType.getName());
       // Thread 5021624635: an unobserved PRODUCER is counted under its
       // predicted type, but it may produce any subtype of that type at
@@ -398,7 +438,7 @@ final class FactoryProductRules {
         }
       }
     }
-    return partial;
+    return new ActiveOwnerObservation(partial, activeOwnerTypes);
   }
 
   private static void increment(Map<String, Integer> counts, String key) {

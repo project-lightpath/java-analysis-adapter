@@ -1,5 +1,7 @@
 package com.projectlightpath.analysis.java;
 
+import static com.projectlightpath.analysis.java.CaptureLaneSupport.candidateRow;
+import static com.projectlightpath.analysis.java.CaptureLaneSupport.candidateRows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -8,8 +10,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -40,22 +40,6 @@ class BootAndCandidateLaneTest {
   @TempDir Path temp;
 
   private static final ObjectMapper JSON = new ObjectMapper();
-
-  /** The six harness files (S3 widened the S2 trio, issue #373, and S5
-   *  added FactoryProductRules, issue #375 — the PLAN-373 sanctioned-edit
-   *  precedent): CandidateScanner references BindingScanner and
-   *  FactoryProductRules, and the lane's empty-classpath compile fails
-   *  any harness file not in this list — the additions are
-   *  behavior-neutral for this lane's fixtures (no S2 fixture is
-   *  factory-shaped; verified zero-verdict-change by the PLAN-375
-   *  blast-radius pass). */
-  private static final List<Path> HARNESS = List.of(
-      Path.of("tools/capture/CaptureMain.java"),
-      Path.of("tools/capture/ContainerSurface.java"),
-      Path.of("tools/capture/CandidateScanner.java"),
-      Path.of("tools/capture/BindingScanner.java"),
-      Path.of("tools/capture/GenericQualifierMatcher.java"),
-      Path.of("tools/capture/FactoryProductRules.java"));
 
   /** The legacy-only Boot surface (an old Boot without the instance
    *  API): only the static run exists, so the harness's modern LOOKUP
@@ -88,7 +72,7 @@ class BootAndCandidateLaneTest {
 
   private static CaptureLaneSupport.Fixture harnessFixture() {
     return new CaptureLaneSupport.Fixture()
-        .harnessSource(HARNESS.toArray(Path[]::new));
+        .harnessSource(CaptureLaneSupport.HARNESS_SOURCES.toArray(Path[]::new));
   }
 
   /** Runs the harness and parses the written envelope; asserts success. */
@@ -98,22 +82,6 @@ class BootAndCandidateLaneTest {
       assertEquals(0, session.run.exitCode(), "capture must succeed");
       return JSON.readTree(Files.readString(session.run.outputFile()));
     }
-  }
-
-  private static List<JsonNode> candidateRows(JsonNode envelope, String id) {
-    List<JsonNode> rows = new ArrayList<>();
-    for (JsonNode row : envelope.path("candidates")) {
-      if (id.equals(row.path("id").asText())) {
-        rows.add(row);
-      }
-    }
-    return rows;
-  }
-
-  private static JsonNode candidateRow(JsonNode envelope, String id) {
-    List<JsonNode> rows = candidateRows(envelope, id);
-    assertEquals(1, rows.size(), "exactly one candidates row for '" + id + "'");
-    return rows.get(0);
   }
 
   // ---------------------------------------------------------------------

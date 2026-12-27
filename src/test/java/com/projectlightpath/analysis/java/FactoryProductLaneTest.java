@@ -1,5 +1,8 @@
 package com.projectlightpath.analysis.java;
 
+import static com.projectlightpath.analysis.java.CaptureLaneSupport.candidateRow;
+import static com.projectlightpath.analysis.java.CaptureLaneSupport.candidateRows;
+import static com.projectlightpath.analysis.java.CaptureLaneSupport.onlyBinding;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -7,8 +10,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -37,18 +38,9 @@ class FactoryProductLaneTest {
 
   private static final ObjectMapper JSON = new ObjectMapper();
 
-  /** The six harness files (S5 widens the S3/S4 five, issue #375). */
-  private static final List<Path> HARNESS = List.of(
-      Path.of("tools/capture/CaptureMain.java"),
-      Path.of("tools/capture/ContainerSurface.java"),
-      Path.of("tools/capture/CandidateScanner.java"),
-      Path.of("tools/capture/BindingScanner.java"),
-      Path.of("tools/capture/GenericQualifierMatcher.java"),
-      Path.of("tools/capture/FactoryProductRules.java"));
-
   private static CaptureLaneSupport.Fixture harnessFixture() {
     return new CaptureLaneSupport.Fixture()
-        .harnessSource(HARNESS.toArray(Path[]::new));
+        .harnessSource(CaptureLaneSupport.HARNESS_SOURCES.toArray(Path[]::new));
   }
 
   /** One capture execution's parseable outcome: envelope + harness run. */
@@ -71,28 +63,6 @@ class FactoryProductLaneTest {
           JSON.readTree(Files.readString(session.run.outputFile())),
           session.run);
     }
-  }
-
-  private static JsonNode onlyBinding(JsonNode envelope) {
-    assertEquals(1, envelope.path("resolvedBindings").size(),
-        "exactly one binding row expected");
-    return envelope.path("resolvedBindings").get(0);
-  }
-
-  private static List<JsonNode> candidateRows(JsonNode envelope, String id) {
-    List<JsonNode> rows = new ArrayList<>();
-    for (JsonNode row : envelope.path("candidates")) {
-      if (id.equals(row.path("id").asText())) {
-        rows.add(row);
-      }
-    }
-    return rows;
-  }
-
-  private static JsonNode candidateRow(JsonNode envelope, String id) {
-    List<JsonNode> rows = candidateRows(envelope, id);
-    assertEquals(1, rows.size(), "exactly one candidates row for '" + id + "'");
-    return rows.get(0);
   }
 
   /** The eager-SmartFactoryBean singleton-product stub every eager cell
