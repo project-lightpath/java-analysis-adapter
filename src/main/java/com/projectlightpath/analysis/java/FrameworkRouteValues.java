@@ -311,15 +311,20 @@ final class FrameworkRouteValues {
     // (certain on escape-bearing files) makes that block's values
     // unattributable — the decline rides the existing media
     // abstention slots, never the silent class-media inheritance or
-    // the silent media loss. The METHOD marker is always kept
-    // (mirroring the wildcard marker's rule); the CLASS marker
+    // the silent media loss. The masked probe mirrors the consult's
+    // always-mask discipline: a value-nested occurrence never
+    // counts. An authoritative mirror answer suppresses the marker
+    // (the wildcard markers' rule): the mirror folds escapes before
+    // parsing, so a resolved value is attributable regardless of
+    // what the textual consult dropped. The METHOD marker is always
+    // kept (mirroring the wildcard marker's rule); the CLASS marker
     // follows the selected block like every class-slot entry.
     JavacAbstentionEvidence classEscape = escapeDeclinedMediaEvidence(
         scanner, question.file(), classBlock, classAnnotation, classRow,
-        question.file().typeName());
+        question.file().typeName(), classOutcome.value().isPresent());
     JavacAbstentionEvidence methodEscape = escapeDeclinedMediaEvidence(
         scanner, question.file(), methodBlock, classAnnotation, methodRow,
-        methodIdentity);
+        methodIdentity, methodOutcome.value().isPresent());
     // CodeRabbit round 2 (PR #263): the wildcard-ambiguity markers on the
     // media arms (visibility-only; null rows on the Spring arm). The
     // LADDER channel (#316): the per-kind marker fires only on the
@@ -378,11 +383,14 @@ final class FrameworkRouteValues {
       String block,
       String name,
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
-      String member) {
+      String member,
+      boolean mirrorAnswered) {
     if (row == null
+        || mirrorAnswered
         || !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
         || !SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-            block, name, AnnotationSurfaceRegistry.canonicalSet(row))) {
+            SourceMetadataScanner.maskAnnotationArguments(block),
+            name, AnnotationSurfaceRegistry.canonicalSet(row))) {
       return JavacAbstentionEvidence.NONE;
     }
     return routeAbstention(member, true);

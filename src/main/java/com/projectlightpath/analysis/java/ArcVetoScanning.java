@@ -102,8 +102,9 @@ final class ArcVetoScanning {
     }
     // The qualified spelling is self-identifying and ALWAYS applies
     // (the class contract) — the root-shadow consult declines
-    // qualified occurrences on escape-bearing files, so this RAW
-    // fallback re-arms the veto there: a kept veto abstains evidence,
+    // qualified occurrences on escape-bearing files, so this textual
+    // fallback re-arms the veto there through the consult's own
+    // masked block: a kept veto abstains evidence,
     // a lost one fabricates a bean (the fail-armed direction; the
     // over-veto on an escape file whose root is genuinely shadowed
     // is the accepted decline-direction residual). An

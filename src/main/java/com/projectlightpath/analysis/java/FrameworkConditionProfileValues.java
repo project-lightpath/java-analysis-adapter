@@ -92,9 +92,10 @@ final class FrameworkConditionProfileValues {
       // argument-masked one: the value consults attribute
       // value-nested occurrences, so the probe must see them; the
       // route consult's own always-mask discipline excludes them. An
-      // escape INSIDE the annotation name itself matches neither the
-      // consult nor this probe — the fail-open shape the textual
-      // occurrence scan always had.
+      // escape INSIDE the annotation name itself and a SIMPLE
+      // spelling whose canonical import is escape-spelled both match
+      // neither the consult nor this probe — the fail-open shapes
+      // the textual occurrence scan always had.
       return new BlockValues(List.of(), true, JavacAbstentionEvidence.NONE);
     }
     if (framework == AnalysisContext.Framework.QUARKUS) {
