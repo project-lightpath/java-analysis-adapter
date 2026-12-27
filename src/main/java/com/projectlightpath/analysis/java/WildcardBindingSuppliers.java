@@ -1339,5 +1339,22 @@ final class WildcardBindingSuppliers {
     }
   }
 
+  // RED_01 compile stubs (behavior-neutral: NEW methods, no existing
+  // behavior; the pre-fix observable is "admits" so every retain cell
+  // fails for its named defect). GREEN_01 replaces these with the
+  // transplanted bodies.
+  static boolean hierarchyEdgesValid(SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      Set<String> inProgress) {
+    return true;
+  }
+
+  static boolean inheritedEdgeGatesValid(SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      WildcardBindingUniverse.ResolvedType resolved,
+      Set<String> inProgress) {
+    return true;
+  }
+
   private WildcardBindingSuppliers() {}
 }

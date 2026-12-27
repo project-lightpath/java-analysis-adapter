@@ -1,0 +1,2726 @@
+package com.projectlightpath.analysis.java;
+
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.write;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.List;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * The S2a (#428) predicate-level sealed-hierarchy admission cells: the
+ * PLAN-428 B' conversion of the frozen rung cells — every frozen
+ * fixture is kept verbatim (a receipt), the seam verdict assertion
+ * becomes the direct predicate call ({@code hierarchyEdgesValid},
+ * {@code inheritedEdgeGatesValid}, {@code supplierEdgeValid},
+ * {@code sealedSuperinterfaceAdmits}), and the frozen UNPROVABLE
+ * verdicts become {@code assertFalse} (retain) while the frozen
+ * PROVEN_CANONICAL/SHADOWED controls become {@code assertTrue}
+ * (admit). RED discipline: the head's compile stubs admit
+ * unconditionally, so every retain cell FAILS at RED and every
+ * control PASSES; GREEN_01's transplanted bodies flip the retain
+ * cells. The rung-level reason-string and exemption-guard halves
+ * are receipted S2b observables (round-3 F2/F3) and are not pinned
+ * here.
+ *
+ * <p>Every cell is deterministic and fires under any user.
+ */
+final class WildcardOnDemandSupplierRungTest {
+
+  @TempDir
+  Path temp;
+
+  /** The standard wildcard-route fixture body with custom imports. */
+  private String usage(String imports) {
+    return "package demo;\n"
+        + imports
+        + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+        + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+        + " public String h(String r) { return r; }\n"
+        + "}\n";
+  }
+
+  private Path root(String name) {
+    return temp.resolve(name + "/src/main/java");
+  }
+
+  // ------------------------------------------------------------------
+  // The predicate harness (the frozen seam's scanner, minus the
+  // adjudicate call; fixtureId wildcard-428-predicate).
+  // ------------------------------------------------------------------
+
+  /** The scanner over one fixture root (the seam builder chain). */
+  private SourceMetadataScanner scanner(String id, Path sourceRoot) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id(id + "-predicate")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-428-predicate")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(
+            temp.resolve(id + "/absent-classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    return new SourceMetadataScanner(builder.build());
+  }
+
+  /**
+   * The prefix-level hierarchy admission: the ONE predicate over the
+   * prefix's every extends/implements edge (kind pairing, final,
+   * accessibility, sealed-permits, the modifier matrix, the
+   * composition arms).
+   */
+  private boolean hierarchyAdmits(String id, Path sourceRoot,
+      String prefixDotted) {
+    SourceMetadataScanner scan = scanner(id, sourceRoot);
+    WildcardBindingUniverse.ResolvedType prefix =
+        WildcardBindingUniverse.resolveDotted(scan, prefixDotted);
+    Assertions.assertNotNull(prefix,
+        "the fixture's prefix must resolve uniquely: " + prefixDotted);
+    return WildcardBindingSuppliers.hierarchyEdgesValid(scan, prefix,
+        new HashSet<>());
+  }
+
+  /**
+   * The shared immediate-edge gates over one resolved superclass:
+   * accessibility (against the PREFIX's package), final, the
+   * symmetric kind pairing, and the cyclic/sealed consults.
+   */
+  private boolean inheritedGatesAdmit(String id, Path sourceRoot,
+      String prefixDotted, String superDotted) {
+    SourceMetadataScanner scan = scanner(id, sourceRoot);
+    WildcardBindingUniverse.ResolvedType prefix =
+        WildcardBindingUniverse.resolveDotted(scan, prefixDotted);
+    WildcardBindingUniverse.ResolvedType supertype =
+        WildcardBindingUniverse.resolveDotted(scan, superDotted);
+    Assertions.assertNotNull(prefix,
+        "the fixture's prefix must resolve uniquely: " + prefixDotted);
+    Assertions.assertNotNull(supertype,
+        "the fixture's superclass must resolve uniquely: " + superDotted);
+    return WildcardBindingSuppliers.inheritedEdgeGatesValid(scan,
+        prefix, supertype, new HashSet<>());
+  }
+
+  /**
+   * The supplier-lane sealed edge: the prefix's resolved SUPERCLASS
+   * edge admission (the direct cyclic pair and the sealed-permits
+   * admission incl. the R17-4 modifier rule). The superclass is
+   * resolved from the PREFIX's own context (the production consult's
+   * resolution), never by global lookup.
+   */
+  private boolean supplierEdgeAdmits(String id, Path sourceRoot,
+      String prefixDotted, String superSimpleName) {
+    SourceMetadataScanner scan = scanner(id, sourceRoot);
+    WildcardBindingUniverse.ResolvedType prefix =
+        WildcardBindingUniverse.resolveDotted(scan, prefixDotted);
+    Assertions.assertNotNull(prefix,
+        "the fixture's prefix must resolve uniquely: " + prefixDotted);
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(scan,
+            prefix.file(), prefix.declaredName(), superSimpleName,
+            new HashSet<>());
+    Assertions.assertFalse(resolution.abstain(),
+        "the fixture's superclass must not abstain: " + superSimpleName);
+    Assertions.assertNotNull(resolution.resolved(),
+        "the fixture's superclass must resolve: " + superSimpleName);
+    return WildcardBindingUniverse.supplierEdgeValid(scan, prefix,
+        resolution.resolved(), new HashSet<>());
+  }
+
+  /**
+   * The implements-lane sealed-superinterface admission over one
+   * explicitly supplied implements list (the fixture's clause names;
+   * {@code implementsNames} is S2a machinery the cells do not
+   * reference — the cell hands the names the production read
+   * produces).
+   */
+  private boolean sealedSuperinterfaceAdmits(String id, Path sourceRoot,
+      String prefixDotted, List<String> implementsNames) {
+    SourceMetadataScanner scan = scanner(id, sourceRoot);
+    WildcardBindingUniverse.ResolvedType prefix =
+        WildcardBindingUniverse.resolveDotted(scan, prefixDotted);
+    Assertions.assertNotNull(prefix,
+        "the fixture's prefix must resolve uniquely: " + prefixDotted);
+    return WildcardBindingUniverse.sealedSuperinterfaceAdmits(scan,
+        prefix, implementsNames, new HashSet<>());
+  }
+
+  // ------------------------------------------------------------------
+  // The :1293-:1485 edge-gate family (inheritedEdgeGatesValid).
+  // ------------------------------------------------------------------
+
+  /**
+   * Decision: the final-superclass edge RETAINS — assertFalse on
+   * inheritedEdgeGatesValid.
+   *
+   * <p>Q14/R14-1 (RED): the FINAL imported superclass — a public
+   * p.Holder extending the final other.Base is a compile error at
+   * every extends site; the shared immediate-edge gates must reject
+   * the error-typed hierarchy, never a PROVEN over it.
+   */
+  @Test
+  void finalSuperclassSupplierReasons() throws IOException {
+    Path root = root("q14-final-superclass");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public final class Base {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "import other.Base;\n"
+            + "public class Holder extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Holder.*;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("q14-final-superclass", root, "p.Holder",
+            "other.Base"),
+        "the final-superclass hierarchy is error-typed — the shared"
+            + " edge gates reject it, never a PROVEN over the"
+            + " illegal hierarchy");
+  }
+
+  /**
+   * Decision: the inaccessible-superclass edge RETAINS — assertFalse
+   * on inheritedEdgeGatesValid.
+   *
+   * <p>Q15-cr15a (RED): the INACCESSIBLE imported superclass — a
+   * public p2.Child extending the PACKAGE-PRIVATE p3.Base is a
+   * compile error at the extends site ("Base is not public in p3");
+   * the gate (wired against the PREFIX's package) rejects the
+   * error-typed hierarchy.
+   */
+  @Test
+  void inaccessibleSuperclassSupplierReasons() throws IOException {
+    Path root = root("q15-inaccessible-superclass");
+    write(root, "p3/Base.java",
+        "package p3;\n"
+            + "class Base {\n"
+            + "}\n");
+    write(root, "p2/Child.java",
+        "package p2;\n"
+            + "import p3.Base;\n"
+            + "public class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p2.Child.*;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("q15-inaccessible-superclass", root,
+            "p2.Child", "p3.Base"),
+        "the inaccessible superclass errors the prefix's CU — the"
+            + " shared edge gates reject it, never a PROVEN over the"
+            + " error-typed hierarchy");
+  }
+
+  /**
+   * Decision: the legal same-package superclass ADMITS — assertTrue
+   * on inheritedEdgeGatesValid (the load-bearing predicate
+   * conversion: the stub fails rung-7's verdict level).
+   *
+   * <p>Q15-cr15b (control): the LEGAL same-package superclass — a
+   * public p2.Child extending its OWN package-private p2.Base,
+   * imported cross-package by demo — legal Java (the same-package
+   * access at the extends site); the prefix-package gate must NOT
+   * fire.
+   */
+  @Test
+  void samePackageSuperclassStaysClear() throws IOException {
+    Path root = root("q15-same-package-superclass");
+    write(root, "p2/Base.java",
+        "package p2;\n"
+            + "class Base {\n"
+            + "}\n");
+    write(root, "p2/Child.java",
+        "package p2;\n"
+            + "public class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p2.Child.*;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("q15-same-package-superclass", root,
+            "p2.Child", "p2.Base"),
+        "the same-package superclass is LEGAL at the extends site —"
+            + " the prefix-package gate never fires over it (the"
+            + " amendment-1 discipline)");
+  }
+
+  /**
+   * Decision: the interface extends-target edge RETAINS —
+   * assertFalse on inheritedEdgeGatesValid.
+   *
+   * <p>Q15-cr15c (RED): the interface EXTENDS target — `public class
+   * p.Child extends p.Face` with Face an INTERFACE is a compile
+   * error ("no interface expected here"); the symmetric kind gate
+   * rejects the error-typed hierarchy.
+   */
+  @Test
+  void interfaceSuperclassTargetSupplierReasons() throws IOException {
+    Path root = root("q15-interface-target");
+    write(root, "p/Face.java",
+        "package p;\n"
+            + "public interface Face {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends p.Face {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import p.Child.*;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("q15-interface-target", root, "p.Child",
+            "p.Face"),
+        "the interface extends target errors the CU — the symmetric"
+            + " kind gate rejects it, never a definite over the"
+            + " invalid hierarchy");
+  }
+
+  // ------------------------------------------------------------------
+  // The :1894-:2019 direct-member family (hierarchyEdgesValid —
+  // the shared immediate-edge validator ahead of the clear).
+  // ------------------------------------------------------------------
+
+  /**
+   * Decision: the direct-member path's final-superclass edge
+   * RETAINS — assertFalse on hierarchyEdgesValid.
+   *
+   * <p>Q17a (RED): the DIRECT-MEMBER branch must not clear the
+   * supplier BEFORE the superclass-edge validation — a public
+   * p.Child extending a FINAL other.Base while declaring a PRIVATE
+   * Path member would clear via importability alone (a private
+   * member supplies nothing cross-package), and the consult would
+   * PROVEN over the error-typed hierarchy. The shared
+   * immediate-edge validator runs BEFORE the direct-member clear:
+   * the final-superclass edge is invalid, the supplier retains, and
+   * the row abstains.
+   */
+  @Test
+  void directMemberClearOverFinalSuperclassRetains() throws IOException {
+    Path root = root("q17-direct-member-final");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public final class Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Base;\n"
+            + "public class Child extends Base {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        hierarchyAdmits("q17-direct-member-final", root, "p.Child"),
+        "R17-2: the direct-member clear never runs over an invalid"
+            + " superclass edge — the final-superclass supplier"
+            + " retains, never a PROVEN over the error-typed"
+            + " hierarchy");
+  }
+
+  /**
+   * Decision: over a VALID edge the private member still hides —
+   * assertTrue on hierarchyEdgesValid (load-bearing conversion).
+   *
+   * <p>Q17b (control): the same shape with Base NOT final — the edge
+   * is valid, the private member legitimately hides, and the clear
+   * keeps the PROVEN_CANONICAL.
+   */
+  @Test
+  void directMemberClearOverValidEdgeKeepsPrivateHiding()
+      throws IOException {
+    Path root = root("q17-direct-member-valid");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public class Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Base;\n"
+            + "public class Child extends Base {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        hierarchyAdmits("q17-direct-member-valid", root, "p.Child"),
+        "R17-2 control: over a VALID edge the private member still"
+            + " clears the supplier — private-member hiding is"
+            + " preserved");
+  }
+
+  /**
+   * Decision: a BINARY (source-unresolvable) superclass is EXEMPT —
+   * assertTrue on hierarchyEdgesValid.
+   *
+   * <p>Q17c (control): a BINARY superclass — p.Child extends
+   * java.lang.Thread (not on any probe medium) with a direct private
+   * Path member. The validator EXEMPTS source-unresolvable
+   * superclasses: the clear keeps its verdict, no mass abstention
+   * over the common legal shape.
+   */
+  @Test
+  void directMemberClearOverBinarySuperclassStaysClear()
+      throws IOException {
+    Path root = root("q17-binary-superclass");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Thread {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        hierarchyAdmits("q17-binary-superclass", root, "p.Child"),
+        "R17-2/A6 control: a binary (source-unresolvable) superclass"
+            + " is EXEMPT from the new gates — no mass abstention"
+            + " over extends Thread");
+  }
+
+  /**
+   * Decision: the CYCLIC hierarchy RETAINS — assertFalse on
+   * hierarchyEdgesValid.
+   *
+   * <p>Q17d (RED, the A3(iii) cycle pinning cell): the validator runs
+   * superclass resolution on the DIRECT-MEMBER path where it never
+   * did — a CYCLIC hierarchy (Child extends Cycle, Cycle extends
+   * Child) behind a direct private member must abstain through the
+   * null-normalized inProgress discipline, never PROVEN over the
+   * cyclic CU.
+   */
+  @Test
+  void directMemberClearOverCyclicHierarchyRetains() throws IOException {
+    Path root = root("q17-direct-member-cyclic");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Cycle {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Cycle extends Child {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        hierarchyAdmits("q17-direct-member-cyclic", root, "p.Child"),
+        "R17-2/A3(iii): the newly-earlier superclass resolution on"
+            + " the direct-member path abstains on the cyclic"
+            + " hierarchy — never a PROVEN over it");
+  }
+
+  // ------------------------------------------------------------------
+  // The :2022-:3280 sealed family.
+  // ------------------------------------------------------------------
+
+  /**
+   * Decision: the UNPERMITTED sealed-superclass edge RETAINS —
+   * assertFalse on supplierEdgeValid.
+   *
+   * <p>Q17e (RED): the SEALED-PERMITS gate — a public sealed
+   * other.Base permitting ONLY Allowed, with public final p.Child
+   * extending Base uninvited: javac rejects the edge ("Child is not
+   * a permitted subclass"); a member-free-superclass clear would
+   * PROVEN over the illegal hierarchy. The validator reuses the
+   * edge-lane permits predicate and retains.
+   */
+  @Test
+  void unpermittedSealedSuperclassRetainsSupplier() throws IOException {
+    Path root = root("q17-sealed-unpermitted");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public sealed class Base permits Allowed {\n"
+            + "}\n");
+    write(root, "other/Allowed.java",
+        "package other;\n"
+            + "public final class Allowed extends Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Base;\n"
+            + "public final class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        supplierEdgeAdmits("q17-sealed-unpermitted", root, "p.Child",
+            "Base"),
+        "R17-3: the unpermitted sealed-superclass edge is"
+            + " error-typed — the supplier retains, never a PROVEN"
+            + " over the illegal hierarchy");
+  }
+
+  /**
+   * Decision: the PERMITTED, final, member-free subclass ADMITS —
+   * assertTrue on supplierEdgeValid.
+   *
+   * <p>Q17f (control): sealed Base permits Child; the clear result is
+   * preserved.
+   */
+  @Test
+  void permittedFinalMemberFreeSubclassStaysClear() throws IOException {
+    Path root = root("q17-sealed-permitted");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public sealed class Base permits Child {\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\n"
+            + "public final class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import other.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        supplierEdgeAdmits("q17-sealed-permitted", root, "other.Child",
+            "Base"),
+        "R17-3 control: a permitted, final, member-free subclass"
+            + " keeps its clear result — the permits gate never"
+            + " over-declines legal shapes");
+  }
+
+  /**
+   * Decision: the NON-SEALED modifier on a PERMITTED subclass
+   * ADMITS — assertTrue on supplierEdgeValid.
+   *
+   * <p>Q17g (control): the NON-SEALED modifier on a PERMITTED
+   * subclass of a sealed base — legal Java (JLS 8.1.1.2); the
+   * modifier check passes and the clear keeps its verdict.
+   */
+  @Test
+  void nonSealedPermittedSubclassStaysClear() throws IOException {
+    Path root = root("q17-non-sealed-permitted");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public sealed class Base permits Child {\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\n"
+            + "public non-sealed class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import other.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        supplierEdgeAdmits("q17-non-sealed-permitted", root,
+            "other.Child", "Base"),
+        "R17-3 control: a permitted non-sealed subclass is legal —"
+            + " the modifier check passes, the clear keeps its"
+            + " verdict");
+  }
+
+  /**
+   * Decision: the member-carrying permitted non-sealed subclass's
+   * sealed SUPERCLASS edge ADMITS — assertTrue on supplierEdgeValid
+   * (the S2a half of the MIXED cell; the single-static bind
+   * assertion is receipted trivially-green at S2a, the :94 kind-gate
+   * hunk is S2b-3).
+   *
+   * <p>Q17bm (RED, the area-review F1 — the member-carrying twin of
+   * Q17g, single-static lane): a NON-SEALED permitted subclass of a
+   * sealed base with a minted member — legal Java. The predicate's
+   * implements precompute re-applied the R17-4 fallback (the
+   * modifier rule) without the "no sealed supertype at all"
+   * precondition and left the kind UNKNOWN. The sealed SUPERCLASS
+   * provides the sealed direct supertype; the fallback must not
+   * re-apply.
+   */
+  @Test
+  void memberCarryingNonSealedPermittedSubclassClears()
+      throws IOException {
+    Path root = root("q17bm-member-non-sealed-permitted");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public sealed class Base permits Child {\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\n"
+            + "public non-sealed class Child extends Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static other.Child.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        supplierEdgeAdmits("q17bm-member-non-sealed-permitted", root,
+            "other.Child", "Base"),
+        "a member-carrying permitted non-sealed subclass is legal"
+            + " — the sealed SUPERCLASS provides the sealed direct"
+            + " supertype; the R17-4 fallback must not re-apply");
+  }
+
+  /**
+   * Decision: the ordinary superinterface beside the sealed
+   * superclass does not disturb the ADMITTING superclass edge —
+   * assertTrue on supplierEdgeValid (the S2a half of the MIXED
+   * cell; the bind assertion is receipted trivially-green at S2a).
+   *
+   * <p>Q17bn (RED, F1's second shape): the same member-carrying
+   * non-sealed permitted subclass with an ORDINARY superinterface
+   * beside the sealed superclass — legal Java; the fallback fired
+   * on the ordinary-only implements list and left the kind
+   * UNKNOWN.
+   */
+  @Test
+  void memberCarryingNonSealedWithOrdinaryImplementsClears()
+      throws IOException {
+    Path root = root("q17bn-member-ordinary-implements");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public sealed class Base permits Child {\n"
+            + "}\n");
+    write(root, "other/Ordinary.java",
+        "package other;\n"
+            + "public interface Ordinary {\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\n"
+            + "public non-sealed class Child extends Base"
+            + " implements Ordinary {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static other.Child.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        supplierEdgeAdmits("q17bn-member-ordinary-implements", root,
+            "other.Child", "Base"),
+        "an ordinary superinterface beside the sealed superclass"
+            + " is legal — the modifier rule rides the SUPERCLASS"
+            + " admission, never the implements fallback");
+  }
+
+  /**
+   * Decision: the same-CU omitted-permits subclass ADMITS —
+   * assertTrue on supplierEdgeValid (the D02 control: the plain
+   * sibling is absent here).
+   *
+   * <p>Q17h (control, JLS 8.1.6 same-CU admission): a sealed Base
+   * OMITTING the permits clause with the subclass in the SAME
+   * compilation unit — the subclass is inferred-permitted; the
+   * validator admits the edge and the clear keeps its verdict.
+   */
+  @Test
+  void sameCompilationUnitOmittedPermitsStaysClear() throws IOException {
+    Path root = root("q17-same-cu-permits");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "sealed class Base {\n"
+            + "}\n"
+            + "public final class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        supplierEdgeAdmits("q17-same-cu-permits", root, "p.Child",
+            "Base"),
+        "R17-3 control: the same-CU omitted-permits admission (JLS"
+            + " 8.1.6) keeps the clear result");
+  }
+
+  /**
+   * Decision: the permits-on-non-sealed superclass edge RETAINS —
+   * assertFalse on supplierEdgeValid.
+   *
+   * <p>Q17i (RED): a permits clause on a NON-sealed superclass is
+   * error-typed ("invalid permits clause") — Child's edge into it is
+   * invalid, the supplier retains. A member-free Base clear would
+   * PROVEN over the illegal hierarchy.
+   */
+  @Test
+  void permitsOnNonSealedSuperclassRetainsSupplier() throws IOException {
+    Path root = root("q17-permits-non-sealed");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public class Base permits Child {\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\n"
+            + "public final class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import other.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        supplierEdgeAdmits("q17-permits-non-sealed", root,
+            "other.Child", "Base"),
+        "R17-3 (the r16-3 receipt): a permits clause on a non-sealed"
+            + " superclass errors the edge — the supplier retains,"
+            + " never a PROVEN over the illegal hierarchy");
+  }
+
+  /**
+   * Decision: non-sealed over an ORDINARY supertype RETAINS —
+   * assertFalse on hierarchyEdgesValid (the S2a half of the MIXED
+   * cell; the type-lane reason-string assertion lands with S2b-1's
+   * seam cells, round-3 F2).
+   *
+   * <p>Q17j (RED, the type-on-demand lane): a `non-sealed` class
+   * whose direct supertype is ORDINARY — invalid Java ("non-sealed
+   * modifier not allowed here"); the modifier check fails closed
+   * and the supplier retains across all four caller lanes.
+   */
+  @Test
+  void nonSealedOverOrdinarySupertypeRetainsTypeLane()
+      throws IOException {
+    Path root = root("q17-non-sealed-ordinary-type");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public class Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public non-sealed class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        hierarchyAdmits("q17-non-sealed-ordinary-type", root,
+            "p.Child"),
+        "R17-4 (type lane): non-sealed over an ordinary supertype"
+            + " is error-typed — the supplier retains, never a"
+            + " PROVEN over the illegal hierarchy");
+  }
+
+  /**
+   * Decision: the static-lane twin RETAINS identically —
+   * assertFalse on hierarchyEdgesValid (the reason-string
+   * assertion is S2b-1's, round-3 F2).
+   *
+   * <p>Q17k (RED, the static lane): the same invalid `non-sealed`
+   * Child consulted through `import static p.Child.*` — the
+   * static-on-demand reason lane records the retained supplier
+   * too.
+   */
+  @Test
+  void nonSealedOverOrdinarySupertypeRetainsStaticLane()
+      throws IOException {
+    Path root = root("q17-non-sealed-ordinary-static");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public class Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public non-sealed class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import static p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        hierarchyAdmits("q17-non-sealed-ordinary-static", root,
+            "p.Child"),
+        "R17-4 (static lane): non-sealed over an ordinary supertype"
+            + " is error-typed — the static supplier retains, never"
+            + " a PROVEN over the illegal hierarchy");
+  }
+
+  /**
+   * Decision: a plain Child-extends-Base declaration ADMITS —
+   * assertTrue on hierarchyEdgesValid.
+   *
+   * <p>Q17l (control): no modifiers, ordinary base: the modifier
+   * check no-ops and the verdict is unchanged.
+   */
+  @Test
+  void plainChildExtendsBaseStaysClear() throws IOException {
+    Path root = root("q17-plain-extends");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public class Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        hierarchyAdmits("q17-plain-extends", root, "p.Child"),
+        "R17-4 control: a plain Child extends Base keeps its clear"
+            + " result — the modifier check never fires over it");
+  }
+
+  /**
+   * Decision: `non-sealed` with NO extends clause RETAINS —
+   * assertFalse on hierarchyEdgesValid.
+   *
+   * <p>Q17m (RED, the no-extends shape): `non-sealed` with NO
+   * extends clause at all — the `extendsIndex < 0` clear bypasses
+   * every gate; the modifier check must run even without an edge
+   * and fail closed.
+   */
+  @Test
+  void nonSealedWithoutExtendsClauseFailsClosed() throws IOException {
+    Path root = root("q17-non-sealed-no-extends");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public non-sealed class Child {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        hierarchyAdmits("q17-non-sealed-no-extends", root, "p.Child"),
+        "R17-4/A3(ii): non-sealed with no extends clause is"
+            + " error-typed — the modifier check fails closed even"
+            + " past the extendsIndex < 0 clear");
+  }
+
+  /**
+   * Decision: the cross-package namesake permits entry does NOT
+   * admit — assertFalse on supplierEdgeValid.
+   *
+   * <p>Q17n (pin, the fresh-eyes cross-package namesake finding): a
+   * sealed other.Base whose permits clause lists the SIMPLE name
+   * {@code Child} (denoting other.Child in Base's CU), while a
+   * DIFFERENT p.Child in another package extends Base — javac
+   * rejects p.Child ("not a permitted subtype"). The simple entry
+   * can never denote a CROSS-PACKAGE subclass, so the tightened
+   * cross-file match retains — never a PROVEN over the unpermitted
+   * edge. The fixture is DELIBERATELY non-compiling: the
+   * CROSS-PACKAGE shape IS the point.
+   */
+  @Test
+  void crossPackageNamesakePermitsEntryRetains() throws IOException {
+    Path root = root("q17-namesake-permits");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public sealed class Base permits Child {\n"
+            + "}\n");
+    write(root, "other/Child.java",
+        "package other;\n"
+            + "public final class Child extends Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Base;\n"
+            + "public final class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        supplierEdgeAdmits("q17-namesake-permits", root, "p.Child",
+            "Base"),
+        "the simple permits entry denotes other.Child, never the"
+            + " cross-package p.Child — the unpermitted edge"
+            + " retains, never a PROVEN over it");
+  }
+
+  /**
+   * Decision: the multi-name class extends clause RETAINS —
+   * assertFalse on hierarchyEdgesValid.
+   *
+   * <p>Q17o (pin, the fresh-eyes fails-open finding): a MULTI-NAME
+   * extends clause on a CLASS ({@code extends Base, Face} — javac
+   * "'{' expected") behind a DIRECT member — the validator fails
+   * CLOSED on the unparseable/multi-name clause, matching the
+   * inherited arm's discipline, never a clear.
+   */
+  @Test
+  void multiNameExtendsBehindDirectMemberRetains() throws IOException {
+    Path root = root("q17-multi-name-extends");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Base, Face {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class Base {\n"
+            + "}\n"
+            + "interface Face {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        hierarchyAdmits("q17-multi-name-extends", root, "p.Child"),
+        "the multi-name extends clause is error-typed — the"
+            + " direct-member validator fails CLOSED, matching the"
+            + " inherited arm's discipline");
+  }
+
+  /**
+   * Decision: non-sealed over an ordinary SAME-FILE superclass
+   * RETAINS — assertFalse on hierarchyEdgesValid.
+   *
+   * <p>Q17p (RED): a NON-SEALED prefix over an ORDINARY superclass
+   * in the SAME compilation unit — javac "non-sealed modifier not
+   * allowed here"; the same-file delegation must apply the same
+   * modifier rule the cross-file arm carries.
+   */
+  @Test
+  void sameFileNonSealedOverOrdinarySuperclassRetains()
+      throws IOException {
+    Path root = root("q17-samefile-non-sealed-ordinary");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "class Base {\n"
+            + "}\n"
+            + "public non-sealed class Child extends Base {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        hierarchyAdmits("q17-samefile-non-sealed-ordinary", root,
+            "p.Child"),
+        "non-sealed over an ordinary SAME-FILE superclass is"
+            + " error-typed — the edge retains (the cross-file arm's"
+            + " discipline), never a PROVEN over it");
+  }
+
+  /**
+   * Decision: a PLAIN prefix implementing a sealed interface
+   * RETAINS — assertFalse on sealedSuperinterfaceAdmits.
+   *
+   * <p>Q17r (RED — the FALSE-DEFINITE sibling): a PLAIN
+   * (modifier-less) prefix implementing a SEALED interface that
+   * permits it — javac rejects ("sealed, non-sealed or final
+   * modifiers expected"). The supplier must RETAIN. The sealed
+   * hierarchy sits in ONE package with simple permits spellings, so
+   * the missing modifier is the fixture's ONLY defect.
+   */
+  @Test
+  void plainPrefixImplementingSealedInterfaceRetains()
+      throws IOException {
+    Path root = root("q17r-plain-implements-sealed");
+    write(root, "other/Ordinary.java",
+        "package other;\n"
+            + "public class Ordinary {\n"
+            + "}\n");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Ordinary;\n"
+            + "public class Child extends Ordinary implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits("q17r-plain-implements-sealed",
+            root, "p.Child", List.of("I")),
+        "a plain prefix implementing a sealed interface is"
+            + " javac-rejected — the supplier retains, never a"
+            + " DEFINITE over the error-typed hierarchy");
+  }
+
+  /**
+   * Decision: a non-sealed prefix with an ADMITTING sealed direct
+   * superinterface ADMITS — assertTrue on sealedSuperinterfaceAdmits.
+   *
+   * <p>Q17s (RED): a NON-SEALED prefix extending an ordinary class
+   * while implementing a sealed interface that permits it — LEGAL
+   * Java (JLS 8.1.1.2: the sealed direct supertype may be a
+   * superinterface); the modifier rule must read the COMPLETE
+   * supertype list, never the superclass edge alone.
+   */
+  @Test
+  void nonSealedPrefixImplementingSealedInterfaceClears()
+      throws IOException {
+    Path root = root("q17s-nonsealed-implements-sealed");
+    write(root, "other/Ordinary.java",
+        "package other;\n"
+            + "public class Ordinary {\n"
+            + "}\n");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Ordinary;\n"
+            + "public non-sealed class Child extends Ordinary"
+            + " implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        sealedSuperinterfaceAdmits("q17s-nonsealed-implements-sealed",
+            root, "p.Child", List.of("I")),
+        "a non-sealed prefix with an ADMITTING sealed direct"
+            + " superinterface is legal Java — the supplier"
+            + " clears, the R17-4 reject never fires over the"
+            + " superinterface");
+  }
+
+  /**
+   * Decision: a PLAIN implements-only prefix over a sealed interface
+   * RETAINS — assertFalse on sealedSuperinterfaceAdmits.
+   *
+   * <p>Q17t-a (RED, the !hasExtends restructure): a PLAIN
+   * implements-only prefix over a sealed interface — javac rejects
+   * (the modifier requirement); the A3(ii) early return answers
+   * !declaresNonSealed = true today — the false DEFINITE site. Must
+   * retain.
+   */
+  @Test
+  void plainImplementsOnlyPrefixOverSealedInterfaceRetains()
+      throws IOException {
+    Path root = root("q17ta-plain-implements-only");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits GoodChild {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits("q17ta-plain-implements-only",
+            root, "p.Child", List.of("I")),
+        "a plain implements-only prefix over a sealed interface"
+            + " is javac-rejected — retains");
+  }
+
+  /**
+   * Decision: a NON-SEALED implements-only prefix with an admitting
+   * sealed superinterface ADMITS — assertTrue on
+   * sealedSuperinterfaceAdmits.
+   *
+   * <p>Q17t-b (RED, the !hasExtends relaxation): a NON-SEALED
+   * implements-only prefix over a sealed interface that permits it
+   * — LEGAL; the A3(ii) early return retains today. Must clear.
+   */
+  @Test
+  void nonSealedImplementsOnlyPrefixOverSealedInterfaceClears()
+      throws IOException {
+    Path root = root("q17tb-nonsealed-implements-only");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public non-sealed class Child implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        sealedSuperinterfaceAdmits("q17tb-nonsealed-implements-only",
+            root, "p.Child", List.of("I")),
+        "a non-sealed implements-only prefix with an admitting"
+            + " sealed superinterface is legal — clears");
+  }
+
+  /**
+   * Decision: the ordinary-implements controls split by modifier —
+   * plain ADMITS (assertTrue), non-sealed RETAINS (assertFalse).
+   *
+   * <p>Q17u (control, §34.8 item 2): the ordinary-implements
+   * variants — a PLAIN prefix implementing an ORDINARY interface
+   * clears (javac-legal, pre-fix behavior preserved); a NON-SEALED
+   * prefix implementing an ordinary interface retains (javac
+   * rejects: non-sealed requires a sealed direct supertype).
+   */
+  @Test
+  void ordinaryImplementsControlsAdjudicateByModifier()
+      throws IOException {
+    Path plainRoot = root("q17u-plain-ordinary-implements");
+    write(plainRoot, "p/Iface.java",
+        "package p;\n"
+            + "public interface Iface {\n"
+            + "}\n");
+    write(plainRoot, "p/Child.java",
+        "package p;\n"
+            + "public class Child implements Iface {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(plainRoot, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        sealedSuperinterfaceAdmits("q17u-plain-ordinary-implements",
+            plainRoot, "p.Child", List.of("Iface")),
+        "a plain prefix implementing an ordinary interface is"
+            + " legal — clears");
+
+    Path nonSealedRoot = root("q17u-nonsealed-ordinary-implements");
+    write(nonSealedRoot, "p/Iface.java",
+        "package p;\n"
+            + "public interface Iface {\n"
+            + "}\n");
+    write(nonSealedRoot, "p/Child.java",
+        "package p;\n"
+            + "public non-sealed class Child implements Iface {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(nonSealedRoot, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits("q17u-nonsealed-ordinary-implements",
+            nonSealedRoot, "p.Child", List.of("Iface")),
+        "a non-sealed prefix implementing an ordinary interface"
+            + " is javac-rejected — retains");
+  }
+
+  /**
+   * Decision: the same-file FINAL superclass RETAINS — assertFalse
+   * on hierarchyEdgesValid (the S2a half of the MIXED cell; the
+   * rung-level no-clear-over-reject guard rides S2b, round-3 F3).
+   *
+   * <p>Q17v (RED — the same-CU rejected edge): a same-file FINAL
+   * superclass behind a direct member — the abstention is a
+   * REJECTED SOURCE EDGE, never an unresolvable binary; the A6
+   * exemption must not clear it.
+   */
+  @Test
+  void sameFileFinalSuperclassBehindDirectMemberRetains()
+      throws IOException {
+    Path root = root("q17v-samefile-final");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "final class Base {\n"
+            + "}\n"
+            + "public class Child extends Base {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        hierarchyAdmits("q17v-samefile-final", root, "p.Child"),
+        "a same-file FINAL superclass abstains at the rung gate"
+            + " — the abstention is a REJECTED SOURCE EDGE, never"
+            + " an unresolvable binary; the supplier retains");
+  }
+
+  /**
+   * Decision: the same-file final NESTED superclass RETAINS —
+   * assertFalse on hierarchyEdgesValid (the exemption-guard half
+   * rides S2b, round-3 F3).
+   *
+   * <p>Q17w (RED, §34.8 item 1 — the nested same-file probe, RETAIN
+   * pinned): `class Child extends Outer.Base` with a same-file
+   * final NESTED Base — javac rejects the hierarchy; the
+   * qualified-spelling resolution arm must never exempt a rejected
+   * source edge. RETAIN is the only acceptable answer; a clear
+   * observed here is a new defect (the leak), never a receipt.
+   */
+  @Test
+  void sameFileNestedFinalSuperclassRetains()
+      throws IOException {
+    Path root = root("q17w-samefile-nested-final");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "class Outer {\n"
+            + "  public static final class Base {\n"
+            + "  }\n"
+            + "}\n"
+            + "public class Child extends Outer.Base {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        hierarchyAdmits("q17w-samefile-nested-final", root, "p.Child"),
+        "a same-file final NESTED superclass is javac-rejected —"
+            + " the supplier retains; the qualified-spelling arm"
+            + " never exempts a rejected source edge");
+  }
+
+  /**
+   * Decision: the same-file sealed-superinterface shapes split by
+   * modifier — plain RETAINS (assertFalse), non-sealed ADMITS
+   * (assertTrue).
+   *
+   * <p>Q17x (RED, the same-file arm coverage — §34.7 (c)): (a) a
+   * plain prefix implementing a same-file sealed interface:
+   * javac-rejected, must retain; (b) a non-sealed prefix with a
+   * same-file sealed superinterface that permits it: legal, must
+   * clear.
+   */
+  @Test
+  void sameFileSealedSuperinterfaceShapes()
+      throws IOException {
+    Path plainRoot = root("q17x-plain-samefile-sealed");
+    write(plainRoot, "p/PlainChild.java",
+        "package p;\n"
+            + "sealed interface I permits GoodChild {\n"
+            + "}\n"
+            + "public class PlainChild implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(plainRoot, "demo/Usage.java",
+        usage("import p.PlainChild.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits("q17x-plain-samefile-sealed",
+            plainRoot, "p.PlainChild", List.of("I")),
+        "a plain prefix implementing a same-file sealed interface"
+            + " is javac-rejected — retains");
+
+    Path goodRoot = root("q17x-nonsealed-samefile-sealed");
+    write(goodRoot, "p/GoodChild.java",
+        "package p;\n"
+            + "sealed interface I permits GoodChild {\n"
+            + "}\n"
+            + "public non-sealed class GoodChild implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(goodRoot, "demo/Usage.java",
+        usage("import p.GoodChild.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        sealedSuperinterfaceAdmits("q17x-nonsealed-samefile-sealed",
+            goodRoot, "p.GoodChild", List.of("I")),
+        "a non-sealed prefix with a same-file admitting sealed"
+            + " superinterface is legal — clears");
+  }
+
+  /**
+   * Decision: the family's baseline shape RETAINS — assertFalse on
+   * sealedSuperinterfaceAdmits.
+   *
+   * <p>Q17y (pin, the implements-parse boundary family): the parse
+   * contract over the implements slice — the shapes retain (the
+   * sealed interface admits only by permits list; the plain prefix
+   * does not carry the modifier) or clear per the modifier rules;
+   * the parse never fabricates an admission and never crashes.
+   */
+  @Test
+  void implementsParseBoundaryFamilyNeverFabricates()
+      throws IOException {
+    Path root = root("q17y-implements-parse-boundary");
+    write(root, "p/GoodChild.java",
+        "package p;\n"
+            + "sealed interface I permits GoodChild {\n"
+            + "}\n"
+            + "interface Box<T> {\n"
+            + "}\n"
+            + "interface Pair<A, B> {\n"
+            + "}\n"
+            + "public class GoodChild implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.GoodChild.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits("q17y-implements-parse-boundary",
+            root, "p.GoodChild", List.of("I")),
+        "the plain prefix implementing the sealed I retains (the"
+            + " family's baseline shape)");
+  }
+
+  /**
+   * Decision: the mutual permits/implements reference ADMITS —
+   * assertTrue on sealedSuperinterfaceAdmits.
+   *
+   * <p>Q17z (pin, the mutual permits/implements reference — the
+   * §34.7 3(c) guard-safety probe): a same-CU sealed interface
+   * permitting a prefix that implements it — LEGAL Java (the mutual
+   * reference is not a cycle: I does not extend Child). The consult
+   * resolves the mutual reference without a stack overflow (the
+   * inProgress guard bounds the recursion) and the non-sealed
+   * prefix with its admitting sealed superinterface clears.
+   */
+  @Test
+  void mutualPermitsImplementsReferenceClearsWithoutOverflow()
+      throws IOException {
+    Path root = root("q17z-mutual-reference");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "sealed interface I permits Child {\n"
+            + "}\n"
+            + "public non-sealed class Child implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        sealedSuperinterfaceAdmits("q17z-mutual-reference", root,
+            "p.Child", List.of("I")),
+        "the mutual permits/implements reference is legal Java —"
+            + " the consult terminates (the inProgress guard bounds"
+            + " the recursion) and the admitting shape clears");
+  }
+
+  /**
+   * Decision: the non-sealed interface's sealed direct superinterface
+   * (through its EXTENDS clause) ADMITS — assertTrue on
+   * hierarchyEdgesValid (the S2a half of the MIXED kind-lane cell;
+   * the single-static bind assertion is receipted trivially-green
+   * at S2a, the :94 kind-gate hunk is S2b-3).
+   *
+   * <p>Q17ba (RED, the INTERFACE-EXTENDS form): a NON-SEALED
+   * interface extending an ordinary interface beside a SEALED
+   * interface that permits it — legal Java; a consult that reads
+   * only implementsNames never sees an interface's extends list, so
+   * the supertype is INVISIBLE and the kind consult would answer
+   * UNKNOWN instead of TYPE. The sealed hierarchy sits in ONE
+   * package with a simple permits spelling; the ordinary Ordinary
+   * stays cross-package.
+   */
+  @Test
+  void nonSealedInterfaceExtendsSealedSuperinterfaceClears()
+      throws IOException {
+    Path root = root("q17ba-interface-extends-sealed");
+    write(root, "other/Ordinary.java",
+        "package other;\n"
+            + "public interface Ordinary {\n"
+            + "}\n");
+    write(root, "p/Sealed.java",
+        "package p;\n"
+            + "public sealed interface Sealed permits Holder {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "import other.Ordinary;\n"
+            + "public non-sealed interface Holder extends Ordinary,"
+            + " Sealed {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("q17ba-interface-extends-sealed", root,
+            "p.Holder"),
+        "a non-sealed interface with an admitting sealed direct"
+            + " superinterface through its extends clause is legal"
+            + " Java — the edge admits");
+  }
+
+  /**
+   * Decision: a resolved CLASS target in the implements list RETAINS
+   * — assertFalse on sealedSuperinterfaceAdmits.
+   *
+   * <p>Q17bb (RED, 5023133820): a resolved CLASS target in the
+   * implements list — javac rejects; the consult must retain over
+   * the rejected target, never clear on the sealed-admitting I
+   * beside it. The class-in-implements reject is the fixture's only
+   * defect.
+   */
+  @Test
+  void classTargetInImplementsListRetains() throws IOException {
+    Path root = root("q17bb-class-in-implements");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Child {\n"
+            + "}\n");
+    write(root, "other/Bad.java",
+        "package other;\n"
+            + "public class Bad {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Bad;\n"
+            + "public non-sealed class Child implements I, Bad {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits("q17bb-class-in-implements", root,
+            "p.Child", List.of("I", "Bad")),
+        "a resolved CLASS target in the implements list is"
+            + " javac-rejected — the consult retains");
+  }
+
+  /**
+   * Decision: a RECORD with a line break after the keyword ADMITS —
+   * assertTrue on sealedSuperinterfaceAdmits.
+   *
+   * <p>Q17bc (RED): a RECORD with a line break after the keyword —
+   * implicitly final, legal; a startsWith kind read misses the
+   * newline. Must clear.
+   */
+  @Test
+  void newlineRecordImplementingSealedClears() throws IOException {
+    Path root = root("q17bc-newline-record");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits R {\n"
+            + "}\n");
+    write(root, "p/R.java",
+        "package p;\n"
+            + "public record\n"
+            + "R() implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.R.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        sealedSuperinterfaceAdmits("q17bc-newline-record", root,
+            "p.R", List.of("I")),
+        "a record separated from its header by a line break is"
+            + " implicitly final — the kind-derived read admits");
+  }
+
+  /**
+   * Decision: the implements slice ends before the permits clause —
+   * the legal sealed shape ADMITS (assertTrue).
+   *
+   * <p>Q17bd (RED): the implements slice bounded by a permits clause
+   * — legal Java; the slice must end before "permits", never
+   * swallow "I permits Grand" as one garbage name.
+   */
+  @Test
+  void implementsSliceEndsBeforePermitsClause() throws IOException {
+    Path root = root("q17bd-implements-permits-slice");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Child, Grand {\n"
+            + "}\n");
+    write(root, "p/Grand.java",
+        "package p;\n"
+            + "public non-sealed class Grand extends Child"
+            + " implements I {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public sealed class Child implements I permits Grand {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        sealedSuperinterfaceAdmits("q17bd-implements-permits-slice",
+            root, "p.Child", List.of("I")),
+        "the implements slice ends at the permits clause — the"
+            + " legal sealed shape adjudicates");
+  }
+
+  /**
+   * Decision: an @interface with an implements clause RETAINS —
+   * assertFalse on hierarchyEdgesValid (the @interface reject lives
+   * in hierarchyEdgesValid's annotationPrefix branch).
+   *
+   * <p>Q17be (pin): an @interface with an implements clause —
+   * javac-rejected; NO member supplier mints over it. The imported
+   * member is named Path (the queried name), so the kind gate over
+   * Holder's implements clause is genuinely on the adjudication
+   * path: a wrongly-accepting implementation would bind the
+   * single-static import first; the reject leaves the kind UNKNOWN.
+   */
+  @Test
+  void annotationTypeWithImplementsClauseRetains() throws IOException {
+    Path root = root("q17be-annot-implements");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public interface I {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public @interface Holder implements I {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("q17be-annot-implements", root, "p.Holder"),
+        "the @interface Holder's implements clause is javac-rejected"
+            + " — the edge retains (the fail-closed family"
+            + " discipline: never a member bind over the"
+            + " error-typed holder)");
+  }
+
+  /**
+   * Decision: an ENUM implementing an admitting sealed interface
+   * ADMITS — assertTrue on sealedSuperinterfaceAdmits.
+   *
+   * <p>Q17bf (pin): an ENUM implementing an admitting sealed
+   * interface — implicitly final, legal; clears.
+   */
+  @Test
+  void enumImplementingAdmittingSealedClears() throws IOException {
+    Path root = root("q17bf-enum-implements-sealed");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits E {\n"
+            + "}\n");
+    write(root, "p/E.java",
+        "package p;\n"
+            + "public enum E implements I {\n"
+            + "  ONE;\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.E.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        sealedSuperinterfaceAdmits("q17bf-enum-implements-sealed",
+            root, "p.E", List.of("I")),
+        "an enum is implicitly final — a legal permitted subtype");
+  }
+
+  /**
+   * Decision: a record implementing a NON-admitting sealed interface
+   * RETAINS — assertFalse on sealedSuperinterfaceAdmits.
+   *
+   * <p>Q17bg (pin): a record implementing a NON-admitting sealed
+   * interface — javac rejects; retains. The sealed hierarchy (I
+   * permits Dummy) sits in ONE package (other); R living in p is
+   * deliberate (a permitted subtype is the only package-constrained
+   * role, and R is NOT permitted — the non-admission is the point).
+   */
+  @Test
+  void recordImplementingNonAdmittingSealedRetains()
+      throws IOException {
+    Path root = root("q17bg-record-non-admitting");
+    write(root, "other/I.java",
+        "package other;\n"
+            + "public sealed interface I permits other.Dummy {\n"
+            + "}\n");
+    write(root, "other/Dummy.java",
+        "package other;\n"
+            + "public final class Dummy implements I {\n"
+            + "}\n");
+    write(root, "p/R.java",
+        "package p;\n"
+            + "import other.I;\n"
+            + "public record R() implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.R.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits("q17bg-record-non-admitting",
+            root, "p.R", List.of("I")),
+        "a record implementing a NON-admitting sealed interface"
+            + " is javac-rejected — retains");
+  }
+
+  /**
+   * Decision: the slice probes resolve — the generic strip and the
+   * annotation-qualified arm both ADMIT (assertTrue on
+   * sealedSuperinterfaceAdmits with the STRIPPED spellings the
+   * production entries read produces).
+   *
+   * <p>Q17bh (pin — the slice probes): generic strips and resolves;
+   * the annotation-qualified arm carries a TYPE_USE fixture
+   * annotation — the facts path strips it and resolves (the
+   * over-decline stays scoped to the textual fallback, whose slice
+   * cannot strip the annotation).
+   */
+  @Test
+  void sliceProbeGenericAndAnnotationQualifiedNames()
+      throws IOException {
+    Path genericRoot = root("q17bh-generic-implements");
+    write(genericRoot, "other/Box.java",
+        "package other;\n"
+            + "public interface Box<T> {\n"
+            + "}\n");
+    write(genericRoot, "p/Child.java",
+        "package p;\n"
+            + "import other.Box;\n"
+            + "public class Child implements Box<String> {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(genericRoot, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        sealedSuperinterfaceAdmits("q17bh-generic-implements",
+            genericRoot, "p.Child", List.of("Box")),
+        "a generic implements name strips and resolves");
+
+    Path annotRoot = root("q17bh-annot-qualified-implements");
+    write(annotRoot, "p/TypeUseMarker.java",
+        "package p;\n"
+            + "import java.lang.annotation.ElementType;\n"
+            + "import java.lang.annotation.Target;\n"
+            + "@Target(ElementType.TYPE_USE)\n"
+            + "public @interface TypeUseMarker {\n"
+            + "}\n");
+    write(annotRoot, "p/I.java",
+        "package p;\n"
+            + "public interface I {\n"
+            + "}\n");
+    write(annotRoot, "p/Child.java",
+        "package p;\n"
+            + "public class Child implements @TypeUseMarker I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(annotRoot, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    // `implements @TypeUseMarker I` is LEGAL Java (the fixture
+    // annotation carries @Target(ElementType.TYPE_USE)); the
+    // facts-first entry strips the annotation by tree descent and
+    // resolves, so the shape clears (the over-decline stays
+    // fallback-scoped).
+    Assertions.assertTrue(
+        sealedSuperinterfaceAdmits("q17bh-annot-qualified-implements",
+            annotRoot, "p.Child", List.of("I")),
+        "an annotation-qualified implements name is legal Java —"
+            + " the facts-first entry strips the annotation and"
+            + " resolves; the shape clears");
+  }
+
+  /**
+   * Decision: the sealed-superclass-admitting / superinterface-
+   * non-admitting composition RETAINS — assertFalse on
+   * sealedSuperinterfaceAdmits (the implements half alone decides;
+   * the superclass half admits).
+   *
+   * <p>Q17bi (RED — the composition): a sealed SUPERCLASS admitting
+   * beside a sealed SUPERINTERFACE NOT admitting — javac rejects; a
+   * consult that checks only the superclass branches would clear.
+   * Must retain. The sealed Base sits in Child's package; I and its
+   * permitted Dummy stay in other (Child's non-admission by I is
+   * the point).
+   */
+  @Test
+  void sealedSuperclassAdmittingWithNonAdmittingSuperinterfaceRetains()
+      throws IOException {
+    Path root = root("q17bi-composition-non-admitting");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {\n"
+            + "}\n");
+    write(root, "other/I.java",
+        "package other;\n"
+            + "public sealed interface I permits other.Dummy {\n"
+            + "}\n");
+    write(root, "other/Dummy.java",
+        "package other;\n"
+            + "public final class Dummy implements I {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.I;\n"
+            + "public non-sealed class Child extends Base implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits("q17bi-composition-non-admitting",
+            root, "p.Child", List.of("I")),
+        "a sealed superclass admitting beside a sealed"
+            + " superinterface NOT admitting is javac-rejected —"
+            + " the composition retains");
+  }
+
+  /**
+   * Decision: both halves admitting ADMIT — assertTrue on
+   * sealedSuperinterfaceAdmits.
+   *
+   * <p>Q17bj (control, the both-admitting twin): both admit — legal;
+   * the composition clears. The sealed hierarchy sits in ONE
+   * package with simple permits spellings.
+   */
+  @Test
+  void sealedSuperclassAndSuperinterfaceBothAdmittingClear()
+      throws IOException {
+    Path root = root("q17bj-composition-both-admitting");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {\n"
+            + "}\n");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public non-sealed class Child extends Base implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        sealedSuperinterfaceAdmits("q17bj-composition-both-admitting",
+            root, "p.Child", List.of("I")),
+        "a sealed superclass and superinterface both admitting —"
+            + " legal; the composition clears");
+  }
+
+  /**
+   * Decision: a BINARY superclass does not bypass the implements
+   * validation — the modifier-less prefix over a sealed
+   * superinterface RETAINS (assertFalse on sealedSuperinterfaceAdmits;
+   * the rung-level exemption guard rides S2b, round-3 F3).
+   *
+   * <p>Q17bk (RED): a BINARY superclass with a source sealed
+   * superinterface and NO modifier — the binary exemption must not
+   * bypass the implements validation. The QUALIFIED permits spelling
+   * (`permits p.Child`) is deliberate and stays: it is the
+   * same-package qualified-entry spelling-coverage arm (JLS 8.1.6
+   * admits qualified names), the counterpart to the simple spellings
+   * the other families carry.
+   */
+  @Test
+  void binarySuperclassWithSealedSuperinterfaceRetains()
+      throws IOException {
+    Path root = root("q17bk-binary-plus-sealed-superinterface");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits p.Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Thread implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits(
+            "q17bk-binary-plus-sealed-superinterface", root,
+            "p.Child", List.of("I")),
+        "a binary superclass does not bypass the implements"
+            + " validation — a modifier-less prefix over a sealed"
+            + " superinterface is javac-rejected; retains");
+  }
+
+  /**
+   * Decision: a parseable-but-nameless extends slice RETAINS —
+   * assertFalse on hierarchyEdgesValid.
+   *
+   * <p>Q17bo (RED): an INTERFACE prefix with a parseable-but-EMPTY
+   * extends slice (`extends {}`) — javac-rejected; a branch that
+   * skips the loop over zero names would clear on the implements
+   * half's plain-prefix fallback. Must retain (the R10-8 uniform
+   * empty-slice rule).
+   */
+  @Test
+  void interfaceWithEmptyExtendsSliceRetains() throws IOException {
+    Path root = root("q17bo-empty-extends-slice");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public interface Holder extends {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("q17bo-empty-extends-slice", root, "p.Holder"),
+        "a parseable-but-nameless extends slice is javac-rejected"
+            + " — the empty-names retention (the R10-8 uniform"
+            + " empty-slice rule), never a member bind over the"
+            + " error-typed hierarchy");
+  }
+
+  /**
+   * Decision: an implements clause on a plain interface RETAINS —
+   * assertFalse on hierarchyEdgesValid.
+   *
+   * <p>Q17bp (RED — JLS 9.1.4): a plain INTERFACE with an IMPLEMENTS
+   * clause — javac-rejected (an interface has no implements clause);
+   * a consult that reads the extends clause for interface prefixes
+   * would silently drop the illegal entries and clear the edge.
+   * Must retain.
+   */
+  @Test
+  void plainInterfaceWithImplementsClauseRetains() throws IOException {
+    Path root = root("q17bp-interface-implements");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public interface I {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public interface Holder implements I {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("q17bp-interface-implements", root,
+            "p.Holder"),
+        "an implements clause on a plain interface is javac-rejected"
+            + " (JLS 9.1.4) — the edge retains, never a member bind"
+            + " over the error-typed hierarchy");
+  }
+
+  /**
+   * Decision: a class implementing an ANNOTATION interface ADMITS —
+   * assertTrue on sealedSuperinterfaceAdmits (the S2a half of the
+   * MIXED kind-lane cell; the single-static bind assertion is
+   * receipted trivially-green at S2a).
+   *
+   * <p>Q17bq (pin): a class implementing an ANNOTATION interface —
+   * the SUPERTYPE relationship is LEGAL (javac's Attr.checkBase
+   * requires only the INTERFACE flag, which @interface carries; a
+   * CONCRETE class fails ONLY on the unimplemented annotationType()
+   * — an abstract-method completeness check the adapter does not
+   * model, a registered residual). ABSTRACT Holder silences the
+   * completeness check while keeping the supertype under test.
+   */
+  @Test
+  void classImplementingAnnotationTypeClears() throws IOException {
+    Path root = root("q17bq-implements-annotation");
+    write(root, "p/Anno.java",
+        "package p;\n"
+            + "public @interface Anno {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public abstract class Holder implements Anno {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        sealedSuperinterfaceAdmits("q17bq-implements-annotation",
+            root, "p.Holder", List.of("Anno")),
+        "an @interface is a VALID supertype (the javac probe: only"
+            + " the unimplemented annotationType() errors — a"
+            + " completeness check outside the adapter's model,"
+            + " receipted) — the legal member edge admits");
+  }
+
+  /**
+   * Decision: an interface EXTENDING an annotation interface ADMITS
+   * — assertTrue on hierarchyEdgesValid (the S2a half of the MIXED
+   * kind-lane cell; the bind assertion is receipted trivially-green
+   * at S2a).
+   *
+   * <p>Q17br (pin): an interface EXTENDING an annotation interface —
+   * LEGAL Java (JLS 9.1: an annotation interface IS an interface;
+   * the family compiles clean under the pinned JDK).
+   */
+  @Test
+  void interfaceExtendingAnnotationTypeClears() throws IOException {
+    Path root = root("q17br-extends-annotation");
+    write(root, "p/Anno.java",
+        "package p;\n"
+            + "public @interface Anno {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public interface Holder extends Anno {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("q17br-extends-annotation", root, "p.Holder"),
+        "an @interface is a valid superinterface (the javac probe"
+            + " compiles clean) — the legal member edge admits");
+  }
+
+  /**
+   * Decision: an interface's binary-only extends target is the A6
+   * exemption shape — the edge ADMITS (assertTrue on
+   * hierarchyEdgesValid; the S2a half of the MIXED kind-lane cell).
+   *
+   * <p>Q17bv (RED — the kind-paired mapping): an INTERFACE prefix
+   * whose extends target is BINARY-ONLY (no source declaration
+   * anywhere). javac's InterfaceTree carries the extends list in
+   * getImplementsClause, so the parse index's implementsEntries hold
+   * the extends names; a clause reader that reads extendsEntries
+   * (EMPTY for interfaces) silently skips the extends half and
+   * retains via sawUndecidable where the extends half's exemption
+   * clears. The exemption's clear must hold.
+   */
+  @Test
+  void interfaceExtendsBinaryOnlyTargetClearsViaA6() throws IOException {
+    Path root = root("q17bv-interface-binary-extends");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public interface Holder extends some.binary.Only {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("q17bv-interface-binary-extends", root,
+            "p.Holder"),
+        "an interface's extends target with NO source declaration"
+            + " anywhere is the A6 binary-only shape — the extends"
+            + " half's exemption clears; never the implements"
+            + " half's sawUndecidable retain");
+  }
+
+  /**
+   * Decision: the escaped non-sealed spellings split by supertype —
+   * the REJECT arm RETAINS (assertFalse on hierarchyEdgesValid),
+   * the POSITIVE arm ADMITS (assertTrue on hierarchyEdgesValid; the
+   * single-static bind assertions are receipted trivially-green at
+   * S2a).
+   *
+   * <p>Q17by (RED pair — the escaped modifier spelling, JLS 3.3
+   * folds before lexing): an escaped {@code non-sealed} modifier
+   * spelling is legal Java a textual NON_SEALED_WORD match cannot
+   * see. TWO arms: (a) the REJECT — an escaped non-sealed prefix
+   * over an ORDINARY superclass retains; (b) the POSITIVE — an
+   * escaped non-sealed prefix over a legal admitting sealed
+   * superinterface clears.
+   */
+  @Test
+  void escapedNonSealedModifierReachesFactsArm() throws IOException {
+    Path rejectRoot = root("q17by-escaped-nonsealed-reject");
+    write(rejectRoot, "p/Base.java",
+        "package p;\n"
+            + "public class Base {\n"
+            + "}\n");
+    write(rejectRoot, "p/Holder.java",
+        "package p;\n"
+            + "public \\u006Eon-sealed class Holder extends Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(rejectRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("q17by-escaped-nonsealed-reject", rejectRoot,
+            "p.Holder"),
+        "an escaped non-sealed prefix over an ORDINARY superclass is"
+            + " javac-rejected — the facts arm retains");
+
+    Path positiveRoot = root("q17by-escaped-nonsealed-positive");
+    write(positiveRoot, "p/Sealed.java",
+        "package p;\n"
+            + "public sealed interface Sealed permits Holder {\n"
+            + "}\n");
+    write(positiveRoot, "p/Holder.java",
+        "package p;\n"
+            + "public \\u006Eon-sealed class Holder implements Sealed {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(positiveRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("q17by-escaped-nonsealed-positive",
+            positiveRoot, "p.Holder"),
+        "an escaped non-sealed prefix over an ADMITTING sealed"
+            + " superinterface is legal Java — the facts arm clears");
+  }
+
+  /**
+   * Decision: the composition arms do not re-adjudicate the extends
+   * names — the edge ADMITS (assertTrue on hierarchyEdgesValid; the
+   * S2a half of the MIXED kind-lane cell).
+   *
+   * <p>Q17bv2 (RED — the vacuous-guard rule on the composition
+   * arms): the Q17bv multi-name shape through the SUPPLIER lane —
+   * `non-sealed interface Holder extends Ordinary, Sealed` with
+   * Ordinary a binary-only interface (no source declaration
+   * anywhere) and Sealed an admitting sealed source interface. The
+   * extends half's per-name loop clears Ordinary via the binary
+   * exemption and admits Sealed; the composition arms must not
+   * re-feed the extends names to sealedSuperinterfaceAdmits, where
+   * the unresolved Ordinary sets sawUndecidable and retains the
+   * whole edge — a false-UNPROVABLE over legal Java. The
+   * superclass admission alone decides.
+   */
+  @Test
+  void interfaceCompositionArmsDoNotReadjudicateExtends()
+      throws IOException {
+    Path root = root("q17bv2-composition-vacuous");
+    write(root, "p/Sealed.java",
+        "package p;\n"
+            + "public sealed interface Sealed permits Holder {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public non-sealed interface Holder extends"
+            + " some.binary.Ordinary, Sealed {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("q17bv2-composition-vacuous", root,
+            "p.Holder"),
+        "the A6-exempt extends name cleared by the extends half must"
+            + " not be re-adjudicated by the composition arms — the"
+            + " vacuous rule holds (the Q17bv receipt, now through"
+            + " the supplier lane)");
+  }
+
+  /**
+   * Decision: the escaped interface keyword over a sealed supertype
+   * with NO modifier RETAINS — assertFalse on hierarchyEdgesValid.
+   *
+   * <p>Q17bx (PROBE — the escaped interface keyword with a sealed
+   * supertype and NO modifier): a legal
+   * {@code \u0069nterface Holder extends Sealed} where Sealed
+   * permits Holder — javac REJECTS the missing modifier (a
+   * permitted subtype must carry sealed/non-sealed/final). The
+   * sealed hierarchy sits in ONE package with a simple permits
+   * spelling, so the missing modifier is the fixture's only defect.
+   */
+  @Test
+  void escapedInterfaceKeywordWithSealedParentRetains()
+      throws IOException {
+    Path root = root("q17bx-escaped-interface-sealed");
+    write(root, "p/Sealed.java",
+        "package p;\n"
+            + "public sealed interface Sealed permits Holder {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public \\u0069nterface Holder extends Sealed {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("q17bx-escaped-interface-sealed", root,
+            "p.Holder"),
+        "an escaped interface keyword over a sealed supertype with"
+            + " no modifier is javac-rejected — the modifier"
+            + " requirement retains");
+  }
+
+  /**
+   * Decision: the LEGAL escaped extends keyword over a FINAL
+   * superclass RETAINS — assertFalse on hierarchyEdgesValid.
+   *
+   * <p>Q17bu (RED, the OCR post-refactor HIGH — the LEGAL escaped
+   * keyword): `Child \u0065xtends Base` — JLS 3.3 folds the escape
+   * before lexing, so this is LEGAL Java with NO header parse
+   * error; the facts-first clause read must see the extends clause
+   * (the textual reads cannot) and retain over the final
+   * superclass — never a member bind over the illegal hierarchy.
+   */
+  @Test
+  void legalEscapedExtendsKeywordRetains() throws IOException {
+    Path root = root("q17bu-escaped-extends");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "public final class Base {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child \\u0065xtends other.Base {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Child.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("q17bu-escaped-extends", root, "p.Child"),
+        "a legal escaped extends keyword over a FINAL superclass"
+            + " is error-typed — the facts-first clause read retains,"
+            + " never a member bind over the illegal hierarchy");
+  }
+
+  /**
+   * Decision: a present-but-EMPTY implements clause RETAINS —
+   * assertFalse on hierarchyEdgesValid.
+   *
+   * <p>Q17bt (RED — the present-but-EMPTY implements clause):
+   * `public class Holder implements { }` — javac-rejected (an
+   * implements clause requires at least one interface); a
+   * clause-presence reader that returns the empty list would read it
+   * as an absent clause and clear — a PROVEN over the error-typed
+   * hierarchy. Must retain.
+   */
+  @Test
+  void presentEmptyImplementsClauseRetains() throws IOException {
+    Path root = root("q17bt-empty-implements");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public class Holder implements {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("q17bt-empty-implements", root, "p.Holder"),
+        "a present-but-empty implements clause is javac-rejected —"
+            + " the hierarchy retains, never a member bind over the"
+            + " error-typed declaration");
+  }
+
+  /**
+   * Decision: the escaped interface-implements keyword RETAINS —
+   * assertFalse on hierarchyEdgesValid.
+   *
+   * <p>Q17bs (RED — the escaped implements keyword): an
+   * interface-implements clause spelled with a UNICODE-ESCAPED
+   * keyword ({@code \u0069mplements}) — javac-rejected identically
+   * to the literal spelling, but invisible to every textual read in
+   * the predicate; the parse-only index's HEADER-ERROR fact retains.
+   */
+  @Test
+  void escapedInterfaceImplementsKeywordRetains() throws IOException {
+    Path root = root("q17bs-escaped-implements");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public interface I {\n"
+            + "}\n");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public interface Holder \\u0069mplements I {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static p.Holder.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("q17bs-escaped-implements", root, "p.Holder"),
+        "an escaped interface-implements keyword is javac-rejected"
+            + " — the parse-error gate retains, never a member bind"
+            + " over the error-typed hierarchy");
+  }
+
+  /**
+   * Decision: a same-file permits clause on an ordinary superclass
+   * RETAINS — assertFalse on supplierEdgeValid.
+   *
+   * <p>Q17bl (RED): a same-file permits clause on an ordinary
+   * superclass — javac rejects it; the same-file arm must apply the
+   * cross-file arm's rule. Must retain.
+   */
+  @Test
+  void sameFilePermitsOnOrdinarySuperclassRetains()
+      throws IOException {
+    Path root = root("q17bl-samefile-permits-ordinary");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "class Base permits Allowed {\n"
+            + "}\n"
+            + "class Allowed {\n"
+            + "}\n"
+            + "public class Child extends Base {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        supplierEdgeAdmits("q17bl-samefile-permits-ordinary", root,
+            "p.Child", "Base"),
+        "a permits clause on a non-sealed same-file superclass is"
+            + " javac-rejected — the arm retains");
+  }
+
+  /**
+   * Decision: a NON-ADMITTING second sealed superinterface RETAINS —
+   * assertFalse on sealedSuperinterfaceAdmits.
+   *
+   * <p>Q17ac (RED — every sealed direct supertype must admit): a
+   * prefix implementing TWO sealed superinterfaces where only ONE
+   * permits it — javac rejects (JLS 8.1.1.2: the prefix must be a
+   * permitted subtype of EVERY sealed direct supertype); an
+   * any-match early clear would be a false DEFINITE. The all-match
+   * consult retains. The sealed Good sits in Child's package; Bad
+   * and its permitted Dummy stay in other (Child's non-admission by
+   * Bad is the point).
+   */
+  @Test
+  void nonAdmittingSecondSealedSuperinterfaceRetains()
+      throws IOException {
+    Path root = root("q17ac-all-must-admit");
+    write(root, "p/Good.java",
+        "package p;\n"
+            + "public sealed interface Good permits Child {\n"
+            + "}\n");
+    write(root, "other/Bad.java",
+        "package other;\n"
+            + "public sealed interface Bad permits other.Dummy {\n"
+            + "}\n");
+    write(root, "other/Dummy.java",
+        "package other;\n"
+            + "public final class Dummy implements Bad {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "import other.Bad;\n"
+            + "public non-sealed class Child implements Good, Bad {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits("q17ac-all-must-admit", root,
+            "p.Child", List.of("Good", "Bad")),
+        "a prefix implementing a NON-ADMITTING sealed superinterface"
+            + " is javac-rejected — the all-match consult retains,"
+            + " never a PROVEN over the error-typed hierarchy");
+  }
+
+  /**
+   * Decision: a RECORD implementing a sealed interface that permits
+   * it ADMITS — assertTrue on sealedSuperinterfaceAdmits.
+   *
+   * <p>Q17ad (pin): a RECORD implementing a sealed interface that
+   * permits it — implicitly final, LEGAL Java; the modifier
+   * requirement reads records as modifier-present and the consult
+   * clears.
+   */
+  @Test
+  void recordImplementingSealedInterfaceClears() throws IOException {
+    Path root = root("q17ad-record-implements-sealed");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits R {\n"
+            + "}\n");
+    write(root, "p/R.java",
+        "package p;\n"
+            + "public record R() implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.R.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        sealedSuperinterfaceAdmits("q17ad-record-implements-sealed",
+            root, "p.R", List.of("I")),
+        "a record is implicitly final — a legal permitted subtype;"
+            + " the modifier requirement reads it present and the"
+            + " consult clears");
+  }
+
+  /**
+   * Decision: an unresolvable superinterface beside an admitting one
+   * RETAINS — assertFalse on sealedSuperinterfaceAdmits.
+   *
+   * <p>Q17ae (pin — undecidable-then-admit): a non-sealed prefix
+   * implementing an ADMITTING sealed interface beside an
+   * UNRESOLVABLE one — javac rejects the CU (cannot find symbol);
+   * the sawUndecidable check retains even after an admission. The
+   * sealed Good sits in Child's package, so the unresolvable Missing
+   * beside the admitting Good is the fixture's only defect.
+   */
+  @Test
+  void undecidableSuperinterfaceBesideAdmittingRetains()
+      throws IOException {
+    Path root = root("q17ae-undecidable-beside-admitting");
+    write(root, "p/Good.java",
+        "package p;\n"
+            + "public sealed interface Good permits Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public non-sealed class Child implements Good, Missing {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits("q17ae-undecidable-beside-admitting",
+            root, "p.Child", List.of("Good", "Missing")),
+        "an unresolvable superinterface beside an admitting one —"
+            + " javac rejects the CU; the consult retains");
+  }
+
+  /**
+   * Decision: a plain same-file prefix over a sealed superinterface
+   * RETAINS — assertFalse on sealedSuperinterfaceAdmits.
+   *
+   * <p>Q17af (pin, the review-B B.1 shape): a PLAIN same-file prefix
+   * extending an ordinary same-file superclass while implementing a
+   * sealed interface that permits it — javac rejects (the modifier
+   * requirement); the same-file arm consults for PLAIN prefixes too
+   * and retains.
+   */
+  @Test
+  void sameFilePlainSealedSuperinterfaceRetains() throws IOException {
+    Path root = root("q17af-samefile-plain-sealed");
+    write(root, "p/PlainChild.java",
+        "package p;\n"
+            + "class Ordinary {\n"
+            + "}\n"
+            + "sealed interface I permits GoodChild {\n"
+            + "}\n"
+            + "public class PlainChild extends Ordinary implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "p/GoodChild.java",
+        "package p;\n"
+            + "public non-sealed class GoodChild implements I {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.PlainChild.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits("q17af-samefile-plain-sealed",
+            root, "p.PlainChild", List.of("I")),
+        "a plain same-file prefix implementing a sealed interface"
+            + " is javac-rejected — the same-file consult retains");
+  }
+
+  /**
+   * Decision: the commented name is stripped — the ordinary-only
+   * implements ADMITS (assertTrue on sealedSuperinterfaceAdmits with
+   * the comment-stripped list).
+   *
+   * <p>Q17ag (pin — the comment-fabrication guard): a COMMENTED
+   * implements name beside the real one — a commented-out interface
+   * name inside the implements list never feeds the consult (the
+   * comment-stripped slice); the ordinary-only shape keeps the
+   * plain-clear semantics.
+   */
+  @Test
+  void commentedImplementsNameNeverFeedsTheConsult()
+      throws IOException {
+    Path root = root("q17ag-commented-implements");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child implements /* I */ Iface {\n"
+            + "  private @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "p/Iface.java",
+        "package p;\n"
+            + "public interface Iface {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        sealedSuperinterfaceAdmits("q17ag-commented-implements",
+            root, "p.Child", List.of("Iface")),
+        "the commented name is stripped — the ordinary-only"
+            + " implements keeps the plain clear");
+  }
+
+  // ------------------------------------------------------------------
+  // The D01/D02/D03 and #399/#400/#404 fresh cells (predicate-level,
+  // no frozen verdict anchor).
+  // ------------------------------------------------------------------
+
+  /**
+   * Decision: the literal-{@code $} namesake is NOT admitted by the
+   * "Usage" permits entry — assertFalse on supplierEdgeValid (D01).
+   *
+   * <p>D01 (RED, the mis-split spelling): a sealed Top permitting
+   * {@code Usage} while a DIFFERENT top-level literal-{@code $}
+   * namesake {@code Top$Usage} extends Top uninvited — a spelling
+   * matcher that mis-splits the literal-{@code $} identifier (the
+   * naive {@code substring(lastIndexOf('$') + 1)} read drops the
+   * "Top$" prefix and reads "Usage") would admit the unpermitted
+   * edge — the false-DEFINITE direction. The spelling-set matcher
+   * must reject: the entry denotes Usage, never Top$Usage.
+   */
+  @Test
+  void literalDollarPermittedEntryMisSplitRetains() throws IOException {
+    Path root = root("d01-literal-dollar-permits");
+    write(root, "p/Top.java",
+        "package p;\n"
+            + "public sealed class Top permits Usage {\n"
+            + "}\n"
+            + "final class Usage extends Top {\n"
+            + "}\n"
+            + "class Top$Usage extends Top {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        supplierEdgeAdmits("d01-literal-dollar-permits", root,
+            "p.Top$Usage", "Top"),
+        "the literal-$ namesake Top$Usage is not the permitted"
+            + " Usage — the mis-split spelling match must not"
+            + " admit the unpermitted edge (D01)");
+  }
+
+  /**
+   * Decision: the QUALIFIED nested permits entry ADMITS its permitted
+   * nested subtype — assertTrue on supplierEdgeValid (D01's
+   * over-reject control).
+   *
+   * <p>D01 (control): a sealed Top whose permits clause carries the
+   * QUALIFIED nested spelling {@code Top.Nested}, with the permitted
+   * final nested subtype directly extending Top — legal Java (JLS
+   * 8.1.6 admits qualified entries); the spelling-set matcher must
+   * match the nested prefix's render spellings, never over-reject
+   * the qualified entry into a retain.
+   */
+  @Test
+  void dottedPermittedEntryAdmits() throws IOException {
+    Path root = root("d01-dotted-permits-entry");
+    write(root, "p/Top.java",
+        "package p;\n"
+            + "public sealed class Top permits Top.Nested {\n"
+            + "  public static final class Nested extends Top {\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        supplierEdgeAdmits("d01-dotted-permits-entry", root,
+            "p.Top.Nested", "Top"),
+        "the qualified permits entry Top.Nested denotes the nested"
+            + " permitted subtype — the edge admits (D01's"
+            + " over-reject control)");
+  }
+
+  /**
+   * Decision: the same-file permits-omitted arm with an ILLEGAL
+   * plain sibling RETAINS — assertFalse on sealedSuperinterfaceAdmits
+   * (D02).
+   *
+   * <p>D02 (RED, the sibling sweep): a sealed interface SI OMITTING
+   * the permits clause in one file with its non-sealed subtype C and
+   * a PLAIN sibling also implementing SI — the plain sibling makes
+   * javac reject the whole CU (a permitted subtype must carry
+   * sealed/non-sealed/final/record); the inferred-permits admission
+   * must sweep the same-CU siblings and retain over the error-typed
+   * compilation unit, never infer-admit C in isolation. The Q17h
+   * control (no plain sibling) stays the admitting twin.
+   */
+  @Test
+  void sameFilePermitsOmittedPlainSiblingRetains() throws IOException {
+    Path root = root("d02-permits-omitted-plain-sibling");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "sealed interface SI {\n"
+            + "}\n"
+            + "public non-sealed class C implements SI {\n"
+            + "}\n"
+            + "class Plain implements SI {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits("d02-permits-omitted-plain-sibling",
+            root, "p.C", List.of("SI")),
+        "the plain same-CU sibling makes the permits-omitted"
+            + " sealed hierarchy error-typed — the inferred"
+            + " admission must sweep the siblings and retain (D02)");
+  }
+
+  /**
+   * Decision: an implements clause on an interface header is not
+   * swallowed by the extends slice — RETAINS (assertFalse on
+   * hierarchyEdgesValid, D03).
+   *
+   * <p>D03 (RED, the extends-slice cap): {@code interface I extends
+   * A implements B} — javac-rejected (JLS 9.1.4: an interface has no
+   * implements clause); a slice reader that caps the extends read at
+   * the clause end and drops the implements half would clear the
+   * edge over the error-typed header. The extends-slice cap at the
+   * top-level implements keyword must retain.
+   */
+  @Test
+  void implementsSliceNotSwallowedByExtendsRetains() throws IOException {
+    Path root = root("d03-implements-not-swallowed");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public interface A {\n"
+            + "}\n"
+            + "public interface B {\n"
+            + "}\n"
+            + "public interface I extends A implements B {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("d03-implements-not-swallowed", root, "p.I"),
+        "the interface's implements clause is javac-rejected — the"
+            + " edge validation retains, never an admit over the"
+            + " error-typed header (D03)");
+  }
+
+  /**
+   * Decision: a WILDCARD implements entry is present-but-never-
+   * admitted — assertFalse on sealedSuperinterfaceAdmits with the
+   * raw clause spelling (#399).
+   *
+   * <p>#399 (RED): a permitted final prefix implementing the sealed
+   * generic interface through a WILDCARD type argument
+   * ({@code implements I<?>}) — absent the wildcard the prefix is a
+   * legal admitted subtype (the fixture's ONLY defect is the
+   * wildcard); the pre-fix spelling reduction strips the wildcard to
+   * "I" and the consult would admit over the shape javac rejects.
+   * The wildcardPresent entry must retain.
+   */
+  @Test
+  void wildcardArgumentImplementsEntryRetains() throws IOException {
+    Path root = root("n399-wildcard-implements-entry");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I<T> permits C {\n"
+            + "}\n");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "public final class C implements I<?> {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits("n399-wildcard-implements-entry",
+            root, "p.C", List.of("I<?>")),
+        "a wildcard-carrying implements entry is present-but-"
+            + "never-admitted — the consult retains over the"
+            + " wildcard shape (#399)");
+  }
+
+  /**
+   * Decision: a WILDCARD extends entry is present-but-never-admitted
+   * — assertFalse on hierarchyEdgesValid (#399).
+   *
+   * <p>#399 (RED): a permitted non-sealed interface extending the
+   * sealed generic interface through a WILDCARD type argument
+   * ({@code extends I<?>}) — absent the wildcard the prefix is a
+   * legal admitted subtype; the facts-first extends read must treat
+   * the wildcardPresent entry as present-but-never-admitted and
+   * retain the extends half, never clear over the shape javac
+   * rejects.
+   */
+  @Test
+  void wildcardArgumentExtendsEntryRetains() throws IOException {
+    Path root = root("n399-wildcard-extends-entry");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I<T> permits D {\n"
+            + "}\n");
+    write(root, "p/D.java",
+        "package p;\n"
+            + "public non-sealed interface D extends I<?> {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("n399-wildcard-extends-entry", root, "p.D"),
+        "a wildcard-carrying extends entry is present-but-never-"
+            + "admitted — the extends half retains (#399)");
+  }
+
+  /**
+   * Decision: a SUPERCLASS whose (javac-representation) implements
+   * entry carries a wildcard makes the edge validation RETAIN —
+   * assertFalse on supplierEdgeValid (#399's back-edge cell).
+   *
+   * <p>#399 (RED, the back edge): an interface P extending an
+   * interface S whose own supertype entry carries a WILDCARD
+   * ({@code S extends I<?>}) — the cyclic guard's back-edge read
+   * consumes S's kind-paired entries; the pre-fix spelling reduction
+   * strips the wildcard and the back edge reads clean, letting the
+   * edge admit over S's error-typed hierarchy. The wildcardPresent
+   * back-edge entry must retain. S and P share ONE file (the
+   * back-edge read is the same-file consult).
+   */
+  @Test
+  void wildcardArgumentBackEdgeRetains() throws IOException {
+    Path root = root("n399-wildcard-back-edge");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I<T> permits Good {\n"
+            + "}\n");
+    write(root, "p/Good.java",
+        "package p;\n"
+            + "public final class Good implements I<String> {\n"
+            + "}\n");
+    write(root, "p/P.java",
+        "package p;\n"
+            + "public interface S extends I<?> {\n"
+            + "}\n"
+            + "public interface P extends S {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        supplierEdgeAdmits("n399-wildcard-back-edge", root, "p.P",
+            "S"),
+        "a superclass whose implements entry carries a wildcard is"
+            + " error-typed — the back-edge read retains the edge"
+            + " validation (#399)");
+  }
+
+  /**
+   * Decision: a class extending and implementing the SAME resolution
+   * RETAINS — assertFalse on hierarchyEdgesValid (#400's shared
+   * resolved-set).
+   *
+   * <p>#400 (RED, the cross-clause duplicate): {@code class C
+   * extends Iface implements Iface} — one declaration reached from
+   * both clauses; the declaration-identity dedup threaded across
+   * extends+implements must reject the repeated resolved supertype,
+   * never admit either half over the shape javac rejects.
+   */
+  @Test
+  void crossClauseExtendsImplementsDuplicateRetains() throws IOException {
+    Path root = root("n400-cross-clause-duplicate");
+    write(root, "p/Iface.java",
+        "package p;\n"
+            + "public interface Iface {\n"
+            + "}\n");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "public class C extends Iface implements Iface {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("n400-cross-clause-duplicate", root, "p.C"),
+        "the same resolution in both clauses is javac-rejected — the"
+            + " shared resolved-set retains the edge (#400)");
+  }
+
+  /**
+   * Decision: an interface multi-name extends clause resolving ONE
+   * declaration twice RETAINS — assertFalse on hierarchyEdgesValid
+   * (#400's multi-name extends dedup).
+   *
+   * <p>#400 (RED): {@code interface D extends Iface, p.Iface} — two
+   * spellings, one resolved declaration; the declaration-identity
+   * dedup threaded through the interface multi-name extends loop
+   * must reject the repeated resolution ("repeated interface"),
+   * never clear over the shape javac rejects.
+   */
+  @Test
+  void multiNameExtendsDuplicateResolutionRetains() throws IOException {
+    Path root = root("n400-multiname-extends-duplicate");
+    write(root, "p/Iface.java",
+        "package p;\n"
+            + "public interface Iface {\n"
+            + "}\n");
+    write(root, "p/D.java",
+        "package p;\n"
+            + "public interface D extends Iface, p.Iface {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("n400-multiname-extends-duplicate", root,
+            "p.D"),
+        "the duplicate resolved supertype in the interface's"
+            + " multi-name extends clause is javac-rejected — the"
+            + " edge retains (#400)");
+  }
+
+  /**
+   * Decision: a permits clause on an ORDINARY (non-sealed) interface
+   * target RETAINS — assertFalse on sealedSuperinterfaceAdmits (#400
+   * amendment: the interface arm's implements loop).
+   *
+   * <p>#400 amendment (RED): {@code public interface I permits Child}
+   * WITHOUT sealed, a plain Child implementing I — javac rejects the
+   * permits clause ("invalid permits clause"); the interface arm's
+   * implements loop must reject a resolved target that carries
+   * permits without sealed, never clear over the error-typed
+   * hierarchy.
+   */
+  @Test
+  void permitsOnOrdinaryInterfaceOriginalShapeRetains()
+      throws IOException {
+    Path root = root("n400-permits-on-ordinary-interface");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public interface I permits Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child implements I {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits(
+            "n400-permits-on-ordinary-interface", root, "p.Child",
+            List.of("I")),
+        "a permits clause on an ordinary interface is javac-rejected"
+            + " — the implements loop retains over the error-typed"
+            + " target (#400 amendment)");
+  }
+
+  /**
+   * Decision: the 5043574318 original shape RETAINS — assertFalse on
+   * sealedSuperinterfaceAdmits (#404).
+   *
+   * <p>#404 (RED): {@code public interface I permits Child} with no
+   * sealed modifier and a plain Child implementing it — the original
+   * 5043574318 shape; the permits-without-sealed reject in the
+   * interface arm's implements loop must retain. A near-duplicate of
+   * the #400 amendment cell by shape — kept a SEPARATE cell because
+   * the defect IDs differ (the #400 amendment rides the dedup PR,
+   * #404 the enumerated sibling sweep).
+   */
+  @Test
+  void permitsOnOrdinaryInterfaceRetains() throws IOException {
+    Path root = root("n404-permits-ordinary-interface");
+    write(root, "p/Iface.java",
+        "package p;\n"
+            + "public interface Iface permits Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child implements Iface {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits("n404-permits-ordinary-interface",
+            root, "p.Child", List.of("Iface")),
+        "a permits clause on an ordinary interface (the 5043574318"
+            + " original) is javac-rejected — the admission"
+            + " retains (#404)");
+  }
+}
