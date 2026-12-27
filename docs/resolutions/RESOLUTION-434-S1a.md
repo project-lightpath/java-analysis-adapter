@@ -1,15 +1,16 @@
 # RESOLUTION-434-S1a — the ImportTree carrier and the matcher migration
 
 The S1a record: what landed, what was deferred, what was learned.
-History lives here; rules live in AGENTS; the spec lives in
-PLAN-434-S1.
+History lives here; rules live in AGENTS; the spec lives in the
+merged PLAN-434-S1 (93799a7f).
 
 ## What landed
 
 The carrier, the Authority extension, the FileExtracts wiring, the
 16-site matcher census, the fallback-retirement-by-coverage — all per
-PLAN-434-S1 §2.1-2.4, with the r2 amendments (the frozen surface, the
-four-component ImportFact record).
+the merged PLAN-434-S1 (93799a7f §1.1, §2.1-2.4), with the r2
+amendments
+(the frozen surface, the four-component ImportFact record).
 
 ## The deferred
 
@@ -22,7 +23,13 @@ four-component ImportFact record).
    shapes that had NO reason today — net-new fail-closed visibility).
 2. The balanced-shortfall residual (#436): the contrived
    recovery-drop-plus-folded-keyword shape; closes via the parse-error
-   channel when the ruling lands.
+   channel when the ruling lands. Receipt: the GREEN_s1a_5d
+   carrier-hardening commit.
+3. The lambda×switch pairwise cell (merged PLAN-434-S1, 93799a7f §4.3)
+   exists because
+   an earlier N/A receipt was a premise error — pattern variables were
+   conflated with switch statements; the cell is a classic-switch JLS
+   6.3 scope interaction, Java-8-parseable.
 
 ## Review-loop receipts (the transferable lessons)
 
@@ -67,6 +74,6 @@ four-component ImportFact record).
 
 ## The degradation-lane contract
 
-Confirmed with S6 (PLAN-435-S6 §3) with no delta; S1a's instantiation
-receipted in PLAN-434-S1 §3 (as amended r2). The contract is the
-cross-slice checkpoint for S6a.
+Confirmed with S6 with no delta; S1a's instantiation is stated in
+PLAN-434-S1 (Status; the strictly-more-exact enumeration at 93799a7f
+§3). The contract is the cross-slice checkpoint for S6a.

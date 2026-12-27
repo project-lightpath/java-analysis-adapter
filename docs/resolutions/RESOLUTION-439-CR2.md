@@ -73,6 +73,18 @@ implementation missed; the TL05 merge-never-replace lesson).
 5. **The force-push receipt:** one amend+force-push occurred
    (baseline-only, lease-held) — receipted as its own commit; the
    forward fixup is the only mechanism on pushed branches.
+6. **The defensive-conjunct receipt:** defensive conjuncts against
+   impossible states cause bugs — the direct-admits' file-level
+   !foldedSentinelPresent conjunct blocked the textual retain for
+   unfolded shadows whenever any folded sentinel existed in the file,
+   while the regex cannot match a folded shape; the conjunct was
+   unnecessary and harmful. Probe the by-construction argument before
+   complying with a review demand.
+7. **The confirmed-correct fix hashes** (a6eee32a, fff97758,
+   14ff3457, 52b557de — the CR#2/CR#3/CR#4 content re-verification
+   anchors; branch-pinned to s1a-403-import-facts, not ancestors of
+   main — the merged state is 93799a7f) live in git history only as
+   of the de-transcript pass.
 
 ## The gates at the head (987b3f45)
 
