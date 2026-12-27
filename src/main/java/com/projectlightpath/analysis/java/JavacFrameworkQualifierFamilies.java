@@ -201,9 +201,11 @@ final class JavacFrameworkQualifierFamilies {
    * for ANY escape file). The canonical set is REUSED from the
    * spring-bean table; the admitting-shape answer is the null-file
    * consult (the escape-free answer). Cheapest first: the capture
-   * filters and the table lookup run before the uncached whole-file
-   * escape scan (the null-scanner fileScoped routing), so only the
-   * rare qualified-canonical name-bearing shapes pay it.
+   * filters, the table lookup, and the uncached whole-file escape
+   * scan (the null-scanner fileScoped routing) all run BEFORE the
+   * admitting-answer consult, so the answer is evaluated exactly once
+   * per occurrence — the probe on the decline path, the guarded call
+   * on the pass-through path, never both.
    */
   private static boolean escapeDeclinedQualifiedQualifierName(
       SourceMetadataScannerState.SourceFile file,
@@ -224,12 +226,11 @@ final class JavacFrameworkQualifierFamilies {
     if (canonical == null || !canonical.contains(capture)) {
       return false;
     }
-    if (!SourceMetadataScanner.annotationQualifiers(null, source, matcher)
-        .isEmpty()
-        && MintArbitrationImportGuards.unicodeEscapePresent(null, file)) {
-      return true;
+    if (!MintArbitrationImportGuards.unicodeEscapePresent(null, file)) {
+      return false;
     }
-    return false;
+    return !SourceMetadataScanner.annotationQualifiers(null, source, matcher)
+        .isEmpty();
   }
 
   /**
