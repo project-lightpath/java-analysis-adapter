@@ -1168,9 +1168,47 @@ final class WildcardBindingSuppliers {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName) {
+    List<String> reasons = new ArrayList<>();
+    // Facts-first: the facts carry the folded holder spelling; the
+    // star shape and static flag are structural, a sentinel is never
+    // a prefix. The regex below stays the degradation lane,
+    // byte-identical.
+    List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts != null) {
+      for (PermitsAstIndex.ImportFact fact : facts) {
+        if (fact.staticImport() && fact.onDemand() && !fact.errorSentinel()) {
+          String prefix = fact.qualifiedName();
+          if (onDemandSupplierPresent(scanner, file, prefix, simpleName)) {
+            addDeduplicated(reasons, "static_on_demand_supplier:" + prefix);
+          }
+        }
+      }
+      // Union arm (a sentinel unit keeps the textual retain); the FOLDED
+      // on-demand sentinel registers the sentinel marker — the same
+      // folded-hole closure as the prefix view's marker.
+      for (PermitsAstIndex.ImportFact fact : facts) {
+        if (fact.sentinelSupplies(file.source())) {
+          addDeduplicated(reasons, "static_on_demand_supplier:<sentinel>");
+        }
+      }
+      if (SourceMetadataScannerFileExtracts.importSentinelPresent(file)) {
+        addTextualSupplierReasons(scanner, file, simpleName, reasons);
+      }
+      return reasons;
+    }
+    addTextualSupplierReasons(scanner, file, simpleName, reasons);
+    return reasons;
+  }
+
+  /** The textual arm of {@link #staticOnDemandSupplierReasons}: the
+   *  malformed-retain matcher for both lanes. */
+  private static void addTextualSupplierReasons(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName, List<String> reasons) {
     String masked =
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
-    List<String> reasons = new ArrayList<>();
     Matcher matcher = Pattern
         // REVIEW_320 (the adversarial round): every quantifier
         // POSSESSIVE — the non-possessive dotted chain overflows
@@ -1190,7 +1228,6 @@ final class WildcardBindingSuppliers {
         addDeduplicated(reasons, "static_on_demand_supplier:" + prefix);
       }
     }
-    return reasons;
   }
 
   /** True when the on-demand base type supplies (or may supply) the name. */

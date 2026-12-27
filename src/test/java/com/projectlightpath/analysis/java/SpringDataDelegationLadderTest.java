@@ -91,6 +91,46 @@ class SpringDataDelegationLadderTest {
         "an @Query redeclaration with the exact contract shape is override evidence");
   }
 
+  /**
+   * The folded-malformed sentinel decline:
+   * {@code import foreign..Q\u0075ery;} folds to a spelling javac rejects
+   * (a sentinel, name emptied) whose shadowing name is unrecoverable —
+   * the bare {@code @Query}'s binding is unprovable and the
+   * classification must equal the UNANNOTATED control.
+   */
+  @Test
+  void foldedMalformedQuerySentinelDeclinesTheQueryClassification()
+      throws IOException {
+    SemanticCallFacts sentinel = analyze(List.of("""
+        package demo;
+        import foreign..Q\\u0075ery;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts plain = analyze(List.of("""
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact sentinelFindAll =
+        delegationFact(sentinel, "demo.AccountRepository#findAll");
+    SemanticCallFacts.Fact plainFindAll =
+        delegationFact(plain, "demo.AccountRepository#findAll");
+    assertEquals(plainFindAll.certainty(), sentinelFindAll.certainty(),
+        "the folded malformed sentinel declines the bare @Query —"
+            + " the method classifies exactly like the unannotated"
+            + " control");
+    assertEquals(plainFindAll.evidence(), sentinelFindAll.evidence(),
+        "the evidence matches the unannotated control too");
+  }
+
   @Test
   void unrelatedOverloadDoesNotDowngradeCrud() throws IOException {
     SemanticCallFacts facts = analyze(List.of("""
@@ -139,6 +179,48 @@ class SpringDataDelegationLadderTest {
         item.code().equals("spring_data_repository_fragment_unresolved")
             && item.detail().contains("NowhereFragment")),
         facts.diagnostics().toString());
+  }
+
+  /**
+   * ConfigurationLayer's inline on-demand regex is
+   * facts-first: the whitespace spelling resolves only on the facts
+   * lane (the inline degradation regex is compact-only); the compact
+   * spelling resolves on both — each must resolve NowhereFragment
+   * from the dependency classpath with NO unresolved diagnostic.
+   */
+  @Test
+  void whitespaceSpelledOnDemandImportResolvesOnDependencyClasspath()
+      throws IOException {
+    Path dependency = temp.resolve("cl-dep/classes");
+    write(dependency.resolve("dep/pkg/NowhereFragment.class"), "placeholder");
+    Path sourceRoot = temp.resolve("cl-ws/src/main/java");
+    write(sourceRoot.resolve("demo/Account.java"),
+        "package demo; public class Account {}\n");
+    for (String spelling : List.of("import dep . pkg . * ;", "import dep.pkg.*;")) {
+      write(sourceRoot.resolve("demo/Repository.java"), """
+          package demo;
+          %s
+          public interface Repository extends
+              org.springframework.data.repository.CrudRepository<Account, Long>,
+              NowhereFragment { }
+          """.formatted(spelling));
+      SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(
+          context(sourceRoot, temp.resolve("cl-ws/classes"), List.of(dependency)),
+          AnalysisGraph.empty());
+      assertTrue(facts.diagnostics().stream()
+          .noneMatch(item ->
+              item.code().equals("spring_data_repository_fragment_unresolved")),
+          "the " + spelling + " spelling resolves NowhereFragment: "
+              + facts.diagnostics());
+      // The positive control: the fragment's CrudRepository super-
+      // interface binds — the analysis RAN and resolved, so the
+      // negative above is a resolution, not a vacuous absence.
+      assertTrue(facts.frameworkFacts().stream()
+              .anyMatch(item -> item.caller().contains("Repository")),
+          "the Repository interface binds: "
+              + facts.frameworkFacts().size() + " framework facts for "
+              + spelling);
+    }
   }
 
   @Test
@@ -425,6 +507,35 @@ class SpringDataDelegationLadderTest {
     SemanticCallFacts facts = analyze(List.of("""
         package demo;
         import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    List<SemanticCallFacts.Fact> delegations = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("delegated_implementation"))
+        .filter(item -> item.caller().equals("demo.AccountRepository#findAll"))
+        .toList();
+    assertEquals(1, delegations.size(), facts.frameworkFacts().toString());
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        delegations.get(0).callee());
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, delegations.get(0).certainty());
+  }
+
+  /**
+   * The masked-contains on-demand probe is
+   * facts-first — the WHITESPACE-spelled
+   * {@code import org...repository.* ;} is legal Java the substring
+   * probe cannot see, so the canonical Query evidence stays minted.
+   */
+  @Test
+  void whitespaceSpelledQueryWildcardImportKeepsOverrideEvidence()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        import org.springframework.data.jpa.repository.* ;
         public interface AccountRepository
             extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
           @Query("select a from Account a")

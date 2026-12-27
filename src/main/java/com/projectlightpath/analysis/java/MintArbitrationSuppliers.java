@@ -65,10 +65,12 @@ final class MintArbitrationSuppliers {
    *     both forms share the declaring-file scan, the
    *     duplicate-match fail-closed, and the hiding finality.
    * </ul>
-   * The canonical FQNs' packages are EXCLUDED before any supplier
-   * check (k222/k230/k202/k202b/k203b regression guards). Open-world
-   * residual: a wildcard whose package/holder is not in the scan
-   * cannot be proven to supply — the marker stays (tracker #302).
+   * The canonical FQNs' packages are EXCLUDED before the two
+    * TYPE-on-demand supplier checks (k222/k230/k202/k202b/k203b
+    * guards); the STATIC-on-demand arm consults its holders
+    * UNFILTERED — excluding them there would REMOVE a fail-closed
+    * veto (the open-world residual: an out-of-scan wildcard cannot
+    * be proven to supply, so the marker stays).
    */
   static boolean competingWildcardSupplierPresent(
       SourceMetadataScanner scanner,
@@ -118,26 +120,75 @@ final class MintArbitrationSuppliers {
         return true;
       }
     }
+    return staticOnDemandHolderSupplies(scanner, file, simpleName);
+  }
+
+  /**
+   * Conjunct (g)'s static-on-demand holders arm: the prefixes come
+    * facts-first (folded exact; onDemand/static flags exclude the tail
+    * shapes — k202b), the possessive regex the degradation lane,
+    * byte-identical. Canonical FQNs are NOT filtered here (excluding
+    * them would remove a fail-closed veto).
+   */
+  private static boolean staticOnDemandHolderSupplies(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName) {
+    java.util.List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts != null) {
+      for (PermitsAstIndex.ImportFact fact : facts) {
+        if (fact.staticImport() && fact.onDemand() && !fact.errorSentinel()
+            && holderSupplies(scanner, file, fact.qualifiedName(), simpleName)) {
+          return true;
+        }
+      }
+      // Union arm (a sentinel unit keeps the textual retain); a FOLDED
+      // on-demand sentinel supplies through the facts arm's shape
+      // check — the keyword-dot shape matches neither arm.
+      if (facts.stream().anyMatch(
+          fact -> fact.sentinelSupplies(file.source()))) {
+        return true;
+      }
+      return SourceMetadataScannerFileExtracts.importSentinelPresent(file)
+          && textualHolderSupplies(scanner, file, simpleName);
+    }
+    return textualHolderSupplies(scanner, file, simpleName);
+  }
+
+  /** The textual arm of {@link #staticOnDemandHolderSupplies}: the
+   *  malformed-retain matcher for both lanes. */
+  private static boolean textualHolderSupplies(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName) {
     java.util.regex.Matcher matcher = STATIC_ON_DEMAND_IMPORT.matcher(
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
     while (matcher.find()) {
-      String holder = SourceMetadataScannerState.normalizeAnnotationText(
-          matcher.group(1));
-      // OCR round 8 (finding 4): a SIMPLE holder spelling
-      // ({@code import static Holder.*;} bound by a single-type or
-      // on-demand import) is legal — resolve it CONTEXTUALLY like the
-      // single-static caller (JLS 6.5.5.1); an unresolvable spelling
-      // contributes nothing (the out-of-scan residual).
-      java.util.Optional<String> resolvedHolder =
-          scanner.resolveReferenceType(holder, file);
-      String matchName = resolvedHolder.isEmpty()
-          ? holder : resolvedHolder.orElseThrow();
-      if (MintArbitrationHolders.holderMemberTypeCanBind(
-              scanner, file, matchName, simpleName)) {
+      if (holderSupplies(scanner, file,
+              SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1)),
+              simpleName)) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * One holder's supply consult: the holder resolves CONTEXTUALLY from
+    *  the requesting unit (JLS 6.5.5.1); an unresolvable spelling
+    *  contributes nothing (the out-of-scan residual).
+   */
+  private static boolean holderSupplies(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String holder, String simpleName) {
+    java.util.Optional<String> resolvedHolder =
+        scanner.resolveReferenceType(holder, file);
+    String matchName = resolvedHolder.isEmpty()
+        ? holder : resolvedHolder.orElseThrow();
+    return MintArbitrationHolders.holderMemberTypeCanBind(
+        scanner, file, matchName, simpleName);
   }
 
   /**

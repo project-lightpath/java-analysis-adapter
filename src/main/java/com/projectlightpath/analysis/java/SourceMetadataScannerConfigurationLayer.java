@@ -110,10 +110,28 @@ abstract class SourceMetadataScannerConfigurationLayer
   private boolean resolvableOnDependencyClasspath(String simpleType, SourceFile file) {
     Set<String> packages = new LinkedHashSet<>();
     packages.add(file.packageName());
-    Matcher onDemand = Pattern.compile("import\\s+([\\w.]+)\\.\\*\\s*;").matcher(
-        maskStringLiterals(file.structuralSource()));
-    while (onDemand.find()) {
-      packages.add(onDemand.group(1));
+    // Facts-first: the facts carry the on-demand packages structurally
+    // (a static on-demand imports members, never the package's
+    // types); the inline regex stays the degradation lane,
+    // byte-identical.
+    List<PermitsAstIndex.ImportFact> importFacts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (importFacts != null) {
+      for (PermitsAstIndex.ImportFact fact : importFacts) {
+        if (fact.typeOnDemandPackageFact()) {
+          packages.add(fact.qualifiedName());
+        }
+      }
+      // Union arm (a sentinel unit keeps the textual retain); the
+      // malformed retains never resolve, decline-safe.
+      if (SourceMetadataScannerFileExtracts.importSentinelPresent(file)) {
+        addTextualOnDemandRetains(packages, file);
+      }
+    } else {
+      // The incomplete-coverage union: the raw index keeps the
+      // folded on-demand admits the textual retains cannot see.
+      addRawOnDemandFacts(packages, file);
+      addTextualOnDemandRetains(packages, file);
     }
     for (String packageName : packages) {
       if (packageName.isBlank()) {
@@ -127,6 +145,34 @@ abstract class SourceMetadataScannerConfigurationLayer
       }
     }
     return false;
+  }
+
+  /** The raw index's folded on-demand admits (the incomplete-coverage
+   *  lane's facts arm; a no-op when the index is unused). */
+  private static void addRawOnDemandFacts(
+      java.util.Set<String> packages,
+      SourceMetadataScannerState.SourceFile file) {
+    List<PermitsAstIndex.ImportFact> raw =
+        SourceMetadataScannerFileExtracts.uncoveredIndexImports(file);
+    if (raw != null) {
+      for (PermitsAstIndex.ImportFact fact : raw) {
+        if (fact.typeOnDemandPackageFact()) {
+          packages.add(fact.qualifiedName());
+        }
+      }
+    }
+  }
+
+  /** The textual on-demand retains (the malformed-retain arm, shared
+   *  by the degradation lane and the sentinel-present union). */
+  private static void addTextualOnDemandRetains(
+      java.util.Set<String> packages,
+      SourceMetadataScannerState.SourceFile file) {
+    Matcher onDemand = Pattern.compile("import\\s+([\\w.]+)\\.\\*\\s*;").matcher(
+        maskStringLiterals(file.structuralSource()));
+    while (onDemand.find()) {
+      packages.add(onDemand.group(1));
+    }
   }
 
   /**

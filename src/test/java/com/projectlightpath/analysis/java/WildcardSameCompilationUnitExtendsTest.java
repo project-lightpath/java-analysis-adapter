@@ -2516,6 +2516,27 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * The universe rung's sentinel gate: a
+   * MULTI-SEGMENT single-type sentinel ({@code import other.int.Base;}
+   * — int is a keyword) has an unrecoverable name and abstains the
+   * rung fail-closed; the one-segment shape stays cell 11's
+   * registered residual (no dot — the gate excludes it).
+   */
+  @Test
+  void multiSegmentSentinelAbstainsTheUniverseImportRung() throws java.io.IOException {
+    Path root = root("sentinel-universe-rung");
+    write(root, "Usage.java",
+        "import other.int.Base;\n"
+            + "import com.example.Base;\n"
+            + "public class Usage extends Base { }\n");
+    write(root, "com/example/Base.java",
+        "package com.example;\npublic class Base { }\n");
+    Assertions.assertTrue(abstains(root, "Usage", "Usage", "Base"),
+        "the sentinel import abstains the rung — never the"
+            + " surviving import's hit");
+  }
+
+  /**
    * The ADAPTER-level abstention assertion (cell 12's channel): the
    * resolution must be the ABSTENTION — never a hit, never a noneOf.
    */

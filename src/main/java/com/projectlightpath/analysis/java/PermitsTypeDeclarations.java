@@ -59,7 +59,9 @@ final class PermitsTypeDeclarations {
   record Authority(
       List<SourceMetadataScannerState.TypeInfo> declarations,
       boolean indexUsed,
-      java.util.Map<Integer, PermitsAstIndex.TypeFacts> factsByStart) {}
+      java.util.Map<Integer, PermitsAstIndex.TypeFacts> factsByStart,
+      List<PermitsAstIndex.ImportFact> imports) {
+  }
 
   private PermitsTypeDeclarations() {}
 
@@ -90,7 +92,8 @@ final class PermitsTypeDeclarations {
         SourceMetadataScannerTextLayer08.extractTypeDeclarations(
             maskedSource);
     if (implicitClass || facts.parseFailed()) {
-      return new Authority(textList, false, java.util.Map.of());
+      return new Authority(textList, false, java.util.Map.of(),
+          List.of());
     }
     java.util.Map<Integer, PermitsAstIndex.TypeFacts> factsByStart =
         new java.util.HashMap<>();
@@ -98,9 +101,10 @@ final class PermitsTypeDeclarations {
         mapped(facts, maskedSource, factsByStart);
     if (covers(indexList, textList)) {
       return new Authority(indexList, true,
-          java.util.Map.copyOf(factsByStart));
+          java.util.Map.copyOf(factsByStart), facts.imports());
     }
-    return new Authority(textList, false, java.util.Map.of());
+    return new Authority(textList, false, java.util.Map.of(),
+        List.of());
   }
 
   /**
@@ -218,9 +222,14 @@ final class PermitsTypeDeclarations {
   private static int[] foldUnicodeEscape(String maskedSource, int position) {
     int cursor = position + 1;
     int us = 0;
+    // JLS 3.3: only a lowercase 'u' — javac rejects \U0063 as an
+    // illegal escape (probed 17.0.21.1+2/25.0.5.1+2), so the fold
+    // never validates a keyword over an escape javac would not
+    // translate. The us<8 cap diverges from javac (which folds any
+    // number of u's): beyond eight the fold stops consuming, so a
+    // nine-u escape is read as malformed here, folded there.
     while (cursor < maskedSource.length()
-        && (maskedSource.charAt(cursor) == 'u'
-            || maskedSource.charAt(cursor) == 'U')
+        && maskedSource.charAt(cursor) == 'u'
         && us < 8) {
       cursor++;
       us++;
