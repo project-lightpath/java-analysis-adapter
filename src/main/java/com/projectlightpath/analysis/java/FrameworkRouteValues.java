@@ -347,9 +347,8 @@ final class FrameworkRouteValues {
     // this) - closing the masked-probe evasion that published the
     // INHERITED class media on the value-nested shape.
     boolean methodEscapeDeclined = methodMediaEscapeDeclined(
-        scanner, question.file(), methodBlock, classAnnotation, methodRow,
-        methodOutcome.value().isPresent(), methodValues.isEmpty(),
-        question.framework(), annotationName);
+        question, classAnnotation, methodRow,
+        methodOutcome.value().isPresent(), methodValues.isEmpty());
     // CodeRabbit round 2 (PR #263): the wildcard-ambiguity markers on the
     // media arms (visibility-only; null rows on the Spring arm). The
     // LADDER channel (#316): the per-kind marker fires only on the
@@ -405,27 +404,25 @@ final class FrameworkRouteValues {
    * this helper's contract is suppression.
    */
   private static boolean methodMediaEscapeDeclined(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String methodBlock,
+      ValuesQuestion question,
       String mediaAnnotation,
       AnnotationSurfaceRegistry.AnnotationSurfaceRow methodRow,
       boolean mirrorAnswered,
-      boolean methodSupplyEmpty,
-      AnalysisContext.Framework framework,
-      String springMappingAnnotation) {
+      boolean methodSupplyEmpty) {
     if (mirrorAnswered || !methodSupplyEmpty
-        || !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
+        || !MintArbitrationImportGuards.unicodeEscapePresent(
+            question.scanner(), question.file())) {
       return false;
     }
-    return framework == AnalysisContext.Framework.QUARKUS
+    String methodBlock = question.method().annotationBlock();
+    return question.framework() == AnalysisContext.Framework.QUARKUS
         ? SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
             methodBlock, mediaAnnotation,
             AnnotationSurfaceRegistry.canonicalSet(methodRow))
         : SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-            methodBlock, springMappingAnnotation,
+            methodBlock, question.annotationName(),
             SourceMetadataScanner.canonicalSpringAnnotationTypes(
-                springMappingAnnotation));
+                question.annotationName()));
   }
 
   /**
