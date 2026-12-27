@@ -77,32 +77,36 @@ final class FrameworkConditionProfileValues {
                     "Profile"))
                 : List.of();
     // The mirror-answer rule, applied symmetrically with the media
-    // seam (escapeDeclinedMediaEvidence) and the Quarkus marker rule:
-    // the mirror folds escapes before parsing, so a resolved value is
-    // attributable regardless of what the textual consult dropped —
-    // no abstention beside an authoritative mirror answer.
-    boolean mirrorAnswered = escapeRows.stream().anyMatch(row ->
-        JavacFrameworkAnnotationValues
-            .uniqueMirror(mirrors.orElse(List.of()), row.simpleName(),
-                AnnotationSurfaceRegistry.canonicalSet(row))
-            .flatMap(JavacFrameworkAnnotationValues::mirrorAnswer)
-            .isPresent());
+    // seam (escapeDeclinedMediaEvidence) and the Quarkus marker rule,
+    // and PER-ROW like both: the mirror folds escapes before parsing,
+    // so a row whose mirror RESOLVED is attributable regardless of
+    // what the textual consult dropped — that row's decline is
+    // suppressed, but a DIFFERENT row's unmirrored drop still
+    // abstains (the mixed-block shape: one answered row must never
+    // mask another row's lost condition).
     if (!escapeRows.isEmpty()
-        && !mirrorAnswered
         && MintArbitrationImportGuards.unicodeEscapePresent(scanner, site.file())
         && escapeRows.stream().anyMatch(row ->
             SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
                 site.block(), row.simpleName(),
-                AnnotationSurfaceRegistry.canonicalSet(row)))) {
+                AnnotationSurfaceRegistry.canonicalSet(row))
+            && !JavacFrameworkAnnotationValues
+                .uniqueMirror(mirrors.orElse(List.of()), row.simpleName(),
+                    AnnotationSurfaceRegistry.canonicalSet(row))
+                .flatMap(JavacFrameworkAnnotationValues::mirrorAnswer)
+                .isPresent())) {
       // The wholesale escape decline: the canonical consult drops
       // every qualified spelling on an escape-bearing file, so the
       // block's condition or profile presence is unattributable —
       // abstain through the existing unattributed channel, never an
       // unconditioned or unprofiled bean. The RAW-block
       // probe is deliberate and asymmetric with the route seam's
-      // argument-masked one: the value consults attribute
-      // value-nested occurrences, so the probe must see them; the
-      // route consult's own always-mask discipline excludes them. An
+      // argument-masked one: BOTH value consults count value-nested
+      // occurrences (TextLayer09 masks only comments and string
+      // literals), so this probe must see them; the route seam's
+      // probes mask arguments and so miss the value-nested dropped
+      // shape (miss-direction, the standing mask-divergence
+      // residual). An
       // escape INSIDE the annotation name itself and a SIMPLE
       // spelling whose canonical import is escape-spelled both match
       // neither the consult nor this probe — the fail-open shapes

@@ -748,43 +748,27 @@ final class WildcardBindingResolution {
         .matcher(masked);
     while (matcher.find()) {
       // The IGNORABLE-CHARACTER normalization, matching javac's
-      // OBSERVED behavior (four-case compile battery under the
-      // pinned JDK 17.0.21.1 — the receipt; no mechanism is
-      // claimed: JLS 3.8's text alone predicts the other direction,
-      // and the k198 collide probe established that divergence):
-      // an import carrying an ISO-CONTROL ignorable (\u0000-class)
-      // anywhere in its name COMPILES AND RESOLVES to the
-      // un-ignorable spelling (probes: `jakarta.ws.rs.P\u0000ath`
-      // and segment-leading `jakarta.ws.rs.\u0000Path`, both exit
-      // 0); a FORMAT ignorable (\u200B-\u200F class, all
-      // isIdentifierIgnorable=true, probed) at a segment-leading
-      // position compiles and resolves too (probe:
-      // `jakarta.ws.rs.\u200CPath`, exit 0), while the same
-      // character MID-segment does NOT resolve (probe:
-      // `jakart\u200Ca`, package-does-not-exist). Stripping both
-      // classes therefore matches the observable bindings except
-      // the mid-segment FORMAT shape, which RE-JOINS a capture javac
-      // leaves unresolved — the tolerance family's deliberate
-      // boundary, pinned by k353u (the parser-recognition PIN), k198.
-      // normalizeAnnotationText strips \\s AND
-      // \\p{javaIdentifierIgnorable} (a superset of the former
-      // whitespace-only strip, byte-identical for ignorable-free
-      // captures). A SEGMENT-LEADING ignorable still never enters the
-      // capture (the segment class requires identifier-Start) — that
-      // line falls to the loose/unparsed guards and fails closed.
-      // The capture sites OUTSIDE this normalization (the malformed
+      // OBSERVED behavior (the boundary-probe correction, probed
+      // against a GUARANTEED-PRESENT package — `import
+      // ja\u200Cva.util.List` and every other isIdentifierIgnorable
+      // char resolve, exit 0; declarations drop identically: `class
+      // ja\u200CaB` declares the name "jaaB", probed): javac DROPS the
+      // whole ignorable class mid-token UNIFORMLY, so
+      // normalizeAnnotationText's strip of \\s AND
+      // \\p{javaIdentifierIgnorable} is javac-faithful for every
+      // ignorable shape — no divergence class exists. HISTORY: the
+      // original four-case battery claimed a mid-segment FORMAT
+      // divergence (`jakart\u200Ca`, package-does-not-exist); that
+      // probe was CONFOUNDED (jakarta absent from the probe
+      // classpath — the error came from the missing package, not a
+      // kept char; the k198 collide probe's other rows stood). A
+      // SEGMENT-LEADING ignorable still never enters the capture
+      // (the segment class requires identifier-Start) — that line
+      // falls to the loose/unparsed guards and fails closed. The
+      // capture sites OUTSIDE this normalization (the malformed
       // body scans, the loose matchers, JavacFrameworkQualifier
       // Families/TextLayer07's package capture) keep their raw
-      // shapes — each decline-direction. NOTE (the boundary-probe
-      // correction, probed against a guaranteed-present package —
-      // `import ja\u200Cva.util.List` and every other
-      // isIdentifierIgnorable char resolve, exit 0): javac DROPS the
-      // ignorable class mid-token UNIFORMLY; there is NO kept-class
-      // divergence and the normalization is javac-faithful for every
-      // ignorable shape. The earlier "mid-segment FORMAT does not
-      // resolve" battery line was a confounded probe (jakarta absent
-      // from the probe classpath — the error came from the missing
-      // package, not the kept char).
+      // shapes — each decline-direction.
       String imported =
           SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       int dot = imported.lastIndexOf('.');

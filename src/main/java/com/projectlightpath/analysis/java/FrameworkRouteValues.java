@@ -321,9 +321,11 @@ final class FrameworkRouteValues {
     // unattributable — the CLASS arm rides the existing media
     // abstention slot (mark-only, miss-direction); the METHOD arm
     // suppresses the route at the caller (never the silent class-media
-    // inheritance into the selection criteria). The masked probe
-    // mirrors the consult's always-mask discipline: a value-nested
-    // occurrence never counts. An authoritative mirror answer
+    // inheritance into the selection criteria). The probe masks
+    // annotation arguments while the consult's parity set counts
+    // value-nested occurrences — a value-nested dropped shape evades
+    // the probe: miss-direction, the standing mask-divergence
+    // residual. An authoritative mirror answer
     // suppresses the decline (the wildcard markers' rule): the mirror
     // folds escapes before parsing, so a resolved value is
     // attributable regardless of what the textual consult dropped.

@@ -194,13 +194,13 @@ final class WildcardBindingSkeletonTest {
 
   /**
    * An ISO-CONTROL ignorable at a segment boundary of the canonical
-   * import is the SAME import to javac (probed: exit 0 — the
-   * four-case compile battery drops the ISO-CONTROL class anywhere
-   * in a token and the FORMAT class at a token's first position;
-   * only the FORMAT class mid-token is kept, k353u's premise), so
-   * the normalized capture must identify the canonical explicit
-   * import — PROVEN, never a fabricated SHADOWED verdict from the
-   * unnormalized FQN comparison.
+   * import is the SAME import to javac (probed: exit 0 — javac drops
+   * the whole ignorable class mid-token UNIFORMLY, the boundary-probe
+   * correction: `import ja\u200Cva.util.List` resolves; the original
+   * battery's kept-mid-token claim was a confounded probe), so the
+   * normalized capture must identify the canonical explicit import —
+   * PROVEN, never a fabricated SHADOWED verdict from the unnormalized
+   * FQN comparison.
    */
   @Test
   void identifierIgnorableImportNormalizesToProvenCanonical()
@@ -585,6 +585,9 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of());
+    assertTrue(facts.diagnostics().isEmpty(),
+        "the suppression is silent (the F1 family's lane pin): "
+            + facts.diagnostics());
     Path controlRoot = root("escape-qualified-method-produces-control");
     write(controlRoot, "demo/Usage.java",
         "package demo;\n"
@@ -625,6 +628,7 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertRouteProduces(facts, CALLEE, List.of());
     assertEquals("route_values_mirror_unattributed",
         routeAbstentionCode(facts, CALLEE),
         "the escape-dropped qualified class produces marks the route "
@@ -705,6 +709,55 @@ final class WildcardBindingSkeletonTest {
     assertEquals("", routeAbstentionCode(control, CALLEE),
         "the escape-free twin carries the qualified mapping textually — "
             + "no marker: " + control.frameworkFacts());
+  }
+
+  /**
+   * The owner-authorized Spring class-media suppression (the CR-R12
+   * mixed-block hole): a class block carrying BOTH a simple and a
+   * qualified canonical RequestMapping supplies the path from the
+   * simple occurrence while the qualified occurrence's media drop
+   * empties the class media — the route would publish with
+   * silently-unconstrained media. The fixture is INVALID JAVA
+   * (duplicate non-repeatable annotation — the k357u deliberate-
+   * syntax-error precedent); the textual seam scans it by design.
+   */
+  @Test
+  void escapeDeclinedQualifiedSpringClassMappingMediaSuppressesTheRoute()
+      throws IOException {
+    Path root = root("escape-qualified-spring-class-media");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "@RestController\n"
+            + "@RequestMapping(\"/api\")\n"
+            + "@org.springframework.web.bind.annotation.RequestMapping(consumes = \"application/json\")\n"
+            + "public class Usage {\n"
+            + "  int \\u0061ux = 1;\n"
+            + "  @GetMapping(\"/x\")"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = springRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of());
+    // The escape-free control twin: the textual consult attributes
+    // BOTH occurrences — the route keeps its consumed media.
+    Path controlRoot = root("escape-qualified-spring-class-media-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "@RestController\n"
+            + "@RequestMapping(\"/api\")\n"
+            + "@org.springframework.web.bind.annotation.RequestMapping(consumes = \"application/json\")\n"
+            + "public class Usage {\n"
+            + "  @GetMapping(\"/x\")"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts control = springRoutes(temp, controlRoot);
+    assertRoutePaths(control, CALLEE, List.of("/api/x"));
+    assertRouteConsumes(control, CALLEE, List.of("application/json"));
   }
 
   @Test

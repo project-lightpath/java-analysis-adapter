@@ -163,8 +163,11 @@ final class FrameworkRouteScanning {
       // dropped (certain on escape-bearing files) would emit the
       // method routes WITHOUT the class prefix — the class's routes
       // suppress instead (a missed route, never a wrong prefix). The
-      // masked probe mirrors the consult's always-mask discipline: a
-      // value-nested occurrence never counts. The Quarkus lane
+      // probe masks annotation arguments while the consult's parity
+      // set counts value-nested occurrences (TextLayer09 masks only
+      // comments and string literals) — a value-nested dropped shape
+      // evades the probe: miss-direction, the standing mask-
+      // divergence residual. The Quarkus lane
       // self-suppresses through the quarkusClassPath requirement in
       // methodPathsAllowed's tail.
       if (framework == AnalysisContext.Framework.SPRING_BOOT
@@ -393,6 +396,26 @@ final class FrameworkRouteScanning {
       if (consumes.methodEscapeDeclined() || produces.methodEscapeDeclined()) {
         return List.of();
       }
+      // The owner-authorized Spring class-media suppression (the
+      // CR-R12 mixed-block hole, review-falsified transcoverage): a
+      // class block carrying BOTH a simple and a qualified canonical
+      // RequestMapping supplies the path from the simple occurrence
+      // while the qualified occurrence's media drop empties the class
+      // media — the route would publish with silently-unconstrained
+      // media. The shape is invalid Java (duplicate non-repeatable
+      // annotation, the k357u deliberate-syntax-error precedent) but
+      // the textual seam scans it; the route suppresses — never a
+      // wrong-media attribute. RESIDUAL: a value-less qualified
+      // occurrence suppresses too (same class as the method arm's).
+      if (framework == AnalysisContext.Framework.SPRING_BOOT
+          && (consumes.values().isEmpty() || produces.values().isEmpty())
+          && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
+          && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+              classBlock, "RequestMapping",
+              SourceMetadataScanner.canonicalSpringAnnotationTypes(
+                  "RequestMapping"))) {
+        return List.of();
+      }
       classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, consumes.classAbstention());
       methodSlot = FrameworkRouteValues.firstPresentMerged(methodSlot, consumes.methodAbstention());
       classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, produces.classAbstention());
@@ -473,9 +496,11 @@ final class FrameworkRouteScanning {
      * (restricting the probe to value-bearing occurrences is the
      * owner-gated follow-up). The Quarkus probe
      * always reads the PATH-SUPPLYING row (the verb annotations
-     * iterate the gate with the same empty supply); the masked probe
-     * mirrors the consult's always-mask discipline: a value-nested
-     * occurrence never counts.
+     * iterate the gate with the same empty supply); the probe masks
+     * annotation arguments while the consult's parity set counts
+     * value-nested occurrences - a value-nested dropped shape evades
+     * the probe: miss-direction, the standing mask-divergence
+     * residual.
      */
     private static boolean escapeDeclinedMethodPath(
         RouteAnnotationRequest request, List<String> methodPaths, String annotationName) {

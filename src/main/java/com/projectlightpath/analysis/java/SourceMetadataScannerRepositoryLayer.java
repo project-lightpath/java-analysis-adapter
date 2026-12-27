@@ -313,8 +313,10 @@ abstract class SourceMetadataScannerRepositoryLayer
     * resolves cleanly against the {@code Query<SOH>} declaration —
     * under the distinct-name reading both probes fail; a LEADING raw
     * ignorable is rejected outright, probed
-    * "illegal character: '\u0001'"; a FORMAT ignorable MID-name stays
-    * distinct, k353u’s premise). An
+    * "illegal character: '\u0001'"; a FORMAT ignorable MID-name is
+    * DROPPED from the declared name like every ignorable (the
+    * boundary-probe correction: `class ja\u200CaB` declares the name
+    * "jaaB", probed). An
    * identifier-ignorable control INSIDE the
    * declared name ({@code Que\u0001ry}, legal Java to javac) is
    * invisible to this raw scan — the pre-existing declaration-side

@@ -478,6 +478,9 @@ class JavacQualifierDeclineAuthorityTest {
   void escapeDeclinedQualifiedBeanNameAbstainsNeverDefaults()
       throws IOException {
     AnalysisContext context = springContext("escape-qualified-named", Map.of(
+        // The stubs are INERT under FLAG=false (no mirror is built);
+        // the deliberate-non-stub convention applies to the FLAG=true
+        // cells — here they only keep the fixtures self-contained.
         "org/springframework/stereotype/Component.java",
         "package org.springframework.stereotype; public @interface Component {}",
         "org/springframework/stereotype/Service.java",
@@ -530,13 +533,13 @@ class JavacQualifierDeclineAuthorityTest {
             + "branch and must decline identically: " + service);
     assertEquals("qualifier_mirror_unattributed",
         service.qualifierAbstention().code());
-    // End to end: the consuming facts degrade, never a DEFINITE on the
-    // defaulted name (the values-seam certainty pattern).
-    for (SemanticCallFacts.Fact fact : facts(context, "demo.Consumer",
-        "dependency_injection")) {
-      assertNotEquals(SemanticCallFacts.Certainty.DEFINITE, fact.certainty(),
-          fact.toString());
-    }
+    // No end-to-end rider: the injection facts need the metadata
+    // channel this class's helpers do not carry (the 4-arg context
+    // takes BindingCandidateMetadata rows) — the certainty cap is
+    // pinned at the model layer (BoundedFrameworkModel's abstention
+    // caps), and the abstention assertions above are the cell's
+    // discriminating core. The vacuous for-loop the area review
+    // flagged is REMOVED, not guarded.
   }
 
   @Test
@@ -623,6 +626,76 @@ class JavacQualifierDeclineAuthorityTest {
   }
 
   // ------------------------------------------------------------------
+  // The qualifier seam's mirror-present rule (probe-confirmed by the
+  // area-review fixture probe, now pinned): the mirror pairs by full
+  // canonical name and answers BEFORE the escape-decline fallback -
+  // a stubbed mirror attributes the qualified spelling, no
+  // abstention.
+  // ------------------------------------------------------------------
+
+  @Test
+  void escapeDeclinedQualifierMirrorAnswerAttributesNeverAbstains()
+      throws IOException {
+    AnalysisContext context = context("escape-qualified-qualifier-mirrored",
+        AnalysisContext.Framework.SPRING_BOOT, Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "org/springframework/beans/factory/annotation/Qualifier.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Qualifier { String value() default \"\"; }",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/QualBean.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.beans.factory.annotation.Qualifier("q")
+            public class QualBean {
+              int \\u0061ux = 1;
+            }
+            """,
+        "demo/NamedMirrored.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @jakarta.inject.Named("special")
+            public class NamedMirrored {
+              int \\u0061ux = 1;
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.beans.factory.annotation.Autowired;
+            public class Consumer {
+              @Autowired public Consumer(QualBean qual, NamedMirrored named) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    SourceMetadataScannerState.BeanCandidate qual = scanner
+        .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(bean -> bean.candidateId().equals("demo.QualBean"))
+        .findFirst().orElseThrow();
+    assertTrue(qual.qualifiers().stream().anyMatch(q -> q.contains(":q")),
+        "the mirror-answered qualifier attributes: " + qual);
+    assertFalse(qual.qualifierAbstention().present(),
+        "no abstention beside an authoritative mirror answer: " + qual);
+    SourceMetadataScannerState.BeanCandidate named = scanner
+        .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(bean -> bean.candidateId().equals("demo.NamedMirrored"))
+        .findFirst().orElseThrow();
+    assertTrue(named.qualifiers().stream().anyMatch(q -> q.contains("special")),
+        "the bean-name arm's mirror-present rule holds identically: "
+            + named);
+    assertFalse(named.qualifierAbstention().present(),
+        "no abstention beside an authoritative mirror answer: " + named);
+  }
+
+  // ------------------------------------------------------------------
   // CR-R11 sibling pin: the PARAMETER textual path
   // (qualifierNames -> parameters) shares the defective guard and has
   // NO abstention channel (TL19:195-198 returns List<Parameter>) —
@@ -662,11 +735,48 @@ class JavacQualifierDeclineAuthorityTest {
         .filter(p -> p.ownerType().equals("demo.NamedConsumer"))
         .findFirst().orElseThrow();
     // CURRENT (pinned): the qualified canonical Named is silently
-    // absent from the parameter's families — the follow-up arm.
+    // absent from the parameter's families — the arm stays open in
+    // the follow-up family.
     assertFalse(point.parameters().get(0).qualifiers()
             .stream().anyMatch(q -> q.startsWith("Named")),
         "pinned current behavior — the parameter path's silent drop: "
             + point.parameters());
+    // The escape-free counterfactual twin: the identical parameter
+    // MINTS the qualified Named family (no escape -> no drop) — the
+    // drop above is the escape decline's alone, never a widened
+    // escape-free regression.
+    AnalysisContext control = springContext("escape-qualified-param-control", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/NamedConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class NamedConsumer {
+              @Autowired public NamedConsumer(
+                  @jakarta.inject.Named("special") Greeter greeter) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint controlPoint =
+        new SourceMetadataScanner(control)
+            .injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> p.ownerType().equals("demo.NamedConsumer"))
+        .findFirst().orElseThrow();
+    assertTrue(controlPoint.parameters().get(0).qualifiers()
+            .stream().anyMatch(q -> q.startsWith("Named")),
+        "the escape-free twin mints the qualified Named family: "
+            + controlPoint.parameters());
   }
 
   // ------------------------------------------------------------------

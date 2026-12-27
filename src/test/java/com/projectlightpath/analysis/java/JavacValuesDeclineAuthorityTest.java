@@ -853,6 +853,55 @@ class JavacValuesDeclineAuthorityTest {
   }
 
   @Test
+  void escapeDeclinedMixedConditionRowsAbstainPerRow()
+      throws IOException {
+    // The PER-ROW mirror rule (the area-review mixed-block shape):
+    // row A (simple ConditionalOnProperty, STUBBED - the mirror
+    // answers) must never mask row B (qualified canonical
+    // ConditionalOnClass, NOT stubbed - dropped, unmirrored). The
+    // whole block abstains: one answered row does not attribute
+    // another row's lost condition.
+    AnalysisContext context = springContext("escape-mixed-condition-rows", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "org/springframework/boot/autoconfigure/condition/ConditionalOnProperty.java",
+        "package org.springframework.boot.autoconfigure.condition;"
+            + " public @interface ConditionalOnProperty { String name() default \"\"; }",
+        "demo/MixedRows.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+            @Component
+            @ConditionalOnProperty(name = "flag")
+            @org.springframework.boot.autoconfigure.condition.ConditionalOnClass(Object.class)
+            public class MixedRows {
+              int \\u0061ux = 1;
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(MixedRows bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate bean = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.MixedRows"))
+        .findFirst().orElseThrow();
+    assertTrue(bean.conditionAbstention().present(),
+        "row A's answered mirror must not mask row B's unmirrored "
+            + "drop - the mixed block abstains: " + bean);
+    assertEquals("condition_mirror_unattributed", bean.conditionAbstention().code());
+  }
+
+  @Test
   void escapeDeclinedQualifiedConditionAbstainsNeverUnconditions()
       throws IOException {
     AnalysisContext context = springContext("cr3069-escape-qualified-condition", Map.of(

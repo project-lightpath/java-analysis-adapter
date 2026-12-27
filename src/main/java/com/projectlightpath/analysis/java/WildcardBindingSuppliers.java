@@ -1186,12 +1186,11 @@ final class WildcardBindingSuppliers {
         .matcher(masked);
     while (matcher.find()) {
       // The sibling capture — the same ignorable-character
-      // normalization, with the same four-case compile-battery
-      // receipt and the same accepted mid-segment FORMAT direction
-      // (an OVER-ABSTENTION here: these reasons run only at the
-      // ladder's abstention guard and never mint; the mint-side risk
-      // is the single-type import captures' own (the sibling
-      // capture's family).
+      // normalization, javac-faithful UNIFORMLY (the boundary-probe
+      // correction: javac drops the whole ignorable class mid-token)
+      // — these reasons run only at the ladder's abstention guard
+      // and never mint; the mint-side risk is the single-type import
+      // captures' own (the sibling capture's family).
       String prefix =
           SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       if (onDemandSupplierPresent(scanner, file, prefix, simpleName)) {

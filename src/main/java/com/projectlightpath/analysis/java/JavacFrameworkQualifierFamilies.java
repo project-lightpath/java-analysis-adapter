@@ -203,9 +203,11 @@ final class JavacFrameworkQualifierFamilies {
    * consult (the escape-free answer). Cheapest first: the capture
    * filters, the table lookup, and the uncached whole-file escape
    * scan (the null-scanner fileScoped routing) all run BEFORE the
-   * admitting-answer consult, so the answer is evaluated exactly once
-   * per occurrence — the probe on the decline path, the guarded call
-   * on the pass-through path, never both.
+   * admitting-answer consult, so the answer is evaluated once on
+   * every path EXCEPT the value-less shape (a qualified canonical
+   * occurrence whose admitting answer is empty runs the probe and
+   * then falls through to the guarded call - both consults, no
+   * decline); the decline path evaluates the probe alone.
    */
   private static boolean escapeDeclinedQualifiedQualifierName(
       SourceMetadataScannerState.SourceFile file,
@@ -283,6 +285,14 @@ final class JavacFrameworkQualifierFamilies {
       boolean setterMethod,
       java.util.function.BooleanSupplier wildcardResourceAdmit) {
     SourceMetadataScannerState.SourceFile file = site.file();
+    // The guarded=false call is deliberate: the injection delegation
+    // rides the UNGUARDED consult (the null-file fail-open admits
+    // qualified canonical spellings with no root-shadow check on
+    // escape-bearing files) — the same @jakarta.inject.Named that
+    // declines the BEAN declaration publishes as a real requested
+    // qualifier at an injection point. The asymmetry is the standing
+    // admit-direction residual (TL16's null-file receipt); the
+    // decline conjunct never arms here.
     return qualifiers(file, block, mirrors, false).map(families -> {
       List<String> result = new ArrayList<>(families);
       // The enrichment triggers reproduce the textual simple-name
@@ -364,13 +374,11 @@ final class JavacFrameworkQualifierFamilies {
     // always dot-adjacent); malformed/past-bound captures were declined
     // by the walk before reaching here.
     // Receipt: an identifier-ignorable control inside this capture
-    // stays in the raw capture while javac's observed binding varies
-    // by class and position (the four-case compile battery: the
-    // ISO-CONTROL class folds to the stripped spelling anywhere in a
-    // token; the FORMAT class folds only at a token's first
-    // position) — either way the raw/normalized mismatch fails the
-    // mirror pairing: a decline, never a mint; the same-family
-    // normalization question stays open.
+    // stays in the raw capture while javac drops the whole ignorable
+    // class mid-token UNIFORMLY (the boundary-probe correction:
+    // `import ja\u200Cva.util.List` resolves, exit 0) — the
+    // raw/normalized mismatch fails the mirror pairing: a decline,
+    // never a mint.
     String capture = matcher.group(1).replaceAll("\\s+", "");
     for (int index = 0; index < remaining.size(); index++) {
       if (captureMatches(remaining.get(index), capture, occurrenceArguments)) {
