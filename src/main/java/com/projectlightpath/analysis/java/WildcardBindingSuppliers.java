@@ -1400,10 +1400,31 @@ final class WildcardBindingSuppliers {
         || clause.implementsClause()) {
       return true;
     }
+    return inheritedChainSupplies(scanner, prefixType,
+        clause.names().get(0), simpleName, staticRequired,
+        importerPackage, inProgress);
+  }
+
+  /**
+   * The inherited-chain tail of the on-demand consult: the single
+   * extends name resolved, the shared inherited-edge gates applied
+   * (a failed gate RETAINS), the superclass's member types read,
+   * and the final inherited-into-package/importable/static-eligible
+   * conjunction. The superclass's own header hierarchy read retains
+   * on an empty member set (the B9 identity read, facts-first).
+   */
+  private static boolean inheritedChainSupplies(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      String superName,
+      String simpleName,
+      boolean staticRequired,
+      String importerPackage,
+      Set<String> inProgress) {
     WildcardBindingUniverse.TypeResolution superResolution =
         WildcardBindingUniverse.fullUniverseTypeFile(scanner,
             prefixType.file(), prefixType.declaredName(),
-            clause.names().get(0), inProgress);
+            superName, inProgress);
     if (superResolution.abstain() || superResolution.resolved() == null) {
       return true;
     }
@@ -1602,14 +1623,6 @@ final class WildcardBindingSuppliers {
         && prefixFacts.parseErrorsInHeader() > 0) {
       return false;
     }
-    // The kind derivation precedes everything (the @interface
-    // "interface" hazard: TypeInfo.kind() reads "interface" for
-    // annotation types — isAnnotationType is the separate check).
-    boolean annotationPrefix = WildcardBindingUniverse.isAnnotationType(
-        prefixType.file(), prefixType.declarationStart());
-    boolean recordOrEnumPrefix = !annotationPrefix
-        && WildcardBindingUniverse.declaresRecordOrEnum(
-            prefixType.file(), prefixType.declarationStart());
     // The textual header reads run ONLY on the FALLBACK path
     // (facts == null); the presence check consumes the
     // ALREADY-COMPUTED implements list (once-and-thread).
@@ -1623,41 +1636,19 @@ final class WildcardBindingSuppliers {
         ? factsImplementsNames(prefixFacts)
         : WildcardBindingUniverse.implementsNames(prefixType,
             preparedHeader);
-    // #399: a WILDCARD-bearing implements entry is present-but-
-    // never-admitted — the implements clause reads NON-PARSEABLE
-    // (retain), presence preserved; the textual fallback stays
-    // wildcard-blind (its registered residual).
-    if (prefixFacts != null && implementsWildcardPresent(prefixFacts)) {
-      return false;
-    }
-    // On the facts path the CLAUSE
-    // READS are facts-first — a legal escaped {@code \u0065xtends}
-    // spelling reaches the extends gates instead of reading as a
-    // clause-less prefix. The illegal shapes produce header parse
-    // errors retained by the gate above, so the presence checks and
-    // kind-clause rejects below are the FALLBACK path's own.
-    if (prefixFacts == null
-        && presentButEmptyImplements(preparedHeader,
-            implementsList)) {
-      return false;
-    }
-    if (annotationPrefix) {
-      // An @interface takes NEITHER clause (javac: "'extends' not
-      // allowed", JLS 9.6.1 has no implements).
-      return implementsList.isEmpty()
-          && !clause.hasExtends();
-    }
-    if (recordOrEnumPrefix && clause.hasExtends()) {
-      // A record/enum takes NO extends clause.
-      return false;
-    }
-    if (prefixFacts == null
-        && plainInterfaceWithImplements(prefixType,
-            preparedHeader)) {
-      return false;
+    // The sequential clause-shape verdicts run in their historical
+    // order — a non-null verdict IS the predicate's answer.
+    Boolean shapeVerdict = prefixClauseShapeRejects(
+        prefixFacts, prefixType, preparedHeader, clause,
+        implementsList);
+    if (shapeVerdict != null) {
+      return shapeVerdict;
     }
     // #400: the shared declaration-identity set across the extends
-    // AND implements halves (keyed (path, declarationStart)).
+    // AND implements halves (keyed (path, declarationStart)); a
+    // same-physical-file path alias is caught by the in-loop
+    // samePhysicalFile checks within a clause — cross-clause path
+    // aliases are a receipted marginal residual.
     Set<String> resolvedIdentities = new HashSet<>();
     if (!clause.hasExtends()) {
       // No extends clause: the R17-4 fallback applies (no sealed
@@ -1672,34 +1663,8 @@ final class WildcardBindingSuppliers {
       return false;
     }
     if (!clause.singleName()) {
-      // Multi-name extends: legal ONLY for an interface prefix,
-      // NEVER over an empty slice (the R10-8 empty-slice
-      // retention); the early rejects run BEFORE the implements
-      // walk (never resolve on a discarded path).
-      if (clause.names().isEmpty()
-          || !"interface".equals(
-              WildcardBindingUniverse.typeKind(prefixType))) {
-        return false;
-      }
-      // #400: duplicate extends names resolving to one declaration
-      // are javac-rejected too ('repeated interface') — the shared
-      // resolved-identity set rejects the repeat.
-      for (String name : clause.names()) {
-        if (!directMemberEdgeNameValid(scanner, prefixType, name,
-            WildcardBindingUniverse.fullUniverseTypeFile(scanner,
-                prefixType.file(), prefixType.declaredName(), name,
-                inProgress),
-            inProgress, resolvedIdentities)) {
-          return false;
-        }
-      }
-      // For an INTERFACE prefix the extends half OWNS the whole
-      // superinterface admission — the implements half is VACUOUS
-      // here (re-adjudication would retain the A6-exempt
-      // binary-only name via sawUndecidable, and reject a legal
-      // non-sealed interface over an admitted sealed
-      // superinterface).
-      return true;
+      return multiNameExtendsAdmits(scanner, prefixType, clause,
+          inProgress, resolvedIdentities);
     }
     // The single-name tail: for an INTERFACE prefix the extends
     // half owns the admission; a CLASS prefix keeps the composition
@@ -1721,6 +1686,100 @@ final class WildcardBindingSuppliers {
                     inProgress,
                     sealedSuperclassPresent(superResolution),
                     resolvedIdentities));
+  }
+
+  /**
+   * The sequential clause-shape verdicts, in their historical order
+   * — the tri-state shape: NULL keeps the walk going; a non-null
+   * Boolean IS the predicate's answer (FALSE from a shape reject,
+   * the @interface arm's own conjunction otherwise).
+   */
+  private static Boolean prefixClauseShapeRejects(
+      PermitsAstIndex.TypeFacts prefixFacts,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      String preparedHeader,
+      ExtendsClauseParse clause,
+      List<String> implementsList) {
+    // The kind derivation precedes everything (the @interface
+    // "interface" hazard: TypeInfo.kind() reads "interface" for
+    // annotation types — isAnnotationType is the separate check).
+    boolean annotationPrefix = WildcardBindingUniverse.isAnnotationType(
+        prefixType.file(), prefixType.declarationStart());
+    boolean recordOrEnumPrefix = !annotationPrefix
+        && WildcardBindingUniverse.declaresRecordOrEnum(
+            prefixType.file(), prefixType.declarationStart());
+    // #399: a WILDCARD-bearing implements entry is present-but-
+    // never-admitted — the implements clause reads NON-PARSEABLE
+    // (retain), presence preserved; the textual fallback stays
+    // wildcard-blind (its registered residual).
+    if (prefixFacts != null && implementsWildcardPresent(prefixFacts)) {
+      return Boolean.FALSE;
+    }
+    // On the facts path the CLAUSE
+    // READS are facts-first — a legal escaped {@code \u0065xtends}
+    // spelling reaches the extends gates instead of reading as a
+    // clause-less prefix. The illegal shapes produce header parse
+    // errors retained by the gate above, so the presence checks and
+    // kind-clause rejects below are the FALLBACK path's own.
+    if (prefixFacts == null
+        && presentButEmptyImplements(preparedHeader,
+            implementsList)) {
+      return Boolean.FALSE;
+    }
+    if (annotationPrefix) {
+      // An @interface takes NEITHER clause (javac: "'extends' not
+      // allowed", JLS 9.6.1 has no implements).
+      return implementsList.isEmpty()
+          && !clause.hasExtends();
+    }
+    if (recordOrEnumPrefix && clause.hasExtends()) {
+      // A record/enum takes NO extends clause.
+      return Boolean.FALSE;
+    }
+    if (prefixFacts == null
+        && plainInterfaceWithImplements(prefixType,
+            preparedHeader)) {
+      return Boolean.FALSE;
+    }
+    return null;
+  }
+
+  /**
+   * The interface MULTI-NAME extends arm: legal ONLY for an
+   * interface prefix, NEVER over an empty slice (the R10-8
+   * empty-slice retention); the early rejects run BEFORE the
+   * implements walk (never resolve on a discarded path).
+   */
+  private static boolean multiNameExtendsAdmits(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      ExtendsClauseParse clause,
+      Set<String> inProgress,
+      Set<String> resolvedIdentities) {
+    if (clause.names().isEmpty()
+        || !"interface".equals(
+            WildcardBindingUniverse.typeKind(prefixType))) {
+      return false;
+    }
+    // #400: duplicate extends names resolving to one declaration
+    // are javac-rejected too ('repeated interface') — the shared
+    // resolved-identity set rejects the repeat.
+    for (String name : clause.names()) {
+      if (!directMemberEdgeNameValid(scanner, prefixType, name,
+          WildcardBindingUniverse.fullUniverseTypeFile(scanner,
+              prefixType.file(), prefixType.declaredName(), name,
+              inProgress),
+          inProgress, resolvedIdentities)) {
+        return false;
+      }
+    }
+    // For an INTERFACE prefix the extends half OWNS the whole
+    // superinterface admission — the implements half is VACUOUS
+    // here (re-adjudication would retain the A6-exempt
+    // binary-only name via sawUndecidable, and reject a legal
+    // non-sealed interface over an admitted sealed
+    // superinterface).
+    return true;
   }
 
   /**
