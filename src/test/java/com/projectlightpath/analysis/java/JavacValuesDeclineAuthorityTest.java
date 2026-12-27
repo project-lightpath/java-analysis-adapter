@@ -722,6 +722,84 @@ class JavacValuesDeclineAuthorityTest {
   // ------------------------------------------------------------------
 
   @Test
+  void escapeDeclinedQualifiedProfileAbstainsNeverUnprofiled()
+      throws IOException {
+    AnalysisContext context = springContext("escape-qualified-profile", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/ProfiledCond.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.context.annotation.Profile("prod")
+            public class ProfiledCond {
+              int \\u0061ux = 1;
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(ProfiledCond bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate bean = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.ProfiledCond"))
+        .findFirst().orElseThrow();
+    assertTrue(bean.profileAbstention().present(),
+        "the escape-declined qualified profile must carry the abstention "
+            + "evidence, never an unprofiled bean: " + bean);
+    assertEquals("profile_mirror_unattributed", bean.profileAbstention().code());
+    // The escape-free control twin: the identical bean (including the
+    // folded body member) carries the profile textually — the
+    // abstention above is attributable to the escape decline alone.
+    AnalysisContext control = springContext("escape-qualified-profile-control", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/ProfiledCond.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.context.annotation.Profile("prod")
+            public class ProfiledCond {
+              int aux = 1;
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(ProfiledCond bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate controlBean =
+        new SourceMetadataScanner(control)
+            .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+            .filter(candidate -> candidate.candidateId().equals("demo.ProfiledCond"))
+            .findFirst().orElseThrow();
+    assertFalse(controlBean.profileAbstention().present(),
+        "the escape-free twin carries the profile textually (no "
+            + "abstention) — the abstention above is the escape "
+            + "decline's: " + controlBean);
+    assertTrue(controlBean.profiles().stream().anyMatch(p -> p.contains("prod")),
+        "the control's profile is textually attributed: "
+            + controlBean.profiles());
+  }
+
+  @Test
   void escapeDeclinedQualifiedConditionAbstainsNeverUnconditions()
       throws IOException {
     AnalysisContext context = springContext("cr3069-escape-qualified-condition", Map.of(

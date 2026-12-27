@@ -5,6 +5,7 @@ import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.assertRouteProduces;
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.quarkusRoutes;
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.routeAbstentionCode;
+import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.springRoutes;
 import static com.projectlightpath.analysis.java.AnnotationSurfaceMatrixSupport.write;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -346,6 +347,173 @@ final class WildcardBindingSkeletonTest {
             + " public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts control = quarkusRoutes(temp, controlRoot);
+    assertRoutePaths(control, CALLEE, List.of("/api/items"));
+  }
+
+  /**
+   * An escape-bearing file's QUALIFIED class path must never degrade
+   * into a missing prefix: the escape-declined class-level value
+   * would otherwise emit the WRONG route (/items instead of
+   * /api/items) — the class's routes are suppressed instead (a
+   * missed route, never a wrong one). The suppression mints nothing;
+   * the empty set plus the escape-free control twin discriminates.
+   */
+  @Test
+  void escapeDeclinedQualifiedClassPathSuppressesTheRoutes() throws IOException {
+    Path root = root("escape-qualified-class-path");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  int \\u0061ux = 1;\n"
+            + "  @Path(\"/items\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of());
+    // The escape-free control twin keeps the /api/items route.
+    Path controlRoot = root("escape-qualified-class-path-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts control = quarkusRoutes(temp, controlRoot);
+    assertRoutePaths(control, CALLEE, List.of("/api/items"));
+  }
+
+  /**
+   * An escape-bearing file's QUALIFIED method media must never degrade
+   * into the class media: the route keeps its (correct) path and the
+   * decline rides the existing route-values abstention marker — the
+   * route is marked, never silently wrong. The escape-free control
+   * twin carries the qualified media textually with no marker.
+   */
+  @Test
+  void escapeDeclinedQualifiedMethodMediaMarksTheRoute() throws IOException {
+    Path root = root("escape-qualified-method-media");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.Consumes;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") @Consumes(\"text/plain\") public class Usage {\n"
+            + "  int \\u0061ux = 1;\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.Consumes(\"application/json\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("route_values_mirror_unattributed",
+        routeAbstentionCode(facts, CALLEE),
+        "the escape-dropped qualified method media must mark the route — "
+            + "never the silent class-media inheritance: "
+            + facts.frameworkFacts());
+    // The escape-free control twin carries the qualified media
+    // textually — no marker.
+    Path controlRoot = root("escape-qualified-method-media-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.Consumes;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") @Consumes(\"text/plain\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.Consumes(\"application/json\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts control = quarkusRoutes(temp, controlRoot);
+    assertRoutePaths(control, CALLEE, List.of("/api/items"));
+    assertRouteConsumes(control, CALLEE, List.of("application/json"));
+    assertEquals("", routeAbstentionCode(control, CALLEE),
+        "the escape-free twin carries the qualified media textually — "
+            + "no marker: " + control.frameworkFacts());
+  }
+
+  /**
+   * An escape-bearing file's QUALIFIED class media must never degrade
+   * into media-free silence: with no method override the route would
+   * emit with NO media at all (the class constraint lost) — the
+   * decline rides the class slot of the existing route-values
+   * abstention marker instead.
+   */
+  @Test
+  void escapeDeclinedQualifiedClassMediaMarksTheRoute() throws IOException {
+    Path root = root("escape-qualified-class-media");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") @jakarta.ws.rs.Consumes(\"text/plain\") public class Usage {\n"
+            + "  int \\u0061ux = 1;\n"
+            + "  @Path(\"/items\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("route_values_mirror_unattributed",
+        routeAbstentionCode(facts, CALLEE),
+        "the escape-dropped qualified class media must mark the route — "
+            + "never the silent media loss: " + facts.frameworkFacts());
+    // The escape-free control twin inherits the class media
+    // textually — no marker.
+    Path controlRoot = root("escape-qualified-class-media-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") @jakarta.ws.rs.Consumes(\"text/plain\") public class Usage {\n"
+            + "  @Path(\"/items\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts control = quarkusRoutes(temp, controlRoot);
+    assertRoutePaths(control, CALLEE, List.of("/api/items"));
+    assertRouteConsumes(control, CALLEE, List.of("text/plain"));
+    assertEquals("", routeAbstentionCode(control, CALLEE),
+        "the escape-free twin carries the class media textually — "
+            + "no marker: " + control.frameworkFacts());
+  }
+
+  /**
+   * An escape-bearing Spring file's QUALIFIED class-level mapping must
+   * never degrade into a missing prefix: the escape-declined
+   * class-level RequestMapping value would otherwise emit the WRONG
+   * route (/items instead of /api/items) — the class's routes are
+   * suppressed instead, mirroring the Quarkus class lane.
+   */
+  @Test
+  void escapeDeclinedQualifiedSpringClassMappingSuppressesTheRoutes()
+      throws IOException {
+    Path root = root("escape-qualified-spring-class-mapping");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "@RestController\n"
+            + "@org.springframework.web.bind.annotation.RequestMapping(\"/api\")\n"
+            + "public class Usage {\n"
+            + "  int \\u0061ux = 1;\n"
+            + "  @GetMapping(\"/items\")"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = springRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of());
+    // The escape-free control twin keeps the /api/items route.
+    Path controlRoot = root("escape-qualified-spring-class-mapping-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "@RestController\n"
+            + "@org.springframework.web.bind.annotation.RequestMapping(\"/api\")\n"
+            + "public class Usage {\n"
+            + "  @GetMapping(\"/items\")"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts control = springRoutes(temp, controlRoot);
     assertRoutePaths(control, CALLEE, List.of("/api/items"));
   }
 
