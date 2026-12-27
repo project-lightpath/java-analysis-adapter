@@ -346,7 +346,14 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
       if (ownerNestedInEnclosing(file, ownerTypeName, enclosing)
           && !ownerNestedInEnclosing(file, enclosing, ownerTypeName)
           // The same #443 D19/D20 enclosing-side IDENTITY tie as the
-          // body-scoped form (the identity tie is receipted VACUOUS on the local-class render-collision shape (probe receipt at the residual marker, owner #431); the conjunct binds only the non-colliding identity shapes.
+          // body-scoped form (the identity tie is receipted VACUOUS on the local-class
+          // render-collision shape, and the round-5 union trace shows it
+          // can NEVER fire: the encloser self-matches the anyMatch and
+          // ownerNestedInEnclosing short-circuits on name equality —
+          // the false shadow over the colliding shape is LIVE at both
+          // call sites (owner #431; the round-5 trace receipt). Removal
+          // would widen the false-shadow direction, so the conjunct
+          // stays for the non-colliding identity shapes it does bind.
           && enclosingPositionallyContainsOwner(file, type, ownerTypeName)) {
         return true;
       }

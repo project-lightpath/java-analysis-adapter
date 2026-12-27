@@ -1462,22 +1462,6 @@ final class WildcardBindingSuppliers {
     if (superResolution.abstain() || superResolution.resolved() == null) {
       return true;
     }
-    // Round-4 union (the inherited-arm implements half): the
-    // direct-member arm validates the prefix's COMPLETE hierarchy;
-    // the inherited arm gated only the EXTENDS edge — a prefix with
-    // an error-typed implements edge beside a VALID extends edge
-    // would CLEAR over the illegal hierarchy. The R17 rationale
-    // applies to both halves: the implements consult retains
-    // (fail-closed), never a clear over an error-typed edge.
-    String prefixHeader =
-        WildcardBindingUniverse.preparedHeaderOf(prefixType);
-    if (!WildcardBindingUniverse.sealedSuperinterfaceAdmits(scanner,
-        prefixType,
-        WildcardBindingUniverse.implementsNames(prefixType,
-            prefixHeader),
-        inProgress, false, new HashSet<>(), prefixHeader)) {
-      return true;
-    }
     WildcardBindingUniverse.ResolvedType resolved =
         superResolution.resolved();
     // R17-2/3/4: the inherited arm runs the
@@ -1486,6 +1470,28 @@ final class WildcardBindingSuppliers {
     // cyclic/sealed consults) — a failed gate RETAINS the supplier.
     if (!inheritedEdgeGatesValid(scanner, prefixType, resolved,
         inProgress)) {
+      return true;
+    }
+    // Round-4/5 union (the inherited-arm R17-4/F1 composition), AFTER
+    // the cheap immediate-edge gates (round-5 perf order): the REAL
+    // sealedSuperclassPresent flag threads here (round-5 fix — the
+    // round-4 gate hardcoded false, re-applying the R17-4 reject over
+    // the LEGAL non-sealed-over-sealed shape, probe
+    // probes-round5/i1); the empty-implements consult is the F1 fold
+    // (sealed superclass admits) or the R17-4 tail (non-sealed over
+    // ordinary retains, probe probes-round5/i2). This arm is
+    // reachable only WITHOUT an implements clause (the early retain),
+    // so the consult is the modifier-rule composition, never an
+    // implements walk.
+    String prefixHeader =
+        WildcardBindingUniverse.preparedHeaderOf(prefixType);
+    if (!WildcardBindingUniverse.sealedSuperinterfaceAdmits(scanner,
+        prefixType,
+        WildcardBindingUniverse.implementsNames(prefixType,
+            prefixHeader),
+        inProgress,
+        sealedSuperclassPresent(superResolution),
+        new HashSet<>(), prefixHeader)) {
       return true;
     }
     List<SourceMetadataScannerState.TypeInfo> inheritedTypes =
@@ -1622,7 +1628,9 @@ final class WildcardBindingSuppliers {
                 prefixType.file(), prefixType.declarationStart())));
   }
 
-  private static ExtendsClauseParse parseExtendsClause(
+  // Package-private (round-5): the empty-slice cell pins the TEXTUAL
+  // reader directly — the facts-arm fixture is parse-error-shadowed.
+  static ExtendsClauseParse parseExtendsClause(
       WildcardBindingUniverse.ResolvedType prefixType,
       String preparedHeader) {
     String header = preparedHeader;
@@ -1707,7 +1715,11 @@ final class WildcardBindingSuppliers {
       return false;
     }
     // The textual header reads run ONLY on the FALLBACK path
-    // (facts == null); the presence check consumes the
+    // (facts == null); on the facts path the threaded header is NULL
+    // and the consult builds its own when its textual gates need one
+    // (the round-5 scope note — the consult's #399 gate is belt-and-
+    // braces there, the shape gate already ran). The presence check
+    // consumes the
     // ALREADY-COMPUTED implements list (once-and-thread).
     String preparedHeader = prefixFacts == null
         ? preparedHeader(prefixType)
