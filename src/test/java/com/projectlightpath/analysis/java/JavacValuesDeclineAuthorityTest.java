@@ -899,6 +899,50 @@ class JavacValuesDeclineAuthorityTest {
         "row A's answered mirror must not mask row B's unmirrored "
             + "drop - the mixed block abstains: " + bean);
     assertEquals("condition_mirror_unattributed", bean.conditionAbstention().code());
+    // The complementary twin: row B ALSO stubbed (its mirror answers)
+    // -> no abstention anywhere - the abstention above is row B's
+    // unmirrored drop's alone.
+    AnalysisContext twinContext = springContext("escape-mixed-condition-rows-answered", Map.of(
+            "org/springframework/stereotype/Component.java",
+            "package org.springframework.stereotype; public @interface Component {}",
+            "org/springframework/beans/factory/annotation/Autowired.java",
+            "package org.springframework.beans.factory.annotation;"
+                + " public @interface Autowired {}",
+            "org/springframework/boot/autoconfigure/condition/ConditionalOnProperty.java",
+            "package org.springframework.boot.autoconfigure.condition;"
+                + " public @interface ConditionalOnProperty { String name() default \"\"; }",
+            "org/springframework/boot/autoconfigure/condition/ConditionalOnClass.java",
+            "package org.springframework.boot.autoconfigure.condition;"
+                + " public @interface ConditionalOnClass { Class<?>[] value() default {}; }",
+            "demo/MixedRows.java", """
+                package demo;
+                import org.springframework.stereotype.Component;
+                import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+                import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+                @Component
+                @ConditionalOnProperty(name = "flag")
+                @org.springframework.boot.autoconfigure.condition.ConditionalOnClass(Object.class)
+                public class MixedRows {
+                  int \\u0061ux = 1;
+                }
+                """,
+            "demo/Consumer.java", """
+                package demo;
+                import org.springframework.stereotype.Component;
+                import org.springframework.beans.factory.annotation.Autowired;
+                @Component public class Consumer {
+                  @Autowired public Consumer(MixedRows bean) { }
+                }
+                """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate twin = new SourceMetadataScanner(
+        twinContext).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.MixedRows"))
+        .findFirst().orElseThrow();
+    assertFalse(twin.conditionAbstention().present(),
+        "both rows answered -> no abstention (the mirror-present rule "
+            + "holds per-row): " + twin);
   }
 
   @Test

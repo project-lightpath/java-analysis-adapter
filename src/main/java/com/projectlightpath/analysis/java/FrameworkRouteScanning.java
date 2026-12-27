@@ -497,6 +497,34 @@ final class FrameworkRouteScanning {
      * the probe: miss-direction, the standing mask-divergence
      * residual.
      */
+    private static boolean escapeDeclinedMethodPath(
+        RouteAnnotationRequest request, List<String> methodPaths, String annotationName) {
+      if (!methodPaths.isEmpty()
+          || !MintArbitrationImportGuards.unicodeEscapePresent(
+              request.scanner(), request.file())) {
+        return false;
+      }
+      String probeName = request.framework() == AnalysisContext.Framework.QUARKUS
+          ? "Path" : annotationName;
+      // The canonical-set authorities differ by arm BY DESIGN: the
+      // Quarkus arm always reads the path-supplying row through
+      // probeName ("Path" — annotationName itself iterates the verb
+      // names here, and the verb iterations share this gate with the
+      // same empty supply); the Spring arm reads the same
+      // route-annotation registry families
+      // (SPRING_*_ANNOTATION_TYPES) that routeAnnotations itself
+      // enumerates from, so an unknown name cannot reach this call
+      // and the empty-set shape is unreachable.
+      Set<String> canonical =
+          request.framework() == AnalysisContext.Framework.QUARKUS
+              ? AnnotationSurfaceRegistry.canonicalSet(AnnotationSurfaceRegistry.row(
+                  AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, probeName))
+              : SourceMetadataScanner.canonicalSpringAnnotationTypes(probeName);
+      return SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+          SourceMetadataScanner.maskAnnotationArguments(request.method().annotationBlock()),
+          probeName, canonical);
+    }
+
     /**
      * The owner-authorized Spring class-media suppression predicate
      * (the CR-R12 mixed-block hole): an escape-bearing Spring class
@@ -526,33 +554,6 @@ final class FrameworkRouteScanning {
                   "RequestMapping"));
     }
 
-    private static boolean escapeDeclinedMethodPath(
-        RouteAnnotationRequest request, List<String> methodPaths, String annotationName) {
-      if (!methodPaths.isEmpty()
-          || !MintArbitrationImportGuards.unicodeEscapePresent(
-              request.scanner(), request.file())) {
-        return false;
-      }
-      String probeName = request.framework() == AnalysisContext.Framework.QUARKUS
-          ? "Path" : annotationName;
-      // The canonical-set authorities differ by arm BY DESIGN: the
-      // Quarkus arm always reads the path-supplying row through
-      // probeName ("Path" — annotationName itself iterates the verb
-      // names here, and the verb iterations share this gate with the
-      // same empty supply); the Spring arm reads the same
-      // route-annotation registry families
-      // (SPRING_*_ANNOTATION_TYPES) that routeAnnotations itself
-      // enumerates from, so an unknown name cannot reach this call
-      // and the empty-set shape is unreachable.
-      Set<String> canonical =
-          request.framework() == AnalysisContext.Framework.QUARKUS
-              ? AnnotationSurfaceRegistry.canonicalSet(AnnotationSurfaceRegistry.row(
-                  AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, probeName))
-              : SourceMetadataScanner.canonicalSpringAnnotationTypes(probeName);
-      return SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-          SourceMetadataScanner.maskAnnotationArguments(request.method().annotationBlock()),
-          probeName, canonical);
-    }
 
     private static List<Route> routeVariants(RouteVariantsRequest request) {
       SourceMetadataScanner scanner = request.scanner();

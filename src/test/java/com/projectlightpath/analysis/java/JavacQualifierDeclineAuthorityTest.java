@@ -2,7 +2,6 @@ package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -777,6 +776,54 @@ class JavacQualifierDeclineAuthorityTest {
             .stream().anyMatch(q -> q.startsWith("Named")),
         "the escape-free twin mints the qualified Named family: "
             + controlPoint.parameters());
+  }
+
+  @Test
+  void escapeFreeQualifiedBeanNameMintsNoAbstention()
+      throws IOException {
+    // The escape-free twin of the bean/producer decline cells: the
+    // identical qualified spellings MINT on a clean file — the
+    // abstention in those cells is the escape decline's alone.
+    AnalysisContext context = springContext("escape-free-qualified-named", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/stereotype/Service.java",
+        "package org.springframework.stereotype;"
+            + " public @interface Service { String value() default \"\"; }",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/NamedBean.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @jakarta.inject.Named("special")
+            public class NamedBean { }
+            """,
+        "demo/ServiceBean.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.stereotype.Service("svc")
+            public class ServiceBean { }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    SourceMetadataScannerState.BeanCandidate named = scanner
+        .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(bean -> bean.candidateId().equals("demo.NamedBean"))
+        .findFirst().orElseThrow();
+    assertTrue(named.qualifiers().stream().anyMatch(q -> q.contains("special")),
+        "the escape-free qualified Named mints: " + named);
+    assertFalse(named.qualifierAbstention().present(),
+        "no abstention on the clean file: " + named);
+    SourceMetadataScannerState.BeanCandidate service = scanner
+        .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(bean -> bean.candidateId().equals("demo.ServiceBean"))
+        .findFirst().orElseThrow();
+    assertTrue(service.qualifiers().stream().anyMatch(q -> q.contains("svc")),
+        "the escape-free value-bearing Service mints: " + service);
+    assertFalse(service.qualifierAbstention().present(),
+        "no abstention on the clean file: " + service);
   }
 
   // ------------------------------------------------------------------

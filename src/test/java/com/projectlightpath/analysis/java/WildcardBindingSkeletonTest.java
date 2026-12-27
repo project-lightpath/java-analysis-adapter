@@ -607,7 +607,7 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The Produes CLASS-scope coverage pin (CR 5064164911's coverage
+   * The Produces CLASS-scope coverage pin (CR 5064164911's coverage
    * ask): the qualified class Produces occurrence drops on the escape
    * file — the class arm stays MARK-ONLY (miss-direction: the class's
    * own media are lost, no wrong-value inheritance); the escape-free
@@ -754,6 +754,56 @@ final class WildcardBindingSkeletonTest {
             + "public class Usage {\n"
             + "  @GetMapping(\"/x\")"
             + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts control = springRoutes(temp, controlRoot);
+    assertRoutePaths(control, CALLEE, List.of("/api/x"));
+    assertRouteConsumes(control, CALLEE, List.of("application/json"));
+  }
+
+  /**
+   * The owner-authorized Spring METHOD-media suppression (the exit
+   * ensemble's run3 HIGH, probe-confirmed): a mixed METHOD block
+   * (simple @GetMapping("/x") + qualified canonical
+   * @GetMapping(consumes=...)) on an escape file supplies the path
+   * from the simple occurrence while the qualified occurrence's media
+   * drop empties the method supply — the route would publish with the
+   * INHERITED class media. The fixture is INVALID Java (duplicate
+   * non-repeatable annotation, the k357u deliberate-syntax-error
+   * precedent); the textual seam scans it by design.
+   */
+  @Test
+  void escapeDeclinedQualifiedSpringMethodMappingMediaSuppressesTheRoute()
+      throws IOException {
+    Path root = root("escape-qualified-spring-method-media");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "@RestController\n"
+            + "@RequestMapping(value = \"/api\", consumes = \"text/plain\")\n"
+            + "public class Usage {\n"
+            + "  int \\u0061ux = 1;\n"
+            + "  @GetMapping(\"/x\")\n"
+            + "  @org.springframework.web.bind.annotation.GetMapping(consumes = \"application/json\")\n"
+            + "  public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = springRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of());
+    // The escape-free control twin: both occurrences attribute — the
+    // route keeps the method's consumed media.
+    Path controlRoot = root("escape-qualified-spring-method-media-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "@RestController\n"
+            + "@RequestMapping(value = \"/api\", consumes = \"text/plain\")\n"
+            + "public class Usage {\n"
+            + "  @GetMapping(\"/x\")\n"
+            + "  @org.springframework.web.bind.annotation.GetMapping(consumes = \"application/json\")\n"
+            + "  public String h(String r) { return r; }\n"
             + "}\n");
     SemanticCallFacts control = springRoutes(temp, controlRoot);
     assertRoutePaths(control, CALLEE, List.of("/api/x"));

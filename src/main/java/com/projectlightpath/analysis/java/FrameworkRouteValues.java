@@ -332,10 +332,27 @@ final class FrameworkRouteValues {
     JavacAbstentionEvidence classEscape = escapeDeclinedMediaEvidence(
         scanner, question.file(), classBlock, classAnnotation, classRow,
         question.file().typeName(), classOutcome.value().isPresent());
+    // The Spring method arm (owner-authorized, the exit-ensemble run3
+    // HIGH, probe-confirmed): the row-based evidence never arms there
+    // (rows are null on Spring), so the flag carries its own probe —
+    // escape + a qualified canonical MAPPING occurrence in the method
+    // block + an EMPTY method supply (the mirror-present rule is
+    // inherent: a mirror-answered supply is non-empty and the flag
+    // stays false). The probe reads the RAW block (the class guard's
+    // discipline); a value-nested dropped shape evades it -
+    // miss-direction, the standing mask-divergence residual.
     boolean methodEscapeDeclined =
-        escapeDeclinedMediaEvidence(
-            scanner, question.file(), methodBlock, classAnnotation, methodRow,
-            methodIdentity, methodOutcome.value().isPresent()).present();
+        question.framework() == AnalysisContext.Framework.QUARKUS
+            ? escapeDeclinedMediaEvidence(
+                scanner, question.file(), methodBlock, classAnnotation, methodRow,
+                methodIdentity, methodOutcome.value().isPresent()).present()
+            : methodValues.isEmpty()
+                && MintArbitrationImportGuards.unicodeEscapePresent(
+                    scanner, question.file())
+                && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+                    methodBlock, annotationName,
+                    SourceMetadataScanner.canonicalSpringAnnotationTypes(
+                        annotationName));
     // CodeRabbit round 2 (PR #263): the wildcard-ambiguity markers on the
     // media arms (visibility-only; null rows on the Spring arm). The
     // LADDER channel (#316): the per-kind marker fires only on the

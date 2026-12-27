@@ -66,16 +66,18 @@ final class FrameworkConditionProfileValues {
       Optional<List<JavacSourceSymbolIndex.AnnotationInfo>> mirrors,
       String kind,
       ValuesSite site) {
+    // The kind domain is closed ("condition" | "profile" - every
+    // caller passes one of the two; the third ternary branch the
+    // ensemble flagged as unreachable is REMOVED, never a silent
+    // empty-list fall-through).
     List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> escapeRows =
         kind.equals("condition")
             ? conditionRows(site.methodBlock())
-            : kind.equals("profile")
-                ? List.of(AnnotationSurfaceRegistry.row(
-                    site.methodBlock()
-                        ? AnnotationSurfaceRegistry.Kind.PROFILE_METHOD
-                        : AnnotationSurfaceRegistry.Kind.PROFILE_CLASS,
-                    "Profile"))
-                : List.of();
+            : List.of(AnnotationSurfaceRegistry.row(
+                site.methodBlock()
+                    ? AnnotationSurfaceRegistry.Kind.PROFILE_METHOD
+                    : AnnotationSurfaceRegistry.Kind.PROFILE_CLASS,
+                "Profile"));
     // The mirror-answer rule, applied symmetrically with the media
     // seam (escapeDeclinedMediaEvidence) and the Quarkus marker rule,
     // and PER-ROW like both: the mirror folds escapes before parsing,
