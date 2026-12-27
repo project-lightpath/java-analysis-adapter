@@ -13,8 +13,9 @@ number). The bounded spec of record below; ratified shape on issue #433.
   ONE list of the six harness sources; the five lane tests' private
   `HARNESS` copies are deleted. Shared JSON row helpers (`candidateRows`,
   `candidateRow`, `onlyBinding`) hoisted into `CaptureLaneSupport`; the
-  per-lane private copies deleted (eleven duplicates in total, including
-  two `onlyBinding` copies beyond the reference delta). The
+  per-lane private copies deleted (fourteen in total: five `HARNESS`
+  lists plus nine JSON helpers, two of the `onlyBinding` set beyond the
+  reference delta). The
   empty-classpath compile still fails any missing file (mechanical
   enforcement unchanged).
 - **R2 (merged-then-raw fold)**:
@@ -68,7 +69,8 @@ number). The bounded spec of record below; ratified shape on issue #433.
   referenced ONLY by an abstract template — the mini's `productCreated`
   knob models the phantom reference, so the product cache holds a value;
   OLD code emits an active:true row (creation "proven" by a template
-  that never ran — RED confirmed pre-fix at FactoryProductLaneTest:331),
+  that never ran — RED confirmed pre-fix at the pre-change tree's
+  FactoryProductLaneTest:331),
   NEW code abstains. The cell supplies its own
   `package demo; public class TemplateHolder {}` source and carries
   `.appPackages("demo")` explicitly (the first gate of
