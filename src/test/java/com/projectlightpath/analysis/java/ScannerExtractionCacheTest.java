@@ -705,7 +705,7 @@ class ScannerExtractionCacheTest {
   private static SourceFile syntheticSource(String source) {
     String structural = JavaSourceText.stripComments(source);
     return new SourceFile(
-        Path.of("synthetic-" + Math.abs(source.hashCode()) + "-" + SYNTHETIC.incrementAndGet()
+        Path.of("synthetic-" + Long.toString(source.hashCode() & 0xFFFFFFFFL) + "-" + SYNTHETIC.incrementAndGet()
             + ".java"),
         "synthetic.java",
         source,
@@ -767,7 +767,7 @@ class ScannerExtractionCacheTest {
   private static SourceFile implicitSource(String source) {
     String structural = JavaSourceText.stripComments(source);
     return new SourceFile(
-        Path.of("implicit-" + Math.abs(source.hashCode()) + "-" + SYNTHETIC.incrementAndGet()
+        Path.of("implicit-" + Long.toString(source.hashCode() & 0xFFFFFFFFL) + "-" + SYNTHETIC.incrementAndGet()
             + ".java"),
         "implicit.java",
         source,
