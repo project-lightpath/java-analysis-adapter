@@ -38,7 +38,7 @@ final class WsQualifiedAnnotationNameTest {
   private static SourceFile syntheticSource(String source) {
     String structural = JavaSourceText.stripComments(source);
     return new SourceFile(
-        Path.of("ws-qualified-" + Math.abs(source.hashCode())
+        Path.of("ws-qualified-" + Long.toString(source.hashCode() & 0xFFFFFFFFL)
             + "-" + SYNTHETIC.incrementAndGet() + ".java"),
         "synthetic.java",
         source,

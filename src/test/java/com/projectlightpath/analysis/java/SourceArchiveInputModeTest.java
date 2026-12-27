@@ -457,7 +457,7 @@ class SourceArchiveInputModeTest {
     mutation.accept(root);
     assertNotNull(root);
     Path contextFile = temp.resolve(
-        "analysis-context-" + Math.abs(mutation.hashCode()) + ".json");
+        "analysis-context-" + Long.toString(mutation.hashCode() & 0xFFFFFFFFL) + ".json");
     Files.writeString(contextFile, json.writerWithDefaultPrettyPrinter().writeValueAsString(root));
     return contextFile;
   }

@@ -668,7 +668,7 @@ class SerializedDependencyCoordinateHandoffTest {
     root.putArray("limitations");
     mutation.accept(root);
     Path contextFile = temp.resolve("analysis-context-" + (coordinates ? "coordinates" : "legacy")
-        + "-" + Math.abs(mutation.hashCode()) + ".json");
+        + "-" + Long.toString(mutation.hashCode() & 0xFFFFFFFFL) + ".json");
     Files.writeString(contextFile, JSON.writerWithDefaultPrettyPrinter().writeValueAsString(root));
     return contextFile;
   }
