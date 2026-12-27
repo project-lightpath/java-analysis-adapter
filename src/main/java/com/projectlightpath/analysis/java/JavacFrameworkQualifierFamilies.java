@@ -185,7 +185,8 @@ final class JavacFrameworkQualifierFamilies {
     // and value-less shapes keep the designed suppressions; the
     // unguarded arms (null file) never reach this arm. This fallback
     // IS the mirror predicate: a paired usable mirror answered above.
-    if (guarded && escapeDeclinedQualifiedQualifierName(file, source, matcher)) {
+    if (guarded
+        && escapeDeclinedQualifiedQualifierName(file, source, matcher, occurrence)) {
       return false;
     }
     result.addAll(SourceMetadataScanner.annotationQualifiers(
@@ -197,14 +198,19 @@ final class JavacFrameworkQualifierFamilies {
    * CR-R11 (5064147775): whether this textual occurrence is a QUALIFIED
    * CANONICAL name-bearing qualifier annotation on an escape-bearing
    * file — the guarded consult's certain drop (the escape check fires
-   * for ANY escape file). The admitting-shape answer is the null-file
-   * consult (the escape-free answer); the canonical set is REUSED from
-   * the spring-bean table.
+   * for ANY escape file). The canonical set is REUSED from the
+   * spring-bean table; the admitting-shape answer is the null-file
+   * consult (the escape-free answer). Cheapest first: the capture
+   * filters and the table lookup run before the uncached whole-file
+   * escape scan (the null-scanner fileScoped routing), so only the
+   * rare qualified-canonical name-bearing shapes pay it.
    */
   private static boolean escapeDeclinedQualifiedQualifierName(
-      SourceMetadataScannerState.SourceFile file, String source, Matcher matcher) {
-    if (file == null
-        || !MintArbitrationImportGuards.unicodeEscapePresent(null, file)) {
+      SourceMetadataScannerState.SourceFile file,
+      String source,
+      Matcher matcher,
+      SourceMetadataScannerState.ParsedAnnotation occurrence) {
+    if (file == null) {
       return false;
     }
     String capture = SourceMetadataScannerState.normalizedAnnotationCapture(
@@ -212,16 +218,18 @@ final class JavacFrameworkQualifierFamilies {
     if (capture == null || !capture.contains(".")) {
       return false;
     }
-    SourceMetadataScannerState.ParsedAnnotation occurrence =
-        SourceMetadataScanner.parseAnnotation(source, matcher);
     List<String> canonical =
         SourceMetadataScannerState.SPRING_BEAN_ANNOTATION_TYPES.get(
             occurrence.name());
     if (canonical == null || !canonical.contains(capture)) {
       return false;
     }
-    return !SourceMetadataScanner.annotationQualifiers(null, source, matcher)
-        .isEmpty();
+    if (!SourceMetadataScanner.annotationQualifiers(null, source, matcher)
+        .isEmpty()
+        && MintArbitrationImportGuards.unicodeEscapePresent(null, file)) {
+      return true;
+    }
+    return false;
   }
 
   /**

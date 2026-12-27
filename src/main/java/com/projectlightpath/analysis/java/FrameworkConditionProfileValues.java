@@ -76,7 +76,19 @@ final class FrameworkConditionProfileValues {
                         : AnnotationSurfaceRegistry.Kind.PROFILE_CLASS,
                     "Profile"))
                 : List.of();
+    // The mirror-answer rule, applied symmetrically with the media
+    // seam (escapeDeclinedMediaEvidence) and the Quarkus marker rule:
+    // the mirror folds escapes before parsing, so a resolved value is
+    // attributable regardless of what the textual consult dropped —
+    // no abstention beside an authoritative mirror answer.
+    boolean mirrorAnswered = escapeRows.stream().anyMatch(row ->
+        JavacFrameworkAnnotationValues
+            .uniqueMirror(mirrors.orElse(List.of()), row.simpleName(),
+                AnnotationSurfaceRegistry.canonicalSet(row))
+            .flatMap(JavacFrameworkAnnotationValues::mirrorAnswer)
+            .isPresent());
     if (!escapeRows.isEmpty()
+        && !mirrorAnswered
         && MintArbitrationImportGuards.unicodeEscapePresent(scanner, site.file())
         && escapeRows.stream().anyMatch(row ->
             SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
@@ -86,8 +98,7 @@ final class FrameworkConditionProfileValues {
       // every qualified spelling on an escape-bearing file, so the
       // block's condition or profile presence is unattributable —
       // abstain through the existing unattributed channel, never an
-      // unconditioned or unprofiled bean. A mirror answer abstains
-      // too: the over-close is the decline direction. The RAW-block
+      // unconditioned or unprofiled bean. The RAW-block
       // probe is deliberate and asymmetric with the route seam's
       // argument-masked one: the value consults attribute
       // value-nested occurrences, so the probe must see them; the

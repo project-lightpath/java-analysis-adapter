@@ -732,6 +732,27 @@ final class WildcardBindingResolution {
    * form — the supplier consult's own scan owns it); {@code
    * import staticx.y.Path;} never matches (the keyword boundary).
    */
+  /**
+   * The javac-faithful FORMAT-ignorable boundary (k353u's four-case
+   * compile battery): javac DROPS the ISO-CONTROL ignorables anywhere
+   * in a token but KEEPS the FORMAT class ({@code \u200B-\u200F})
+   * mid-token — {@code jakart\u200Ca} names a package that does not
+   * exist (probed: package-does-not-exist). A capture carrying one
+   * can never resolve to its normalized spelling, so the import scans
+   * decline it — never a fabricated PROVEN identity (the
+   * mitigation-collateral divergent shape, probed: the seam minted
+   * PROVEN_CANONICAL before this guard).
+   */
+  private static boolean carriesJavacKeptFormatIgnorable(String capture) {
+    for (int i = 0; i < capture.length(); i++) {
+      char item = capture.charAt(i);
+      if (item >= '\u200B' && item <= '\u200F') {
+        return true;
+      }
+    }
+    return false;
+  }
+
   static List<String> wellFormedSingleStaticPrefixes(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
     String masked =
@@ -775,7 +796,12 @@ final class WildcardBindingResolution {
       // The capture sites OUTSIDE this normalization (the malformed
       // body scans, the loose matchers, JavacFrameworkQualifier
       // Families/TextLayer07's package capture) keep their raw
-      // shapes — each decline-direction.
+      // shapes — each decline-direction. The mid-segment FORMAT
+      // shape (the one divergence above) now DECLINES at both import
+      // scans — the guard below, the mitigation-collateral pin.
+      if (carriesJavacKeptFormatIgnorable(matcher.group(1))) {
+        continue;
+      }
       String imported =
           SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       int dot = imported.lastIndexOf('.');
@@ -906,7 +932,11 @@ final class WildcardBindingResolution {
       // mechanism claimed): stripping \\s AND
       // \\p{javaIdentifierIgnorable} matches javac's observable
       // bindings except the mid-segment FORMAT shape (k353u's
-      // parser-recognition PIN, the deliberate tolerance boundary).
+      // parser-recognition premise) — which this scan declines (the
+      // guard below, the mitigation-collateral pin).
+      if (carriesJavacKeptFormatIgnorable(matcher.group(1))) {
+        continue;
+      }
       String imported =
           SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       int dot = imported.lastIndexOf('.');

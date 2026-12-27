@@ -226,6 +226,40 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * A FORMAT-class ignorable MID-TOKEN in the single-type import
+   * (k353u's premise: javac KEEPS it — {@code jakart\u200Ca} names a
+   * package that does not exist, probed: package-does-not-exist)
+   * must never mint PROVEN over an import javac rejects — the
+   * normalization's superset strip must not fabricate identity (the
+   * mitigation-collateral divergent shape, probed: the seam minted
+   * PROVEN_CANONICAL before the guard). The shape declines; a raw
+   * ignorable is not a backslash-u escape so the escape gate does
+   * not fire — this guard is the boundary.
+   */
+  @Test
+  void midTokenFormatIgnorableImportDeclinesNeverProves()
+      throws IOException {
+    Path root = root("midtoken-format-import");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import jakart\u200Ca.ws.rs.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET public String h(String r)"
+            + " { return r; }\n"
+            + "}\n");
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        seamVerdict(root),
+        "the javac-unresolved import declines — never a fabricated "
+            + "PROVEN identity");
+    // The site still binds through the WILDCARD import (the
+    // javac-faithful outcome: the wildcard admits the site; the
+    // broken explicit import proves nothing).
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+  }
+
+  /**
    * The qualified-canonical value arm through the annotation-surface
    * collectors: a member type named {@code jakarta} in scope at the
    * method body binds the qualified {@code @jakarta.ws.rs.Path}

@@ -724,6 +724,10 @@ class JavacValuesDeclineAuthorityTest {
   @Test
   void escapeDeclinedQualifiedProfileAbstainsNeverUnprofiled()
       throws IOException {
+    // The Profile annotation is deliberately NOT stubbed (the sibling
+    // condition cell's convention): with a resolving mirror the
+    // profile attributes and the abstention would not fire — the
+    // un-mirrored shape is the decline this cell pins.
     AnalysisContext context = springContext("escape-qualified-profile", Map.of(
         "org/springframework/stereotype/Component.java",
         "package org.springframework.stereotype; public @interface Component {}",
@@ -797,6 +801,55 @@ class JavacValuesDeclineAuthorityTest {
     assertTrue(controlBean.profiles().stream().anyMatch(p -> p.contains("prod")),
         "the control's profile is textually attributed: "
             + controlBean.profiles());
+  }
+
+  @Test
+  void escapeDeclinedProfileMirrorAnswerAttributesNeverAbstains()
+      throws IOException {
+    // The mirror-answer parity (the media seam's rule, applied
+    // symmetrically): the javac mirror folds escapes before parsing,
+    // so a RESOLVED profile is attributable regardless of what the
+    // textual consult dropped — the escape decline never abstains
+    // beside an authoritative mirror answer. The Profile annotation
+    // IS stubbed here (the mirror resolves), unlike the un-mirrored
+    // cell above.
+    AnalysisContext context = springContext("escape-qualified-profile-mirrored", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "org/springframework/context/annotation/Profile.java",
+        "package org.springframework.context.annotation;"
+            + " public @interface Profile { String[] value() default {}; }",
+        "demo/ProfiledMirror.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.context.annotation.Profile("prod")
+            public class ProfiledMirror {
+              int \\u0061ux = 1;
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(ProfiledMirror bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate bean = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.ProfiledMirror"))
+        .findFirst().orElseThrow();
+    assertFalse(bean.profileAbstention().present(),
+        "the mirror-answered shape attributes — no abstention beside "
+            + "an authoritative mirror answer: " + bean);
+    assertTrue(bean.profiles().stream().anyMatch(p -> p.contains("prod")),
+        "the mirror's resolved profile is attributed: " + bean.profiles());
   }
 
   @Test
