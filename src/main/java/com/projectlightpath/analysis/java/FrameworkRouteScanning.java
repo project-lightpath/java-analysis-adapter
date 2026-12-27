@@ -163,13 +163,16 @@ final class FrameworkRouteScanning {
       // dropped (certain on escape-bearing files) would emit the
       // method routes WITHOUT the class prefix — the class's routes
       // suppress instead (a missed route, never a wrong prefix). The
-      // Quarkus lane self-suppresses through the quarkusClassPath
-      // requirement in methodPathsAllowed's tail.
+      // masked probe mirrors the consult's always-mask discipline: a
+      // value-nested occurrence never counts. The Quarkus lane
+      // self-suppresses through the quarkusClassPath requirement in
+      // methodPathsAllowed's tail.
       if (framework == AnalysisContext.Framework.SPRING_BOOT
           && classPaths.isEmpty()
           && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
           && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-              classBlock, "RequestMapping",
+              SourceMetadataScanner.maskAnnotationArguments(classBlock),
+              "RequestMapping",
               SourceMetadataScanner.canonicalSpringAnnotationTypes("RequestMapping"))) {
         return false;
       }

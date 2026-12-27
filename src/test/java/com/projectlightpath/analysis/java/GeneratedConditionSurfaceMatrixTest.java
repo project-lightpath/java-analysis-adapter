@@ -125,8 +125,16 @@ final class GeneratedConditionSurfaceMatrixTest {
     ConditionProfileSurfaceMatrixSupport.write(controlRoot, "demo/Bean.java",
         ConditionProfileSurfaceMatrixSupport.consumerSource());
     SemanticCallFacts control = ConditionProfileSurfaceMatrixSupport.analyze(temp, controlRoot);
-    assertFalse(control.frameworkFacts().isEmpty(),
-        "the control twin's scan produced facts — the noneMatch below "
+    assertTrue(
+        control.frameworkFacts().stream()
+            .filter(fact -> fact.callee().startsWith("demo.Helper#"))
+            .anyMatch(fact -> ConditionProfileSurfaceMatrixSupport
+                .conditionSet(fact).stream()
+                .anyMatch(condition -> condition.contains(
+                    "org.springframework.boot.autoconfigure"
+                        + ".condition.ConditionalOnProperty"))),
+        "the escape-free twin's Helper candidate forms and carries the "
+            + "qualified condition textually — the noneMatch below "
             + "cannot pass vacuously; facts: " + control.frameworkFacts());
     assertTrue(
         control.frameworkFacts().stream()

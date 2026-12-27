@@ -517,6 +517,55 @@ final class WildcardBindingSkeletonTest {
     assertRoutePaths(control, CALLEE, List.of("/api/items"));
   }
 
+  /**
+   * An escape-bearing Spring file's QUALIFIED method mapping must
+   * never degrade into a class-prefix-only route: the dropped
+   * occurrence also carried the method's media/attribute values, so
+   * the path lane declines the whole block — the media never
+   * silently degrades.
+   */
+  @Test
+  void escapeDeclinedQualifiedSpringMethodMappingSuppressesTheRoute()
+      throws IOException {
+    Path root = root("escape-qualified-spring-method-mapping");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "@RestController\n"
+            + "@RequestMapping(\"/api\")\n"
+            + "public class Usage {\n"
+            + "  int \\u0061ux = 1;\n"
+            + "  @org.springframework.web.bind.annotation.GetMapping(value = \"/items\","
+            + " produces = \"application/json\")"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = springRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of());
+    // The escape-free control twin keeps the /api/items route with
+    // its produces value.
+    Path controlRoot = root("escape-qualified-spring-method-mapping-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "@RestController\n"
+            + "@RequestMapping(\"/api\")\n"
+            + "public class Usage {\n"
+            + "  @GetMapping(value = \"/items\","
+            + " produces = \"application/json\")"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts control = springRoutes(temp, controlRoot);
+    assertRoutePaths(control, CALLEE, List.of("/api/items"));
+    assertRouteProduces(control, CALLEE, List.of("application/json"));
+    assertEquals("", routeAbstentionCode(control, CALLEE),
+        "the escape-free twin carries the qualified mapping textually — "
+            + "no marker: " + control.frameworkFacts());
+  }
+
   @Test
   void nonCanonicalSingleTypeImportShadowsUnmarked() throws IOException {
     Path root = root("noncanonical-single-type");

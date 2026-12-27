@@ -24038,9 +24038,7 @@ final class FrameworkEntrypointFactsTest {
         "the member type jakarta is not in scope at the class's own "
             + "header (JDK-4901280) — javac binds the qualified veto, so "
             + "the consumer never registers; facts: " + facts.frameworkFacts());
-    assertEquals(1, facts.frameworkFacts().stream()
-            .filter(item -> item.callee().contains("demo.PlainConsumer#"))
-            .count(),
+    assertEquals(1, entrypoints(facts, "demo.PlainConsumer#onPlain").size(),
         "the in-fixture positive control registers with its exact "
             + "callee — the zero above is the veto's, never a silent "
             + "drop; facts: " + facts.frameworkFacts());
@@ -24085,9 +24083,7 @@ final class FrameworkEntrypointFactsTest {
             .isEmpty(),
         "the qualified veto holds on an escape-bearing file — the "
             + "consumer never registers; facts: " + facts.frameworkFacts());
-    assertEquals(1, facts.frameworkFacts().stream()
-            .filter(item -> item.callee().contains("demo.PlainConsumerEsc#"))
-            .count(),
+    assertEquals(1, entrypoints(facts, "demo.PlainConsumerEsc#onPlain").size(),
         "the in-fixture positive control registers with its exact "
             + "callee — the zero above is the veto's, never a silent "
             + "drop; facts: " + facts.frameworkFacts());
@@ -24119,9 +24115,7 @@ final class FrameworkEntrypointFactsTest {
         "the escape-free twin holds the veto identically — the "
             + "fallback changes nothing for escape-free files; facts: "
             + control.frameworkFacts());
-    assertEquals(1, control.frameworkFacts().stream()
-            .filter(item -> item.callee().contains("demo.PlainConsumerCtrl#"))
-            .count(),
+    assertEquals(1, entrypoints(control, "demo.PlainConsumerCtrl#onPlain").size(),
         "the control root's positive consumer registers with its "
             + "exact callee — the zero above is the veto's, never a "
             + "silent drop; facts: " + control.frameworkFacts());

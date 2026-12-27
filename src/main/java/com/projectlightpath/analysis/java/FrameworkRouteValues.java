@@ -366,7 +366,11 @@ final class FrameworkRouteValues {
    * escape-bearing file, so a qualified canonical occurrence with no
    * supplied value is a DROPPED value, never an absent one — the
    * block's true media are unattributable and the existing
-   * route-values abstention carries the decline.
+   * route-values abstention carries the decline. Rows are null on
+   * the Spring arm BY DESIGN: the Spring media are attributes of the
+   * mapping annotation itself, so every dropped qualified spelling
+   * also empties that block's path supply and the path lanes
+   * suppress the route first — the media never silently degrade.
    */
   private static JavacAbstentionEvidence escapeDeclinedMediaEvidence(
       SourceMetadataScanner scanner,
