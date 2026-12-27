@@ -2723,4 +2723,54 @@ final class WildcardOnDemandSupplierRungTest {
             + " original) is javac-rejected — the admission"
             + " retains (#404)");
   }
+
+  /**
+   * Q17bw (pin, the synthesis L3+L2 fold — the unbounded backward
+   * walk, unit-pinned; GREEN_01's added cell): the wide-separated
+   * {@code @ interface} spelling reads as an annotation type through
+   * nearestPreKeywordTokenIsAt — 40 spaces (beyond the former
+   * 32-char bound), a comment between the @ and the keyword, and
+   * the contiguous fast path; the controls: an annotated PLAIN
+   * interface (@Deprecated — the nearest token is the annotation's
+   * argument), an empty prefix, and the registered
+   * unterminated-comment residual. Even an unterminated-comment
+   * unit stays parse-owned (javac recovery yields usable trees,
+   * the facts arm answers ANNOTATION_TYPE) — the walk serves only
+   * genuinely facts-null files, hence the direct unit pin.
+   */
+  @Test
+  void wideSeparatedAtInterfaceWalkPins() {
+    StringBuilder wide = new StringBuilder();
+    for (int index = 0; index < 40; index++) {
+      wide.append(' ');
+    }
+    Assertions.assertTrue(
+        WildcardBindingUniverse.nearestPreKeywordTokenIsAt(
+            "public @" + wide + "interface",
+            ("public @" + wide + "interface").indexOf("interface")),
+        "the 40-space @ interface spelling — beyond the former"
+            + " 32-char bound — reads true (the unbounded walk)");
+    Assertions.assertTrue(
+        WildcardBindingUniverse.nearestPreKeywordTokenIsAt(
+            "public @/* c */ interface",
+            "public @/* c */ interface".indexOf("interface")),
+        "a comment between the @ and the keyword strips to"
+            + " whitespace — reads true");
+    Assertions.assertFalse(
+        WildcardBindingUniverse.nearestPreKeywordTokenIsAt(
+            "@Deprecated\npublic interface",
+            "@Deprecated\npublic interface".indexOf("interface")),
+        "an annotated PLAIN interface — the nearest token is the"
+            + " annotation's argument, never '@'");
+    Assertions.assertFalse(
+        WildcardBindingUniverse.nearestPreKeywordTokenIsAt(
+            "interface", "interface".indexOf("interface")),
+        "an empty prefix reads false");
+    Assertions.assertFalse(
+        WildcardBindingUniverse.nearestPreKeywordTokenIsAt(
+            "/* unterminated @ interface",
+            "/* unterminated @ interface".indexOf("interface")),
+        "a prefix inside an unterminated comment strips to"
+            + " whitespace — the receipted fail-open residual");
+  }
 }

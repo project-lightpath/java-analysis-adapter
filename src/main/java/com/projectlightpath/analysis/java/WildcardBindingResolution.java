@@ -1237,7 +1237,8 @@ final class WildcardBindingResolution {
         file, levelType.start());
     if (!(headerScoped && levelIndex == 0)
         && SourceMetadataScannerTextLayer12
-            .levelDeclaresMemberType(file, level, simpleName)) {
+            .levelDeclaresMemberType(file, level, levelType.start(),
+                simpleName)) {
       return new InterleavedState(false, false, true, false);
     }
     Set<String> names = classTypeParameterNames(file, masked, level);

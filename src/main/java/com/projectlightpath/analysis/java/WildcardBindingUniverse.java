@@ -1767,7 +1767,13 @@ final class WildcardBindingUniverse {
     }
     List<String> names = new ArrayList<>();
     for (PermitsAstIndex.SupertypeEntry entry : ext) {
-      if (entry.extractable()) {
+      // #399: a WILDCARD-bearing entry is present-but-never-admitted —
+      // the same observable as extractable=false (skipped from the
+      // names, PRESERVING the clause's presence): the wildcard shape
+      // is javac-rejected, and the present-with-no-names slice
+      // abstains per the uniform empty-slice rule, never a fabricated
+      // "no hierarchy" clear.
+      if (entry.extractable() && !entry.wildcardPresent()) {
         names.add(entry.spelling());
       }
     }
@@ -2642,6 +2648,11 @@ final class WildcardBindingUniverse {
    * the body brace or the positional permits clause; the
    * paren/angle shielding of {@link HeaderDepths} applies.
    */
+  // REGISTERED RESIDUAL (#404 sibling sweep): a non-sealed
+  // permits-bearing interface target is javac-rejected upstream (Attr
+  // errors the declaring CU) — this pure clause reader never
+  // adjudicates sealed/permits, so no permits-without-sealed
+  // disposition is needed here.
   private static List<String> implementsNamesOf(String header) {
     int implementsIndex = topLevelKeywordIndex(header, "implements",
         0);
@@ -2811,6 +2822,11 @@ final class WildcardBindingUniverse {
    * residual). QUALIFIED and `$`-spelled names abstain in the
    * resolver (the T-4 boundary) and are ignored with them.
    */
+  // REGISTERED RESIDUAL (#404 sibling sweep): a non-sealed
+  // permits-bearing interface target is javac-rejected upstream (the
+  // same-CU sibling machinery runs over an error-typed CU) and this
+  // kind-only check never reads permits — no
+  // permits-without-sealed disposition is needed here.
   private static boolean siblingClauseKindsClean(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
@@ -2871,6 +2887,11 @@ final class WildcardBindingUniverse {
    * when it resolves to a DIFFERENT declaration or confidently to
    * nothing in the declared universe (the classpath shape).
    */
+  // REGISTERED RESIDUAL (#404 sibling sweep): a non-sealed
+  // permits-bearing interface target is javac-rejected upstream (the
+  // same-CU sibling machinery runs over an error-typed CU) and this
+  // resolution gate never reads permits — no
+  // permits-without-sealed disposition is needed here.
   /**
    * The D3-T2 resolution gate: true when the sibling's MATCHED
    * CLAUSE TOKEN resolves (at the sibling's level, the walk entry's
@@ -2938,6 +2959,11 @@ final class WildcardBindingUniverse {
    * parity over quirk; the head-qualification revisit is T-6
    * territory (PR #367).
    */
+  // REGISTERED RESIDUAL (#404 sibling sweep): a non-sealed
+  // permits-bearing interface target is javac-rejected upstream (the
+  // same-CU sibling machinery runs over an error-typed CU) and this
+  // token-extract never reads permits — no
+  // permits-without-sealed disposition is needed here.
   private static String matchedClauseToken(
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo sibling,
@@ -3365,14 +3391,18 @@ final class WildcardBindingUniverse {
    * unparseable units, implicit-class compact files, and
    * containment-guard fallbacks).
    */
-  private static PermitsAstIndex.TypeFacts parsedFactsAt(
+  // Package-private (S2a #428): WildcardBindingSuppliers' facts-first
+  // clause/edge reads call this cross-class.
+  static PermitsAstIndex.TypeFacts parsedFactsAt(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
     return SourceMetadataScannerFileExtracts.of(file)
         .typeDeclarationAuthority().factsByStart().get(declarationStart);
   }
 
   /** True when the header declares a sealed type (the modifier). */
-  private static boolean superclassIsSealed(
+  // Package-private (S2a #428): WildcardBindingSuppliers'
+  // sealedSuperclassPresent/inheritedEdgeGatesValid call cross-class.
+  static boolean superclassIsSealed(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
     // The #368 item-3 facts-first read: the sealed flag is STRUCTURAL
     // (javac's ModifiersTree — unicode-escaped spellings parse with the
@@ -3419,7 +3449,9 @@ final class WildcardBindingUniverse {
    * ("no interface expected here" / a final interface is illegal), so
    * the abstention is the safe direction.
    */
-  private static boolean superclassIsFinal(
+  // Package-private (S2a #428): WildcardBindingSuppliers'
+  // inheritedEdgeGatesValid calls this cross-class.
+  static boolean superclassIsFinal(
       SourceMetadataScannerState.SourceFile file, int declarationStart) {
     // The #368 item-3 facts-first read: the final flag is STRUCTURAL
     // (the declared modifiers; records/enums keep their implicit-final
@@ -3492,16 +3524,17 @@ final class WildcardBindingUniverse {
 
   /**
    * True when the extending declaration carries the sealed-hierarchy
-   * modifier (final, sealed, or non-sealed) required of every direct
-   * subclass of a sealed class (JLS 8.1.6, the round-10 javac
-   * receipt: "sealed, non-sealed or final modifiers expected"). The
-   * declaration's start is the class KEYWORD — the modifiers live in
-   * the bounded PREFIX before it (the round-10 debug receipt:
-   * typeHeader yields "class Usage extends Base" with no "final");
-   * the masked source is offset-preserving. #351 item 20 / B9: the
-   * declaration is located by its UNIQUE render match — ambiguous or
-   * missing reads FALSE (fail-closed: the rejecting value, never a
-   * wrong first-match admission over a literal-$ collision).
+   * modifier its KIND requires (thread 5052243161): classes accept
+   * final, sealed, or non-sealed (JLS 8.1.6); interfaces require
+   * sealed or non-sealed (`final` is javac-rejected, JLS 9.1.1.4,
+   * probed); record and enum entries carry implicit final
+   * (R351-3) and read TRUE unconditionally (plain record/enum
+   * subtypes need no modifier — explicit final is legal-redundant on
+   * records, illegal on enums — probed). The declaration's start is
+   * the kind KEYWORD — the modifiers live in the bounded PREFIX
+   * before it. B9: UNIQUE render match — ambiguous or missing reads
+   * FALSE (fail-closed: the rejecting value, never a wrong
+   * first-match admission over a literal-$ collision).
    */
   private static boolean extendingDeclarationHasSealedModifier(
       SourceMetadataScannerState.SourceFile file, String level) {
@@ -3510,17 +3543,29 @@ final class WildcardBindingUniverse {
     if (declaration == null) {
       return false;
     }
-    // The #368 item-3 facts-first read: the sealed-hierarchy modifier
-    // is STRUCTURAL (sealed, non-sealed, or final flags from the
-    // ModifiersTree — the spaced `non - sealed` form carries NONE of
-    // them, closing the #264 token-local residual as a principled
-    // fail-closed on javac-rejected source).
+    // The modifier is STRUCTURAL (ModifiersTree flags —
+    // the spaced `non - sealed` form carries NONE of them, closing
+    // the #264 token-local residual as a principled fail-closed).
+    // Kind matrix (thread 5052243161): final is a sealed-hierarchy
+    // modifier for CLASSES only — a direct SUBINTERFACE of a sealed
+    // interface requires sealed or non-sealed (JLS 9.1.1.4, probed:
+    // "illegal combination of modifiers: interface and final");
+    // RECORD/ENUM carry implicit final (R351-3; plain record/enum
+    // subtypes need no modifier) and mirror
+    // permitsEntryCarriesRequiredModifier's per-kind matrix; kind()
+    // spells @interface as "interface" (the sibling's mapping).
+    String kind = declaration.kind();
+    if (!"class".equals(kind) && !"interface".equals(kind)) {
+      return true;
+    }
+    boolean isInterface = "interface".equals(kind);
     PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
         declaration.start());
     if (facts != null) {
       return facts.sealed() || facts.nonSealed()
-          || facts.flags().contains(
-              javax.lang.model.element.Modifier.FINAL);
+          || (!isInterface
+              && facts.flags().contains(
+                  javax.lang.model.element.Modifier.FINAL));
     }
     String modifierWindow =
         commentStrippedPrefix(file, declaration.start());
@@ -3531,8 +3576,10 @@ final class WildcardBindingUniverse {
     // the registered #264 token-local residual.
     java.util.regex.Pattern word =
         java.util.regex.Pattern.compile(
-            "(?<![\\p{javaJavaIdentifierPart}-])(final|sealed"
-                + "|non-sealed)(?![\\p{javaJavaIdentifierPart}])");
+            "(?<![\\p{javaJavaIdentifierPart}-])("
+                + (isInterface ? "sealed|non-sealed"
+                    : "final|sealed|non-sealed")
+                + ")(?![\\p{javaJavaIdentifierPart}])");
     return word.matcher(modifierWindow).find();
   }
 
@@ -4430,6 +4477,14 @@ final class WildcardBindingUniverse {
           : "interface".equals(typeKind(resolved))
               ? superFacts.implementsEntries()
               : superFacts.extendsEntries()) {
+        // #399: a WILDCARD-bearing back-edge entry can never be
+        // admitted by name (the clean spelling names the RAW type, not
+        // the javac-rejected wildcard shape) — the back-edge identity
+        // is UNESTABLISHABLE, so the read takes the malformed-header
+        // ABSTAIN (NULL, fail-closed) rather than a clean not-cyclic.
+        if (entry.wildcardPresent()) {
+          return null;
+        }
         if (entry.extractable()) {
           names.add(entry.spelling());
         }
@@ -4652,7 +4707,9 @@ final class WildcardBindingUniverse {
    * interface-extends-interface are legal; every other pairing is
    * error-typed (CodeRabbit round 5 on #349).
    */
-  private static boolean compatibleSuperclassKind(
+  // Package-private (S2a #428): WildcardBindingSuppliers'
+  // inheritedEdgeGatesValid calls this cross-class.
+  static boolean compatibleSuperclassKind(
       String occurrenceKind, String matchKind) {
     return occurrenceKind.equals(matchKind)
         && ("class".equals(occurrenceKind)
@@ -4755,7 +4812,9 @@ final class WildcardBindingUniverse {
   }
 
   /** The declared kind of one resolved type's declaration. */
-  private static String typeKind(ResolvedType resolved) {
+  // Package-private (S2a #428): WildcardBindingSuppliers' edge
+  // predicates call this cross-class.
+  static String typeKind(ResolvedType resolved) {
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(resolved.file())) {
       if (type.start() == resolved.declarationStart()) {
@@ -4992,7 +5051,10 @@ final class WildcardBindingUniverse {
    * literal-{@code $} top-level name; the local's members are not
    * the top-level type's members).
    */
-  private static boolean isDirectMemberOf(
+  // Package-private (S2a #428): WildcardBindingSuppliers'
+  // memberTypesOfName and TextLayer12's levelDeclaresMemberType call
+  // this cross-class.
+  static boolean isDirectMemberOf(
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo member,
       String ownerRender,
@@ -5012,30 +5074,725 @@ final class WildcardBindingUniverse {
             file, innermost.start()).equals(ownerRender);
   }
 
-  // RED_01 compile stubs (behavior-neutral: NEW methods; the pre-fix
-  // observable is "admits"). GREEN_01 replaces these with the
-  // transplanted bodies.
+  /**
+   * The supplier-lane immediate-edge consult (R17-2/3/4, A6): true when
+   * the prefix's resolved SUPERCLASS edge is hierarchy-valid — the
+   * DIRECT cyclic pair and the sealed-permits admission (incl. the
+   * R17-4 non-sealed modifier rule). Accessibility/final/kind gates
+   * stay at the SUPPLIERS side; SOURCE-RESOLVED superclasses only (A6
+   * scope — the sealed-binary residual is registered).
+   */
   static boolean supplierEdgeValid(SourceMetadataScanner scanner,
       ResolvedType prefixType, ResolvedType resolved,
       Set<String> inProgress) {
-    return true;
+    if (cyclicPairWithOccurrence(scanner, prefixType.file(),
+        prefixType.declaredName(), resolved, inProgress)) {
+      return false;
+    }
+    return supplierSealedEdgeAdmits(scanner, prefixType, resolved,
+        inProgress);
   }
 
+  /**
+   * The R17-3 sealed-permits admission for the supplier lanes: same-file
+   * delegates to {@link #sealedPermitsOccurrence}; CROSS-FILE is the
+   * supplier lane's DIRECTIONAL extension: a sealed
+   * superclass OMITTING the permits clause admits only same-CU
+   * canonical subtypes (JLS 8.1.6), an explicit clause must LIST the
+   * prefix, and the extending declaration must carry the
+   * sealed-hierarchy modifier. A permits clause on a NON-sealed
+   * superclass rejects (r16-3); a NON-SEALED prefix over a non-sealed
+   * superclass rejects (R17-4).
+   */
+  private static boolean supplierSealedEdgeAdmits(
+      SourceMetadataScanner scanner,
+      ResolvedType prefixType,
+      ResolvedType resolved,
+      Set<String> inProgress) {
+    // The F1 fold: the @interface guard at the consult's
+    // entry — implementsNames' own F4 receipt contract ("any new
+    // caller consuming this list for an unkinded prefix must apply
+    // its own isAnnotationType check BEFORE treating the entries as
+    // live supertypes"). An @interface prefix with a textual
+    // extends/implements clause is javac-rejected on the facts lane
+    // (hierarchyEdgesValid's annotationPrefix branch); reaching the
+    // R17-4 tail here would clear over the rejected source — the
+    // lane divergence the guard closes. A bare @interface has no
+    // resolved superclass and never reaches this consult.
+    if (isAnnotationType(prefixType.file(),
+            prefixType.declarationStart())) {
+      return false;
+    }
+    if (samePhysicalFile(resolved.file(), prefixType.file())) {
+      // The same-file R17-4 gap:
+      // the delegation's non-sealed-superclass branch checks only
+      // the permits clause — the R18-2/B.1 fold: the
+      // superinterface consult runs for PLAIN prefixes too (the
+      // modifier requirement rejects them over a sealed
+      // superinterface — javac "sealed, non-sealed or final
+      // modifiers expected"); the sealed-superclass shapes stay
+      // with the full same-file machinery (the modifier rules
+      // ride sealedPermitsOccurrence's own branches).
+      if (!superclassIsSealed(resolved.file(),
+              resolved.declarationStart())) {
+        // The G2 fold: the
+        // FACTS-FIRST arm — a unicode-escaped permits spelling
+        // (JLS 3.3 folds before lexing; javac rejects in Attr, so
+        // parseErrorsInHeader==0 and no upstream facts gate
+        // retains it) is invisible to the textual keyword scan;
+        // the parsed permits presence decides when the index owns
+        // the file, the textual scan stays the fallback.
+        PermitsAstIndex.TypeFacts superFacts = parsedFactsAt(
+            resolved.file(), resolved.declarationStart());
+        // The textual header is read ONLY on the fallback path (the
+        // supplier-lane hot-path discipline). The plan-§4 uniform
+        // gate every sibling facts arm applies: a parse error inside
+        // the header window RETAINS — the permits
+        // list can parse back empty over an
+        // error-typed header (the F5 empty-slice rule), reading
+        // permits-absent where the textual arm would have declined.
+        if (superFacts != null) {
+          if (superFacts.parseErrorsInHeader() > 0
+              || !superFacts.permits().isEmpty()) {
+            return false;
+          }
+        } else {
+          // The header is read ONCE into a local — the full
+          // slice+strip+mask chain is the fallback arm's hot-path
+          // cost.
+          String fallbackHeader = preparedHeaderOf(resolved);
+          if (malformedPermitsIndex(fallbackHeader, 0) >= 0
+              || positionalPermitsIndex(fallbackHeader, 0) >= 0) {
+            return false;
+          }
+        }
+        List<String> implementsNames = implementsNames(prefixType);
+        if (!implementsNames.isEmpty()) {
+          return sealedSuperinterfaceAdmits(scanner, prefixType,
+              implementsNames, inProgress);
+        }
+        // No implements clause: the R17-4 rule over the ordinary
+        // superclass (non-sealed rejects, plain clears).
+        return !declaresNonSealed(prefixType.file(),
+            prefixType.declarationStart());
+      }
+      // The sealed-SUPERCLASS and the
+      // superinterface admission must BOTH pass.
+      boolean superclassAdmits = sealedPermitsOccurrence(scanner,
+          prefixType.file(), prefixType.declaredName(), resolved,
+          inProgress);
+      // §35 + the F1 fold: the flag form subsumes the
+      // empty-implements guard (a sealed superclass already provides
+      // the sealed direct supertype).
+      return superclassAdmits
+          && sealedSuperinterfaceAdmits(scanner, prefixType,
+              implementsNames(prefixType), inProgress, true);
+    }
+    // D04 (#428): the cross-file arm is FACTS-FIRST — the superHeader
+    // build and the malformed-permits gate run ONLY on the
+    // crossFileFacts == null fallback branch (mirroring the same-file
+    // arm's structure above); the facts arm reads the parsed permits
+    // presence.
+    PermitsAstIndex.TypeFacts crossFileFacts = parsedFactsAt(
+        resolved.file(), resolved.declarationStart());
+    String superHeader = null;
+    if (crossFileFacts == null) {
+      superHeader = SourceMetadataScanner.maskStringLiterals(
+          SourceMetadataScanner.stripComments(
+              headerAtDeclaration(resolved.file(),
+                  resolved.declarationStart())));
+      if (malformedPermitsIndex(superHeader, 0) >= 0) {
+        return false;
+      }
+    }
+    boolean sealedSuperclass = superclassIsSealed(
+        resolved.file(), resolved.declarationStart());
+    // The permits-on-NON-sealed reject reads the
+    // PARSED permits presence when the index owns the file (an escaped
+    // \u0070ermits spelling is invisible to the textual scan); a
+    // SEALED superclass's permits are LEGAL — the gate is non-sealed
+    // branch only.
+    int permitsIndex;
+    if (crossFileFacts != null) {
+      // A recovered-but-error-typed header can parse permits back EMPTY
+      // or drop the sealed flag — both fail-open directions closed
+      // here.
+      if (crossFileFacts.parseErrorsInHeader() > 0) {
+        return false;
+      }
+      permitsIndex = (!sealedSuperclass
+          && !crossFileFacts.permits().isEmpty()) ? 0 : -1;
+    } else {
+      permitsIndex = positionalPermitsIndex(superHeader, 0);
+    }
+    if (!sealedSuperclass) {
+      // r16-3 unchanged; R18-2: the
+      // sealed direct supertype may be a SUPERINTERFACE (JLS 8.1.1.2)
+      // — the R17-4 reject fires only when NO sealed direct
+      // supertype admits the prefix.
+      if (permitsIndex >= 0) {
+        return false;
+      }
+      return sealedSuperinterfaceAdmits(scanner, prefixType,
+          implementsNames(prefixType), inProgress);
+    }
+    // The sealed-hierarchy modifier requirement (the r13-a receipt):
+    // final, sealed, or non-sealed on the extending declaration.
+    if (!extendingDeclarationHasSealedModifier(prefixType.file(),
+        prefixType.declaredName())) {
+      return false;
+    }
+    // The admission (malformed gate, cross-file
+    // permits-omitted rule JLS 8.1.6, A13 entry matching) is the
+    // SHARED permitsEntryAdmitsSupertype consult. §35 + F1: the
+    // cross-file sealed-superclass and superinterface admissions must
+    // BOTH pass; the flag form subsumes the empty-implements guard.
+    return permitsEntryAdmitsSupertype(scanner, resolved, prefixType,
+        inProgress)
+        && sealedSuperinterfaceAdmits(scanner, prefixType,
+            implementsNames(prefixType), inProgress, true);
+  }
+
+  /**
+   * The R18-2 fold: the
+   * implements-clause names of one resolved prefix's masked header —
+   * the slice parse mirrors {@code parseExtendsClause}'s discipline
+   * (T-4 uniform empty-slice rule; typeNames generic-argument
+   * stripping). Package-private for the supplier lanes.
+   */
+  // REGISTERED RESIDUAL: the feeding read is still TEXTUAL — an
+  // escaped \u0069mplements keyword is invisible to
+  // topLevelKeywordIndex (Q17bs/Q17bu hazard class). The facts-first
+  // kind-paired arm is the follow-up's scope.
+  static List<String> implementsNames(
+      WildcardBindingUniverse.ResolvedType prefixType) {
+    return implementsNames(prefixType, preparedHeaderOf(prefixType));
+  }
+
+  /** The comment-stripped, literal-masked header — the shared read
+   *  (the predicate builds it once and
+   *  threads it; the discipline matches the Suppliers side). */
+  static String preparedHeaderOf(
+      WildcardBindingUniverse.ResolvedType prefixType) {
+    return SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(headerAtDeclaration(
+            prefixType.file(), prefixType.declarationStart())));
+  }
+
+  static List<String> implementsNames(
+      WildcardBindingUniverse.ResolvedType prefixType,
+      String preparedHeader) {
+    // F4 receipt: reports the RAW clause list — the
+    // @interface reject lives in hierarchyEdgesValid's
+    // annotationPrefix branch; a defensive isAnnotationType guard HERE
+    // would silently disable that reject. Any new caller for an
+    // unkinded prefix must apply its own isAnnotationType check FIRST.
+    // B.3: the slice is COMMENT-STRIPPED before masking
+    // (D3-T8 — a commented name must never feed typeNames).
+    String header = preparedHeader;
+    // An
+    // INTERFACE prefix's supertypes ride the EXTENDS clause; a class
+    // with both reads both lists. An interface's (javac-illegal)
+    // IMPLEMENTS entries must not silently vanish for the
+    // Universe-internal consumers — the interface-with-implements
+    // shape reads BOTH slices so the kind gate downstream rejects.
+    int implementsIndex = topLevelKeywordIndex(header, "implements", 0);
+    int extendsIndex = topLevelKeywordIndex(header, "extends", 0);
+    boolean interfacePrefix = "interface".equals(typeKind(prefixType));
+    // The both-slices rule: an interface with BOTH
+    // clauses is javac-ILLEGAL — both slices read; the illegal
+    // implements entries ARE the reject signal for the kind gate.
+    if (interfacePrefix && extendsIndex >= 0 && implementsIndex >= 0) {
+      List<String> both = new ArrayList<>(
+          clauseNames(header, extendsIndex, "extends".length()));
+      both.addAll(
+          clauseNames(header, implementsIndex, "implements".length()));
+      return both;
+    }
+    int clauseIndex = -1;
+    int clauseLength = 0;
+    if (implementsIndex >= 0) {
+      clauseIndex = implementsIndex;
+      clauseLength = "implements".length();
+    }
+    if (extendsIndex >= 0
+        && interfacePrefix) {
+      clauseIndex = extendsIndex;
+      clauseLength = "extends".length();
+    }
+    if (clauseIndex < 0) {
+      return List.of();
+    }
+    return clauseNames(header, clauseIndex, clauseLength);
+  }
+
+  /**
+   * The §35 slice grammar (5023133790): the slice ends at the first
+   * top-level '{' OR a permits clause — never swallowing the clause.
+   */
+  private static List<String> clauseNames(
+      String header, int clauseIndex, int clauseLength) {
+    HeaderDepths depths = new HeaderDepths();
+    int end = header.length();
+    int permitsIndex = positionalPermitsIndex(header, clauseIndex);
+    if (permitsIndex >= 0) {
+      end = permitsIndex;
+    }
+    // D03 (#428): the EXTENDS slice ALSO ends at the top-level
+    // `implements` keyword — `interface I extends A implements B`
+    // must not swallow "A implements B" into one comma-free token
+    // (the namesInClauseTokens extends-arm cap, mirrored; the
+    // implements read never self-caps).
+    if (header.regionMatches(clauseIndex, "extends", 0,
+            "extends".length())) {
+      int topLevelImplements = topLevelKeywordIndex(header,
+          "implements", clauseIndex);
+      if (topLevelImplements >= 0) {
+        end = Math.min(end, topLevelImplements);
+      }
+    }
+    for (int index = clauseIndex; index < header.length(); index++) {
+      depths.update(header, index);
+      if (depths.paren == 0 && depths.angle == 0
+          && header.charAt(index) == '{') {
+        end = Math.min(end, index);
+        break;
+      }
+    }
+    if (end <= clauseIndex + clauseLength) {
+      return List.of();
+    }
+    return SourceMetadataScanner.typeNames(
+        header.substring(clauseIndex + clauseLength, end));
+  }
+
+  /**
+   * True when the declaration is a RECORD or ENUM kind (B.2):
+   * both are implicitly final (JLS 8.10/8.9) and legal
+   * permitted subtypes without explicit modifiers. Reads the header
+   * AT the keyword — the leading token IS the kind.
+   */
+  static boolean declaresRecordOrEnum(
+      SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    // Kind derivation: TYPE-DECLARATION
+    // match at the offset (whitespace-tolerant; startsWith missed
+    // newline-separated headers). @interface hazard: kind() reads
+    // "interface" for annotation types — isAnnotationType is the
+    // separate preceding check.
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (type.start() == declarationStart) {
+        return "record".equals(type.kind())
+            || "enum".equals(type.kind());
+      }
+    }
+    return false;
+  }
+
+  /**
+   * True when the declaration is an ANNOTATION type (@interface —
+   * B.4, javac probe: "'extends' not allowed for
+   * @interfaces"): an @interface prefix with an extends clause is
+   * ALWAYS javac-rejected and is never a valid permitted subtype.
+   * The primary read is the @ immediately preceding the keyword
+   * start, with the bounded backward scan as the second arm.
+   */
+  static boolean isAnnotationType(
+      SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    // Facts-first arm: javac's Tree.Kind is AUTHORITATIVE —
+    // the textual reads below miss a unicode-escaped
+    // {@code \u0040interface} spelling. NULL facts keep the textual
+    // arms (R3 fallback).
+    PermitsAstIndex.TypeFacts facts =
+        parsedFactsAt(file, declarationStart);
+    if (facts != null) {
+      return facts.kind()
+          == com.sun.source.tree.Tree.Kind.ANNOTATION_TYPE;
+    }
+    // The type-declaration start positions the KEYWORD, one past the
+    // `@`. Two reads, either suffices: (1) the @ immediately
+    // preceding the keyword start; (2) the UNBOUNDED backward scan
+    // over the comment-stripped prefix (L3: '@' and
+    // 'interface' are SEPARATE TOKENS per JLS 9.6.1). A prefix starting
+    // inside an unterminated comment reads false (a registered
+    // fail-open residual; the facts-first arm above owns the
+    // parse-owned files).
+    if (declarationStart < 0) {
+      return false;
+    }
+    String source = file.structuralSource();
+    if (declarationStart > 0
+        && source.charAt(declarationStart - 1) == '@') {
+      return true;
+    }
+    return nearestPreKeywordTokenIsAt(source, declarationStart);
+  }
+
+  /**
+   * The unbounded backward walk (L3 fold): the nearest
+   * non-whitespace token of the comment-stripped prefix before the
+   * keyword start is the interface's own {@code @} — an
+   * annotation-with-arguments ends in ')' or an identifier char,
+   * never '@'. A prefix starting inside an unterminated comment
+   * strips to whitespace and reads false (a registered fail-open
+   * residual; the facts arm owns every parse-recoverable file).
+   */
+  static boolean nearestPreKeywordTokenIsAt(
+      String source, int declarationStart) {
+    String strippedPrefix = SourceMetadataScanner.stripComments(
+        source.substring(0, declarationStart));
+    for (int index = strippedPrefix.length() - 1; index >= 0;
+        index--) {
+      char current = strippedPrefix.charAt(index);
+      if (Character.isWhitespace(current)) {
+        continue;
+      }
+      return current == '@';
+    }
+    return false;
+  }
+
+  /**
+   * The R18-2 fold:
+   * the SEALED-SUPERINTERFACE admission — JLS 8.1.1.2 makes a sealed
+   * direct SUPERINTERFACE a valid sealed direct supertype, so the
+   * R17-4 reject fires only when NO sealed direct supertype admits the
+   * prefix. Rules: a resolved SEALED superinterface runs the same
+   * admission as the superclass path (modifier requirement; permits
+   * listing against the prefix's spellings; same-CU permits omitted
+   * infers admission). An unresolvable superinterface is UNDECIDABLE
+   * (fail-closed) unless another resolved sealed supertype validates.
+   * A plain prefix with ANY resolved sealed supertype rejects; a
+   * non-sealed prefix with an ADMITTING sealed supertype validates; no
+   * sealed supertypes at all falls back to R17-4.
+   */
   static boolean sealedSuperinterfaceAdmits(
       SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType prefixType,
       List<String> implementsNames,
       Set<String> inProgress) {
-    return true;
+    return sealedSuperinterfaceAdmits(scanner, prefixType,
+        implementsNames, inProgress, false, new HashSet<>());
   }
 
+  /**
+   * The F1 fold: the R17-4 fallback at the
+   * tail fires only when NO sealed direct supertype exists AT ALL — a
+   * resolved sealed SUPERCLASS means the modifier rule rides the
+   * SUPERCLASS admission and the implements consult must not re-apply
+   * the non-sealed reject over the legal shape. The admission loop is
+   * unchanged: a non-admitting sealed superinterface still retains
+   * (5023297648).
+   */
   static boolean sealedSuperinterfaceAdmits(
       SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType prefixType,
       List<String> implementsNames,
       Set<String> inProgress,
       boolean sealedSuperclassPresent) {
-    return true;
+    return sealedSuperinterfaceAdmits(scanner, prefixType,
+        implementsNames, inProgress, sealedSuperclassPresent,
+        new HashSet<>());
+  }
+
+  /**
+   * The #400 declaration-identity form: the caller threads the SHARED
+   * resolved-identity set across the extends AND implements halves of
+   * {@code hierarchyEdgesValid} — an implements target resolving to a
+   * declaration the extends half already resolved is a repeated
+   * supertype ("repeated interface") and rejects.
+   */
+  static boolean sealedSuperinterfaceAdmits(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      List<String> implementsNames,
+      Set<String> inProgress,
+      boolean sealedSuperclassPresent,
+      Set<String> preResolvedIdentities) {
+    boolean prefixHasModifier = extendingDeclarationHasSealedModifier(
+        prefixType.file(), prefixType.declaredName())
+        // Records and enums are IMPLICITLY FINAL — legal permitted
+        // subtypes of a sealed supertype without any explicit
+        // modifier — AND this disjunct is the fallback when the
+        // unique-declaration lookup fails (the matrix method reads
+        // declaredName and returns false on null; this reads
+        // declarationStart instead), so the two are not redundant.
+        || declaresRecordOrEnum(prefixType.file(),
+            prefixType.declarationStart());
+    boolean sawUndecidable = false;
+    boolean anyAdmitted = false;
+    List<ResolvedType> resolvedSupertypes = new ArrayList<>();
+    for (String name : implementsNames) {
+      // The R18-2 mechanics: the IMPLEMENTS-CONTEXT variant
+      // (the kind gate skipped — an interface target in the extends
+      // context abstains at the rung's kind guard, the probe-verified
+      // divergence between Base and Iface on the simple-name path).
+      TypeResolution resolution = fullUniverseTypeFile(scanner,
+          prefixType.file(), prefixType.declaredName(), name,
+          inProgress, true);
+      if (resolution.abstain() || resolution.resolved() == null) {
+        // The G1 fold: the A6
+        // carve-out, INTERFACE prefixes only — their implementsNames
+        // carry the EXTENDS list the extends half already validated, so
+        // re-adjudicating an A6-exempt unresolvable name poisons the
+        // admission (Q17bv false-UNPROVABLE). CLASS prefixes keep the
+        // undecidable discipline (Q17ae: a dangling implements name
+        // beside an admitting sealed one retains).
+        if (!"interface".equals(typeKind(prefixType))) {
+          sawUndecidable = true;
+        } else if (scopedAbstentionTracesTypeParameter(
+            prefixType.file(), prefixType.declaredName(), name)) {
+          // The sibling gate: a
+          // type-parameter superinterface is javac-rejected too
+          // ("unexpected type", probe r24-3b) — never the A6
+          // binary-only miss; retain (fail-closed).
+          sawUndecidable = true;
+        } else {
+          int lastDot = name.lastIndexOf('.');
+          String simple = lastDot < 0 ? name
+              : name.substring(lastDot + 1);
+          if (WildcardBindingSuppliers.anySourceDeclaration(scanner,
+                  simple)) {
+            sawUndecidable = true;
+          }
+        }
+        continue;
+      }
+      ResolvedType supertype = resolution.resolved();
+      // #400: the SHARED declaration-identity set — an implements
+      // target resolving to a declaration the extends half (or an
+      // earlier implements name) already resolved is a repeated
+      // supertype and rejects, never a double admission.
+      String targetIdentity = supertype.file().path()
+          + "::" + supertype.declarationStart();
+      if (preResolvedIdentities.contains(targetIdentity)) {
+        return false;
+      }
+      preResolvedIdentities.add(targetIdentity);
+      // A repeated direct
+      // supertype ("repeated interface", r24-2) must not admit twice
+      // — the key is (file, declarationStart), the E2 dedup
+      // discipline.
+      if (resolvedSupertypes.stream().anyMatch(seen ->
+          samePhysicalFile(seen.file(), supertype.file())
+              && seen.declarationStart()
+                  == supertype.declarationStart())) {
+        return false;
+      }
+      resolvedSupertypes.add(supertype);
+      // #404 (the r16-3 superclass-arm twin): a resolved implements
+      // target carrying permits WITHOUT the sealed modifier is
+      // javac-rejected source ("invalid permits clause") — reject
+      // before the kind/sealed checks, never a clear over the
+      // error-typed hierarchy; ordinary non-sealed targets fall
+      // through unchanged.
+      if (!superclassIsSealed(supertype.file(),
+              supertype.declarationStart())) {
+        PermitsAstIndex.TypeFacts targetFacts = parsedFactsAt(
+            supertype.file(), supertype.declarationStart());
+        boolean permitsWithoutSealed = targetFacts != null
+            ? !targetFacts.permits().isEmpty()
+            : positionalPermitsIndex(preparedHeaderOf(supertype), 0)
+                >= 0;
+        if (permitsWithoutSealed) {
+          return false;
+        }
+      }
+      // Every
+      // resolved implements target must be INTERFACE-kind — a class
+      // target rejects the whole hierarchy.
+      if (!"interface".equals(typeKind(supertype))) {
+        return false;
+      }
+      // An ANNOTATION
+      // interface IS a valid supertype (javac's Attr.checkBase only
+      // requires the INTERFACE flag) — never an isAnnotation
+      // reject here (the false-UNPROVABLE direction).
+      if (!superclassIsSealed(supertype.file(),
+              supertype.declarationStart())) {
+        continue;
+      }
+      // A sealed direct supertype exists: the modifier
+      // requirement applies regardless of admission.
+      if (!prefixHasModifier) {
+        return false;
+      }
+      // Any/all discipline (JLS 8.1.1.2/9.1.1.3): the prefix
+      // must be a permitted subtype of EVERY resolved sealed direct
+      // supertype — a single non-admitting one retains.
+      if (!permitsEntryAdmitsSupertype(scanner, supertype, prefixType,
+          inProgress)) {
+        return false;
+      }
+      anyAdmitted = true;
+    }
+    if (sawUndecidable) {
+      return false;
+    }
+    if (anyAdmitted) {
+      // Every resolved sealed supertype admitted (the all-match
+      // clear — the legal non-sealed/final/sealed prefix shape).
+      return true;
+    }
+    if (sealedSuperclassPresent) {
+      // F1 fold: the modifier rule rides the superclass admission;
+      // the implements fallback must not re-apply the reject.
+      return true;
+    }
+    // No sealed superinterface found: the R17-4 rule.
+    return !declaresNonSealed(prefixType.file(),
+        prefixType.declarationStart());
+  }
+
+  /**
+   * The shared cross-file/same-file permits admission for one SEALED
+   * resolved supertype against a prefix (D01/D02, #428): same-file
+   * permits omitted infers admission through the
+   * occurrence-and-sibling sweep (the prefix is one of the siblings
+   * — a plain sibling makes the whole CU error-typed); an explicit
+   * clause must LIST one of the prefix's admissible spellings —
+   * same-package entries match the prefix's simple, dotted
+   * ($-rendered-to-dots), and package-relative spellings; the
+   * CANONICAL qualified spelling (prefixPkg + "." + prefixDotted)
+   * always matches. The $-render forms and the pkg+simple
+   * recombinations are DROPPED (D01's javac-exact probes: a
+   * cross-package simple entry is "cannot extend a sealed class in a
+   * different package"; a $-render entry is "cannot find symbol").
+   */
+  // REGISTERED RESIDUAL: this read is still TEXTUAL — an escaped
+  // \u0070ermits keyword parses clean (JLS 3.3) and is invisible to
+  // the textual scan (both false-DEFINITE and false-UNPROVABLE
+  // directions). The facts-first arm is the follow-up PR's first item.
+  private static boolean permitsEntryAdmitsSupertype(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType supertype,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      Set<String> inProgress) {
+    String superHeader = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(
+            headerAtDeclaration(supertype.file(),
+                supertype.declarationStart())));
+    if (malformedPermitsIndex(superHeader, 0) >= 0) {
+      return false;
+    }
+    int permitsIndex = positionalPermitsIndex(superHeader, 0);
+    if (samePhysicalFile(supertype.file(), prefixType.file())) {
+      // D02: Same-CU permits omitted infers admission through the
+      // occurrence-and-sibling sweep (inferredPermitsAdmit — the
+      // prefix is one of the siblings; a plain sibling flips the
+      // whole CU); an explicit clause still must list the prefix.
+      if (permitsIndex < 0) {
+        return inferredPermitsAdmit(scanner, prefixType.file(),
+            prefixType.declaredName(), supertype, inProgress);
+      }
+    }
+    if (permitsIndex < 0) {
+      return false;
+    }
+    int extendsIndex = topLevelKeywordIndex(superHeader, "extends", 0);
+    int end = extendsIndex < 0
+        ? superHeader.length()
+        : clauseEnd(superHeader, extendsIndex);
+    if (end < 0 || end <= permitsIndex) {
+      end = superHeader.length();
+    }
+    int close = Math.min(end, superHeader.length());
+    if (permitsIndex >= close) {
+      return false;
+    }
+    List<String> permitted = SourceMetadataScanner.typeNames(
+        superHeader.substring(permitsIndex + "permits".length(), close));
+    // D01: prefixSimpleName is the declaration's OWN identifier
+    // (TypeInfo.name() at the positional identity — the
+    // declaresRecordOrEnum scan pattern); the last-$/. split is the
+    // LOOKUP-FAILURE fallback ONLY (a literal-$ top-level name must
+    // never mis-split into a nested reading).
+    String prefixSimpleName = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(prefixType.file())) {
+      if (type.start() == prefixType.declarationStart()) {
+        prefixSimpleName = type.name();
+        break;
+      }
+    }
+    if (prefixSimpleName == null) {
+      String declared = prefixType.declaredName();
+      prefixSimpleName = declared.substring(
+          Math.max(declared.lastIndexOf('$'),
+              declared.lastIndexOf('.')) + 1);
+    }
+    // D01: the dotted form ($-joins become dots) and its
+    // package-relative reading against the SUPERCLASS's package.
+    String prefixDotted =
+        prefixType.declaredName().replace('$', '.');
+    String prefixPkg = prefixType.file().packageName();
+    String superPkg = supertype.file().packageName();
+    String prefixPackageRelative = dropPackagePrefix(prefixDotted,
+        superPkg);
+    boolean samePackage = prefixPkg.equals(superPkg);
+    String canonical = prefixPkg.isBlank() ? prefixDotted
+        : prefixPkg + "." + prefixDotted;
+    final String prefixSimple = prefixSimpleName;
+    return permitted.stream().anyMatch(entry ->
+        (samePackage
+            && (entry.equals(prefixSimple)
+                || entry.equals(prefixDotted)
+                || entry.equals(prefixPackageRelative)))
+            || entry.equals(canonical));
+  }
+
+  /**
+   * True when the declaration's comment-stripped prefix carries the
+   * {@code non-sealed} modifier (R17-4): the hyphen-aware boundary of
+   * {@link #superclassIsSealed} mirrored — a {@code -} before the
+   * token never reads as the modifier; {@code nonsealed} or a spaced
+   * form is javac-rejected source (the registered residual class).
+   */
+  private static final java.util.regex.Pattern NON_SEALED_WORD =
+      java.util.regex.Pattern.compile(
+          "(?<![\\p{javaJavaIdentifierPart}-])non-sealed"
+              + "(?![\\p{javaJavaIdentifierPart}])");
+
+  static boolean declaresNonSealed(
+      SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    // FACTS-FIRST — javac's
+    // ModifiersTree carries the non-sealed flag for unicode-escaped
+    // spellings the textual match cannot see; NULL facts keep the
+    // textual match (R3 fallback).
+    PermitsAstIndex.TypeFacts facts =
+        parsedFactsAt(file, declarationStart);
+    if (facts != null) {
+      return facts.nonSealed();
+    }
+    String prefix = commentStrippedPrefix(file, declarationStart);
+    return NON_SEALED_WORD.matcher(prefix).find();
+  }
+
+  /**
+   * The T4 pre-guard: whether an abstaining
+   * back-edge consult's abstention TRACES to the TYPE-PARAMETER guard —
+   * the head names the level's own type-parameter clause (probed
+   * r23t4-1/2; the same
+   * {@link #spellingNamesLevelTypeParameter} predicate the guard
+   * uses). The binary-FOUND carve-out's contract is a RESOLUTION-MISS
+   * abstention; a TYPE-PARAMETER abstention is an error-typed site the
+   * binary probe says nothing about — the abstention stands
+   * (fail-closed); the unestablishable-clause arm retains likewise.
+   * Fix-shape receipt: a reason/cause field on {@code TypeResolution}
+   * would touch all 60 {@code abstainOf()} call sites — a contract
+   * change deferred as a follow-up; this pre-guard
+   * narrows the KNOWN hole. RESIDUAL: other scoped abstention reasons
+   * keep the existing binary-FOUND discipline.
+   */
+  // Package-private: the A6
+  // carve-out sites in WildcardBindingSuppliers share the predicate.
+  static boolean scopedAbstentionTracesTypeParameter(
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      String spelling) {
+    int firstDot = spelling.indexOf('.');
+    return spellingNamesLevelTypeParameter(file, level,
+        firstDot < 0 ? spelling : spelling.substring(0, firstDot));
   }
 
   private WildcardBindingUniverse() {}

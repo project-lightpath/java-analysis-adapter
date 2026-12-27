@@ -10,6 +10,7 @@ import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.ModifiersTree;
 import com.sun.source.tree.ParameterizedTypeTree;
 import com.sun.source.tree.Tree;
+import com.sun.source.tree.WildcardTree;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
@@ -97,11 +98,16 @@ final class PermitsAstIndex {
    * whether the name was extractable at all (recovered
    * {@code ErroneousTree}/empty entries are not: they read as the
    * classpath shape the sibling gates already ignore, the #264
-   * sibling-side residual).
+   * sibling-side residual). {@code wildcardPresent} (#399) is set when
+   * the DISCARDED type arguments contained a wildcard
+   * ({@code I<?>} reduces to {@code I}; {@code Box<Pair<?,?>>} nests —
+   * the scan is RECURSIVE): the entry is present-but-never-admitted,
+   * the same observable as {@code extractable == false} at the
+   * entry-based consumers.
    */
   record SupertypeEntry(
       boolean simple, String spelling, String dottedForm, long start,
-      long end, boolean extractable) {}
+      long end, boolean extractable, boolean wildcardPresent) {}
 
   /**
    * The parsed facts of one class-like declaration, in document order.
@@ -495,22 +501,53 @@ final class PermitsAstIndex {
    */
   private static SupertypeEntry supertypeEntry(
       SourcePositionsSpans spans, Tree t) {
+    // #399: the flag is computed BEFORE the cleanNameTree descent —
+    // the ParameterizedTypeTree branch below DISCARDS the type
+    // arguments the wildcard scan reads.
+    boolean wildcardPresent = containsWildcard(t);
     Tree name = cleanNameTree(t);
     if (name instanceof IdentifierTree id && !id.getName().isEmpty()) {
       String spelling = id.getName().toString();
       return new SupertypeEntry(true, spelling, spelling,
-          spans.start(t), spans.end(t), true);
+          spans.start(t), spans.end(t), true, wildcardPresent);
     }
     if (name instanceof MemberSelectTree memberSelect) {
       String qualifier = dottedQualifier(memberSelect.getExpression());
       if (qualifier != null) {
         String spelling = qualifier + "." + memberSelect.getIdentifier();
         return new SupertypeEntry(false, spelling, spelling,
-            spans.start(t), spans.end(t), true);
+            spans.start(t), spans.end(t), true, wildcardPresent);
       }
     }
     return new SupertypeEntry(false, "", "",
-        spans.start(t), spans.end(t), false);
+        spans.start(t), spans.end(t), false, wildcardPresent);
+  }
+
+  /**
+   * True when the type expression's arguments contain a WILDCARD
+   * (#399): the scan is RECURSIVE over the discarded type arguments
+   * ({@code Box<Pair<?,?>>} nests — the inner wildcard is reached
+   * through the outer argument list), the type-use annotation wrapper,
+   * and the parameterized head alike.
+   */
+  private static boolean containsWildcard(Tree t) {
+    if (t instanceof WildcardTree) {
+      return true;
+    }
+    if (t instanceof AnnotatedTypeTree annotated) {
+      return containsWildcard(annotated.getUnderlyingType());
+    }
+    if (t instanceof ParameterizedTypeTree parameterized) {
+      if (containsWildcard(parameterized.getType())) {
+        return true;
+      }
+      for (Tree argument : parameterized.getTypeArguments()) {
+        if (containsWildcard(argument)) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /** Strips type-use annotations and generic arguments from a type. */

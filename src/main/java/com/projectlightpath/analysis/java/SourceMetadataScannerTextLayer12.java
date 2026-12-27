@@ -168,11 +168,57 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
       if (enclosing == null) {
         continue;
       }
-      if (ownerNestedInEnclosing(file, ownerTypeName, enclosing)) {
+      if (ownerNestedInEnclosing(file, ownerTypeName, enclosing)
+          // The #443 D19/D20 enclosing-side IDENTITY tie — the
+          // member's ACTUAL
+          // enclosing declaration (by position) must contain the
+          // owner. The K90 filter never excludes MEMBERS of local
+          // classes (isLocalType is false for them), and a local's
+          // `$`-ordinal render string-equals a literal-`$` type,
+          // so the render alone lies (the render collision; the
+          // owner is not inside the local, the shadow never
+          // fires at javac).
+          && enclosingPositionallyContainsOwner(file, type, ownerTypeName)) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * The #443 D19/D20 identity tie: true when the member's innermost
+   * enclosing declaration by POSITION contains a declaration rendering
+   * {@code ownerTypeName}. IDENTITY-
+   * based, never count-based; a TOP-LEVEL namesake passes vacuously
+   * (K154); straddle shapes DELIBERATELY over-shadow
+   * (precision loss, never a false definite).
+   */
+  // REGISTERED RESIDUAL (#443 D19/D20, owner #431; transplant-
+  // required): the no-encloser arm returns TRUE (the vacuous
+  // top-level pass) — the cross-slice divergence is receipted on
+  // #431; this transplant carries the predicate as-designed.
+  private static boolean enclosingPositionallyContainsOwner(
+      SourceFile file, SourceMetadataScannerState.TypeInfo member,
+      String ownerTypeName) {
+    SourceMetadataScannerState.TypeInfo innermost = null;
+    for (SourceMetadataScannerState.TypeInfo candidate
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (candidate.start() < member.start()
+          && member.start() < candidate.end()
+          && (innermost == null || candidate.start() > innermost.start())) {
+        innermost = candidate;
+      }
+    }
+    if (innermost == null) {
+      return true;
+    }
+    final SourceMetadataScannerState.TypeInfo encloser = innermost;
+    return SourceMetadataScanner.typeDeclarations(file).stream()
+        .anyMatch(owner ->
+            SourceMetadataScanner.typeContaining(file, owner.start())
+                .equals(ownerTypeName)
+            && encloser.start() <= owner.start()
+            && owner.start() < encloser.end());
   }
 
   /**
@@ -187,14 +233,23 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
    * LOCAL-class level never matches here (its members are themselves
    * classified local by {@code isLocalType} and excluded by the K90
    * filter — the consult at a local level is vacuous, the collect
-   * flag carries the safety).
+   * flag carries the safety). The #443 D20 positional-identity
+   * conjunct: the render equality PLUS the direct-member positional
+   * identity — a member of a LOCAL class (whose `$`-ordinal render
+   * string-equals a literal-`$` top-level level name) never
+   * satisfies the level's member consult (the render-collision
+   * discipline; the javadoc's K90-exemption claim did not cover
+   * members-of-locals).
    */
   static boolean levelDeclaresMemberType(
-      SourceFile file, String levelDeclaredName, String simpleName) {
+      SourceFile file, String levelDeclaredName,
+      int levelDeclarationStart, String simpleName) {
     for (SourceMetadataScannerState.TypeInfo type
         : namesakeDeclarations(file, simpleName)) {
       String enclosing = namesakeEnclosingOwner(file, type);
-      if (levelDeclaredName.equals(enclosing)) {
+      if (levelDeclaredName.equals(enclosing)
+          && WildcardBindingUniverse.isDirectMemberOf(
+              file, type, levelDeclaredName, levelDeclarationStart)) {
         return true;
       }
     }
@@ -271,7 +326,11 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
       // zero-depth members are body-scoped for BODY occurrences (the
       // k149b probe direction), never a proper-ancestor header here.
       if (ownerNestedInEnclosing(file, ownerTypeName, enclosing)
-          && !ownerNestedInEnclosing(file, enclosing, ownerTypeName)) {
+          && !ownerNestedInEnclosing(file, enclosing, ownerTypeName)
+          // The same #443 D19/D20 enclosing-side IDENTITY tie as the
+          // body-scoped form (the render collision never shadows at
+          // the header either).
+          && enclosingPositionallyContainsOwner(file, type, ownerTypeName)) {
         return true;
       }
     }
