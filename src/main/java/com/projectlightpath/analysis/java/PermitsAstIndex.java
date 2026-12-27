@@ -1,7 +1,6 @@
 package com.projectlightpath.analysis.java;
 
 import com.sun.source.tree.AnnotatedTypeTree;
-import com.sun.source.tree.ArrayTypeTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.ErroneousTree;
@@ -99,12 +98,15 @@ final class PermitsAstIndex {
    * whether the name was extractable at all (recovered
    * {@code ErroneousTree}/empty entries are not: they read as the
    * classpath shape the sibling gates already ignore, the #264
-   * sibling-side residual). {@code wildcardPresent} (#399) is set when
-   * the DISCARDED type arguments contained a wildcard
-   * ({@code I<?>} reduces to {@code I}; {@code Box<Pair<?,?>>} nests —
-   * the scan is RECURSIVE): the entry is present-but-never-admitted,
-   * the same observable as {@code extractable == false} at the
-   * entry-based consumers.
+   * sibling-side residual). {@code wildcardPresent} (#399) is set
+    * when the entry's OWN (first-level) type arguments contained a
+    * wildcard ({@code I<?>} reduces to {@code I}; a DIRECT argument
+    * wildcard is javac-rejected in every supertype clause position
+    * — probes probes-wildcard-depth/w1-w3, probes-round3/e1-e2 —
+    * while NESTED wildcards like {@code I<L<?>>} are legal Java
+    * and must not flag): the entry is present-but-never-admitted,
+    * the same observable as {@code extractable == false} at the
+    * entry-based consumers.
    */
   record SupertypeEntry(
       boolean simple, String spelling, String dottedForm, long start,
@@ -526,15 +528,19 @@ final class PermitsAstIndex {
 
   /**
    * True when the type expression carries a DIRECT type-argument
-   * WILDCARD (#399): javac rejects only a first-level argument
-   * wildcard in a supertype/permits entry ("unexpected type" /
-   * parse error — G&lt;?&gt;, G&lt;? extends X&gt;, G&lt;?[]&gt;);
+   * WILDCARD (#399): javac rejects a first-level argument wildcard in
+   * every supertype clause position — a class's implements (probes
+   * probes-wildcard-depth/w1/w3), an interface's or class's extends
+   * (probes-round3/e1/e2 — the round-3 claim that extends wildcards
+   * are legal is REFUTED: "unexpected type"), and a permits entry
+   * (w9, a parse error). G&lt;?[]&gt; is likewise a parse error (w8)
+   * so the flag never sees it (the header-error gates retain it).
    * NESTED wildcards are legal Java (G&lt;L&lt;?&gt;&gt;,
    * G&lt;G&lt;?&gt;[]&gt;, p.G&lt;?&gt;'s qualifier is the head, not an
    * argument) and must not flag — the round-2 union's over-decline
-   * findings, probe receipts probes-wildcard-depth/w1-w8 under the
-   * pinned 17.0.21.1+2. Annotation wrappers unwrap; the entry's OWN
-   * argument list is the only level scanned.
+   * findings, probe receipts under the pinned 17.0.21.1+2. Annotation
+   * wrappers unwrap; the entry's OWN argument list is the only level
+   * scanned.
    */
   private static boolean containsWildcard(Tree t) {
     Tree unwrapped = t;

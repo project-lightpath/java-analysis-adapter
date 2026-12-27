@@ -49,7 +49,12 @@ final class WildcardOnDemandSupplierRungTest {
 
   // ------------------------------------------------------------------
   // The predicate harness (the frozen seam's scanner, minus the
-  // adjudicate call; fixtureId wildcard-428-predicate).
+  // adjudicate call; fixtureId wildcard-428-predicate). The helpers
+  // pass a LIVE fresh HashSet as inProgress — the threaded-set shape
+  // the ladder's mid-walk consults use; production ENTRY gates pass
+  // null (Universe's null-guard mints a per-consult set — the R1-6
+  // receipt). Both entry shapes exist in production; the cells pin
+  // the threaded one, and the recursion guard handles both.
   // ------------------------------------------------------------------
 
   /** The scanner over one fixture root (the seam builder chain). */
@@ -1537,7 +1542,7 @@ final class WildcardOnDemandSupplierRungTest {
    * sealedSuperinterfaceAdmits with the STRIPPED spellings the
    * production entries read produces).
    *
-   * <p>Q17bh (pin — the slice probes, round-2 union scope note): the cell pins the CONSULT's contract over the supplied list — the strip itself is the entries read's job (pinned by the n399 hierarchyAdmits cells that drive the production reads); generic strips and resolves; the annotation-qualified arm carries a TYPE_USE fixture annotation — the facts path strips it and resolves (the over-decline stays scoped to the textual fallback, whose slice cannot strip the annotation).
+   * <p>Q17bh (pin — the slice probes, round-2 union scope note): the cell pins the CONSULT's contract over the supplied list — the strip itself is the facts ENTRIES read's job (the round-3 comment-strip cell pins the textual reader directly; the annotation strip rides the same facts read); generic strips and resolves; the annotation-qualified arm carries a TYPE_USE fixture annotation — the facts path strips it and resolves (the over-decline stays scoped to the textual fallback, whose slice cannot strip the annotation).
    */
   @Test
   void sliceProbeGenericAndAnnotationQualifiedNames()
@@ -2364,14 +2369,23 @@ final class WildcardOnDemandSupplierRungTest {
             + "}\n");
     write(root, "demo/Usage.java",
         usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
-    // Round-2 union reshape: the production comment-strip read
-    // (implementsNames/preparedHeaderOf) must be DRIVEN — a hand-minted
-    // List.of("Iface") pins nothing on the strip axis.
+    // Round-3 union: the facts path never runs the textual strip (the
+    // index owns clean fixtures), so the TEXTUAL reader is pinned
+    // DIRECTLY — implementsNames must strip the comment and read only
+    // the live Iface entry; the admission then keeps the plain clear.
+    SourceMetadataScanner scanner = scanner("q17ag-commented-implements",
+        root);
+    WildcardBindingUniverse.ResolvedType child =
+        WildcardBindingUniverse.resolveDotted(scanner, "p.Child");
+    Assertions.assertNotNull(child);
+    Assertions.assertEquals(List.of("Iface"),
+        WildcardBindingUniverse.implementsNames(child,
+            WildcardBindingUniverse.preparedHeaderOf(child)),
+        "the commented name is stripped — the textual slice reads only"
+            + " the live entry");
     Assertions.assertTrue(
-        hierarchyAdmits("q17ag-commented-implements", root,
-            "p.Child"),
-        "the commented name is stripped — the ordinary-only"
-            + " implements keeps the plain clear");
+        hierarchyAdmits("q17ag-commented-implements", root, "p.Child"),
+        "the ordinary-only implements keeps the plain clear");
   }
 
   // ------------------------------------------------------------------
