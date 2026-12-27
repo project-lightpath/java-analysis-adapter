@@ -388,7 +388,8 @@ final class FrameworkRouteScanning {
       // mark-only (miss-direction). RESIDUAL: a VALUE-LESS qualified
       // spelling suppresses too — wider than the path lane's residual
       // (there the prefix-only route was wrong; here the inherited
-      // media could be correct) — issue #444 row 5.
+      // media could be correct) — the owner-gated value-less
+      // restriction is the standing follow-up.
       if (consumes.methodEscapeDeclined() || produces.methodEscapeDeclined()) {
         return List.of();
       }

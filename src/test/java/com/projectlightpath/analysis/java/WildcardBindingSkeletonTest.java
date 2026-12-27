@@ -236,7 +236,7 @@ final class WildcardBindingSkeletonTest {
    * canonical import and the seam answers PROVEN_CANONICAL, the
    * javac-faithful verdict. (The earlier mid-token-FORMAT guard was
    * an over-decline against a confounded probe — reverted; the
-   * boundary-probe table is receipted in the revert commit.)
+   * boundary-probe table lives in the revert commit.)
    */
   @Test
   void midTokenFormatIgnorableImportResolvesToProvenCanonical()
