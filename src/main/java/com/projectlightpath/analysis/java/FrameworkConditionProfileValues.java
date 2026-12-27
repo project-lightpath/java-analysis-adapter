@@ -89,14 +89,7 @@ final class FrameworkConditionProfileValues {
     if (!escapeRows.isEmpty()
         && MintArbitrationImportGuards.unicodeEscapePresent(scanner, site.file())
         && escapeRows.stream().anyMatch(row ->
-            SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-                site.block(), row.simpleName(),
-                AnnotationSurfaceRegistry.canonicalSet(row))
-            && !JavacFrameworkAnnotationValues
-                .uniqueMirror(mirrors.orElse(List.of()), row.simpleName(),
-                    AnnotationSurfaceRegistry.canonicalSet(row))
-                .flatMap(JavacFrameworkAnnotationValues::mirrorAnswer)
-                .isPresent())) {
+            rowEscapeDeclined(mirrors, site, row))) {
       // The wholesale escape decline: the canonical consult drops
       // every qualified spelling on an escape-bearing file, so the
       // block's condition or profile presence is unattributable —
@@ -356,6 +349,26 @@ final class FrameworkConditionProfileValues {
       }
     }
     return false;
+  }
+
+  /**
+   * The per-row escape decline (the out7/area-review mixed-block
+   * rule): the row carries a qualified canonical occurrence the
+   * consult dropped AND that row's own mirror stayed silent - one
+   * answered row never masks another row's lost condition.
+   */
+  private static boolean rowEscapeDeclined(
+      Optional<List<JavacSourceSymbolIndex.AnnotationInfo>> mirrors,
+      ValuesSite site,
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row) {
+    return SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+               site.block(), row.simpleName(),
+               AnnotationSurfaceRegistry.canonicalSet(row))
+        && !JavacFrameworkAnnotationValues
+               .uniqueMirror(mirrors.orElse(List.of()), row.simpleName(),
+                   AnnotationSurfaceRegistry.canonicalSet(row))
+               .flatMap(JavacFrameworkAnnotationValues::mirrorAnswer)
+               .isPresent();
   }
 
   /** The condition rows for one block form, in the lane's canonical order. */
