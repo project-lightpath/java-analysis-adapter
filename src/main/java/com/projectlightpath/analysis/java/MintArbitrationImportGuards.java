@@ -130,12 +130,24 @@ final class MintArbitrationImportGuards {
 
   private static boolean unicodeEscapePresentUncached(
       SourceMetadataScannerState.SourceFile file) {
-    String source = file.source();
+    return escapePositionMatches(file.source(), position -> true);
+  }
+
+  /**
+   * TRUE when some eligible raw JLS 3.3 escape position satisfies the
+   * membership predicate — the SHARED parity scan (the blanket
+   * detector's any-position form and the import-territory form are
+   * the same walk; a copy would drift).
+   */
+  private static boolean escapePositionMatches(
+      String source, java.util.function.IntPredicate member) {
     // The forward scan TRACKS the current backslash-run parity — no
     // backward re-walk, no regex, no backtracking; each character is
     // visited once (linear on long backslash runs). A run of even
     // length is all escaped-backslash pairs; a run of odd length
     // leaves one plain escape whose char sits at the run's end.
+    // FLATTENED (the gate's nesting budget): each run shape continues
+    // at its own depth — the parity cases never nest.
     int index = 0;
     while (index < source.length()) {
       int run = 0;
@@ -147,24 +159,29 @@ final class MintArbitrationImportGuards {
         index++;
         continue;
       }
-      if (run % 2 == 1) {
-        int us = index;
-        while (us < source.length() && source.charAt(us) == 'u') {
-          us++;
-        }
-        if (us > index) {
-          // One-or-more u consumed; ANY trailing hex run (including
-          // empty) keeps the escape eligible.
-          return true;
-        }
+      if (run % 2 == 0) {
+        // An even run is all pairs; the char at index is fresh.
+        continue;
+      }
+      int us = index;
+      while (us < source.length() && source.charAt(us) == 'u') {
+        us++;
+      }
+      if (us == index) {
         // An odd run NOT followed by u is a plain escape (\n, \\,
         // ...) — step past the escaped char (the char after a plain
         // escape can never complete an eligible escape itself).
         if (index < source.length()) {
           index++;
         }
+        continue;
       }
-      // An even run is all pairs; the char at index is fresh.
+      // One-or-more u consumed; ANY trailing hex run (including
+      // empty) keeps the escape eligible.
+      if (member.test(index - 1)) {
+        return true;
+      }
+      index = us;
     }
     return false;
   }
@@ -219,36 +236,8 @@ final class MintArbitrationImportGuards {
       return true;
     }
     String source = file.source();
-    int index = 0;
-    while (index < source.length()) {
-      int run = 0;
-      while (index < source.length() && source.charAt(index) == '\\') {
-        run++;
-        index++;
-      }
-      if (run == 0) {
-        index++;
-        continue;
-      }
-      if (run % 2 == 1) {
-        int us = index;
-        while (us < source.length() && source.charAt(us) == 'u') {
-          us++;
-        }
-        if (us > index) {
-          if (!insideImportTerritory(facts, source, index - 1)) {
-            return true;
-          }
-          index = us;
-          continue;
-        }
-        if (index < source.length()) {
-          index++;
-        }
-      }
-      // An even run is all pairs; the char at index is fresh.
-    }
-    return false;
+    return escapePositionMatches(
+        source, position -> !insideImportTerritory(facts, source, position));
   }
 
   /** One ImportFact's same-line statement territory (see the guard above). */
