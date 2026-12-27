@@ -161,7 +161,10 @@ final class ContainerSurface {
 
   /** The effective definition for one bean: the MERGED view with the
    *  RAW as the null fallback — the single implementation of the
-   *  merged-then-raw idiom every producer-fact read uses. */
+   *  merged-then-raw idiom every producer-fact ROW read uses
+   *  (factoryBeanSourceClass deliberately passes a NULL raw — the
+   *  abstain signal, not a fallback — and consults
+   *  {@link #mergedDefinition} directly). */
   static Object effectiveDefinition(Object factory, String name,
       Object rawDefinition) {
     Object merged = mergedDefinition(factory, name, rawDefinition);

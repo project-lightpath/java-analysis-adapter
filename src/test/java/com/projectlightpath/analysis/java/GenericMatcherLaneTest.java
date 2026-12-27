@@ -1,5 +1,6 @@
 package com.projectlightpath.analysis.java;
 
+import static com.projectlightpath.analysis.java.CaptureLaneSupport.onlyBinding;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -60,12 +61,6 @@ class GenericMatcherLaneTest {
           "a successful capture writes the envelope");
       return JSON.readTree(Files.readString(session.run.outputFile()));
     }
-  }
-
-  private static JsonNode onlyBinding(JsonNode envelope) {
-    assertEquals(1, envelope.path("resolvedBindings").size(),
-        "exactly one binding row expected");
-    return envelope.path("resolvedBindings").get(0);
   }
 
   // ---------------------------------------------------------------------
