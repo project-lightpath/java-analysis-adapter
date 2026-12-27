@@ -5012,5 +5012,31 @@ final class WildcardBindingUniverse {
             file, innermost.start()).equals(ownerRender);
   }
 
+  // RED_01 compile stubs (behavior-neutral: NEW methods; the pre-fix
+  // observable is "admits"). GREEN_01 replaces these with the
+  // transplanted bodies.
+  static boolean supplierEdgeValid(SourceMetadataScanner scanner,
+      ResolvedType prefixType, ResolvedType resolved,
+      Set<String> inProgress) {
+    return true;
+  }
+
+  static boolean sealedSuperinterfaceAdmits(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      List<String> implementsNames,
+      Set<String> inProgress) {
+    return true;
+  }
+
+  static boolean sealedSuperinterfaceAdmits(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      List<String> implementsNames,
+      Set<String> inProgress,
+      boolean sealedSuperclassPresent) {
+    return true;
+  }
+
   private WildcardBindingUniverse() {}
 }
