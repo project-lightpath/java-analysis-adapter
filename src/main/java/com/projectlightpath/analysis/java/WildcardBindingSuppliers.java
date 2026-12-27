@@ -1565,9 +1565,12 @@ final class WildcardBindingSuppliers {
    * hand, never a
    * name-render re-resolution). Shapes: {@code hasExtends} false —
    * no extends keyword in the header; {@code parseable} false — an
-   * unparseable (empty or bad) slice, never a fabricated "no
-   * hierarchy" clear (the T-4 empty-slice rule); {@code names} —
-   * the clause's type names (empty when unparseable).
+   * unparseable slice (bad content, or the exact-boundary
+   * `extends{` form), never a fabricated "no hierarchy" clear (the
+   * T-4 empty-slice rule); {@code names} — the clause's type names
+   * (empty when unparseable). A whitespace-empty slice
+   * (`extends {`) parses present with ZERO names — zero names
+   * never clear either (the readers retain on the empty list).
    */
   record ExtendsClauseParse(
       boolean hasExtends,
@@ -1612,9 +1615,11 @@ final class WildcardBindingSuppliers {
   }
 
   /** The comment-stripped, literal-masked header — the shared read
-   *  every TEXTUAL clause consult uses; built ONCE per call and
-   *  scoped to the FALLBACK path only (the facts path consumes the
-   *  parse index's entries instead). */
+   *  every TEXTUAL clause consult uses; built ONCE per call. Both
+   *  sealed-superinterface seekers consume it (the implements
+   *  fallback consult reads the implements slice even on the
+   *  facts-owned path); the FACTS path's clause ENTRY reads come
+   *  from the parse index instead. */
   private static String preparedHeader(
       WildcardBindingUniverse.ResolvedType prefixType) {
     // The comment-strip discipline every sibling clause read carries
@@ -1937,11 +1942,15 @@ final class WildcardBindingSuppliers {
     boolean wildcardPresent = false;
     List<String> names = new ArrayList<>();
     for (PermitsAstIndex.SupertypeEntry entry : entries) {
+      // #399: a WILDCARD- or ARRAY-bearing entry is
+      // present-but-never-admitted — the whole clause reads
+      // NON-PARSEABLE (retain), even beside a live sibling: the
+      // javac-rejected shape never silently drops behind one.
+      if (entry.wildcardPresent() || entry.arrayPresent()) {
+        wildcardPresent = true;
+        continue;
+      }
       if (entry.extractable()) {
-        if (entry.wildcardPresent()) {
-          wildcardPresent = true;
-          continue;
-        }
         // spelling(), the same accessor every Universe-side facts
         // reader consumes — ONE accessor across the lanes keeps the
         // textual-fallback parity checkable.
@@ -1985,11 +1994,14 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * #399: a WILDCARD-bearing implements entry is present-but-never-
-   * admitted — the implements clause reads NON-PARSEABLE (retain);
-   * the same observable the extends half's factsExtendsClause
-   * produces. Interface prefixes are exempt (their implementsEntries
-   * ARE the extends list, consumed by the extends half).
+   * #399: a WILDCARD- or ARRAY-bearing implements entry is
+   * present-but-never-admitted — the implements clause reads
+   * NON-PARSEABLE (retain); the same observable the extends half's
+   * factsExtendsClause produces. Interface prefixes are exempt (their
+   * implementsEntries ARE the extends list, consumed by the extends
+   * half). The extractable conjunct is dropped: the never-admitted
+   * flag rides the entry's own shape, and no parse-clean
+   * non-extractable entry escapes it.
    */
   private static boolean implementsWildcardPresent(
       PermitsAstIndex.TypeFacts facts) {
@@ -1998,7 +2010,7 @@ final class WildcardBindingSuppliers {
     }
     for (PermitsAstIndex.SupertypeEntry entry
         : facts.implementsEntries()) {
-      if (entry.extractable() && entry.wildcardPresent()) {
+      if (entry.wildcardPresent() || entry.arrayPresent()) {
         return true;
       }
     }
