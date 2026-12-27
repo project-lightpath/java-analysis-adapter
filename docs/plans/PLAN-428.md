@@ -114,10 +114,18 @@ round-2 findings 6–8):
   `sameFileNestedFinalSuperclassRetains` :2716,
   `binarySuperclassWithSealedSuperinterfaceRetains` :3250 — the S2a predicate
   asserts the retain; the rung-level no-clear-over-reject guard rides S2b.
-- NOT S2a: `blockLocalNamesakeBlocksProven` (:1493–:1571), the :1572–:1838
+- NOT S2a: `blockLocalNamesakeBlocksProven` (:1493), the :1572–:1838
   gate/rung cells, `escapedExtendsInheritedMemberBinds` (:4276),
   `plainExtendsInheritedMemberBinds` (:4309),
   `headerErrorRetainsNeverNonTypeClear` (:4341) — S2b lanes.
+  **Receipted out at RED_01 (round-3-F6 note)**:
+  `blankPackageDottedImportPrefixRetains` (:3868 — the unnamed-package
+  reject fires in the rung consult BEFORE any predicate; resolveDotted
+  null-returns for the blank-package prefix, so the predicate pin cannot
+  discriminate) and `inheritedArmImplementsAsymmetryRetains` (:4238 — the
+  asymmetry lives in the inherited arm's no-extends `clause.implementsClause()`
+  branch inside onDemandSupplierPresent; the fixture is fully legal so every
+  predicate admits it) — both land verbatim with S2b-1's seam cells.
 - WildcardQualifiedNameResolutionTest CREATED with
   `finalInterfaceSubinterfaceAbstains` + its two kind-matrix controls
   (`finalClassSubinterfaceControlResolves`, `recordPrefixImplementsSealedResolves`),
