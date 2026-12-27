@@ -2855,7 +2855,9 @@ final class WildcardBindingUniverse {
       names = new ArrayList<>();
       for (PermitsAstIndex.SupertypeEntry entry
           : facts.implementsEntries()) {
-        if (entry.extractable()) {
+        // #399 (round-2 sweep): a DIRECT-argument wildcard entry is
+        // javac-rejected source — it never names a live supertype.
+        if (entry.extractable() && !entry.wildcardPresent()) {
           names.add(entry.spelling());
         }
       }
@@ -3200,7 +3202,10 @@ final class WildcardBindingUniverse {
       List<PermitsAstIndex.SupertypeEntry> entries, String superSimpleName,
       String superDotted, String packageRelative) {
     for (PermitsAstIndex.SupertypeEntry entry : entries) {
-      if (entry.extractable()
+      // #399 (round-2 sweep): a DIRECT-argument wildcard entry is
+      // javac-rejected source — its clean spelling never names the
+      // sealed declaration.
+      if (entry.extractable() && !entry.wildcardPresent()
           && (entry.spelling().equals(superSimpleName)
               || entry.spelling().equals(superDotted))) {
         return true;
@@ -3214,7 +3219,8 @@ final class WildcardBindingUniverse {
   private static boolean entriesContainSpelling(
       List<PermitsAstIndex.SupertypeEntry> entries, String spelling) {
     for (PermitsAstIndex.SupertypeEntry entry : entries) {
-      if (entry.extractable() && entry.spelling().equals(spelling)) {
+      if (entry.extractable() && !entry.wildcardPresent()
+          && entry.spelling().equals(spelling)) {
         return true;
       }
     }
@@ -3866,7 +3872,9 @@ final class WildcardBindingUniverse {
       List<PermitsAstIndex.SupertypeEntry> entries,
       String... spellings) {
     for (PermitsAstIndex.SupertypeEntry entry : entries) {
-      if (!entry.extractable()) {
+      if (!entry.extractable() || entry.wildcardPresent()) {
+        // #399 (round-2 sweep): a wildcard-bearing entry is
+        // javac-rejected source — never the matched token.
         continue;
       }
       for (String spelling : spellings) {
@@ -5317,12 +5325,13 @@ final class WildcardBindingUniverse {
    * {@code SourceMetadataScanner.typeNames}) STRIP generic
    * arguments, so a wildcard-carrying {@code I<?>} reads the clean
    * "I" and the entry would sail through as an admitted clean name;
-   * a {@code ?} in the masked/stripped clause slice is a wildcard —
-   * a legal type declaration's extends/implements slice cannot
-   * otherwise carry one (the type-parameter section's own
-   * {@code extends} bounds sit at angle depth and never enter the
-   * slice — {@code topLevelKeywordIndex} skips them; literals are
-   * masked; annotation arguments are paren-shielded below).
+   * only a DIRECT type-argument {@code ?} (angle depth 1) is
+    * javac-rejected — nested wildcards are legal Java and never flag
+    * (the probes-wildcard-depth receipts, pinned 17.0.21.1+2);
+    * the type-parameter section's own {@code extends} bounds sit at
+    * angle depth and never enter the slice — {@code
+    * topLevelKeywordIndex} skips them; literals are masked;
+    * annotation arguments are paren-shielded).
    */
   static boolean textualWildcardInClauses(String preparedHeader) {
     int extendsIndex = topLevelKeywordIndex(preparedHeader,
@@ -5380,7 +5389,34 @@ final class WildcardBindingUniverse {
     for (int index = clauseIndex + clauseLength; index < end;
         index++) {
       depths.update(header, index);
-      if (depths.paren == 0 && header.charAt(index) == '?') {
+      // Javac-exact (probes w1-w8, pinned 17.0.21.1+2): only a
+      // DIRECT type-argument wildcard is rejected ("unexpected
+      // type"/parse error — G<?>, G<? extends X>, G<?[]>); NESTED
+      // wildcards are legal Java (G<L<?>>, G<G<?>[]>) — flag '?' only
+      // at the clause's first angle level.
+      if (depths.paren == 0 && depths.angle == 1
+          && header.charAt(index) == '?') {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The permits slice's DIRECT-argument wildcard scan (#399): same
+   * javac-exact depth-1 discipline as {@link #sliceContainsWildcard}
+   * (probe w9: {@code permits G<?>} is a parse error; nested
+   * wildcards are legal), over the closed slice
+   * [from, close).
+   */
+  private static boolean permitsSliceWildcardPresent(
+      String superHeader, int from, int close) {
+    HeaderDepths depths = new HeaderDepths();
+    for (int index = from; index < close && index < superHeader.length();
+        index++) {
+      depths.update(superHeader, index);
+      if (depths.paren == 0 && depths.angle == 1
+          && superHeader.charAt(index) == '?') {
         return true;
       }
     }
@@ -5410,8 +5446,15 @@ final class WildcardBindingUniverse {
     int extendsIndex = topLevelKeywordIndex(header, "extends", 0);
     boolean interfacePrefix = "interface".equals(typeKind(prefixType));
     // The both-slices rule: an interface with BOTH
-    // clauses is javac-ILLEGAL — both slices read; the illegal
-    // implements entries ARE the reject signal for the kind gate.
+    // clauses is javac-ILLEGAL — both slices read so the entries
+    // reach the consult. The REJECT fires upstream, never in this
+    // consult's kind gate (round-2 union, WBU:5400 — verified): on
+    // the facts path the shape is a header PARSE error
+    // (probes-pin17/p1, "'{' expected") retained by
+    // hierarchyEdgesValid's parseErrorsInHeader gate; on the textual
+    // fallback plainInterfaceWithImplements rejects. The entries are
+    // the reject SIGNAL only in the sense that they mark the shape
+    // for those gates.
     if (interfacePrefix && extendsIndex >= 0 && implementsIndex >= 0) {
       List<String> both = new ArrayList<>(
           clauseNames(header, extendsIndex, "extends".length()));
@@ -5789,6 +5832,11 @@ final class WildcardBindingUniverse {
       return ImplementsTargetVerdict.REJECT;
     }
     resolvedSupertypes.add(supertype);
+    // Hoisted ONCE (round-2 union perf): superclassIsSealed is a
+    // parsedFactsAt-consulting read reused by the #404 gate and the
+    // SKIP arm below.
+    boolean targetIsSealed = superclassIsSealed(supertype.file(),
+        supertype.declarationStart());
     // #404 (the r16-3 superclass-arm twin): a resolved implements
     // target carrying permits WITHOUT the sealed modifier is
     // javac-rejected source ("invalid permits clause") — reject
@@ -5801,8 +5849,7 @@ final class WildcardBindingUniverse {
     // textual fallback gates the MALFORMED permits shape FIRST
     // (malformedPermitsIndex returns -1 where positionalPermitsIndex
     // alone would read absent over `permits {`).
-    if (!superclassIsSealed(supertype.file(),
-            supertype.declarationStart())) {
+    if (!targetIsSealed) {
       PermitsAstIndex.TypeFacts targetFacts = parsedFactsAt(
           supertype.file(), supertype.declarationStart());
       boolean permitsWithoutSealed;
@@ -5828,8 +5875,7 @@ final class WildcardBindingUniverse {
     // interface IS a valid supertype (javac's Attr.checkBase only
     // requires the INTERFACE flag) — never an isAnnotation
     // reject here (the false-UNPROVABLE direction).
-    if (!superclassIsSealed(supertype.file(),
-            supertype.declarationStart())) {
+    if (!targetIsSealed) {
       return ImplementsTargetVerdict.SKIP;
     }
     // A sealed direct supertype exists: the modifier
@@ -5931,6 +5977,16 @@ final class WildcardBindingUniverse {
     if (permitsIndex >= close) {
       return false;
     }
+    // #399 (round-2 union, WBU:5925): a DIRECT type-argument wildcard
+    // in a permits entry is javac-rejected (parse error — probe
+    // probes-wildcard-depth/w9); typeNames strips the arguments, so
+    // the entry would reduce to a clean name and could false-admit
+    // over the error-typed header. The depth-1 discipline matches
+    // sliceContainsWildcard (nested wildcards are legal Java).
+    if (permitsSliceWildcardPresent(superHeader,
+        permitsIndex + "permits".length(), close)) {
+      return false;
+    }
     List<String> permitted = SourceMetadataScanner.typeNames(
         superHeader.substring(permitsIndex + "permits".length(), close));
     // D01: prefixSimpleName is the declaration's OWN identifier
@@ -5947,13 +6003,11 @@ final class WildcardBindingUniverse {
       }
     }
     if (prefixSimpleName == null) {
-      // UNREACHABLE for source-resolved prefixes — the start comes
-      // from typeDeclarations-backed resolution, so the loop above
-      // always finds the declaration; the split serves other callers.
-      String declared = prefixType.declaredName();
-      prefixSimpleName = declared.substring(
-          Math.max(declared.lastIndexOf('$'),
-              declared.lastIndexOf('.')) + 1);
+      // Fail-closed (round-2 union): the fallback is dead for every
+      // in-tree caller (both callers pass typeDeclarations-backed
+      // ResolvedTypes), and a naive split would reintroduce the D01
+      // mis-split — retain, never the split.
+      return false;
     }
     // D01: the dotted form ($-joins become dots) and its
     // package-relative reading against the SUPERCLASS's package.

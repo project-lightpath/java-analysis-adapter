@@ -1537,11 +1537,7 @@ final class WildcardOnDemandSupplierRungTest {
    * sealedSuperinterfaceAdmits with the STRIPPED spellings the
    * production entries read produces).
    *
-   * <p>Q17bh (pin — the slice probes): generic strips and resolves;
-   * the annotation-qualified arm carries a TYPE_USE fixture
-   * annotation — the facts path strips it and resolves (the
-   * over-decline stays scoped to the textual fallback, whose slice
-   * cannot strip the annotation).
+   * <p>Q17bh (pin — the slice probes, round-2 union scope note): the cell pins the CONSULT's contract over the supplied list — the strip itself is the entries read's job (pinned by the n399 hierarchyAdmits cells that drive the production reads); generic strips and resolves; the annotation-qualified arm carries a TYPE_USE fixture annotation — the facts path strips it and resolves (the over-decline stays scoped to the textual fallback, whose slice cannot strip the annotation).
    */
   @Test
   void sliceProbeGenericAndAnnotationQualifiedNames()
@@ -2368,9 +2364,12 @@ final class WildcardOnDemandSupplierRungTest {
             + "}\n");
     write(root, "demo/Usage.java",
         usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    // Round-2 union reshape: the production comment-strip read
+    // (implementsNames/preparedHeaderOf) must be DRIVEN — a hand-minted
+    // List.of("Iface") pins nothing on the strip axis.
     Assertions.assertTrue(
-        sealedSuperinterfaceAdmits("q17ag-commented-implements",
-            root, "p.Child", List.of("Iface")),
+        hierarchyAdmits("q17ag-commented-implements", root,
+            "p.Child"),
         "the commented name is stripped — the ordinary-only"
             + " implements keeps the plain clear");
   }
@@ -2543,24 +2542,19 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Decision: a WILDCARD nested under an ARRAY type argument is
-   * present-but-never-admitted — assertFalse on hierarchyEdgesValid
-   * (#399's ArrayTypeTree arm, the facts path).
+   * Decision: a NESTED wildcard (under an array type argument) is
+   * LEGAL Java — assertTrue on hierarchyEdgesValid (round-2 union,
+   * probe w4: G&lt;G&lt;?&gt;[]&gt; compiles clean; the round-1 cell
+   * wrongly pinned the over-decline as design).
    *
-   * <p>#399 (RED, round-1 union matrix gap): {@code implements
-   * I<Box<?>[]>} — the type argument is an ArrayTypeTree wrapping a
-   * parameterized element, so the wildcard sits under the ARRAY
-   * arm, not a type-argument slot; without the ArrayTypeTree
-   * recursion the wildcardPresent flag reads false, the entry
-   * reduces to the clean "I", and the consult would admit. The
-   * shape is javac-legal ({@code Box<?>[]} is a valid type), so the
-   * retain is the #399 design's deliberate ABSTENTION
-   * (present-but-never-admitted) — never a clear over a
-   * wildcard-bearing entry.
+   * <p>#399 (round-2 correction): only a DIRECT type-argument
+   * wildcard is javac-rejected (w1/w3/w8); a wildcard nested under
+   * an ARRAY element type is legal ({@code Box<?>[]} is a valid
+   * type) and the depth-1 facts read must NOT flag it — the edge
+   * admits.
    */
   @Test
-  void wildcardArrayTypeArgumentImplementsEntryRetains()
-      throws IOException {
+  void nestedWildcardUnderArrayAdmits() throws IOException {
     Path root = root("n399-array-type-arg-implements");
     write(root, "p/I.java",
         "package p;\n"
@@ -2574,12 +2568,43 @@ final class WildcardOnDemandSupplierRungTest {
         "package p;\n"
             + "public final class C implements I<Box<?>[]> {\n"
             + "}\n");
-    Assertions.assertFalse(
+    Assertions.assertTrue(
         hierarchyAdmits("n399-array-type-arg-implements", root,
             "p.C"),
-        "a wildcard nested under an array type argument still reads"
-            + " wildcardPresent through the ArrayTypeTree arm — the"
-            + " entry is present-but-never-admitted (#399)");
+        "a wildcard nested under an array type argument is legal"
+            + " Java — the depth-1 wildcard read must not flag it"
+            + " (#399 round-2)");
+  }
+
+  /**
+   * Decision: a NESTED type-argument wildcard is LEGAL Java —
+   * assertTrue on hierarchyEdgesValid (round-2 union HIGH's repro,
+   * probe w2: G&lt;L&lt;?&gt;&gt; compiles clean).
+   *
+   * <p>#399 (round-2 correction): the round-1 recursive scan flagged
+   * ANY wildcard and over-declined this legal shape; the depth-1
+   * design admits it.
+   */
+  @Test
+  void nestedWildcardArgumentAdmits() throws IOException {
+    Path root = root("n399-nested-wildcard-implements");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I<T> permits C {\n"
+            + "}\n");
+    write(root, "p/L.java",
+        "package p;\n"
+            + "public interface L<X> {\n"
+            + "}\n");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "public final class C implements I<L<?>> {\n"
+            + "}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("n399-nested-wildcard-implements", root,
+            "p.C"),
+        "a nested wildcard is legal Java — the edge admits (#399"
+            + " round-2)");
   }
 
   /**

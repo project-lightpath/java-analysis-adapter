@@ -1332,19 +1332,22 @@ final class WildcardBindingSuppliers {
    * spelling reaches the gates; R18-6's unnamed-package retain and
    * R17-4's non-sealed retain ride the no-extends arm).
    *
-   * <p>Recursion guard (R1-6): the inherited consult's
-   * {@code fullUniverseTypeFile} call must receive the CALLER'S
-   * guard set VERBATIM — minting a fresh set at the inherited
-   * resolution would recurse to StackOverflowError on the cyclic
-   * shape. Both production callers (the facts lane and the textual
-   * degradation lane of this consult) pass {@code null} at entry —
-   * one persistent set per entry — and the ladder threads its live
-   * set; the guard set rides through
-   * {@code directMemberEdgeValid}/{@code hierarchyEdgesValid} into
-   * their own resolutions. The #400 declaration-IDENTITY set is a
-   * SEPARATE per-admission set that {@code hierarchyEdgesValid}
-   * mints fresh — it is not the recursion guard and does not thread
-   * here (the supplier-lane cross-clause dup is the #400 follow-up's
+   * <p>Recursion guard (R1-6, round-2 union reword): the inherited
+   * consult's {@code fullUniverseTypeFile} call must receive the
+   * CALLER'S guard set VERBATIM — minting a fresh set at the
+   * inherited resolution would recurse to StackOverflowError on the
+   * cyclic shape. Both production callers (the facts lane and the
+   * textual degradation lane of this consult) pass {@code null} at
+   * entry — and a NULL entry mints a FRESH {@code HashSet} PER
+   * fullUniverseTypeFile CONSULT (Universe's null-guard), not one
+   * persistent set per entry: the entry's sibling consults (the
+   * superclass resolution, the hierarchy edges' per-name
+   * resolutions) each carry their own bounded guard; recursion is
+   * bounded per-consult, and the ladder threads its live set when
+   * it has one. The #400 declaration-IDENTITY set is a SEPARATE
+   * per-admission set that {@code hierarchyEdgesValid} mints fresh
+   * — it is not the recursion guard and does not thread here (the
+   * supplier-lane cross-clause dup is the #400 follow-up's
    * registered residual).
    */
   static boolean onDemandSupplierPresent(
@@ -1363,7 +1366,11 @@ final class WildcardBindingSuppliers {
     // R18-6: a resolved prefix in the UNNAMED
     // package makes the import javac-INVALID (JLS 7.5.1/7.5.3) —
     // the consult retains (supplier-UNKNOWN), never a PROVEN over
-    // the invalid import line.
+    // the invalid import line. The retain is UNCONDITIONAL by
+    // probe (probes-r18-6/u1+u2, pinned 17.0.21.1+2): even the
+    // same-unnamed-package single-static shape is javac-rejected
+    // ("cannot find symbol") — the round-2 union's proposed legal
+    // shape does not exist; importerPackage is not a gate input.
     if (prefixType.file().packageName().isBlank()) {
       return true;
     }
@@ -1379,17 +1386,19 @@ final class WildcardBindingSuppliers {
         memberTypesOfName(prefixType.file(), prefixType.declaredName(),
             prefixType.declarationStart(), simpleName);
     if (!memberTypes.isEmpty()) {
+      // Determinate FIRST (round-2 union perf): a MULTI-member prefix
+      // retains either way (both arms return true), so the expensive
+      // hierarchy validation is skipped for it — behavior identical,
+      // the O(resolutions) walk saved.
+      if (memberTypes.size() > 1) {
+        return true;
+      }
       // R17-2/3/4: immediate-edge validation
       // runs BEFORE the direct-member clear — an error-typed edge
       // RETAINS the supplier, never a PROVEN over the illegal
       // hierarchy; the A6 exemption keeps the binary-superclass
       // clear.
       if (!directMemberEdgeValid(scanner, prefixType, inProgress)) {
-        return true;
-      }
-      // Determinate: the declared member cuts the inherited chain
-      // (JLS 8.5); the inherited consult never runs.
-      if (memberTypes.size() > 1) {
         return true;
       }
       SourceMetadataScannerState.TypeInfo member = memberTypes.get(0);

@@ -23,7 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
  *
  * <p>Every cell is deterministic and fires under any user.
  */
-final class WildcardQualifiedNameResolutionTest {
+final class WildcardSealedModifierKindMatrixTest {
 
   @TempDir
   Path temp;

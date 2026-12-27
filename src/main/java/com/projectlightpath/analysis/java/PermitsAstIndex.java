@@ -525,39 +525,33 @@ final class PermitsAstIndex {
   }
 
   /**
-   * True when the type expression's arguments contain a WILDCARD
-   * (#399): the scan is RECURSIVE over the discarded type arguments
-   * ({@code Box<Pair<?,?>>} nests — the inner wildcard is reached
-   * through the outer argument list), the type-use annotation wrapper,
-   * and the parameterized head alike — plus the ARRAY-TYPE arm
-   * ({@code I<Box<?>[]>} — the wildcard sits under the element type,
-   * not a type argument slot) and the MEMBER-SELECT qualifier arm
-   * ({@code I<p.Box<?>>} — a wildcarded qualifier's expression is
-   * scanned too), the two grammar arms the type-argument recursion
-   * missed (the round-1 union matrix gap).
+   * True when the type expression carries a DIRECT type-argument
+   * WILDCARD (#399): javac rejects only a first-level argument
+   * wildcard in a supertype/permits entry ("unexpected type" /
+   * parse error — G&lt;?&gt;, G&lt;? extends X&gt;, G&lt;?[]&gt;);
+   * NESTED wildcards are legal Java (G&lt;L&lt;?&gt;&gt;,
+   * G&lt;G&lt;?&gt;[]&gt;, p.G&lt;?&gt;'s qualifier is the head, not an
+   * argument) and must not flag — the round-2 union's over-decline
+   * findings, probe receipts probes-wildcard-depth/w1-w8 under the
+   * pinned 17.0.21.1+2. Annotation wrappers unwrap; the entry's OWN
+   * argument list is the only level scanned.
    */
   private static boolean containsWildcard(Tree t) {
-    if (t instanceof WildcardTree) {
-      return true;
+    Tree unwrapped = t;
+    while (unwrapped instanceof AnnotatedTypeTree annotated) {
+      unwrapped = annotated.getUnderlyingType();
     }
-    if (t instanceof AnnotatedTypeTree annotated) {
-      return containsWildcard(annotated.getUnderlyingType());
+    if (!(unwrapped instanceof ParameterizedTypeTree parameterized)) {
+      return false;
     }
-    if (t instanceof ParameterizedTypeTree parameterized) {
-      if (containsWildcard(parameterized.getType())) {
+    for (Tree argument : parameterized.getTypeArguments()) {
+      Tree arg = argument;
+      while (arg instanceof AnnotatedTypeTree ann) {
+        arg = ann.getUnderlyingType();
+      }
+      if (arg instanceof WildcardTree) {
         return true;
       }
-      for (Tree argument : parameterized.getTypeArguments()) {
-        if (containsWildcard(argument)) {
-          return true;
-        }
-      }
-    }
-    if (t instanceof ArrayTypeTree array) {
-      return containsWildcard(array.getType());
-    }
-    if (t instanceof MemberSelectTree memberSelect) {
-      return containsWildcard(memberSelect.getExpression());
     }
     return false;
   }
