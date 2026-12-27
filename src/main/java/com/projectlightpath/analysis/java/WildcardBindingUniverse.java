@@ -5098,10 +5098,14 @@ final class WildcardBindingUniverse {
   /**
    * The R17-3 sealed-permits admission for the supplier lanes: same-file
    * delegates to {@link #sealedPermitsOccurrence}; CROSS-FILE is the
-   * supplier lane's DIRECTIONAL extension: a sealed
-   * superclass OMITTING the permits clause admits only same-CU
-   * canonical subtypes (JLS 8.1.6), an explicit clause must LIST the
-   * prefix, and the extending declaration must carry the
+   * supplier lane's DIRECTIONAL extension: a sealed superclass's
+   * EXPLICIT permits clause must LIST one of the prefix's admissible
+   * spellings ({@link #permitsEntryAdmitsSupertype}), a sealed
+   * superclass OMITTING the permits clause REJECTS
+   * ({@link #permitsEntryAdmitsSupertype}'s permits-omitted arm
+   * returns false — the same-CU permits-omitted INFERENCE is the
+   * same-file arm's own, delegated below, and never fires
+   * cross-file), and the extending declaration must carry the
    * sealed-hierarchy modifier. A permits clause on a NON-sealed
    * superclass rejects (r16-3); a NON-SEALED prefix over a non-sealed
    * superclass rejects (R17-4).
@@ -5145,6 +5149,12 @@ final class WildcardBindingUniverse {
       if (malformedPermitsIndex(superHeader, 0) >= 0) {
         return false;
       }
+    } else if (crossFileFacts.parseErrorsInHeader() > 0) {
+      // A recovered-but-error-typed header can parse permits back
+      // EMPTY or drop the sealed flag — both fail-open directions
+      // closed here (the plan-§4 uniform gate, firing for BOTH the
+      // sealed and non-sealed branches below).
+      return false;
     }
     boolean sealedSuperclass = superclassIsSealed(
         resolved.file(), resolved.declarationStart());
@@ -5152,25 +5162,16 @@ final class WildcardBindingUniverse {
     // PARSED permits presence when the index owns the file (an escaped
     // \u0070ermits spelling is invisible to the textual scan); a
     // SEALED superclass's permits are LEGAL — the gate is non-sealed
-    // branch only.
-    int permitsIndex;
-    if (crossFileFacts != null) {
-      // A recovered-but-error-typed header can parse permits back EMPTY
-      // or drop the sealed flag — both fail-open directions closed
-      // here.
-      if (crossFileFacts.parseErrorsInHeader() > 0) {
-        return false;
-      }
-      permitsIndex = (!sealedSuperclass
-          && !crossFileFacts.permits().isEmpty()) ? 0 : -1;
-    } else {
-      permitsIndex = positionalPermitsIndex(superHeader, 0);
-    }
+    // branch only, so the permits index is computed INSIDE the branch
+    // (consumed nowhere else, behavior identical).
     if (!sealedSuperclass) {
       // r16-3 unchanged; R18-2: the
       // sealed direct supertype may be a SUPERINTERFACE (JLS 8.1.1.2)
       // — the R17-4 reject fires only when NO sealed direct
       // supertype admits the prefix.
+      int permitsIndex = crossFileFacts != null
+          ? (!crossFileFacts.permits().isEmpty() ? 0 : -1)
+          : positionalPermitsIndex(superHeader, 0);
       if (permitsIndex >= 0) {
         return false;
       }
@@ -5188,8 +5189,11 @@ final class WildcardBindingUniverse {
     // SHARED permitsEntryAdmitsSupertype consult. §35 + F1: the
     // cross-file sealed-superclass and superinterface admissions must
     // BOTH pass; the flag form subsumes the empty-implements guard.
+    // The pre-built superHeader is REUSED (the facts==null arm
+    // already paid the strip+mask chain; a null header means the
+    // facts arm owns the file and the consult builds its own).
     return permitsEntryAdmitsSupertype(scanner, resolved, prefixType,
-        inProgress)
+        inProgress, superHeader)
         && sealedSuperinterfaceAdmits(scanner, prefixType,
             implementsNames(prefixType), inProgress, true);
   }
@@ -5251,6 +5255,11 @@ final class WildcardBindingUniverse {
       }
       List<String> implementsNames = implementsNames(prefixType);
       if (!implementsNames.isEmpty()) {
+        // REGISTERED RESIDUAL (#400 follow-up, the ~5475 union row):
+        // the fresh set means a cross-clause duplicate reaching this
+        // consult through the NON-sealed branch (where the superclass
+        // half is NOT a sealed adjudication) does not dedup — see the
+        // 6-arg sealedSuperinterfaceAdmits javadoc.
         return sealedSuperinterfaceAdmits(scanner, prefixType,
             implementsNames, inProgress);
       }
@@ -5298,6 +5307,86 @@ final class WildcardBindingUniverse {
             prefixType.file(), prefixType.declarationStart())));
   }
 
+  /**
+   * #399 (the TEXTUAL lane): a WILDCARD token inside the extends or
+   * implements clause SLICE of the comment-stripped, literal-masked
+   * header — the textual counterpart of the facts lane's
+   * {@code wildcardPresent} entry flag. The textual readers
+   * ({@link #implementsNames}, the Suppliers-side
+   * {@code parseExtendsClause} via
+   * {@code SourceMetadataScanner.typeNames}) STRIP generic
+   * arguments, so a wildcard-carrying {@code I<?>} reads the clean
+   * "I" and the entry would sail through as an admitted clean name;
+   * a {@code ?} in the masked/stripped clause slice is a wildcard —
+   * a legal type declaration's extends/implements slice cannot
+   * otherwise carry one (the type-parameter section's own
+   * {@code extends} bounds sit at angle depth and never enter the
+   * slice — {@code topLevelKeywordIndex} skips them; literals are
+   * masked; annotation arguments are paren-shielded below).
+   */
+  static boolean textualWildcardInClauses(String preparedHeader) {
+    int extendsIndex = topLevelKeywordIndex(preparedHeader,
+        "extends", 0);
+    if (extendsIndex >= 0
+        && sliceContainsWildcard(preparedHeader, extendsIndex,
+            "extends".length(), true)) {
+      return true;
+    }
+    int implementsIndex = topLevelKeywordIndex(preparedHeader,
+        "implements", 0);
+    return implementsIndex >= 0
+        && sliceContainsWildcard(preparedHeader, implementsIndex,
+            "implements".length(), false);
+  }
+
+  /**
+   * The clause slice's wildcard scan — the clauseNames/clauseEnd END
+   * discipline (the extends arm's top-level implements cap, the
+   * positional permits cap, the top-level brace cap), PAREN-SHIELDED
+   * (an annotation argument's ternary {@code ?} never reads as a
+   * wildcard; a supertype-position wildcard never sits inside
+   * parens). Package-private: the Suppliers-side textual
+   * parseExtendsClause reuses it (one slice-wildcard discipline
+   * across the lanes).
+   */
+  static boolean sliceContainsWildcard(
+      String header, int clauseIndex, int clauseLength,
+      boolean extendsClause) {
+    int end = header.length();
+    int permitsIndex = positionalPermitsIndex(header, clauseIndex);
+    if (permitsIndex >= 0) {
+      end = permitsIndex;
+    }
+    if (extendsClause) {
+      int topLevelImplements = topLevelKeywordIndex(header,
+          "implements", clauseIndex);
+      if (topLevelImplements >= 0) {
+        end = Math.min(end, topLevelImplements);
+      }
+    }
+    HeaderDepths braceDepths = new HeaderDepths();
+    for (int index = clauseIndex; index < header.length(); index++) {
+      braceDepths.update(header, index);
+      if (braceDepths.paren == 0 && braceDepths.angle == 0
+          && header.charAt(index) == '{') {
+        end = Math.min(end, index);
+        break;
+      }
+    }
+    if (end <= clauseIndex + clauseLength) {
+      return false;
+    }
+    HeaderDepths depths = new HeaderDepths();
+    for (int index = clauseIndex + clauseLength; index < end;
+        index++) {
+      depths.update(header, index);
+      if (depths.paren == 0 && header.charAt(index) == '?') {
+        return true;
+      }
+    }
+    return false;
+  }
+
   static List<String> implementsNames(
       WildcardBindingUniverse.ResolvedType prefixType,
       String preparedHeader) {
@@ -5310,10 +5399,12 @@ final class WildcardBindingUniverse {
     // (D3-T8 — a commented name must never feed typeNames).
     String header = preparedHeader;
     // An
-    // INTERFACE prefix's supertypes ride the EXTENDS clause; a class
-    // with both reads both lists. An interface's (javac-illegal)
-    // IMPLEMENTS entries must not silently vanish for the
-    // Universe-internal consumers — the interface-with-implements
+    // INTERFACE prefix's supertypes ride the EXTENDS clause; a CLASS
+    // prefix with BOTH clauses reads ONLY the implements slice here
+    // (the extends half owns the superclass edge through its own
+    // consult — implementsNames never reports it). An interface's
+    // (javac-illegal) IMPLEMENTS entries must not silently vanish
+    // for the Universe-internal consumers — the interface-with-implements
     // shape reads BOTH slices so the kind gate downstream rejects.
     int implementsIndex = topLevelKeywordIndex(header, "implements", 0);
     int extendsIndex = topLevelKeywordIndex(header, "extends", 0);
@@ -5490,6 +5581,11 @@ final class WildcardBindingUniverse {
       WildcardBindingUniverse.ResolvedType prefixType,
       List<String> implementsNames,
       Set<String> inProgress) {
+    // REGISTERED RESIDUAL (#400 follow-up): the fresh set here means
+    // a cross-clause extends-vs-implements duplicate reaching the
+    // consult through the SUPPLIER lane does not dedup — threading
+    // would false-retain legal interface multi-name extends (see the
+    // 6-arg form's javadoc).
     return sealedSuperinterfaceAdmits(scanner, prefixType,
         implementsNames, inProgress, false, new HashSet<>());
   }
@@ -5509,17 +5605,38 @@ final class WildcardBindingUniverse {
       List<String> implementsNames,
       Set<String> inProgress,
       boolean sealedSuperclassPresent) {
+    // REGISTERED RESIDUAL (#400 follow-up): the fresh set here means
+    // a cross-clause extends-vs-implements duplicate reaching the
+    // consult through the SUPPLIER lane does not dedup — threading
+    // would false-retain legal interface multi-name extends (see the
+    // 6-arg form's javadoc).
     return sealedSuperinterfaceAdmits(scanner, prefixType,
         implementsNames, inProgress, sealedSuperclassPresent,
         new HashSet<>());
   }
 
   /**
-   * The #400 declaration-identity form: the caller threads the SHARED
-   * resolved-identity set across the extends AND implements halves of
-   * {@code hierarchyEdgesValid} — an implements target resolving to a
-   * declaration the extends half already resolved is a repeated
-   * supertype ("repeated interface") and rejects.
+   * The #400 declaration-identity form: the
+   * {@code hierarchyEdgesValid} caller threads the SHARED
+   * resolved-identity set across the extends AND implements halves —
+   * an implements target resolving to a declaration the extends half
+   * already resolved is a repeated supertype ("repeated interface")
+   * and rejects. The SUPPLIER-LANE delegations (the 4/5-arg forms
+   * below) mint FRESH sets: that divergence is a REGISTERED RESIDUAL
+   * (the #400 follow-up) — threading the caller's set through the
+   * supplier lane would false-retain a legal
+   * {@code interface D extends A, B} (implementsNames of an
+   * interface prefix IS its extends list, so the shared set
+   * self-dedups the very name the caller just resolved), so the
+   * cross-lane duplicate stays un-caught there by design until the
+   * follow-up separates the two lanes' identity scopes.
+   *
+   * <p>#399 entry gate: a wildcard token in the prefix's
+   * extends/implements clause SLICE retains — the consult consumes
+   * the always-textual {@link #implementsNames}, which strips the
+   * generic arguments ({@code I<?>} reads "I"); the textual-slice
+   * predicate is the facts lane's {@code wildcardPresent}
+   * observable, mirrored.
    */
   static boolean sealedSuperinterfaceAdmits(
       SourceMetadataScanner scanner,
@@ -5528,6 +5645,13 @@ final class WildcardBindingUniverse {
       Set<String> inProgress,
       boolean sealedSuperclassPresent,
       Set<String> preResolvedIdentities) {
+    // #399 (the TEXTUAL lane's own gate): a wildcard in the prefix's
+    // clause slice makes the implements entries
+    // present-but-never-admitted — retain, never a clear over the
+    // shape javac rejects.
+    if (textualWildcardInClauses(preparedHeaderOf(prefixType))) {
+      return false;
+    }
     boolean prefixHasModifier = extendingDeclarationHasSealedModifier(
         prefixType.file(), prefixType.declaredName())
         // Records and enums are IMPLICITLY FINAL — legal permitted
@@ -5670,15 +5794,26 @@ final class WildcardBindingUniverse {
     // javac-rejected source ("invalid permits clause") — reject
     // before the kind/sealed checks, never a clear over the
     // error-typed hierarchy; ordinary non-sealed targets fall
-    // through unchanged.
+    // through unchanged. The plan-§4 UNIFORM gate every sibling
+    // #404/r16-3 arm applies: the facts arm also rejects on
+    // parseErrorsInHeader > 0 (a recovered-but-error header can
+    // parse permits back EMPTY — the fail-open direction), and the
+    // textual fallback gates the MALFORMED permits shape FIRST
+    // (malformedPermitsIndex returns -1 where positionalPermitsIndex
+    // alone would read absent over `permits {`).
     if (!superclassIsSealed(supertype.file(),
             supertype.declarationStart())) {
       PermitsAstIndex.TypeFacts targetFacts = parsedFactsAt(
           supertype.file(), supertype.declarationStart());
-      boolean permitsWithoutSealed = targetFacts != null
-          ? !targetFacts.permits().isEmpty()
-          : positionalPermitsIndex(preparedHeaderOf(supertype), 0)
-              >= 0;
+      boolean permitsWithoutSealed;
+      if (targetFacts != null) {
+        permitsWithoutSealed = targetFacts.parseErrorsInHeader() > 0
+            || !targetFacts.permits().isEmpty();
+      } else {
+        String targetHeader = preparedHeaderOf(supertype);
+        permitsWithoutSealed = malformedPermitsIndex(targetHeader, 0) >= 0
+            || positionalPermitsIndex(targetHeader, 0) >= 0;
+      }
       if (permitsWithoutSealed) {
         return ImplementsTargetVerdict.REJECT;
       }
@@ -5736,10 +5871,38 @@ final class WildcardBindingUniverse {
       WildcardBindingUniverse.ResolvedType supertype,
       WildcardBindingUniverse.ResolvedType prefixType,
       Set<String> inProgress) {
-    String superHeader = SourceMetadataScanner.maskStringLiterals(
+    return permitsEntryAdmitsSupertype(scanner, supertype, prefixType,
+        inProgress, null);
+  }
+
+  /**
+   * The 5-arg form: a CALLER-PREPARED header (the comment-stripped,
+   * literal-masked chain, built ONCE by a caller that already paid
+   * it) is reused; NULL builds it here (the same chain — the two
+   * spellings are byte-identical, the S2a round-1 union's redundant
+   * re-construction fold). The header selection is its own helper —
+   * the NPath cost of the fold must not ride the admission body.
+   */
+  private static String preparedOrBuiltHeader(
+      WildcardBindingUniverse.ResolvedType supertype,
+      String preparedSuperHeader) {
+    if (preparedSuperHeader != null) {
+      return preparedSuperHeader;
+    }
+    return SourceMetadataScanner.maskStringLiterals(
         SourceMetadataScanner.stripComments(
             headerAtDeclaration(supertype.file(),
                 supertype.declarationStart())));
+  }
+
+  private static boolean permitsEntryAdmitsSupertype(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType supertype,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      Set<String> inProgress,
+      String preparedSuperHeader) {
+    String superHeader =
+        preparedOrBuiltHeader(supertype, preparedSuperHeader);
     if (malformedPermitsIndex(superHeader, 0) >= 0) {
       return false;
     }

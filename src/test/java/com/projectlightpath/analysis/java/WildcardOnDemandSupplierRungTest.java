@@ -990,7 +990,9 @@ final class WildcardOnDemandSupplierRungTest {
    * implements-only prefix over a sealed interface — javac rejects
    * (the modifier requirement); the A3(ii) early return answers
    * !declaresNonSealed = true today — the false DEFINITE site. Must
-   * retain.
+   * retain. Fixture legality (round-1 union): the permits entry
+   * names the prefix itself, so the missing modifier is the
+   * fixture's ONLY javac error.
    */
   @Test
   void plainImplementsOnlyPrefixOverSealedInterfaceRetains()
@@ -998,7 +1000,7 @@ final class WildcardOnDemandSupplierRungTest {
     Path root = root("q17ta-plain-implements-only");
     write(root, "p/I.java",
         "package p;\n"
-            + "public sealed interface I permits GoodChild {\n"
+            + "public sealed interface I permits Child {\n"
             + "}\n");
     write(root, "p/Child.java",
         "package p;\n"
@@ -1176,7 +1178,7 @@ final class WildcardOnDemandSupplierRungTest {
     Path plainRoot = root("q17x-plain-samefile-sealed");
     write(plainRoot, "p/PlainChild.java",
         "package p;\n"
-            + "sealed interface I permits GoodChild {\n"
+            + "sealed interface I permits PlainChild {\n"
             + "}\n"
             + "public class PlainChild implements I {\n"
             + "  private @interface Path { String value() default \"\"; }\n"
@@ -2489,9 +2491,9 @@ final class WildcardOnDemandSupplierRungTest {
     Path root = root("d03-implements-not-swallowed");
     write(root, "p/I.java",
         "package p;\n"
-            + "public interface A {\n"
+            + "interface A {\n"
             + "}\n"
-            + "public interface B {\n"
+            + "interface B {\n"
             + "}\n"
             + "public interface I extends A implements B {\n"
             + "}\n");
@@ -2504,16 +2506,22 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: a WILDCARD implements entry is present-but-never-
-   * admitted — assertFalse on sealedSuperinterfaceAdmits with the
-   * raw clause spelling (#399).
+   * admitted — assertFalse on hierarchyEdgesValid (#399, the facts
+   * path's machinery: implementsWildcardPresent at the shape gate).
    *
    * <p>#399 (RED): a permitted final prefix implementing the sealed
    * generic interface through a WILDCARD type argument
    * ({@code implements I<?>}) — absent the wildcard the prefix is a
    * legal admitted subtype (the fixture's ONLY defect is the
-   * wildcard); the pre-fix spelling reduction strips the wildcard to
-   * "I" and the consult would admit over the shape javac rejects.
-   * The wildcardPresent entry must retain.
+   * wildcard — javac "unexpected type"; the interface IS generic, so
+   * the wildcard would be legal nested, {@code I<Box<?>>}, but is
+   * illegal as the supertype's own argument); the pre-fix spelling
+   * reduction strips the wildcard to "I" and the consult would
+   * admit over the shape javac rejects. Re-routed (round-1 union):
+   * the cell now drives the PRODUCTION machinery end-to-end — the
+   * prefix's own facts/implements read detects the wildcard — never
+   * a hand-minted {@code List.of("I<?>")} spelling no production
+   * read produces.
    */
   @Test
   void wildcardArgumentImplementsEntryRetains() throws IOException {
@@ -2527,11 +2535,51 @@ final class WildcardOnDemandSupplierRungTest {
             + "public final class C implements I<?> {\n"
             + "}\n");
     Assertions.assertFalse(
-        sealedSuperinterfaceAdmits("n399-wildcard-implements-entry",
-            root, "p.C", List.of("I<?>")),
+        hierarchyAdmits("n399-wildcard-implements-entry", root,
+            "p.C"),
         "a wildcard-carrying implements entry is present-but-"
-            + "never-admitted — the consult retains over the"
+            + "never-admitted — the edge validation retains over the"
             + " wildcard shape (#399)");
+  }
+
+  /**
+   * Decision: a WILDCARD nested under an ARRAY type argument is
+   * present-but-never-admitted — assertFalse on hierarchyEdgesValid
+   * (#399's ArrayTypeTree arm, the facts path).
+   *
+   * <p>#399 (RED, round-1 union matrix gap): {@code implements
+   * I<Box<?>[]>} — the type argument is an ArrayTypeTree wrapping a
+   * parameterized element, so the wildcard sits under the ARRAY
+   * arm, not a type-argument slot; without the ArrayTypeTree
+   * recursion the wildcardPresent flag reads false, the entry
+   * reduces to the clean "I", and the consult would admit. The
+   * shape is javac-legal ({@code Box<?>[]} is a valid type), so the
+   * retain is the #399 design's deliberate ABSTENTION
+   * (present-but-never-admitted) — never a clear over a
+   * wildcard-bearing entry.
+   */
+  @Test
+  void wildcardArrayTypeArgumentImplementsEntryRetains()
+      throws IOException {
+    Path root = root("n399-array-type-arg-implements");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I<T> permits C {\n"
+            + "}\n");
+    write(root, "p/Box.java",
+        "package p;\n"
+            + "public interface Box<T> {\n"
+            + "}\n");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "public final class C implements I<Box<?>[]> {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("n399-array-type-arg-implements", root,
+            "p.C"),
+        "a wildcard nested under an array type argument still reads"
+            + " wildcardPresent through the ArrayTypeTree arm — the"
+            + " entry is present-but-never-admitted (#399)");
   }
 
   /**
@@ -2590,7 +2638,7 @@ final class WildcardOnDemandSupplierRungTest {
             + "}\n");
     write(root, "p/P.java",
         "package p;\n"
-            + "public interface S extends I<?> {\n"
+            + "interface S extends I<?> {\n"
             + "}\n"
             + "public interface P extends S {\n"
             + "}\n");
@@ -2605,29 +2653,38 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Decision: a class extending and implementing the SAME resolution
    * RETAINS — assertFalse on hierarchyEdgesValid (#400's shared
-   * resolved-set).
+   * resolved-set shape, reshaped per the round-1 union).
    *
    * <p>#400 (RED, the cross-clause duplicate): {@code class C
-   * extends Iface implements Iface} — one declaration reached from
-   * both clauses; the declaration-identity dedup threaded across
-   * extends+implements must reject the repeated resolved supertype,
-   * never admit either half over the shape javac rejects.
+   * extends Base implements Base} — one declaration reached from
+   * both clauses. RESHAPE receipt: the pre-reshape fixture
+   * ({@code extends Iface implements Iface}, an INTERFACE extends
+   * target) short-circuited at the single-name tail's kind pairing
+   * BEFORE any implements consult — the dedup was never reached;
+   * the extends target is now a resolvable, kind-legal CLASS so the
+   * extends tail passes its gates and the implements half
+   * RE-RESOLVES the same declaration (inside the supplier-lane
+   * consult) and rejects. The identity-dedup itself stays a
+   * REGISTERED RESIDUAL there (the supplier lane mints a fresh set —
+   * the 6-arg sealedSuperinterfaceAdmits javadoc's #400 note); the
+   * cell pins the composite retain over the cross-clause duplicate.
    */
   @Test
   void crossClauseExtendsImplementsDuplicateRetains() throws IOException {
     Path root = root("n400-cross-clause-duplicate");
-    write(root, "p/Iface.java",
+    write(root, "p/Base.java",
         "package p;\n"
-            + "public interface Iface {\n"
+            + "public class Base {\n"
             + "}\n");
     write(root, "p/C.java",
         "package p;\n"
-            + "public class C extends Iface implements Iface {\n"
+            + "public class C extends Base implements Base {\n"
             + "}\n");
     Assertions.assertFalse(
         hierarchyAdmits("n400-cross-clause-duplicate", root, "p.C"),
         "the same resolution in both clauses is javac-rejected — the"
-            + " shared resolved-set retains the edge (#400)");
+            + " edge validation retains, never an admit over the"
+            + " repeated supertype (#400)");
   }
 
   /**

@@ -1,6 +1,7 @@
 package com.projectlightpath.analysis.java;
 
 import com.sun.source.tree.AnnotatedTypeTree;
+import com.sun.source.tree.ArrayTypeTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.ErroneousTree;
@@ -528,7 +529,12 @@ final class PermitsAstIndex {
    * (#399): the scan is RECURSIVE over the discarded type arguments
    * ({@code Box<Pair<?,?>>} nests — the inner wildcard is reached
    * through the outer argument list), the type-use annotation wrapper,
-   * and the parameterized head alike.
+   * and the parameterized head alike — plus the ARRAY-TYPE arm
+   * ({@code I<Box<?>[]>} — the wildcard sits under the element type,
+   * not a type argument slot) and the MEMBER-SELECT qualifier arm
+   * ({@code I<p.Box<?>>} — a wildcarded qualifier's expression is
+   * scanned too), the two grammar arms the type-argument recursion
+   * missed (the round-1 union matrix gap).
    */
   private static boolean containsWildcard(Tree t) {
     if (t instanceof WildcardTree) {
@@ -546,6 +552,12 @@ final class PermitsAstIndex {
           return true;
         }
       }
+    }
+    if (t instanceof ArrayTypeTree array) {
+      return containsWildcard(array.getType());
+    }
+    if (t instanceof MemberSelectTree memberSelect) {
+      return containsWildcard(memberSelect.getExpression());
     }
     return false;
   }
