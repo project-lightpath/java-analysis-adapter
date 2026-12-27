@@ -4527,6 +4527,15 @@ final class WildcardBindingUniverse {
     if (extendsIndex < 0) {
       return List.of();
     }
+    // #399 (round-5 union, the textual twin of the facts arm above):
+    // a DIRECT type-argument wildcard in the extends slice is
+    // javac-rejected (probes-round3/e1/e2) and typeNames strips it to
+    // the clean name — a definitive not-cyclic over error-typed
+    // source. The ABSTAIN mirrors the facts arm.
+    if (sliceContainsWildcard(superHeader, extendsIndex,
+        "extends".length(), true)) {
+      return null;
+    }
     int end = clauseEnd(superHeader, extendsIndex);
     if (end < 0 || end <= extendsIndex + "extends".length()) {
       return List.of();
@@ -5330,20 +5339,6 @@ final class WildcardBindingUniverse {
             inProgress, true, new HashSet<>(), sealedBranchHeader);
   }
 
-  /**
-   * The R18-2 fold: the
-   * implements-clause names of one resolved prefix's masked header —
-   * the slice parse mirrors {@code parseExtendsClause}'s discipline
-   * (T-4 uniform empty-slice rule; typeNames generic-argument
-   * stripping). Package-private for the supplier lanes.
-   */
-  // REGISTERED RESIDUAL: the feeding read is still TEXTUAL — an
-  // escaped \u0069mplements keyword is invisible to
-  // topLevelKeywordIndex (Q17bs/Q17bu hazard class). The facts-first
-  // kind-paired arm is the follow-up's scope.
-  // (round-4: the 1-arg convenience overload retired with the
-  // threading — the 2-arg header-threaded form is the only shape.)
-
   /** The comment-stripped, literal-masked header — the shared read
    *  (the predicate builds it once and
    *  threads it; the discipline matches the Suppliers side). */
@@ -5365,16 +5360,16 @@ final class WildcardBindingUniverse {
    * arguments, so a wildcard-carrying {@code I<?>} reads the clean
    * "I" and the entry would sail through as an admitted clean name;
    * only a DIRECT type-argument {@code ?} (angle depth 1) is
-    * javac-rejected in EVERY supertype clause position — class
-    * implements AND interface/class extends (probes-round3/e1+e2,
-    * pinned 17.0.21.1+2: the round-3 "extends wildcards are legal"
-    * claim is REFUTED — "unexpected type" in both arms) — nested
-    * wildcards are legal Java and never flag
-    * (the probes-wildcard-depth receipts);
-    * the type-parameter section's own {@code extends} bounds sit at
-    * angle depth and never enter the slice — {@code
-    * topLevelKeywordIndex} skips them; literals are masked;
-    * annotation arguments are paren-shielded).
+   * javac-rejected in EVERY supertype clause position — class
+   * implements AND interface/class extends (probes-round3/e1+e2,
+   * pinned 17.0.21.1+2: the round-3 "extends wildcards are legal"
+   * claim is REFUTED — "unexpected type" in both arms) — nested
+   * wildcards are legal Java and never flag
+   * (the probes-wildcard-depth receipts);
+   * the type-parameter section's own {@code extends} bounds sit at
+   * angle depth and never enter the slice — {@code
+   * topLevelKeywordIndex} skips them; literals are masked;
+   * annotation arguments are paren-shielded).
    */
   static boolean textualWildcardInClauses(String preparedHeader) {
     int extendsIndex = topLevelKeywordIndex(preparedHeader,
@@ -5483,6 +5478,19 @@ final class WildcardBindingUniverse {
     return false;
   }
 
+  /**
+   * The R18-2 fold: the
+   * implements-clause names of one resolved prefix's masked header —
+   * the slice parse mirrors {@code parseExtendsClause}'s discipline
+   * (T-4 uniform empty-slice rule; typeNames generic-argument
+   * stripping). The HEADER-THREADED 2-arg form is the only shape
+   * (round-4: the 1-arg convenience overload retired with the
+   * threading).
+   */
+  // REGISTERED RESIDUAL: the feeding read is still TEXTUAL — an
+  // escaped \u0069mplements keyword is invisible to
+  // topLevelKeywordIndex (Q17bs/Q17bu hazard class). The facts-first
+  // kind-paired arm is the follow-up's scope.
   static List<String> implementsNames(
       WildcardBindingUniverse.ResolvedType prefixType,
       String preparedHeader) {
@@ -5700,15 +5708,14 @@ final class WildcardBindingUniverse {
    * the non-sealed reject over the legal shape. The admission loop is
    * unchanged: a non-admitting sealed superinterface still retains
    * (5023297648).
-
-  /**
-   * The #400 declaration-identity form: the
+   *
+   * <p>The #400 declaration-identity form: the
    * {@code hierarchyEdgesValid} caller threads the SHARED
    * resolved-identity set across the extends AND implements halves —
    * an implements target resolving to a declaration the extends half
    * already resolved is a repeated supertype ("repeated interface")
-   * and rejects. The SUPPLIER-LANE delegations (the 4/5-arg forms
-   * below) mint FRESH sets: that divergence is a REGISTERED RESIDUAL
+   * and rejects. The SUPPLIER-LANE delegations (the 4-arg form above)
+   * mint FRESH sets: that divergence is a REGISTERED RESIDUAL
    * (the #400 follow-up) — threading the caller's set through the
    * supplier lane would false-retain a legal
    * {@code interface D extends A, B} (implementsNames of an
@@ -5903,21 +5910,28 @@ final class WildcardBindingUniverse {
     // SKIP arm below.
     boolean targetIsSealed = superclassIsSealed(supertype.file(),
         supertype.declarationStart());
+    PermitsAstIndex.TypeFacts targetFacts = parsedFactsAt(
+        supertype.file(), supertype.declarationStart());
+    // Round-5 union (the plan-§4 uniform gate, SEALED arm): a
+    // recovered-but-error-typed SEALED target reaches the permits
+    // consult ungated (the facts gate below fired only on
+    // !targetIsSealed) — the textual permits read over an
+    // error-typed header can misread presence (probe
+    // probes-round5/i3: `sealed class S permits { }` parses with
+    // errors); reject before the consult.
+    if (targetFacts != null && targetFacts.parseErrorsInHeader() > 0) {
+      return ImplementsTargetVerdict.REJECT;
+    }
     // #404 (the r16-3 superclass-arm twin): a resolved implements
     // target carrying permits WITHOUT the sealed modifier is
     // javac-rejected source ("invalid permits clause") — reject
-    // before the kind/sealed checks, never a clear over the
-    // error-typed hierarchy; ordinary non-sealed targets fall
-    // through unchanged. The plan-§4 UNIFORM gate every sibling
-    // #404/r16-3 arm applies: the facts arm also rejects on
-    // parseErrorsInHeader > 0 (a recovered-but-error header can
-    // parse permits back EMPTY — the fail-open direction), and the
-    // textual fallback gates the MALFORMED permits shape FIRST
-    // (malformedPermitsIndex returns -1 where positionalPermitsIndex
-    // alone would read absent over `permits {`).
+    // before the kind/sealed checks; ordinary non-sealed targets
+    // fall through unchanged. The facts arm also rejects on
+    // parseErrorsInHeader > 0; the textual fallback gates the
+    // MALFORMED shape FIRST (malformedPermitsIndex reads -1 where
+    // positionalPermitsIndex alone would read absent over
+    // `permits {`).
     if (!targetIsSealed) {
-      PermitsAstIndex.TypeFacts targetFacts = parsedFactsAt(
-          supertype.file(), supertype.declarationStart());
       boolean permitsWithoutSealed;
       if (targetFacts != null) {
         permitsWithoutSealed = targetFacts.parseErrorsInHeader() > 0

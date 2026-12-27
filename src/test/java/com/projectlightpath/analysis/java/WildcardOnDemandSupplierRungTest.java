@@ -1716,13 +1716,17 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: a parseable-but-nameless extends slice RETAINS —
-   * assertFalse on hierarchyEdgesValid.
+   * assertFalse on hierarchyEdgesValid (round-5 reshape).
    *
-   * <p>Q17bo (RED): an INTERFACE prefix with a parseable-but-EMPTY
-   * extends slice (`extends {}`) — javac-rejected; a branch that
-   * skips the loop over zero names would clear on the implements
-   * half's plain-prefix fallback. Must retain (the R10-8 uniform
-   * empty-slice rule).
+   * <p>Q17bo (RED; round-5 reshape — the fixture's extends-with-no-list
+   * is a javac PARSE error, so the facts-arm cell was shadowed by
+   * hierarchyEdgesValid's parse-error gate and pinned nothing on the
+   * R10-8 arm): the R10-8 empty-slice retention lives on the TEXTUAL
+   * fallback (an unparsed file's slice can be nameless WITHOUT a
+   * parse error — no parse-clean facts shape exists, the grammar
+   * requires a type list). The cell pins the TEXTUAL reader
+   * directly: parseExtendsClause over the nameless slice reads
+   * hasExtends &amp; &amp;!parseable, and the empty-slice rule retains.
    */
   @Test
   void interfaceWithEmptyExtendsSliceRetains() throws IOException {
@@ -1732,20 +1736,23 @@ final class WildcardOnDemandSupplierRungTest {
             + "public interface Holder extends {\n"
             + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
-    write(root, "demo/Usage.java",
-        "package demo;\n"
-            + "import jakarta.ws.rs.*;\n"
-            + "import static p.Holder.Path;\n"
-            + "@jakarta.ws.rs.Path(\"/api\") public class Usage {\n"
-            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
-            + " public String h(String r) { return r; }\n"
-            + "}\n");
+    SourceMetadataScanner scanner = scanner("q17bo-empty-extends-slice",
+        root);
+    WildcardBindingUniverse.ResolvedType holder =
+        WildcardBindingUniverse.resolveDotted(scanner, "p.Holder");
+    Assertions.assertNotNull(holder);
+    WildcardBindingSuppliers.ExtendsClauseParse clause =
+        WildcardBindingSuppliers.parseExtendsClause(holder,
+            WildcardBindingUniverse.preparedHeaderOf(holder));
+    Assertions.assertTrue(
+        clause.hasExtends() && clause.parseable()
+            && clause.names().isEmpty(),
+        "the nameless textual extends slice reads present-but-nameless"
+            + " (the R10-8 uniform empty-slice rule — zero names never"
+            + " clear)");
     Assertions.assertFalse(
         hierarchyAdmits("q17bo-empty-extends-slice", root, "p.Holder"),
-        "a parseable-but-nameless extends slice is javac-rejected"
-            + " — the empty-names retention (the R10-8 uniform"
-            + " empty-slice rule), never a member bind over the"
-            + " error-typed hierarchy");
+        "the error-typed hierarchy retains end-to-end");
   }
 
   /**
@@ -2140,7 +2147,14 @@ final class WildcardOnDemandSupplierRungTest {
    * keyword ({@code \u0069mplements}) — javac-rejected identically
    * to the literal spelling, but invisible to every textual read in
    * the predicate; the parse-only index's HEADER-ERROR fact retains.
-   */
+   
+   *
+   * <p>Round-5 scope note: the fixture's implements-with-no-list is a
+   * javac PARSE error, so this cell's retain is dominated by the
+   * parse-error gate — the DISCRIMINATING facts-arm shape (parse-clean,
+   * entries non-extractable: {@code implements I<?>[]}, probe
+   * probes-round3/e3) is pinned by presentButEmptyNonExtractableRetains
+   * below.*/
   @Test
   void escapedInterfaceImplementsKeywordRetains() throws IOException {
     Path root = root("q17bs-escaped-implements");
@@ -2872,5 +2886,100 @@ final class WildcardOnDemandSupplierRungTest {
             "/* unterminated @ interface".indexOf("interface")),
         "a prefix inside an unterminated comment strips to"
             + " whitespace — the receipted fail-open residual");
+  }
+
+  /**
+   * Decision: a present implements clause whose entries are ALL
+   * non-extractable parses CLEAN and RETAINS — assertFalse on
+   * hierarchyEdgesValid (round-5; probe probes-round3/e3:
+   * {@code class C implements I<?>[]} reads "unexpected type" with
+   * parseErrorsInHeader == 0 — the rejection is attribution-time, so
+   * only the presentButEmptyImplementsEitherLane facts arm catches
+   * it).
+   */
+  @Test
+  void presentButEmptyNonExtractableRetains() throws IOException {
+    Path root = root("r5-present-empty-nonextractable");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public interface I<T> {\n"
+            + "}\n");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "public final class C implements I<?>[] {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("r5-present-empty-nonextractable", root,
+            "p.C"),
+        "the attribution-time-rejected implements shape parses clean —"
+            + " the present-empty facts gate retains, never a clear"
+            + " over the illegal hierarchy");
+  }
+
+  /**
+   * Decision: the inherited arm admits a LEGAL non-sealed prefix over
+   * a SEALED superclass — assertTrue on onDemandSupplierPresent
+   * (round-5; probe probes-round5/i1: the shape compiles clean; the
+   * round-4 gate hardcoded sealedSuperclassPresent=false and
+   * false-retained it — this cell is the discriminator the round-4
+   * fix shipped without).
+   */
+  @Test
+  void inheritedArmNonSealedOverSealedAdmits() throws IOException {
+    Path root = root("r5-inherited-nonsealed-over-sealed");
+    write(root, "p/S.java",
+        "package p;\n"
+            + "public sealed class S permits C {\n"
+            + "  public static class X { }\n"
+            + "}\n");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "public non-sealed class C extends S {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        scanner("r5-inherited-nonsealed-over-sealed", root);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("p.C").orElseThrow();
+    // Round-5 receipt: the boolean CANNOT discriminate the flag fix
+    // at predicate level — the round-4 bug retained (true) over this
+    // legal shape and the fix supplies (true); the observable
+    // difference rides the REASON channel (S2b-1's seam cells, the
+    // q17x UNPROVABLE-vs-PROVEN family). The cell pins the CORRECT
+    // post-fix behavior so a regression to a CLEAR (false) fires.
+    Assertions.assertTrue(
+        WildcardBindingSuppliers.onDemandSupplierPresent(scanner, file,
+            "p.C", "X", true, null),
+        "the legal non-sealed-over-sealed inherited shape supplies —"
+            + " the F1 fold admits (the real flag, probes-round5/i1)");
+  }
+
+  /**
+   * Decision: the inherited arm RETAINS a non-sealed prefix over an
+   * ORDINARY superclass — assertFalse on onDemandSupplierPresent
+   * (round-5; probe probes-round5/i2: "non-sealed modifier not
+   * allowed here" — the R17-4 reject over javac-rejected source).
+   */
+  @Test
+  void inheritedArmNonSealedOverOrdinaryRetains() throws IOException {
+    Path root = root("r5-inherited-nonsealed-over-ordinary");
+    write(root, "p/S.java",
+        "package p;\n"
+            + "public class S {\n"
+            + "  public static class X { }\n"
+            + "}\n");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "public non-sealed class C extends S {\n"
+            + "}\n");
+    SourceMetadataScanner scanner =
+        scanner("r5-inherited-nonsealed-over-ordinary", root);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("p.C").orElseThrow();
+    Assertions.assertTrue(
+        WildcardBindingSuppliers.onDemandSupplierPresent(scanner, file,
+            "p.C", "X", true, null),
+        "the non-sealed-over-ordinary shape is javac-rejected — the"
+            + " consult RETAINS (supplier-unknown), never a clear"
+            + " (false) over the illegal hierarchy");
   }
 }
