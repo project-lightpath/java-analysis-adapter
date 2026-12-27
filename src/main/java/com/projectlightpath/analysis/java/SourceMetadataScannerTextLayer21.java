@@ -33,14 +33,29 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
     // `<HttpServletRequest> void doPost(HttpServletRequest ...)` makes
     // the parameter denote the TYPE VARIABLE, never the imported
     // interface. The check SHORT-CIRCUITS the whole resolution (before
-    // resolveOwnerType AND before the offset-blind fallback, which
-    // admits a single-type import unconditionally); an unparseable
-    // clause abstains, fail closed.
+    // resolveOwnerType AND before the offset-blind fallback — which now
+    // stays reachable only on escape-free files, the escape decline
+    // propagating at the caller below); an unparseable clause abstains,
+    // fail closed.
     if (JavacTypeParameterBinding.binds(reference, sourceFile, siteOffset)) {
       return Optional.empty();
     }
-    return resolveOwnerType(reference, sourceFile, siteOffset)
-        .or(() -> resolveReferenceType(reference, sourceFile));
+    Optional<String> owner = resolveOwnerType(reference, sourceFile, siteOffset);
+    if (owner.isPresent()) {
+      return owner;
+    }
+    // The decline propagates (CR-R11 5064147779): on an escape-bearing
+    // file the empty owner lookup is the fail-close's DECLINE, never a
+    // genuine absence — the offset-blind fallback's ungated
+    // explicit-import admit (the TL14 imported-arm residual) must not
+    // mint the binding an escape-invisible declaration owns. The
+    // escape-free path keeps the fallback (owner not found is a real
+    // absence there); the lexical arm's answers returned above.
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, sourceFile)) {
+      return Optional.empty();
+    }
+    return resolveReferenceType(reference, sourceFile);
   }
 
   /** Resolves a contract while ignoring annotation imports that share its simple name. */

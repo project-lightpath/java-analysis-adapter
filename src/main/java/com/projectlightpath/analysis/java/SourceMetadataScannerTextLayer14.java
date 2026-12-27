@@ -84,10 +84,14 @@ static List<String> values(List<String> arguments, String attribute) {
     // arms below stay UNGATED by the escape fail-close further down —
     // a blanket hoist regressed the escape-hybrid matrix consumers,
     // probed (the same-package arm's receipt below carries the probe).
-    // The ungated arms can therefore mint the imported binding an
-    // escape-spelled same-CU declaration or competing import owns on
-    // an escape-bearing file — the imported-arm fabrication residual,
-    // the same family as the same-package arm's residual below.
+    // The residual now covers DIRECT 2-arg callers only: the
+    // offset-aware TL21 path propagates the escape decline at its own
+    // caller and never reaches these arms on escape-bearing files
+    // (CR-R11 5064147779). The ungated arms can therefore mint the
+    // imported binding an escape-spelled same-CU declaration or
+    // competing import owns on an escape-bearing file — the
+    // imported-arm fabrication residual, the same family as the
+    // same-package arm's residual below.
     List<String> imported = importedTypes(normalized, sourceFile);
     if (imported.size() > 1) {
       return Optional.empty();

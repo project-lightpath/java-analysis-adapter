@@ -38,13 +38,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "2d93488f5dc9b56268acab82c3118f94f5afcade9a86dde1d3a38fd8b945ead0",
-        "rationale": "The TextLayer21 GodClass metric (WMC=48): the on-demand owner/parent resolution ladder's all-static seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent). Re-derived at WMC=48 after the #418 escape fail-closes at the owner/parent on-demand admits, and at WMC=49 after the resolveSimpleTypeName same-package arm's twin fail-close (+1 decision point, no method-level finding)."
+        "fingerprint": "378516911df4f727134031dbd69cd1426deaca6ead52662b91fa1762492e8539",
+        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "378516911df4f727134031dbd69cd1426deaca6ead52662b91fa1762492e8539",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
+        "fingerprint": "41e61aedc1b8f0f94f4fc1a939a01c54f025e19e5cefce67cf96c4de582a1f80",
+        "rationale": "The JavacFrameworkQualifierFamilies GodClass metric (WMC=56): the six-family qualifier table's all-static walk seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR/WBU all-static precedents). First crossed after the CR-R11 per-occurrence escape-decline conjunct (the boolean addOccurrenceFamilies threading and the escapeDeclinedQualifiedQualifierName predicate, two decision points, no method-level finding)."
       },
       {
         "classification": "maintainability",
@@ -108,8 +108,18 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "7d4617ca2d3db9ee675e61794d5997284884593d2f3b7b45b0f2885f93f1955b",
+        "rationale": "The TextLayer21 GodClass metric (WMC=48): the on-demand owner/parent resolution ladder's all-static seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent). Re-derived at WMC=48 after the #418 escape fail-closes at the owner/parent on-demand admits, at WMC=49 after the resolveSimpleTypeName same-package arm's twin fail-close, and at WMC=51 after the CR-R11 offset-aware caller's escape-decline propagation (the .or() fallback gate behind resolveOwnerType, one decision point, no method-level finding)."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "8456b9c50dda3594f33c56d0f06042e605e887f0b50342f35cf54b847a6afa22",
         "rationale": "The SourceMetadataScannerRepositoryLayer GodClass metric (WMC=65, re-derived after the wholesale escape decline added the abstention set with its escape-reach walk, occurrence probe, and the requesting-escape/declined-spelling disjunction): the repository-method lane at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "8eff62681464a56f13cc23f8952ba36b228b19399699218919e91e8aff7b8ffa",
+        "rationale": "The FrameworkRouteScanning GodClass metric (WMC=52, re-derived after the wholesale escape decline's extracted escapeDeclinedMethodPath predicate and the Spring class-lane conjunct): the route-variant construction seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent)."
       },
       {
         "classification": "maintainability",
@@ -160,11 +170,6 @@
         "classification": "maintainability",
         "fingerprint": "c16184ff98beaa2c51069ab19ff90a6d4bca834a01b3b02aca0ad0c4410d61af",
         "rationale": "#320 round-2 refresh: adjudicateRaw's NPath — the ladder's composition matrix; the interaction surface the review rounds re-derived cell-by-cell. Re-derived at NPath 30625 after the #418 import-arm escape guard (the PROVEN_CANONICAL poison branch ahead of the clauseAbstained degrade; NPath multiplies the guard against the ladder's existing branch product)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "8eff62681464a56f13cc23f8952ba36b228b19399699218919e91e8aff7b8ffa",
-        "rationale": "The FrameworkRouteScanning GodClass metric (WMC=52, re-derived after the wholesale escape decline's extracted escapeDeclinedMethodPath predicate and the Spring class-lane conjunct): the route-variant construction seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent)."
       },
       {
         "classification": "maintainability",

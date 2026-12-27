@@ -21,7 +21,11 @@ import java.util.regex.Pattern;
  * not resolve — some compilers drop error-typed mirrors from
  * {@code getAnnotationMirrors} — or the occurrence is type-use or nested)
  * keeps the textual family answer, so nothing is dropped and nothing
- * fabricated. Mirrors with no possible textual occurrence (Unicode-initial
+ * fabricated — EXCEPT the escape decline (CR-R11 5064147775): a QUALIFIED
+ * CANONICAL name-bearing occurrence on an escape-bearing guarded file is
+ * DROPPED by the consult's own escape guard, and the site declines rather
+ * than publish the defaulted name. Mirrors with no possible textual
+ * occurrence (Unicode-initial
  * names) append as pure index corrections. A mirror with an ASCII name that
  * no occurrence consumed means the correlation is untrustworthy: the site
  * declines.
@@ -88,7 +92,9 @@ final class JavacFrameworkQualifierFamilies {
       if (qualifiedCaptureContinues(matcher.group(1), masked, matcher.end())) {
         return Optional.empty();
       }
-      addOccurrenceFamilies(file, block, source, matcher, guarded, remaining, result);
+      if (!addOccurrenceFamilies(file, block, source, matcher, guarded, remaining, result)) {
+        return Optional.empty();
+      }
     }
     for (JavacSourceSymbolIndex.AnnotationInfo mirror : remaining) {
       if (asciiPrefix(JavacFrameworkAnnotations.simpleName(mirror)).isEmpty()) {
@@ -148,7 +154,7 @@ final class JavacFrameworkQualifierFamilies {
    * no-mirror arm, and the crossed-pairing decline — the textual answer
    * carries the per-occurrence guard and value, the safe direction).
    */
-  private static void addOccurrenceFamilies(
+  private static boolean addOccurrenceFamilies(
       SourceMetadataScannerState.SourceFile file,
       String block,
       String source,
@@ -167,10 +173,55 @@ final class JavacFrameworkQualifierFamilies {
                 file, mirror, guarded, occurrence);
     if (families != null) {
       result.addAll(families);
-    } else {
-      result.addAll(SourceMetadataScanner.annotationQualifiers(
-          guarded ? file : null, source, matcher));
+      return true;
     }
+    // CR-R11 (5064147775): the wholesale escape decline at the qualifier
+    // seam. On an escape-bearing file the guarded consult drops every
+    // qualified canonical spelling, so a QUALIFIED CANONICAL occurrence
+    // whose admitting-shape answer is non-empty is a DROPPED name,
+    // never an absent one — the site declines
+    // (qualifier_mirror_unattributed at every consumer), never a
+    // successful empty that defaults the bean name. Foreign spellings
+    // and value-less shapes keep the designed suppressions; the
+    // unguarded arms (null file) never reach this arm. This fallback
+    // IS the mirror predicate: a paired usable mirror answered above.
+    if (guarded && escapeDeclinedQualifiedQualifierName(file, source, matcher)) {
+      return false;
+    }
+    result.addAll(SourceMetadataScanner.annotationQualifiers(
+        guarded ? file : null, source, matcher));
+    return true;
+  }
+
+  /**
+   * CR-R11 (5064147775): whether this textual occurrence is a QUALIFIED
+   * CANONICAL name-bearing qualifier annotation on an escape-bearing
+   * file — the guarded consult's certain drop (the escape check fires
+   * for ANY escape file). The admitting-shape answer is the null-file
+   * consult (the escape-free answer); the canonical set is REUSED from
+   * the spring-bean table.
+   */
+  private static boolean escapeDeclinedQualifiedQualifierName(
+      SourceMetadataScannerState.SourceFile file, String source, Matcher matcher) {
+    if (file == null
+        || !MintArbitrationImportGuards.unicodeEscapePresent(null, file)) {
+      return false;
+    }
+    String capture = SourceMetadataScannerState.normalizedAnnotationCapture(
+        matcher.group(1), source, matcher.end());
+    if (capture == null || !capture.contains(".")) {
+      return false;
+    }
+    SourceMetadataScannerState.ParsedAnnotation occurrence =
+        SourceMetadataScanner.parseAnnotation(source, matcher);
+    List<String> canonical =
+        SourceMetadataScannerState.SPRING_BEAN_ANNOTATION_TYPES.get(
+            occurrence.name());
+    if (canonical == null || !canonical.contains(capture)) {
+      return false;
+    }
+    return !SourceMetadataScanner.annotationQualifiers(null, source, matcher)
+        .isEmpty();
   }
 
   /**
