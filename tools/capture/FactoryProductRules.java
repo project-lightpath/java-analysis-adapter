@@ -387,9 +387,9 @@ final class FactoryProductRules {
         continue;
       }
       // The shared abstract-template classification — the same helper
-      // the candidate EDGE scan applies (the candidate main loop keeps
-      // its local check reusing the computed productType; the fallback
-      // asymmetry is receipted — DD amendment 2 on #433).
+      // the candidate EDGE scan applies. The candidate main loop keeps
+      // its local check reusing the computed productType; abstention
+      // stays the safe direction on every fallback arm.
       if (ContainerSurface.abstractTemplate(factory, definition,
           definedName)) {
         continue;

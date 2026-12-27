@@ -280,7 +280,7 @@ class FactoryProductLaneTest {
         "the unproven path must abstain without probing getBean");
   }
 
-  /** H29h (#433): an ABSTRACT template's registered dependency is NOT
+  /** H29h: an ABSTRACT template's registered dependency is NOT
    *  proven-creation evidence — a template never instantiates (Spring
    *  5.3.31 {@code BeanDefinition#isAbstract}), so it records no
    *  dereference edge; the mini's {@code productCreated} knob models

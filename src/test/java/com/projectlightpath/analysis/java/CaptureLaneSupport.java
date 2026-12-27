@@ -84,7 +84,8 @@ final class CaptureLaneSupport {
   /**
    * The SIX capture-harness sources, read from the SOURCE tree (AGENTS:
    * every HARNESS-listing lane must carry ALL SIX — an empty-classpath
-   * compile fails any missing file; the #231 stale-fixture lesson).
+   * compile fails any missing file; the copied target tree can hold
+   * stale scenario files, the source tree cannot).
    */
   static final List<Path> HARNESS_SOURCES = List.of(
       Path.of("tools/capture/CaptureMain.java"),
