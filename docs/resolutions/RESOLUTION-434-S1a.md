@@ -22,7 +22,12 @@ four-component ImportFact record).
    shapes that had NO reason today — net-new fail-closed visibility).
 2. The balanced-shortfall residual (#436): the contrived
    recovery-drop-plus-folded-keyword shape; closes via the parse-error
-   channel when the ruling lands.
+   channel when the ruling lands. Receipt: the GREEN_s1a_5d
+   carrier-hardening commit.
+3. The lambda×switch pairwise cell (PLAN-434-S1 §4.3) exists because
+   an earlier N/A receipt was a premise error — pattern variables were
+   conflated with switch statements; the cell is a classic-switch JLS
+   6.3 scope interaction, Java-8-parseable.
 
 ## Review-loop receipts (the transferable lessons)
 

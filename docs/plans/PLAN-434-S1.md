@@ -5,10 +5,7 @@ goes to resolutions). Chartered by #434 / PLAN-434 §cut row S1. Fresh
 off main (f33d3858 + the #381 merge 0b15126d); the reference branch is
 the content map only — commits are cherry-picked as content, never
 rebased. Coordinates in this plan are REFERENCE-BRANCH anchors;
-the build base differs — anchor by SYMBOL, never by line number
-(review finding 6: the E2 arm-1 (a)-loop is Universe:1066-1088 on
-the base, not 1444-1468; onDemandSupplierPresent's consult is at
-Suppliers:1450 inside the method, not 1782-1786).
+the build base differs — anchor by SYMBOL, never by line number.
 
 ## 0. Size verdict — OWNER RULED: SPLIT (2026-12-25)
 
@@ -22,7 +19,7 @@ precedent):
 - S1a (~1.5k): the ImportTree carrier + the 11 matcher migrations +
   malformed-guard degradation + the WBU fallback retirement via
   coverage. Unblocks S6a.
-- S1b RE-SPLITS (review finding 3, owner-gated): S1b1 (~1.8k) the
+- S1b RE-SPLITS (owner-gated): S1b1 (~1.8k) the
   ladder rebuild + #413/#405/#406 + their RED cells; S1b2 (~1.6k) the
   four residuals + the 75-cell matrix port + the #264 pin flips.
   Both depend on S1a; S1b2 depends on S1b1.
@@ -152,8 +149,8 @@ entries re-derive the malformed-import reason family
 (malformed_static_import:*, malformed_single_type_import:*) with the
 reason strings and dedup discipline preserved verbatim. Authority
 plumbing REUSED (typeDeclarationAuthority decides the facts arm; NULL
-facts = the R3 degradation signal). Extension point (review finding 5 — corrected): UnitFacts IS
-per-unit; ImportFact fits it. The real plumbing gap: authorityOrText
+facts = the R3 degradation signal). Extension point: UnitFacts is
+per-unit and ImportFact fits it; the plumbing gap: authorityOrText
 (PermitsTypeDeclarations:88-105) DISCARDS UnitFacts after building
 factsByStart, and the 24 consumers are declaration-keyed via
 parsedFactsAt — import readers are FILE-keyed. The Authority record
@@ -236,7 +233,7 @@ CONFIRMED — PLAN-435-S6's four clauses verbatim, no delta. S1's
 instantiation: "guards" = the malformed-import parse-error channel
 and the ladder's fail-closed abstentions; the <error>-import decline
 rides the existing ABSTENTION-REASON family, not a new scan-global
-diagnostic (the vocabulary is the reason strings, review finding 11); "textual arms" = the eleven
+diagnostic (the vocabulary is the reason strings); "textual arms" = the eleven
 matchers' regex forms + MalformedImportScanning, retained verbatim.
 The strictly-more-exact changes on mirror-clean files are enumerated
 and pinned: escaped-keyword malformed-static (JLS 3.3), comment-
@@ -297,9 +294,7 @@ lambda×local head, catch×nested-type head, on-demand×same-package,
 inherited-member×single-type-import (NEW — the inherited head must
 not outrank a single-type import, JLS 6.4.1), escaped×on-demand. lambda×switch: the CLASSIC-switch cell (a
 local declared in one switch arm vs a lambda body in another arm —
-JLS 6.3 scope interaction, Java-8-parseable; the round-2 N/A receipt
-was a premise error, pattern-variables conflated with switch
-statements — corrected).
+JLS 6.3 scope interaction, Java-8-parseable).
 
 4.4 ImportTree migration cells: the #403 receipt table verbatim (six
 rows) + one primary/degradation parity cell per migrated consumer.
@@ -395,8 +390,7 @@ suite default; heap receipted in EVIDENCE.
     zero textual `import` tokens): one recovery-dropped import
     beside one folded-keyword import masks the shortfall — the
     facts lane serves incomplete imports and the degradation
-    oracle never fires. Receipted residual (the GREEN_s1a_5d
-    carrier-hardening receipt, contrived shape); a follow-up
+    oracle never fires. Receipted residual (contrived shape); a follow-up
     tracker is owner-gated.
 
 ## 8. Pre-implementation adversarial-review charter
