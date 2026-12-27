@@ -21,7 +21,10 @@ Scanning) are retained verbatim.
    Resolution, fullUniverseTypeFile, the E2 arm-1 inherited-head half.
 2. #413: validate the head's hierarchy before the tail walk, and each
    owner before its member lookup (REUSE hierarchyEdgesValid; tailWalk
-   receives inProgress). Purely subtractive.
+   reuses the ladder's live inProgress set and mints no fresh sets
+   mid-walk — a fresh set loses cycle detection and overflows the
+   stack, the R1-6 receipt; the cyclic-owner RED cell pins it).
+   Purely subtractive.
 3. #405: prefixAccessibleToImporter at the E2 inherited head, after
    hierarchyEdgesValid and before inheritedHeadSpelling collects.
    Inaccessible prefix → abstain.
