@@ -2,6 +2,7 @@ package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -460,6 +461,264 @@ class JavacQualifierDeclineAuthorityTest {
             + fact.evidence());
     assertTrue(fact.limitation().contains("qualifier set is unknown"),
         fact.limitation());
+  }
+
+  // ------------------------------------------------------------------
+  // CR-R11 (5064147775): an escape-declined QUALIFIED bean-name
+  // qualifier must record the decline through the existing
+  // qualifier_mirror_unattributed channel, never a successful empty
+  // that defaults the name. The index is OFF (the bot's trigger): a
+  // paired usable mirror answers authoritatively and no decline may
+  // fire (the mirror-present rule) — the defect is confined to the
+  // textual-fallback arm. The value-bearing stereotype rides the same
+  // bean-name branch (TL16:314-316).
+  // ------------------------------------------------------------------
+
+  @Test
+  void escapeDeclinedQualifiedBeanNameAbstainsNeverDefaults()
+      throws IOException {
+    AnalysisContext context = springContext("escape-qualified-named", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/stereotype/Service.java",
+        "package org.springframework.stereotype;"
+            + " public @interface Service { String value() default \"\"; }",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/NamedBean.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @jakarta.inject.Named("special")
+            public class NamedBean {
+              int \\u0061ux = 1;
+            }
+            """,
+        "demo/ServiceBean.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.stereotype.Service("svc")
+            public class ServiceBean {
+              int \\u0061ux = 1;
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.beans.factory.annotation.Autowired;
+            public class Consumer {
+              @Autowired public Consumer(NamedBean named, ServiceBean service) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    SourceMetadataScannerState.BeanCandidate named = scanner
+        .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(bean -> bean.candidateId().equals("demo.NamedBean"))
+        .findFirst().orElseThrow();
+    assertTrue(named.qualifierAbstention().present(),
+        "the escape-dropped qualified Named must decline the site, "
+            + "never a successful empty: " + named);
+    assertEquals("qualifier_mirror_unattributed",
+        named.qualifierAbstention().code());
+    SourceMetadataScannerState.BeanCandidate service = scanner
+        .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(bean -> bean.candidateId().equals("demo.ServiceBean"))
+        .findFirst().orElseThrow();
+    assertTrue(service.qualifierAbstention().present(),
+        "the value-bearing stereotype shape takes the same bean-name "
+            + "branch and must decline identically: " + service);
+    assertEquals("qualifier_mirror_unattributed",
+        service.qualifierAbstention().code());
+    // End to end: the consuming facts degrade, never a DEFINITE on the
+    // defaulted name (the values-seam certainty pattern).
+    for (SemanticCallFacts.Fact fact : facts(context, "demo.Consumer",
+        "dependency_injection")) {
+      assertNotEquals(SemanticCallFacts.Certainty.DEFINITE, fact.certainty(),
+          fact.toString());
+    }
+  }
+
+  @Test
+  void escapeDeclinedQualifiedProducerNameAbstainsNeverDefaults()
+      throws IOException {
+    AnalysisContext context = springContext("escape-qualified-producer", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/context/annotation/Bean.java",
+        "package org.springframework.context.annotation;"
+            + " public @interface Bean {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            public class Greeter { }
+            """,
+        "demo/Config.java", """
+            package demo;
+            import org.springframework.context.annotation.Bean;
+            public class Config {
+              int \\u0061ux = 1;
+              @Bean
+              @jakarta.inject.Named("special")
+              public Greeter specialGreeter() { return new Greeter(); }
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.beans.factory.annotation.Autowired;
+            public class Consumer {
+              @Autowired public Consumer(Greeter greeter) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.BeanCandidate producer = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(bean -> bean.producerMethod() != null
+            && bean.producerMethod().equals("specialGreeter"))
+        .findFirst().orElseThrow();
+    assertTrue(producer.qualifierAbstention().present(),
+        "the producer-method block declines identically (the census "
+            + "covers all three qualifierOutcome sites): " + producer);
+    assertEquals("qualifier_mirror_unattributed",
+        producer.qualifierAbstention().code());
+  }
+
+  // ------------------------------------------------------------------
+  // CR-R11 sibling pin: the UNGUARDED arms (Quarkus, injection) keep
+  // the null-file tier-2 mint — the qualified canonical name SURVIVES
+  // there (the receipted null-file fail-open, TL16:398-414). The pin
+  // must stay GREEN through the guarded-only conjunct.
+  // ------------------------------------------------------------------
+
+  @Test
+  void quarkusArmKeepsTheQualifiedNamedMintOnEscapeFiles()
+      throws IOException {
+    AnalysisContext context = context("escape-qualified-named-quarkus",
+        AnalysisContext.Framework.QUARKUS, Map.of(
+            "jakarta/inject/Named.java",
+            "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+            "jakarta/enterprise/context/ApplicationScoped.java",
+            "package jakarta.enterprise.context;"
+                + " public @interface ApplicationScoped {}",
+            "demo/NamedBean.java", """
+                package demo;
+                import jakarta.enterprise.context.ApplicationScoped;
+                @ApplicationScoped
+                @jakarta.inject.Named("special")
+                public class NamedBean {
+                  int \\u0061ux = 1;
+                }
+                """), List.of());
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.BeanCandidate bean = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.QUARKUS).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.NamedBean"))
+        .findFirst().orElseThrow();
+    assertTrue(bean.qualifiers().contains("Named:special"),
+        "the unguarded arm mints the qualified name even on escape "
+            + "files (the receipted null-file fail-open): " + bean);
+    assertFalse(bean.qualifierAbstention().present(),
+        "no decline fires on the unguarded arm: " + bean);
+  }
+
+  // ------------------------------------------------------------------
+  // CR-R11 sibling pin: the PARAMETER textual path
+  // (qualifierNames -> parameters) shares the defective guard and has
+  // NO abstention channel (TL19:195-198 returns List<Parameter>) —
+  // this pin records the current silent drop; the arm is receipted to
+  // a follow-up issue (the census row names it).
+  // ------------------------------------------------------------------
+
+  @Test
+  void parameterPathPinsTheSilentQualifiedDrop()
+      throws IOException {
+    AnalysisContext context = springContext("escape-qualified-param", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/NamedConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class NamedConsumer {
+              int \\u0061ux = 1;
+              @Autowired public NamedConsumer(
+                  @jakarta.inject.Named("special") Greeter greeter) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> p.ownerType().equals("demo.NamedConsumer"))
+        .findFirst().orElseThrow();
+    // CURRENT (pinned): the qualified canonical Named is silently
+    // absent from the parameter's families — the follow-up arm.
+    assertFalse(point.parameters().get(0).qualifiers()
+            .stream().anyMatch(q -> q.startsWith("Named")),
+        "pinned current behavior — the parameter path's silent drop: "
+            + point.parameters());
+  }
+
+  // ------------------------------------------------------------------
+  // CR-R11 sibling pin: beanKind (the escape-filtered consult) — the
+  // qualified-only Service shape. The probe records what the kind
+  // consult answers on an escape file; the wrong-kind arm is receipted
+  // to a follow-up issue (no kind-decline channel exists on the
+  // candidate record).
+  // ------------------------------------------------------------------
+
+  @Test
+  void beanKindPinsTheEscapeFilteredConsult()
+      throws IOException {
+    AnalysisContext context = springContext("escape-qualified-kind", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/stereotype/Service.java",
+        "package org.springframework.stereotype;"
+            + " public @interface Service { String value() default \"\"; }",
+        "demo/ServiceOnly.java", """
+            package demo;
+            @org.springframework.stereotype.Service
+            public class ServiceOnly {
+              int \\u0061ux = 1;
+            }
+            """,
+        "demo/BothKinds.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.stereotype.Service
+            public class BothKinds {
+              int \\u0061ux = 1;
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    List<SourceMetadataScannerState.BeanCandidate> beans =
+        new SourceMetadataScanner(context)
+            .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(bean -> bean.candidateType().startsWith("demo."))
+        .toList();
+    // CURRENT (pinned, probed): the qualified-only Service shape forms
+    // NO candidate (miss-direction, safe); the both-annotations shape
+    // admits through the simple @Component and the kind reads
+    // "Component" (the qualified @Service is escape-dropped — a kind
+    // precedence imprecision receipted to the follow-up family; the
+    // "repository_interface" wrong-kind shape is unreachable: the
+    // candidate gate and the kind consult share the filtered view).
+    assertEquals(1, beans.size(),
+        "the qualified-only Service forms no candidate: " + beans);
+    assertEquals("Component", beans.get(0).kind(),
+        "pinned current behavior — the kind consult's answer: " + beans);
   }
 
   // ------------------------------------------------------------------

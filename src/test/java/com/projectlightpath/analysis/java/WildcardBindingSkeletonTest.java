@@ -501,6 +501,14 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts facts = springRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of());
+    // CR-R11 (5064110499): the class lane's suppression is silent —
+    // pinned (facts.diagnostics() is the scan channel; the
+    // routeDiagnostics helper reads a per-fact attribute and returns
+    // "" vacuously with no facts). Owner-gated residual: the
+    // scan-level diagnostic blocks DEFINITE promotion scan-wide.
+    assertTrue(facts.diagnostics().isEmpty(),
+        "pinned current behavior — the class-lane suppression emits "
+            + "no scan diagnostic: " + facts.diagnostics());
     // The escape-free control twin keeps the /api/items route.
     Path controlRoot = root("escape-qualified-spring-class-mapping-control");
     write(controlRoot, "demo/Usage.java",
@@ -543,8 +551,20 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts facts = springRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of());
+    // CR-R11 (5064110499): the suppression is silent on BOTH arms —
+    // the method lane's no-diagnostic property pinned (facts.
+    // diagnostics() is the scan channel; routeDiagnostics reads a
+    // per-fact attribute and returns "" vacuously when no fact
+    // exists). The owner-gated residual: the scan-level diagnostic
+    // blocks DEFINITE promotion scan-wide.
+    assertTrue(facts.diagnostics().isEmpty(),
+        "pinned current behavior — the method-lane suppression emits "
+            + "no scan diagnostic: " + facts.diagnostics());
     // The escape-free control twin keeps the /api/items route with
-    // its produces value.
+    // its produces value — SAME qualified spelling as the escape
+    // fixture (CR 5064147780: only the escape differs between the
+    // twins, so the control isolates escape-dependent suppression
+    // from broken qualified admission).
     Path controlRoot = root("escape-qualified-spring-method-mapping-control");
     write(controlRoot, "demo/Usage.java",
         "package demo;\n"
@@ -554,7 +574,7 @@ final class WildcardBindingSkeletonTest {
             + "@RestController\n"
             + "@RequestMapping(\"/api\")\n"
             + "public class Usage {\n"
-            + "  @GetMapping(value = \"/items\","
+            + "  @org.springframework.web.bind.annotation.GetMapping(value = \"/items\","
             + " produces = \"application/json\")"
             + " public String h(String r) { return r; }\n"
             + "}\n");

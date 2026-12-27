@@ -298,6 +298,15 @@ final class DeclaredCandidateLiteralDollarTest {
     assertTrue(got.isEmpty(),
         "the escape-declined parent makes the owner binding undecidable "
             + "— the explicit import never binds: " + got);
+    // CR-R11 (5064147779): the offset-AWARE reference resolution
+    // inherits the owner decline — the offset-blind fallback's
+    // explicit-import admit (the TL14 ungated residual) must not mint
+    // other.Token behind the fail-close's back.
+    Optional<String> reference = scanner.resolveReferenceType(
+        "Token", usage, siteOffset);
+    assertTrue(reference.isEmpty(),
+        "the decline propagates through the offset-aware caller — "
+            + "never the fallback's explicit-import admit: " + reference);
     // The escape-free control twin: the inherited member type wins as
     // javac binds it, proving the decline above is the escape guard's.
     SourceMetadataScanner controlScanner = scanner("r11-escaped-parent-control",
