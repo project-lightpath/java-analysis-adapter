@@ -131,6 +131,52 @@ class SpringDataDelegationLadderTest {
         "the evidence matches the unannotated control too");
   }
 
+  /**
+   * Arm parity (the exit-ensemble HIGH): an escape INSIDE a
+   * well-formed import folds to legal Java the facts lane resolves,
+   * so the admission's requesting-file arms ride the same
+   * facts-gated blindness as the abstention reach — the bare
+   * {@code @Query} admits exactly like the escape-free twin. A
+   * divergent blanket view would decline the spelling while the
+   * abstention reach stayed closed, minting a DEFINITE default over
+   * an unprovable binding.
+   */
+  @Test
+  void importPositionEscapeAdmitsTheWildcardQueryLikeTheEscapeFreeTwin()
+      throws IOException {
+    SemanticCallFacts escaped = analyze(List.of("""
+        package demo;
+        import a.B\\u0043;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts plain = analyze(List.of("""
+        package demo;
+        import a.BC;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact escapedFindAll =
+        delegationFact(escaped, "demo.AccountRepository#findAll");
+    SemanticCallFacts.Fact plainFindAll =
+        delegationFact(plain, "demo.AccountRepository#findAll");
+    assertEquals(plainFindAll.certainty(), escapedFindAll.certainty(),
+        "the import-position escape admits like the escape-free twin — "
+            + "the admission and its abstention share one blindness view");
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        escapedFindAll.callee(),
+        "the escaped file's bare @Query classifies as the query backing");
+  }
+
   @Test
   void unrelatedOverloadDoesNotDowngradeCrud() throws IOException {
     SemanticCallFacts facts = analyze(List.of("""

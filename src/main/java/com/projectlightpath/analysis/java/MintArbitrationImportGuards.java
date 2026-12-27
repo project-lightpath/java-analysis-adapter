@@ -194,12 +194,16 @@ final class MintArbitrationImportGuards {
    * see escape-folded spellings; the facts arm parses the import
    * statements javac-grounded (the folded spellings resolved like
    * javac's), so an escape INSIDE an import statement no longer
-   * blinds anything — the malformed-import machinery already
-   * classifies those statements there. An escape at any other
-   * position keeps the blanket blindness (an escape-spelled
-   * annotation or declaration is invisible to every raw probe —
-   * the fabrication class this predicate still guards), and a
-   * null-facts file (the degradation lane) keeps it whole.
+   * blinds THE CONSULTS RIDING THIS PREDICATE (the @Query
+   * admission's requesting-file arms and the abstention reach — the
+   * arm-parity drift rule: the admission and its abstention must
+   * share one blindness view, or a declined spelling loses its
+   * abstention and a DEFINITE default is minted over it); every
+   * OTHER blanket escape consumer keeps its own receipt. An escape
+   * at any other position keeps the blanket blindness (an
+   * escape-spelled annotation or declaration is invisible to every
+   * raw probe — the fabrication class this predicate still guards),
+   * and a null-facts file (the degradation lane) keeps it whole.
    *
    * <p>TERRITORY: one ImportFact's span, extended forward to the
    * statement's terminating {@code ;} on the same line — javac's
@@ -246,7 +250,10 @@ final class MintArbitrationImportGuards {
     for (PermitsAstIndex.ImportFact fact : facts) {
       long start = fact.start();
       long end = fact.end();
-      if (start < 0 || end < start) {
+      // The spans index the same source the escape scan walks, so the
+      // long-to-int narrowing below is bounded by construction; the
+      // guard keeps the scan honest against any index drift.
+      if (start < 0 || end < start || end > source.length()) {
         continue;
       }
       long territoryEnd = end;

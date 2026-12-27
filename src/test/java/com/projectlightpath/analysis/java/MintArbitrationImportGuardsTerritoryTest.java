@@ -20,8 +20,14 @@ import org.junit.jupiter.api.Test;
  * stop at the parse error); the extension stops at the first line
  * terminator and never past a missing terminator at EOF. Synthetic
  * single-file sources, a null scanner (the memo path's uncached
- * lane), every spelling written RAW into the fixture (the text
- * block's {@code \\u} lands as the six-char sequence).
+ * lane — the fileScoped memoization is exercised at the layer seam,
+ * where the Spring delegation cells call the guard through the
+ * concrete scanner), every spelling written RAW into the fixture
+ * (the text block's {@code \\u} lands as the six-char sequence).
+ * The TRUE (blind) cells run the span logic, not the degradation
+ * lane: probed — every fixture yields non-null facts (the
+ * unterminated shape included), so the assertions pin the territory
+ * arithmetic itself.
  */
 class MintArbitrationImportGuardsTerritoryTest {
 
@@ -91,12 +97,10 @@ class MintArbitrationImportGuardsTerritoryTest {
 
   @Test
   void foldedImportKeywordProbed() {
-    // The escape IS the keyword's own first char. javac folds it before
-    // lexing, so the import parses; the span's start decides coverage.
-    // The probed expectation: covered (the escape sits inside the
-    // statement javac itself parsed); if javac reports the span past the
-    // backslash, the shape flips conservative (blind) — either way the
-    // cell pins the observed edge.
+    // The escape IS the keyword's own first char. PROBED: javac folds
+    // it before lexing, the import parses, and the reported span
+    // starts AT the backslash — the escape sits inside the statement
+    // javac itself parsed, so the territory covers it (not blind).
     assertFalse(blind("\\u0069mport a.B;\nclass Sample { }"),
         "the folded keyword's escape sits inside the statement javac "
             + "parsed: not blind");

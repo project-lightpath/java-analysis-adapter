@@ -271,40 +271,49 @@ abstract class SourceMetadataScannerRepositoryLayer
     if (declaresQueryType(masked)) {
       return false;
     }
-    // An escape-bearing same-package sibling can hide a Query
+    // An escape-blind same-package sibling can hide a Query
     // declaration the raw simpleTypeName comparison never sees (JLS
     // 3.3 decodes before tokens) — fail closed like the super-file arm
-    // below. The REQUESTING file is escape-free in this shape, so the
-    // requesting-file guard below cannot cover it. The arm's scope is
+    // below. The REQUESTING file rides the FACTS-GATED blindness (the
+    // arm-parity drift rule: the abstention reach and this admission
+    // consult the same view — an import-position escape is
+    // javac-grounded and blinds neither), excluded from the sibling
+    // scan below; its own Query declaration is already declined by
+    // the declaresQueryType arm above. The arm's scope is
     // PACKAGE-WIDE by design: one escape-bearing sibling declines
     // bare-@Query admission for the whole package (the over-decline
     // direction; per-sibling narrowing is future work).
-    boolean samePackageQuery = files().stream()
-        .filter(candidate -> candidate.packageName().equals(file.packageName()))
-        .anyMatch(candidate -> candidate.simpleTypeName().equals("Query")
-            || MintArbitrationImportGuards.unicodeEscapePresent(
-                (SourceMetadataScanner) this, candidate));
+    boolean requestingEscapeBlind = MintArbitrationImportGuards
+        .unicodeEscapeOutsideImports((SourceMetadataScanner) this, file);
+    boolean samePackageQuery = requestingEscapeBlind
+        || files().stream()
+            .filter(candidate -> candidate.packageName().equals(file.packageName()))
+            .filter(candidate -> !candidate.typeName().equals(file.typeName()))
+            .anyMatch(candidate -> candidate.simpleTypeName().equals("Query")
+                || MintArbitrationImportGuards.unicodeEscapePresent(
+                    (SourceMetadataScanner) this, candidate));
     if (samePackageQuery) {
       return false;
     }
     if (inheritedQueryMemberType(file)) {
       return false;
     }
-    // An escape-bearing requesting file declines the wildcard
+    // An escape-blind requesting file declines the wildcard
     // admission below: its escape-spelled imports and declarations are
     // invisible to the shadow checks above, so admitting could mint a
     // shadowed bare @Query as the canonical Spring Data annotation (a
-    // false DEFINITE). The same-package arm above already declines
-    // this file (a file is its own same-package candidate); this
-    // second fail-close keeps the wildcard arm independently safe — it
-    // never depends on the same-package arm's self-match (a
-    // deliberate independent guard: today the same-package arm
-    // already declines this file as its own candidate, so this arm
-    // is redundant AT runtime — the independence is the point, the
-    // same-package arm's reach can change without disarming this
-    // fail-close). The runtime
+    // false DEFINITE). The blindness is FACTS-GATED (the same
+    // predicate the abstention reach rides — the arm-parity drift
+    // rule: an import-position escape is javac-grounded and the
+    // admission's own view must not diverge from the abstention's, or
+    // a declined spelling would lose its abstention and mint a
+    // DEFINITE default); annotation-position escapes keep the
+    // blanket blindness. This fail-close stays INDEPENDENT of the
+    // same-package arm above — it never depends on that arm's reach
+    // (a deliberate independent guard: the arm's reach can change
+    // without disarming this fail-close). The runtime
     // instance is always the concrete scanner, so the cast is safe.
-    if (MintArbitrationImportGuards.unicodeEscapePresent(
+    if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
         (SourceMetadataScanner) this, file)) {
       return false;
     }

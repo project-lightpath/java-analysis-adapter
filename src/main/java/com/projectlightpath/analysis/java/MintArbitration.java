@@ -490,13 +490,19 @@ final class MintArbitration {
    * degrades the affected binding, while the VALUE keeps the
    * canonical policy's canonicalSimple admission over the
    * error-typed unit (the route-value pins on main). PARITY: the
-   * textual arm carries no lane term — the malformed shapes never
-   * reach it (the compact and spaced keyword-dot forms fail the
-   * matcher's {@code import\s+static\s+} prefix and the
-   * identifier-start capture — {@code static} is a keyword, never a
-   * package or type name; the ONE-SEGMENT capture carries no dot
-   * and is vacuous by the endsWith name check), so both arms of the
-   * value lane answer vacuous on the malformed shapes.
+   * facts arm skips sentinels by construction (the loop's
+   * errorSentinel skip), so every malformed single-static import the
+   * facts lane classifies answers vacuous there. The textual arm
+   * (the degradation lane) is vacuous on the shapes the route-value
+   * pins cover: the keyword-dot forms fail the matcher's
+   * {@code import\s+static\s+} prefix plus identifier-start grammar
+   * (a dot cannot follow the keyword), and the ONE-SEGMENT capture
+   * carries no dot and is vacuous by the endsWith name check.
+   * RESIDUAL, decline-direction: the degradation lane's textual arm
+   * can still capture a KEYWORD-LED body ({@code import static
+   * static.a.B;} — the identifier classes do not exclude keywords)
+   * and veto through the unresolved holder — the pre-facts behavior,
+   * a decline-direction residual; the facts lane never does.
    */
   static boolean staticImportShadowsSimpleNameValueLane(
       SourceMetadataScanner scanner,
