@@ -386,8 +386,10 @@ final class FactoryProductRules {
           || !((Boolean) ContainerSurface.invoke(definition, "isSingleton"))) {
         continue;
       }
-      // The same abstract-template classification the candidate pass
-      // applies, so the defined-count pass and the active pass agree.
+      // The shared abstract-template classification — the same helper
+      // the candidate EDGE scan applies (the candidate main loop keeps
+      // its local check reusing the computed productType; the fallback
+      // asymmetry is receipted — DD amendment 2 on #433).
       if (ContainerSurface.abstractTemplate(factory, definition,
           definedName)) {
         continue;
