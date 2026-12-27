@@ -1,0 +1,126 @@
+package com.projectlightpath.analysis.java;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
+
+/**
+ * The facts-gated escape-blindness predicate's boundary cells: the
+ * requesting-file term of the {@code @Query} admission decline (and
+ * any future facts-gated escape consult) turns on WHERE the file's
+ * raw JLS 3.3 escapes sit, not on their mere presence — an escape
+ * inside an import statement is javac-grounded on the facts lane and
+ * never blinds; an escape anywhere else (or a null-facts
+ * degradation lane) keeps the blanket blindness. The territory is
+ * the ImportFact span extended forward to the statement's
+ * terminating semicolon on the same line (javac's recovery spans
+ * stop at the parse error); the extension stops at the first line
+ * terminator and never past a missing terminator at EOF. Synthetic
+ * single-file sources, a null scanner (the memo path's uncached
+ * lane), every spelling written RAW into the fixture (the text
+ * block's {@code \\u} lands as the six-char sequence).
+ */
+class MintArbitrationImportGuardsTerritoryTest {
+
+  private static final AtomicInteger SYNTHETIC = new AtomicInteger();
+
+  @Test
+  void escapeFreeFileIsNotBlind() {
+    assertFalse(blind("import a.B;\nclass Sample { }"),
+        "no escapes at all: the predicate is vacuously false");
+  }
+
+  @Test
+  void emptySourceIsNotBlind() {
+    assertFalse(blind(""),
+        "the empty source carries no escape: false before any facts consult");
+  }
+
+  @Test
+  void escapeInsideWellFormedImportIsCovered() {
+    assertFalse(blind("import a.B\\u0043;\nclass Sample { }"),
+        "the folded segment folds INSIDE the import statement — javac's "
+            + "span covers the escape: not blind");
+  }
+
+  @Test
+  void escapeInClassBodyIsBlind() {
+    assertTrue(blind("import a.B;\nclass Sample { @Quer\\u0079 int x; }"),
+        "an escape-spelled declaration outside every import territory "
+            + "keeps the blanket blindness");
+  }
+
+  @Test
+  void malformedTailCoveredBySemicolonExtension() {
+    assertFalse(blind("import foreign..Q\\u0075ery;\nclass Sample { }"),
+        "javac's recovery span stops at the parse error; the same-line "
+            + "extension to the terminating semicolon covers the tail — "
+            + "the malformed-import sentinel shape is not blind");
+  }
+
+  @Test
+  void escapePastTheTerminatedLineIsBlind() {
+    assertTrue(blind("import foreign..Q\\u0075ery;\n@Quer\\u0079 class Sample { }"),
+        "the territory never crosses the line terminator: an escape on "
+            + "the NEXT line stays blind");
+  }
+
+  @Test
+  void escapedBackslashPairIsNotAnEscape() {
+    assertFalse(blind("class Sample { String s = \"a\"; }\n// \\\\u0041\n"),
+        "an even backslash run is escaped-backslash pairs, never a JLS 3.3 "
+            + "escape: not blind");
+  }
+
+  @Test
+  void multiUEscapeInsideImportIsCovered() {
+    assertFalse(blind("import a.B\\uu0043;\nclass Sample { }"),
+        "the multi-u escape spelling is eligible and sits inside the "
+            + "import statement: not blind");
+  }
+
+  @Test
+  void unterminatedAtEofStaysBlind() {
+    assertTrue(blind("import foreign..Q\\u0075ery"),
+        "a missing terminator keeps the span as-is: the malformed tail at "
+            + "EOF stays blind (decline-direction)");
+  }
+
+  @Test
+  void foldedImportKeywordProbed() {
+    // The escape IS the keyword's own first char. javac folds it before
+    // lexing, so the import parses; the span's start decides coverage.
+    // The probed expectation: covered (the escape sits inside the
+    // statement javac itself parsed); if javac reports the span past the
+    // backslash, the shape flips conservative (blind) — either way the
+    // cell pins the observed edge.
+    assertFalse(blind("\\u0069mport a.B;\nclass Sample { }"),
+        "the folded keyword's escape sits inside the statement javac "
+            + "parsed: not blind");
+  }
+
+  private static boolean blind(String source) {
+    SourceMetadataScannerState.SourceFile file = territorySource(source);
+    return MintArbitrationImportGuards.unicodeEscapeOutsideImports(null, file);
+  }
+
+  /** A synthetic single-file source (the extraction-lane test seam's shape). */
+  private static SourceMetadataScannerState.SourceFile territorySource(String source) {
+    String structural = JavaSourceText.stripComments(source);
+    return new SourceMetadataScannerState.SourceFile(
+        Path.of("territory" + Math.floorMod(source.hashCode(), Integer.MAX_VALUE)
+            + SYNTHETIC.incrementAndGet() + ".java"),
+        "synthetic.java",
+        source,
+        structural,
+        "demo",
+        "demo.Synthetic",
+        "Synthetic",
+        0,
+        false,
+        false);
+  }
+}

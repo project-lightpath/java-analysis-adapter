@@ -141,7 +141,10 @@ abstract class SourceMetadataScannerRepositoryLayer
    * every raw probe, probed: an escape-spelled
    * {@code @Quer\u0079} redeclaration left a DEFINITE default backing
    * before this arm), so every declared row and every redeclared slot
-   * abstains without any visible spelling; on an escape-free file
+   * abstains without any visible spelling — the REQUESTING file's
+   * term is FACTS-GATED (an import-position escape is javac-grounded
+   * on facts-bearing files and never opens the arm; see the
+   * escape-blindness guard's javadoc); on an escape-free file
    * (only the sibling/super reach escapes) the surface is provable and
    * only a DECLINED visible spelling abstains — an admitted @Query
    * overrides its slot through queryOverriddenGuaranteedNames and
@@ -151,8 +154,8 @@ abstract class SourceMetadataScannerRepositoryLayer
     if (!queryAdmissionEscapeReach(file)) {
       return Set.of();
     }
-    boolean requestingEscape = MintArbitrationImportGuards.unicodeEscapePresent(
-        (SourceMetadataScanner) this, file);
+    boolean requestingEscape = MintArbitrationImportGuards
+        .unicodeEscapeOutsideImports((SourceMetadataScanner) this, file);
     Set<String> guaranteedNames = springRepositoryMethods(file).stream()
         .filter(RepositoryMethod::guaranteed)
         .map(RepositoryMethod::name)
@@ -180,16 +183,25 @@ abstract class SourceMetadataScannerRepositoryLayer
   }
 
   /**
-   * The escape reach of the {@code @Query} admission decline: an
-   * escape-bearing requesting file (its own same-package candidate),
-   * same-package sibling, or extended interface's file. The reach is
+   * The escape reach of the {@code @Query} admission decline: a
+   * requesting file whose escapes sit OUTSIDE its import statements
+   * (the facts-gated blindness — import-position escapes are
+   * javac-grounded there and never open the reach; the requesting
+   * file is handled by this term and excluded from the sibling scan
+   * below), a same-package sibling, or an extended interface's
+   * file. The reach is
    * the decline's, not the javac-truth namesake arms' — a visible
    * namesake decline with no escape in reach keeps its definite
    * default backing.
    */
   private boolean queryAdmissionEscapeReach(SourceFile file) {
+    if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+        (SourceMetadataScanner) this, file)) {
+      return true;
+    }
     boolean siblingEscape = files().stream()
         .filter(candidate -> candidate.packageName().equals(file.packageName()))
+        .filter(candidate -> !candidate.typeName().equals(file.typeName()))
         .anyMatch(candidate -> MintArbitrationImportGuards.unicodeEscapePresent(
             (SourceMetadataScanner) this, candidate));
     if (siblingEscape) {

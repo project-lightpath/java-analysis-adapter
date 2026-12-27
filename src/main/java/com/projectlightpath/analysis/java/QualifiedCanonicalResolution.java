@@ -61,7 +61,10 @@ final class QualifiedCanonicalResolution {
    * scanner); a single-STATIC import resolving to a member type named
    * like the root (the field form never binds the type context, JLS
    * 6.5.2; an UNRESOLVED holder is textually indistinguishable from
-   * the type form and vetoes — the decline-direction residual);
+   * the type form and vetoes — the decline-direction residual; a
+   * MALFORMED single-static import never vetoes the root — the
+   * consult is the value-lane entry, and the binding seam's
+   * whole-unit abstention carries the malformed shapes);
    * this arm is SCANNER-GATED — a null-scanner site (the TextLayer16
    * capture, the TextLayer13 wrappers) keeps the pre-round answer for
    * a single-static root;
@@ -111,7 +114,8 @@ final class QualifiedCanonicalResolution {
       return true;
     }
     if (scanner != null
-        && MintArbitration.staticImportShadowsSimpleName(scanner, file, root)) {
+        && MintArbitration.staticImportShadowsSimpleNameValueLane(
+            scanner, file, root)) {
       return true;
     }
     if (cuTopLevelTypeNamed(file, root)) {

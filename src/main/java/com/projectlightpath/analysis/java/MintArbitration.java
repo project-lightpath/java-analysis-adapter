@@ -473,6 +473,41 @@ final class MintArbitration {
   static boolean staticImportShadowsSimpleName(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String simpleName) {
+    return staticImportShadows(scanner, file, simpleName, true);
+  }
+
+  /**
+   * The VALUE-LANE entry of conjunct (e): the qualified-canonical
+   * ROOT guard's arm — and any other canonicalSimple-admit consumer
+   * — must NOT consume the shape-scoped SENTINEL veto below. The
+   * BINDING entry keeps it (a single-static-shaped parse sentinel
+   * types the whole compilation unit error-side, so the
+   * definite-mint seams decline file-wide); the value lane is
+   * malformed-tolerant instead: a malformed import's member name is
+   * unprovable — never a PROVEN shadow of the consulted name — and
+   * the binding seam's own abstention (the widened scan's
+   * {@code malformed_static_import} reason beside it) already
+   * degrades the affected binding, while the VALUE keeps the
+   * canonical policy's canonicalSimple admission over the
+   * error-typed unit (the route-value pins on main). PARITY: the
+   * textual arm carries no lane term — the malformed shapes never
+   * reach it (the compact and spaced keyword-dot forms fail the
+   * matcher's {@code import\s+static\s+} prefix and the
+   * identifier-start capture — {@code static} is a keyword, never a
+   * package or type name; the ONE-SEGMENT capture carries no dot
+   * and is vacuous by the endsWith name check), so both arms of the
+   * value lane answer vacuous on the malformed shapes.
+   */
+  static boolean staticImportShadowsSimpleNameValueLane(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String simpleName) {
+    return staticImportShadows(scanner, file, simpleName, false);
+  }
+
+  private static boolean staticImportShadows(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String simpleName,
+      boolean bindingLane) {
     // Facts-first (folded spellings exact; the tail shapes excluded
     // like the capture's); the verdict is shared with the textual arm
     // below (parity is the contract).
@@ -494,7 +529,9 @@ final class MintArbitration {
       // Shape-scoped sentinel veto (fail-closed): a single-static-shaped
       // SENTINEL vetoes, an on-demand-shaped one never shadows (JLS 6.4.1).
       // errorSentinel() is load-bearing: unrelated sentinels must not veto.
-      if (facts.stream().anyMatch(fact -> fact.staticImport()
+      // BINDING lane only — the value lane's malformed tolerance is the
+      // ValueLane entry's contract above.
+      if (bindingLane && facts.stream().anyMatch(fact -> fact.staticImport()
           && fact.errorSentinel()
           && !fact.onDemandShapedSentinel(file.source()))) {
         unresolvedShadows = true;

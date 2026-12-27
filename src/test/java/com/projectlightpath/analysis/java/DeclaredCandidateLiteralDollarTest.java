@@ -206,18 +206,16 @@ final class DeclaredCandidateLiteralDollarTest {
   }
 
   /**
-   * PINS CURRENT BEHAVIOR (the known residual): the
-   * same-package arm admits on an escape-bearing requesting file even
-   * though an escape-spelled single-type import of the same simple
-   * name would shadow the namesake (JLS 6.4.1) and is invisible to
-   * the raw scan — the fabrication is the pre-existing
-   * declaration-side gap's resolution twin, probed and pinned here so
-   * the residual is visible rather than silently drifting.
-   * The fixture provides com.other.Foo, so the escaped import
-   * resolves and javac binds com.other.Foo over the same-package
-   * namesake (JLS 6.4.1) in a compiling world — the fabricated
-   * p.Foo answer is the live counterfactual. The escape-free twin
-   * admits identically.
+   * PINS CURRENT BEHAVIOR (re-derived at the merge): the same-package
+   * arm resolves the escaped single-type import on a facts-bearing
+   * requesting file — the ImportTree facts carry the folded spelling
+   * javac itself parses, so the single-type import owns the binding
+   * over the same-package namesake (JLS 6.4.1) exactly like the
+   * compiling world. The escape-visibility residual this cell once
+   * pinned (the fabricated same-package admit as the live
+   * counterfactual) is closed by the facts arm; the pin now guards
+   * the closure against silent regression. The escape-free control
+   * twin (no import present) still admits the same-package type.
    */
   @Test
   void escapeShadowedSamePackageReferenceResolutionAdmitsCurrentBehavior()
@@ -239,12 +237,12 @@ final class DeclaredCandidateLiteralDollarTest {
             }
             """);
     SourceFile usage = fileNamed(scanner, "p.Usage");
-    assertEquals(Optional.of("p.Foo"),
+    assertEquals(Optional.of("com.other.Foo"),
         scanner.resolveReferenceType("Foo", usage),
-        "CURRENT: the same-package admit stands on escape-bearing files "
-            + "(the receipted #409 residual — an escaped single-type "
-            + "import owning the binding is invisible here; javac binds "
-            + "com.other.Foo over the namesake, JLS 6.4.1)");
+        "CURRENT: the facts arm resolves the escaped single-type import "
+            + "javac-grounded — the import owns the binding over the "
+            + "same-package namesake (JLS 6.4.1); the escape-visibility "
+            + "residual this pin once carried is closed");
     SourceMetadataScanner controlScanner = scanner("r10-same-package",
         "p/Foo.java", """
             package p;

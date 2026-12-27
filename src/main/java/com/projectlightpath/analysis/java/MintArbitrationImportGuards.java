@@ -170,6 +170,117 @@ final class MintArbitrationImportGuards {
   }
 
   /**
+   * The FACTS-GATED escape blindness of the REQUESTING file: TRUE
+   * when a raw JLS 3.3 escape sits at a position the ImportTree
+   * facts do not cover. The blanket {@link #unicodeEscapePresent}
+   * blindness held whole files because the raw shadow scans cannot
+   * see escape-folded spellings; the facts arm parses the import
+   * statements javac-grounded (the folded spellings resolved like
+   * javac's), so an escape INSIDE an import statement no longer
+   * blinds anything — the malformed-import machinery already
+   * classifies those statements there. An escape at any other
+   * position keeps the blanket blindness (an escape-spelled
+   * annotation or declaration is invisible to every raw probe —
+   * the fabrication class this predicate still guards), and a
+   * null-facts file (the degradation lane) keeps it whole.
+   *
+   * <p>TERRITORY: one ImportFact's span, extended forward to the
+   * statement's terminating {@code ;} on the same line — javac's
+   * recovery spans stop at the parse error (probed: {@code import
+   * foreign..Query;} yields a span covering only {@code import
+   * foreign}), so the tail of a malformed statement would
+   * otherwise count as uncovered. The extension stops at the
+   * first line terminator (the territory never crosses lines) and
+   * never extends past a missing terminator at EOF — an
+   * UNTERMINATED import keeps its span as-is (decline-direction:
+   * the tail stays blind). RESIDUALS, each decline-direction: an
+   * escape between a well-formed span's end and its semicolon is
+   * covered (the extension cannot distinguish the shapes — an
+   * annotation cannot legally sit inside an import statement); a
+   * {@code ;} inside a trailing comment shortens the territory;
+   * escapes in the raw text of string literals count exactly like
+   * the blanket detector's semantics.
+   */
+  static boolean unicodeEscapeOutsideImports(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    return fileScoped(scanner, file, "", "escapeOutsideImports",
+        () -> unicodeEscapeOutsideImportsUncached(file));
+  }
+
+  private static boolean unicodeEscapeOutsideImportsUncached(
+      SourceMetadataScannerState.SourceFile file) {
+    if (!unicodeEscapePresentUncached(file)) {
+      return false;
+    }
+    java.util.List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts == null) {
+      return true;
+    }
+    String source = file.source();
+    int index = 0;
+    while (index < source.length()) {
+      int run = 0;
+      while (index < source.length() && source.charAt(index) == '\\') {
+        run++;
+        index++;
+      }
+      if (run == 0) {
+        index++;
+        continue;
+      }
+      if (run % 2 == 1) {
+        int us = index;
+        while (us < source.length() && source.charAt(us) == 'u') {
+          us++;
+        }
+        if (us > index) {
+          if (!insideImportTerritory(facts, source, index - 1)) {
+            return true;
+          }
+          index = us;
+          continue;
+        }
+        if (index < source.length()) {
+          index++;
+        }
+      }
+      // An even run is all pairs; the char at index is fresh.
+    }
+    return false;
+  }
+
+  /** One ImportFact's same-line statement territory (see the guard above). */
+  private static boolean insideImportTerritory(
+      java.util.List<PermitsAstIndex.ImportFact> facts, String source, int escapeAt) {
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      long start = fact.start();
+      long end = fact.end();
+      if (start < 0 || end < start) {
+        continue;
+      }
+      long territoryEnd = end;
+      int scan = (int) end;
+      while (scan < source.length()) {
+        char c = source.charAt(scan);
+        if (c == ';') {
+          territoryEnd = scan + 1;
+          break;
+        }
+        if (c == '\n' || c == '\r') {
+          break;
+        }
+        scan++;
+      }
+      if (start <= escapeAt && escapeAt < territoryEnd) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * The line-bounded UNTERMINATED import matcher (OCR round 2,
    * finding 3: hoisted to a precompiled constant like its siblings).
    * CodeRabbit round 5 (thread 5005062208): CR is a Java line

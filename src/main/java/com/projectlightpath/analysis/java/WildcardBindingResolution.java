@@ -414,7 +414,14 @@ final class WildcardBindingResolution {
       // verdict is decline-direction anyway). The reason is collected
       // BEFORE the clauseAbstained degrade below, so the COMBINED case
       // still surfaces unicode_escape_present.
+      // THE MERGE AMENDMENT (the ImportTree facts arm): when the ImportTree
+      // facts exist, the single-type import view IS javac's parse
+      // (facts-first; the folded spellings resolved like javac) - the
+      // PROVEN is javac-grounded and the gate must NOT fire. The gate
+      // governs only the degradation lane (facts == null, the raw
+      // scan's unfounded mint).
       if (definite == Verdict.PROVEN_CANONICAL
+          && SourceMetadataScannerFileExtracts.importFacts(file) == null
           && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
         addDeduplicated(scanner.wildcardEntryGateAbstentionReasons,
             "unicode_escape_present");
