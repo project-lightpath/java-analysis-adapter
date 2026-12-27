@@ -510,17 +510,72 @@ final class MintArbitration {
     return staticImportShadows(scanner, file, simpleName, false);
   }
 
+  /**
+   * TRUE when some single-static import ending {@code .simpleName} has
+   * an UNRESOLVED holder (the open-world veto: the holder does not
+   * resolve in scan, so the import could supply a type member
+   * shadowing the consulted name, or a field beside it - the binding
+   * is unprovable). FALSE for the PROVEN type form (the holder
+   * resolves and declares the member - javac-truth shadow, never
+   * re-armed by the veto fallbacks) and the field form. The fold is
+   * the VALUE lane's (parse sentinels excluded - the declined
+   * consult is the value-lane one); the multi-import fold is
+   * ANY-unresolved (two imports ending .simpleName cannot legally
+   * coexist, but the fold is fail-armed regardless).
+   */
+  static boolean staticImportRootUnresolved(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String simpleName) {
+    return staticImportTriState(scanner, file, simpleName, false)
+        == java.lang.Boolean.FALSE;
+  }
+
   private static boolean staticImportShadows(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String simpleName,
       boolean bindingLane) {
-    // Facts-first (folded spellings exact; the tail shapes excluded
-    // like the capture's); the verdict is shared with the textual arm
-    // below (parity is the contract).
+    Boolean triState = staticImportTriState(scanner, file, simpleName, bindingLane);
+    if (triState == Boolean.TRUE || triState == Boolean.FALSE) {
+      return true;
+    }
+    return bindingLane && staticImportSentinelPresent(file);
+  }
+
+  /** TRUE when a single-static-shaped parse sentinel is present. */
+  private static boolean staticImportSentinelPresent(
+      SourceMetadataScannerState.SourceFile file) {
+    java.util.List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts == null) {
+      return false;
+    }
+    return facts.stream().anyMatch(fact -> fact.staticImport()
+        && fact.errorSentinel()
+        && !fact.onDemandShapedSentinel(file.source()));
+  }
+
+  /**
+   * The single-static shadow tri-state: TRUE when some import resolves
+   * to a type member of the name (a PROVEN shadow), FALSE when some
+   * import's holder does not resolve in scan (the open-world veto),
+   * null when every matching import is vacuous or the field form.
+   * Facts-first (folded spellings exact; the tail shapes excluded
+   * like the capture's); the verdict is shared with the textual arm
+   * below (parity is the contract). The sentinel veto folds into the
+   * BINDING lane's boolean mapping only (the value lane's malformed
+   * tolerance is the ValueLane entry's contract).
+   */
+  private static Boolean staticImportTriState(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String simpleName,
+      boolean bindingLane) {
     java.util.List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (facts != null) {
-      boolean unresolvedShadows = false;
+      // TRUE-priority: a PROVEN shadow wins regardless of import
+      // order (the boolean mapping's original fold); FALSE
+      // (unresolved) accumulates behind it.
+      boolean unresolved = false;
       for (PermitsAstIndex.ImportFact fact : facts) {
         if (!fact.staticImport() || fact.onDemand() || fact.errorSentinel()) {
           continue;
@@ -528,36 +583,26 @@ final class MintArbitration {
         Boolean verdict = singleStaticImportVerdict(
             scanner, file, fact.qualifiedName(), simpleName);
         if (verdict == Boolean.TRUE) {
-          return true;
+          return Boolean.TRUE;
         }
-        unresolvedShadows |= verdict == Boolean.FALSE;
+        unresolved |= verdict == Boolean.FALSE;
       }
-      // Shape-scoped sentinel veto (fail-closed): a single-static-shaped
-      // SENTINEL vetoes, an on-demand-shaped one never shadows (JLS 6.4.1).
-      // errorSentinel() is load-bearing: unrelated sentinels must not veto.
-      // BINDING lane only — the value lane's malformed tolerance is the
-      // ValueLane entry's contract above.
-      if (bindingLane && facts.stream().anyMatch(fact -> fact.staticImport()
-          && fact.errorSentinel()
-          && !fact.onDemandShapedSentinel(file.source()))) {
-        unresolvedShadows = true;
-      }
-      return unresolvedShadows;
+      return unresolved ? Boolean.FALSE : null;
     }
     java.util.regex.Matcher matcher = SINGLE_STATIC_IMPORT.matcher(
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
-    boolean unresolvedShadows = false;
+    boolean unresolved = false;
     while (matcher.find()) {
       String imported = SourceMetadataScannerState.normalizeAnnotationText(
           matcher.group(1));
       Boolean verdict = singleStaticImportVerdict(
           scanner, file, imported, simpleName);
       if (verdict == Boolean.TRUE) {
-        return true;
+        return Boolean.TRUE;
       }
-      unresolvedShadows |= verdict == Boolean.FALSE;
+      unresolved |= verdict == Boolean.FALSE;
     }
-    return unresolvedShadows;
+    return unresolved ? Boolean.FALSE : null;
   }
 
   /**

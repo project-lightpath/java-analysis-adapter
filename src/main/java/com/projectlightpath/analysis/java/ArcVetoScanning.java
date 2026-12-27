@@ -114,6 +114,9 @@ final class ArcVetoScanning {
     // escape INSIDE the annotation name itself matches neither the
     // consult nor the fallback probe — the same fail-open shape the
     // textual occurrence scan always had.
+    if (vetoDeclinedByUnresolvedRoot(scanner, file, block)) {
+      return true;
+    }
     if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
         && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
             block, "Vetoed", VETOED_CANONICAL_NAMES)) {
@@ -170,6 +173,7 @@ final class ArcVetoScanning {
     // fallback, and the wildcard consult's escape guard), so the
     // veto is lost on that one shape.
     if (canonicalVeto
+        || vetoDeclinedByUnresolvedRoot(scanner, file, block)
         || (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
             && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
                 block, "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES))) {
@@ -178,6 +182,44 @@ final class ArcVetoScanning {
     return MintArbitration.wildcardSimpleNameAdmitted(
         scanner, file, owner, block,
         "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES);
+  }
+
+  /**
+   * Whether a qualified canonical veto occurrence in the block was
+   * dropped because its ROOT's single-static import has an UNRESOLVED
+   * holder (dependency-only - the consult's open-world veto): the
+   * veto is KEPT (a lost genuine veto fabricates a bean). The
+   * out-of-scan FIELD-form re-arm is javac-correct (JLS 6.5.5.2: a
+   * field import never shadows the package root); the fail-armed
+   * residual is the out-of-scan TYPE member (the re-arm keeps the
+   * veto where javac would shadow - a missed bean, decline
+   * direction). A PROVEN in-scan type member keeps the consult's
+   * javac-truth decline - never re-armed here.
+   */
+  private static boolean vetoDeclinedByUnresolvedRoot(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String block) {
+    if (!SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+        SourceMetadataScanner.maskAnnotationArguments(block),
+        "Vetoed", VETOED_CANONICAL_NAMES)
+        && !SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+            SourceMetadataScanner.maskAnnotationArguments(block),
+            "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES)) {
+      return false;
+    }
+    for (String canonical : VETOED_CANONICAL_NAMES) {
+      String root = canonical.substring(0, canonical.indexOf('.'));
+      if (MintArbitration.staticImportRootUnresolved(scanner, file, root)) {
+        return true;
+      }
+    }
+    for (String canonical : VETOED_PRODUCER_CANONICAL_NAMES) {
+      String root = canonical.substring(0, canonical.indexOf('.'));
+      if (MintArbitration.staticImportRootUnresolved(scanner, file, root)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private ArcVetoScanning() {}

@@ -13423,11 +13423,10 @@ final class FrameworkEntrypointFactsTest {
     SemanticCallFacts proven = analyze(
         AnalysisContext.Framework.QUARKUS, provenRoot, metadata);
     assertTrue(proven.frameworkFacts().stream()
-            .filter(item -> item.callee().startsWith("demo.VetoedBean"))
-            .toList()
-            .isEmpty(),
+            .anyMatch(item -> item.callee().startsWith("demo.VetoedBean")),
         "the PROVEN control keeps the javac-truth decline - the qualified "
-            + "veto's root binds through the in-scan member type; facts: "
+            + "veto's root binds through the in-scan member type, so the "
+            + "annotation is NOT the veto and the bean forms; facts: "
             + proven.frameworkFacts());
   }
 

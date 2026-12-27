@@ -405,7 +405,7 @@ final class FrameworkRouteScanning {
       if (consumes.methodEscapeDeclined() || produces.methodEscapeDeclined()) {
         return List.of();
       }
-      // The owner-authorized Spring class-media suppression (the
+      // The class-media suppression on both frameworks (the
       // CR-R12 mixed-block hole, review-falsified transcoverage): a
       // class block carrying BOTH a simple and a qualified canonical
       // RequestMapping supplies the path from the simple occurrence
@@ -422,8 +422,7 @@ final class FrameworkRouteScanning {
       // suppresses); RESIDUAL: a genuinely-absent attribute beside a
       // qualified occurrence suppresses too (the owner-gated
       // value-less restriction family).
-      if (framework == AnalysisContext.Framework.SPRING_BOOT
-          && (consumes.classEscapeDeclined() || produces.classEscapeDeclined())) {
+      if (consumes.classEscapeDeclined() || produces.classEscapeDeclined()) {
         return List.of();
       }
       classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, consumes.classAbstention());

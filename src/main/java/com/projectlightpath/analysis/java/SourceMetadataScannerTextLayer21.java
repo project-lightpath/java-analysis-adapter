@@ -28,6 +28,16 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
           .map(value -> value + "[]");
     }
     String reference = normalized;
+    // Primitive keywords resolve BEFORE every binding consult and the
+    // escape decline below: primitives are keywords (JLS 3.8) - no
+    // declaration, import, or type parameter can bind them - so the
+    // CR-R11 decline-propagation gate must never reach them. RESIDUAL,
+    // miss-direction: an escape-folded keyword spelling (in\u0074) decodes
+    // to the keyword but fails the raw table lookup - the same
+    // raw-text limitation every table consult carries.
+    if (SourceMetadataScannerState.JAVA_PRIMITIVE_TYPES.contains(reference)) {
+      return Optional.of(reference);
+    }
     // CR-6 (#266, matrix row 22): a method or enclosing-type
     // type-parameter binding shadows the imports (JLS 6.3/8.1.2) —
     // `<HttpServletRequest> void doPost(HttpServletRequest ...)` makes

@@ -92,10 +92,14 @@ final class QualifiedCanonicalResolution {
    * .isArcVetoed and isArcVetoedProducerMethod) it would drop a
    * genuine qualified veto and mint a bean — the one false-DEFINITE
    * direction in this consult — so those sites carry a fail-armed
-   * RAW fallback re-asserting the qualified veto (the qualified
-   * spelling always applies, their own contract); the residual is the
-   * over-veto on an escape file whose root is genuinely shadowed (a
-   * decline direction). The
+   * RAW fallback re-asserting the qualified veto on BOTH decline
+   * classes this consult produces: the escape-blind file and the
+   * single-static UNRESOLVED holder (the open-world veto; the
+   * out-of-scan FIELD-form re-arm is javac-correct, JLS 6.5.5.2,
+   * while the out-of-scan TYPE member re-arm is the fail-armed
+   * residual - a missed bean, decline direction). A PROVEN in-scan
+   * type member keeps this consult's javac-truth decline, never
+   * re-armed. The
    * shadow-side name lookups (samePackageTypeCandidates,
    * typeDeclarations) compare RAW names — importedTypes normalizes
    * post-capture — so

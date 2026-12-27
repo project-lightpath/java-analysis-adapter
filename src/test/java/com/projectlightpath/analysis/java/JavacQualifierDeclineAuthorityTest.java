@@ -1009,9 +1009,8 @@ class JavacQualifierDeclineAuthorityTest {
         import org.springframework.stereotype.Component;
         @Component
         @org.springframework.context.annotation.Primary
-        public class A extends Widget {
-          class org { }
-        }
+        public class A extends Widget { }
+        class org { }
         """);
     provenFiles.put("demo/B.java", """
         package demo;

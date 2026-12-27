@@ -183,20 +183,33 @@ abstract class SourceMetadataScannerRepositoryLayer
   }
 
   /**
-   * The escape reach of the {@code @Query} admission decline: a
-   * requesting file whose escapes sit OUTSIDE its import statements
-   * (the facts-gated blindness — import-position escapes are
-   * javac-grounded there and never open the reach; the requesting
-   * file is handled by this term and excluded from the sibling scan
-   * below), a same-package sibling, or an extended interface's
-   * file. The reach is
-   * the decline's, not the javac-truth namesake arms' — a visible
-   * namesake decline with no escape in reach keeps its definite
-   * default backing.
+   * The reach of the {@code @Query} admission decline: a requesting
+   * file whose escapes sit OUTSIDE its import statements (the
+   * facts-gated blindness — import-position escapes are javac-grounded
+   * there and never open the reach; the requesting file is handled by
+   * this term and excluded from the sibling scan below), a
+   * same-package sibling, an extended interface's file, OR a
+   * single-static import of a member named Query whose holder does
+   * not resolve in scan (the binding unprovable with NO escape
+   * anywhere). The NAMESAKE arms' own scope is unchanged: a visible
+   * namesake decline with no reach term open keeps its definite
+   * default backing (the javac-truth namesake declines are not this
+   * reach's business).
    */
   private boolean queryAdmissionEscapeReach(SourceFile file) {
     if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
         (SourceMetadataScanner) this, file)) {
+      return true;
+    }
+    // A single-static import of a member named Query whose holder does
+    // not resolve in scan leaves the bare @Query's binding unprovable
+    // (the member could be a type shadowing the wildcard or a field
+    // beside it) - the reach opens with NO escape anywhere, so the
+    // declined spelling abstains instead of minting a definite
+    // default. The PROVEN type form keeps the reach closed (the
+    // default backing is javac-truth); the field form admits.
+    if (MintArbitration.staticImportRootUnresolved(
+        (SourceMetadataScanner) this, file, "Query")) {
       return true;
     }
     boolean siblingEscape = files().stream()
@@ -316,6 +329,20 @@ abstract class SourceMetadataScannerRepositoryLayer
     // instance is always the concrete scanner, so the cast is safe.
     if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
         (SourceMetadataScanner) this, file)) {
+      return false;
+    }
+    // A single-static import of a member annotation named Query binds
+    // the bare spelling ABOVE the on-demand import (JLS 6.4.1) -
+    // importedTypes cannot see static imports, so without this
+    // consult the wildcard admit would treat the foreign member
+    // annotation as Spring's (a false query classification). The
+    // consult is the BINDING-lane form (a member FIELD named Query
+    // never binds the type context, JLS 6.5.2 - the field-only
+    // control); the fileScoped memo wraps the per-method call.
+    if (MintArbitrationImportGuards.fileScoped(
+        (SourceMetadataScanner) this, file, "Query", "staticQueryShadow",
+        () -> MintArbitration.staticImportShadowsSimpleName(
+            (SourceMetadataScanner) this, file, "Query"))) {
       return false;
     }
     for (String canonical : SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS) {
