@@ -177,6 +177,81 @@ class SpringDataDelegationLadderTest {
         "the escaped file's bare @Query classifies as the query backing");
   }
 
+  /**
+   * The terminated-span boundary at the abstention seam: the only
+   * escape sits in an escape-spelled {@code @Quer\u0079} BEYOND a
+   * terminated import's span, on the same physical line. The
+   * territory arithmetic must classify it blind (a terminated span
+   * never extends), opening the requesting-file abstention — never a
+   * DEFINITE default over an invisible annotation.
+   */
+  @Test
+  void sameLineTerminatedImportEscapeSpelledQueryAbstains()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo; import org.springframework.data.jpa.repository.*; public interface AccountRepository extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> { @Quer\\u0079("select a from Account a") java.util.List<Account> findAll(); }
+        """));
+    SemanticCallFacts.Fact findAll =
+        delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
+        "the escape-spelled @Query abstains — the terminated span does "
+            + "not swallow it, so the requesting-file term fires");
+    assertEquals(
+        "spring-data-proxy:demo.AccountRepository#findAll",
+        findAll.callee(),
+        "the abstention's proxy identity");
+    assertTrue(findAll.evidence().stream()
+            .anyMatch(evidence -> "spring_data_query_admission_declined"
+                .equals(evidence.attributes().get("diagnosticCode"))),
+        "the decline's machine-readable marker rides the fact: "
+            + findAll.evidence());
+  }
+
+  /**
+   * The qualified-path arm parity: an import-position escape (the
+   * folded {@code java.util.\u004cist}) no longer declines a qualified
+   * {@code @Query} — the qualified-canonical consult rides the same
+   * facts-gated blindness view as the abstention reach, so the slot
+   * classifies exactly like the escape-free twin, never a definite
+   * default over a rejected spelling.
+   */
+  @Test
+  void importPositionEscapeAdmitsTheQualifiedQueryLikeTheEscapeFreeTwin()
+      throws IOException {
+    SemanticCallFacts escaped = analyze(List.of("""
+        package demo;
+        import java.util.\\u004cist;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @org.springframework.data.jpa.repository.Query("select count(a) from Account a")
+          long count();
+        }
+        """));
+    SemanticCallFacts plain = analyze(List.of("""
+        package demo;
+        import java.util.List;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @org.springframework.data.jpa.repository.Query("select count(a) from Account a")
+          long count();
+        }
+        """));
+    SemanticCallFacts.Fact escapedCount =
+        delegationFact(escaped, "demo.AccountRepository#count");
+    SemanticCallFacts.Fact plainCount =
+        delegationFact(plain, "demo.AccountRepository#count");
+    assertEquals(plainCount.certainty(), escapedCount.certainty(),
+        "the import-position escape admits like the escape-free twin — "
+            + "one blindness view across the admission and its abstention");
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        escapedCount.callee(),
+        "the qualified @Query classifies as the query backing, never a "
+            + "definite default");
+  }
+
   @Test
   void unrelatedOverloadDoesNotDowngradeCrud() throws IOException {
     SemanticCallFacts facts = analyze(List.of("""

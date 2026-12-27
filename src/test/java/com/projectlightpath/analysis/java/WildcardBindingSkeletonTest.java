@@ -762,6 +762,37 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * The method-override boundary: the mixed class-mapping fixture
+   * EXTENDED with nonempty method-level consumes and produces — both
+   * effective media lists then come from the method (the slot merge
+   * discards the class abstention), so the class-media escape
+   * decline must not suppress the route; suppression stays for the
+   * method-supply-empty twin above.
+   */
+  @Test
+  void escapeDeclinedClassMediaDoesNotSuppressTheMethodOverriddenRoute()
+      throws IOException {
+    Path root = root("escape-qualified-spring-class-media-method-override");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "@RestController\n"
+            + "@RequestMapping(\"/api\")\n"
+            + "@org.springframework.web.bind.annotation.RequestMapping(consumes = \"application/json\")\n"
+            + "public class Usage {\n"
+            + "  int \\u0061ux = 1;\n"
+            + "  @GetMapping(value = \"/x\", consumes = \"text/plain\", produces = \"application/json\")"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = springRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/x"));
+    assertRouteConsumes(facts, CALLEE, List.of("text/plain"));
+    assertRouteProduces(facts, CALLEE, List.of("application/json"));
+  }
+
+  /**
    * The owner-authorized Spring METHOD-media suppression (the exit
    * ensemble's run3 HIGH, probe-confirmed): a mixed METHOD block
    * (simple @GetMapping("/x") + qualified canonical

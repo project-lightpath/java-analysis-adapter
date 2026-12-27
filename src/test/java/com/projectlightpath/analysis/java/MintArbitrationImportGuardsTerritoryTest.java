@@ -106,6 +106,50 @@ class MintArbitrationImportGuardsTerritoryTest {
             + "parsed: not blind");
   }
 
+  @Test
+  void terminatedImportDoesNotSwallowSameLineCode() {
+    // A terminated span never extends: javac's end position sits past
+    // the ';', and a forward scan from there would otherwise reach
+    // the NEXT same-line semicolon, covering same-line code as
+    // import territory.
+    assertTrue(blind("import a.B; class Sample { @Quer\\u0079 int x; }"),
+        "the escape beyond the terminated import's span stays blind");
+  }
+
+  @Test
+  void multiLineWellFormedImportCoversItsFoldedEscape() {
+    assertFalse(blind("import a.\nB\\u0043;\nclass Sample { }"),
+        "the escape inside the multi-line import's own span is covered");
+  }
+
+  @Test
+  void crlfTerminatedImportKeepsNextLineEscapesBlind() {
+    assertTrue(blind("import a.B;\r\nclass Sample { @Quer\\u0079 int x; }"),
+        "a CRLF-terminated import does not extend; the next line's "
+            + "escape stays blind");
+  }
+
+  @Test
+  void foldedSemicolonTerminatorKeepsTheFailOpenCover() {
+    // javac folds \u003B to ';' (the import is terminated to javac),
+    // but the RAW tail check sees a hex digit: the span classifies
+    // unterminated and the forward extension covers same-line code —
+    // the pre-existing fail-open residual, pinned as observed.
+    assertFalse(blind("import a.B\\u003B class Sample { @Quer\\u0079 int x; }"),
+        "pinned fail-open: the folded terminator evades the raw tail "
+            + "check and the extension swallows same-line code");
+  }
+
+  @Test
+  void degenerateRecoverySpanKeepsTheFailOpenCover() {
+    // PROBED: the `import ;` recovery shape covers same-line code
+    // (the forward extension runs from a degenerate span) — the
+    // pre-existing fail-open family, pinned as observed.
+    assertFalse(blind("import ; class Sample { @Quer\\u0079 int x; }"),
+        "pinned fail-open: the degenerate recovery span's forward "
+            + "extension covers same-line code");
+  }
+
   private static boolean blind(String source) {
     SourceMetadataScannerState.SourceFile file = territorySource(source);
     return MintArbitrationImportGuards.unicodeEscapeOutsideImports(null, file);
