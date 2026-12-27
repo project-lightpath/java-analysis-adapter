@@ -102,7 +102,7 @@ final class PermitsAstIndex {
     * when the entry's OWN (first-level) type arguments contained a
     * wildcard ({@code I<?>} reduces to {@code I}; a DIRECT argument
     * wildcard is javac-rejected in every supertype clause position
-    * — probes probes-wildcard-depth/w1-w3, probes-round3/e1-e2 —
+    * — probes-wildcard-depth/w1-w3 and probes-round3/e1-e2, both under the pinned 17.0.21.1+2 —
     * while NESTED wildcards like {@code I<L<?>>} are legal Java
     * and must not flag): the entry is present-but-never-admitted,
     * the same observable as {@code extractable == false} at the

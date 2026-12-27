@@ -1542,7 +1542,7 @@ final class WildcardOnDemandSupplierRungTest {
    * sealedSuperinterfaceAdmits with the STRIPPED spellings the
    * production entries read produces).
    *
-   * <p>Q17bh (pin — the slice probes, round-2 union scope note): the cell pins the CONSULT's contract over the supplied list — the strip itself is the facts ENTRIES read's job (the round-3 comment-strip cell pins the textual reader directly; the annotation strip rides the same facts read); generic strips and resolves; the annotation-qualified arm carries a TYPE_USE fixture annotation — the facts path strips it and resolves (the over-decline stays scoped to the textual fallback, whose slice cannot strip the annotation).
+   * <p>Q17bh (pin — the slice probes, round-2 union scope note): the cell pins the CONSULT's contract over the supplied list — the strip itself is the facts ENTRIES read's job (the round-3 comment-strip cell pins the textual reader directly; the annotation strip rides the same facts read); generic strips and resolves; the annotation-qualified arm carries a TYPE_USE fixture annotation — the consult resolves the (facts-read-supplied) annotation-qualified entry (the over-decline stays scoped to the textual fallback, whose slice cannot strip the annotation).
    */
   @Test
   void sliceProbeGenericAndAnnotationQualifiedNames()
@@ -1563,7 +1563,7 @@ final class WildcardOnDemandSupplierRungTest {
     Assertions.assertTrue(
         sealedSuperinterfaceAdmits("q17bh-generic-implements",
             genericRoot, "p.Child", List.of("Box")),
-        "a generic implements name strips and resolves");
+        "the consult resolves the (facts-read-supplied) generic entry");
 
     Path annotRoot = root("q17bh-annot-qualified-implements");
     write(annotRoot, "p/TypeUseMarker.java",
@@ -2702,11 +2702,15 @@ final class WildcardOnDemandSupplierRungTest {
    * BEFORE any implements consult — the dedup was never reached;
    * the extends target is now a resolvable, kind-legal CLASS so the
    * extends tail passes its gates and the implements half
-   * RE-RESOLVES the same declaration (inside the supplier-lane
-   * consult) and rejects. The identity-dedup itself stays a
-   * REGISTERED RESIDUAL there (the supplier lane mints a fresh set —
-   * the 6-arg sealedSuperinterfaceAdmits javadoc's #400 note); the
-   * cell pins the composite retain over the cross-clause duplicate.
+   * RE-RESOLVES the same declaration and rejects. Round-4 scope
+   * receipt: the retain is a COMPOSITE — the implements half's
+   * KIND gate alone rejects the class-kind target, so this cell
+   * cannot isolate the identity dedup (a kind-legal cross-clause
+   * duplicate cannot exist: a class's extends target is class-kind,
+   * its implements target interface-kind); an implementation with
+   * the dedup removed still retains here. The DEDUP's own
+   * discrimination lives in the multi-name extends cell below (the
+   * same-clause shape where kind pairing is uniform).
    */
   @Test
   void crossClauseExtendsImplementsDuplicateRetains() throws IOException {
