@@ -680,6 +680,12 @@ class JavaAnalysisAdapterTest {
         "the escape-bearing config's producer type declines - the "
             + "runner fact is missed (decline-direction): "
             + lifecycleFacts);
+    // The scan COMPLETED (not aborted): the same escape-bearing scan
+    // mints the config's own lifecycle facts, proving the runner
+    // absence is the decline's, never a swallowed failure.
+    assertFalse(lifecycleFacts.isEmpty(),
+        "the escape-bearing scan completed - its own facts are present: "
+            + lifecycleFacts);
     // The escape-free control twin: the identical config mints BOTH
     // the factory and the runner facts.
     Path controlRoot = temp.resolve("escape-runner-control/src/main/java");

@@ -238,8 +238,9 @@ abstract class BoundedFrameworkModelSpringFacts extends BoundedFrameworkModelDyn
               + "#" + delegation.repositoryMethod().name(),
           SemanticCallFacts.Certainty.UNRESOLVED,
           "The query annotation's admission was declined on an "
-              + "escape-bearing compilation unit (the requesting file, "
-              + "a same-package sibling, or an extended interface); "
+              + "escape-blind compilation unit (the requesting file, "
+              + "a same-package sibling, an extended interface, or an "
+              + "unresolved single-static Query import); "
               + "the method's execution route is unprovable.",
           "spring_data_query_admission_declined");
     }

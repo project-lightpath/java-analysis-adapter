@@ -1040,6 +1040,13 @@ class JavacQualifierDeclineAuthorityTest {
         "the PROVEN shadow (a same-CU type named org binding the qualified "
             + "root) still declines A - the probe never keeps a "
             + "proven-shadowed primary: " + provenNamed);
+    assertTrue(proven.frameworkFacts().stream()
+            .flatMap(item -> item.evidence().stream())
+            .anyMatch(evidence -> "2".equals(
+                String.valueOf(evidence.attributes().get("candidateCount")))),
+        "A REMAINS a candidate (candidateCount=2 - only its primary "
+            + "status is declined, the shadow never drops the bean): "
+            + proven.frameworkFacts());
   }
 
   private AnalysisContext springContext(String id, Map<String, String> files)

@@ -199,24 +199,29 @@ final class ArcVetoScanning {
   private static boolean vetoDeclinedByUnresolvedRoot(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String block) {
-    if (!SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-        SourceMetadataScanner.maskAnnotationArguments(block),
-        "Vetoed", VETOED_CANONICAL_NAMES)
-        && !SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-            SourceMetadataScanner.maskAnnotationArguments(block),
-            "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES)) {
-      return false;
-    }
-    for (String canonical : VETOED_CANONICAL_NAMES) {
-      String root = canonical.substring(0, canonical.indexOf('.'));
-      if (MintArbitration.staticImportRootUnresolved(scanner, file, root)) {
-        return true;
+    // PER-FAMILY scoping: each family's root check runs only when
+    // THAT family's qualified occurrence is present in the block - a
+    // Vetoed-only block never consults the VetoedProducer root (and
+    // vice versa), so an unrelated unresolved static import of the
+    // other family's root cannot re-arm a veto that was never
+    // declined.
+    String masked = SourceMetadataScanner.maskAnnotationArguments(block);
+    if (SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+        masked, "Vetoed", VETOED_CANONICAL_NAMES)) {
+      for (String canonical : VETOED_CANONICAL_NAMES) {
+        String root = canonical.substring(0, canonical.indexOf('.'));
+        if (MintArbitration.staticImportRootUnresolved(scanner, file, root)) {
+          return true;
+        }
       }
     }
-    for (String canonical : VETOED_PRODUCER_CANONICAL_NAMES) {
-      String root = canonical.substring(0, canonical.indexOf('.'));
-      if (MintArbitration.staticImportRootUnresolved(scanner, file, root)) {
-        return true;
+    if (SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+        masked, "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES)) {
+      for (String canonical : VETOED_PRODUCER_CANONICAL_NAMES) {
+        String root = canonical.substring(0, canonical.indexOf('.'));
+        if (MintArbitration.staticImportRootUnresolved(scanner, file, root)) {
+          return true;
+        }
       }
     }
     return false;

@@ -773,7 +773,7 @@ class SpringDataDelegationLadderTest {
             + "proxy identity");
     assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
         "the abstention's certainty");
-    assertTrue(findAll.limitation().contains("escape-bearing"),
+    assertTrue(findAll.limitation().contains("escape-blind"),
         "the abstention's reason names the escape decline: "
             + findAll.limitation());
     assertTrue(findAll.limitation().contains("unprovable"),

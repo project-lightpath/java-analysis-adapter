@@ -363,7 +363,7 @@ final class FrameworkRouteValues {
     // (the method arm's discipline, single-sourced in the named
     // predicate).
     boolean classEscapeDeclined = classMediaEscapeDeclined(
-        question, classValues, classOutcome, classEscape,
+        question, classValues, classOutcome,
         methodValues.isEmpty(), classAnnotation, classRow);
     // CodeRabbit round 2 (PR #263): the wildcard-ambiguity markers on the
     // media arms (visibility-only; null rows on the Spring arm). The
@@ -419,7 +419,11 @@ final class FrameworkRouteValues {
    * probe: the Spring arm probes the RequestMapping occurrence, the
    * Quarkus arm the class block's own media annotation (the unified
    * method arm's RAW view). The scan seam consumes this flag on both
-   * frameworks. RESIDUAL: a genuinely-absent attribute beside a
+   * frameworks. The escape trigger is the BLANKET approximation
+   * (unicodeEscapePresent — on facts-bearing files an
+   * import-position escape is javac-grounded and the consult admits,
+   * so the blanket trigger over-declines there: the threading-family
+   * residual). RESIDUAL: a genuinely-absent attribute beside a
    * qualified occurrence suppresses too - the owner-gated value-less
    * restriction family.
    */
@@ -427,7 +431,6 @@ final class FrameworkRouteValues {
       ValuesQuestion question,
       List<String> classValues,
       JavacFrameworkAnnotationValues.ValuesOutcome classOutcome,
-      JavacAbstentionEvidence classEscape,
       boolean methodSupplyEmpty,
       String classAnnotation,
       AnnotationSurfaceRegistry.AnnotationSurfaceRow classRow) {
@@ -486,6 +489,10 @@ final class FrameworkRouteValues {
       AnnotationSurfaceRegistry.AnnotationSurfaceRow methodRow,
       boolean mirrorAnswered,
       boolean methodSupplyEmpty) {
+    // The escape trigger is the BLANKET approximation (on
+    // facts-bearing files an import-position escape is javac-grounded
+    // and the consult admits, so the blanket trigger over-declines
+    // there: the threading-family residual).
     if (mirrorAnswered || !methodSupplyEmpty
         || !MintArbitrationImportGuards.unicodeEscapePresent(
             question.scanner(), question.file())) {
