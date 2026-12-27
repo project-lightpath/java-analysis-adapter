@@ -68,7 +68,8 @@ final class FrameworkRouteValues {
       List<String> values,
       JavacAbstentionEvidence classAbstention,
       JavacAbstentionEvidence methodAbstention,
-      boolean methodEscapeDeclined) {}
+      boolean methodEscapeDeclined,
+      boolean classEscapeDeclined) {}
 
   /** Asks the class-level values questions once, flag-first. */
   static ClassValues classValues(
@@ -338,7 +339,7 @@ final class FrameworkRouteValues {
     // (methodOutcome, NOT the final list: a mirror can answer the
     // mapping while the attribute is absent), the textual supply
     // empty (a simple-occurrence-supplied media is partial-but-real:
-    // no suppression, the #444 mixed-supply residual), the escape
+    // no suppression, the standing mixed-supply residual), the escape
     // present, and a qualified canonical occurrence the consult
     // dropped. The occurrence probe reads the RAW block on BOTH arms
     // - both consults count value-nested occurrences (TextLayer09
@@ -349,6 +350,28 @@ final class FrameworkRouteValues {
     boolean methodEscapeDeclined = methodMediaEscapeDeclined(
         question, classAnnotation, methodRow,
         methodOutcome.value().isPresent(), methodValues.isEmpty());
+    // The class-media escape decline (the out10 2/4 HIGH fix): the
+    // same four-term shape on the class block - the class mirror
+    // stayed silent, the class's OWN media supply is empty (NOT the
+    // method-merged list), the file is escape-bearing, and the class
+    // block carries a qualified canonical mapping occurrence the
+    // consult dropped. The Quarkus arm keys the existing mark-only
+    // evidence; the Spring arm probes the RequestMapping occurrence
+    // (the mixed class block's owner-authorized suppression consumes
+    // this flag at the scan seam). RESIDUAL: a genuinely-absent
+    // attribute beside a qualified occurrence suppresses too - the
+    // owner-gated value-less restriction family.
+    boolean classEscapeDeclined =
+        question.framework() == AnalysisContext.Framework.QUARKUS
+            ? classEscape.present()
+            : classValues.isEmpty()
+                && !classOutcome.value().isPresent()
+                && MintArbitrationImportGuards.unicodeEscapePresent(
+                    scanner, question.file())
+                && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+                    classBlock, "RequestMapping",
+                    SourceMetadataScanner.canonicalSpringAnnotationTypes(
+                        "RequestMapping"));
     // CodeRabbit round 2 (PR #263): the wildcard-ambiguity markers on the
     // media arms (visibility-only; null rows on the Spring arm). The
     // LADDER channel (#316): the per-kind marker fires only on the
@@ -387,7 +410,8 @@ final class FrameworkRouteValues {
         FrameworkRouteValues.firstPresent(
             routeAbstention(methodIdentity, methodOutcome.mirrorUnattributed()),
             methodWildcard),
-        methodEscapeDeclined);
+        methodEscapeDeclined,
+        classEscapeDeclined);
   }
 
   /**

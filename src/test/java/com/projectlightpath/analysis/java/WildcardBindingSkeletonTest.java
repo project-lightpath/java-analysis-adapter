@@ -440,6 +440,7 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertRouteConsumes(facts, CALLEE, List.of());
     assertEquals("route_values_mirror_unattributed",
         routeAbstentionCode(facts, CALLEE),
         "the escape-dropped qualified class media must mark the route — "
@@ -814,7 +815,7 @@ final class WildcardBindingSkeletonTest {
    * The mixed-supply conjunct (the out9 HIGH, defect 2): a SIMPLE
    * Consumes supplying real media beside the qualified dropped one
    * does not suppress - the method's own partial real media publish
-   * (miss-direction, the #444 residual). The pre-fix Quarkus arm
+   * (miss-direction, the standing mixed-supply residual). The pre-fix Quarkus arm
    * lacked the supply conjunct and suppressed this shape (RED:
    * expected [/api/items], was []).
    */

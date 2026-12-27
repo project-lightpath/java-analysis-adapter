@@ -428,92 +428,6 @@ class JavaAnalysisAdapterTest {
 
   /** Ignores unregistered runner lookalikes and preserves exact lifecycle source evidence. */
   @Test
-  void escapeDeclinedProducerTypeMissesTheRunnerFact() throws IOException {
-    // The seventh 3-arg consumer (registeredSpringBeanTypes): on an
-    // escape-bearing config the @Bean producer's return type
-    // declines, the runner type drops from the registered set, and
-    // the lifecycle fact is MISSED — decline-direction, pinned beside
-    // its escape-free twin (the census correction: seven consumers,
-    // not six).
-    Path sourceRoot = temp.resolve("escape-runner/src/main/java");
-    write(sourceRoot, "demo/Runner.java", """
-        package demo;
-        import org.springframework.boot.CommandLineRunner;
-        public class Runner implements CommandLineRunner {
-          @Override public void run(String... args) { }
-        }
-        """);
-    write(sourceRoot, "demo/RunnerConfig.java", """
-        package demo;
-        import org.springframework.context.annotation.Bean;
-        import org.springframework.context.annotation.Configuration;
-        @Configuration
-        public class RunnerConfig {
-          int \\u0061ux = 1;
-          @Bean public Runner runner() {
-            return new Runner();
-          }
-        }
-        """);
-    AnalysisContext context = context(
-        AnalysisContext.Framework.SPRING_BOOT,
-        sourceRoot,
-        null,
-        List.of(new AnalysisContext.FrameworkMetadata(
-            "spring-bean-annotations",
-            "source_annotations",
-            AnalysisContext.MetadataStatus.OBSERVED,
-            "src/main/java")));
-    SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
-    List<SemanticCallFacts.Fact> lifecycleFacts = facts.frameworkFacts().stream()
-        .filter(item -> item.relationshipType().equals("lifecycle_callback"))
-        .toList();
-    assertFalse(lifecycleFacts.stream()
-            .anyMatch(item -> item.callee().equals("demo.Runner#run")),
-        "the escape-bearing config's producer type declines - the "
-            + "runner fact is missed (decline-direction): "
-            + lifecycleFacts);
-    // The escape-free control twin: the identical config mints BOTH
-    // the factory and the runner facts.
-    Path controlRoot = temp.resolve("escape-runner-control/src/main/java");
-    write(controlRoot, "demo/Runner.java", """
-        package demo;
-        import org.springframework.boot.CommandLineRunner;
-        public class Runner implements CommandLineRunner {
-          @Override public void run(String... args) { }
-        }
-        """);
-    write(controlRoot, "demo/RunnerConfig.java", """
-        package demo;
-        import org.springframework.context.annotation.Bean;
-        import org.springframework.context.annotation.Configuration;
-        @Configuration
-        public class RunnerConfig {
-          @Bean public Runner runner() {
-            return new Runner();
-          }
-        }
-        """);
-    AnalysisContext controlContext = context(
-        AnalysisContext.Framework.SPRING_BOOT,
-        controlRoot,
-        null,
-        List.of(new AnalysisContext.FrameworkMetadata(
-            "spring-bean-annotations",
-            "source_annotations",
-            AnalysisContext.MetadataStatus.OBSERVED,
-            "src/main/java")));
-    SemanticCallFacts control = new JavaAnalysisAdapter()
-        .analyze(controlContext, AnalysisGraph.empty());
-    List<SemanticCallFacts.Fact> controlFacts = control.frameworkFacts().stream()
-        .filter(item -> item.relationshipType().equals("lifecycle_callback"))
-        .toList();
-    assertTrue(controlFacts.stream()
-            .anyMatch(item -> item.callee().equals("demo.Runner#run")),
-        "the escape-free twin mints the runner fact: " + controlFacts);
-  }
-
-  @Test
   void springLifecycleFactsRequireBeanEvidenceAndRunnerSignature() throws IOException {
     Path sourceRoot = temp.resolve("spring-lifecycle/src/main/java");
     write(sourceRoot, "demo/RegisteredRunner.java", """
@@ -718,6 +632,92 @@ class JavaAnalysisAdapterTest {
         || item.callee().contains("FakeConfiguration")));
     assertTrue(lifecycleFacts.stream().allMatch(item -> item.factSet() == SemanticCallFacts.FactSet.FRAMEWORK));
     assertTrue(facts.providerFacts().isEmpty());
+  }
+
+  @Test
+  void escapeDeclinedProducerTypeMissesTheRunnerFact() throws IOException {
+    // The seventh 3-arg consumer (registeredSpringBeanTypes): on an
+    // escape-bearing config the @Bean producer's return type
+    // declines, the runner type drops from the registered set, and
+    // the lifecycle fact is MISSED — decline-direction, pinned beside
+    // its escape-free twin (the census correction: seven consumers,
+    // not six).
+    Path sourceRoot = temp.resolve("escape-runner/src/main/java");
+    write(sourceRoot, "demo/Runner.java", """
+        package demo;
+        import org.springframework.boot.CommandLineRunner;
+        public class Runner implements CommandLineRunner {
+          @Override public void run(String... args) { }
+        }
+        """);
+    write(sourceRoot, "demo/RunnerConfig.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        @Configuration
+        public class RunnerConfig {
+          int \\u0061ux = 1;
+          @Bean public Runner runner() {
+            return new Runner();
+          }
+        }
+        """);
+    AnalysisContext context = context(
+        AnalysisContext.Framework.SPRING_BOOT,
+        sourceRoot,
+        null,
+        List.of(new AnalysisContext.FrameworkMetadata(
+            "spring-bean-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java")));
+    SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    List<SemanticCallFacts.Fact> lifecycleFacts = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("lifecycle_callback"))
+        .toList();
+    assertFalse(lifecycleFacts.stream()
+            .anyMatch(item -> item.callee().equals("demo.Runner#run")),
+        "the escape-bearing config's producer type declines - the "
+            + "runner fact is missed (decline-direction): "
+            + lifecycleFacts);
+    // The escape-free control twin: the identical config mints BOTH
+    // the factory and the runner facts.
+    Path controlRoot = temp.resolve("escape-runner-control/src/main/java");
+    write(controlRoot, "demo/Runner.java", """
+        package demo;
+        import org.springframework.boot.CommandLineRunner;
+        public class Runner implements CommandLineRunner {
+          @Override public void run(String... args) { }
+        }
+        """);
+    write(controlRoot, "demo/RunnerConfig.java", """
+        package demo;
+        import org.springframework.context.annotation.Bean;
+        import org.springframework.context.annotation.Configuration;
+        @Configuration
+        public class RunnerConfig {
+          @Bean public Runner runner() {
+            return new Runner();
+          }
+        }
+        """);
+    AnalysisContext controlContext = context(
+        AnalysisContext.Framework.SPRING_BOOT,
+        controlRoot,
+        null,
+        List.of(new AnalysisContext.FrameworkMetadata(
+            "spring-bean-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java")));
+    SemanticCallFacts control = new JavaAnalysisAdapter()
+        .analyze(controlContext, AnalysisGraph.empty());
+    List<SemanticCallFacts.Fact> controlFacts = control.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("lifecycle_callback"))
+        .toList();
+    assertTrue(controlFacts.stream()
+            .anyMatch(item -> item.callee().equals("demo.Runner#run")),
+        "the escape-free twin mints the runner fact: " + controlFacts);
   }
 
   /** Rejects Spring route and advisor lookalikes while retaining canonical resolution. */

@@ -410,10 +410,14 @@ final class FrameworkRouteScanning {
       // media. The shape is invalid Java (duplicate non-repeatable
       // annotation, the k357u deliberate-syntax-error precedent) but
       // the textual seam scans it; the route suppresses — never a
-      // wrong-media attribute. RESIDUAL: a value-less qualified
-      // occurrence suppresses too (same class as the method arm's).
-      if (springClassMediaEscapeDeclined(
-          framework, scanner, file, classBlock, consumes, produces)) {
+      // wrong-media attribute. The flag is single-sourced in
+      // mediaValues (the mirror-answered term included — the out10
+      // 2/4 HIGH fix; a mirror that answers the class mapping never
+      // suppresses); RESIDUAL: a genuinely-absent attribute beside a
+      // qualified occurrence suppresses too (the owner-gated
+      // value-less restriction family).
+      if (framework == AnalysisContext.Framework.SPRING_BOOT
+          && (consumes.classEscapeDeclined() || produces.classEscapeDeclined())) {
         return List.of();
       }
       classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, consumes.classAbstention());
@@ -528,35 +532,6 @@ final class FrameworkRouteScanning {
       return SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
           SourceMetadataScanner.maskAnnotationArguments(request.method().annotationBlock()),
           probeName, canonical);
-    }
-
-    /**
-     * The owner-authorized Spring class-media suppression predicate
-     * (the CR-R12 mixed-block hole): an escape-bearing Spring class
-     * block carrying a qualified canonical RequestMapping occurrence
-     * with an empty media supply - the path came from a DIFFERENT
-     * (simple) occurrence while the qualified occurrence's media
-     * dropped. The route suppresses, never silently-unconstrained
-     * media. RESIDUAL: a value-less qualified occurrence suppresses
-     * too (the owner-gated value-less restriction is the standing
-     * follow-up).
-     */
-    private static boolean springClassMediaEscapeDeclined(
-        AnalysisContext.Framework framework,
-        SourceMetadataScanner scanner,
-        SourceFile file,
-        String classBlock,
-        FrameworkRouteValues.MediaValues consumes,
-        FrameworkRouteValues.MediaValues produces) {
-      if (framework != AnalysisContext.Framework.SPRING_BOOT
-          || (!consumes.values().isEmpty() && !produces.values().isEmpty())) {
-        return false;
-      }
-      return MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
-          && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-              classBlock, "RequestMapping",
-              SourceMetadataScanner.canonicalSpringAnnotationTypes(
-                  "RequestMapping"));
     }
 
 
