@@ -14,8 +14,8 @@ import java.util.Optional;
  * sets, mirror identity, and the trust-and-mark re-guess). The SPRING
  * arm keeps its merged-set delegation, byte-identical for escape-free
  * files (the JFCV:96 receipt); the pre-dispatch escape decline below
- * abstains both arms' condition answers on escape-bearing files
- * first. Extracted from {@code FrameworkBeanScanning} (a
+ * abstains both arms' condition and profile answers on escape-bearing
+ * files first. Extracted from {@code FrameworkBeanScanning} (a
  * PMD-forced, behavior-identical move: FrameworkBeanScanning's WMC
  * crossed the GodClass threshold when the lane's Quarkus arm landed;
  * placement documented per AGENTS).
@@ -66,33 +66,35 @@ final class FrameworkConditionProfileValues {
       Optional<List<JavacSourceSymbolIndex.AnnotationInfo>> mirrors,
       String kind,
       ValuesSite site) {
-    if (kind.equals("condition")
+    List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> escapeRows =
+        kind.equals("condition")
+            ? conditionRows(site.methodBlock())
+            : kind.equals("profile")
+                ? List.of(AnnotationSurfaceRegistry.row(
+                    site.methodBlock()
+                        ? AnnotationSurfaceRegistry.Kind.PROFILE_METHOD
+                        : AnnotationSurfaceRegistry.Kind.PROFILE_CLASS,
+                    "Profile"))
+                : List.of();
+    if (!escapeRows.isEmpty()
         && MintArbitrationImportGuards.unicodeEscapePresent(scanner, site.file())
-        && conditionRows(site.methodBlock()).stream().anyMatch(row ->
+        && escapeRows.stream().anyMatch(row ->
             SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
                 site.block(), row.simpleName(),
                 AnnotationSurfaceRegistry.canonicalSet(row)))) {
       // The wholesale escape decline: the canonical consult drops
       // every qualified spelling on an escape-bearing file, so the
-      // block's condition presence is unattributable — abstain
-      // through the existing unattributed channel, never an
-      // unconditioned bean. A mirror-answered condition abstains too:
-      // the over-close is the decline direction. The RAW-block probe
-      // is deliberate and asymmetric with the route seam's
-      // argument-masked one: the condition consult attributes
-      // value-nested occurrences, so the probe must
-      // see them; the route consult's own always-mask discipline
-      // excludes them. An escape INSIDE the annotation name itself
-      // matches neither the consult nor this probe — the fail-open
-      // shape the textual occurrence scan always had.
-      // The abstention rides the existing unattributed channel's
-      // condition_mirror_unattributed code — a decline-triggered
-      // abstention named for the mirror gate it bypasses; a distinct
-      // escape reason code is the owner-gated follow-up. The PROFILE
-      // kind is NOT gated here: its lanes keep the N1 gate's own
-      // escape handling (the escape-profile cells pin it), and the
-      // qualified-@Profile drop is the same family's residual —
-      // the extension is owner-gated.
+      // block's condition or profile presence is unattributable —
+      // abstain through the existing unattributed channel, never an
+      // unconditioned or unprofiled bean. A mirror answer abstains
+      // too: the over-close is the decline direction. The RAW-block
+      // probe is deliberate and asymmetric with the route seam's
+      // argument-masked one: the value consults attribute
+      // value-nested occurrences, so the probe must see them; the
+      // route consult's own always-mask discipline excludes them. An
+      // escape INSIDE the annotation name itself matches neither the
+      // consult nor this probe — the fail-open shape the textual
+      // occurrence scan always had.
       return new BlockValues(List.of(), true, JavacAbstentionEvidence.NONE);
     }
     if (framework == AnalysisContext.Framework.QUARKUS) {

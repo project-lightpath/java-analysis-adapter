@@ -306,6 +306,20 @@ final class FrameworkRouteValues {
     // method's true media values are unreadable (they may have
     // overridden). The two-slot merge in the caller decides precedence.
     boolean methodSelected = !methodValues.isEmpty();
+    // The wholesale escape decline at the media seam: a qualified
+    // canonical media occurrence the canonical consult dropped
+    // (certain on escape-bearing files) makes that block's values
+    // unattributable — the decline rides the existing media
+    // abstention slots, never the silent class-media inheritance or
+    // the silent media loss. The METHOD marker is always kept
+    // (mirroring the wildcard marker's rule); the CLASS marker
+    // follows the selected block like every class-slot entry.
+    JavacAbstentionEvidence classEscape = escapeDeclinedMediaEvidence(
+        scanner, question.file(), classBlock, classAnnotation, classRow,
+        question.file().typeName());
+    JavacAbstentionEvidence methodEscape = escapeDeclinedMediaEvidence(
+        scanner, question.file(), methodBlock, classAnnotation, methodRow,
+        methodIdentity);
     // CodeRabbit round 2 (PR #263): the wildcard-ambiguity markers on the
     // media arms (visibility-only; null rows on the Spring arm). The
     // LADDER channel (#316): the per-kind marker fires only on the
@@ -340,9 +354,33 @@ final class FrameworkRouteValues {
             : FrameworkRouteValues.firstPresent(
                 routeAbstention(question.file().typeName(),
                     classOutcome.mirrorUnattributed()),
-                classWildcard),
+                FrameworkRouteValues.firstPresent(classWildcard, classEscape)),
         FrameworkRouteValues.firstPresent(
             routeAbstention(methodIdentity, methodOutcome.mirrorUnattributed()),
-            methodWildcard));
+            FrameworkRouteValues.firstPresent(methodWildcard, methodEscape)));
+  }
+
+  /**
+   * The escape-declined qualified-canonical media marker for one
+   * block: the canonical consult drops every qualified spelling on an
+   * escape-bearing file, so a qualified canonical occurrence with no
+   * supplied value is a DROPPED value, never an absent one — the
+   * block's true media are unattributable and the existing
+   * route-values abstention carries the decline.
+   */
+  private static JavacAbstentionEvidence escapeDeclinedMediaEvidence(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String block,
+      String name,
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      String member) {
+    if (row == null
+        || !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
+        || !SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+            block, name, AnnotationSurfaceRegistry.canonicalSet(row))) {
+      return JavacAbstentionEvidence.NONE;
+    }
+    return routeAbstention(member, true);
   }
 }

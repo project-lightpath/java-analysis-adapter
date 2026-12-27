@@ -158,6 +158,21 @@ final class FrameworkRouteScanning {
           && quarkusClassPath && classPaths.isEmpty()) {
         return false;
       }
+      // The wholesale escape decline at the Spring class lane: a
+      // qualified canonical class-level mapping the canonical consult
+      // dropped (certain on escape-bearing files) would emit the
+      // method routes WITHOUT the class prefix — the class's routes
+      // suppress instead (a missed route, never a wrong prefix). The
+      // Quarkus lane self-suppresses through the quarkusClassPath
+      // requirement in methodPathsAllowed's tail.
+      if (framework == AnalysisContext.Framework.SPRING_BOOT
+          && classPaths.isEmpty()
+          && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
+          && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+              classBlock, "RequestMapping",
+              SourceMetadataScanner.canonicalSpringAnnotationTypes("RequestMapping"))) {
+        return false;
+      }
       return framework != AnalysisContext.Framework.SPRING_BOOT
           || !scanner.canonicalSpringAnnotation(file, classBlock, "RequestMapping")
           || !classPaths.isEmpty();

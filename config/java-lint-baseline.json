@@ -163,8 +163,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "c2c415514e5e4616ea84d7b6a0decc20994b361d77c1b486d0e4dfe36981e497",
-        "rationale": "The FrameworkRouteScanning GodClass metric (WMC=48, re-derived after the wholesale escape decline's extracted escapeDeclinedMethodPath predicate): the route-variant construction seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent)."
+        "fingerprint": "8eff62681464a56f13cc23f8952ba36b228b19399699218919e91e8aff7b8ffa",
+        "rationale": "The FrameworkRouteScanning GodClass metric (WMC=52, re-derived after the wholesale escape decline's extracted escapeDeclinedMethodPath predicate and the Spring class-lane conjunct): the route-variant construction seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR precedent)."
       },
       {
         "classification": "maintainability",
