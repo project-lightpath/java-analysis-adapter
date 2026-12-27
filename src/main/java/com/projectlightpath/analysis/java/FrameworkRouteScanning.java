@@ -534,7 +534,6 @@ final class FrameworkRouteScanning {
           probeName, canonical);
     }
 
-
     private static List<Route> routeVariants(RouteVariantsRequest request) {
       SourceMetadataScanner scanner = request.scanner();
       AnalysisContext.Framework framework = request.framework();

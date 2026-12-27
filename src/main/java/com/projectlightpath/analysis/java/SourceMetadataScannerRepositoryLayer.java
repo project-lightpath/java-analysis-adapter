@@ -308,10 +308,11 @@ abstract class SourceMetadataScannerRepositoryLayer
     // admission's own view must not diverge from the abstention's, or
     // a declined spelling would lose its abstention and mint a
     // DEFINITE default); annotation-position escapes keep the
-    // blanket blindness. This fail-close stays INDEPENDENT of the
-    // same-package arm above — it never depends on that arm's reach
-    // (a deliberate independent guard: the arm's reach can change
-    // without disarming this fail-close). The runtime
+    // blanket blindness. Runtime-redundant with the same-package arm
+    // above — both ride the same predicate and that arm returns false
+    // first here — kept as a DELIBERATE independent guard: the
+    // sibling arm's reach can change without disarming this
+    // fail-close. The runtime
     // instance is always the concrete scanner, so the cast is safe.
     if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
         (SourceMetadataScanner) this, file)) {

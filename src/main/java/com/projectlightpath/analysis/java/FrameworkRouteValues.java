@@ -18,7 +18,9 @@ import java.util.List;
  * — EXCEPT the escape-declined METHOD media arm (CR-R12,
  * 5064164911): the method block's unattributable media suppress the
  * route outright (a missed route, never the inherited class media
- * riding the selection criteria); the class arm stays mark-only.
+ * riding the selection criteria); the class arm marks AND the scan
+ * seam suppresses (routeVariants declines the whole class when the
+ * Spring class media declined).
  */
 final class FrameworkRouteValues {
   private FrameworkRouteValues() {}
@@ -475,7 +477,8 @@ final class FrameworkRouteValues {
    * CR-R12) — this helper serves the CLASS arm only. Rows are null
    * on the Spring arm BY DESIGN: the Spring class media ride the
    * RequestMapping attributes, and the mixed class block is
-   * springClassMediaEscapeDeclined's contract (the scan seam).
+   * classMediaEscapeDeclined's Spring-arm contract (the scan seam
+   * consumes it at routeVariants).
    * RESIDUAL: the masked probe is weaker than the raw consult on
    * value-nested class-block shapes — the marker evades and the
    * class's own partial media publish unmarked (miss-direction); the

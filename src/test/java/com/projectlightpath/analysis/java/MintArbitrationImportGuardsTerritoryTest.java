@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
  * lane — the fileScoped memoization is exercised at the layer seam,
  * where the Spring delegation cells call the guard through the
  * concrete scanner), every spelling written RAW into the fixture
- * (the text block's {@code \\u} lands as the six-char sequence).
+ * (each string literal's {@code \\u} lands as the six-char sequence).
  * The TRUE (blind) cells run the span logic, not the degradation
  * lane: probed — every fixture yields non-null facts (the
  * unterminated shape included), so the assertions pin the territory
