@@ -91,7 +91,9 @@ final class FrameworkConditionProfileValues {
         && escapeRows.stream().anyMatch(row ->
             rowEscapeDeclined(mirrors, site, row))) {
       // The wholesale escape decline: the canonical consult drops
-      // every qualified spelling on an escape-bearing file, so the
+      // every qualified spelling on the degradation lane and for
+      // escapes OUTSIDE import territory (an import-position escape
+      // is javac-grounded and the consult admits), so the
       // block's condition or profile presence is unattributable —
       // abstain through the existing unattributed channel, never an
       // unconditioned or unprofiled bean. The RAW-block

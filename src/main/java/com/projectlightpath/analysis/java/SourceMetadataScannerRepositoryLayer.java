@@ -129,8 +129,8 @@ abstract class SourceMetadataScannerRepositoryLayer
   /**
    * Returns the identities of repository methods whose {@code @Query}
    * admission was escape-declined: the wildcard admit's shadow checks
-   * read the raw masked view and are blind on escape-bearing
-   * compilation units (the requesting file, a same-package sibling, or
+   * read the raw masked view and are blind on the degradation lane and
+   * for escapes OUTSIDE import territory (the requesting file, a same-package sibling, or
    * an extended interface — the same reach the admission's escape arms
    * consult), so the method's execution route — the annotated query or
    * the derived/default one — is unprovable. Declared rows key by

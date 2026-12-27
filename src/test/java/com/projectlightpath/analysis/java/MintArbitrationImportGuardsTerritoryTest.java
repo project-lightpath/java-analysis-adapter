@@ -15,9 +15,11 @@ import org.junit.jupiter.api.Test;
  * inside an import statement is javac-grounded on the facts lane and
  * never blinds; an escape anywhere else (or a null-facts
  * degradation lane) keeps the blanket blindness. The territory is
- * the ImportFact span extended forward to the statement's
- * terminating semicolon on the same line (javac's recovery spans
- * stop at the parse error); the extension stops at the first line
+ * the ImportFact span, extended forward to the statement's
+ * terminating semicolon on the same line ONLY for incomplete
+ * recovery spans — a span whose tail already reaches its ';'
+ * (javac's end position for a terminated import sits past it) takes
+ * no extension; the extension stops at the first line
  * terminator and never past a missing terminator at EOF. Synthetic
  * single-file sources, a null scanner (the memo path's uncached
  * lane — the fileScoped memoization is exercised at the layer seam,
@@ -91,8 +93,9 @@ class MintArbitrationImportGuardsTerritoryTest {
   @Test
   void unterminatedAtEofStaysBlind() {
     assertTrue(blind("import foreign..Q\\u0075ery"),
-        "a missing terminator keeps the span as-is: the malformed tail at "
-            + "EOF stays blind (decline-direction)");
+        "a missing terminator keeps the span as-is: the forward scan "
+            + "finds no terminator, so the malformed tail at EOF stays "
+            + "blind (decline-direction)");
   }
 
   @Test
@@ -141,13 +144,13 @@ class MintArbitrationImportGuardsTerritoryTest {
   }
 
   @Test
-  void degenerateRecoverySpanKeepsTheFailOpenCover() {
-    // PROBED: the `import ;` recovery shape covers same-line code
-    // (the forward extension runs from a degenerate span) — the
-    // pre-existing fail-open family, pinned as observed.
-    assertFalse(blind("import ; class Sample { @Quer\\u0079 int x; }"),
-        "pinned fail-open: the degenerate recovery span's forward "
-            + "extension covers same-line code");
+  void degenerateImportBodySpanIsTerminatedAndStaysBlind() {
+    // PROBED: the `import ;` recovery span includes its semicolon —
+    // the terminated rule keeps same-line code outside the territory
+    // (the pre-fix forward extension covered it).
+    assertTrue(blind("import ; class Sample { @Quer\\u0079 int x; }"),
+        "the degenerate body's span is terminated: same-line code "
+            + "stays blind");
   }
 
   private static boolean blind(String source) {

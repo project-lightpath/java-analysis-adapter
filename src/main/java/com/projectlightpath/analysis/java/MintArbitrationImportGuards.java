@@ -206,21 +206,22 @@ final class MintArbitrationImportGuards {
    * and a null-facts file (the degradation lane) keeps it whole.
    *
    * <p>TERRITORY: one ImportFact's span, extended forward to the
-   * statement's terminating {@code ;} on the same line — javac's
-   * recovery spans stop at the parse error (probed: {@code import
-   * foreign..Query;} yields a span covering only {@code import
-   * foreign}), so the tail of a malformed statement would
-   * otherwise count as uncovered. The extension stops at the
-   * first line terminator (the territory never crosses lines) and
-   * never extends past a missing terminator at EOF — an
-   * UNTERMINATED import keeps its span as-is (decline-direction:
-   * the tail stays blind). RESIDUALS, each decline-direction: an
-   * escape between a well-formed span's end and its semicolon is
-   * covered (the extension cannot distinguish the shapes — an
-   * annotation cannot legally sit inside an import statement); a
-   * {@code ;} inside a trailing comment shortens the territory;
-   * escapes in the raw text of string literals count exactly like
-   * the blanket detector's semantics.
+   * statement's terminating {@code ;} on the same line ONLY when the
+   * span does not already reach its own terminator — a TERMINATED
+   * span takes no extension (javac's end position sits past the
+   * {@code ;}; a forward scan from there would run to the NEXT
+   * same-line semicolon and cover same-line code as import
+   * territory). The extension serves the incomplete recovery spans
+   * (javac's recovery stops at the parse error), stops at the first
+   * line terminator (the territory never crosses lines), and a
+   * missing terminator keeps the span as-is (the tail stays blind).
+   * RESIDUALS: a FOLDED semicolon terminator ({@code \u003B}) evades
+   * the raw tail check, so the extension swallows same-line code —
+   * FAIL-OPEN, pre-existing; a degenerate recovery span (an empty
+   * body) extends the same way — FAIL-OPEN, pre-existing; a
+   * {@code ;} inside a trailing comment shortens the territory —
+   * decline-direction; escapes in the raw text of string literals
+   * count exactly like the blanket detector's semantics.
    */
   static boolean unicodeEscapeOutsideImports(
       SourceMetadataScanner scanner,
@@ -257,17 +258,24 @@ final class MintArbitrationImportGuards {
         continue;
       }
       long territoryEnd = end;
-      int scan = (int) end;
-      while (scan < source.length()) {
-        char c = source.charAt(scan);
-        if (c == ';') {
-          territoryEnd = scan + 1;
-          break;
+      // A span whose tail already reaches its ';' is TERMINATED —
+      // javac's end position sits past the semicolon, and a forward
+      // scan from there would run to the NEXT same-line semicolon,
+      // covering same-line code as import territory. The extension
+      // below runs only for incomplete recovery spans.
+      if (!PermitsAstIndex.sliceEndsWithSemicolon(source, start, end)) {
+        int scan = (int) end;
+        while (scan < source.length()) {
+          char c = source.charAt(scan);
+          if (c == ';') {
+            territoryEnd = scan + 1;
+            break;
+          }
+          if (c == '\n' || c == '\r') {
+            break;
+          }
+          scan++;
         }
-        if (c == '\n' || c == '\r') {
-          break;
-        }
-        scan++;
       }
       if (start <= escapeAt && escapeAt < territoryEnd) {
         return true;

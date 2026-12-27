@@ -52,9 +52,14 @@ final class QualifiedCanonicalResolution {
 
   /**
    * Whether an in-scope TYPE binds the qualified spelling's ROOT,
-   * weakest to strongest: an escape-bearing requesting file (the
-   * always-run decline — the import arms below read the raw masked
-   * view and are blind to an escape-spelled import naming the root);
+   * weakest to strongest: an escape-blind requesting file (the
+   * always-run decline on the degradation lane and for escapes
+   * OUTSIDE import territory — the facts-gated blindness; on
+   * facts-bearing files an import-position escape is javac-grounded
+   * and the import arms below are facts-first, so the decline fires
+   * only where an escape can actually hide a root-naming spelling —
+   * the one-blindness-view rule the @Query admission and its
+   * abstention share);
    * a SINGLE-TYPE import of a type
    * named like the root (JLS 6.5.2/7.5.1 — binds the root to the type
    * in this compilation unit, never the package; file-local, no
@@ -107,7 +112,8 @@ final class QualifiedCanonicalResolution {
       return false;
     }
     String root = qualifiedName.substring(0, dot);
-    if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
+    if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            scanner, file)) {
       return true;
     }
     if (!SourceMetadataScanner.importedTypes(root, file).isEmpty()) {

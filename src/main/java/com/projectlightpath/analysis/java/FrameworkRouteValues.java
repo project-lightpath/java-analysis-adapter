@@ -20,7 +20,8 @@ import java.util.List;
  * route outright (a missed route, never the inherited class media
  * riding the selection criteria); the class arm marks AND the scan
  * seam suppresses (routeVariants declines the whole class when the
- * Spring class media declined).
+ * Spring class media declined AND the method supplies no media of
+ * its own — a method-supplied override keeps the route).
  */
 final class FrameworkRouteValues {
   private FrameworkRouteValues() {}
@@ -320,7 +321,9 @@ final class FrameworkRouteValues {
     boolean methodSelected = !methodValues.isEmpty();
     // The wholesale escape decline at the media seam: a qualified
     // canonical media occurrence the canonical consult dropped
-    // (certain on escape-bearing files) makes that block's values
+    // (certain on the degradation lane and for escapes OUTSIDE import
+    // territory; an import-position escape is javac-grounded and the
+    // consult admits) makes that block's values
     // unattributable — the CLASS arm rides the existing media
     // abstention slot (mark-only, miss-direction); the METHOD arm
     // suppresses the route at the caller (never the silent class-media
@@ -353,10 +356,12 @@ final class FrameworkRouteValues {
         question, classAnnotation, methodRow,
         methodOutcome.value().isPresent(), methodValues.isEmpty());
     // The class-media escape decline (the out10 2/4 HIGH fix): the
-    // same four-term shape on the class block, single-sourced in the
-    // named predicate (the method arm's discipline).
+    // same shape on the class block plus the method-supply conjunct
+    // (the method arm's discipline, single-sourced in the named
+    // predicate).
     boolean classEscapeDeclined = classMediaEscapeDeclined(
-        question, classValues, classOutcome, classEscape);
+        question, classValues, classOutcome, classEscape,
+        methodValues.isEmpty());
     // CodeRabbit round 2 (PR #263): the wildcard-ambiguity markers on the
     // media arms (visibility-only; null rows on the Spring arm). The
     // LADDER channel (#316): the per-kind marker fires only on the
@@ -416,11 +421,18 @@ final class FrameworkRouteValues {
       ValuesQuestion question,
       List<String> classValues,
       JavacFrameworkAnnotationValues.ValuesOutcome classOutcome,
-      JavacAbstentionEvidence classEscape) {
+      JavacAbstentionEvidence classEscape,
+      boolean methodSupplyEmpty) {
     if (question.framework() == AnalysisContext.Framework.QUARKUS) {
       return classEscape.present();
     }
-    return classValues.isEmpty()
+    // The method-supply conjunct: when the method block supplies its
+    // own media, the effective media comes from the method (the slot
+    // merge discards the class abstention) and the class-media escape
+    // decline must not suppress the route; suppression stays for the
+    // method-supply-empty shapes.
+    return methodSupplyEmpty
+        && classValues.isEmpty()
         && !classOutcome.value().isPresent()
         && MintArbitrationImportGuards.unicodeEscapePresent(
             question.scanner(), question.file())

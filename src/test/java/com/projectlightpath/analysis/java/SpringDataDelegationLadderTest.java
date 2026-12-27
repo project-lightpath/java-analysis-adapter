@@ -178,24 +178,32 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * The terminated-span boundary at the abstention seam: the only
-   * escape sits in an escape-spelled {@code @Quer\u0079} BEYOND a
-   * terminated import's span, on the same physical line. The
-   * territory arithmetic must classify it blind (a terminated span
-   * never extends), opening the requesting-file abstention — never a
-   * DEFINITE default over an invisible annotation.
+   * The terminated-span boundary at the abstention seam: the file's
+   * ONLY escape sits in a trailing comment BEYOND a terminated
+   * import's span, on its same physical line (the comment also
+   * carries the semicolon the pre-fix forward extension reached
+   * for). The territory arithmetic must classify the escape blind (a
+   * terminated span never extends), opening the requesting-file
+   * abstention over the plain CRUD redeclaration — never a DEFINITE
+   * default on a file whose blindness was swallowed.
    */
   @Test
   void sameLineTerminatedImportEscapeSpelledQueryAbstains()
       throws IOException {
     SemanticCallFacts facts = analyze(List.of("""
-        package demo; import org.springframework.data.jpa.repository.*; public interface AccountRepository extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> { @Quer\\u0079("select a from Account a") java.util.List<Account> findAll(); }
+        package demo;
+        import org.springframework.data.jpa.repository.*; /* \\u0079 ; */
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          java.util.List<Account> findAll();
+        }
         """));
     SemanticCallFacts.Fact findAll =
         delegationFact(facts, "demo.AccountRepository#findAll");
     assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
-        "the escape-spelled @Query abstains — the terminated span does "
-            + "not swallow it, so the requesting-file term fires");
+        "the same-line escape beyond the terminated import is blind — "
+            + "the requesting-file abstention fires, never a definite "
+            + "default on the swallowed-escape file");
     assertEquals(
         "spring-data-proxy:demo.AccountRepository#findAll",
         findAll.callee(),

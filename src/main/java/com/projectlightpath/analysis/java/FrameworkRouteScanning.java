@@ -160,7 +160,9 @@ final class FrameworkRouteScanning {
       }
       // The wholesale escape decline at the Spring class lane: a
       // qualified canonical class-level mapping the canonical consult
-      // dropped (certain on escape-bearing files) would emit the
+      // dropped (certain on the degradation lane and for escapes
+      // OUTSIDE import territory; an import-position escape is
+      // javac-grounded and the consult admits) would emit the
       // method routes WITHOUT the class prefix — the class's routes
       // suppress instead (a missed route, never a wrong prefix). The
       // probe masks annotation arguments while the consult's parity
@@ -410,7 +412,9 @@ final class FrameworkRouteScanning {
       // media. The shape is invalid Java (duplicate non-repeatable
       // annotation, the k357u deliberate-syntax-error precedent) but
       // the textual seam scans it; the route suppresses — never a
-      // wrong-media attribute. The flag is single-sourced in
+      // wrong-media attribute — UNLESS the method supplies its own
+      // media (the method-override keeps the route; the conjunct
+      // rides the class flag). The flag is single-sourced in
       // mediaValues (the mirror-answered term included — the out10
       // 2/4 HIGH fix; a mirror that answers the class mapping never
       // suppresses); RESIDUAL: a genuinely-absent attribute beside a
@@ -488,8 +492,10 @@ final class FrameworkRouteScanning {
 
     /**
      * The wholesale escape decline at the route seam: the canonical
-     * consult drops every qualified spelling on an escape-bearing
-     * file, so a qualified canonical occurrence with an empty
+     * consult drops every qualified spelling on the degradation lane
+     * and for escapes OUTSIDE import territory (an import-position
+     * escape is javac-grounded and the consult admits), so a
+     * qualified canonical occurrence with an empty
      * method-path supply is a DROPPED path, never an absent one —
      * the route suppresses (a missed route, never the degraded
      * class-prefix-only one). RESIDUAL: the probe tests
