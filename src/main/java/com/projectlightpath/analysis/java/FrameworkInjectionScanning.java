@@ -391,7 +391,10 @@ final class FrameworkInjectionScanning {
         perParameter = Optional.of(java.util.Collections.nCopies(
             textual.size(), List.<JavacSourceSymbolIndex.AnnotationInfo>of()));
       }
-      if (perParameter.isEmpty() || raws.size() != textual.size()) {
+      // At this point perParameter is empty ONLY when the raw split
+      // misaligns (the (*) arity family): the synthesis above filled
+      // every aligned-empty case, so the alignment test alone decides.
+      if (raws.size() != textual.size()) {
         return ParametersOutcome.textual(textual);
       }
       List<Parameter> result = new ArrayList<>();

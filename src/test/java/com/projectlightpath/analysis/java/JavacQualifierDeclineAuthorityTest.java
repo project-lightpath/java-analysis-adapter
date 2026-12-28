@@ -39,10 +39,10 @@ import org.junit.jupiter.api.parallel.Isolated;
  * (argument parentheses would truncate the unparen-aware parameter
  * slice); the field and method discovery layers are escape-blind, so
  * their call-site flips are protective-only. The flag-off arm keeps the
- * textual answer for the TRUNCATED-CAPTURE shapes (the opt-out golden
- * stays non-vacuous), while the escape-declined qualified
- * canonical class is voiced on every uncorrelated lane (the fallback
- * cells below pin both).
+ * textual answer for the ESCAPE-SPELLED-NAME shapes (the opt-out golden
+ * stays non-vacuous), while the escape-declined qualified canonical and
+ * truncated-lookalike classes are voiced on every uncorrelated lane
+ * (the fallback cells below pin both).
  *
  * <p>Same-thread and {@link Isolated isolated}: the class writes the
  * {@code flpath.java.symbolindex} flag, which production scan code reads.
@@ -1074,33 +1074,42 @@ class JavacQualifierDeclineAuthorityTest {
     // (probed): with the index lane on, the javac build of the illegal
     // fixture fails gracefully — the degradation lane — and the scan
     // completes with the identical outcome; both flags are asserted.
-    AnalysisContext context = springContext("escape-misaligned-param", Map.of(
-        "org/springframework/stereotype/Component.java",
-        "package org.springframework.stereotype; public @interface Component {}",
-        "org/springframework/beans/factory/annotation/Autowired.java",
-        "package org.springframework.beans.factory.annotation;"
-            + " public @interface Autowired {}",
-        "jakarta/inject/Named.java",
-        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
-        "demo/Greeter.java", """
-            package demo;
-            import org.springframework.stereotype.Component;
-            @Component public class Greeter { }
-            """,
-        "demo/MisalignedConsumer.java", """
-            package demo;
-            import org.springframework.stereotype.Component;
-            import org.springframework.beans.factory.annotation.Autowired;
-            @Component public class MisalignedConsumer {
-              int \\u0061ux = 1;
-              @Autowired public MisalignedConsumer(
-                  @jakarta.inject.Named("special") Greeter greeter, @Deprecated) { }
-            }
-            """));
     for (String flag : new String[] {"false", "true"}) {
+      // A FRESH context per arm: the scanner's memos and the index
+      // build must not carry the first arm's state into the second —
+      // the flag-on arm must exercise its OWN degradation path (the
+      // javac build of the illegal fixture fails; the scan completes).
       System.setProperty(FLAG, flag);
-      SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
-          context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+      AnalysisContext context =
+          springContext("escape-misaligned-param-" + flag, Map.of(
+              "org/springframework/stereotype/Component.java",
+              "package org.springframework.stereotype;"
+                  + " public @interface Component {}",
+              "org/springframework/beans/factory/annotation/Autowired.java",
+              "package org.springframework.beans.factory.annotation;"
+                  + " public @interface Autowired {}",
+              "jakarta/inject/Named.java",
+              "package jakarta.inject;"
+                  + " public @interface Named { String value() default \"\"; }",
+              "demo/Greeter.java", """
+                  package demo;
+                  import org.springframework.stereotype.Component;
+                  @Component public class Greeter { }
+                  """,
+              "demo/MisalignedConsumer.java", """
+                  package demo;
+                  import org.springframework.stereotype.Component;
+                  import org.springframework.beans.factory.annotation.Autowired;
+                  @Component public class MisalignedConsumer {
+                    int \\u0061ux = 1;
+                    @Autowired public MisalignedConsumer(
+                        @jakarta.inject.Named("special") Greeter greeter,
+                        @Deprecated) { }
+                  }
+                  """));
+      SourceMetadataScannerState.InjectionPoint point =
+          new SourceMetadataScanner(context)
+              .injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
           .filter(p -> p.ownerType().equals("demo.MisalignedConsumer"))
           .findFirst().orElseThrow();
       assertEquals(1, point.parameters().size(),
@@ -1108,12 +1117,12 @@ class JavacQualifierDeclineAuthorityTest {
               + point.parameters());
       assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
           "flag=" + flag + ": the misaligned exit keeps the textual answer "
-              + "— the quiet pre-fix drop persists on this lane (the "
-              + "receipted residual), not a voiced decline: "
-              + point.parameters());
+              + "— the misalignment residual's quiet drop persists on this "
+              + "lane, not a voiced decline: " + point.parameters());
       assertFalse(point.qualifierAbstention().present(),
-          "flag=" + flag + ": the misaligned family attaches no abstention: "
-              + point);
+          "flag=" + flag + " (the illegal fixture's javac build fails and "
+              + "the degradation lane completes the scan): the misaligned "
+              + "family attaches no abstention: " + point);
     }
     System.clearProperty(FLAG);
   }
