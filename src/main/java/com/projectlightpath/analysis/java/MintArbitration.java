@@ -316,6 +316,29 @@ final class MintArbitration {
    * scan pipeline, every name-resolution consumer shares it); the
    * tree-wide decoder decision belongs to the owner (candidate
    * follow-up under #302).
+   *
+   * <p>DECLINE CORRECTION (#419): the drop is ALWAYS-RUN by
+   * construction on this tree — the raw import scans are blind to
+   * escape-folded spellings and no verdict about the file's decoded
+   * semantics can restore their sight, so the guard never conditions
+   * on one. The same principle extends to the family's other
+   * escape-sensitive consult sites, each under its own view: the
+   * producer admit's wildcard-dependent arm
+   * ({@code cdiProducerAnnotation}) and the on-demand admits
+   * (TextLayer09/14/21) decline on the BLANKET view — any eligible
+   * raw escape; the qualified-canonical root-shadow consult
+   * (QualifiedCanonicalResolution) and the repository layer's
+   * wildcard {@code @Query} admission decline on the FACTS-GATED
+   * view for the REQUESTING file — an escape outside import
+   * territory (an import-position escape is javac-grounded and
+   * admits there; on a null-facts file the degradation lane keeps
+   * the whole file blind) — and on the BLANKET view for the
+   * admission's cross-file reach (a same-package sibling or an
+   * extended interface's file). An escape-bearing requesting file
+   * declines the wildcard-dependent admit at each, under its own
+   * view. The mirror-member table's
+   * wholesale escape decline will join the family (3a, #422 — not
+   * yet in this tree).
    */
   static boolean wildcardSimpleNameAdmitted(
       SourceMetadataScanner scanner,

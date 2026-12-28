@@ -181,14 +181,57 @@ final class DeclaredCandidateLiteralDollarTest {
   }
 
   /**
+   * The DECLINE twin of {@code escapeFreeBareProxyOnDemandOwner
+   * ResolutionKeepsTheAdmit}: an escape-bearing file's owner lookup
+   * fails closed at the wholesale decline (TL21:148) — the file's
+   * import and declaration view is unprovable to the raw arms, so no
+   * binding mints, never a lower-precedence fall-through. The
+   * reference shape's fabrication premise (the escaped import
+   * invisible, the Proxy tail minting java.lang.reflect.Proxy) is
+   * superseded on main: the folded import matcher resolves
+   * escape-spelled imports (sabotage receipt: the disarmed guard
+   * returns com.acme.Proxy, the escaped import's OWN binding), so
+   * the decline is the BY-DESIGN blanket over-decline (a missed
+   * admit, never a false DEFINITE; closure #409).
+   */
+  @Test
+  void escapeShadowedBareProxyOnDemandOwnerResolutionDeclines()
+      throws IOException {
+    SourceMetadataScanner scanner = scanner("r7-escaped-proxy-shadow",
+        "com/acme/Proxy.java", """
+            package com.acme;
+            public class Proxy { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import java.lang.reflect.*;
+            import com.acme.\\u0050roxy;
+            public class Usage {
+              public void h(Proxy p) { }
+            }
+            """);
+    SourceFile usage = fileNamed(scanner, "demo.Usage");
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            usage.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the escaped import DECODES to the legal "
+            + "import com.acme.Proxy (JLS 3.3) — the file compiles CLEAN");
+    int siteOffset = usage.source().indexOf("Proxy p");
+    assertEquals(Optional.empty(),
+        scanner.resolveOwnerType("Proxy", usage, siteOffset),
+        "an escape-bearing file's owner lookup fails closed — the "
+            + "wholesale decline fires before the import arms (the disarmed "
+            + "guard resolves the escaped import's own com.acme.Proxy; the "
+            + "over-decline is BY DESIGN, closure #409)");
+  }
+
+  /**
    * The escape-free bare Proxy keeps its on-demand owner admit: a
-   * bare {@code Proxy} over {@code import java.lang.reflect.*;}
-   * resolves {@code java.lang.reflect.Proxy}. Pins that the
-   * escape fail-close at the on-demand owner admit never widens into
-   * a dead on-demand consult — only escape-bearing files decline.
-   * The DECLINE twins live in the stacked escape-guard family's
-   * cells; the one in-tree escape fixture in this class is a
-   * current-behavior pin, not a decline twin.
+   * bare {@code Proxy} over {@code import lib.*;} resolves
+   * {@code lib.Proxy}. Pins that the escape fail-close at the
+   * on-demand owner admit never widens into a dead on-demand consult
+   * — only escape-bearing files decline (the decline twin above).
    */
   @Test
   void escapeFreeBareProxyOnDemandOwnerResolutionKeepsTheAdmit()
@@ -214,17 +257,85 @@ final class DeclaredCandidateLiteralDollarTest {
     assertEquals(Optional.of("lib.Proxy"),
         controlScanner.resolveOwnerType("Proxy", controlUsage, siteOffset),
         "the escape-free twin resolves the bare Proxy through the "
-            + "wildcard — the on-demand admit is alive; the escape-decline "
-            + "twin rides #419 (the tracker issue's cell list)");
+            + "wildcard — the on-demand admit is alive; the decline twin "
+            + "above pins the other direction");
+  }
+
+  /**
+   * An escape-bearing file declines the on-demand type admit in
+   * {@code resolveReferenceType} (the 2-arg lane; the offset-aware
+   * TL21 path carries its own decline): the blanket escape guard
+   * fires before the on-demand arm, so a benign eligible escape (a
+   * local-variable spelling) declines a resolution the wildcard
+   * would otherwise supply — the BY-DESIGN over-decline (a missed
+   * admit, never a false DEFINITE; closure #409). The reference
+   * shape's escaped-import shadow premise is superseded on main: the
+   * folded import matcher resolves escape-spelled single-type
+   * imports (probed: the escaped import owns the binding over the
+   * wildcard supply), so the import arm wins before the guard —
+   * pinned by the second arm below.
+   */
+  @Test
+  void escapeShadowedOnDemandReferenceResolutionDeclines()
+      throws IOException {
+    SourceMetadataScanner scanner = scanner("r9-escaped-reference-proxy",
+        "lib/Proxy.java", """
+            package lib;
+            public class Proxy { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import lib.*;
+            public class Usage {
+              int \\u0061ux = 1;
+              public void h(Proxy p) { }
+            }
+            """);
+    SourceFile usage = fileNamed(scanner, "demo.Usage");
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            usage.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the benign escape DECODES (JLS 3.3) — "
+            + "the file compiles CLEAN, so the decline is the escape "
+            + "guard's, never a compile failure's");
+    assertEquals(Optional.empty(),
+        scanner.resolveReferenceType("Proxy", usage),
+        "an escape-bearing file's on-demand type admit declines — the "
+            + "blanket guard fires before the on-demand arm, so lib.Proxy "
+            + "is never minted over the escape-bearing file");
+    SourceMetadataScanner foldedScanner =
+        scanner("r9-folded-import-precedence",
+            "com/acme/Proxy.java", """
+                package com.acme;
+                public class Proxy { }
+                """,
+            "lib/Proxy.java", """
+                package lib;
+                public class Proxy { }
+                """,
+            "demo/Usage.java", """
+                package demo;
+                import lib.*;
+                import com.acme.\\u0050roxy;
+                public class Usage {
+                  public void h(Proxy p) { }
+                }
+                """);
+    SourceFile foldedUsage = fileNamed(foldedScanner, "demo.Usage");
+    assertEquals(Optional.of("com.acme.Proxy"),
+        foldedScanner.resolveReferenceType("Proxy", foldedUsage),
+        "CURRENT: the escaped single-type import resolves through the "
+            + "folded matcher and owns the binding over the wildcard "
+            + "supply (JLS 6.4.1) — the reference shape's fabrication is "
+            + "closed");
   }
 
   /**
    * The escape-free on-demand reference admit stays alive for the same
    * reason: a bare name over a wildcard supplier keeps resolving when
-   * the requesting file carries no eligible escape. The DECLINE
-   * twins live in the stacked escape-guard family's cells; the one
-   * in-tree escape fixture in this class is a current-behavior pin,
-   * not a decline twin.
+   * the requesting file carries no eligible escape (the decline twin
+   * above pins the other direction).
    */
   @Test
   void escapeFreeOnDemandReferenceResolutionKeepsTheAdmit()
@@ -245,8 +356,8 @@ final class DeclaredCandidateLiteralDollarTest {
     assertEquals(Optional.of("lib.Proxy"),
         controlScanner.resolveReferenceType("Proxy", controlUsage),
         "the escape-free twin resolves through the wildcard — the guard "
-            + "declines only escape-bearing files; the decline twin rides "
-            + "#419 (the tracker issue's cell list)");
+            + "declines only escape-bearing files; the decline twin above "
+            + "pins the other direction");
   }
 
   /**

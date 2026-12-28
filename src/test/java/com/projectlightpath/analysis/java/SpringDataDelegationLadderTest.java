@@ -987,6 +987,152 @@ class SpringDataDelegationLadderTest {
         "an inherited member type Query shadows the on-demand import (JLS 6.4.1)");
   }
 
+  /**
+   * The ESCAPE twin of {@code sameCompilationUnitQueryTypeShadowsThe
+   * WildcardImport}: the escaped same-CU Query namesake declaration is
+   * invisible to the raw probes, so the wildcard admission would mint
+   * the AbstractStringBasedJpaQuery delegation over it — the
+   * escape-guard fail-close declines the admission, and the merged
+   * wholesale-decline design ABSTAINS the backing to the proxy
+   * identity (the method's execution route is unprovable — a missed
+   * canonical admit, never a false DEFINITE; closure #409).
+   */
+  @Test
+  void escapedSameCompilationUnitQueryTypeDeclinesTheWildcardImport()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @interface \\u0051uery { String value(); }
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(
+        "spring-data-proxy:demo.AccountRepository#findAll",
+        findAll.callee(),
+        "the escape-declined admission abstains to the proxy identity — "
+            + "never the AbstractStringBasedJpaQuery mint over the "
+            + "invisible escaped declaration (pre-decline, the reference "
+            + "tree's fabricated fact)");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
+        "the DECLINE is the repository layer's answer for escape-bearing "
+            + "files (the over-decline is BY DESIGN, closure #409)");
+    assertEquals("spring_data_query_admission_declined",
+        findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse(""),
+        "the decline's machine-readable marker rides the fact — the prose "
+            + "limitation can drift, the diagnostic cannot");
+  }
+
+  /**
+   * The ESCAPE twin of {@code inheritedQueryMemberTypeShadowsThe
+   * WildcardImport}: the escape-bearing SUPER-FILE (the extended
+   * interface's escaped Query member type, cross-package so the
+   * same-package arm cannot reach it) declines the wildcard admission
+   * — the requesting file is escape-free, so the super-file check owns
+   * the fail-close SOLELY, and the merged wholesale-decline design
+   * ABSTAINS the backing to the proxy identity (the over-decline is
+   * BY DESIGN, closure #409).
+   */
+  @Test
+  void escapedInheritedQueryMemberTypeDeclinesTheWildcardImport()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package repo;
+        public interface BaseRepository {
+          @interface \\u0051uery { String value(); }
+        }
+        """, """
+        package demo;
+        import repo.BaseRepository;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository extends BaseRepository,
+            org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(
+        "spring-data-proxy:demo.AccountRepository#findAll",
+        findAll.callee(),
+        "the escape-declined admission abstains to the proxy identity — "
+            + "the super-file's escaped Query member type is invisible to "
+            + "the raw probes, never the AbstractStringBasedJpaQuery mint "
+            + "over it");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
+        "the escape-bearing SUPER-FILE declines the wildcard admission — "
+            + "the requesting file is escape-free, so the super-file check "
+            + "owns the fail-close solely (the over-decline is BY DESIGN, "
+            + "closure #409)");
+    assertEquals("spring_data_query_admission_declined",
+        findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse(""),
+        "the decline's machine-readable marker rides the fact — the prose "
+            + "limitation can drift, the diagnostic cannot");
+  }
+
+  /**
+   * The ESCAPE twin of {@code samePackageQueryAnnotationShadowsThe
+   * WildcardImport}: the escape-bearing same-package sibling declines
+   * the wildcard admission — the arm fires on the sibling's escape
+   * PRESENCE (javac-truth: the escaped Query declaration also shadows
+   * the on-demand import, JLS 6.4.1, so the admitted path would mint
+   * the AbstractStringBasedJpaQuery delegation over it — the
+   * fabricated fact), and the merged wholesale-decline design
+   * ABSTAINS the backing to the proxy identity. The benign-escape
+   * presence pin (a sibling whose only escape is a local-variable
+   * spelling, no Query declaration, declining identically) is
+   * COVERED on main by {@code escapeDeclinedQueryAbstains
+   * InsteadOfDefiniteCrudBacking} — this cell adds the invisible
+   * escaped-declaration shape (the over-decline is BY DESIGN,
+   * closure #409).
+   */
+  @Test
+  void escapedSamePackageQueryTypeDeclinesTheWildcardImport()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        class SiblingHolder { }
+        @interface \\u0051uery { String value(); }
+        """, """
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(
+        "spring-data-proxy:demo.AccountRepository#findAll",
+        findAll.callee(),
+        "the escape-bearing same-package sibling declines the wildcard "
+            + "admission — the escaped Query declaration is invisible to "
+            + "the raw probes, and the abstention never mints the "
+            + "AbstractStringBasedJpaQuery delegation over it");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
+        "the DECLINE is the repository layer's answer for an "
+            + "escape-bearing same-package sibling (the over-decline is "
+            + "BY DESIGN, closure #409)");
+    assertEquals("spring_data_query_admission_declined",
+        findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse(""),
+        "the decline's machine-readable marker rides the fact — the prose "
+            + "limitation can drift, the diagnostic cannot");
+  }
+
   private SemanticCallFacts.Fact delegationFact(SemanticCallFacts facts, String caller) {
     return facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("delegated_implementation"))

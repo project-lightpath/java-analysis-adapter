@@ -1947,4 +1947,45 @@ final class WsQualifiedAnnotationNameTest {
         .provenance(AnalysisContext.Provenance.forTesting())
         .build();
   }
+
+  /**
+   * The qualified-canonical consult declines escape-bearing requesting
+   * files wholesale (fail closed, identity-preserving abstention): at
+   * the predicate surface the file reads root-SHADOWED, and the
+   * qualified capture takes tier 3's FULL-NAME family — never the
+   * simple-key mint a false DEFINITE would ride. The escape sits
+   * outside import territory (a local-variable spelling), so the
+   * facts-gated view fires exactly like the blanket one; the
+   * escape-free control keeps the canonical path byte-identical.
+   */
+  @Test
+  void qualifiedCanonicalConsultDeclinesEscapeBearingFiles() {
+    SourceFile escaped = syntheticSource("""
+        package demo;
+        class Synthetic {
+          int \\u0061ux = 1;
+          void m() {}
+        }
+        """);
+    assertTrue(
+        QualifiedCanonicalResolution.qualifiedCanonicalRootShadows(
+            null, escaped, null, false, "jakarta.enterprise.inject.Vetoed"),
+        "the DECLINE pin at the predicate surface: an escape-bearing "
+            + "requesting file is treated as root-shadowed (fail closed)");
+    List<String> escapedFamilies = SourceMetadataScannerTextLayer18
+        .qualifierNames(escaped, "@jakarta.enterprise.inject.Vetoed void m();");
+    assertEquals(List.of("jakarta.enterprise.inject.Vetoed"), escapedFamilies,
+        "the escape-bearing file's qualified capture takes tier 3's "
+            + "identity-preserving FULL-NAME family, never the simple-key "
+            + "mint; families: " + escapedFamilies);
+    SourceFile control = syntheticSource("""
+        package demo;
+        class Synthetic { void m() {} }
+        """);
+    List<String> controlFamilies = SourceMetadataScannerTextLayer18
+        .qualifierNames(control, "@jakarta.enterprise.inject.Vetoed void m();");
+    assertEquals(List.of("Vetoed"), controlFamilies,
+        "the escape-free control keeps the simple-key family (the "
+            + "canonical path byte-identical); families: " + controlFamilies);
+  }
 }

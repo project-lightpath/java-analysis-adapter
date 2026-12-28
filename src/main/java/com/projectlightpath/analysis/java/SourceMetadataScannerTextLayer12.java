@@ -399,6 +399,11 @@ static boolean hasModifier(String block, String modifier) {
         SourceMetadataScannerTextLayer05.wildcardCdiImporter(file);
     boolean topLevelProduces = QualifiedCanonicalResolution
         .cuTopLevelTypeNamed(file, "Produces");
+    // Wildcard-only dependency: an explicit canonical import is
+    // provable textually and stays UNGATED (JLS 6.4.1 — the escape
+    // conjunct below consumes this, PLAN-419 §2.1).
+    boolean wildcardDependentAdmit = importsCdiProducer(file)
+        && !SourceMetadataScannerTextLayer05.explicitCdiProducerImport(file);
     // An INHERITED member type named Produces shadows BOTH import
     // paths at once (JLS 6.4.1: inherited member types sit ABOVE a
     // single-type import; BODY-scoped IncludingSelf — the producer
@@ -466,19 +471,29 @@ static boolean hasModifier(String block, String modifier) {
                 // A potentially relevant UNESCAPED import line the
                 // bounded parsers DROPPED (a malformed body, or an
                 // unterminated line at EOF) is never proof the simple
-                // Produces is unshadowed — decline the admit. The
-                // arm is FAIL-OPEN on escape-bearing files: an
-                // escape-spelled single-type import naming Produces is
-                // invisible to every raw conjunct here (the relevance
-                // check, the shadow arms, and the unparsed probe all
-                // read the unfolded text), and the arm carries no
-                // escape fail-close — the simple-name admit can mint
-                // a producer whose binding an escaped import owns.
-                // The ledger's open row carries the trace and the
-                // fix shape (the @Query admission's requesting-file
-                // fail-close is the parity template; the bean-scan
-                // seam design change rides a follow-up slice).
-                && !MintArbitration.unparsedImportMentions(scanner, file, "Produces"));
+                // Produces is unshadowed — decline the admit.
+                && !MintArbitration.unparsedImportMentions(scanner, file, "Produces")
+                // DECLINE CORRECTION (#419): the WILDCARD-DEPENDENT
+                // admit declines on an escape-bearing requesting file —
+                // the BLANKET view, mirroring the arbiter's own conjunct
+                // (wildcardSimpleNameAdmitted:416): an escape-folded
+                // single-type import naming Produces is invisible to
+                // every raw conjunct here (the relevance check, the
+                // shadow arms, and the unparsed probe all read the
+                // unfolded text), so the admit would mint a producer
+                // whose binding an escaped import owns. The QUALIFIED
+                // contains arm is covered by QCR's own always-run
+                // decline. NO scanner-null gate: the guard reads the
+                // FILE's raw source, so the degradation call shape
+                // fail-closes too (PLAN-419 §2.1). Interim-dead: the
+                // conjunct's discriminating cells (m2c/m2e) ride 2a
+                // (#420's mirror-member machinery); the arming probe is
+                // this slice's discrimination receipt (PLAN-419 §5
+                // probe 5). The over-decline is BY DESIGN (closure
+                // #409).
+                && !(wildcardDependentAdmit
+                    && MintArbitrationImportGuards.unicodeEscapePresent(
+                        scanner, file)));
   }
 
 static String selectedValue(String args, String attribute) {
