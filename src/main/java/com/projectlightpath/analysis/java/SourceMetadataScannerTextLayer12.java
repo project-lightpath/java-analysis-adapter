@@ -66,7 +66,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
     // positions are headers/annotation blocks/parameter lists, outside
     // any body-local scope, the K90 discipline). ownerTypeName == null
     // means the caller's wrapper has no owner in hand: the guard is
-    // SKIPPED and the path keeps its pre-#246 behavior (the recorded
+    // SKIPPED and the path keeps its pre- behavior (the recorded
     // wrapper residual — manifestations enumerated in the plan §B).
     //
     // (the plan D5): INHERITED member types shadow the import too
@@ -82,7 +82,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
     // class-header sites) consults only the ENCLOSING CHAIN
     // (JDK-4901280: the type's own superclass is being named or not
     // yet in scope at its own header). A null scanner keeps the
-    // pre-#301 behavior (the wrapper residual,
+    // pre- behavior (the wrapper residual,
     // commit). PER-OCCURRENCE by construction: the qualified-canonical
     // pre-gate above admits a qualified spelling before this test can
     // blank it (the K222 whole-window-veto lesson), and a method
@@ -130,7 +130,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
    * The D5 inherited member-type shadow: BODY consults the owner's
    * own single-level inherited members plus the enclosing chain; HEADER
    * consults only the enclosing chain. A null scanner keeps the
-   * pre-#301 behavior (the recorded wrapper residual).
+   * pre- behavior (the recorded wrapper residual).
    */
   private static boolean inheritedMemberShadows(
       SourceMetadataScanner scanner,
@@ -189,7 +189,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
    * (K154); straddle shapes DELIBERATELY over-shadow
    * (precision loss, never a false definite).
    */
-  // REGISTERED RESIDUAL (#443 D19/D20, owner; transplant-
+  // REGISTERED RESIDUAL (D19/D20, owner; transplant-
   // required): the no-encloser arm returns TRUE (the vacuous
   // top-level pass) — the cross-slice divergence is
   //; this transplant carries the predicate as-designed.
@@ -203,7 +203,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
   // literal-$ type NOT in L's scope) reads TRUE — the false-shadow
   // direction. The fix is's (the self-match exclusion);
   // behavior unchanged here per the owner disposition.
-  // PERF RECEIPT (#408-family): the double typeDeclarations
+  // PERF RECEIPT (-family): the double typeDeclarations
   // materialization + the per-owner typeContaining recompute is
   // quadratic-plus; the per-scanner memoization follow-up owns it.
   private static boolean enclosingPositionallyContainsOwner(
@@ -407,7 +407,7 @@ static boolean hasModifier(String block, String modifier) {
     // stripComments and the argument mask (the single shared modifier
     // helper — every caller inherits). Behavior-identical here: the
     // S0 internal chain already guarantees literal-safety — the
-    // interposition is kept for provenance parity with the reference
+    // interposition is kept for the record parity with the reference
     // state (external chains are idempotent-harmless, K132 pins the
     // invariants).
     String structural = maskAnnotationArguments(
@@ -463,7 +463,7 @@ static boolean hasModifier(String block, String modifier) {
     // non-CDI producer (k143b's receipt: the lookalike candidate formed).
     // The check also reads the literal-masked view — an in-literal import
     // string ("import ... ;" inside a method body) cannot arm the guard.
-    // CodeRabbit PR-#325 the fold: the wildcard import spelling
+    // an earlier review the fold: the wildcard import spelling
     // is ws-tolerant to match importsCdiProducer — a spaced
     // `import jakarta . enterprise . inject . *;` must arm the shadow
     // term exactly like the compact one, or a top-level Produces type
@@ -503,7 +503,7 @@ static boolean hasModifier(String block, String modifier) {
         || (scanner != null && ownerTypeName != null
             && InheritedMemberNames.inheritedMemberTypeNames(
                 scanner, file, ownerTypeName, true).contains("Produces"));
-    // CodeRabbit (): the occurrence search reads
+    // An earlier review: the occurrence search reads
     // the RAW block — a nested VALUE occurrence `@Carrier(@Produces)`
     // armed the admit (the K127h class). Mask the annotation arguments
     // before the search (a direct `@Produces` keeps its name token after

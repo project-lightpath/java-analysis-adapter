@@ -403,10 +403,10 @@ final class PermitsAstIndex {
     List<long[]> errors = errorPositions(collector, cut);
     String pkg = cut.getPackageName() == null
         ? "" : cut.getPackageName().toString();
-    // CodeRabbit (PR, the quick win): the mask is built
+    // an earlier review: the mask is built
     // ONCE per compilation unit — the per-declaration call made the
     // masking work O(D*N) in file size (every typeFacts call copied
-    // and scanned the whole source). CodeRabbit r5019256419 (the
+    // and scanned the whole source). the earlier review r5019256419 (the
     // retained second finding): comments are stripped FIRST
     // (offset-preserving), then literals masked — the production
     // chain (SourceMetadataScannerFileExtracts: maskStringLiterals
@@ -673,7 +673,7 @@ final class PermitsAstIndex {
     long start =
         trees.getSourcePositions().getStartPosition(cut, path.getLeaf());
     long end = trees.getSourcePositions().getEndPosition(cut, path.getLeaf());
-    // The fresh-eyes M2 / review F1 receipts plus CodeRabbit
+    // The fresh-eyes M2 / review F1 receipts plus the earlier review
     // r5019256419: the scan runs over the COMMENT-STRIPPED,
     // literal-masked source (both offset-preserving, built once per
     // unit by the caller) and skips braces at paren depth — a header

@@ -2410,7 +2410,7 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   // ------------------------------------------------------------------
-  // The D01/D02/D03 and/#400/#404 fresh cells (predicate-level,
+  // The D01/D02/D03 and// fresh cells (predicate-level,
   // no frozen verdict anchor).
   // ------------------------------------------------------------------
 
@@ -2543,7 +2543,7 @@ final class WildcardOnDemandSupplierRungTest {
    * admitted — assertFalse on hierarchyEdgesValid ( the facts
    * path's machinery: implementsWildcardPresent at the shape gate).
    *
-   * <p>#399 (RED): a permitted final prefix implementing the sealed
+   * <p> (RED): a permitted final prefix implementing the sealed
    * generic interface through a WILDCARD type argument
    * ({@code implements I<?>}) — absent the wildcard the prefix is a
    * legal admitted subtype (the fixture's ONLY defect is the
@@ -2646,7 +2646,7 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: a WILDCARD extends entry is present-but-never-admitted
    * — assertFalse on hierarchyEdgesValid .
    *
-   * <p>#399 (RED): a permitted non-sealed interface extending the
+   * <p> (RED): a permitted non-sealed interface extending the
    * sealed generic interface through a WILDCARD type argument
    * ({@code extends I<?>}) — absent the wildcard the prefix is a
    * legal admitted subtype; the facts-first extends read must treat
@@ -2674,9 +2674,9 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Decision: a SUPERCLASS whose (javac-representation) implements
    * entry carries a wildcard makes the edge validation RETAIN —
-   * assertFalse on supplierEdgeValid (#399's back-edge cell).
+   * assertFalse on supplierEdgeValid ('s back-edge cell).
    *
-   * <p>#399 (the back edge): an interface P extending an
+   * <p> (the back edge): an interface P extending an
    * interface S whose own supertype entry carries a WILDCARD
    * ({@code S extends I<?>}) — the cyclic guard's back-edge read
    * is the FIRST gate over S's error-typed hierarchy (the edge
@@ -2712,10 +2712,10 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: a class extending and implementing the SAME resolution
-   * RETAINS — assertFalse on hierarchyEdgesValid (#400's shared
+   * RETAINS — assertFalse on hierarchyEdgesValid ('s shared
    * resolved-set shape, reshaped per the the).
    *
-   * <p>#400 (RED, the cross-clause duplicate): {@code class C
+   * <p> (RED, the cross-clause duplicate): {@code class C
    * extends Base implements Base} — one declaration reached from
    * both clauses. RESHAPE receipt: the pre-reshape fixture
    * ({@code extends Iface implements Iface}, an INTERFACE extends
@@ -2754,9 +2754,9 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Decision: an interface multi-name extends clause resolving ONE
    * declaration twice RETAINS — assertFalse on hierarchyEdgesValid
-   * (#400's multi-name extends dedup).
+   * ('s multi-name extends dedup).
    *
-   * <p>#400 (RED): {@code interface D extends Iface, p.Iface} — two
+   * <p> (RED): {@code interface D extends Iface, p.Iface} — two
    * spellings, one resolved declaration; the declaration-identity
    * dedup threaded through the interface multi-name extends loop
    * must reject the repeated resolution ("repeated interface"),
@@ -2783,10 +2783,10 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: a permits clause on an ORDINARY (non-sealed) interface
-   * target RETAINS — assertFalse on sealedSuperinterfaceAdmits (#400
+   * target RETAINS — assertFalse on sealedSuperinterfaceAdmits (
    * amendment: the interface arm's implements loop).
    *
-   * <p>#400 amendment (RED): {@code public interface I permits Child}
+   * <p> amendment (RED): {@code public interface I permits Child}
    * WITHOUT sealed, a plain Child implementing I — javac rejects the
    * permits clause ("invalid permits clause"); the interface arm's
    * implements loop must reject a resolved target that carries
@@ -2818,7 +2818,7 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: the 5043574318 original shape RETAINS — assertFalse on
    * sealedSuperinterfaceAdmits .
    *
-   * <p>#404 (RED): {@code public interface I permits Child} with no
+   * <p> (RED): {@code public interface I permits Child} with no
    * sealed modifier and a plain Child implementing it — the original
    * 5043574318 shape; the permits-without-sealed reject in the
    * interface arm's implements loop must retain. A near-duplicate of
@@ -2926,7 +2926,7 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Decision: an ERROR-TYPED sibling (a never-admitted entry in its
    * kind-paired clause) REJECTS the permits-omitted sweep — assertFalse
-   * on sealedSuperinterfaceAdmits (#399 + D02: the array sibling is
+   * on sealedSuperinterfaceAdmits (+ D02: the array sibling is
    * javac-rejected with the whole CU; the sweep must reject over it,
    * never silently exclude it and infer-admit over the live sibling).
    */
@@ -2989,7 +2989,7 @@ final class WildcardOnDemandSupplierRungTest {
    * a SEALED superclass — assertTrue on onDemandSupplierPresent
    * (the; probe: the shape compiles clean; the
    * gate hardcoded sealedSuperclassPresent=false and
-   * false-retained it — this cell is the discriminator the round-4
+   * false-retained it — this cell is the discriminator 
    * fix shipped without).
    */
   @Test

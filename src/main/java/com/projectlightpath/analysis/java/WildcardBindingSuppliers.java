@@ -89,7 +89,7 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The resolving decision (the CodeRabbit the fold on,
+   * The resolving decision (the earlier fold:
    * the plan §9c): the inherited consult threads the resolution
    * guard through {@code prefixHierarchyKind} into
    * {@code fullUniverseTypeFile} (the recursion edge becomes the
@@ -117,7 +117,7 @@ final class WildcardBindingSuppliers {
     // declared render, memberTypesOfName without the positional
     // identity) — those migration hunks ride S2b-3 by owner
     // ruling; NOT migrated in S2a.
-    // The CodeRabbit round on (P-k22): JLS 7.5.3/7.5.4 require
+    // The review finding (P-k22): JLS 7.5.3/7.5.4 require
     // the NAMED TYPE itself to be accessible — a package-private
     // holder cross-package errors the import line ("Holder is not
     // public in p") and the kind gate must abstain, never classify
@@ -162,7 +162,7 @@ final class WildcardBindingSuppliers {
                   ? StaticImportKind.NON_TYPE : StaticImportKind.UNKNOWN);
     }
     // No DIRECT member type: the prefix's own HIERARCHY first
-    // (R4-3 — never the lexical enclosing walk). The CodeRabbit
+    // (R4-3 — never the lexical enclosing walk). The the earlier review
     // round on (P-k23): a field does NOT hide an inherited
     // member TYPE (separate namespaces) — `Parent { public
     // @interface Path }` + `Holder extends Parent { public static
@@ -582,7 +582,7 @@ final class WildcardBindingSuppliers {
     int statementStart = Math.max(annotationMasked.lastIndexOf(';', staticAt) + 1,
         Math.max(annotationMasked.lastIndexOf('{', staticAt) + 1,
             annotationMasked.lastIndexOf('}', staticAt) + 1));
-    // The CodeRabbit the fold ( the plan §9d; probe P-k31):
+    // The fold ( the plan §9d; probe P-k31):
     // a candidate INSIDE an annotation group's argument list
     // (`@Flag(value = Path, other = 2) int x;` — the P-k25 comma
     // terminator passes the name check and the truncated-prefix
@@ -633,7 +633,7 @@ final class WildcardBindingSuppliers {
     if (stripped.indexOf('<') >= 0 || stripped.indexOf('>') >= 0) {
       return false;
     }
-    // The CodeRabbit round on (P-k24) + the verifier round:
+    // The review finding (P-k24) + the verifier round:
     // the `static` token and the candidate must share ONE field
     // declaration — `static class Foo {} public int unused,
     // Path;` rides Foo's braceless body onto the INSTANCE field's
@@ -706,7 +706,7 @@ final class WildcardBindingSuppliers {
     // (annotation-aware through the previous-delimiter window) —
     // `static public String Path` reads the same as
     // `public static String Path`.
-    // The CodeRabbit round on (P-k26) + the analysis-chain
+    // The review finding (P-k26) + the analysis-chain
     // follow-up (4987756561): the modifier window starts at the
     // DECLARATION boundary found on the annotation mask and runs
     // to the candidate — `public @SuppressWarnings({"unused"})
@@ -1141,7 +1141,7 @@ final class WildcardBindingSuppliers {
         && Character.isWhitespace(masked.charAt(after))) {
       after++;
     }
-    // The CodeRabbit round on (P-k25) + the verifier round:
+    // The review finding (P-k25) + the verifier round:
     // trailing dimensions tolerate whitespace INSIDE the pair
     // (`Path [ ]`), and a COMMA ends a declarator (`static int
     // Path, other;` — the earlier declarator is still a field).
@@ -1789,7 +1789,7 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The PRESENT-but-EMPTY implements reject, both lanes (round-3
+   * The PRESENT-but-EMPTY implements reject, both lanes (
    * union): TEXTUAL — a present keyword with an empty parsed list is
    * javac-rejected; FACTS — a present implementsEntries list whose
    * names all vanish (non-extractable or wildcard) parses CLEAN (the

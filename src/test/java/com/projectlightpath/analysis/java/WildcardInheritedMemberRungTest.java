@@ -70,7 +70,7 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
-   * The standard fixture's declaration HEADER (the CodeRabbit round 2
+   * The standard fixture's declaration HEADER (The earlier the earlier
    * on: the body-carrying constant made both helpers emit a
    * second class block — invalid Java; the helpers add the single
    * body around a header).
@@ -309,7 +309,7 @@ final class WildcardInheritedMemberRungTest {
     // The SEAM is the discriminating channel: the route-level value
     // is dominated by the javac mirror lane on compilable fixtures
     // (javac itself enumerates the hierarchy and binds the import —
-    // the registered parent-#264 residual, the plan §6).
+    // the registered parent- residual, the plan §6).
     WildcardBindingResolution.Adjudication abstention =
         seam("unenumerable", root, "demo.Usage", false, "Path");
     Assertions.assertEquals(
@@ -393,7 +393,7 @@ final class WildcardInheritedMemberRungTest {
     write(root, "demo/Usage.java", usageWithImport(STANDARD_USAGE_BODY));
     SemanticCallFacts facts = scan("hiding", root);
     assertRoutePaths(facts, CALLEE, List.of("/api/items"));
-    // The SEAM assertion (the CodeRabbit round on): the route
+    // The SEAM assertion (The earlier round on): the route
     // observable cannot discriminate a wrong UNPROVABLE here (the
     // mirror lane supplies the value on the compilable fixture — the
     // §6 mirror-dominance registration).
@@ -474,7 +474,7 @@ final class WildcardInheritedMemberRungTest {
     // (b) the REAL permits clause ends the slice (R13): the
     // superclass resolves normally — the boundary is positional,
     // never lexical. The sealed hierarchy is LEGAL Java (the
-    // CodeRabbit round 2: `permits` requires a sealed declarator and
+    // the earlier review the pass: `permits` requires a sealed declarator and
     // a permitted subtype; `sealed` precedes `class`, so this arm
     // inlines the full source).
     Path keywordEndRoot = root("permits-keyword-end");
@@ -518,7 +518,7 @@ final class WildcardInheritedMemberRungTest {
             + " the second (the real clause) ends the slice — the"
             + " qualified permits.Base spelling abstains");
 
-    // (c2) the DISCRIMINATING arm (the CodeRabbit round on): a
+    // (c2) the DISCRIMINATING arm (The earlier round on): a
     // reader that cuts at the FIRST permits occurrence (the package
     // form) yields the resolvable slice `Base` ⇒ PROVEN and fails;
     // the correct reader skips the package form (followed by `.`)
@@ -667,7 +667,7 @@ final class WildcardInheritedMemberRungTest {
             + " clear)");
 
     // (h) a `non-sealed` modifier never derails the extends reader
-    // (the CodeRabbit round on's fix: the fixture is now LEGAL
+    // (The earlier round on's fix: the fixture is now LEGAL
     // Java — `non-sealed` requires a sealed supertype — and the
     // member-bearing Base makes the cell discriminate a
     // modifier-blinded reader that drops the extends clause).
@@ -915,7 +915,7 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
-   * Cell 23 (GUARD — the CodeRabbit the): the entry-gate
+   * Cell 23 (GUARD — The earlier the): the entry-gate
    * poison wrapper degrades a rung-4 definite SHADOWED. A
    * WELL-FORMED single-static import of the ANNOTATION name
    * (`import static other.Holder.Path;` — the T-5 kind gate resolves
@@ -1235,7 +1235,7 @@ final class WildcardInheritedMemberRungTest {
         .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
             "quarkus-rest-annotations", "source_annotations",
             AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
-    // The SEAM-only form (the CodeRabbit round 2's R2-6
+    // The SEAM-only form (The earlier the earlier's R2-6
     // disposition): the fixture became compilable under the
     // header-only helpers, so the javac mirror would bind the
     // jakarta canonical and supply /api/items at the route — the
@@ -1260,7 +1260,7 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
-   * Cell 27b (the CodeRabbit round on): a method-local class
+   * Cell 27b (The earlier round on): a method-local class
    * renders the SAME dotted form as a real member of that name, but
    * has no canonical name (JLS 6.7) — no dotted import can ever name
    * it. Counting it would double-match a legal
@@ -1312,7 +1312,7 @@ final class WildcardInheritedMemberRungTest {
   // ------------------------------------------------------------------
 
   /**
-   * Cell 28 (the isLocalType branch — the reference's round-4
+   * Cell 28 (the isLocalType branch — the reference's the earlier
    * chain-flip cell): (a) a LOCAL-class level with an OUTER-level
    * inherited hit ⇒ the outer definite wins over the collected
    * abstention (unmarked SHADOWED — RED at the seam); (b) the
@@ -1438,7 +1438,7 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
-   * Cell 31 (the CodeRabbit round on PR, CR-1 — the plan §8): an
+   * Cell 31 (The earlier round on PR, CR-1 — the plan §8): an
    * extends spelling that names an IN-SCOPE TYPE PARAMETER (the
    * enclosing level's clause — probed CR3: javac "unexpected type",
    * the tp outranking the import; the level's OWN clause — probed
