@@ -6250,10 +6250,12 @@ final class WildcardBindingUniverse {
     * resolve to a direct subtype of the supertype (an unresolvable,
     * invalid, or duplicate-by-identity entry rejects the whole list —
     * javac's "invalid permits clause") and the resolution is JLS
-    * 6.5.2-aware (a same-package type, single-type import, or
-    * on-demand-import package naming an entry's first qualifier
-    * redirects the entry — never a spelling match). The
-    * CROSS-PACKAGE match admits only when the compilation is in a
+    * 6.5.2-aware (an in-scope type or type parameter naming an
+    * entry's first qualifier redirects it — the probed scope model:
+    * single-type imports, top-level types of the same package or an
+    * on-demand-imported package, enclosing-chain member types, and
+    * the enclosing chain's type parameters; never a spelling match).
+    * The CROSS-PACKAGE match admits only when the compilation is in a
     * NAMED module (the unnamed-module reject is javac's own error:
     * "class Base in unnamed module cannot extend a sealed class in a
     * different package"); a package-private cross-package entry
@@ -6427,13 +6429,12 @@ final class WildcardBindingUniverse {
     }
     String qualifier = entry.substring(0, entry.indexOf('.'));
     if (qualifierShadowedByInScopeType(scanner, supertype.file(),
-        qualifier)) {
-      // JLS 6.5.2 (probed F1/G1/G2): the qualifier resolves against
-      // IN-SCOPE types before the package — a single-type import, a
-      // same-CU/same-package declaration, or an on-demand-imported
-      // package's declaration named like the qualifier makes the
-      // package reading UNAVAILABLE (javac: "cannot find symbol"/
-      // "invalid permits clause"). Fail closed.
+        supertype.declarationStart(), qualifier)) {
+      // JLS 6.5.2 (probed F1/G1/G2/H2b/H7b/C1/Tp/Tp2): the qualifier
+      // resolves against IN-SCOPE types and type parameters before
+      // the package — an in-scope namesake makes the package reading
+      // UNAVAILABLE (javac: "cannot find symbol"/"invalid permits
+      // clause"/"cannot select from a type variable"). Fail closed.
       return null;
     }
     ResolvedType hit = resolveDotted(scanner, entry);
@@ -6504,45 +6505,86 @@ final class WildcardBindingUniverse {
 
   /**
    * True when a permits entry's FIRST QUALIFIER names an IN-SCOPE
-   * TYPE of the sealed declaration's file (JLS 6.5.2 — the qualifier
-   * resolves against in-scope types before the package; probed
-   * F1/G1/G2 under the pinned 17.0.21.1+2): a SINGLE-TYPE import
-   * naming the qualifier, a SAME-CU or SAME-PACKAGE declaration
-   * named like it, or an ON-DEMAND type import whose package
-   * declares it. The package reading is then unavailable — the
-   * supplier lane retains (fail-closed); javac draws "cannot find
-   * symbol" or "invalid permits clause" for the redirected entry.
+   * TYPE or TYPE PARAMETER of the sealed declaration (JLS 6.5.2 —
+   * the qualifier resolves against in-scope names before the
+   * package; the probed TYPE scope sources at the permits clause,
+   * pinned 17.0.21.1+2): a SINGLE-TYPE import naming the qualifier
+   * (F1); a TOP-LEVEL type — same-CU (H7b), same-package (G2), or
+   * in an on-demand-imported package (G1, top-level only — an
+   * on-demand import brings in no nested types, probed H6); a
+   * MEMBER type of the sealed declaration's ENCLOSING CHAIN, same
+   * physical file (H2b — including the implicit class of a compact
+   * unit, probed C1); or a TYPE PARAMETER of the sealed declaration
+   * or any enclosing level (Tp/Tp2 — JLS 6.3 spans a class's type
+   * parameters over the whole declaration INCLUDING nested headers,
+   * unlike its members, probed H4/H5/Ff). NOT in scope at the
+   * clause: members of unrelated classes (H1), sibling branches
+   * (H3b), the sealed type's own members (H4 — the header precedes
+   * the body scope, the JDK-4901280 boundary), inherited members
+   * (H5), method-local classes (L1), anonymous-body members (L1b),
+   * and fields (Ff). The package reading is then unavailable — the
+   * supplier lane retains (fail-closed).
    *
    * <p>REGISTERED RESIDUAL: an unparseable import block (the parse
-   * index does not own the file) retains every qualified
-   * cross-package entry — the fail-closed direction. The in-scope
-   * enumeration covers exactly the JLS 6.4.1 scope sources javac
-   * consults for the first segment: single-type imports, same-CU
-   * types, same-package types, and on-demand-import packages.
+   * index does not own the file) and an unparseable type-parameter
+   * clause both retain — the fail-closed direction (error-typed
+   * source either way).
    */
   private static boolean qualifierShadowedByInScopeType(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
+      int supertypeDeclarationStart,
       String qualifier) {
     if (!WildcardBindingResolution.singleTypeImportFqns(file, qualifier)
         .isEmpty()) {
       return true;
     }
-    if (declaresTypeNamed(permitsEntrySources(scanner, file),
-        qualifier)) {
+    if (declaresInScopeTypeNamed(scanner, file,
+        supertypeDeclarationStart, qualifier)) {
+      return true;
+    }
+    if (chainDeclaresTypeParameterNamed(file,
+        supertypeDeclarationStart, qualifier)) {
       return true;
     }
     return onDemandImportedQualifierExists(scanner, file, qualifier);
   }
 
-  /** True when any source of the list declares a type of the name. */
-  private static boolean declaresTypeNamed(
-      List<SourceMetadataScannerState.SourceFile> sources,
-      String simpleName) {
-    for (SourceMetadataScannerState.SourceFile source : sources) {
+  /**
+   * The same-CU/same-package TYPE scope source of the qualifier
+   * guard: a TOP-LEVEL type named like the qualifier counts anywhere
+   * in permitsEntrySources (the JLS 6.4.1 package-level scope covers
+   * the permits clause, probed H7b/G2); a MEMBER type counts only
+   * within the sealed declaration's ENCLOSING CHAIN and only in the
+   * same physical file (JLS 6.3 scopes a member type to its
+   * enclosing body — probed H2b in; H1/H3b/H4/H5/L1/L1b out).
+   */
+  private static boolean declaresInScopeTypeNamed(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      int supertypeDeclarationStart,
+      String qualifier) {
+    String pkg = file.packageName();
+    String topLevelRender = pkg.isBlank() ? qualifier : pkg + "." + qualifier;
+    for (SourceMetadataScannerState.SourceFile source
+        : permitsEntrySources(scanner, file)) {
       for (SourceMetadataScannerState.TypeInfo type
           : SourceMetadataScanner.typeDeclarations(source)) {
-        if (simpleName.equals(type.name())) {
+        if (!qualifier.equals(type.name())) {
+          continue;
+        }
+        if (SourceMetadataScanner.typeContaining(source, type.start())
+            .equals(topLevelRender)) {
+          return true;
+        }
+        if (!samePhysicalFile(source, file)
+            || locallyEnclosedOrFact(source, type)
+            || SourceMetadataScannerTextLayer15.anonymousTypeContaining(
+                source, type.start()) != null) {
+          continue;
+        }
+        if (memberEnclosesDeclaration(file, type,
+            supertypeDeclarationStart)) {
           return true;
         }
       }
@@ -6551,12 +6593,89 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * True when the member type's innermost enclosing declaration is a
+   * PROPER ANCESTOR of the sealed declaration (positionally contains
+   * its start without being it): the member is lexically in scope at
+   * the ancestor's nested permits clause (probed H2b), while the
+   * sealed type's own members (H4), sibling branches (H3b), and
+   * cross-file members (H1/H5) are not. In a COMPACT unit the
+   * implicit class has no declaration of its own: a depth-0 member
+   * (innermost encloser null) is a member of the implicit class,
+   * which contains every declaration in the unit (probed C1).
+   */
+  private static boolean memberEnclosesDeclaration(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo member,
+      int supertypeDeclarationStart) {
+    SourceMetadataScannerState.TypeInfo encloser = null;
+    for (SourceMetadataScannerState.TypeInfo candidate
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (candidate.start() < member.start()
+          && member.start() < candidate.end()
+          && (encloser == null || candidate.start() > encloser.start())) {
+        encloser = candidate;
+      }
+    }
+    if (encloser == null) {
+      return file.implicitClass();
+    }
+    return encloser.start() != supertypeDeclarationStart
+        && encloser.start() < supertypeDeclarationStart
+        && supertypeDeclarationStart < encloser.end();
+  }
+
+  /**
+   * The TYPE-PARAMETER scope source of the qualifier guard (probed
+   * Tp/Tp2): JLS 6.3 spans a class's type parameters over its whole
+   * declaration INCLUDING the header of every nested declaration —
+   * the sealed declaration's own clause and every enclosing level's
+   * are consulted (javac: "cannot select from a type variable" /
+   * "non-static type variable cannot be referenced"). An unparseable
+   * clause blocks (fail-closed — error-typed source).
+   */
+  private static boolean chainDeclaresTypeParameterNamed(
+      SourceMetadataScannerState.SourceFile file,
+      int supertypeDeclarationStart,
+      String qualifier) {
+    String masked = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(file.source()));
+    SourceMetadataScannerState.TypeInfo level = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (type.start() == supertypeDeclarationStart) {
+        level = type;
+        break;
+      }
+    }
+    while (level != null) {
+      Set<String> names =
+          JavacTypeParameterClause.typeClauseNames(masked, level);
+      if (names == null || names.contains(qualifier)) {
+        return true;
+      }
+      SourceMetadataScannerState.TypeInfo next = null;
+      for (SourceMetadataScannerState.TypeInfo candidate
+          : SourceMetadataScanner.typeDeclarations(file)) {
+        if (candidate.start() < level.start()
+            && level.start() < candidate.end()
+            && (next == null || candidate.start() > next.start())) {
+          next = candidate;
+        }
+      }
+      level = next;
+    }
+    return false;
+  }
+
+  /**
    * The ON-DEMAND scope source of the qualifier guard: true when an
-   * on-demand type import of the file brings a type of the
+   * on-demand type import of the file brings a TOP-LEVEL type of the
    * qualifier's name into scope (its package declares one over the
-   * walked universe). A null import-facts list (the index does not
-   * own the file) retains — the fail-closed direction of the guard's
-   * registered residual.
+   * walked universe; the render comparison is pinned to the WALKED
+   * file's own package — an on-demand import brings in no nested
+   * types, probed H6/G1). A null import-facts list (the index does
+   * not own the file) retains — the fail-closed direction of the
+   * guard's registered residual.
    */
   private static boolean onDemandImportedQualifierExists(
       SourceMetadataScanner scanner,
@@ -6581,9 +6700,13 @@ final class WildcardBindingUniverse {
     for (SourceMetadataScannerState.SourceFile walked
         : walkedSources(scanner)) {
       if (onDemandPackages.contains(walked.packageName())) {
+        String render = walked.packageName().isBlank()
+            ? qualifier : walked.packageName() + "." + qualifier;
         for (SourceMetadataScannerState.TypeInfo type
             : SourceMetadataScanner.typeDeclarations(walked)) {
-          if (qualifier.equals(type.name())) {
+          if (qualifier.equals(type.name())
+              && SourceMetadataScanner.typeContaining(walked,
+                  type.start()).equals(render)) {
             return true;
           }
         }
