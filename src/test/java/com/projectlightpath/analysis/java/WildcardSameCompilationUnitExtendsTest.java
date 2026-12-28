@@ -5972,7 +5972,7 @@ final class WildcardSameCompilationUnitExtendsTest {
     WildcardBindingUniverse.TypeResolution crossResolution =
         WildcardBindingUniverse.fullUniverseTypeFile(crossScanner,
             crossX, "X$Usage", "S");
-    org.junit.jupiter.api.Assertions.assertFalse(
+    Assertions.assertFalse(
         crossResolution.abstain(),
         "the fixture's sealed supertype must resolve: S");
     int usageStart = -1;
@@ -5982,12 +5982,12 @@ final class WildcardSameCompilationUnitExtendsTest {
         usageStart = type.start();
       }
     }
-    org.junit.jupiter.api.Assertions.assertTrue(usageStart >= 0,
+    Assertions.assertTrue(usageStart >= 0,
         "the fixture's compact member must be declared: Usage");
     WildcardBindingUniverse.ResolvedType crossUsage =
         new WildcardBindingUniverse.ResolvedType(crossX, "X$Usage",
             usageStart);
-    org.junit.jupiter.api.Assertions.assertFalse(
+    Assertions.assertFalse(
         WildcardBindingSuppliers.inheritedEdgeGatesValid(crossScanner,
             crossUsage, crossResolution.resolved(),
             new java.util.HashSet<>()),
@@ -6033,7 +6033,7 @@ final class WildcardSameCompilationUnitExtendsTest {
         scan.sourceFile("X").orElseThrow();
     WildcardBindingUniverse.ResolvedType prefix =
         WildcardBindingUniverse.resolveDotted(scan, "q.Child");
-    org.junit.jupiter.api.Assertions.assertNotNull(prefix,
+    Assertions.assertNotNull(prefix,
         "the fixture's prefix must resolve: q.Child");
     int baseStart = -1;
     for (SourceMetadataScannerState.TypeInfo type
@@ -6042,12 +6042,12 @@ final class WildcardSameCompilationUnitExtendsTest {
         baseStart = type.start();
       }
     }
-    org.junit.jupiter.api.Assertions.assertTrue(baseStart >= 0,
+    Assertions.assertTrue(baseStart >= 0,
         "the fixture's compact member must be declared: Base");
     WildcardBindingUniverse.ResolvedType supertype =
         new WildcardBindingUniverse.ResolvedType(xFile, "X$Base",
             baseStart);
-    org.junit.jupiter.api.Assertions.assertFalse(
+    Assertions.assertFalse(
         WildcardBindingSuppliers.inheritedEdgeGatesValid(scan, prefix,
             supertype, new java.util.HashSet<>()),
         "the implicit class's member q is in the enclosing chain of"

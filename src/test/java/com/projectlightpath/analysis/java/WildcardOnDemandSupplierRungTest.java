@@ -3337,11 +3337,20 @@ final class WildcardOnDemandSupplierRungTest {
    * different top-level declaration — RETAINS (probed C3: javac
    * "Base has private access in A"; the top-level-body scope ends at
    * A's body). Control: passes before and after the fix.
+   * FIXTURE RECEIPT (CR4 n=20, the Fixtures-Are-Java split): the
+   * pre-CR4 fixture declared the pair in AB.java where javac rejects
+   * the CU at the FILENAME rule first ("class B is public, should
+   * be declared in a file named B.java") — before the C3
+   * accessibility error this cell pins, so the assertFalse could
+   * pass for the wrong reason. The split (one file named after its
+   * single public type) keeps the same-file different-top-level
+   * shape IS the C3 pin and makes the accessibility error the CU's
+   * only defect (javac-probed: exactly one error).
    */
   @Test
   void crossTopLevelPrivateSuperclassRetains() throws IOException {
     Path root = root("cr2-cross-toplevel-private");
-    write(root, "p/AB.java",
+    write(root, "p/B.java",
         "package p;\n"
             + "class A { private static class Base {} }\n"
             + "public class B extends A.Base {}\n");
@@ -4953,13 +4962,23 @@ final class WildcardOnDemandSupplierRungTest {
    * <p>REGISTERED RESIDUAL: a CROSS-FILE cyclic pair sits outside
    * the same-file guard by design — the occurrence-lane cyclic work
    * owns it.
+   * FIXTURE RECEIPT (CR4 n=21, the Fixtures-Are-Java split): the
+   * pre-CR4 fixture declared two PUBLIC top-level types in Cyc.java
+   * where javac rejects the CU at the FILENAME rule first ("class
+   * C$X is public, should be declared in a file named C$X.java") —
+   * independently of the cyclic defect, so both assertFalse
+   * directions retained over the unmodeled error. The split keeps
+   * ONE file (the same-file cyclic guard IS the mechanism), names it
+   * after its single public type, and DE-PUBLICIZES C$X — the cyclic
+   * inheritance error becomes the CU's only defect (javac-probed:
+   * exactly one error, "cyclic inheritance involving C$X").
    */
   @Test
   void literalDollarCyclicPairRetains() throws IOException {
     Path root = root("cr2-literal-dollar-cyclic");
-    write(root, "p/Cyc.java",
+    write(root, "p/Base.java",
         "package p;\n"
-            + "public class C$X extends Base {}\n"
+            + "class C$X extends Base {}\n"
             + "public class Base extends C$X {}\n");
     Assertions.assertFalse(
         hierarchyAdmits("cr2-literal-dollar-cyclic", root, "p.C$X"),
@@ -4982,16 +5001,24 @@ final class WildcardOnDemandSupplierRungTest {
    * false-DEFINITE direction; probed javac: the plain sibling is
    * javac-rejected and flips the CU). RED at head in the ADMIT
    * direction.
+   * FIXTURE RECEIPT (CR4 n=17, the Fixtures-Are-Java split): the
+   * pre-CR4 fixture declared THREE public top-level types in CX.java
+   * where javac rejects the CU at the FILENAME rule first — before
+   * the sealed-sibling defect this cell pins. The split renames the
+   * file after its single public type (C$X.java) and DE-PUBLICIZES
+   * S1/S2 — the plain-sibling sealed defect becomes the CU's only
+   * error (javac-probed: exactly one, "sealed or non-sealed
+   * modifiers expected" on S2).
    */
   @Test
   void literalDollarSealedSupertypeSiblingSweepRejects()
       throws IOException {
     Path root = root("cr2-literal-dollar-sweep");
-    write(root, "p/CX.java",
+    write(root, "p/C$X.java",
         "package p;\n"
             + "public sealed interface C$X {}\n"
-            + "public non-sealed interface S1 extends C$X {}\n"
-            + "public interface S2 extends C$X {}\n");
+            + "non-sealed interface S1 extends C$X {}\n"
+            + "interface S2 extends C$X {}\n");
     Assertions.assertFalse(
         hierarchyAdmits("cr2-literal-dollar-sweep", root, "p.S1"),
         "the plain sibling S2 must be SEEN by the sweep (its"

@@ -19,7 +19,16 @@ import org.junit.jupiter.api.io.TempDir;
  * ({@code hierarchyEdgesValid} over the resolved prefix); the
  * fixtures are the frozen dba26e72 cells' verbatim bodies. RED
  * discipline: the head's compile stub admits unconditionally, so
- * the abstain cell FAILS at RED and the two controls PASS.
+ * the abstain cell FAILS at RED and the controls PASS. The controls
+ * are four (CR4 n=15, the count reconciled to the cells):
+ * finalClassSubinterfaceControlResolves,
+ * nonSealedInterfaceSubinterfaceControlResolves,
+ * enumPrefixImplementsSealedResolves, and
+ * recordPrefixImplementsSealedResolves. The occurrence side is
+ * deliberately absent (CR4 n=14): hierarchyAdmits resolves the
+ * prefix and asserts the predicate — a demo/Usage.java here fed no
+ * assertion and implied an end-to-end member-bind coverage these
+ * cells do not exercise.
  *
  * <p>COVERAGE RESIDUAL: the cells pin the FACTS arm
  * (the index owns these clean fixtures, so ModifiersTree flags
@@ -106,11 +115,6 @@ final class WildcardSealedModifierKindMatrixTest {
             + "    }\n"
             + "  }\n"
             + "}\n");
-    write(root, "demo/Usage.java",
-        "package demo;\n"
-            + "import p.Child.*;\n"
-            + "public class Usage extends Head.Tail {\n"
-            + "}\n");
     Assertions.assertFalse(
         hierarchyAdmits("q17ca-final-interface", root, "p.Child"),
         "a final interface direct subinterface of a sealed"
@@ -144,11 +148,6 @@ final class WildcardSealedModifierKindMatrixTest {
             + "    public static class Tail {\n"
             + "    }\n"
             + "  }\n"
-            + "}\n");
-    write(root, "demo/Usage.java",
-        "package demo;\n"
-            + "import p.Child.*;\n"
-            + "public class Usage extends Head.Tail {\n"
             + "}\n");
     Assertions.assertTrue(
         hierarchyAdmits("q17ca-final-class-control", root, "p.Child"),
@@ -232,11 +231,6 @@ final class WildcardSealedModifierKindMatrixTest {
             + "    public static class Tail {\n"
             + "    }\n"
             + "  }\n"
-            + "}\n");
-    write(root, "demo/Usage.java",
-        "package demo;\n"
-            + "import p.Rec.*;\n"
-            + "public class Usage extends Head.Tail {\n"
             + "}\n");
     Assertions.assertTrue(
         hierarchyAdmits("q17ca-record-prefix", root, "p.Rec"),
