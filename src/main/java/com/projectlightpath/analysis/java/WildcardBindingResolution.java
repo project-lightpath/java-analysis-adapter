@@ -427,17 +427,12 @@ final class WildcardBindingResolution {
       // resolves through the decoded namesake views — a decoded
       // same-CU/enclosing member or same-package top-level namesake
       // still degrades the PROVEN exit (the shadow is real); none,
-      // and the PROVEN_CANONICAL stands. The degradation lanes keep
-      // the whole decline.
+      // and the PROVEN_CANONICAL stands (the facts-gated decline
+      // fold, one predicate shared with the QCR lane). The
+      // degradation lanes keep the whole decline.
       if (definite == Verdict.PROVEN_CANONICAL
-          && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-              scanner, file)
-          && !(scanner != null
-              && EscapeResolutionConsult.blindnessLifted(scanner, file)
-              && !EscapeResolutionConsult.decodedFileDeclaresTypeNamed(
-                     scanner, file, site.owner(), simpleName)
-              && !EscapeResolutionConsult.decodedSamePackageNamesake(
-                     scanner, file, simpleName))) {
+          && EscapeResolutionConsult.factsGatedDeclineStands(
+              scanner, file, site.owner(), simpleName)) {
         addDeduplicated(scanner.wildcardEntryGateAbstentionReasons,
             "unicode_escape_present");
         return Verdict.UNPROVABLE;

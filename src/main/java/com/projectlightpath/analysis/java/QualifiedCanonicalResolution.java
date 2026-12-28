@@ -116,23 +116,15 @@ final class QualifiedCanonicalResolution {
       return false;
     }
     String root = qualifiedName.substring(0, dot);
-    if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-            scanner, file)) {
-      // The consult: a facts-gated escape-bearing file the mirror
-      // provably compiled clean resolves through the decoded views —
-      // a decoded same-CU/enclosing-chain member or same-package
-      // top-level type named root PROVES the shadow (the decline
-      // stands); none — the qualified canonical resolves. The NULL-
-      // scanner lane keeps the decline (mirror-unavailable by
-      // construction — the TL16 capture's null-wrapper residual).
-      if (scanner == null
-          || !EscapeResolutionConsult.blindnessLifted(scanner, file)) {
-        return true;
-      }
-      return EscapeResolutionConsult.decodedFileDeclaresTypeNamed(
-                 scanner, file, ownerTypeName, root)
-          || EscapeResolutionConsult.decodedSamePackageNamesake(
-                 scanner, file, root);
+    // The facts-gated decline, closed by the consult: a file the
+    // mirror provably compiled clean resolves through the decoded
+    // views (a decoded namesake PROVES the shadow — the decline
+    // stands); none — the qualified canonical resolves. The NULL-
+    // scanner lane keeps the decline (mirror-unavailable by
+    // construction — the TL16 capture's null-wrapper residual).
+    if (EscapeResolutionConsult.factsGatedDeclineStands(
+            scanner, file, ownerTypeName, root)) {
+      return true;
     }
     if (!SourceMetadataScanner.importedTypes(root, file).isEmpty()) {
       return true;

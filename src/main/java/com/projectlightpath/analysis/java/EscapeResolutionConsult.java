@@ -194,6 +194,41 @@ final class EscapeResolutionConsult {
   }
 
   /**
+   * The FACTS-GATED decline fold (the QCR lane and the WBR PROVEN
+   * gate): TRUE when the facts-gated escape blindness stands after
+   * the consult — the escape is outside import territory AND (the
+   * mirror did not lift the file, or a decoded same-CU/enclosing
+   * member or same-package top-level namesake PROVES the shadow).
+   */
+  static boolean factsGatedDeclineStands(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, String simpleName) {
+    if (!MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            scanner, file)) {
+      return false;
+    }
+    if (scanner == null || !blindnessLifted(scanner, file)) {
+      return true;
+    }
+    return decodedFileDeclaresTypeNamed(scanner, file, ownerTypeName, simpleName)
+        || decodedSamePackageNamesake(scanner, file, simpleName);
+  }
+
+  /**
+   * The decoded namesake shadow fold (the family-4 occurrence veto):
+   * a decoded same-CU/enclosing-chain member or same-package
+   * top-level type of the name owns the visible occurrence.
+   */
+  static boolean decodedNamesakeShadow(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, String simpleName) {
+    return decodedFileDeclaresTypeNamed(scanner, file, ownerTypeName, simpleName)
+        || decodedSamePackageNamesake(scanner, file, simpleName);
+  }
+
+  /**
    * The decoded MEMBER-ANNOTATION probe (family 4): the mirror's
    * rendered annotations for the member matching the raw method.
    * MATCHING KEY: NAME FIRST (the raw extractor's start offsets sit
@@ -214,32 +249,13 @@ final class EscapeResolutionConsult {
     if (!blindnessLifted(scanner, file)) {
       return Optional.empty();
     }
-    List<JavacSourceSymbolIndex.MemberInfo> byName = new ArrayList<>();
-    for (JavacSourceSymbolIndex.TypeInfo type : mirrorTypes(scanner, file)) {
-      for (JavacSourceSymbolIndex.MemberInfo member : type.members()) {
-        if (member.name().equals(memberName) && member.kind().equals("method")) {
-          byName.add(member);
-        }
-      }
-    }
-    JavacSourceSymbolIndex.MemberInfo matched = null;
-    if (byName.size() == 1) {
-      matched = byName.get(0);
-    } else if (byName.size() > 1) {
-      int spans = 0;
-      for (JavacSourceSymbolIndex.MemberInfo member : byName) {
-        if (member.position() == null) {
-          continue;
-        }
-        if (member.position().startOffset() <= declarationStart
-            && declarationStart <= member.position().endOffset()) {
-          spans++;
-          matched = member;
-        }
-      }
-      if (spans != 1) {
-        return Optional.empty();
-      }
+    List<JavacSourceSymbolIndex.MemberInfo> candidates =
+        methodMembersNamed(scanner, file, memberName);
+    JavacSourceSymbolIndex.MemberInfo matched;
+    if (candidates.size() == 1) {
+      matched = candidates.get(0);
+    } else {
+      matched = uniqueSpanMatch(candidates, declarationStart);
     }
     if (matched == null || matched.annotations().isEmpty()) {
       return Optional.of(List.of());
@@ -250,6 +266,46 @@ final class EscapeResolutionConsult {
       names.add(annotation.canonicalName());
     }
     return Optional.of(names);
+  }
+
+  /** The file's mirror "method"-kind members carrying the name. */
+  private static List<JavacSourceSymbolIndex.MemberInfo> methodMembersNamed(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String memberName) {
+    List<JavacSourceSymbolIndex.MemberInfo> result = new ArrayList<>();
+    for (JavacSourceSymbolIndex.TypeInfo type : mirrorTypes(scanner, file)) {
+      for (JavacSourceSymbolIndex.MemberInfo member : type.members()) {
+        if (member.name().equals(memberName)
+            && member.kind().equals("method")) {
+          result.add(member);
+        }
+      }
+    }
+    return result;
+  }
+
+  /**
+   * The span disambiguator: the ONE candidate whose position span
+   * contains the offset, null on zero-or-many (ambiguity ⇒ the
+   * abstention).
+   */
+  private static JavacSourceSymbolIndex.MemberInfo uniqueSpanMatch(
+      List<JavacSourceSymbolIndex.MemberInfo> candidates,
+      long declarationStart) {
+    JavacSourceSymbolIndex.MemberInfo matched = null;
+    int spans = 0;
+    for (JavacSourceSymbolIndex.MemberInfo member : candidates) {
+      if (member.position() == null) {
+        continue;
+      }
+      if (member.position().startOffset() <= declarationStart
+          && declarationStart <= member.position().endOffset()) {
+        spans++;
+        matched = member;
+      }
+    }
+    return spans == 1 ? matched : null;
   }
 
   /**
