@@ -401,8 +401,14 @@ static boolean hasModifier(String block, String modifier) {
         .cuTopLevelTypeNamed(file, "Produces");
     // Wildcard-only dependency: an explicit canonical import is
     // provable textually and stays UNGATED (JLS 6.4.1 — the escape
-    // conjunct below consumes this, PLAN-419 §2.1).
-    boolean wildcardDependentAdmit = importsCdiProducer(file)
+    // conjunct below consumes this, PLAN-419 §2.1). REUSE of the
+    // wildcardCdiImporter local above (the ensemble round-1 LOW:
+    // importsCdiProducer re-ran the import scan): equivalent at
+    // every reachable evaluation — the arm's own importsCdiProducer
+    // conjunct short-circuits before this local's consumer, so at
+    // the conjunct importsCdiProducer is TRUE, where
+    // !explicitCdi ⟺ cdiWildcard && !explicitCdi.
+    boolean wildcardDependentAdmit = wildcardCdiImporter
         && !SourceMetadataScannerTextLayer05.explicitCdiProducerImport(file);
     // An INHERITED member type named Produces shadows BOTH import
     // paths at once (JLS 6.4.1: inherited member types sit ABOVE a
