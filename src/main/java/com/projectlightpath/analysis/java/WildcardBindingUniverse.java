@@ -6602,7 +6602,12 @@ final class WildcardBindingUniverse {
    * under Temurin 17.0.21.1+2; the C1 compact-unit shape under JDK
    * 25.0.5.1+2.
    */
-  private static boolean qualifierShadowedByInScopeType(
+  // Package-private (the CR4 F2 rework's direct-predicate pair —
+  // visibility-only, the declarationPrefixForModifiers precedent):
+  // compactSiblingQualifierRetains asserts the guard itself beside
+  // its composed retention, so the blank-package rejection can no
+  // longer mask a dead guard arm.
+  static boolean qualifierShadowedByInScopeType(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       int supertypeDeclarationStart,

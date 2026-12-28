@@ -4672,6 +4672,109 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Decision: the IMPLEMENTS-slice wildcard gate in the walk lane
+   * (CR4 row 18b, the IMPWLK probe under the pinned 17.0.21.1+2:
+   * {@code class L extends Ord implements I<?>} is "unexpected type"
+   * — javac-rejected source). The walk's inherited-member consult
+   * must ABSTAIN over the rejected CU, never the SHADOWED definite
+   * the Ord resolution mints BEFORE the implements abstention
+   * (firstNameVerdict's 4-before-4b ordering fires the inherited hit
+   * first). Control: the CLEAN {@code implements I} twin keeps the
+   * walk's SHADOWED — definite beats the implements abstention over
+   * LEGAL source, and the gate never over-fires.
+   */
+  @Test
+  void implementsSliceWildcardRetains() throws IOException {
+    Path root = root("cr4-implements-wildcard");
+    write(root, "demo/Ord.java",
+        "package demo;\n"
+            + "public class Ord {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/I.java",
+        "package demo;\n"
+            + "public interface I<T> {\n"
+            + "}\n");
+    write(root, "demo/L.java",
+        "package demo;\n"
+            + "public class L extends Ord implements I<?> {\n"
+            + "}\n");
+    SourceMetadataScanner scan = scanner("cr4-implements-wildcard", root);
+    SourceMetadataScannerState.SourceFile lFile =
+        scan.sourceFile("demo.L").orElseThrow();
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingUniverse.levelInheritedVerdict(scan, lFile,
+            "demo.L", "Path"),
+        "an `implements I<?>` wildcard-bearing CU is javac-rejected"
+            + " source (probed IMPWLK) — the walk abstains, never the"
+            + " SHADOWED definite the extends resolution mints before"
+            + " the implements abstention");
+
+    Path cleanRoot = root("cr4-implements-clean");
+    write(cleanRoot, "demo/Ord.java",
+        "package demo;\n"
+            + "public class Ord {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(cleanRoot, "demo/I.java",
+        "package demo;\n"
+            + "public interface I<T> {\n"
+            + "}\n");
+    write(cleanRoot, "demo/L.java",
+        "package demo;\n"
+            + "public class L extends Ord implements I {\n"
+            + "}\n");
+    SourceMetadataScanner cleanScan =
+        scanner("cr4-implements-clean", cleanRoot);
+    SourceMetadataScannerState.SourceFile cleanFile =
+        cleanScan.sourceFile("demo.L").orElseThrow();
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        WildcardBindingUniverse.levelInheritedVerdict(cleanScan,
+            cleanFile, "demo.L", "Path"),
+        "the clean `implements I` control keeps the walk's own"
+            + " verdict — the SHADOWED definite over LEGAL source"
+            + " stands (definite beats the implements abstention, the"
+            + " 4-before-4b order) and the wildcard gate never"
+            + " over-fires");
+  }
+
+  /**
+   * Decision: the SEALED-SUBINTERFACE matrix arm (CR4 row 26 / OCR
+   * n=22, javac-probed clean under the pinned 17.0.21.1+2): an
+   * EXPLICIT sealed interface-kind subinterface of a sealed parent —
+   * {@code public sealed interface Sub extends I permits Impl} — is
+   * LEGAL Java. A gate that accepts only the non-sealed spelling on
+   * the interface kind retains legal code — this cell pins the
+   * ADMIT and closes the matrix arm the Q17ba cell left unprobed.
+   */
+  @Test
+  void sealedInterfaceSubinterfaceAdmits() throws IOException {
+    Path root = root("cr4-sealed-subinterface");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Sub {\n"
+            + "}\n");
+    write(root, "p/Sub.java",
+        "package p;\n"
+            + "public sealed interface Sub extends I permits Impl {\n"
+            + "}\n");
+    write(root, "p/Impl.java",
+        "package p;\n"
+            + "public final class Impl implements Sub {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        usage("import p.Sub.*;\nimport jakarta.ws.rs.*;\n"));
+    Assertions.assertTrue(
+        hierarchyAdmits("cr4-sealed-subinterface", root, "p.Sub"),
+        "an explicit sealed subinterface of a sealed parent is legal"
+            + " Java (the round-26 javac probe: clean compile) — the"
+            + " modifier matrix admits it, never the"
+            + " non-sealed-only retain");
+  }
+
+  /**
    * Decision: a method-LOCAL class in the enclosing body does NOT
    * block the package reading — assertTrue (probed L1: a local
    * `class q {}` inside one of Outer's methods is scoped to the

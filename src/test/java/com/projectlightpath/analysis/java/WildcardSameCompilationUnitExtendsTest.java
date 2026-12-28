@@ -6053,6 +6053,101 @@ final class WildcardSameCompilationUnitExtendsTest {
         "the implicit class's member q is in the enclosing chain of"
             + " Base (probed C1) — the package reading is unavailable"
             + " and the consult retains");
+    // F2 (r5078659836): the DIRECT qualifier-predicate pair — the
+    // composed retention above cannot discriminate (the blank-package
+    // rejection fires at permitsCrossPackageAdmissible
+    // (WBU:6751-6753) independently of the qualifier guard). The
+    // sibling q blocks the package reading; a sibling named Other
+    // does not.
+    Assertions.assertTrue(
+        WildcardBindingUniverse.qualifierShadowedByInScopeType(
+            scan, xFile, baseStart, "q"),
+        "the sibling `class q` — a member of the implicit class — is"
+            + " in Base's enclosing-chain scope: the qualifier guard"
+            + " fires on its own, never the cross-package rejection"
+            + " masking a dead guard arm");
+    Path otherRoot = root("cr3b-compact-sibling-other");
+    write(otherRoot, "X.java",
+        "void main() {}\n"
+            + "class Other {}\n"
+            + "public sealed class Base permits q.Child {}\n");
+    SourceMetadataScanner otherScan =
+        release25Scanner("cr3b-compact-sibling-other", otherRoot);
+    SourceMetadataScannerState.SourceFile otherFile =
+        otherScan.sourceFile("X").orElseThrow();
+    int otherBaseStart = -1;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(otherFile)) {
+      if (type.name().equals("Base")) {
+        otherBaseStart = type.start();
+      }
+    }
+    Assertions.assertTrue(otherBaseStart >= 0,
+        "the control fixture's compact member must be declared: Base");
+    Assertions.assertFalse(
+        WildcardBindingUniverse.qualifierShadowedByInScopeType(
+            otherScan, otherFile, otherBaseStart, "q"),
+        "a sibling named Other leaves the qualifier q undeclared in"
+            + " scope — the guard does not fire (the composed"
+            + " retention's only remaining retain is the"
+            + " cross-package rejection)");
+  }
+
+  /**
+   * Decision: the TEXTUAL extends-clause arm's WILDCARD gate (CR4
+   * H23, probed under the pinned JDK 25: an {@code extends G<?>} is
+   * "unexpected type" — javac-rejected in every supertype clause
+   * position). The compact unit lane-forces the R3 TEXTUAL fallback
+   * (the index declines compact files — the C1 cell's pattern), so
+   * the typeNames-stripped "G" would resolve G, find the inherited
+   * Member, and mint a SHADOWED definite over rejected source — the
+   * false-DEFINITE class. The gate abstains (present with NO names,
+   * the uniform empty-slice rule). Control: the CLEAN {@code extends
+   * G} twin keeps the walk's own verdict (the gate never over-fires
+   * on legal source).
+   */
+  @Test
+  void textualWildcardSupertypeRetains() throws Exception {
+    Path root = root("cr4-textual-wildcard-extends");
+    write(root, "X.java",
+        "void main() {}\n"
+            + "class G<T> {\n"
+            + "  public static class Member { }\n"
+            + "}\n"
+            + "class Holder extends G<?> {\n"
+            + "}\n");
+    SourceMetadataScanner scan =
+        release25Scanner("cr4-textual-wildcard-extends", root);
+    SourceMetadataScannerState.SourceFile xFile =
+        scan.sourceFile("X").orElseThrow();
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingUniverse.levelInheritedVerdict(scan, xFile,
+            "X$Holder", "Member"),
+        "an `extends G<?>` wildcard in the TEXTUAL clause slice is"
+            + " javac-rejected source — the walk abstains, never the"
+            + " SHADOWED definite the stripped \"G\" resolution"
+            + " would mint");
+
+    Path cleanRoot = root("cr4-textual-clean-extends");
+    write(cleanRoot, "X.java",
+        "void main() {}\n"
+            + "class G<T> {\n"
+            + "  public static class Member { }\n"
+            + "}\n"
+            + "class Holder extends G {\n"
+            + "}\n");
+    SourceMetadataScanner cleanScan =
+        release25Scanner("cr4-textual-clean-extends", cleanRoot);
+    SourceMetadataScannerState.SourceFile cleanFile =
+        cleanScan.sourceFile("X").orElseThrow();
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        WildcardBindingUniverse.levelInheritedVerdict(cleanScan,
+            cleanFile, "X$Holder", "Member"),
+        "the clean `extends G` control keeps the walk's own verdict —"
+            + " the SHADOWED definite over LEGAL source stands and the"
+            + " gate never over-fires");
   }
 
   /**

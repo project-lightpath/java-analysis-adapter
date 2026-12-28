@@ -2,6 +2,7 @@ package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -11651,6 +11652,177 @@ final class FrameworkEntrypointFactsTest {
         "the marker as OWNER argument never nests in any real enclosing "
             + "type (positional containment declines; the guard is safe "
             + "at anonymous positions — the §B interaction probe)");
+  }
+
+  /**
+   * CR4 row 21 (H19, the h19p5 probe under the pinned 17.0.21.1+2):
+   * a member type inside an ANONYMOUS-class body SHADOWS a
+   * single-type import at an occurrence inside that body — javac:
+   * "incompatible types: &lt;anonymous Runnable&gt;.Holder.Produces
+   * cannot be converted to Annotation" (the member is the
+   * annotation's in-scope meaning; the import reading is
+   * UNAVAILABLE at the site). The D19/D20 enclosing-side identity
+   * tie must keep the fail-closed SHADOW direction there: the
+   * member's anonymous containment never resolves to the ADMIT
+   * direction. The k149b control above (a FILE-SCOPE namesake, the
+   * marker as the owner argument) keeps reading FALSE — the
+   * discrimination is the member's anonymous containment, never the
+   * marker argument alone.
+   */
+  @Test
+  void anonymousEncloserShadowPins() throws IOException {
+    Path root = springRoot("cr4-anon-encloser-shadow/src/main/java");
+    write(root, "demo/Other.java",
+        "package demo;\n"
+            + "public class Other {\n"
+            + "  public @interface Produces { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/C.java",
+        "package demo;\n"
+            + "import demo.Other.Produces;\n"
+            + "public class C {\n"
+            + "  void m() {\n"
+            + "    new Runnable() {\n"
+            + "      @Override public void run() {}\n"
+            + "      class Holder {\n"
+            + "        class Produces { String value() default \"\"; }\n"
+            + "        @Produces(\"member\")\n"
+            + "        class Inner {}\n"
+            + "      }\n"
+            + "    };\n"
+            + "  }\n"
+            + "}\n");
+    AnalysisContext context = AnalysisContext.builder()
+        .id("cr4-anon-encloser-shadow")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SourceMetadataScannerState.SourceFile file =
+        new SourceMetadataScanner(context).sourceFile("demo.C")
+            .orElseThrow();
+    int occurrence = file.source().indexOf("@Produces(\"member\")");
+    assertTrue(occurrence >= 0,
+        "the fixture's occurrence must exist: @Produces(\"member\")");
+    String ownerAtOccurrence =
+        SourceMetadataScanner.typeContaining(file, occurrence);
+    assertTrue(SourceMetadataScanner.isAnonymousOwner(ownerAtOccurrence),
+        "the occurrence sits inside the anonymous body — its owner "
+            + "renders the non-collidable marker (computeContainingName's "
+            + "before-the-scan arm)");
+    assertTrue(
+        SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+            file, "Produces", ownerAtOccurrence),
+        "the anonymous-contained member Produces shadows the "
+            + "single-type import at the in-body occurrence (the h19p5 "
+            + "javac rejection) — the D19/D20 tie keeps the fail-closed "
+            + "SHADOW direction, never the marker-arg ADMIT");
+  }
+
+  /**
+   * CR4 row 22 (H25, the JLS-settled render collision): TWO
+   * declarations render one ownerTypeName — the nested {@code Top.X}
+   * and the top-level {@code Top$X} both render "demo.Top$X" (the
+   * literal-$ collision family's receipt). FIXTURE NOTE: the pair is
+   * javac-illegal as a UNIT (the round-26 probe: "duplicate class:
+   * demo.Top.X" — the binary names collide), so the javac receipt
+   * lives in the h25f probe WITHOUT the colliding top-level: the
+   * occurrence inside Top.X's body is shadowed by Top.X.Produces
+   * ("incompatible types: Top.X.Produces cannot be converted to
+   * Annotation" — scope-bound, JLS 6.4.1). The cell pins the ADAPTER
+   * arm only: on the collision input the identity tie FAILS CLOSED
+   * to the shadow (the over-shadow precision loss, never a false
+   * definite) — it must never resolve the ambiguity into the ADMIT
+   * direction.
+   */
+  @Test
+  void renderCollisionTieFailsClosed() throws IOException {
+    Path root = springRoot("cr4-render-collision/src/main/java");
+    write(root, "demo/Other.java",
+        "package demo;\n"
+            + "public class Other {\n"
+            + "  public static @interface Produces { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Top.java",
+        "package demo;\n"
+            + "import demo.Other.Produces;\n"
+            + "public class Top {\n"
+            + "  class X {\n"
+            + "    class Produces { String value() default \"\"; }\n"
+            + "    @Produces(\"collision\")\n"
+            + "    class Y {}\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "demo/Top$X.java",
+        "package demo;\n"
+            + "public class Top$X {\n"
+            + "  class Produces { String value() default \"\"; }\n"
+            + "}\n");
+    AnalysisContext context = AnalysisContext.builder()
+        .id("cr4-render-collision")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    SourceMetadataScannerState.SourceFile topFile =
+        scanner.sourceFile("demo.Top").orElseThrow();
+    int occurrence = topFile.source().indexOf("@Produces(\"collision\")");
+    assertTrue(occurrence >= 0,
+        "the fixture's occurrence must exist: @Produces(\"collision\")");
+    String ownerAtOccurrence =
+        SourceMetadataScanner.typeContaining(topFile, occurrence);
+    assertEquals("demo.Top$X", ownerAtOccurrence,
+        "the occurrence's owner render is the COLLIDING string — the "
+            + "nested Top.X's render equals the top-level Top$X's name "
+            + "with package");
+    // The collision is real in the adapter's render space: the
+    // TOP-LEVEL Top$X renders the same string at its own start.
+    SourceMetadataScannerState.SourceFile dollarFile = null;
+    for (SourceMetadataScannerState.SourceFile walked : scanner.files()) {
+      if (walked.path().getFileName().toString().equals("Top$X.java")) {
+        dollarFile = walked;
+        break;
+      }
+    }
+    assertNotNull(dollarFile,
+        "the colliding top-level file must be walked: Top$X.java");
+    int dollarStart = -1;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(dollarFile)) {
+      if ("Top$X".equals(type.name())) {
+        dollarStart = type.start();
+      }
+    }
+    assertTrue(dollarStart >= 0,
+        "the colliding top-level type must be declared: Top$X");
+    assertEquals("demo.Top$X",
+        SourceMetadataScanner.typeContaining(dollarFile, dollarStart),
+        "the top-level Top$X's own render collides (the pair the tie "
+            + "must not resolve by anyMatch)");
+    assertTrue(
+        SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
+            topFile, "Produces", ownerAtOccurrence),
+        "the render-collision ambiguity fails CLOSED to the shadow — "
+            + "Top.X.Produces is the occurrence's scope-bound meaning "
+            + "(the h25f javac receipt); the tie never resolves the "
+            + "collision into the ADMIT direction");
   }
 
 
