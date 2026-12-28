@@ -587,7 +587,7 @@ final class PermitsAstIndex {
    * rejection holds for STATIC members; a NON-STATIC inner class
    * selected within its enclosing context is LEGAL there — the
    * parse-level scan cannot see the target's staticness, so it
-   * flags the shape unconditionally: a receipted OVER-REJECT
+   * flags the shape unconditionally: an OVER-REJECT
    * (retain, the safe direction) on the legal inner-class shape,
    * never a false DEFINITE over the rejected static shape.
    * REGISTERED RESIDUALS (javac-rejected, no wildcard the scan
@@ -642,15 +642,15 @@ final class PermitsAstIndex {
   }
 
   /**
-   * #448: true when ANY entry is never-admitted (wildcard- or
+   * True when ANY entry is never-admitted (wildcard- or
    * array-bearing — javac attribution-rejects both in every supertype
    * position, parse-clean). The MARK-class consumers' single detection
    * point; each consumer keeps its own fail-closed DECISION local
    * (clause-non-parseable, abstain, sweep-reject, verdict-REJECT — the
    * directions differ by design, and a shared verdict here would
    * flatten them). Never-admitted detection lives HERE, never in
-   * per-site scans — scoped to the two ENTRY-LEVEL kinds the #399
-   * sweep covers (wildcard, array). REGISTERED RESIDUALS: (a)
+   * per-site scans — scoped to the two ENTRY-LEVEL kinds the
+   * never-admitted sweep covers (wildcard, array). REGISTERED RESIDUALS: (a)
    * OUTSIDE the kinds, each javac attribution-rejected yet carrying
    * NEITHER flag, parse-clean and admissible by name — an ILLEGAL
    * TYPE ARGUMENT inside an extractable generic entry ({@code class
@@ -683,7 +683,7 @@ final class PermitsAstIndex {
   }
 
   /**
-   * #448: the EXCLUDE-class consumers' entry view — the
+   * The EXCLUDE-class consumers' entry view — the
    * name-admissible entries only: extractable and non-wildcard
    * (arrays are never extractable, so extractability alone excludes
    * them; the wildcard conjunct is load-bearing — a wildcard entry

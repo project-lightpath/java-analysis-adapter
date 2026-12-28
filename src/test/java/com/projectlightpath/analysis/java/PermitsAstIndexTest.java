@@ -291,7 +291,7 @@ class PermitsAstIndexTest {
 
   @Test
   void arraySupertypeEntryIsNeverExtractable() {
-    // #448 premise pin: admissibleEntries
+    // Premise pin: admissibleEntries
     // excludes ARRAY entries through extractability alone — the filter
     // is `extractable && !wildcardPresent`, so this cell mechanically
     // pins the array⇒!extractable invariant the filter rests on: a
@@ -317,7 +317,7 @@ class PermitsAstIndexTest {
 
   @Test
   void wildcardSupertypeEntryIsExtractableWithTheCleanName() {
-    // #448 premise pin (the wildcard twin of the array cell): a DIRECT
+    // Premise pin (the wildcard twin of the array cell): a DIRECT
     // wildcard entry is EXTRACTABLE with the clean base spelling —
     // admissibleEntries' !wildcardPresent conjunct is what excludes
     // it, never extractability. Probe receipt: `class Sib extends G<?>
@@ -338,7 +338,7 @@ class PermitsAstIndexTest {
 
   @Test
   void qualifiedWildcardSupertypeEntryIsNeverAdmitted() {
-    // #448 premise pin (the qualifier-wildcard shape): a STATIC
+    // Premise pin (the qualifier-wildcard shape): a STATIC
     // member selected from a PARAMETERIZED qualifier is extractable
     // with the clean dotted spelling while javac attribution-rejects
     // the selection ("cannot select a static class from a

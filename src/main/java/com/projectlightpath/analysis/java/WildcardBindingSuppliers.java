@@ -1517,7 +1517,7 @@ final class WildcardBindingSuppliers {
         // declaresNonSealed retain mirrors the prefix-side no-extends
         // arm.
         //
-        // RAW presence reads (#448 PRESENCE polarity): the entry lists
+        // RAW presence reads (the PRESENCE polarity): the entry lists
         // are read for PRESENCE, never for names — `class C implements
         // int` parses clean with the entry carrying NO wildcard and NO
         // array flag (probe receipt, pinned 17.0.21.1+2), so an
@@ -1839,7 +1839,7 @@ final class WildcardBindingSuppliers {
       return presentButEmptyImplements(preparedHeader,
           implementsList);
     }
-    // RAW presence read (#448 PRESENCE polarity): the raw list is the
+    // RAW presence read (the PRESENCE polarity): the raw list is the
     // point here — `class C implements int` parses clean with the
     // entry carrying NO wildcard and NO array flag (probe receipt,
     // pinned 17.0.21.1+2), so it is present-but-invisible to every
@@ -1975,7 +1975,7 @@ final class WildcardBindingSuppliers {
    * silently skipped the extends half for interfaces). Illegal
    * kinds cannot appear here (header parse errors retain above), so
    * parseable is unconditionally true and the presence semantics
-   * ride the entry list — EXCEPT the #399 never-admitted shape
+   * ride the entry list — EXCEPT the never-admitted shape
    * (anyNeverAdmitted): a wildcard- or array-bearing entry makes the
    * clause NON-PARSEABLE (retain), presence preserved, never a name
    * admitted over the shape javac rejects.
@@ -1990,7 +1990,7 @@ final class WildcardBindingSuppliers {
     // CLASSPATH-shaped entry (`class C implements int` parses clean,
     // carries NO wildcard/array flag — probe receipt, pinned
     // 17.0.21.1+2) must still count as PRESENT here; an admissibility
-    // view would flip the clause verdicts (the #448 polarity note).
+    // view would flip the clause verdicts (the polarity note).
     boolean implementsClause = !facts.implementsEntries().isEmpty()
         && facts.kind() != com.sun.source.tree.Tree.Kind.INTERFACE;
     if (PermitsAstIndex.anyNeverAdmitted(entries)) {
@@ -2014,7 +2014,7 @@ final class WildcardBindingSuppliers {
 
   /**
    * The implements list from the parse-only index — the clean
-   * tree-descended names (the ADMISSIBLE entries, #448:
+   * tree-descended names (the ADMISSIBLE entries,
    * {@code PermitsAstIndex.admissibleEntries} — never-admitted
    * entries are invisible to naming). The kind-paired mapping: an
    * INTERFACE's implementsEntries ARE its extends list (consumed by
@@ -2051,7 +2051,7 @@ final class WildcardBindingSuppliers {
    * NON-PARSEABLE (retain); the same observable the extends half's
    * factsExtendsClause produces. Interface prefixes are exempt (their
    * implementsEntries ARE the extends list, consumed by the extends
-   * half). Detection is {@code anyNeverAdmitted} (#448) — both kinds,
+   * half). Detection is {@code anyNeverAdmitted} — both kinds,
    * matching the method name; the extractable conjunct is dropped: the
    * never-admitted flag rides the entry's own shape, and no
    * parse-clean non-extractable entry escapes it.

@@ -2983,7 +2983,7 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: a MODIFIER-CLEAN class sibling whose EXTENDS clause is
    * javac-rejected (an array entry — `extends Base[]`) REJECTS the
    * permits-omitted sweep — assertFalse on sealedSuperinterfaceAdmits
-   * (the #448 behavior change (a), the extends-lane twin of
+   * (the specified behavior change, the extends-lane twin of
    * {@link #sameFilePermitsOmittedArraySiblingRetains}).
    *
    * <p>The sibling must be modifier-clean for discrimination: a PLAIN
@@ -3029,7 +3029,7 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: the WILDCARD shape of the extends lane — a modifier-clean
    * class sibling extending a wildcard-bearing generic — REJECTS the
    * permits-omitted sweep — assertFalse on sealedSuperinterfaceAdmits
-   * (the #448 behavior change (a), the wildcard twin of
+   * (the specified behavior change, the wildcard twin of
    * {@link #sameFilePermitsOmittedExtendsArraySiblingRetains}; the
    * OCR-ensemble coverage-gap receipt: a wrong implementation narrowing
    * anyNeverAdmitted to arrays-only passes the array twin while
@@ -3071,7 +3071,7 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: the QUALIFIER-wildcard shape of the extends lane — a
    * modifier-clean class sibling extending a member selected from a
    * parameterized qualifier — REJECTS the permits-omitted sweep —
-   * assertFalse on sealedSuperinterfaceAdmits (#448: the scan now descends entry-level MemberSelectTree
+   * assertFalse on sealedSuperinterfaceAdmits (the scan now descends entry-level MemberSelectTree
    * qualifiers, so the qualifier's type-argument wildcard flags the
    * entry; a wrong implementation scanning only the entry's own
    * argument list misses this shape and admits C over

@@ -33,7 +33,7 @@ import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
 
 /**
- * The #448 routing invariant, mechanically enforced: any method in
+ * The routing invariant, mechanically enforced: any method in
  * {@code src/main/java} OUTSIDE {@code PermitsAstIndex} that reads a
  * supertype entry list RAW ({@code implementsEntries()} /
  * {@code extendsEntries()}) must, in the SAME method body, route through
@@ -46,10 +46,10 @@ import org.junit.jupiter.api.Test;
  * (a lambda-body read riding an accessor call in the enclosing
  * method, bare-name matching against a same-named helper), so the
  * guarantee and the limits cannot be read as contradictory; the
- * enumeration-by-memory root cause #448 closes at the method
+ * enumeration-by-memory root cause closes at the method
  * granularity the issue speced.
  * DETECTION-KIND BOUNDARY (the registered residual): the
- * enforced kinds are the two ENTRY-LEVEL shapes the #399 sweep
+ * enforced kinds are the two ENTRY-LEVEL shapes the never-admitted sweep
  * covers (wildcard, array); an illegal TYPE ARGUMENT inside an
  * extractable generic entry (class Sib extends G<int>: parse-clean,
  * entry extractable with NEITHER flag, javac "unexpected type /
