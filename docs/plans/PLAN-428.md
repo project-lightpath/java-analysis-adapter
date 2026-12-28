@@ -3,7 +3,7 @@
 Spec of record: body + the plan-split S2a row (dba26e72), re-anchored by
 method name. Owner rulings 2026-12-27 (comments 8124632784 / 8124677451 /
 8124842847 / 8124860208): Proposal A wiring (static-lane live); S2-row issues
-by fix-site; **B' predicate-level cells**. Round-1/the reviews
+by fix-site; **B' predicate-level cells**. the earlier/the reviews
 folded (12 + 9 findings).
 
 ## What lands
@@ -51,7 +51,7 @@ folded (12 + 9 findings).
    (`inferredPermitsAdmit` on the same-file permits-omitted arm, REUSE),
    D03 (extends-slice cap at top-level `implements`), D04 (superHeader build
    into the facts==null fallback),,,, .
-6. **#399 semantics**: `SupertypeEntry` gains
+6. ** semantics**: `SupertypeEntry` gains
    `wildcardPresent` — set when the entry's type arguments contained a wildcard
    the spelling reduction stripped (`I<?>` → `I`); construction sites: the
    `supertypeEntry` builder + every PermitsAstIndex entry build. Consumers
@@ -60,14 +60,14 @@ folded (12 + 9 findings).
    → retain (same observable as extractable=false, presence preserved).
    RED cells: `wildcardArgumentImplementsEntryRetains`,
    `wildcardArgumentExtendsEntryRetains`, `wildcardArgumentBackEdgeRetains`.
-7. **#400 cells**: declaration-identity dedup threaded through the interface
+7. ** cells**: declaration-identity dedup threaded through the interface
    multi-name extends loop, `sealedSuperinterfaceAdmits`'s per-name loop, and a
    shared resolved-set across extends+implements in `hierarchyEdgesValid`; the
    amendment cell `permitsOnOrdinaryInterfaceOriginalShapeRetains` (authored
-   fresh). **#404**: permits-without-sealed reject in the interface arm's
+   fresh). ****: permits-without-sealed reject in the interface arm's
    implements loop + the enumerated sibling sweep (`implementsNamesOf` :2644,
     `siblingClauseKindsClean` :2813, `siblingResolvesTo` :2892,
-    `matchedClauseToken` :2941 — each fixed or. **#399 construction
+    `matchedClauseToken` :2941 — each fixed or. ** construction
     (rev 4)**: the `WildcardTree` scan is RECURSIVE over the discarded type
     arguments (`Box<Pair<?,?>>` nests); set in `supertypeEntry` before the
     `cleanNameTree` descent (:517-:527's `ParameterizedTypeTree` branch
@@ -138,11 +138,11 @@ findings 6–8):
 3. 01; 4. 01 (adapter-test, java-lint, adapter-coverage 85%,
    pinned 17.0.21.1+2); 5. OCR + R9a trial rider (breadth + family passes
    parallel in-round; derive-families.py from rules-b @ 8fc590e if canonical
-   hasn't landed — provenance named in the trial record); 6. preemption +
+   hasn't landed — the record named in the trial record); 6. preemption +
    fixture passes; push; PR; @coderabbitai full review.
 
 ## Stop condition
 
->10 CodeRabbit rounds or a diff nobody can hold in mind ⇒ STOP and re-split per
+>10 the earlier review rounds or a diff nobody can hold in mind ⇒ STOP and re-split per
 AGENTS.md. Size ~3.5k.
 Baseline receipt: adapter-test green at 99d7a87c (BUILD SUCCESS, 6:21).
