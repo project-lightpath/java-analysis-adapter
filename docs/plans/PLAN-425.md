@@ -37,7 +37,7 @@ mirror-unavailable, null-facts, COMPILED_ERRORS, unseen-by-the-mirror,
 null-scanner). The over-decline residual class shrinks to those lanes
 (the issue's acceptance).
 
-**The consult sites (issue #425's six families), with the guard each
+The consult sites (the issue's six families), with the guard each
 rides today (line cites verified on `3f49b034`):**
 
 | # | Family | Today's guard (view) | Consumers of the lifted answer |
@@ -515,7 +515,7 @@ under this plan's rebase contract. The parallel-vs-sequence stop
 condition is lifted; implementation proceeds once the plan is
 ratified and the adversarial loop exits clean.
 
-**Stack**: the issue's own line — after #417 (extraction) and #420
+Stack: the issue's own line — after the extraction slice (#417) and the compiled-state slice (#420)
 (compiled-state verdict). Both consumption seams exist on main TODAY
 (`importFacts`, `of/errorCodesFor/typesIn/buildFailed`), so the plan
 derives against main and holds under either ruling:
@@ -559,7 +559,7 @@ derives against main and holds under either ruling:
 - DOCS: this plan + `docs/resolutions/RESOLUTION-425.md` (the loop
   register, EVIDENCE_01).
 
-**Overlap facts for the ruling**: #417's migration scope
+Overlap facts for the ruling: #417's migration scope
 (`SourceMetadataScannerTextLayer06`, `MalformedImportScanning`,
 `MintArbitration`/`Suppliers`/`ImportGuards` matcher retirement,
 `WildcardBindingResolution`/`Suppliers` matcher arms) touches the SAME
