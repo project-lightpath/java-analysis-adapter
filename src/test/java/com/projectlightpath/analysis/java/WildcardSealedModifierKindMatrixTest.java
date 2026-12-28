@@ -157,6 +157,56 @@ final class WildcardSealedModifierKindMatrixTest {
   }
 
   /**
+   * Decision: a NON-SEALED INTERFACE direct subinterface of a sealed
+   * interface ADMITS — assertTrue on hierarchyEdgesValid (the
+   * interface-kind ADMIT arm of the matrix; a wrong all-kind or
+   * sign-flipped narrowing would retain this legal shape).
+   */
+  @Test
+  void nonSealedInterfaceSubinterfaceControlResolves()
+      throws IOException {
+    Path root = root("q17ca-nonsealed-interface-control");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Child {\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public non-sealed interface Child extends I {\n"
+            + "}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("q17ca-nonsealed-interface-control", root,
+            "p.Child"),
+        "the non-sealed INTERFACE kind admits — the interface arm"
+            + " accepts sealed or non-sealed, never an all-kind"
+            + " reject");
+  }
+
+  /**
+   * Decision: an ENUM prefix implementing an admitting sealed
+   * interface ADMITS — assertTrue on hierarchyEdgesValid (the
+   * enum-kind implicit-final arm; a wrong record-only narrowing
+   * would retain this legal shape).
+   */
+  @Test
+  void enumPrefixImplementsSealedResolves() throws IOException {
+    Path root = root("q17ca-enum-prefix");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits Kind {\n"
+            + "}\n");
+    write(root, "p/Kind.java",
+        "package p;\n"
+            + "public enum Kind implements I {\n"
+            + "  ONE, TWO\n"
+            + "}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("q17ca-enum-prefix", root, "p.Kind"),
+        "the ENUM kind's implicit final admits — the implicit-final"
+            + " arm covers record AND enum, never record alone");
+  }
+
+  /**
    * Decision: a RECORD prefix implementing an admitting sealed
    * interface ADMITS — assertTrue on hierarchyEdgesValid (the
    * kind-matrix completion).

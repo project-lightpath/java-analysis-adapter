@@ -1763,11 +1763,13 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: an implements clause on a plain interface RETAINS —
    * assertFalse on hierarchyEdgesValid.
    *
-   * <p>Q17bp (RED — JLS 9.1.4): a plain INTERFACE with an IMPLEMENTS
-   * clause — javac-rejected (an interface has no implements clause);
-   * a consult that reads the extends clause for interface prefixes
-   * would silently drop the illegal entries and clear the edge.
-   * Must retain.
+   * <p>Q17bp (JLS 9.1.4): a plain INTERFACE with an IMPLEMENTS
+   * clause — javac-rejected as a PARSE error (an interface has no
+   * implements clause; "'{' expected"); a consult that reads the
+   * extends clause for interface prefixes would silently drop the
+   * illegal entries and clear the edge. The parse error dominates
+   * the facts lane here (the header-error gate retains first) —
+   * the cell pins the end-to-end retain over the rejected shape.
    */
   @Test
   void plainInterfaceWithImplementsClauseRetains() throws IOException {
@@ -2942,6 +2944,41 @@ final class WildcardOnDemandSupplierRungTest {
         "the array sibling makes the permits-omitted CU error-typed —"
             + " the sweep must reject over the never-admitted entry,"
             + " never exclude the sibling and admit C in isolation");
+  }
+
+  /**
+   * Decision: an implements TARGET whose own supertype clause carries a
+   * never-admitted entry REJECTS the consult — assertFalse on
+   * hierarchyEdgesValid (#399, target-side: the implements lane never
+   * runs the cyclic back-edge consult the extends half uses, so the
+   * target's own error-typed clause is gated HERE; `interface S extends
+   * I<?>` is parse-clean, attribution-rejected).
+   */
+  @Test
+  void implementsTargetWithNeverAdmittedClauseRetains()
+      throws IOException {
+    Path root = root("r10-target-never-admitted");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public interface I {\n"
+            + "}\n");
+    write(root, "p/S.java",
+        "package p;\n"
+            + "public interface S extends I<?> {\n"
+            + "}\n");
+    write(root, "p/Good.java",
+        "package p;\n"
+            + "public interface Good {\n"
+            + "}\n");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "public class C implements Good, S {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("r10-target-never-admitted", root, "p.C"),
+        "an implements target whose own clause is javac-rejected"
+            + " makes the hierarchy error-typed — the consult"
+            + " retains, never a clear over the rejected source");
   }
 
   /**
