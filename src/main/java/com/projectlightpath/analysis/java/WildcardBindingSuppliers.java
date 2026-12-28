@@ -1339,22 +1339,23 @@ final class WildcardBindingSuppliers {
    * fallback stays escape-blind, its registered residual); R18-6's unnamed-package retain and
    * R17-4's non-sealed retain ride the no-extends arm).
    *
-   * <p>Recursion guard (R1-6, round-2 union reword): the inherited
-   * consult's {@code fullUniverseTypeFile} call must receive the
-   * CALLER'S guard set VERBATIM — minting a fresh set at the
-   * inherited resolution would recurse to StackOverflowError on the
-   * cyclic shape. Both production callers (the facts lane and the
-   * textual degradation lane of this consult) pass {@code null} at
-   * entry — and a NULL entry mints a FRESH {@code HashSet} PER
-   * fullUniverseTypeFile CONSULT (Universe's null-guard), not one
-   * persistent set per entry: the entry's sibling consults (the
-   * superclass resolution, the hierarchy edges' per-name
-   * resolutions) each carry their own bounded guard; recursion is
-   * bounded per-consult, and the ladder threads its live set when
-   * it has one. The #400 declaration-IDENTITY set is a SEPARATE
-   * per-admission set that {@code hierarchyEdgesValid} mints fresh
-   * — it is not the recursion guard and does not thread here (the
-   * supplier-lane cross-clause dup is the #400 follow-up's
+   * <p>Recursion guard (R1-6): the inherited consult's
+   * {@code fullUniverseTypeFile} call must thread whatever guard set
+   * is LIVE at the call site — DROPPING a live set (minting fresh
+   * while the caller's set is in use) would recurse to
+   * StackOverflowError on the cyclic shape. Both production callers
+   * (the facts lane and the textual degradation lane of this
+   * consult) carry NO live set at their call sites — they pass
+   * {@code null}, and a NULL call-site set mints a FRESH
+   * {@code HashSet} PER fullUniverseTypeFile CONSULT (Universe's
+   * null-guard), not one persistent set per entry: the entry's
+   * sibling consults (the superclass resolution, the hierarchy
+   * edges' per-name resolutions) each carry their own bounded
+   * guard; recursion is bounded per-consult, and the ladder threads
+   * its live set when it has one. The #400 declaration-IDENTITY set
+   * is a SEPARATE per-admission set that {@code hierarchyEdgesValid}
+   * mints fresh — it is not the recursion guard and does not thread
+   * here (the supplier-lane cross-clause dup is the #400 follow-up's
    * registered residual).
    */
   static boolean onDemandSupplierPresent(
