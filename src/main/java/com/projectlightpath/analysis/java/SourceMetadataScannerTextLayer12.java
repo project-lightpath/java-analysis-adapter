@@ -480,9 +480,14 @@ static boolean hasModifier(String block, String modifier) {
                 // whose binding an escaped import owns. The
                 // wildcard-dependency is INLINED with the MEMOIZED
                 // escape guard FIRST (the ensemble performance
-                // receipts): an escape-free file short-circuits before
-                // any import scan — the explicit check runs only on
-                // escape-bearing files (the rare lane); an explicit
+                // receipts): the conjunct's OWN added cost is zero on
+                // escape-free files (the memoized guard short-circuits
+                // before the explicit check; the arm's pre-existing
+                // conjuncts — importsCdiProducer, unparsedImportMentions
+                // — still run per occurrence exactly as before, and the
+                // explicit check follows that same per-occurrence
+                // shape, running only on escape-bearing files — the
+                // rare lane); an explicit
                 // canonical import is provable textually and stays
                 // UNGATED (JLS 6.4.1). The QUALIFIED
                 // contains arm consults QCR, whose own escape decline
