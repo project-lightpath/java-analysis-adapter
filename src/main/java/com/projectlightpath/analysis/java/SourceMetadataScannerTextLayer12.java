@@ -399,17 +399,6 @@ static boolean hasModifier(String block, String modifier) {
         SourceMetadataScannerTextLayer05.wildcardCdiImporter(file);
     boolean topLevelProduces = QualifiedCanonicalResolution
         .cuTopLevelTypeNamed(file, "Produces");
-    // Wildcard-only dependency: an explicit canonical import is
-    // provable textually and stays UNGATED (JLS 6.4.1 — the escape
-    // conjunct below consumes this, PLAN-419 §2.1). REUSE of the
-    // wildcardCdiImporter local above (the ensemble round-1 LOW:
-    // importsCdiProducer re-ran the import scan): equivalent at
-    // every reachable evaluation — the arm's own importsCdiProducer
-    // conjunct short-circuits before this local's consumer, so at
-    // the conjunct importsCdiProducer is TRUE, where
-    // !explicitCdi ⟺ cdiWildcard && !explicitCdi.
-    boolean wildcardDependentAdmit = wildcardCdiImporter
-        && !SourceMetadataScannerTextLayer05.explicitCdiProducerImport(file);
     // An INHERITED member type named Produces shadows BOTH import
     // paths at once (JLS 6.4.1: inherited member types sit ABOVE a
     // single-type import; BODY-scoped IncludingSelf — the producer
@@ -488,7 +477,14 @@ static boolean hasModifier(String block, String modifier) {
                 // every raw conjunct here (the relevance check, the
                 // shadow arms, and the unparsed probe all read the
                 // unfolded text), so the admit would mint a producer
-                // whose binding an escaped import owns. The QUALIFIED
+                // whose binding an escaped import owns. The
+                // wildcard-dependency is INLINED with the MEMOIZED
+                // escape guard FIRST (the ensemble performance
+                // receipts): an escape-free file short-circuits before
+                // any import scan — the explicit check runs only on
+                // escape-bearing files (the rare lane); an explicit
+                // canonical import is provable textually and stays
+                // UNGATED (JLS 6.4.1). The QUALIFIED
                 // contains arm consults QCR, whose own escape decline
                 // (the facts-gated view, the consult's first conjunct)
                 // owns that arm's fail-close. NO scanner-null gate: the
@@ -500,9 +496,11 @@ static boolean hasModifier(String block, String modifier) {
                 // this slice's discrimination receipt (PLAN-419 §5
                 // probe 5). The over-decline is BY DESIGN (closure
                 // #409).
-                && !(wildcardDependentAdmit
-                    && MintArbitrationImportGuards.unicodeEscapePresent(
-                        scanner, file)));
+                && !(MintArbitrationImportGuards.unicodeEscapePresent(
+                        scanner, file)
+                    && wildcardCdiImporter
+                    && !SourceMetadataScannerTextLayer05
+                        .explicitCdiProducerImport(file)));
   }
 
 static String selectedValue(String args, String attribute) {
