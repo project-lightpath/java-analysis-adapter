@@ -1315,7 +1315,6 @@ final class WildcardBindingSuppliers {
       // captures' own (the sibling capture's family).
       String prefix =
           SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
-      if (onDemandSupplierPresent(scanner, file, prefix, simpleName)) {
       // Proposal A (S2a #428): the textual arm's call migrates to the
       // 6-arg form with the same static-lane observable
       // (staticRequired=true, guard set NULL).

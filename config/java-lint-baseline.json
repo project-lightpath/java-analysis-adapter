@@ -217,21 +217,6 @@
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
       {
-        "classification": "intentional",
-        "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "intentional",
-        "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "intentional",
-        "fingerprint": "eded094f128db2d7a075c58a9e81e0baac88ea0d169eb817bbd6adc8dfd59a80",
-        "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
         "classification": "maintainability",
         "fingerprint": "f1b4f1569b730672b7b7af8730b80cf6a1c5a04107c11d26d5f49ae7522945cf",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
@@ -249,7 +234,6 @@
       {
         "classification": "maintainability",
         "fingerprint": "ff0d310eb329c3c0bdde6167a68d6d5f9aa90ebc3e40f79b0b94f43ccf0851d3",
-        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers' prefixHierarchyKindResolving - the prefix hierarchy kind consult (the single-static tri-state's resolution walk; the same one-consult-surface receipt as the class entry). CC 18, first baselined at the #439 CR1 round's re-derivation pass: the method is UNTOUCHED by the round (a pre-existing metric; the prior baseline carried only the class-level entry - this fills the gap the round's fingerprint recomputation exposed)."
         "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers' prefixHierarchyKindResolving — the prefix hierarchy kind consult (the single-static tri-state's resolution walk; the same one-consult-surface receipt as the class entry). CC 18, first baselined at the #439 CR1 round's re-derivation pass: the method is UNTOUCHED by the round (a pre-existing metric; the prior baseline carried only the class-level entry — this fills the gap the round's fingerprint recomputation exposed)."
       },
       {
