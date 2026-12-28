@@ -3340,27 +3340,30 @@ final class WildcardBindingUniverse {
     // consults extendsEntries in BOTH kind arms (over an interface
     // superclass the extends naming is the ILLEGAL one; over a class
     // superclass the LEGAL one), so both spellings read the
-    // admissible view.
+    // admissible view; each view is computed ONCE (the OCR round-1
+    // hoist — the cross-consult repetition across the sweep's
+    // separate consults is the #408-family per-scanner-caching
+    // residual).
+    List<PermitsAstIndex.SupertypeEntry> extendsAdmissible =
+        PermitsAstIndex.admissibleEntries(facts.extendsEntries());
+    List<PermitsAstIndex.SupertypeEntry> implementsAdmissible =
+        PermitsAstIndex.admissibleEntries(facts.implementsEntries());
     if (superIsInterface) {
-      if (entriesName(
-          PermitsAstIndex.admissibleEntries(facts.extendsEntries()),
-          superSimpleName, superDotted, packageRelative)) {
+      if (entriesName(extendsAdmissible, superSimpleName, superDotted,
+          packageRelative)) {
         return SiblingNaming.ILLEGAL;
       }
-      return entriesName(
-          PermitsAstIndex.admissibleEntries(facts.implementsEntries()),
-              superSimpleName, superDotted, packageRelative)
+      return entriesName(implementsAdmissible, superSimpleName,
+              superDotted, packageRelative)
           ? SiblingNaming.LEGAL : SiblingNaming.NONE;
     }
-    if (entriesName(
-        PermitsAstIndex.admissibleEntries(facts.extendsEntries()),
-        superSimpleName, superDotted, packageRelative)) {
+    if (entriesName(extendsAdmissible, superSimpleName, superDotted,
+        packageRelative)) {
       return implicitFinal
           ? SiblingNaming.ILLEGAL : SiblingNaming.LEGAL;
     }
-    return entriesName(
-        PermitsAstIndex.admissibleEntries(facts.implementsEntries()),
-            superSimpleName, superDotted, packageRelative)
+    return entriesName(implementsAdmissible, superSimpleName,
+            superDotted, packageRelative)
         ? SiblingNaming.ILLEGAL : SiblingNaming.NONE;
   }
 

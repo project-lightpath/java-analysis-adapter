@@ -40,8 +40,13 @@ import org.junit.jupiter.api.Test;
  * {@code PermitsAstIndex.admissibleEntries} — or appear on the explicit
  * PRESENCE allowlist below. Detection is centralized in the accessors;
  * each consumer's fail-closed DECISION stays local; this cell is what
- * makes an ungated consumer unable to land silently (the enumeration-by-
- * memory root cause #448 closes).
+ * makes an ungated consumer unable to land silently AT METHOD
+ * GRANULARITY — the receipted limits below name the residual bypasses
+ * (a lambda-body read riding an accessor call in the enclosing
+ * method, bare-name matching against a same-named helper), so the
+ * guarantee and the limits cannot be read as contradictory; the
+ * enumeration-by-memory root cause #448 closes at the granularity
+ * the issue receipted.
  *
  * <p>Allowlist — the three PRESENCE-class readers (the raw list is the
  * point there: {@code class C implements int} parses CLEAN, is
