@@ -363,7 +363,16 @@ REFACTOR/EVIDENCE commits per AGENTS TDD.
   alignment; the malformed-parameter family keeps the textual answer.
 - **R2** import-position-escape over-decline: inherited from the JFQF
   blanket detector (JFQF:202-205), now also on the parameter fallback
-  lane.
+  lane. CONFIRMED by a two-sided probe: a file whose ONLY escape sits
+  inside an import statement (`import jakarta.inject.Nam\u0065d;` —
+  javac decodes it; the facts-gated predicate admits) beside a
+  qualified canonical parameter qualifier minted `[Named:special]` at
+  the pre-fix tree and DECLINES post-fix (the conjunct's blanket
+  detector fires). A narrow, contrived-shape capability delta — the
+  lane-parity trade the bean/producer arms already carry; the closure
+  is the javac-first import-resolution consult (the escape family's
+  policy successor), which would swap the blanket detector for the
+  facts-gated one at every conjunct site.
 - **R3** member-level decline precedence: a member-block decline
   subsumes the parameter decline (one evidence slot per point; the site
   is already capped) — the existing member-first contract.
