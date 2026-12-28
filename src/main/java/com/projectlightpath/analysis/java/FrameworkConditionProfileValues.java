@@ -86,8 +86,20 @@ final class FrameworkConditionProfileValues {
     // suppressed, but a DIFFERENT row's unmirrored drop still
     // abstains (the mixed-block shape: one answered row must never
     // mask another row's lost condition).
+    // The consult-blindness trigger, this arm's own views: the blanket
+    // escape blindness OR the unresolved single-static root of some
+    // present row's canonical set (the open-world class — the
+    // binding is unprovable, so the block's condition or profile
+    // presence is unattributable). Supply-independent by construction:
+    // the trigger fires BEFORE the framework supply consults, so the
+    // wrapper-admitted Spring textual supply cannot mint a
+    // conditioned/profiled DEFINITE over the unprovable binding.
     if (!escapeRows.isEmpty()
-        && MintArbitrationImportGuards.unicodeEscapePresent(scanner, site.file())
+        && (MintArbitrationImportGuards.unicodeEscapePresent(scanner, site.file())
+            || escapeRows.stream().anyMatch(row ->
+                MintArbitration.canonicalSetRootUnresolved(
+                    scanner, site.file(),
+                    AnnotationSurfaceRegistry.canonicalSet(row))))
         && escapeRows.stream().anyMatch(row ->
             rowEscapeDeclined(mirrors, site, row))) {
       // The wholesale escape decline: the canonical consult drops

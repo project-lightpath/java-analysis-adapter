@@ -1034,8 +1034,8 @@ class JavacValuesDeclineAuthorityTest {
   @Test
   void unresolvedStaticRootQualifiedConditionAbstainsNeverUnconditions()
       throws IOException {
-    // The unresolved single-static root (the dependency-gap class,
-    // #412): the holder is out of scan, so a member TYPE named like
+    // The unresolved single-static root (the dependency-gap class):
+    // the holder is out of scan, so a member TYPE named like
     // the qualified condition's root is textually indistinguishable
     // from the field form — the qualified condition's presence is
     // unattributable and the abstention fires, never a conditioned
@@ -1078,11 +1078,11 @@ class JavacValuesDeclineAuthorityTest {
             + "conditioned DEFINITE: " + bean);
     assertEquals("condition_mirror_unattributed",
         bean.conditionAbstention().code());
-    // The PROVEN control: the in-scan holder declares the member type,
-    // so the consult's decline is javac-truth (the qualified spelling
-    // binds through the member type, not the annotation) — the bean
-    // carries NO condition and NO abstention; the unresolved term
-    // never re-arms the proven class.
+    // The PROVEN control: the in-scan holder declares the member
+    // type, so the term stays silent (no abstention) while the
+    // wrapper-admitted supply carries the condition — the
+    // missed-shadow residual on the PROVEN shape (the null-scanner
+    // chain cannot see the static-root shadow), pinned below.
     AnalysisContext proven = springContext("unresolved-static-condition-proven", Map.of(
         "org/springframework/stereotype/Component.java",
         "package org.springframework.stereotype; public @interface Component {}",
@@ -1117,11 +1117,16 @@ class JavacValuesDeclineAuthorityTest {
             .filter(candidate -> candidate.candidateId().equals("demo.QualifiedCond"))
             .findFirst().orElseThrow();
     assertFalse(provenBean.conditionAbstention().present(),
-        "the PROVEN control keeps the javac-truth decline — no "
-            + "abstention over the resolved member type: " + provenBean);
-    assertTrue(provenBean.conditions().isEmpty(),
-        "the PROVEN control's condition binds through the member type, "
-            + "never the annotation: " + provenBean);
+        "the PROVEN control keeps the term silent — no abstention over "
+            + "the resolved member type: " + provenBean);
+    // The supply is WRAPPER-ADMITTED (the null-scanner chain cannot see
+    // the static-root shadow): the condition carries textually — the
+    // missed-shadow residual on the PROVEN shape, never this slice's
+    // term (whose business is the UNRESOLVED blindness above).
+    assertTrue(provenBean.conditions().stream()
+            .anyMatch(condition -> condition.contains("ConditionalOnProperty")),
+        "the PROVEN control's condition carries through the "
+            + "wrapper-admitted supply: " + provenBean);
   }
 
   @Test
@@ -1167,8 +1172,9 @@ class JavacValuesDeclineAuthorityTest {
             + "DEFINITE: " + bean);
     assertEquals("profile_mirror_unattributed",
         bean.profileAbstention().code());
-    // The PROVEN control: the javac-truth decline — no abstention and
-    // no profile over the resolved member type.
+    // The PROVEN control: the term stays silent (no abstention) while
+    // the wrapper-admitted supply carries the profile — the
+    // missed-shadow residual, twin of the condition control above.
     AnalysisContext proven = springContext("unresolved-static-profile-proven", Map.of(
         "org/springframework/stereotype/Component.java",
         "package org.springframework.stereotype; public @interface Component {}",
@@ -1203,11 +1209,14 @@ class JavacValuesDeclineAuthorityTest {
             .filter(candidate -> candidate.candidateId().equals("demo.ProfiledCond"))
             .findFirst().orElseThrow();
     assertFalse(provenBean.profileAbstention().present(),
-        "the PROVEN control keeps the javac-truth decline — no "
-            + "abstention over the resolved member type: " + provenBean);
-    assertTrue(provenBean.profiles().isEmpty(),
-        "the PROVEN control's profile binds through the member type, "
-            + "never the annotation: " + provenBean);
+        "the PROVEN control keeps the term silent — no abstention over "
+            + "the resolved member type: " + provenBean);
+    // The supply is WRAPPER-ADMITTED (the missed-shadow residual on
+    // the PROVEN shape, twin of the condition control above).
+    assertTrue(provenBean.profiles().stream()
+            .anyMatch(profile -> profile.contains("prod")),
+        "the PROVEN control's profile carries through the "
+            + "wrapper-admitted supply: " + provenBean);
   }
 
   // ------------------------------------------------------------------

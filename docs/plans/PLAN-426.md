@@ -68,9 +68,13 @@ Consequence per lane:
   slice's defect to fix: the arms' terms cannot reach an upstream supply,
   and threading scanners into the wrapper is out of charter (§8 row 1).
 - **Spring condition/profile textual supply** also rides the wrapper and
-  admits — but that mint IS fixed by this slice: the condition/profile
-  term is supply-independent (it fires in `beanValues` BEFORE the supply
-  consult, probing the raw block; §2.3).
+  admits — the UNRESOLVED-class mint is fixed by this slice: the
+  condition/profile term is supply-independent (it fires in `beanValues`
+  BEFORE the supply consult, probing the raw block; §2.3). The supply's
+  MISSED-SHADOW admit on the PROVEN shape (the wrapper cannot see the
+  static-root shadow even when the holder resolves in scan) stays the
+  wrapper residual — empirically receipted by the cells' PROVEN
+  controls (§8 row 1).
 - **Quarkus supplies** are scanner-backed (`surfaceDeclared` FRS:81-85,
   `surfaceOccurrenceArguments` FRV:94-96/FRS:319-325 → the ASW collectors
   → QCR with the live scanner) — the qualified spelling DROPS on the
@@ -252,10 +256,12 @@ ArcVeto fallbacks (the drift rule).
   scanner, site.file(), canonicalSet(row))))`; the per-row
   `rowEscapeDeclined` probe and the mirror-answer rule are UNTOUCHED.
   LIVE on both frameworks — the trigger is supply-independent and fires
-  BEFORE the supply consult, converting the HEAD shape (the
-  wrapper-admitted CONDITIONED/PROFILED bean on Spring — the fabricated
-  DEFINITE; the scanner-backed UNCONDITIONED/UNPROFILED bean on Quarkus)
-  into the unattributed abstention.
+  BEFORE the supply consult, converting the UNRESOLVED-class HEAD shape
+  (the wrapper-admitted CONDITIONED/PROFILED bean on Spring — the
+  fabricated DEFINITE; the scanner-backed UNCONDITIONED/UNPROFILED bean
+  on Quarkus) into the unattributed abstention. The PROVEN class keeps
+  the term silent; the wrapper-admitted supply's carry there is the
+  missed-shadow residual (§8 row 1, empirically receipted).
 
 Each arm's javadoc gains the family sentence (lens 5): the trigger fires
 on BOTH consult-blindness classes — the arm's own escape view (receipted
@@ -285,10 +291,10 @@ twins' FEFT:13401):
 | # | Home | Cell | Pins |
 |---|------|------|------|
 | 1 | WildcardBindingSkeletonTest | `unresolvedStaticRootMethodPathSuppressesTheRoute` | Quarkus method lane (the escape cell `escapeDeclinedQualifiedMethodPathSuppressesTheRoute` :410's mirror): `import static lib.Constants.jakarta;` + simple class `@Path("/api")` + qualified method `@jakarta.ws.rs.Path("/items")` → suppressed (RED at HEAD: the WRONG class-prefix-only `/api` route mints — the scanner-backed supply dropped the qualified method path, `methodPaths` → `List.of("")` FRS:377-378); escape-free control keeps `/api/items`; PROVEN control (in-scan holder declaring `public static class jakarta {}`, FEFT:13439-13444's precedent) keeps the javac-truth `/api` route |
-| 2 | WildcardBindingSkeletonTest | `unresolvedStaticRootMethodMediaSuppressesTheRoute` | Media method arm (Quarkus, the :578 escape cell's mirror): simple class `@Consumes("text/plain")` + qualified method `@jakarta.ws.rs.Consumes("application/json")` → suppressed (RED at HEAD: the route emits carrying the INHERITED class media); PROVEN control |
+| 2 | WildcardBindingSkeletonTest | `unresolvedStaticRootMethodMediaSuppressesTheRoute` | Media method arm (Quarkus, the :578 escape cell's mirror): simple class `@Consumes("text/plain")` + simple method `@Path("/items")` + qualified method `@jakarta.ws.rs.Consumes("application/json")` → suppressed (RED at HEAD: the route emits carrying the INHERITED class media); PROVEN control keeps the javac-truth inherited-media route (the method media binds through the member type; the simple method path isolates the media lane) |
 | 3 | WildcardBindingSkeletonTest | `unresolvedStaticRootClassMediaSuppressesTheRoute` | Media class arm (Quarkus): qualified class `@jakarta.ws.rs.Consumes("text/plain")` + media-less method → suppressed (RED at HEAD: the route emits with NO media and no marker — the unattributable absence minted); PROVEN control |
-| 4 | JavacValuesDeclineAuthorityTest | `unresolvedStaticRootQualifiedConditionAbstainsNeverUnconditions` | Spring condition arm (the :949 escape cell's mirror, `springContext` harness, condition annotation deliberately unstubbed): qualified `@ConditionalOnProperty("x.enabled")` + `import static lib.Constants.org;` → the unattributed abstention (RED at HEAD: the CONDITIONED bean mints — the wrapper-admitted textual supply, the fabricated DEFINITE class); PROVEN control keeps the javac-truth decline shape |
-| 5 | JavacValuesDeclineAuthorityTest | `unresolvedStaticRootQualifiedProfileAbstainsNeverUnprofiled` | Spring profile arm (the :725 escape cell's mirror): qualified `@Profile("prod")` → abstention (RED at HEAD: the PROFILED bean mints); PROVEN control |
+| 4 | JavacValuesDeclineAuthorityTest | `unresolvedStaticRootQualifiedConditionAbstainsNeverUnconditions` | Spring condition arm (the :949 escape cell's mirror, `springContext` harness, condition annotation deliberately unstubbed): qualified `@ConditionalOnProperty("x.enabled")` + `import static lib.Constants.org;` → the unattributed abstention (RED at HEAD: the CONDITIONED bean mints — the wrapper-admitted textual supply, the fabricated DEFINITE class); PROVEN control pins the term's silence (no abstention) + the wrapper-admitted carry (the missed-shadow residual, §8 row 1) |
+| 5 | JavacValuesDeclineAuthorityTest | `unresolvedStaticRootQualifiedProfileAbstainsNeverUnprofiled` | Spring profile arm (the :725 escape cell's mirror): qualified `@Profile("prod")` → abstention (RED at HEAD: the PROFILED bean mints); PROVEN control pins the term's silence + the wrapper-admitted carry (the missed-shadow residual, twin of cell 4's) |
 | 6 | WsQualifiedAnnotationNameTest | `qualifiedCanonicalRootShadowVerdictBattery` | The tri-state at the consult surface on a REAL scanner: unresolved holder → `UNRESOLVED`; PROVEN in-scan type member → `PROVEN_SHADOW`; field form / no import → `NONE`; escape-bearing file → `UNRESOLVED` (the identical inversion). A NEW private `scannerFor` helper (FEFT:13548's builder shape — the static arm is scanner-gated, and WsQANT's `syntheticSource` null-scanner harness cannot produce the shapes) lands in WsQANT as part of this cell. Rides GREEN atomically (the new API's cell — the k353c precedent) |
 
 Sanctioned test edit (explicit, per AGENTS):
@@ -402,8 +408,11 @@ run.
   terms cannot reach an upstream supply; threading scanners into the
   wrapper is out of charter — FOLLOW-UP CANDIDATE (the #425
   compiled-state consult supersedes the family on mirror-bearing
-  deployments). The condition/profile supply's wrapper admit is FIXED
-  by this slice (§2.3, cells 4-5).
+  deployments). The condition/profile supply's wrapper admit is fixed
+  BY THE TERM on the unresolved class (§2.3, cells 4-5); the supply's
+  MISSED-SHADOW admit on the PROVEN shape (the wrapper cannot see the
+  static-root shadow even when the holder resolves — the cells' PROVEN
+  controls pin the carried value) remains this same residual family.
 - The over-decline residual (benign escapes decline a file's admits) —
   BY DESIGN, closure #409; unchanged by this slice.
 - The blanket-vs-facts-gated view divergence at the blanket arms — the

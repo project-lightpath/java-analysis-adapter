@@ -703,7 +703,7 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * An UNRESOLVED single-static root (the dependency-gap class, #412:
+   * An UNRESOLVED single-static root (the dependency-gap class:
    * {@code import static lib.Constants.jakarta;} with the holder out of
    * scan) cannot be proven NOT to supply a type member named like the
    * qualified method path's root: the scanner-backed supply drops the
@@ -779,7 +779,7 @@ final class WildcardBindingSkeletonTest {
             + "import jakarta.ws.rs.GET;\n"
             + "import static lib.Constants.jakarta;\n"
             + "@Path(\"/api\") @Consumes(\"text/plain\") public class Usage {\n"
-            + "  @jakarta.ws.rs.Path(\"/items\")"
+            + "  @Path(\"/items\")"
             + " @jakarta.ws.rs.Consumes(\"application/json\") @GET"
             + " public String h(String r) { return r; }\n"
             + "}\n");
@@ -796,7 +796,7 @@ final class WildcardBindingSkeletonTest {
             + "import jakarta.ws.rs.GET;\n"
             + "import static lib.Constants.jakarta;\n"
             + "@Path(\"/api\") @Consumes(\"text/plain\") public class Usage {\n"
-            + "  @jakarta.ws.rs.Path(\"/items\")"
+            + "  @Path(\"/items\")"
             + " @jakarta.ws.rs.Consumes(\"application/json\") @GET"
             + " public String h(String r) { return r; }\n"
             + "}\n");

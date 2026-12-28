@@ -421,7 +421,10 @@ final class FrameworkRouteValues {
    * method arm's RAW view). The scan seam consumes this flag on both
    * frameworks. The escape trigger is the import-territory view
    * (unicodeEscapeOutsideImports — an import-position escape is
-   * javac-grounded and the consult admits). RESIDUAL: a
+   * javac-grounded and the consult admits) OR the unresolved
+   * single-static root of the probe's canonical set (the open-world
+   * class — same suppression on the scanner-backed lanes).
+   * RESIDUAL: a
    * genuinely-absent attribute beside a
    * qualified occurrence suppresses too - the owner-gated value-less
    * restriction family.
@@ -445,8 +448,11 @@ final class FrameworkRouteValues {
           && methodSupplyEmpty
           && classValues.isEmpty()
           && !classOutcome.value().isPresent()
-          && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-              question.scanner(), question.file())
+          && (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+                  question.scanner(), question.file())
+              || MintArbitration.canonicalSetRootUnresolved(
+                  question.scanner(), question.file(),
+                  AnnotationSurfaceRegistry.canonicalSet(classRow)))
           && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
               question.classBlock(), classAnnotation,
               AnnotationSurfaceRegistry.canonicalSet(classRow));
@@ -459,8 +465,12 @@ final class FrameworkRouteValues {
     return methodSupplyEmpty
         && classValues.isEmpty()
         && !classOutcome.value().isPresent()
-        && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-            question.scanner(), question.file())
+        && (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+                question.scanner(), question.file())
+            || MintArbitration.canonicalSetRootUnresolved(
+                question.scanner(), question.file(),
+                SourceMetadataScanner.canonicalSpringAnnotationTypes(
+                    "RequestMapping")))
         && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
             question.classBlock(), "RequestMapping",
             SourceMetadataScanner.canonicalSpringAnnotationTypes(
@@ -488,23 +498,32 @@ final class FrameworkRouteValues {
       AnnotationSurfaceRegistry.AnnotationSurfaceRow methodRow,
       boolean mirrorAnswered,
       boolean methodSupplyEmpty) {
-    // The escape trigger is the import-territory view: an
-    // import-position escape is javac-grounded and the consult
-    // admits; escapes OUTSIDE import territory suppress.
+    // The blindness trigger is the import-territory escape view OR the
+    // unresolved single-static root of the probe's canonical set (the
+    // open-world class — the scanner-backed supply dropped the
+    // qualified spelling, so the method's true media are unprovable);
+    // an import-position escape is javac-grounded and the consult
+    // admits; the Spring branch of the unresolved term is inert (the
+    // wrapper-admitted supply), kept for the shared predicate's shape
+    // (the liveness receipt in the slice's plan of record).
+    java.util.Set<String> canonical =
+        question.framework() == AnalysisContext.Framework.QUARKUS
+            ? AnnotationSurfaceRegistry.canonicalSet(methodRow)
+            : SourceMetadataScanner.canonicalSpringAnnotationTypes(
+                question.annotationName());
     if (mirrorAnswered || !methodSupplyEmpty
-        || !MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-            question.scanner(), question.file())) {
+        || (!MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+                question.scanner(), question.file())
+            && !MintArbitration.canonicalSetRootUnresolved(
+                question.scanner(), question.file(), canonical))) {
       return false;
     }
     String methodBlock = question.method().annotationBlock();
-    return question.framework() == AnalysisContext.Framework.QUARKUS
-        ? SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-            methodBlock, mediaAnnotation,
-            AnnotationSurfaceRegistry.canonicalSet(methodRow))
-        : SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-            methodBlock, question.annotationName(),
-            SourceMetadataScanner.canonicalSpringAnnotationTypes(
-                question.annotationName()));
+    return SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+        methodBlock,
+        question.framework() == AnalysisContext.Framework.QUARKUS
+            ? mediaAnnotation : question.annotationName(),
+        canonical);
   }
 
   /**
@@ -524,6 +543,11 @@ final class FrameworkRouteValues {
    * non-null only on the Quarkus arm (the Spring class media ride
    * the RequestMapping attributes, classMediaEscapeDeclined's own
    * Spring probe).
+   * The blindness trigger: the import-territory escape view OR the
+   * unresolved single-static root of the row's canonical set (the
+   * open-world class — the scanner-backed supply dropped the
+   * qualified spelling, so the class's true media are unattributable
+   * and the marker carries the abstention).
    * RESIDUAL: the masked probe is weaker than the raw consult on
    * value-nested class-block shapes — the marker evades and the
    * class's own partial media publish unmarked (miss-direction); the
@@ -539,7 +563,9 @@ final class FrameworkRouteValues {
       boolean mirrorAnswered) {
     if (row == null
         || mirrorAnswered
-        || !MintArbitrationImportGuards.unicodeEscapeOutsideImports(scanner, file)
+        || (!MintArbitrationImportGuards.unicodeEscapeOutsideImports(scanner, file)
+            && !MintArbitration.canonicalSetRootUnresolved(
+                scanner, file, AnnotationSurfaceRegistry.canonicalSet(row)))
         || !SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
             SourceMetadataScanner.maskAnnotationArguments(block),
             name, AnnotationSurfaceRegistry.canonicalSet(row))) {

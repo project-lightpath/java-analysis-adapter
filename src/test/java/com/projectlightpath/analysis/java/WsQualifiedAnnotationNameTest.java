@@ -1968,10 +1968,12 @@ final class WsQualifiedAnnotationNameTest {
         }
         """);
     assertTrue(
-        QualifiedCanonicalResolution.qualifiedCanonicalRootShadows(
-            null, escaped, null, false, "jakarta.enterprise.inject.Vetoed"),
+        QualifiedCanonicalResolution
+            .qualifiedCanonicalRootShadowVerdict(
+                null, escaped, null, false, "jakarta.enterprise.inject.Vetoed")
+            == QualifiedCanonicalResolution.Verdict.UNRESOLVED,
         "the DECLINE pin at the predicate surface: an escape-bearing "
-            + "requesting file is treated as root-shadowed (fail closed)");
+            + "requesting file maps the UNRESOLVED verdict (fail closed)");
     List<String> escapedFamilies = SourceMetadataScannerTextLayer18
         .qualifierNames(escaped, "@jakarta.enterprise.inject.Vetoed void m();");
     assertEquals(List.of("jakarta.enterprise.inject.Vetoed"), escapedFamilies,
@@ -1987,5 +1989,113 @@ final class WsQualifiedAnnotationNameTest {
     assertEquals(List.of("Vetoed"), controlFamilies,
         "the escape-free control keeps the simple-key family (the "
             + "canonical path byte-identical); families: " + controlFamilies);
+  }
+
+  /**
+   * The tri-state verdict battery at the consult surface: the
+   * PROVEN type-form member, the UNRESOLVED open-world holder, the
+   * field form, and the escape decline (the identical inversion) each
+   * map their own verdict — the distinction the single-boolean consult
+   * could not carry. The scanner-gated shapes need a REAL scanner (a
+   * null-scanner consult keeps the pre-round answer for a single-static
+   * root), so this cell carries its own scanner harness (FEFT's
+   * scannerFor builder shape).
+   */
+  @Test
+  void qualifiedCanonicalRootShadowVerdictBattery() throws IOException {
+    Path unresolvedRoot =
+        temp.resolve("verdict-battery-unresolved/src/main/java");
+    write(unresolvedRoot, "demo/Host.java", """
+        package demo;
+        import static lib.Constants.jakarta;
+        class Host { }
+        """);
+    assertEquals(
+        QualifiedCanonicalResolution.Verdict.UNRESOLVED,
+        rootShadowVerdict(unresolvedRoot, "verdict-battery-unresolved"),
+        "the unresolved holder (the dependency-gap class) is the "
+            + "open-world blindness, never a proven shadow");
+    Path provenRoot = temp.resolve("verdict-battery-proven/src/main/java");
+    write(provenRoot, "lib/Constants.java", """
+        package lib;
+        public class Constants { public static class jakarta { } }
+        """);
+    write(provenRoot, "demo/Host.java", """
+        package demo;
+        import static lib.Constants.jakarta;
+        class Host { }
+        """);
+    assertEquals(
+        QualifiedCanonicalResolution.Verdict.PROVEN_SHADOW,
+        rootShadowVerdict(provenRoot, "verdict-battery-proven"),
+        "the in-scan member type is the javac-truth shadow");
+    Path fieldRoot = temp.resolve("verdict-battery-field/src/main/java");
+    write(fieldRoot, "lib/Constants.java", """
+        package lib;
+        public class Constants { public static String jakarta = ""; }
+        """);
+    write(fieldRoot, "demo/Host.java", """
+        package demo;
+        import static lib.Constants.jakarta;
+        class Host { }
+        """);
+    assertEquals(
+        QualifiedCanonicalResolution.Verdict.NONE,
+        rootShadowVerdict(fieldRoot, "verdict-battery-field"),
+        "the field form never binds the type context — no shadow");
+    Path noImportRoot =
+        temp.resolve("verdict-battery-no-import/src/main/java");
+    write(noImportRoot, "demo/Host.java", "package demo;\nclass Host { }\n");
+    assertEquals(
+        QualifiedCanonicalResolution.Verdict.NONE,
+        rootShadowVerdict(noImportRoot, "verdict-battery-no-import"),
+        "no arm fires — the qualified spelling is canonical");
+    SourceFile escaped = syntheticSource("""
+        package demo;
+        class Synthetic {
+          int \\u0061ux = 1;
+          void m() {}
+        }
+        """);
+    assertEquals(
+        QualifiedCanonicalResolution.Verdict.UNRESOLVED,
+        QualifiedCanonicalResolution.qualifiedCanonicalRootShadowVerdict(
+            null, escaped, null, false, "jakarta.enterprise.inject.Vetoed"),
+        "the escape decline rides the same UNRESOLVED verdict");
+  }
+
+  /** Writes one fixture file under a source root, creating parents. */
+  private static void write(Path root, String relative, String source)
+      throws IOException {
+    Path file = root.resolve(relative);
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, source);
+  }
+
+  /** The root-shadow verdict for the root's Host.java over a real scanner. */
+  private QualifiedCanonicalResolution.Verdict rootShadowVerdict(
+      Path root, String fixtureId) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .id("quarkus-production")
+        .fixtureId(fixtureId)
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-cdi-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .provenance(AnalysisContext.Provenance.forTesting());
+    SourceMetadataScanner scanner = new SourceMetadataScanner(builder.build());
+    SourceMetadataScannerState.SourceFile host = scanner.files().stream()
+        .filter(file -> file.path().getFileName().toString().equals("Host.java"))
+        .findFirst().orElseThrow();
+    return QualifiedCanonicalResolution.qualifiedCanonicalRootShadowVerdict(
+        scanner, host, null, false, "jakarta.enterprise.inject.Vetoed");
   }
 }

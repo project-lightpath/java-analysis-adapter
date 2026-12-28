@@ -174,6 +174,12 @@ final class FrameworkRouteScanning {
       // divergence residual. The Quarkus lane
       // self-suppresses through the quarkusClassPath requirement in
       // methodPathsAllowed's tail.
+      // The unresolved single-static root class carries NO term here
+      // (unlike the method lane below): the Spring shapes never reach
+      // this trigger (the wrapper-admitted tail guard below returns
+      // not-routeable for the pathless shapes), and the Quarkus lane
+      // self-suppresses identically — a term would be unreachable
+      // dead code (the liveness receipt in the slice's plan).
       if (framework == AnalysisContext.Framework.SPRING_BOOT
           && classPaths.isEmpty()
           && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
@@ -517,9 +523,7 @@ final class FrameworkRouteScanning {
      */
     private static boolean escapeDeclinedMethodPath(
         RouteAnnotationRequest request, List<String> methodPaths, String annotationName) {
-      if (!methodPaths.isEmpty()
-          || !MintArbitrationImportGuards.unicodeEscapePresent(
-              request.scanner(), request.file())) {
+      if (!methodPaths.isEmpty()) {
         return false;
       }
       String probeName = request.framework() == AnalysisContext.Framework.QUARKUS
@@ -538,6 +542,25 @@ final class FrameworkRouteScanning {
               ? AnnotationSurfaceRegistry.canonicalSet(AnnotationSurfaceRegistry.row(
                   AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, probeName))
               : SourceMetadataScanner.canonicalSpringAnnotationTypes(probeName);
+      // The consult-blindness classes, this arm's own views: the
+      // blanket escape trigger (the by-design over-decline) OR the
+      // unresolved single-static root of the probe's canonical set
+      // (the open-world class — a dependency-gap holder is textually
+      // indistinguishable from the type form, so the scanner-backed
+      // supply's drop leaves the method's true paths unprovable and
+      // the route must not mint degraded). The Spring branch of the
+      // unresolved term is inert (the wrapper-admitted supply keeps
+      // methodPaths non-empty for literal shapes, the explicit-path
+      // guard covers the non-literal ones, and the value-less marker
+      // shape rides the TL13 wrapper residual) — kept for the shared
+      // predicate's shape, per the liveness receipt in the slice's
+      // plan of record.
+      if (!MintArbitrationImportGuards.unicodeEscapePresent(
+              request.scanner(), request.file())
+          && !MintArbitration.canonicalSetRootUnresolved(
+              request.scanner(), request.file(), canonical)) {
+        return false;
+      }
       return SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
           SourceMetadataScanner.maskAnnotationArguments(request.method().annotationBlock()),
           probeName, canonical);
