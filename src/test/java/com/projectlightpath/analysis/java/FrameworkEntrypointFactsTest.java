@@ -25318,4 +25318,1375 @@ final class FrameworkEntrypointFactsTest {
             + "namesake — the unshadowed wildcard admit stands; facts: "
             + injections);
   }
+
+
+  private static void writeJakartaStubs(Path root) throws IOException {
+    write(root, "jakarta/inject/Inject.java", """
+        package jakarta.inject;
+        public \u0040interface Inject { }
+        """);
+    write(root, "jakarta/enterprise/context/ApplicationScoped.java", """
+        package jakarta.enterprise.context;
+        public \u0040interface ApplicationScoped { }
+        """);
+  }
+
+  /**
+   * The jakarta stubs PLUS the {@code Produces} stub the producer-admit
+   * cells' wildcard imports resolve — the compiled-state consult
+   * declines wildcard admits on COMPILED_ERRORS files, so the
+   * admit-precision cells' fixtures must be COMPILED_CLEAN to keep
+   * pinning the ADMIT with mirror authority (assertions unchanged; the
+   * degrade arms of the same shapes live flag-off).
+   */
+  private static void writeCdiProducerStubs(Path root) throws IOException {
+    writeJakartaStubs(root);
+    write(root, "jakarta/enterprise/inject/Produces.java", """
+        package jakarta.enterprise.inject;
+        public \u0040interface Produces { }
+        """);
+  }
+
+  /**
+   * The SPRING-side extension of the P0b stub discipline —
+   * the annotations the flipped spring cells' fixtures import
+   * (org.springframework.stereotype.Component,
+   * jakarta.annotation.Resource, org.springframework.beans.factory
+   * .annotation.Autowired). Same purpose as
+   * {@link #writeJakartaStubs}: turn the empty-classpath dependency
+   * gap into COMPILED_CLEAN so the wildcard-admit arms keep their
+   * pre-Phase-B admits under the mirror-first consult.
+   */
+  private static void writeSpringJakartaStubs(Path root) throws IOException {
+    writeJakartaStubs(root);
+    write(root, "jakarta/annotation/Resource.java", """
+        package jakarta.annotation;
+        public \u0040interface Resource {
+          String name() default "";
+        }
+        """);
+    write(root, "org/springframework/stereotype/Component.java", """
+        package org.springframework.stereotype;
+        public \u0040interface Component { }
+        """);
+    write(root, "org/springframework/beans/factory/annotation/Autowired.java", """
+        package org.springframework.beans.factory.annotation;
+        public \u0040interface Autowired { }
+        """);
+  }
+
+  /**
+   * The mirror over one quarkus root (the analyze()-shaped context
+   * of {@link #candidateIds}), for the mirror-level arms of the
+   * Phase-B cells: errorCodesFor/typesIn/releaseClamped receipts
+   * alongside the fact-level asserts.
+   */
+  private JavacSourceSymbolIndex mirrorFor(Path sourceRoot) {
+    return mirrorFor(21, sourceRoot);
+  }
+
+  /** The release-parameterized form (b10's clamp arm). */
+  private JavacSourceSymbolIndex mirrorFor(int release, Path sourceRoot) {
+    // Every mirror-dependent cell
+    // skips when the JVM has opted out of the index — the same guard
+    // K116 receipts (the opt-out arm is K122's partition; these cells
+    // pin the FLAG-ON behavior and orElseThrow would otherwise fail
+    // them instead of skipping under a process-wide "false").
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    AnalysisContext context = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("java21-quarkus")
+        .javaRelease(release)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot, AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(metadata("quarkus-cdi-annotations"))
+        .build();
+    return JavacSourceSymbolIndex.of(context).orElseThrow();
+  }
+
+  /**
+   * The direct-lookup guard — the mirror-dependent cells that call
+   * {@code JavacSourceSymbolIndex.of} directly (this slice's b-cell and
+   * m2-cell mirror pins) skip when the JVM has opted out of the index,
+   * the same K116 guard {@link #mirrorFor(int, Path)} receipts: the
+   * orElseThrow would otherwise FAIL the cell under a process-wide
+   * {@code flpath.java.symbolindex=false} instead of skipping it. The
+   * dedicated flag-off cells (K122's partition) do not route through
+   * this helper and stay active. Receipts: PLAN-420 §2.3.
+   */
+  private static JavacSourceSymbolIndex mirrorGuarded(AnalysisContext context) {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    return JavacSourceSymbolIndex.of(context).orElseThrow();
+  }
+
+  /** The normalized demo-file key the mirror's per-file maps use. */
+  private static Path demoFile(Path root, String name) {
+    return root.resolve("demo").resolve(name).toAbsolutePath().normalize();
+  }
+
+  /**
+   * B1 (cell b1): a wildcard-bound {@code @Inject} on
+   * a file the javac mirror reports COMPILED_ERRORS (an undefined
+   * symbol in an unrelated method) must DECLINE the mint — the
+   * import set of a non-compiling file is unprovable (DD-001 roadmap
+   * row 1; the consult's first conjunct). A mint that never
+   * consults compiled state MINTS on the error file (javac
+   * receipt: the injection fact formed with
+   * errorCodesFor=[compiler.err.cant.resolve.location.args]).
+   * The CLEAN control keeps its admit: the compiled-state verdict is
+   * PER-FILE, never a scan-global degradation (the AGENTS
+   * blast-radius rule pinned from the start).
+   */
+  @Test
+  void b1CompileErrorFileDeclinesTheWildcardInject() throws IOException {
+    Path root = quarkusRoot("quarkus-b1compile-error-degrades/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/WidgetB1.java", """
+        package demo;
+        public class WidgetB1 { }
+        """);
+    write(root, "demo/HostB1.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostB1 {
+          \u0040Inject WidgetB1 widget;
+          int broken() { return undefinedSymbol(); }
+        }
+        """);
+    write(root, "demo/HostB1Clean.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostB1Clean {
+          \u0040Inject WidgetB1 widget;
+        }
+        """);
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
+    assertFalse(mirror.errorCodesFor(demoFile(root, "HostB1.java")).isEmpty(),
+        "mirror pin: the error file carries per-file compile errors; "
+            + "codes: " + mirror.errorCodesFor(demoFile(root, "HostB1.java")));
+    assertTrue(mirror.errorCodesFor(demoFile(root, "HostB1Clean.java")).isEmpty(),
+        "mirror pin: the clean control carries no errors");
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 17);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("HostB1#widget")).count(),
+        "a COMPILED_ERRORS file's wildcard admit declines — the import "
+            + "set is unprovable; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("HostB1Clean#widget")).count(),
+        "the CLEAN sibling keeps its admit — the compiled-state verdict "
+            + "is per-file, never scan-global; facts: " + injections);
+  }
+
+  /**
+   * B15 (the CLEAN-file delegation blind spot): a CLEAN file
+   * with {@code import jakarta.inject.*;} AND an ESCAPE-SPELLED
+   * explicit import {@code import other.\u0049nject;} — the escaped
+   * import decodes (JLS 3.3) to a legal single-type import of the
+   * simple name that provably wins the binding over the wildcard
+   * (JLS 6.4.1), but every textual import arm is blind to it — the
+   * foreign {@code @Inject} admitted as canonical (a false DEFINITE,
+   * the primary bug class). The DECLINE is the answer: the
+   * {@code unicodeEscapePresent} guard runs REGARDLESS of compiled
+   * state (removed from the COMPILED_CLEAN skip set — a clean mirror
+   * verdict proves the DECODED semantics, not the textual layer's
+   * ability to see the imports), so the escape-bearing file declines
+   * the whole wildcard path. The over-decline is the S2a
+   * residual (a) class; the proper closure is the javac-first
+   * import-resolution consult (the filed follow-up, #403). NOTE (the b3
+   * harness convention): the text block's {@code \u0040} sequences
+   * decode in the TEST's own source, so the fixture carries REAL
+   * @ApplicationScoped/@Inject occurrences — only the IMPORT line is
+   * escape-spelled (doubled backslash).
+   */
+  @Test
+  void b15EscapedExplicitImportDeclinesTheWildcardAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-b15escaped-explicit-import/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "other/Inject.java", """
+        package other;
+        public @interface Inject { }
+        """);
+    write(root, "demo/WidgetB15.java", """
+        package demo;
+        public class WidgetB15 { }
+        """);
+    write(root, "demo/HostB15.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import other.\\u0049nject;
+        \u0040ApplicationScoped
+        public class HostB15 {
+          \u0040Inject WidgetB15 widget;
+        }
+        """);
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
+    assertTrue(mirror.errorCodesFor(demoFile(root, "HostB15.java")).isEmpty(),
+        "mirror pin: the escaped explicit import DECODES (JLS 3.3) and "
+            + "resolves against the other.Inject stub — the file compiles "
+            + "CLEAN, so the pre-fix admit stood on a clean verdict; codes: "
+            + mirror.errorCodesFor(demoFile(root, "HostB15.java")));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 17);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("HostB15#widget")).count(),
+        "the DECLINE pin: the escape-bearing file declines the whole "
+            + "wildcard path regardless of its COMPILED_CLEAN verdict — "
+            + "the always-run unicodeEscapePresent guard retires the "
+            + "clean-skip that admitted the foreign @Inject (pre-fix RED "
+            + "receipt: the mint stood on a COMPILED_CLEAN verdict); "
+            + "facts: " + injections);
+  }
+
+  /**
+   * B3 (cell b3): a javac-CLEAN file carrying
+   * a benign unicode escape (an escaped LOCAL VARIABLE spelling that
+   * JLS 3.3 decodes before tokenization — the file compiles). A
+   * skip-set that admits this file on COMPILED_CLEAN misses the
+   * escape guard; the escape guard is NOT in that skip set — the
+   * guard's own premise (an eligible
+   * escape in the REQUESTING file makes its import lines
+   * unmatchable-raw; a clean mirror verdict proves the DECODED
+   * semantics, not the textual layer's ability to see the imports)
+   * holds for benign escapes too, so the file's wildcard admit now
+   * DECLINES. The over-decline is the S2a residual (a)
+   * class: a missed wildcard admit, never a false DEFINITE; the
+   * proper closure is the javac-first import-resolution consult (the
+   * filed follow-up, #403). The cell pins the DIRECTION CHANGE.
+   *
+   * <p>The occurrence is
+   * a REAL {@code @Inject} (decoded at test-compile time) with only
+   * {@code \u0061ux} arming the guard — the b3 harness convention.
+   */
+  @Test
+  void b3BenignEscapeNowDeclinesTheWildcardAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-b3exotic-escape-declines/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/WidgetB3.java", """
+        package demo;
+        public class WidgetB3 { }
+        """);
+    write(root, "demo/HostB3.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostB3 {
+          int \\u0061ux = 1;
+          \u0040Inject WidgetB3 widget;
+        }
+        """);
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
+    assertTrue(mirror.errorCodesFor(demoFile(root, "HostB3.java")).isEmpty(),
+        "mirror pin: the escaped identifier DECODES (JLS 3.3) — the file "
+            + "compiles CLEAN; codes: "
+            + mirror.errorCodesFor(demoFile(root, "HostB3.java")));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 17);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("HostB3#widget")).count(),
+        "the DECLINE pin: the always-run escape guard declines the "
+            + "wildcard admit even on a COMPILED_CLEAN file — the benign "
+            + "local-variable escape now costs the file its admit (the "
+            + "receipted over-decline, the S2a residual (a) class; "
+            + "pre-correction the R1 clean-skip admitted it); facts: "
+            + injections);
+  }
+
+  /**
+   * B5 (cell b5): the non-blocking degradation
+   * channel — a {@code javacCompileErrorDegradedFiles} section on
+   * the facts output (the declinedDeclarations discipline,
+   * SemanticCallFacts' section builders / the k156b writer-surface pattern:
+   * NEVER in diagnostics(), rendered ONLY when non-empty, one row
+   * per mirror error file). The CLEAN
+   * root's document must keep the key ABSENT (the #108
+   * byte-identity class: no output may gain a key). The flag-off
+   * absence arm (b5-off) rides 2b (#421).
+   */
+  @Test
+  void b5CompileErrorDegradationRowRendersOnTheFactsOutput() throws IOException {
+    Path root = quarkusRoot("quarkus-b5degradation-channel/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/WidgetB5.java", """
+        package demo;
+        public class WidgetB5 { }
+        """);
+    write(root, "demo/HostB5.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostB5 {
+          \u0040Inject WidgetB5 widget;
+          int broken() { return undefinedSymbol(); }
+        }
+        """);
+    Path cleanRoot = quarkusRoot("quarkus-b5degradation-channel-clean/src/main/java");
+    writeJakartaStubs(cleanRoot);
+    write(cleanRoot, "demo/WidgetB5.java", """
+        package demo;
+        public class WidgetB5 { }
+        """);
+    write(cleanRoot, "demo/HostB5Clean.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostB5Clean {
+          \u0040Inject WidgetB5 widget;
+        }
+        """);
+    SemanticCallFacts errorFacts = analyze(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 17);
+    assertTrue(errorFacts.diagnostics().stream().noneMatch(
+            diagnostic -> diagnostic.code().equals("javac_compile_error_degraded")),
+        "the rows NEVER enter diagnostics() — the scan-global "
+            + "isUnique blast-radius claim, PINNED (the #246 §CR1 P10 "
+            + "discipline); diagnostics: " + errorFacts.diagnostics());
+    java.nio.file.Path errorOut =
+        java.nio.file.Files.createTempFile("b5-error", ".json");
+    SemanticCallFactsJsonWriter.write(errorFacts, null, errorOut);
+    String errorJson = java.nio.file.Files.readString(errorOut);
+    assertTrue(errorJson.contains("javacCompileErrorDegradedFiles")
+            && errorJson.contains("HostB5.java"),
+        "the degradation row RENDERS (the declinedDeclarations "
+            + "discipline: scan-relative path + sanitized codes) for the "
+            + "mirror error file; json head: "
+            + errorJson.substring(0, Math.min(400, errorJson.length())));
+    SemanticCallFacts cleanFacts = analyze(
+        AnalysisContext.Framework.QUARKUS, cleanRoot,
+        List.of(metadata("quarkus-cdi-annotations")), 17);
+    assertTrue(cleanFacts.diagnostics().stream().noneMatch(
+            diagnostic -> diagnostic.code().equals("javac_compile_error_degraded")),
+        "the clean root's diagnostics carry no degradation code either; "
+            + "diagnostics: " + cleanFacts.diagnostics());
+    java.nio.file.Path cleanOut =
+        java.nio.file.Files.createTempFile("b5-clean", ".json");
+    SemanticCallFactsJsonWriter.write(cleanFacts, null, cleanOut);
+    String cleanJson = java.nio.file.Files.readString(cleanOut);
+    assertFalse(cleanJson.contains("javacCompileErrorDegradedFiles"),
+        "the section key is ABSENT when the mirror reported no errors "
+            + "(no output may gain a key); json head: "
+            + cleanJson.substring(0, Math.min(400, cleanJson.length())));
+  }
+
+  /**
+   * B6 (cell b6, keep-behavior PIN — the k353c/WsQ
+   * precedent: pins CURRENT behavior, expected PASS pre- and
+   * post-fix): the S2a escape-cell battery (k368/k369/k370) under a
+   * RESOLVABLE root — the hosts' ONLY mirror errors are the escaped
+   * imports' unresolved targets (javac receipt:
+   * errorCodesFor=[compiler.err.doesnt.exist,
+   * compiler.err.static.imp.only.classes.and.interfaces] on the
+   * k368 host). Today the declines fire through the escape guard;
+   * post-fix the mirror's COMPILED_ERRORS verdict owns them (the
+   * guard in degradation). The mirror-level pin makes the
+   * transition observable: the error state exists NOW, so the
+   * post-fix decline has mirror authority rather than vacuously
+   * passing. The flag-off arm (guards still armed, b6-off) rides 2b
+   * (#421). Fixture provenance:
+   * PLAN-354.
+   */
+  @Test
+  void b6EscapeBatteryDeclinesCarryMirrorErrors() throws IOException {
+    Path root = quarkusRoot("quarkus-b6escape-battery-mirror/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/Widget368b.java", """
+        package demo;
+        public class Widget368b { }
+        """);
+    write(root, "demo/Host368b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Outer.\\u0049nject;
+        \u0040ApplicationScoped
+        public class Host368b {
+          \u0040Inject Widget368b widget;
+        }
+        """);
+    write(root, "demo/Host369b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \\u0069mport static x.Outer.Inject;
+        \u0040ApplicationScoped
+        public class Host369b {
+          \u0040Inject Widget368b widget;
+        }
+        """);
+    write(root, "demo/Host370b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Outer.\\u002f\\u002ac\\u002a\\u002fInject;
+        \u0040ApplicationScoped
+        public class Host370b {
+          \u0040Inject Widget368b widget;
+        }
+        """);
+    JavacSourceSymbolIndex mirror = mirrorFor(root);
+    for (String host : List.of("Host368b.java", "Host369b.java", "Host370b.java")) {
+      assertFalse(mirror.errorCodesFor(demoFile(root, host)).isEmpty(),
+          "mirror pin: the escaped import's unresolved target is a "
+              + "per-file compile error — the post-fix decline has "
+              + "mirror authority; codes: "
+              + mirror.errorCodesFor(demoFile(root, host)));
+    }
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host368b#")
+                || item.caller().contains("Host369b#")
+                || item.caller().contains("Host370b#")).count(),
+        "the escape battery declines hold (guard today, mirror post-fix "
+            + "— same verdict, different authority); facts: " + injections);
+  }
+
+  /**
+   * B7 (cell b7, keep-behavior PIN — expected PASS
+   * pre- and post-fix): a same-CU top-level {@code @interface
+   * Inject} namesake plus the on-demand {@code jakarta.inject.*}
+   * COMPILES CLEAN (the namesake is an annotation type — the
+   * {@code @Inject} occurrence binds to it) and still DECLINES
+   * through the SHADOWING conjuncts: the skip-set is ONLY the
+   * malformed-import predicates — the always-run shadowing conjuncts
+   * (same-package, single-static, competing supplier, plus
+   * canonicalAmbiguity's same-CU arm) are NEVER skipped on a clean
+   * file. Guards the GREEN boundary: a skip-set widened to the
+   * wrapper or its callers would false-ADMIT here (a false DEFINITE
+   * — the primary bug class). The mirror-clean pin makes the cell
+   * discriminating: the decline must survive the clean-file branch,
+   * not ride an error-decline.
+   *
+   * <p>The cell
+   * discriminates the shadowing-conjunct FAMILY, not any single arm.
+   * Mutation-probed: neutralizing canonicalAmbiguity's same-CU arm
+   * (b) alone kept the cell green — the (d) same-package walk
+   * includes the requesting CU's own top-level type (its own
+   * comment), so (b) is REDUNDANT defense-in-depth for this shape
+   * and (d) alone carries the decline; neutralizing BOTH flipped
+   * the cell to the admit. The named-arm prose above is kept as the
+   * JLS rationale; the operative arm is (d).
+   */
+  @Test
+  void b7SameCuInjectNamesakeStillDeclinesOnACleanFile() throws IOException {
+    Path root = quarkusRoot("quarkus-b7shadowing-survives-clean/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/WidgetB7.java", """
+        package demo;
+        public class WidgetB7 { }
+        """);
+    write(root, "demo/HostB7.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostB7 {
+          \u0040Inject WidgetB7 widget;
+        }
+        \u0040interface Inject { }
+        """);
+    JavacSourceSymbolIndex mirror = mirrorFor(root);
+    assertTrue(mirror.errorCodesFor(demoFile(root, "HostB7.java")).isEmpty(),
+        "mirror pin: the namesake is a legal annotation type — the file "
+            + "compiles CLEAN; codes: "
+            + mirror.errorCodesFor(demoFile(root, "HostB7.java")));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("HostB7#widget")).count(),
+        "a COMPILED_CLEAN file still declines through the SHADOWING "
+            + "conjuncts — the same-CU top-level namesake beats the "
+            + "on-demand import (JLS 6.4.1) and the skip-set never "
+            + "covers it; facts: " + injections);
+  }
+
+  /**
+   * B8 (cell b8, predicate-level PIN — expected PASS
+   * pre- and post-fix): a wildcard-bound
+   * {@code @VetoedProducer} on a COMPILED_ERRORS file must keep the
+   * VETO ARMED — at the veto site the mirror's unprovable state
+   * means the producer fact's wildcard dependence is UNPROVABLE, so
+   * the veto consult must NOT consume the shared boolean (a
+   * mirror-errors decline there would DISARM the veto and keep a
+   * wildcard-dependent producer fact on an un-compilable file). The
+   * veto site calls the compiled-state consult ITSELF. INTERIM-DEADNESS: {@code isArcVetoedProducerMethod} has NO production
+   * caller in this tree — its consumer (the member gate's
+   * producer-evidence arm) rides S3a (#356) — so the end-to-end arm
+   * CANNOT be exercised here; this cell pins the semantics at the
+   * predicate level and #356's plan inherits the e2e arm. Probe
+   * receipt: veto=TRUE on the error file with
+   * errorCodesFor=[compiler.err.cant.resolve.location.args] and the
+   * wildcard arm admitting the marker.
+   */
+  @Test
+  void b8VetoStaysArmedOnACompileErrorFile() throws IOException {
+    Path root = quarkusRoot("quarkus-b8veto-stays-armed/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "io/quarkus/arc/VetoedProducer.java", """
+        package io.quarkus.arc;
+        public \u0040interface VetoedProducer { }
+        """);
+    write(root, "demo/WidgetB8.java", """
+        package demo;
+        public class WidgetB8 { }
+        """);
+    write(root, "demo/ProducerB8.java", """
+        package demo;
+        import io.quarkus.arc.*;
+        public class ProducerB8 {
+          \u0040VetoedProducer
+          WidgetB8 make() { return null; }
+          int broken() { return undefinedSymbol(); }
+        }
+        """);
+    JavacSourceSymbolIndex mirror = mirrorFor(root);
+    assertFalse(mirror.errorCodesFor(demoFile(root, "ProducerB8.java")).isEmpty(),
+        "mirror pin: the producer file is COMPILED_ERRORS; codes: "
+            + mirror.errorCodesFor(demoFile(root, "ProducerB8.java")));
+    SourceMetadataScanner scanner = scannerFor(
+        root, "quarkus-b8veto-stays-armed-pins", 21);
+    SourceMetadataScannerState.SourceFile file = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("ProducerB8.java"))
+        .findFirst().orElseThrow();
+    SourceMetadataScannerState.MethodInfo make =
+        SourceMetadataScanner.methods(file).stream()
+            .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
+    assertTrue(ArcVetoScanning.isArcVetoedProducerMethod(
+            scanner, file, "demo.ProducerB8", make.annotationBlock()),
+        "R2: on a COMPILED_ERRORS file the veto STAYS ARMED — the veto "
+            + "site never consumes the shared boolean's mirror-decline "
+            + "(that would disarm the veto and keep a wildcard-dependent "
+            + "producer fact on an un-compilable file)");
+  }
+
+  /**
+   * B8b (predicate-level PIN, the
+   * b8 interim-deadness precedent): the veto site's compiled-state
+   * pre-check is NULL-SCANNER-TOLERANT. The method's FIRST consult
+   * ({@code canonicalAnnotationOccurrences}) is documented
+   * null-tolerant, and the producer-path sibling
+   * ({@code cdiProducerAnnotation}) guards its mirror consult with
+   * {@code null -> NOT_COMPILED} — "the degradation call shape" —
+   * but a pre-check that dereferences the scanner
+   * unconditionally makes a null-scanner call THROW at the consult for
+   * the very shapes main completed without ever touching the scanner
+   * (the no-occurrence short-circuit and the canonical-qualified
+   * hit; probed: NullPointerException at
+   * MintArbitration.mirrorCompiledStateOf reading
+   * scanner.context through the
+   * ArcVetoScanning.isArcVetoedProducerMethod pre-check, on
+   * the no-occurrence shape). The null must degrade to
+   * NOT_COMPILED (the sibling contract) and the predicate keeps
+   * today's textual answers. RESIDUAL (the WILDCARD-occurrence shape
+   * with a null scanner): it falls through to the shared predicate,
+   * whose own strict mirror consult and scanner-armed conjuncts
+   * carry a NON-null contract — the shape stays out of contract
+   * (an NPE, as on main, which threw in the same call for the same
+   * out-of-contract input), never a silent wrong answer; #356's
+   * consumer wiring owns any wrapper shape it needs. The guard
+   * restores exactly main's per-shape tolerance, never widens it
+   * (the shared seam {@code mirrorCompiledStateOf} itself stays
+   * STRICT so the non-null-contract callers keep failing FAST at the
+   * consult instead of mid-arms; the mirror-member and scope-consult
+   * callers arrive with their own slices and inherit the same
+   * contract).
+   */
+  @Test
+  void b8bVetoPreCheckToleratesANullScanner() throws IOException {
+    Path root = quarkusRoot("quarkus-b8bnull-scanner/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "io/quarkus/arc/VetoedProducer.java", """
+        package io.quarkus.arc;
+        public \u0040interface VetoedProducer { }
+        """);
+    write(root, "demo/WidgetB8b.java", """
+        package demo;
+        public class WidgetB8b { }
+        """);
+    write(root, "demo/ProducerB8b.java", """
+        package demo;
+        import io.quarkus.arc.*;
+        public class ProducerB8b {
+          WidgetB8b make() { return null; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        root, "quarkus-b8bnull-scanner-pins", 21);
+    SourceMetadataScannerState.SourceFile file = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("ProducerB8b.java"))
+        .findFirst().orElseThrow();
+    // (a) the no-occurrence shape: main returned false without
+    // touching the scanner (the occurrence short-circuit); the
+    // pre-fix tree THREW at the pre-check.
+    assertFalse(ArcVetoScanning.isArcVetoedProducerMethod(
+            null, file, "demo.ProducerB8b",
+            "WidgetB8b make() { return null; }"),
+        "a null scanner degrades to NOT_COMPILED and the predicate "
+            + "keeps the textual no-occurrence answer (pre-fix RED "
+            + "receipt: NullPointerException at the pre-check's "
+            + "mirror consult)");
+    // (b) the canonical-qualified hit stays ARMED with a null scanner
+    // — the first consult's own tolerance, a keep-behavior control
+    // (probed: veto=true pre- and post-fix).
+    assertTrue(ArcVetoScanning.isArcVetoedProducerMethod(
+            null, file, "demo.ProducerB8b",
+            "@io.quarkus.arc.VetoedProducer"
+                + " WidgetB8b make() { return null; }"),
+        "the canonical-qualified occurrence completes before any "
+            + "scanner consult — the tolerance main always had");
+  }
+
+  /**
+   * B9 (cell b9, keep-behavior PINs — expected PASS
+   * pre- and post-fix): the conflation cells. (a) A clean but
+   * TYPE-LESS unit — {@code package-info.java} — returns EMPTY from
+   * BOTH {@code errorCodesFor} and {@code typesIn}: indistinguishable
+   * from an absent file, so the compiled-state
+   * accessor must classify it from the compiled-unit set, never from
+   * these two lookups; the sibling wildcard host keeps its admit (the
+   * package-info unit neither errors nor shadows — the analyze arm
+   * runs). (b) A PARSE-COLLAPSED unit carries per-file errors
+   * ([compiler.err.expected, compiler.err.illegal.start.of.type,
+   * compiler.err.premature.eof, ...], probed) and an
+   * error-typed entry in {@code typesIn}. Its e2e arm is UNREACHABLE
+   * TODAY: the TEXTUAL pipeline refuses a top-level-type-less unit
+   * wholesale (SourceMetadataScannerTextLayer07 throws
+   * {@code IllegalStateException: Java source has no top-level type},
+   * analyze() throws), so the collapsed unit can never reach a consult in this
+   * harness; the arm stays MIRROR-LEVEL (per-file errors present) and
+   * the per-file isolation pin rides b1's clean-sibling control.
+   */
+  @Test
+  void b9TypelessAndCollapsedUnitsDegradePerFile() throws IOException {
+    Path root = quarkusRoot("quarkus-b9conflation-degradation/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/package-info.java", """
+        package demo;
+        """);
+    write(root, "demo/WidgetB9.java", """
+        package demo;
+        public class WidgetB9 { }
+        """);
+    write(root, "demo/HostB9.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostB9 {
+          \u0040Inject WidgetB9 widget;
+        }
+        """);
+    JavacSourceSymbolIndex mirror = mirrorFor(root);
+    assertTrue(mirror.errorCodesFor(demoFile(root, "package-info.java")).isEmpty()
+            && mirror.typesIn(demoFile(root, "package-info.java")).isEmpty(),
+        "the R3 conflation receipt: a clean type-less unit is EMPTY both "
+            + "ways — indistinguishable from absent; the accessor built "
+            + "in GREEN must classify it from the compiled-unit set, "
+            + "never from these two lookups");
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("HostB9#widget")).count(),
+        "the package-info sibling is degradation-neutral — the clean "
+            + "host keeps its admit; facts: " + injections);
+    // The parse-collapsed arm: MIRROR-LEVEL
+    // ONLY — the textual pipeline refuses the unit wholesale
+    // (SourceMetadataScannerTextLayer07's no-top-level-type throw), so
+    // no analyze() over this root is possible.
+    Path collapsedRoot =
+        quarkusRoot("quarkus-b9collapsed-sibling/src/main/java");
+    writeJakartaStubs(collapsedRoot);
+    write(collapsedRoot, "demo/CollapsedB9.java", """
+        package demo;
+        class { this is not java
+        """);
+    write(collapsedRoot, "demo/WidgetB9.java", """
+        package demo;
+        public class WidgetB9 { }
+        """);
+    JavacSourceSymbolIndex collapsedMirror = mirrorFor(collapsedRoot);
+    assertFalse(collapsedMirror.errorCodesFor(
+            demoFile(collapsedRoot, "CollapsedB9.java")).isEmpty(),
+        "the parse-collapsed unit carries per-file errors; codes: "
+            + collapsedMirror.errorCodesFor(
+                demoFile(collapsedRoot, "CollapsedB9.java")));
+    assertFalse(collapsedMirror.typesIn(
+            demoFile(collapsedRoot, "CollapsedB9.java")).isEmpty(),
+        "the parse-collapsed unit indexes an error-typed entry — the "
+            + "COMPILED_ERRORS classification input; types: "
+            + collapsedMirror.typesIn(demoFile(collapsedRoot, "CollapsedB9.java")));
+  }
+
+  /**
+   * B10 (cell b10, keep-behavior PIN — expected PASS
+   * pre- and post-fix): a RELEASE-CLAMPED index (the estate's
+   * javaRelease above the analysis runtime's feature; javac receipt:
+   * release_clamped in diagnostics(), buildFailed=false)
+   * DEGRADES, never declines estate-wide: the legal wildcard host
+   * keeps its admit, and the clamp NEVER poisons per-file error
+   * codes (errorCodesFor stays EMPTY for legal files — the clamp is
+   * an index-level diagnostic, not a per-file error). Guards the
+   * GREEN consult's R4 branch: usable=false on clamp routes to the
+   * TEXTUAL guards, never to a wholesale decline.
+   */
+  @Test
+  void b10ReleaseClampedIndexDegradesNeverEstateWideDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-b10release-clamp-degrades/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/WidgetB10.java", """
+        package demo;
+        public class WidgetB10 { }
+        """);
+    write(root, "demo/HostB10.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostB10 {
+          \u0040Inject WidgetB10 widget;
+        }
+        """);
+    int clampedRelease = Runtime.version().feature() + 5;
+    JavacSourceSymbolIndex mirror = mirrorFor(clampedRelease, root);
+    assertTrue(mirror.releaseClamped(),
+        "mirror pin: release " + clampedRelease + " exceeds the runtime "
+            + "feature " + Runtime.version().feature() + " — the index is "
+            + "clamped (#211 discipline)");
+    assertTrue(mirror.errorCodesFor(demoFile(root, "HostB10.java")).isEmpty(),
+        "mirror pin: the clamp never poisons per-file error codes — a "
+            + "legal file stays clean under a clamped index");
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), clampedRelease);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("HostB10#widget")).count(),
+        "a clamped index DEGRADES to the textual path — the legal "
+            + "wildcard host keeps its admit, never an estate-wide "
+            + "decline; facts: " + injections);
+  }
+
+  /**
+   * B11 (cell b11): the dependency gap — a legal
+   * file whose jakarta imports are NOT on the (empty) harness
+   * classpath (the k230-family shape) is COMPILED_ERRORS in the
+   * mirror ([compiler.err.doesnt.exist, compiler.err.cant.resolve.
+   * location], attributed to the REQUESTING
+   * file), so its wildcard admit declines — the
+   * over-decline (the safe direction; a false
+   * DEFINITE is the primary bug class) — and the degradation row
+   * fires for it (the b5 channel). A mint that never consults
+   * compiled state forms the injection fact here (javac receipt).
+   */
+  @Test
+  void b11DependencyGapDeclinesSafeAndEmitsTheRow() throws IOException {
+    Path root = quarkusRoot("quarkus-b11dependency-gap-declines/src/main/java");
+    write(root, "demo/WidgetB11.java", """
+        package demo;
+        public class WidgetB11 { }
+        """);
+    write(root, "demo/HostB11.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostB11 {
+          \u0040Inject WidgetB11 widget;
+        }
+        """);
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
+    assertFalse(mirror.errorCodesFor(demoFile(root, "HostB11.java")).isEmpty(),
+        "mirror pin: the dependency gap attributes to the REQUESTING "
+            + "file (the mirror's behavior, probe P0b); codes: "
+            + mirror.errorCodesFor(demoFile(root, "HostB11.java")));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 17);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("HostB11#widget")).count(),
+        "a dependency-gap file's wildcard admit declines — the "
+            + "RECEIPTED over-decline direction (R9: never a false "
+            + "DEFINITE on unprovable bindings); facts: " + injections);
+    java.nio.file.Path out =
+        java.nio.file.Files.createTempFile("b11-row", ".json");
+    SemanticCallFactsJsonWriter.write(facts, null, out);
+    String json = java.nio.file.Files.readString(out);
+    assertTrue(json.contains("javacCompileErrorDegradedFiles")
+            && json.contains("HostB11.java"),
+        "the degradation row fires for the dependency-gap file (the b5 "
+            + "channel); json head: "
+            + json.substring(0, Math.min(400, json.length())));
+  }
+
+  /**
+   * B12 (the coverage-preserving
+   * strengthening): the bare-unterminated-import shape of relocated
+   * k421's Host421b control ({@code import XInject} with no
+   * qualifier and no terminator — an IRRELEVANT body by the guard's
+   * relevance boundary) is a PARSE ERROR the mirror reports on the
+   * REQUESTING file — flag-on the compiled-state consult declines
+   * the wildcard admit WHOLESALE, even for a body the armed guard
+   * would have called irrelevant (DD-001: the import set of a
+   * non-compiling file is unprovable — never a wildcard-dependent
+   * DEFINITE; the b1 decline class, per-file never scan-global).
+   * Keep-behavior pin (the k353c/WsQ precedent): the production
+   * consult is already staged in this tree; the cell pins the NEW
+   * mirror-primary behavior; pre-Phase-B the
+   * file admitted through the armed guard (the k421 decline class).
+   */
+  @Test
+  void b12BareUnterminatedImportDeclinesFlagOn() throws IOException {
+    Path root = quarkusRoot("quarkus-b12bare-import-declines/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/WidgetB12.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class WidgetB12 { }
+        """);
+    write(root, "demo/HostB12.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import XInject
+        \u0040ApplicationScoped
+        public class HostB12 {
+          \u0040Inject WidgetB12 widget;
+        }
+        """);
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
+    assertFalse(mirror.errorCodesFor(demoFile(root, "HostB12.java")).isEmpty(),
+        "mirror pin: the bare unterminated import is a parse error on "
+            + "the REQUESTING file; codes: "
+            + mirror.errorCodesFor(demoFile(root, "HostB12.java")));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 17);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("HostB12#widget")).count(),
+        "a non-compiling file's wildcard admit declines wholesale — "
+            + "even an XInject-shaped (guard-irrelevant) bare body "
+            + "cannot keep a wildcard-dependent DEFINITE; facts: "
+            + injections);
+  }
+
+  /**
+   * B13 (the coverage-preserving
+   * strengthening): the unresolvable-implements shape of relocated
+   * k429 ({@code implements Outer.Markers} where the in-scope
+   * {@code $}-bearing-level {@code Outer} declares no
+   * {@code Markers} — the P3 arm's own compile error) is
+   * reported by the mirror on the requesting file — flag-on the
+   * compiled-state consult declines the wildcard admit (DD-001; the
+   * b1 decline class). Keep-behavior pin (the k353c/WsQ
+   * precedent): the production consult is already
+   * staged; pre-Phase-B the owner-side-skip policy admitted the
+   * file (the k429 decline class).
+   */
+  @Test
+  void b13UnresolvableImplementsDeclinesFlagOn() throws IOException {
+    Path root = quarkusRoot("quarkus-b13unresolvable-implements/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/WidgetB13.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class WidgetB13 { }
+        """);
+    write(root, "demo/AllB13.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Container {
+          static class Host {
+            static class Outer { }
+            \u0040ApplicationScoped
+            static class H implements Outer.Markers {
+              \u0040Inject WidgetB13 widget;
+            }
+          }
+        }
+        """);
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
+    assertFalse(mirror.errorCodesFor(demoFile(root, "AllB13.java")).isEmpty(),
+        "mirror pin: the unresolvable implements clause is a compile "
+            + "error on the REQUESTING file; codes: "
+            + mirror.errorCodesFor(demoFile(root, "AllB13.java")));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 17);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("H#widget")).count(),
+        "a non-compiling file's wildcard admit declines wholesale — "
+            + "the P3 owner-side-skip admit was degradation-layer "
+            + "behavior, never a flag-on DEFINITE; facts: "
+            + injections);
+  }
+
+  /**
+   * B14 (the coverage-preserving
+   * strengthening): the \$-free twin of b13 — the unresolvable-
+   * implements shape of relocated k430 ({@code demo.Container}'s
+   * declared {@code Outer} with no {@code Markers} member) —
+   * declines flag-on (DD-001; the b1 decline class). Keep-behavior
+   * pin (the k353c/WsQ precedent): the
+   * production consult is already staged; pre-Phase-B the
+   * owner-side-skip policy admitted the file (the k430 decline class).
+   */
+  @Test
+  void b14UnresolvableImplementsDollarFreeDeclinesFlagOn() throws IOException {
+    Path root = quarkusRoot("quarkus-b14unresolvable-implements-b/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/WidgetB14.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class WidgetB14 { }
+        """);
+    write(root, "demo/AllB14.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        class Container {
+          static class Outer { }
+          \u0040ApplicationScoped
+          static class Host implements Outer.Markers {
+            \u0040Inject WidgetB14 widget;
+          }
+        }
+        """);
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
+    assertFalse(mirror.errorCodesFor(demoFile(root, "AllB14.java")).isEmpty(),
+        "mirror pin: the unresolvable implements clause is a compile "
+            + "error on the REQUESTING file; codes: "
+            + mirror.errorCodesFor(demoFile(root, "AllB14.java")));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 17);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host#widget")).count(),
+        "a non-compiling file's wildcard admit declines wholesale — "
+            + "the $-free P3 shape is the same DD-001 class; facts: "
+            + injections);
+  }
+
+  /**
+   * M2-a (the producer-path sibling of the
+   * Phase-B consult): a simple {@code @Produces} bound through the
+   * WILDCARD import on a COMPILED_ERRORS file must DECLINE the
+   * producer admit — wildcard-dependent evidence on a non-compiling
+   * file (the same DD-001 wholesale decline the injection mint
+   * applies; without the consult the unparsed-import
+   * conjunct is the arm's only degradation guard). Pinned at the
+   * {@code cdiProducerAnnotation} seam (the b8 predicate-level
+   * precedent); the e2e consumer (producerEvidenceOwners) rides S3a
+   * (#356).
+   */
+  @Test
+  void m2aWildcardProducesOnCompileErrorFileDeclinesTheAdmit()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-m2a-producer-declines/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "jakarta/enterprise/inject/Produces.java", """
+        package jakarta.enterprise.inject;
+        public \u0040interface Produces { }
+        """);
+    write(root, "demo/WidgetM2.java", """
+        package demo;
+        public class WidgetM2 { }
+        """);
+    write(root, "demo/ProducerM2.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        \u0040ApplicationScoped
+        public class ProducerM2 {
+          \u0040Produces
+          WidgetM2 make() { return null; }
+          int broken() { return undefinedSymbol(); }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        root, "quarkus-m2a-producer-declines-pins", 17);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.ProducerM2").orElseThrow();
+    JavacSourceSymbolIndex mirror = mirrorGuarded(scanner.context);
+    assertTrue(!mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the producer file is COMPILED_ERRORS; codes: "
+            + mirror.errorCodesFor(file.path().toAbsolutePath().normalize()));
+    String block = SourceMetadataScanner.methods(file).stream()
+        .filter(method -> method.name().equals("make"))
+        .findFirst().orElseThrow().annotationBlock();
+    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            scanner, file, "demo.ProducerM2", block),
+        "a COMPILED_ERRORS file's WILDCARD-bound producer admit "
+            + "declines — the import set is unprovable (DD-001; the "
+            + "injection mint's own decline class)");
+  }
+
+  /**
+   * M2-b (the ungated control): a simple {@code @Produces}
+   * bound through an EXPLICIT canonical single-type import on the
+   * same COMPILED_ERRORS shape KEEPS its admit — an explicit import
+   * is provable textually and stays UNGATED by the mirror consult
+   * (as does the QUALIFIED spelling's contains arm). Keep-behavior
+   * PIN: expected PASS pre- and post-fix.
+   */
+  @Test
+  void m2bExplicitImportProducerAdmitStaysUngatedOnCompileErrorFile()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-m2b-explicit-ungated/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "jakarta/enterprise/inject/Produces.java", """
+        package jakarta.enterprise.inject;
+        public \u0040interface Produces { }
+        """);
+    write(root, "demo/WidgetM2.java", """
+        package demo;
+        public class WidgetM2 { }
+        """);
+    write(root, "demo/ProducerM2b.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.Produces;
+        \u0040ApplicationScoped
+        public class ProducerM2b {
+          \u0040Produces
+          WidgetM2 make() { return null; }
+          int broken() { return undefinedSymbol(); }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        root, "quarkus-m2b-explicit-ungated-pins", 17);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.ProducerM2b").orElseThrow();
+    JavacSourceSymbolIndex mirror = mirrorGuarded(scanner.context);
+    assertTrue(!mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the producer file is COMPILED_ERRORS (the same "
+            + "shape as m2a); codes: "
+            + mirror.errorCodesFor(file.path().toAbsolutePath().normalize()));
+    String block = SourceMetadataScanner.methods(file).stream()
+        .filter(method -> method.name().equals("make"))
+        .findFirst().orElseThrow().annotationBlock();
+    assertTrue(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            scanner, file, "demo.ProducerM2b", block),
+        "the EXPLICIT-import admit is provable and stays UNGATED on a "
+            + "COMPILED_ERRORS file (only the wildcard-dependent admit "
+            + "declines)");
+  }
+
+  /**
+   * M2-C: a
+   * CLEAN-compiling, wildcard-importing producer file that carries a
+   * benign eligible escape (an escaped LOCAL VARIABLE spelling — the
+   * S2a over-decline class). The producer admit's
+   * wildcard-dependent arm consults the ALWAYS-RUN
+   * {@code unicodeEscapePresent} guard: an escape-bearing requesting
+   * file declines the wildcard admit (a clean mirror verdict proves
+   * the DECODED semantics, not the textual layer's ability to see the
+   * imports; the raw import arms are blind to escape-spelled
+   * imports). The explicit-import admit stays
+   * ungated (m2b's contract).
+   */
+  @Test
+  void m2cWildcardProducesOnEscapeBearingFileDeclinesTheAdmit()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-m2c-producer-escape-declines/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "jakarta/enterprise/inject/Produces.java", """
+        package jakarta.enterprise.inject;
+        public \u0040interface Produces { }
+        """);
+    write(root, "demo/WidgetM2c.java", """
+        package demo;
+        public class WidgetM2c { }
+        """);
+    write(root, "demo/ProducerM2c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        \u0040ApplicationScoped
+        public class ProducerM2c {
+          int \\u0061ux = 1;
+          \u0040Produces
+          WidgetM2c make() { return null; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        root, "quarkus-m2c-producer-escape-declines-pins", 17);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.ProducerM2c").orElseThrow();
+    JavacSourceSymbolIndex mirror = mirrorGuarded(scanner.context);
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the producer file is COMPILED_CLEAN — the escape "
+            + "DECODES (JLS 3.3) and the stubs close the dependency gap; "
+            + "codes: "
+            + mirror.errorCodesFor(file.path().toAbsolutePath().normalize()));
+    String block = SourceMetadataScanner.methods(file).stream()
+        .filter(method -> method.name().equals("make"))
+        .findFirst().orElseThrow().annotationBlock();
+    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            scanner, file, "demo.ProducerM2c", block),
+        "an escape-bearing file's WILDCARD-bound producer admit declines "
+            + "— the always-run escape guard (pre-correction RED receipt: "
+            + "the admit stood on a COMPILED_CLEAN verdict)");
+  }
+
+  /**
+   * M2-D (the ensemble-union round's R1 probe — the TL12 coverage
+   * comment's claim pinned): the DECLINE CORRECTION comment at the
+   * wildcard arm states "the QUALIFIED contains arm is covered by the
+   * same decline inside
+   * QualifiedCanonicalResolution.qualifiedCanonicalRootShadows" —
+   * this cell pins that claim against QCR's ACTUAL arms. A
+   * QUALIFIED canonical {@code @jakarta.enterprise.inject.Produces}
+   * on an escape-bearing COMPILED_CLEAN file (the same benign
+   * escape CLASS as m2c — here the CLASS-HEADER annotation
+   * spelling {@code \u0040ApplicationScoped}, decoding to
+   * {@code @ApplicationScoped}, JLS 3.3; the fixture escapes the
+   * header annotation rather than a local variable so the cell
+   * exercises a DIFFERENT benign carrier than m2c's
+   * {@code \u0061ux}) reaches the contains arm with no wildcard
+   * dependency at all; QCR's always-run escape guard (FIRST
+   * conjunct of the root-shadow consult, before every import arm)
+   * answers shadowed and the contains arm's {@code !} conjunct
+   * declines the producer admit. The over-decline is the S2a
+   * residual (a) class — the explicit-import admit stays ungated per
+   * m2b's contract, but the QUALIFIED spelling declines with the
+   * file. The cell escapes the HEADER annotation (a DIFFERENT
+   * benign carrier than m2c's {@code \u0061ux} local variable); the
+   * coverage claim at SourceMetadataScannerTextLayer12's producer
+   * wildcard-dependent-admit conjunct
+   * (QualifiedCanonicalResolution.qualifiedCanonicalRootShadows)
+   * still holds for this fixture (load-bearing).
+   */
+  @Test
+  void m2dQualifiedProducesOnEscapeBearingFileDeclinesViaQcr()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-m2d-qualified-producer-escape-declines/src/main/java");
+    writeCdiProducerStubs(root);
+    write(root, "demo/WidgetM2d.java", """
+        package demo;
+        public class WidgetM2d { }
+        """);
+    write(root, "demo/ProducerM2d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \\u0040ApplicationScoped
+        public class ProducerM2d {
+          int aux = 1;
+          @jakarta.enterprise.inject.Produces
+          WidgetM2d make() { return null; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        root, "quarkus-m2d-qualified-producer-escape-declines-pins", 17);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.ProducerM2d").orElseThrow();
+    JavacSourceSymbolIndex mirror = mirrorGuarded(scanner.context);
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: the escaped ApplicationScoped DECODES (JLS 3.3) "
+            + "and the stubs close the dependency gap — the file is "
+            + "COMPILED_CLEAN; codes: "
+            + mirror.errorCodesFor(file.path().toAbsolutePath().normalize()));
+    String block = SourceMetadataScanner.methods(file).stream()
+        .filter(method -> method.name().equals("make"))
+        .findFirst().orElseThrow().annotationBlock();
+    assertTrue(block.contains("jakarta.enterprise.inject.Produces"),
+        "the textual degradation table keeps the qualified spelling "
+            + "in the annotation block (the whole-file mirror decline); "
+            + "block: " + block);
+    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            scanner, file, "demo.ProducerM2d", block),
+        "the QUALIFIED contains arm declines on an escape-bearing file "
+            + "through QCR's always-run guard — the TL12 coverage "
+            + "comment's claim, pinned (a false DEFINITE producer fact "
+            + "is the primary bug class)");
+  }
+
+  /**
+   * M2-E (the null-scanner contract of
+   * the producer admit's escape guard): the DECLINE CORRECTION ruling
+   * makes an eligible JLS 3.3 escape fail-close REGARDLESS of scanner
+   * state — the guard's inputs are the FILE's raw source, never the
+   * scanner (the memo's WeakHashMap accepts a null key, so
+   * {@code unicodeEscapePresent(null, file)} runs uncached and
+   * answers). A conjunct that requires {@code scanner != null}
+   * makes the NULL-SCANNER degradation call shape SKIP the fail-close
+   * and admit the escape-bearing file's wildcard producer (a
+   * fail-open window the QCR sibling never had — its always-run guard
+   * passes the scanner through unguarded and the existing
+   * {@code qualifiedCanonicalConsultDeclinesEscapeBearingFiles} cell
+   * already pins the null-scanner fail-close there; probed:
+   * {@code cdiProducerAnnotation(null, ...)} returned TRUE under the
+   * null gate). Sibling-swept: every other unicodeEscapePresent call
+   * site either casts a non-null {@code this} or passes the parameter
+   * through — SourceMetadataScannerTextLayer12.cdiProducerAnnotation's
+   * escape conjunct is the only null-gated one.
+   */
+  @Test
+  void m2eNullScannerEscapeBearingProducerAdmitDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-m2e-null-scanner-escape/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "jakarta/enterprise/inject/Produces.java", """
+        package jakarta.enterprise.inject;
+        public \u0040interface Produces { }
+        """);
+    write(root, "demo/WidgetM2e.java", """
+        package demo;
+        public class WidgetM2e { }
+        """);
+    write(root, "demo/ProducerM2e.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.enterprise.inject.*;
+        \u0040ApplicationScoped
+        public class ProducerM2e {
+          int \\u0061ux = 1;
+          \u0040Produces
+          WidgetM2e make() { return null; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        root, "quarkus-m2e-null-scanner-escape-pins", 17);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.ProducerM2e").orElseThrow();
+    String block = SourceMetadataScanner.methods(file).stream()
+        .filter(method -> method.name().equals("make"))
+        .findFirst().orElseThrow().annotationBlock();
+    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            null, file, "demo.ProducerM2e", block),
+        "the NULL-SCANNER degradation shape still fail-closes on an "
+            + "eligible escape — the guard reads the FILE's raw source "
+            + "(pre-fix RED receipt: the null-scanner conjunct admitted "
+            + "the escape-bearing wildcard producer)");
+    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            scanner, file, "demo.ProducerM2e", block),
+        "the scanner-backed twin declines as m2c receipts (the control "
+            + "that the null fix changed only the null shape)");
+  }
+
+  /**
+   * B16 (2a-original — the SKIP-SET VACUITY RECEIPT, PLAN-420 §2.1):
+   * {@code unparsedImportMentions} is provably silent on COMPILED_CLEAN
+   * files — comments are stripped before the matchers (TextLayer07),
+   * string literals AND text blocks are masked (the LiteralMasker),
+   * BOTH bounded matchers are total over legal Java (the historical
+   * {0,64} ws-join bound was removed, TL06's in-tree receipt), and
+   * every guard-firing shape is illegal Java; the vacuity probe
+   * receipted both firing candidates NON-firing (a 66-ws-join
+   * static-FIELD import, a text-block-carried import — PLAN-420 §4
+   * probe 2). The cell pins the TOTILITY INVARIANT the vacuity rests
+   * on: a clean stub'd file whose wildcard {@code @Inject} admit
+   * carries two LEGAL relevant-adjacent import spellings — a
+   * 66-ws-join static-FIELD import (the budget-exhaustion
+   * discriminator: a ws-join budget re-introduced drops it, fires the
+   * guard, flips this cell) and a cross-line-terminated static-FIELD
+   * import (the tail-tolerance discriminator: a tail narrowing does
+   * the same) — ADMITS at HEAD through the textual guards and
+   * post-GREEN through the clean-verdict skip (the same admit under
+   * both authorities). A static-FIELD import never shadows the
+   * annotation type (JLS 6.5.2 — the arbiter's own resolved-field
+   * receipt), so the admit is javac-truth; the mirror pin receipts
+   * the CLEAN verdict.
+   */
+  @Test
+  void b16LegalImportSpellingsStaySilentOnACleanFile() throws IOException {
+    Path root = quarkusRoot("quarkus-b16totality-sweep/src/main/java");
+    writeJakartaStubs(root);
+    StringBuilder pkg = new StringBuilder("x");
+    Path dir = root.resolve("x");
+    for (int index = 1; index <= 66; index++) {
+      pkg.append(".a").append(index);
+      dir = dir.resolve("a" + index);
+    }
+    Files.createDirectories(dir);
+    Files.writeString(dir.resolve("Holder.java"),
+        "package " + pkg + ";\npublic class Holder { public static int Inject; }\n");
+    StringBuilder wsJoinImport = new StringBuilder("import static x");
+    for (int index = 1; index <= 66; index++) {
+      wsJoinImport.append(" . a").append(index);
+    }
+    wsJoinImport.append(" . Holder . Inject;");
+    write(root, "x/Holder.java", """
+        package x;
+        public class Holder { public static int Inject; }
+        """);
+    write(root, "demo/WidgetB16.java", "package demo;\npublic class WidgetB16 { }\n");
+    write(root, "demo/HostB16.java",
+        "package demo;\n"
+            + "import jakarta.enterprise.context.ApplicationScoped;\n"
+            + "import jakarta.inject.*;\n"
+            + wsJoinImport + "\n"
+            + "import static x.Holder.Inject\n"
+            + ";\n"
+            + "@ApplicationScoped\n"
+            + "public class HostB16 {\n"
+            + "  @Inject WidgetB16 widget;\n"
+            + "}\n");
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
+    assertTrue(mirror.errorCodesFor(demoFile(root, "HostB16.java")).isEmpty(),
+        "mirror pin: both static-FIELD imports are legal Java resolving "
+            + "against their stubs — the file compiles CLEAN; codes: "
+            + mirror.errorCodesFor(demoFile(root, "HostB16.java")));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 17);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("HostB16#widget")).count(),
+        "the totality tripwire: every LEGAL relevant-adjacent spelling is "
+            + "captured (the guard stays silent) and the wildcard admit "
+            + "stands — at HEAD through the textual guards, post-GREEN "
+            + "through the clean-verdict skip; a parser narrowing flips "
+            + "this cell RED; facts: " + injections);
+  }
 }
