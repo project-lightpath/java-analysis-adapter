@@ -68,8 +68,12 @@ folded (12 + 9 findings).
    implements loop + the enumerated sibling sweep (`implementsNamesOf` :2644,
     `siblingClauseKindsClean` :2813, `siblingResolvesTo` :2892,
     `matchedClauseToken` :2941 — each fixed or. ** construction
-    (rev 4)**: the `WildcardTree` scan is RECURSIVE over the discarded type
-    arguments (`Box<Pair<?,?>>` nests); set in `supertypeEntry` before the
+    (rev 4, amended CR2)**: the `WildcardTree` scan is DEPTH-1 over
+    the entry's OWN first-level type arguments — a DIRECT argument
+    wildcard is javac-rejected in every supertype position while
+    NESTED wildcards (`Box<Pair<?,?>>`) are legal Java and must not
+    flag (the round-2 simplification; the recursive form was
+    retired); set in `supertypeEntry` before the
     `cleanNameTree` descent (:517-:527's `ParameterizedTypeTree` branch
     discards them); the textual `render()` strings keep wildcards — only
     entry-based consumers change.

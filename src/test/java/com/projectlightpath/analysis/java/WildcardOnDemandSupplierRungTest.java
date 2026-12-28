@@ -59,7 +59,18 @@ final class WildcardOnDemandSupplierRungTest {
 
   /** The scanner over one fixture root (the seam builder chain). */
   private SourceMetadataScanner scanner(String id, Path sourceRoot) {
-    AnalysisContext.Builder builder = AnalysisContext.builder()
+    return new SourceMetadataScanner(predicateBuilder(id)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true).build());
+  }
+
+  /**
+   * The shared predicate-harness builder (the CR2 refactor fold: the
+   * two-root variant is the same 13-line chain plus a second declared
+   * root — one builder, both scanners).
+   */
+  private AnalysisContext.Builder predicateBuilder(String id) {
+    return AnalysisContext.builder()
         .id(id + "-predicate")
         .framework(AnalysisContext.Framework.QUARKUS)
         .frameworkVersion("3.40.1")
@@ -70,14 +81,11 @@ final class WildcardOnDemandSupplierRungTest {
             temp.resolve(id + "/absent-classes"))
         .selectedProfile("production")
         .analysisScope(AnalysisContext.Scope.PRODUCTION)
-        .sourceRoot("src/main/java", sourceRoot,
-            AnalysisContext.Scope.PRODUCTION, true)
         .dependencyClasspathRequired(false)
         .provenance(AnalysisContext.Provenance.forTesting())
         .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
             "quarkus-rest-annotations", "source_annotations",
             AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
-    return new SourceMetadataScanner(builder.build());
   }
 
   /**
@@ -3232,5 +3240,482 @@ final class WildcardOnDemandSupplierRungTest {
         "a parameterized-qualifier wildcard entry is javac-rejected"
             + " source — the gate fires, never a clear over the"
             + " sibling");
+  }
+
+  // ------------------------------------------------------------------
+  // The CR2 batch (the second CodeRabbit round on PR #450): the
+  // private-superclass declaration-scope arm, the literal-$ spelling
+  // family, and the cross-package named-module permits arm. Every
+  // shape is probe-pinned under the pinned Temurin 17.0.21.1+2
+  // (cr1-probe.sh: C1-C6, B1-B4c, A1-A5).
+  // ------------------------------------------------------------------
+
+  /**
+   * Decision: a public Child extending a PRIVATE nested Base in the
+   * same top-level body ADMITS — assertTrue on hierarchyEdgesValid
+   * (probed C1: private access spans the whole enclosing top-level
+   * body, JLS 6.6.1; the import-scope helper the gate reused rejects
+   * every private type, retaining this legal edge — the CR thread
+   * r5075303194).
+   */
+  @Test
+  void privateNestedSuperclassSameFileAdmits() throws IOException {
+    Path root = root("cr2-private-nested-superclass");
+    write(root, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer {\n"
+            + "  private static class Base {}\n"
+            + "  public static class Child extends Base {}\n"
+            + "}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("cr2-private-nested-superclass", root,
+            "p.Outer.Child"),
+        "a private nested superclass is accessible within the same"
+            + " top-level body (JLS 6.6.1, probed C1) — the"
+            + " declaration-scope arm admits, never the import-scope"
+            + " retain");
+  }
+
+  /**
+   * Decision: the sibling-BRANCH shape — Child in one branch of Outer,
+   * private Base inside the sibling branch Mid — ADMITS (probed C2:
+   * JLS 6.6.1 grants the whole TOP-LEVEL body, not just the same
+   * enclosing class; C6 extends it through a private enclosing
+   * level). Pinned at the direct gate predicate — the fixture's
+   * qualified extends clause abstains at the clause resolution
+   * (the registered T-6 head-qualification residual), so the
+   * end-to-end predicate cannot reach the accessibility gate on
+   * this shape.
+   */
+  @Test
+  void siblingBranchPrivateSuperclassAdmits() throws IOException {
+    Path root = root("cr2-sibling-branch-private");
+    write(root, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer {\n"
+            + "  static class Mid {\n"
+            + "    private static class Base {}\n"
+            + "  }\n"
+            + "  public static class Child extends Mid.Base {}\n"
+            + "}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr2-sibling-branch-private", root,
+            "p.Outer.Child", "p.Outer.Mid.Base"),
+        "a private Base inside sibling Mid is accessible from"
+            + " Child's extends site anywhere in the same top-level"
+            + " body (probed C2) — the declaration-scope arm admits");
+  }
+
+  /**
+   * Decision: a chain-private ENCLOSING level — private static Mid,
+   * public Base nested inside it, Child extending Mid.Base from a
+   * sibling branch — ADMITS (probed C6; the STATIC form is required:
+   * the non-static variant is javac-rejected by the 8.1.3
+   * enclosing-instance rule, not access — receipted out-of-model).
+   */
+  @Test
+  void chainPrivateEnclosingSuperclassAdmits() throws IOException {
+    Path root = root("cr2-chain-private-enclosing");
+    write(root, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer {\n"
+            + "  private static class Mid {\n"
+            + "    public static class Base {}\n"
+            + "  }\n"
+            + "  public static class Child extends Mid.Base {}\n"
+            + "}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr2-chain-private-enclosing", root,
+            "p.Outer.Child", "p.Outer.Mid.Base"),
+        "the private Mid qualifier is accessible throughout Outer's"
+            + " body (probed C6) — the declaration-scope arm admits"
+            + " through the private enclosing level");
+  }
+
+  /**
+   * Decision: a DIFFERENT top-level body's private Base — same FILE,
+   * different top-level declaration — RETAINS (probed C3: javac
+   * "Base has private access in A"; the top-level-body scope ends at
+   * A's body). Control: passes before and after the fix.
+   */
+  @Test
+  void crossTopLevelPrivateSuperclassRetains() throws IOException {
+    Path root = root("cr2-cross-toplevel-private");
+    write(root, "p/AB.java",
+        "package p;\n"
+            + "class A { private static class Base {} }\n"
+            + "public class B extends A.Base {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("cr2-cross-toplevel-private", root, "p.B"),
+        "a private member of a DIFFERENT top-level body is not"
+            + " accessible at B's extends site (probed C3) — the"
+            + " declaration-scope arm never fires, the import-scope"
+            + " walk retains");
+  }
+
+  /**
+   * Decision: a cross-FILE private nested superclass RETAINS (probed
+   * C4: javac "Base has private access in A" — the declaration-scope
+   * arm is same-file by construction). Control: passes before and
+   * after. Mechanism note (the fresh-eyes CR2 pass): the fixture's
+   * cross-file QUALIFIED head may abstain at the resolution consult
+   * first (the registered T-6 cross-file-head residual) — the retain
+   * then fires at the A6 abstention rather than the accessibility
+   * gate; the outcome is the control either way (the same-file-head
+   * counterpart crossTopLevelPrivateSuperclassRetains pins the gate
+   * itself).
+   */
+  @Test
+  void crossFilePrivateNestedSuperclassRetains() throws IOException {
+    Path root = root("cr2-cross-file-private");
+    write(root, "p/A.java",
+        "package p;\n"
+            + "public class A { private static class Base {} }\n");
+    write(root, "p/B.java",
+        "package p;\n"
+            + "public class B extends A.Base {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("cr2-cross-file-private", root, "p.B"),
+        "a private nested superclass in another file is never"
+            + " accessible (probed C4) — the gate retains");
+  }
+
+  /**
+   * Decision: a Child with a PRIVATE Path member over the legal
+   * private-superclass edge still retains the supplier — assertFalse
+   * on onDemandSupplierPresent (the CR thread's guard: once the
+   * superclass edge admits, the MEMBER-level importableToImporter
+   * check must still exclude the private member — the exclusion
+   * moves from the broken edge gate to the member gate it always
+   * owned). RED at head: the broken edge gate retains first.
+   */
+  @Test
+  void privatePathMemberOverValidEdgeRetains() throws IOException {
+    Path root = root("cr2-private-path-member");
+    write(root, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer {\n"
+            + "  private static class Base {}\n"
+            + "  public static class Child extends Base {\n"
+            + "    private static class Path {}\n"
+            + "  }\n"
+            + "}\n");
+    SourceMetadataScanner scan =
+        scanner("cr2-private-path-member", root);
+    SourceMetadataScannerState.SourceFile file =
+        scan.sourceFile("p.Outer").orElseThrow();
+    Assertions.assertFalse(
+        WildcardBindingSuppliers.onDemandSupplierPresent(scan, file,
+            "p.Outer.Child", "Path", true, null),
+        "the superclass edge now admits (C1), so the private Path"
+            + " member must be excluded by the MEMBER accessibility"
+            + " check — the consult clears (no supplier), never a"
+            + " retain riding the edge gate");
+  }
+
+  /**
+   * Decision: a literal-$ permits entry ADMITS — assertTrue on
+   * hierarchyEdgesValid (probed B1: `permits p.C$X` is the canonical
+   * qualified spelling of the top-level C$X; the old blanket
+   * replace('$','.') mangled it to p.C.X and retained the legal edge
+   * — the CR thread r5075303210). RED at head.
+   */
+  @Test
+  void literalDollarPermitsEntryAdmits() throws IOException {
+    Path root = root("cr2-literal-dollar-permits");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits p.C$X {}\n");
+    write(root, "p/C$X.java",
+        "package p;\n"
+            + "public final class C$X extends Base {}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("cr2-literal-dollar-permits", root, "p.C$X"),
+        "the qualified permits entry p.C$X names the top-level C$X"
+            + " (probed B1) — the identity-based dotted spelling"
+            + " preserves the literal $, the edge admits");
+  }
+
+  /**
+   * Decision: the NESTED literal-$ shape — permits p.Outer$Mid.Inner
+   * (literal $ in the outer identifier, dot at the nesting join) —
+   * ADMITS (probed B4b; the mangled p.Outer.Mid.Inner is javac
+   * "inaccessible", probed B4c). RED at head.
+   */
+  @Test
+  void literalDollarNestedPermitsEntryAdmits() throws IOException {
+    Path root = root("cr2-literal-dollar-nested-permits");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed interface Base permits p.Outer$Mid.Inner"
+            + " {}\n");
+    write(root, "p/Outer$Mid.java",
+        "package p;\n"
+            + "public class Outer$Mid {\n"
+            + "  public static final class Inner implements Base {}\n"
+            + "}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("cr2-literal-dollar-nested-permits", root,
+            "p.Outer$Mid.Inner"),
+        "the entry preserves the literal $ of Outer$Mid and converts"
+            + " only the nesting join (probed B4b) — the edge"
+            + " admits");
+  }
+
+  /**
+   * Decision: the MANGLED spelling `permits p.C.X` over the
+   * top-level C$X RETAINS — assertFalse (probed B2: javac "C$X is
+   * not visible"). RED at head in the ADMIT direction: the old
+   * matcher's own mangled form equaled the mangled entry and
+   * FALSE-ADMITTED over javac-rejected source — the primary bug
+   * class; the identity-based spellings close it.
+   */
+  @Test
+  void mangledLiteralDollarPermitsRetains() throws IOException {
+    Path root = root("cr2-mangled-literal-dollar");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits p.C.X {}\n");
+    write(root, "p/C$X.java",
+        "package p;\n"
+            + "public final class C$X extends Base {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("cr2-mangled-literal-dollar", root, "p.C$X"),
+        "the mangled entry p.C.X names NOTHING (probed B2) — the"
+            + " identity-based spellings never match it, the edge"
+            + " retains; the old mangle-matches-mangle admit is the"
+            + " closed false-DEFINITE");
+  }
+
+  /**
+   * Decision: a cross-package permits entry in a NAMED module
+   * ADMITS — assertTrue on the direct gate predicate (probed A1:
+   * with module-info.java the cross-package permits is legal Java;
+   * unnamed-module javac: "class Base in unnamed module cannot
+   * extend a sealed class in a different package", probed A2 — the
+   * CR thread r5075433023). RED at head: the doubly-prepended
+   * canonical (q.q.Child) matched nothing legal.
+   *
+   * <p>REGISTERED RESIDUAL: the end-to-end hierarchyEdgesValid form
+   * of this shape additionally needs the QUALIFIED cross-package
+   * extends clause to RESOLVE — the supplier lane's resolution
+   * consult is same-package-scoped (the pre-existing rung-3/5
+   * boundary; the A6 abstention retains first). The cell pins the
+   * permits matcher and the named-module gate through the direct
+   * gate predicate, matching the production consult's own
+   * resolution-produced inputs.
+   */
+  @Test
+  void crossPackagePermitsNamedModuleAdmits() throws IOException {
+    Path root = root("cr2-cross-package-named-module");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits q.Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr2-cross-package-named-module", root,
+            "q.Child", "p.Base"),
+        "a named module's cross-package permits entry q.Child is"
+            + " legal (probed A1) — the qualified spelling matches"
+            + " under the named-module gate, never the doubled"
+            + " package");
+  }
+
+  /**
+   * Decision: the SAME cross-package shape WITHOUT module-info.java
+   * RETAINS — assertFalse (probed A2: the unnamed-module reject is
+   * javac's own error; the bot's warning: never simply drop the
+   * package). Control: passes before and after.
+   */
+  @Test
+  void crossPackagePermitsUnnamedModuleRetains() throws IOException {
+    Path root = root("cr2-cross-package-unnamed");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits q.Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("cr2-cross-package-unnamed", root, "q.Child"),
+        "the unnamed-module cross-package permits is javac-rejected"
+            + " (probed A2) — the named-module gate retains");
+  }
+
+  /**
+   * Decision: a cross-package SIMPLE entry (permits Child) RETAINS
+   * even in a named module — assertFalse (probed A5: javac "cannot
+   * find symbol"; only the QUALIFIED spelling admits cross-package).
+   * Control: passes before and after.
+   */
+  @Test
+  void crossPackageSimpleEntryRetains() throws IOException {
+    Path root = root("cr2-cross-package-simple-entry");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("cr2-cross-package-simple-entry", root,
+            "q.Child"),
+        "the simple spelling never admits cross-package (probed A5)"
+            + " — the cross-package arm matches the qualified form"
+            + " only");
+  }
+
+  /**
+   * Decision: a DEFAULT-PACKAGE sealed supertype cross-package
+   * RETAINS even with module-info.java at the root — assertFalse on
+   * the direct gate predicate (JLS 7.4.2: the unnamed package cannot
+   * belong to a named module; javac rejects default-package
+   * cross-references unconditionally — the round-2 review's
+   * blank-SUPER-package amendment). Control: passes before and
+   * after.
+   */
+  @Test
+  void blankSuperPackageCrossPackagePermitsRetains()
+      throws IOException {
+    Path root = root("cr2-blank-super-package");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "Sealed.java",
+        "public sealed class Sealed permits q.Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends Sealed {}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr2-blank-super-package", root, "q.Child",
+            "Sealed"),
+        "a default-package sealed supertype cannot be permitted"
+            + " cross-package (the unnamed package joins no module)"
+            + " — the blank-SUPER exclusion retains");
+  }
+
+  /**
+   * Decision: a cross-ROOT cross-package permits shape RETAINS even
+   * when the supertype's root carries module-info.java — assertFalse
+   * (same-compilation identity is unprovable across declared roots;
+   * the named-module gate requires the SAME governing root).
+   * Control: passes before and after.
+   */
+  @Test
+  void crossRootPermitsRetains() throws IOException {
+    Path first = root("cr2-cross-root-first");
+    Path second = root("cr2-cross-root-second");
+    write(first, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(first, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits q.Child {}\n");
+    write(second, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    SourceMetadataScanner scan =
+        twoRootScanner("cr2-cross-root", first, second);
+    WildcardBindingUniverse.ResolvedType prefix =
+        WildcardBindingUniverse.resolveDotted(scan, "q.Child");
+    Assertions.assertNotNull(prefix,
+        "the fixture's prefix must resolve uniquely: q.Child");
+    Assertions.assertFalse(
+        WildcardBindingSuppliers.hierarchyEdgesValid(scan, prefix,
+            new HashSet<>()),
+        "the supertype and prefix resolve through DIFFERENT declared"
+            + " roots — the same-named-module reading is unprovable"
+            + " and the cross-package arm retains");
+  }
+
+  /**
+   * Decision: a literal-$ CYCLIC pair RETAINS — assertFalse (the
+   * cyclic back-edge check's own last-$ mis-split read p.C$X's
+   * simple name as "X", missed the verbatim C$X back-edge token, and
+   * ADMITTED the cyclic hierarchy at head — the round-2 review's
+   * traced false DEFINITE; the identity-based occurrence read closes
+   * it). RED at head in the ADMIT direction; the Base-side direction
+   * (whose split was always correct) stays a pass-both control.
+   * The pair shares ONE file: the cyclic consult is same-file by
+   * design (the R17 "DIRECT cyclic pair" scope).
+   *
+   * <p>REGISTERED RESIDUAL: a CROSS-FILE cyclic pair sits outside
+   * the same-file guard by design — the occurrence-lane cyclic work
+   * owns it.
+   */
+  @Test
+  void literalDollarCyclicPairRetains() throws IOException {
+    Path root = root("cr2-literal-dollar-cyclic");
+    write(root, "p/Cyc.java",
+        "package p;\n"
+            + "public class C$X extends Base {}\n"
+            + "public class Base extends C$X {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("cr2-literal-dollar-cyclic", root, "p.C$X"),
+        "the C$X-side cyclic pair must retain — the occurrence's"
+            + " identity-based simple name C$X matches the back-edge"
+            + " token, the mis-split X never does");
+    Assertions.assertFalse(
+        hierarchyAdmits("cr2-literal-dollar-cyclic", root, "p.Base"),
+        "the Base-side direction (whose split was always correct)"
+            + " retains — the pass-both control");
+  }
+
+  /**
+   * Decision: a PLAIN sibling of a literal-$ SEALED supertype rejects
+   * the inference sweep — assertFalse on hierarchyEdgesValid (the
+   * sibling-naming matcher's mangled spellings (X / p.C.X) never
+   * matched the sibling's verbatim C$X extends token, so the plain
+   * sibling was EXCLUDED from the reverse-coverage sweep and the
+   * non-sealed prefix FALSE-ADMITTED at head — the sweep's
+   * false-DEFINITE direction; probed javac: the plain sibling is
+   * javac-rejected and flips the CU). RED at head in the ADMIT
+   * direction.
+   */
+  @Test
+  void literalDollarSealedSupertypeSiblingSweepRejects()
+      throws IOException {
+    Path root = root("cr2-literal-dollar-sweep");
+    write(root, "p/CX.java",
+        "package p;\n"
+            + "public sealed interface C$X {}\n"
+            + "public non-sealed interface S1 extends C$X {}\n"
+            + "public interface S2 extends C$X {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("cr2-literal-dollar-sweep", root, "p.S1"),
+        "the plain sibling S2 must be SEEN by the sweep (its"
+            + " verbatim C$X extends entry matches the identity-based"
+            + " spellings) and reject the inference — never the"
+            + " mangled-spelling exclusion that false-admitted");
+  }
+
+  /**
+   * The two-root scanner variant (the CR2 cross-root cell): a second
+   * INCLUDED declared root beside the standard one — the governing
+   * -root lookup's cross-root direction needs two distinct roots in
+   * the walk.
+   */
+  private SourceMetadataScanner twoRootScanner(String id, Path first,
+      Path second) {
+    return new SourceMetadataScanner(predicateBuilder(id)
+        .sourceRoot("src/main/java", first,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .sourceRoot("src/other/java", second,
+            AnalysisContext.Scope.PRODUCTION, true).build());
   }
 }

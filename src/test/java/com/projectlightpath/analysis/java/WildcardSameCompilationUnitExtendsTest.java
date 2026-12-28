@@ -5893,6 +5893,112 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * Decision: the CR2 compact-member permits pair (probed scu1c/scu2b
+   * under the pinned JDK 25 — the sealed-CLASS variant so the walk
+   * reaches the gates through the same-CU EXTENDS consult, the
+   * i16-proven compact resolution path). (1) A same-CU permits entry
+   * naming the compact member by its SIMPLE name is LEGAL Java and
+   * the walk stays PROVEN_CANONICAL — admitted by the compact-file
+   * arms of permitsEntryMatches/entryMatchesCandidate (the implicit
+   * class has no declaration, so no render join ever matched and
+   * the walk retained this legal shape — RED at head, empirically
+   * confirmed against the HEAD production tree); a blanket
+   * implicit-class null would have regressed the same pin (the
+   * round-2 review's finding). (2) The CROSS-FILE spelling is
+   * javac "cannot find symbol"/"not listed in its permits clause"
+   * — the compact member's dotted spelling is unqualifiable
+   * (P16/JEP-512), the supplier-lane gates retain, and no arm
+   * admits (the occurrence lane's cross-file skip is the REGISTERED
+   * #451 residual — the cell pins the part the sealed gates own).
+   */
+  @Test
+  void compactMemberPermitsSameCuAdmitsCrossFileRetains()
+      throws Exception {
+    // (1) same-CU: the permits entry names the compact member.
+    Path sameCuRoot = root("compact-permits-samecu");
+    write(sameCuRoot, "X.java",
+        "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "void main() {}\n"
+            + "sealed class Base permits Usage {}\n"
+            + "@jakarta.ws.rs.Path(\"/api\") final class Usage extends"
+            + " Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SourceMetadataScanner sameCuScanner = release25Scanner(
+        "compact-permits-samecu", sameCuRoot);
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(sameCuScanner,
+                sameCuScanner.sourceFile("X").orElseThrow(), "X$Usage",
+                sameCuScanner.sourceFile("X").orElseThrow().source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the same-CU permits entry Usage names the compact member"
+            + " (probed: legal in-file) — the compact-file walk arms"
+            + " admit and the walk stays PROVEN, never the"
+            + " render-join retain");
+
+    // (2) cross-file: a REGULAR sealed S beside the compact member.
+    // REGISTERED RESIDUAL (filed as the follow-up issue): the
+    // OCCURRENCE lane skips the cross-file permits check entirely
+    // (sealedPermitsOccurrence's same-file guard returns true; the
+    // pre-existing kind-gaps family) — the walk would clear over
+    // this javac-rejected shape. The cell pins the part the sealed
+    // gates OWN: the SUPPLIER-lane edge gates (the resolution
+    // consult's own machinery) RETAIN the cross-file compact
+    // spelling — the compact prefix is unresolvable through
+    // resolveDotted (the registered boundary), so the pin
+    // hand-builds the ResolvedType the walk's resolution produces
+    // (the typeContaining render + the real declarationStart).
+    Path crossRoot = root("compact-permits-cross");
+    write(crossRoot, "S.java",
+        "public sealed class S permits Usage {}\n");
+    write(crossRoot, "X.java",
+        "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "void main() {}\n"
+            + "@jakarta.ws.rs.Path(\"/api\") final class Usage extends"
+            + " S {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SourceMetadataScanner crossScanner = release25Scanner(
+        "compact-permits-cross", crossRoot);
+    SourceMetadataScannerState.SourceFile crossX =
+        crossScanner.sourceFile("X").orElseThrow();
+    WildcardBindingUniverse.TypeResolution crossResolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(crossScanner,
+            crossX, "X$Usage", "S");
+    org.junit.jupiter.api.Assertions.assertFalse(
+        crossResolution.abstain(),
+        "the fixture's sealed supertype must resolve: S");
+    int usageStart = -1;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(crossX)) {
+      if (type.name().equals("Usage")) {
+        usageStart = type.start();
+      }
+    }
+    org.junit.jupiter.api.Assertions.assertTrue(usageStart >= 0,
+        "the fixture's compact member must be declared: Usage");
+    WildcardBindingUniverse.ResolvedType crossUsage =
+        new WildcardBindingUniverse.ResolvedType(crossX, "X$Usage",
+            usageStart);
+    org.junit.jupiter.api.Assertions.assertFalse(
+        WildcardBindingSuppliers.inheritedEdgeGatesValid(crossScanner,
+            crossUsage, crossResolution.resolved(),
+            new java.util.HashSet<>()),
+        "the cross-file permits entry cannot name the compact member"
+            + " (javac: 'cannot find symbol'/'not listed in permits',"
+            + " probed) — the matcher's same-physical-file gate"
+            + " retains on every arm, never the cross-file admit the"
+            + " unchecked spelling would mint");
+  }
+
+  /**
    * Cell 49 — #351 item 17 / B6: the anonymous-body inherited-member
    * shadow (a PRE-FIX FALSE DEFINITE). An occurrence inside an
    * anonymous-class body has the INHERITED members of the anonymous
