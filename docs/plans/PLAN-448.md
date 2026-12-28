@@ -199,3 +199,18 @@ attribution fix), NOT `factsExtendsClause`'s which reads the prefix in
 Full semantic unification (refuted); S2b-1/-2/-3 hunks; the
 textual-fallback lane's registered residuals; the D19/D20 family (#431);
 renaming/deleting any #428 gate.
+
+## Registered residuals (round-discovered, in-slice receipts)
+
+- ARGUMENT-LEVEL illegal type shapes (OCR round-4, probe P10 pinned
+  17.0.21.1+2): `class Sib extends G<int>` — parse-clean,
+  attribution-rejected ("unexpected type / required: reference /
+  found: int"), the entry extractable with NEITHER flag, admissible by
+  name. The #399 sweep's detection-kind boundary (wildcard|array) is
+  entry-level by spec; the argument-level shapes are a fail-open
+  residual of that scoping, receipted at the accessor and the routing
+  cell (follow-up candidate for the owner; NOT widened in this slice —
+  the issue's spec of record pins the two-kind scan).
+- The WBU baseline rows' pre-existing WMC/CC label mixing (the
+  811/829 entries) and the duplicated round-10 entries — #428-loop
+  residue on the parent branch, carried verbatim.

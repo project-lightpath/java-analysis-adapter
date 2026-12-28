@@ -46,6 +46,14 @@ import org.junit.jupiter.api.Test;
  * guarantee and the limits cannot be read as contradictory; the
  * enumeration-by-memory root cause #448 closes at the granularity
  * the issue receipted.
+ * DETECTION-KIND BOUNDARY (the OCR round-4 residual receipt): the
+ * enforced kinds are the two ENTRY-LEVEL shapes the #399 sweep
+ * receipted (wildcard, array); an illegal TYPE ARGUMENT inside an
+ * extractable generic entry (class Sib extends G<int> — probe P10,
+ * pinned 17.0.21.1+2: parse-clean, entry extractable with NEITHER
+ * flag, javac "unexpected type / required: reference / found: int")
+ * is a registered fail-open residual of the sweep's scoping, not a
+ * kind this cell or the accessors claim to cover.
  * The allowlist exemption is also method-granular (the OCR-ensemble
  * residual receipt): an allowlisted PRESENCE method that gains a NEW
  * naming read of the raw list rides the whole-method exemption — the

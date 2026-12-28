@@ -603,7 +603,15 @@ final class PermitsAstIndex {
    * (clause-non-parseable, abstain, sweep-reject, verdict-REJECT — the
    * directions differ by design, and a shared verdict here would
    * flatten them). Never-admitted detection lives HERE, never in
-   * per-site scans.
+   * per-site scans — scoped to the two ENTRY-LEVEL kinds the #399
+   * sweep receipted (wildcard, array). REGISTERED RESIDUAL (OCR
+   * round-4, probe P10 pinned 17.0.21.1+2): an ILLEGAL TYPE ARGUMENT
+   * inside an extractable generic entry — {@code class Sib extends
+   * G<int>} — is javac attribution-rejected ("unexpected type /
+   * required: reference / found: int", parse-clean) yet carries
+   * NEITHER flag and reads admissible by name; the argument-level
+   * illegal shapes are outside the #399/#448 detection-kind boundary,
+   * a fail-open residual of the sweep's scoping, not of this slice.
    */
   static boolean anyNeverAdmitted(List<SupertypeEntry> entries) {
     for (SupertypeEntry entry : entries) {
