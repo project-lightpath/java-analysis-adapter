@@ -105,7 +105,7 @@ final class PermitsAstIndex {
    * every supertype position at attribution time (parse-clean) —
    * {@code arrayPresent} (#399) is the ONLY never-admitted marker
    * an array entry carries; the extractable-keyed filters never
-   * see it by name). {@code wildcardPresent} (#399) is set
+   * see it by name. {@code wildcardPresent} (#399) is set
    * when the entry's OWN (first-level) type arguments contained a
    * wildcard ({@code I<?>} reduces to {@code I}; a DIRECT argument
    * wildcard is javac-rejected in every supertype clause position

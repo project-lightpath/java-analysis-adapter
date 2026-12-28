@@ -115,7 +115,7 @@ final class WildcardBindingSuppliers {
     // CROSS-SLICE RECEIPT (S2b-3): this kind-gate lane still consumes
     // the NAME-RENDER 3-arg overloads (prefixAccessibleToImporter by
     // declared render, memberTypesOfName without the positional
-    // identity) — the :94/:122 migration hunks ride S2b-3 by owner
+    // identity) — those migration hunks ride S2b-3 by owner
     // ruling; NOT migrated in S2a.
     // The CodeRabbit round on #350 (P-k22): JLS 7.5.3/7.5.4 require
     // the NAMED TYPE itself to be accessible — a package-private
@@ -204,16 +204,15 @@ final class WildcardBindingSuppliers {
     // declaration).
     // CROSS-SLICE RECEIPT (S2b-3): this kind-gate lane's 3-arg
     // name-render reads (memberTypesOfName below) stay un-migrated —
-    // the :94/:122 hunks ride S2b-3 by owner ruling; NOT migrated
+    // those migration hunks ride S2b-3 by owner ruling; NOT migrated
     // in S2a (the consumed-fact sweep's registered residual). The
     // lane's TEXTUAL header reads below are un-migrated in the SAME
-    // class (round-3 extension of the enumeration): the header at
-    // :209 is literal-masked but NOT comment-stripped (a
-    // /* extends Foo */ comment reads as a live extends), and the
-    // extends slice feeding typeNames at :228 carries no #399
-    // wildcard scan (a G<?> extends slice reduces to "G"); the
-    // :271 twin reads share both gaps. All three ride S2b-3 with
-    // the kind gate.
+    // class: the header read directly below is literal-masked but
+    // NOT comment-stripped (a /* extends Foo */ comment reads as a
+    // live extends), and the extends slice feeding typeNames below
+    // carries no #399 wildcard scan (a G<?> extends slice reduces
+    // to "G"); the twin reads further down share both gaps. All
+    // three ride S2b-3 with the kind gate.
     String header = SourceMetadataScanner.maskStringLiterals(
         WildcardBindingUniverse.headerAtDeclaration(
             prefixType.file(), prefixType.declarationStart()));
@@ -1478,12 +1477,12 @@ final class WildcardBindingSuppliers {
     // modifier rule rides the superclass admission; the implements
     // fallback must not re-apply the reject); the empty-implements
     // consult admits (sealed superclass) or retains (the R17-4
-    // tail over non-sealed/ordinary). Reached when the clause read
-    // reports no extends AND no implements clause; on the facts
-    // lane the implementsClause flag is kind-masked for INTERFACE
-    // prefixes, so an interface prefix with an ILLEGAL implements
-    // clause reaches this arm too — the consult here is the
-    // modifier-rule composition, never an implements walk.
+    // tail over non-sealed/ordinary). This arm is entered only
+    // with a parseable SINGLE extends name and no implements
+    // clause (the kind-masked flag; an interface with an illegal
+    // implements clause is a PARSE error, retained upstream at the
+    // clause read) — the consult is the modifier-rule composition,
+    // never an implements walk.
     String prefixHeader =
         WildcardBindingUniverse.preparedHeaderOf(prefixType);
     if (!WildcardBindingUniverse.sealedSuperinterfaceAdmits(scanner,
@@ -1681,7 +1680,7 @@ final class WildcardBindingSuppliers {
    * and the implements half is vacuous. The SUPPLIER LANES inherit
    * (the on-demand consult's direct-member clear runs the edge
    * gates first); the T-5 kind gate does NOT — its own hierarchy
-   * consult rides the S2b-3 hunks (the :94/:122 kind-gate lane).
+   * consult rides the S2b-3 hunks (the name-render kind-gate lane).
    */
   private static boolean directMemberEdgeValid(
       SourceMetadataScanner scanner,
@@ -1976,6 +1975,10 @@ final class WildcardBindingSuppliers {
    * parse error (retained above); a class's entries feed the sealed
    * admission loop directly, so an escaped {@code \u0069mplements}
    * ENTRY reaches the gates the textual slice could not see.
+   * Never-admitted entries (wildcard or array) are dropped from the
+   * names here and flagged by implementsWildcardPresent — the
+   * caller consults both (the two-helper split of the extends
+   * half's inline fold).
    */
   private static List<String> factsImplementsNames(
       PermitsAstIndex.TypeFacts facts) {

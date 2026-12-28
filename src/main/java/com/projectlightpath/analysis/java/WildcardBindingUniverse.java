@@ -2618,12 +2618,23 @@ final class WildcardBindingUniverse {
       if (facts.parseErrorsInHeader() > 0) {
         return false;
       }
+      // #399: a never-admitted entry (wildcard or array) makes the
+      // whole clause javac error-typed — the gate fails CLOSED,
+      // never silently drops the entry and validates the live
+      // sibling alone (a dropped rejector fabricates a
+      // sealed-superinterface fact over rejected source).
+      if (!"interface".equals(occurrence.kind())
+          && facts.implementsEntries().stream().anyMatch(
+              entry -> entry.wildcardPresent() || entry.arrayPresent())) {
+        return false;
+      }
       names = "interface".equals(occurrence.kind())
           ? List.of()
           : facts.implementsEntries().stream()
               // #399 (round-4 sweep): a wildcard-bearing entry is
               // javac-rejected source and never names a live
-              // supertype — dropped like the :2857 sibling gate.
+              // supertype — dropped like the sibling kind-paired
+              // gate.
               .filter(entry -> entry.extractable()
                   && !entry.wildcardPresent())
               .map(PermitsAstIndex.SupertypeEntry::spelling).toList();
@@ -2780,6 +2791,14 @@ final class WildcardBindingUniverse {
         // caller's own gate).
         continue;
       }
+      // #399: a sibling whose kind-paired clause carries a
+      // never-admitted entry (wildcard or array) is javac
+      // error-typed — the sweep must REJECT, never silently
+      // exclude the sibling (the naming gate below would drop it)
+      // and admit over the remaining ones.
+      if (siblingClauseNeverAdmitted(file, type)) {
+        return false;
+      }
       SiblingNaming naming = siblingNamingKind(file, type, superKind,
           superSimpleName, superDotted);
       if (naming == SiblingNaming.NONE) {
@@ -2826,12 +2845,36 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * #399: true when the sibling's kind-paired supertype clause
+   * (the implements entries — the javac representation fact: an
+   * interface's supertypes ride the implements clause) carries a
+   * never-admitted entry (wildcard or array). Such a sibling is
+   * javac error-typed (attribution-time, parse-clean) and must
+   * reject the D02 sweep, never be silently excluded from it. The
+   * facts==null shape keeps the textual fallback's registered
+   * residual class.
+   */
+  private static boolean siblingClauseNeverAdmitted(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo sibling) {
+    PermitsAstIndex.TypeFacts facts = parsedFactsAt(file, sibling.start());
+    if (facts == null) {
+      return false;
+    }
+    for (PermitsAstIndex.SupertypeEntry entry : facts.implementsEntries()) {
+      if (entry.wildcardPresent() || entry.arrayPresent()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * The round-7 sibling-side clause-kind check: every UNQUALIFIED
    * name in the sibling's kind-paired supertype clause (the
    * implements clause of a class/record/enum sibling; the extends
    * clause of an interface sibling) that RESOLVES in the declared
-   * universe must be an INTERFACE — a resolved class is javac
-   * "interface expected here" (the probes30 P1/P2 receipts) and
+   * universe must be an INTERFACE — a resolved class is javac   * "interface expected here" (the probes30 P1/P2 receipts) and
    * errors the whole CU. ABSTAINING or unresolvable names are
    * IGNORED: they may be legal classpath interfaces (the
    * classpath-blindness over-decline guard — an over-broad
