@@ -355,8 +355,9 @@ final class FrameworkInjectionScanning {
 
     /**
      * Parses injection parameters, repairing qualifiers from the index.
-     * An UNCORRELATABLE member (flag off, an ambiguous or
-     * absent index lookup, or {@code countsMatch=false}) whose raws stay
+     * A member the index cannot attribute (flag off; an ambiguous or
+     * absent index lookup; the {@code countsMatch=false} phantom-arm
+     * safety decline, which skips the index call) whose raws stay
      * index-aligned synthesizes EMPTY mirror lists and falls through the
      * SAME per-parameter JFQF consult the correlated lane runs — the
      * escape-declined qualified canonical qualifier declines with

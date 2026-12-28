@@ -39,7 +39,10 @@ import org.junit.jupiter.api.parallel.Isolated;
  * (argument parentheses would truncate the unparen-aware parameter
  * slice); the field and method discovery layers are escape-blind, so
  * their call-site flips are protective-only. The flag-off arm keeps the
- * textual answer, so the opt-out golden (#66) stays non-vacuous.
+ * textual answer for the TRUNCATED-CAPTURE shapes (the opt-out golden
+ * stays non-vacuous), while the escape-declined qualified
+ * canonical class is voiced on every uncorrelated lane (the fallback
+ * cells below pin both).
  *
  * <p>Same-thread and {@link Isolated isolated}: the class writes the
  * {@code flpath.java.symbolindex} flag, which production scan code reads.
@@ -1061,12 +1064,16 @@ class JavacQualifierDeclineAuthorityTest {
 
   @Test
   void misalignedParameterTextKeepsTheTextualOutcome() throws IOException {
-    // KEEPER (pre-fix passing), R1's boundary pin: a raw that parses to
-    // zero parameters (the trailing annotation-only raw — a parse-shape
-    // NEGATIVE control, illegal Java by construction; the flag-off lane
-    // never compiles it) misaligns raws from textual, and the
-    // aggregation identity requires alignment — the textual outcome
-    // stands, no abstention.
+    // KEEPER (pre-fix passing), the misalignment boundary pin: a raw that
+    // parses to zero parameters (the trailing annotation-only raw — a
+    // parse-shape NEGATIVE control, illegal Java by construction: the
+    // parse skips blank raws and no legal-Java parameter list produces
+    // one, the splitter being generic-aware) misaligns raws from
+    // textual, and the aggregation identity requires alignment — the
+    // textual outcome stands, no abstention. Safe on BOTH lanes
+    // (probed): with the index lane on, the javac build of the illegal
+    // fixture fails gracefully — the degradation lane — and the scan
+    // completes with the identical outcome; both flags are asserted.
     AnalysisContext context = springContext("escape-misaligned-param", Map.of(
         "org/springframework/stereotype/Component.java",
         "package org.springframework.stereotype; public @interface Component {}",
@@ -1090,20 +1097,25 @@ class JavacQualifierDeclineAuthorityTest {
                   @jakarta.inject.Named("special") Greeter greeter, @Deprecated) { }
             }
             """));
-    System.setProperty(FLAG, "false");
-    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
-        context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
-        .filter(p -> p.ownerType().equals("demo.MisalignedConsumer"))
-        .findFirst().orElseThrow();
-    assertEquals(1, point.parameters().size(),
-        "the annotation-only raw parses to zero parameters: "
-            + point.parameters());
-    assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
-        "the misaligned exit keeps the textual answer — the quiet "
-            + "pre-fix drop persists on this lane (the receipted "
-            + "residual), not a voiced decline: " + point.parameters());
-    assertFalse(point.qualifierAbstention().present(),
-        "the misaligned family attaches no abstention: " + point);
+    for (String flag : new String[] {"false", "true"}) {
+      System.setProperty(FLAG, flag);
+      SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+          context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+          .filter(p -> p.ownerType().equals("demo.MisalignedConsumer"))
+          .findFirst().orElseThrow();
+      assertEquals(1, point.parameters().size(),
+          "flag=" + flag + ": the annotation-only raw parses to zero parameters: "
+              + point.parameters());
+      assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
+          "flag=" + flag + ": the misaligned exit keeps the textual answer "
+              + "— the quiet pre-fix drop persists on this lane (the "
+              + "receipted residual), not a voiced decline: "
+              + point.parameters());
+      assertFalse(point.qualifierAbstention().present(),
+          "flag=" + flag + ": the misaligned family attaches no abstention: "
+              + point);
+    }
+    System.clearProperty(FLAG);
   }
 
   @Test
