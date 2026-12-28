@@ -2267,26 +2267,64 @@ final class WildcardBindingSuppliers {
       SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType prefixType,
       WildcardBindingUniverse.ResolvedType resolved) {
+    if (!resolvedIsProtected(resolved)) {
+      return false;
+    }
+    SourceMetadataScannerState.TypeInfo declaringClass =
+        innermostEncloserOfDeclaration(resolved.file(),
+            resolved.declarationStart());
+    if (declaringClass == null) {
+      return false;
+    }
+    return enclosingChainExtendsDeclaration(scanner, prefixType,
+        resolved.file(), declaringClass);
+  }
+
+  /**
+   * True when the resolved declaration carries the PROTECTED
+   * modifier (the comment-stripped declaration prefix; the
+   * hasModifier helper's identifier-boundary discipline).
+   */
+  private static boolean resolvedIsProtected(
+      WildcardBindingUniverse.ResolvedType resolved) {
     String prefix = SourceMetadataScanner.stripComments(
         WildcardBindingUniverse.declarationPrefixForModifiers(
             resolved.file(), resolved.declarationStart()));
-    if (!SourceMetadataScannerTextLayer12.hasModifier(prefix,
-        "protected")) {
-      return false;
-    }
+    return SourceMetadataScannerTextLayer12.hasModifier(prefix,
+        "protected");
+  }
+
+  /**
+   * The innermost declaration ENCLOSING the declaration at the given
+   * start (the declaring class of a member type), or NULL at the
+   * top level.
+   */
+  private static SourceMetadataScannerState.TypeInfo
+      innermostEncloserOfDeclaration(
+          SourceMetadataScannerState.SourceFile file,
+          int declarationStart) {
     SourceMetadataScannerState.TypeInfo declaringClass = null;
     for (SourceMetadataScannerState.TypeInfo type
-        : SourceMetadataScanner.typeDeclarations(resolved.file())) {
-      if (type.start() < resolved.declarationStart()
-          && resolved.declarationStart() < type.end()
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (type.start() < declarationStart
+          && declarationStart < type.end()
           && (declaringClass == null
               || type.start() > declaringClass.start())) {
         declaringClass = type;
       }
     }
-    if (declaringClass == null) {
-      return false;
-    }
+    return declaringClass;
+  }
+
+  /**
+   * The prefix's enclosing-chain walk: any level whose extends clause
+   * resolves to the declaring class (identity comparison) admits.
+   */
+  private static boolean enclosingChainExtendsDeclaration(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      SourceMetadataScannerState.SourceFile declaringFile,
+      SourceMetadataScannerState.TypeInfo declaringClass) {
     SourceMetadataScannerState.TypeInfo level = null;
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(prefixType.file())) {
@@ -2297,20 +2335,10 @@ final class WildcardBindingSuppliers {
     }
     while (level != null) {
       if (levelExtendsDeclaration(scanner, prefixType.file(), level,
-          resolved.file(), declaringClass)) {
+          declaringFile, declaringClass)) {
         return true;
       }
-      SourceMetadataScannerState.TypeInfo next = null;
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(
-              prefixType.file())) {
-        if (type.start() < level.start()
-            && level.start() < type.end()
-            && (next == null || type.start() > next.start())) {
-          next = type;
-        }
-      }
-      level = next;
+      level = innermostEnclosing(prefixType.file(), level);
     }
     return false;
   }
