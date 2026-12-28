@@ -160,14 +160,14 @@ residual chain — the enumeration's flow stays intact), tree-true:
 
 ## 3. Cells (the seven; reference tree = specification, re-derived)
 
-| # | Home | Cell | Guards consumed (landed 1a) |
+| # | Home | Cell | Guards consumed (empirically re-derived at RED_01; sabotage-verified) |
 |---|------|------|------------------------------|
-| 1 | DeclaredCandidateLiteralDollarTest | `escapeShadowedBareProxyOnDemandOwnerResolutionDeclines` | TL09 `knownOwnerType` Proxy arm |
-| 2 | DeclaredCandidateLiteralDollarTest | `escapeShadowedOnDemandReferenceResolutionDeclines` | TL14 `resolveReferenceType` on-demand arm |
-| 3 | SpringDataDelegationLadderTest | `escapedSameCompilationUnitQueryTypeDeclinesTheWildcardImport` | RepositoryLayer same-unit/requesting-file arm |
-| 4 | SpringDataDelegationLadderTest | `escapedInheritedQueryMemberTypeDeclinesTheWildcardImport` | `inheritedQueryMemberType` super-file arm |
-| 5 | SpringDataDelegationLadderTest | `escapedSamePackageQueryTypeDeclinesTheWildcardImport` | `queryAnnotated` same-package arm (+ the benign-escape control arm) |
-| 6 | WildcardBindingSkeletonTest | `escapedStaticImportBesideSingleTypeDeclinesAtTheSeam` | RE-DERIVED — see the seam note below the table |
+| 1 | DeclaredCandidateLiteralDollarTest | `escapeShadowedBareProxyOnDemandOwnerResolutionDeclines` | TL21:148 (the wholesale owner-lookup decline) — NOT TL09:143 as first derived: the sabotage of :143 left the cell green; the resolution never reaches knownOwnerType's Proxy arm |
+| 2 | DeclaredCandidateLiteralDollarTest | `escapeShadowedOnDemandReferenceResolutionDeclines` | TL14:165 (the 2-arg on-demand decline) — RE-DERIVED: the reference's escaped-import shadow premise is superseded by the folded import matcher (the escaped import resolves on every observation); the cell pins the benign-escape decline + the folded-matcher precedence arm |
+| 3 | SpringDataDelegationLadderTest | `escapedSameCompilationUnitQueryTypeDeclinesTheWildcardImport` | the ABSTENTION's reach requesting term (RepositoryLayer `queryAdmissionEscapeReach`) — the admission's own requesting guards alone leave the cell green (the arm-parity rule: the abstention carries the decline independently); assertions re-derived to the merged abstention family (proxy callee, UNRESOLVED, the machine-readable diagnostic) |
+| 4 | SpringDataDelegationLadderTest | `escapedInheritedQueryMemberTypeDeclinesTheWildcardImport` | `inheritedQueryMemberType`'s super-file escape conjunct; abstention-family assertions |
+| 5 | SpringDataDelegationLadderTest | `escapedSamePackageQueryTypeDeclinesTheWildcardImport` | `queryAnnotated`'s sibling blanket arm; abstention-family assertions; the BENIGN-ESCAPE arm is COVERED on main by `escapeDeclinedQueryAbstainsInsteadOfDefiniteCrudBacking` (receipted in the cell's javadoc) |
+| 6 | WildcardBindingSkeletonTest | `escapedStaticImportBesideSingleTypeDeclinesAtTheSeam` | RE-DERIVED (pre-registered contingency 2 applied): the seam declines via the kind-consult channel (`static_import_kind_unresolved`); the route VALUE lane admits the javav-grounded values (`/api/items`) with the `route_values_wildcard_ambiguous` marker — BOTH visibility channels pin |
 | 7 | WsQualifiedAnnotationNameTest | `qualifiedCanonicalConsultDeclinesEscapeBearingFiles` | QCR escape decline (null-scanner) + TL18 tier-3 family |
 
 **Cell 6 — the seam re-derivation (mandatory; the reference assertion
@@ -252,23 +252,28 @@ stays out entirely (owner ruling).
 ## 5. Probes (empirical, none by inspection)
 
 1. The seven cells at HEAD — per-cell RED/KEEPER classification, quoted.
+   RESULT (fresh-class runs): ALL SEVEN PASS at HEAD — KEEPERs riding
+   GREEN atomically; no RED commit exists (the plan's §6 protocol).
+   PROCESS RECEIPT: `surefire:test` without a preceding recompile
+   serves STALE classes — three probe runs and one "passing" report
+   read during RED_01 were stale-class artifacts (the paren-balance
+   defect in the conjunct compiled only in the sabotaged state, and
+   a stale report was misread as the with-conjunct probe passing);
+   every observation since is clean-build-verified, and the gate
+   runs use the full lifecycle.
 2. Sabotage matrix: one stash-run per KEEPER cell (its named guard
    disabled, the cell observed failing, the guard restored) — the
-   discrimination receipt, quoted per cell. Targets (probe-decided
-   where marked): cell 1 → TL09:143 (the Proxy arm's escape conjunct;
-   :153 is a second decline site but :143 fires first); cell 2 →
-   TL14:165 (single site; the same-package arm above it is deliberately
-   ungated with an in-tree CURRENT pin); cell 3 → PROBE-DECIDED — the
-   asserted callee flip is EXPECTED TO RIDE the admission decline in
-   `queryAnnotated` (`requestingEscapeBlind` at :300 via the
-   samePackageQuery early return, or :330), NOT the abstention set's
-   requesting term :157-158 (which feeds identity/certainty machinery;
-   stashing it alone plausibly leaves the cell green); cell 4 →
-   :446-448 (the super-file conjunct); cell 5 → :306 (the sibling
-   blanket arm inside `queryAnnotated`; the reach's :218 feeds the
-   abstention identity set — which arm the assertion pins is decided
-   at RED); cell 6 → the channel the seam
-   probe names; cell 7 → QCR:119-122.
+   discrimination receipt, quoted per cell. Targets (EMPIRICALLY
+   CORRECTED where the run decided): cell 1 → TL21:148 (TL09:143
+   sabotaged GREEN — the resolution never reaches the Proxy arm);
+   cell 2 → TL14:165; cell 3 → the reach's requesting term
+   (queryAnnotated's requesting guards sabotaged GREEN — the
+   arm-parity rule: the abstention carries the decline);
+   cell 4 → the super-file escape conjunct in
+   `inheritedQueryMemberType`; cell 5 → `queryAnnotated`'s sibling
+   blanket arm; cell 6 → the kind-consult UNKNOWN arm (WBR);
+   cell 7 → QCR:119-122. ALL SEVEN FAIL under their sabotage
+   (receipts in GREEN_01's commit message).
 3. The WBS seam probe (cell 6): the verdict AND reason snapshot at HEAD
    (expected per the static trace: UNPROVABLE via the kind-consult
    channel, never `unicode_escape_present`); the no-route-fact
@@ -277,11 +282,13 @@ stays out entirely (owner ruling).
 4. Fixture compile probes: every positive-control fixture
    probe-compiled under the pinned JDK 17.0.21.1 (the escape fixtures
    decode legally; the cells' mirror pins are the in-suite receipts).
-5. The conjunct's arming probe: a scratch escape-bearing
-   wildcard-importing producer shape flips
-   `cdiProducerAnnotation` FALSE only with the conjunct (RED receipt
-   for the interim-dead conjunct — quoted in the GREEN commit; the
-   shape is the m2c fixture re-derived against the textual table). The
+5. The conjunct's arming probe (RECEIPTED, both directions): a
+   scratch predicate-surface probe (deleted before commit) ran the
+   m2c fixture shape through `cdiProducerAnnotation` — WITH the
+   conjunct all three arms hold (ARMING declines; the escape-free
+   control admits; the EXPLICIT-import escape file stays ungated,
+   m2b's contract); with the conjunct disarmed the ARMING arm fails
+   (`expected: <false> but was: <true>` — the fail-open mint). The
    conjunct's ONLY discrimination receipt until #420.
 6. Sibling sweep: EVERY wildcard-dependent admit site enumerated and
    receipted — arbiter `MintArbitration:416`, QCR `:119`,
