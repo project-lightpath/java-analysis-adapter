@@ -1,181 +1,348 @@
-# PLAN-419 — S2b slice 1b: the escape-guard family's consuming cells
+# PLAN-419 — S2b slice 1b: the escape-guard family's DECLINE CORRECTION
 
-Parent #354. Issue #419 is the spec of record (scope, pitfalls, acceptance);
-this plan carries the re-derived delta against merged main plus sequencing.
-The B-arm of the staged decline-first A/B trial; the A-baseline is
-RESOLUTION-418 (`docs/resolutions/RESOLUTION-418.md`, 12-round register).
-The frozen reference tree `split-s2b @ 2232bdbe` is the SPECIFICATION
-(behaviors, fixture shapes, assertion targets), never a cherry-pick source;
-its comment style is not.
+Issue #419 (stacked on merged 1a, `a2786c07` = PR #437's merge). The
+B-arm of the staged decline-first A/B trial; slice 1a's frozen register
+(`docs/resolutions/RESOLUTION-418.md`) is the A-baseline. The trial
+mechanics govern and are measured: R10 REFACTOR gate, R11 construct-class
+subtraction, D2 probe-receipt dispositions, monotonicity keyed on
+`findings_new`, corroboration-scoped exit (>=2/4 + every HIGH
+probe-verified), 12-round cap.
 
-## 0. Re-derived delta (the issue's figures predate 1a — measured at a2786c07)
+## 1. Scope — derived against merged main (`a2786c07`)
 
-1a already landed: MintArbitration's blanket escape conjunct
-(MintArbitration.java:416), QCR's escape decline (QualifiedCanonicalResolution
-:118, now riding `unicodeEscapeOutsideImports`), the RepositoryLayer arms
-(:157 requesting — outside-imports; :218 sibling and :228/:329 super —
-blanket), the TL09 (:133/:143/:153), TL14 (:165), TL21 (:64/:111/:148/:214)
-guards, the WBR import-arm decline (WildcardBindingResolution:426,
-outside-imports), and the canonical `unicodeEscapePresent` javadoc (MAIG).
-The MME javadoc citation is VOID here — `MirrorMemberExtraction` does not
-exist on main (3a's file; 3a inherits the one-line citation).
+The issue's figures predate 1a's merged retry round, which threaded the
+wholesale decline and its consumer census across the host arms. Every
+#419-listed arm already covered on main gets a one-line receipt here;
+nothing covered is re-implemented.
 
-Remaining main-code delta (this slice):
+**COVERED (no diff, receipts):**
+- MintArbitration escape conjunct — landed 1a
+  (`MintArbitration.wildcardSimpleNameAdmitted:416`:
+  `return !MintArbitrationImportGuards.unicodeEscapePresent(
+  scanner, file)`).
+- QCR escape decline — landed 1a, first conjunct of
+  `qualifiedCanonicalRootShadows` (`unicodeEscapeOutsideImports`,
+  `QualifiedCanonicalResolution:119-122`).
+- RepositoryLayer same-package / super-file / requesting-file arms —
+  landed 1a (`queryAdmissionEscapeReach`, `queryAnnotated`'s
+  same-package arm, `inheritedQueryMemberType`'s super-file arm).
+- TL21 owner/parent admits, TL09 Proxy admit, TL14 on-demand arm —
+  landed 1a (the `unicodeEscapePresent` fail-closes before the
+  on-demand consults).
+- Wholesale-decline consumer census — landed across 1a's retry rounds:
+  route paths (FrameworkRouteScanning x2), media (FrameworkRouteValues),
+  Spring class path, condition/profile (FrameworkConditionProfileValues),
+  qualifier seam (JavacFrameworkQualifierFamilies), bean-facts abstention
+  (BoundedFrameworkModelSpringFacts).
+- Escape-free control twins — landed 1a
+  (`escapeFreeBareProxyOnDemandOwnerResolutionKeepsTheAdmit`,
+  `escapeFreeOnDemandReferenceResolutionKeepsTheAdmit`, the
+  escape-free @Query shadow controls (two cells carrying twin arms),
+  `escapeFilePrimitivesResolveBeforeTheDecline`,
+  `escapeDeclinedParentFailsOwnerLookupClosed`, the
+  `escapeDeclinedQualified*` route/media family).
+- k432 (FEFT) — MAIN-behavior variant on main, stays untouched.
 
-1. **TL12 escape conjunct** — the producer admit's wildcard arm
-   (`cdiProducerAnnotation`, appended after the `unparsedImportMentions`
-   conjunct at SourceMetadataScannerTextLayer12:481; the open-ledger comment
-   at :466-481 names this fix and closes here). Reference form (ref TL12:559):
-   `&& !(wildcardDependentAdmit && MAIG.unicodeEscapePresent(scanner, file))`
-   with `wildcardDependentAdmit = importsCdiProducer(file) && !TL05
-   .explicitCdiProducerImport(file)`. ALWAYS-RUN, no compiled-state parts
-   (2a's surface), NO scanner-null gate (the null degradation shape
-   fail-closes; m2e is the pin).
-2. **MintArbitration always-run javadoc sentence** — the DECLINE-CORRECTION
-   contract on `wildcardSimpleNameAdmitted`: the conjunct is unconditional,
-   never skip-set-gated. Scope boundary (flagged at ratification): the
-   sentence that references the COMPILED_CLEAN skip-set narrowing describes
-   2a's surface and rides #420; this slice's sentence stays true before and
-   after 2a. The consumer-relative scoping of the "never a false DEFINITE"
-   claim (1a round-15) is kept untouched.
+**THE REMAINING DELTA (this slice):**
+1. The TL12 escape conjunct — the simple-name `@Produces` admit arm is
+   FAIL-OPEN on escape-bearing files (receipted in-tree at
+   `SourceMetadataScannerTextLayer12:466-481`; scope anchor: the #419
+   issue body's own Main list, "TL12 escape conjunct").
+2. The MintArbitration DECLINE-CORRECTION javadoc sentences (always-run
+   principle + family census + the MME one-line citation).
+3. The seven consuming cells across the four contract homes.
 
-**Predicate choice (the one new consumer; lead-confirmed):** blanket
-`unicodeEscapePresent`, mirroring MintArbitration:416 — the arbiter the
-admit's wildcard path shares its arm family with. The outside-imports view
-cannot cover this arm's threat: an escape-folded single-type import naming
-Produces shadows the wildcard admit (JLS 6.4.1) and is invisible to every
-raw conjunct of this arm even though the ImportTree facts resolve it — the
-arm consumes no facts. The over-decline (benign import-position escapes
-also decline) is BY DESIGN per the issue's own pitfall rule; closure #409.
-The one-blindness-view choke-point question is owner-escalated policy work
-(#444 row set) — out of scope here; this plan's receipt is the deliberate
-choice above.
+**Boundary note (the COMPILED_CLEAN clause):** PLAN-418's OUT boundary
+worded item 2 as "the ... sentences that reference the COMPILED_CLEAN
+skip set". No compiled-state skip set exists at this stack position
+(2a's surface, `JavacSourceSymbolIndex.CompiledState` absent from main,
+verified by search) — a javadoc referencing it would claim machinery
+that does not exist (lens 5). This slice lands the tree-true form
+(always-run principle + census); the skip-set sentence rides #420, whose
+own issue text carries the constraint ("the escape guard NEVER enters
+the skip-set"). Content preserved, landing position derived from the
+stack.
 
-## 1. Cells (TDD; every cell's discrimination PROBED, never assumed)
+**Mixed-staging twins (the issue's round-1 note):** the escape-variant
+twins of 1a's mixed cells (k432's `\u0040` form) land after 2a's stub
+variant by the note's own ordering ("after 1a's main-behavior variant
+and 2a's stub variant") — NOT in this slice, which stacks before 2a.
+The four-home cell list governs; no fifth home.
 
-Sabotage-RED discipline: cells pinning guards already on main (1a's
-interim-dead arms made discriminating) are GREEN pins whose discrimination
-is probed by guard-sabotage (stash the named guard, observe the flip,
-restore) — receipt in the commit message. Cells whose production change
-lands here are true RED (fail at main HEAD). No cell lands without its
-probe.
+## 2. Production changes (GREEN, ~35 lines)
 
-| Cell | File | Named defect | Status at main HEAD |
-|------|------|--------------|---------------------|
-| m2cWildcardProducesOnEscapeBearingFileDeclinesTheAdmit | FEFT | escape-bearing file's wildcard-bound producer admit stands (a false CDI producer fact) | RED (conjunct absent) |
-| m2eNullScannerEscapeBearingProducerAdmitDeclines | FEFT | the null-scanner degradation shape admits the escape-bearing wildcard producer | RED (conjunct absent) |
-| m2dQualifiedProducesOnEscapeBearingFileDeclinesViaQcr | FEFT | qualified contains arm mints a producer over QCR's declined root consult | GREEN pin; sabotage-RED (QCR:118 armed) |
-| b3BenignEscapeNowDeclinesTheWildcardAdmit | FEFT | benign local-variable escape keeps the wildcard @Inject admit (over-decline direction un-pinned) | GREEN pin; sabotage-RED |
-| k432 escape twin (derived cell) | FEFT | escaped file fabricates a ResourceDefault enrichment (explicit @Inject import + wildcard jakarta.annotation.* + plain @Resource + raw-escaped local var; assert fact present, no Resource family in qualifiers; escape-free control keeps it) | GREEN pin; sabotage-RED — see dedupe risk below |
-| escapeShadowedBareProxyOnDemandOwnerResolutionDeclines | DeclaredCandidate | escaped single-type import shadows the wildcard; the Proxy owner admit mints java.lang.reflect.Proxy | GREEN pin; sabotage-RED (TL09/TL21 armed) |
-| escapeShadowedOnDemandReferenceResolutionDeclines (+ escape-free twin in-cell) | DeclaredCandidate | same class at resolveReferenceType (lib.Proxy minted) | GREEN pin; sabotage-RED (TL14 armed) |
-| escapedSameCompilationUnitQueryTypeDeclinesTheWildcardImport | SpringDataLadder | AbstractStringBasedJpaQuery delegation minted over the invisible escaped Query namesake | GREEN pin; sabotage-RED |
-| escapedInheritedQueryMemberTypeDeclinesTheWildcardImport | SpringDataLadder | same class through the escape-bearing super-file (requesting file escape-free) | GREEN pin; sabotage-RED |
-| escapedSamePackageQueryTypeDeclinesTheWildcardImport (+ benign-escape control in-cell) | SpringDataLadder | same class through the escape-bearing same-package sibling; benign-escape control pins the unconditional over-decline | GREEN pin; sabotage-RED |
-| escapedStaticImportBesideSingleTypeDeclinesAtTheSeam | WildcardBindingSkeleton | the seam mints a verdict over a CU javac rejects (escaped static import beside the single-type import) | RE-DERIVE AT RED (see below) |
-| qualifiedCanonicalConsultDeclinesEscapeBearingFiles | WsQANT | escape-bearing file's qualified capture takes the simple-key mint instead of tier-3's full-name family | GREEN pin; sabotage-RED |
+### 2.1 TL12 — the `wildcardDependentAdmit && unicodeEscapePresent` conjunct
 
-**Re-derivation flags (the 1a handoff deltas; never copy the reference
-assertion blindly):**
+`cdiProducerAnnotation`'s simple-name arm gains a FINAL conjunct
+(re-derived against main's pre-Phase-B shape; the reference tree's
+Phase-B form carries the COMPILED_ERRORS conjunct this tree cannot):
 
-- **WBS seam cell:** the reference's `unicode_escape_present` reason CANNOT
-  fire on main — the escape sits inside import territory and WBR:426 rides
-  `unicodeEscapeOutsideImports`. Probe the seam's actual verdict and reason
-  channel at RED. Expected per main's design: the decline rides the
-  competing-import abstention (the sentinel static prefix stays in the kind
-  consult; dedupe against `foldedStaticStaysInTheLaneWhileThePlainFormsDiscard`
-  and `foldedStaticImportCompetesAndAbstainsTheCanonicalProof` — pin the
-  channel, never a sibling re-derivation). If the seam instead MINTS a
-  verdict, that is a fabricated DEFINITE over an errored CU — a defect this
-  slice fixes (fail-close restored at the arm, consistent with the
-  facts-gated design). The `seamVerdict`/`seamAdjudication`/`seamMirror`/
-  `seamContext` helper extraction rides with the cell (behavior-identical
-  for existing cells; the helpers carry the escape cell's reason snapshot).
-- **SpringDataLadder cells:** all three transplant with UNCHANGED expected
-  outcomes — the escapes sit in declarations (outside import territory for
-  the requesting-file term) and the sibling/super arms ride the blanket
-  predicate (escape presence, any position). Verified against
-  RepositoryLayer :157/:199/:218/:228.
-- **DeclaredCandidate / WsQANT / FEFT QCR-enrichment cells:** guards ride
-  the blanket predicate; escapes in import lines and annotations still
-  fire. Unchanged outcomes.
-- **b3's mirror pin:** re-derived off 2a's `mirrorFor` surface to
-  `JavacSourceSymbolIndex.of(context)` (on main); ONE line of
-  compile-health premise per the issue's pitfall rule (discrimination
-  depends on the file compiling CLEAN — the decline must read as the
-  guard's, never a compile-failure artifact). Same rule for the
-  DeclaredCandidate mirror pins and the WBS seam pin.
-- **k432 escape twin dedupe risk:** the ResourceDefault enrichment is
-  guarded at BOTH the arbiter core (MintArbitration:416) and the
-  qualifier-family consult (JavacFrameworkQualifierFamilies:235, blanket).
-  The sabotage probe must isolate: if removing the arbiter conjunct leaves
-  the cell green, the cell pins the JFF guard instead — re-target the
-  assertion to the guard that actually carries the flip, or drop the cell
-  as a duplicate (the enrichment lane is then pinned by the JFF-family
-  cells). Probed at RED; no vacuous twin lands (the issue's own
-  interim-deadness line).
+```java
+boolean wildcardDependentAdmit =
+    importsCdiProducer(file)
+    && !SourceMetadataScannerTextLayer05.explicitCdiProducerImport(file);
+...
+&& !(wildcardDependentAdmit
+    && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file))
+```
 
-**Text-block escape discipline (derived, binding for every cell):** single
-`\u0040` in test-source text blocks DECODES to `@` at test-compile time
-(JLS 3.3 runs before text-block lexing) — main's k432 fixtures are plain,
-not escape-bearing. Genuinely escape-bearing fixtures use raw spellings
-(`\\u0061`, `\\u0050`) so the escape text lands on disk. Every cell's
-fixture is probe-compiled AS JAVA under the pinned JDK (javac exit-0
-receipts for the CLEAN-premise fixtures; the WBS seam pin receipts the
-ERROR codes).
+- Blanket `unicodeEscapePresent` (NOT the ImportTree-facts view): the
+  threat is an escape-folded single-type import shadowing the wildcard
+  — invisible to the arm's raw conjuncts (relevance, shadow arms,
+  unparsed probe all read unfolded text), so the outside-imports view
+  cannot cover it. Mirrors
+  `MintArbitration.wildcardSimpleNameAdmitted:416` (the arbiter's own
+  always-run conjunct). DELIBERATE CHOICE, one line: the over-decline
+  residual (a benign escape declines a file's admits) is BY DESIGN —
+  never a false DEFINITE; closure #409.
+- NO scanner-null gate: the guard reads the FILE's raw source; the
+  NULL-SCANNER degradation call shape still fail-closes
+  (`unicodeEscapePresent` accepts null and computes directly, MAIG's
+  null routing).
+- The QUALIFIED contains arm stays ungated here — covered by QCR's own
+  always-run decline (landed 1a).
+- The existing fail-open comment block (`:466-481`) is REWRITTEN as the
+  conjunct's contract: decision-first, the interim-deadness receipt, the
+  explicit-import stays-ungated contract (m2b's), and the QCR coverage
+  pointer. The interim-deadness receipt is honest about the choice: the
+  conjunct's discriminating cells (m2c/m2e) ARE re-derivable at this
+  stack position (k357u's precedent extracts the producer block via
+  `SourceMetadataScanner.methods(file)`; the mirror pins re-derive via
+  `JavacSourceSymbolIndex.of(context).errorCodesFor(...)` — both on
+  main), but the issue's four-home cell list and the mixed-staging
+  ordering (the twins land after 2a's stub variant) govern — the
+  deferral is a scope/staging choice, never an impossibility. Until
+  #420, probe 5 (§5) is the conjunct's ONLY discrimination receipt.
+- Line coverage: existing non-escape calls line-cover the conjunct;
+  only its true-arm stays dead until #420's cells — the same
+  interim-deadness pattern 1a receipted for its own conjuncts.
 
-## 2. Probes (empirical, none by inspection)
+**Decline-consequence census (the diff's one new guard):** production
+consumer set = `FrameworkBeanScanning.isProducer` (single consumer,
+verified by reverse-reference query) → producer registration → bean
+facts. A declined admit = a MISSED producer fact (miss-direction,
+safe); no inverted/veto consumer exists on this path (ArcVetoScanning
+consumes `wildcardSimpleNameAdmitted` + canonical occurrences, not
+`cdiProducerAnnotation`). Miss-direction receipted as the family's
+over-decline class (#409); #444 row 4 (sourceAnnotations) is the same
+miss family's downstream face.
 
-1. Fixture compile probes: every positive-control fixture javac-compiled
-   under the pinned 17.0.21.1; the CLEAN-premise cells' exit-0 receipts and
-   the WBS seam's expected error code quoted in the commit message.
-2. Sabotage matrix: one stash-run per GREEN pin (the named guard disabled,
-   cell observed failing, guard restored) — the discrimination receipt.
-3. TL12 conjunct boundary probes: explicit-import admit stays ALIVE on an
-   escape-bearing file (k353c's lane); wildcard admit declines; the
-   qualified contains arm's coverage via QCR unchanged; null-scanner shape
-   declines (m2e); escape-free wildcard admit stays ALIVE (k353c/k353u
-   regression watch).
-4. WBS seam probe: verdict + reason channel at main HEAD, before and after
-   the cell lands; dedupe read against the two folded* cells.
-5. No scan-global diagnostic rides this slice (per-file guards only; the
-   ServiceLoaderDescriptorScanner.isUnique blast radius stays nil).
+### 2.2 MintArbitration — the DECLINE CORRECTION javadoc
 
-## 3. Gates and loop (acceptance per the issue)
+Appended to the UNICODE-ESCAPE FAIL-CLOSED paragraph of
+`wildcardSimpleNameAdmitted`'s javadoc, as its own paragraph AFTER the
+residual block (never between the fail-closed description and the
+residual chain — the enumeration's flow stays intact), tree-true:
 
-Six gates EXIT 0 (`make adapter-test`, `make java-lint` with the baseline
-re-derived, `make adapter-coverage` 85% floor, `make java25-e2e`,
-`make supply-chain-scan`, `make license-inventory`) — the #437 round-15
-gate waiver was per-push-only and does NOT carry here. Saga-detector clean
-pre-push (`saga-detector.py --diff <merge-base>..HEAD`, zero src hits
-outside one-line pointers). Pre-push topology: guarantee line-trace →
-parallel area reviews (fresh-context subagents: data-integrity,
-scope-identity/wiring, test hygiene, finding-grounded fresh eyes) →
-chained synthesis → the concurrent OCR ensemble + dedup → preemption
-charter + fixture pass → push at zero NEW actionable findings
-(corroboration-scoped; every HIGH probe-verified). Monotonicity keyed on
-findings_new; 12-round cap; R10 per-GREEN REFACTOR gate; D2
-probe-receipt dispositions. Paced bot replies (>=65s apart), never resolve
-threads, never force-push, never merge.
+- ALWAYS-RUN + principle: the drop is ALWAYS-RUN by construction on
+  this tree — the raw import scans are blind to escape-folded
+  spellings and no verdict about the file's decoded semantics can
+  restore their sight, so the guard never conditions on one. (The
+  skip-set contract sentence itself rides #420 with the machinery,
+  per §1's boundary note — the landed javadoc names no compiled-state
+  machinery.)
+- Family census (true exactly when the TL12 conjunct lands — GREEN
+  atomic), worded PER-VIEW (lens 5: two of the three sites are
+  facts-gated on this tree — an import-position escape does NOT decline
+  there, by 1a's own receipted design): the producer admit's
+  wildcard-dependent arm (`cdiProducerAnnotation`) declines on the
+  BLANKET view (any eligible raw escape); QCR's root-shadow consult and
+  the repository layer's wildcard `@Query` admission decline on the
+  FACTS-GATED view (an escape outside import territory — and on a
+  null-facts file, the degradation lane, any escape at all: the
+  facts-gated view keeps the whole file blind there). An
+  escape-bearing requesting file declines the wildcard-dependent admit
+  at each, under its own view.
+- The MME citation, ONE line, forward-looking (the machinery is absent
+  from this tree — the sentence must not claim it exists): the
+  mirror-member table's wholesale escape decline is the same family
+  (3a, #422 — not yet in this tree).
 
-**B-arm trial measurements** (recorded in the ephemeral iteration document,
-graduated as receipt rows): owner pings (1 lead-confirmation exchange so
-far), token spend per round, prose-finding rate, findings caught/missed
-against the RESOLUTION-418 register.
+## 3. Cells (the seven; reference tree = specification, re-derived)
 
-Budget: main delta ≈15 lines; cells ≈420-480 lines — inside the issue's
-~0.53k.
+| # | Home | Cell | Guards consumed (landed 1a) |
+|---|------|------|------------------------------|
+| 1 | DeclaredCandidateLiteralDollarTest | `escapeShadowedBareProxyOnDemandOwnerResolutionDeclines` | TL09 `knownOwnerType` Proxy arm |
+| 2 | DeclaredCandidateLiteralDollarTest | `escapeShadowedOnDemandReferenceResolutionDeclines` | TL14 `resolveReferenceType` on-demand arm |
+| 3 | SpringDataDelegationLadderTest | `escapedSameCompilationUnitQueryTypeDeclinesTheWildcardImport` | RepositoryLayer same-unit/requesting-file arm |
+| 4 | SpringDataDelegationLadderTest | `escapedInheritedQueryMemberTypeDeclinesTheWildcardImport` | `inheritedQueryMemberType` super-file arm |
+| 5 | SpringDataDelegationLadderTest | `escapedSamePackageQueryTypeDeclinesTheWildcardImport` | `queryAnnotated` same-package arm (+ the benign-escape control arm) |
+| 6 | WildcardBindingSkeletonTest | `escapedStaticImportBesideSingleTypeDeclinesAtTheSeam` | RE-DERIVED — see the seam note below the table |
+| 7 | WsQualifiedAnnotationNameTest | `qualifiedCanonicalConsultDeclinesEscapeBearingFiles` | QCR escape decline (null-scanner) + TL18 tier-3 family |
 
-## 4. Residuals (receipted)
+**Cell 6 — the seam re-derivation (mandatory; the reference assertion
+cannot transplant):** the reference cell asserts the
+`unicode_escape_present` reason, but that reason's gate (WBR:426) rides
+`unicodeEscapeOutsideImports` and the fixture's escape sits INSIDE the
+escaped static import line — import territory on a facts-bearing file,
+so the gate never fires. Static trace of main's ladder for this shape:
+the escaped static import enters the kind consult; the
+`static_import_kind_unresolved` abstention (WBR's kind consult) degrades
+the import arm → **UNPROVABLE via the kind-consult channel, never
+`unicode_escape_present`**. The cell pins the OBSERVED verdict and the
+OBSERVED reason snapshot (probe at HEAD, quoted); the no-route-fact
+assertion re-derives against whichever guard carries it on main (the
+blanket FrameworkRouteScanning `:179/:521` arms or the seam — QCR:119 is
+facts-gated and does NOT fire for an import-position escape). Dedupe
+read against `foldedStaticImportCompetesAndAbstainsTheCanonicalProof`
+and `foldedStaticStaysInTheLaneWhileThePlainFormsDiscard` — pin the
+channel, never a sibling re-derivation. PRE-REGISTERED CONTINGENCIES:
+(1) if the probe shows a MINT (a verdict over a CU javac rejects), that
+is a fabricated-DEFINITE defect and becomes an explicit GREEN_01
+production item — it cannot arrive as a surprise inside the fix commit;
+(2) if the route fact mints at `"/api"` (the no-route assertion's
+carrier does not fire), the cell's route arm re-derives against the
+observed carrier or the arm drops with the seam verdict as the sole
+pin — never an unsanctioned production change.
 
-- Over-decline (benign escape declines a file's admits): BY DESIGN, never a
-  false DEFINITE; closure #409. The bot re-finds the contrived-shape family
-  every round — reply with the receipt, never re-litigate.
-- The COMPILED_CLEAN skip-set javadoc sentence: rides #420 with the surface
-  it describes (boundary receipt; flagged at ratification).
-- The MME javadoc citation: 3a's (file absent on main).
-- The choke-point predicate question: owner-escalated policy work (#444 row
-  set), out of scope per the owner's ruling.
-- The escaped-import simple-@Produces trace (unverified in 1a's harness):
-  m2c is its discriminating cell; if RED contradicts the trace's premise,
-  the cell wins and the trace's row is answered empirically.
+- Reference-vs-main diff verified: the seven are EXACTLY the four-home
+  @Test-method delta (method-name comm, reference `2232bdbe` vs
+  worktree). The transcription also carries the Skeleton home's seam
+  helpers — THREE absent (`seamAdjudication`, `seamMirror`,
+  `seamContext`, reference WildcardBindingSkeletonTest:103-146, ~40
+  lines); `seamVerdict` EXISTS on main (WBS:92-120, inline, 15 in-tree
+  callers) and is REWIRED to delegate to the new `seamAdjudication`
+  (behavior-identical; the reference's own shape; receipted per the
+  AGENTS placement rule). The escape cell calls
+  `seamAdjudication`/`seamMirror`, and every production dependency they
+  consult exists on main
+  (`WildcardBindingResolution.Site`/`adjudicate`,
+  `AnnotationSurfaceRegistry.row`/`Kind.ROUTE_METHOD_VALUE`/
+  `canonicalSet`, `JavacSourceSymbolIndex.of`), so the transcription
+  is mechanical. The helpers land in the SAME commit as the escape
+  cell (the classification protocol cannot run without them); the 15
+  existing `seamVerdict` callers keep their shape (the delegation is
+  internal).
+- Compile-health premise: ONE line per cell where discrimination
+  depends on it — the mirror pins (`errorCodesFor(...)` isEmpty /
+  contains) are the premise lines; no probe narratives (the issue's
+  pitfall).
+- Fixtures: escaped spellings `\u0050roxy`, `\u0051uery`, `\u0061ux`,
+  `\u0050ath` — all odd-backslash + u + hex, ELIGIBLE under MAIG's
+  grammar (verified against the scan; the RED run is the empirical
+  receipt).
+- Classification protocol: run all seven at HEAD. FAILERS ride RED_01
+  (quoted failures); PASSERS are KEEPERs riding GREEN atomically with
+  the conjunct (1a's k353c precedent — verified-passing cells never
+  ride a RED commit). For the seven cells' specific guards the
+  true-arm execution status in the suite is unknown until the run (the
+  interim-deadness pattern; other 1a guards' true-arms DO execute via
+  their own escape-bearing cells — `arcMethodVetoEscape...`,
+  `classLevelWildcardVetoedWithEscapeStillEmits`,
+  `escapeSpelledMemberNamesakeBesideProvenImportDeclines` — so no
+  broad claim is made) — a failure is a live possibility the run
+  decides, never inspection.
+
+## 4. The #444 boundary receipt (disjointness, frozen)
+
+Every #444 row family, why no #419 cell family touches it:
+
+| #444 row | Why disjoint from #419's cells |
+|----------|-------------------------------|
+| Parameter-path qualifier drop | TL18→TL19 parameter consult's silent empty; #419's WsQANT cell pins `qualifierNames`' tier family at the capture, never the parameter seam; #444's pin lives in JavacQualifierDeclineAuthorityTest |
+| beanKind precedence | BeanCandidate kind precedence; no #419 cell asserts bean kind (SpringData cells assert delegation callee/certainty) |
+| @Primary marker loss | `bindingPreference` markers; no #419 cell asserts primary markers |
+| sourceAnnotations miss | producer source-annotation emptiness; no #419 cell asserts sourceAnnotations (the conjunct's decline direction IS this miss family — receipted §2.1) |
+| Value-less ignorable over-decline | route/media suppression lanes; pinned on main by 1a's `escapeDeclinedQualified*` cells; #419's Skeleton cell pins the WBR binding-seam decline, a different seam |
+| Route-scan escape diagnostic | owner-gated scan-level diagnostic design; #419 adds no scan-global diagnostic (acceptance) |
+
+Nothing in the enumeration makes any #444 row REQUIRED for #419; #444
+stays out entirely (owner ruling).
+
+## 5. Probes (empirical, none by inspection)
+
+1. The seven cells at HEAD — per-cell RED/KEEPER classification, quoted.
+2. Sabotage matrix: one stash-run per KEEPER cell (its named guard
+   disabled, the cell observed failing, the guard restored) — the
+   discrimination receipt, quoted per cell. Targets (probe-decided
+   where marked): cell 1 → TL09:143 (the Proxy arm's escape conjunct;
+   :153 is a second decline site but :143 fires first); cell 2 →
+   TL14:165 (single site; the same-package arm above it is deliberately
+   ungated with an in-tree CURRENT pin); cell 3 → PROBE-DECIDED — the
+   asserted callee flip is EXPECTED TO RIDE the admission decline in
+   `queryAnnotated` (`requestingEscapeBlind` at :300 via the
+   samePackageQuery early return, or :330), NOT the abstention set's
+   requesting term :157-158 (which feeds identity/certainty machinery;
+   stashing it alone plausibly leaves the cell green); cell 4 →
+   :446-448 (the super-file conjunct); cell 5 → :306 (the sibling
+   blanket arm inside `queryAnnotated`; the reach's :218 feeds the
+   abstention identity set — which arm the assertion pins is decided
+   at RED); cell 6 → the channel the seam
+   probe names; cell 7 → QCR:119-122.
+3. The WBS seam probe (cell 6): the verdict AND reason snapshot at HEAD
+   (expected per the static trace: UNPROVABLE via the kind-consult
+   channel, never `unicode_escape_present`); the no-route-fact
+   assertion's carrying guard identified; the mint contingency
+   pre-registered in §3.
+4. Fixture compile probes: every positive-control fixture
+   probe-compiled under the pinned JDK 17.0.21.1 (the escape fixtures
+   decode legally; the cells' mirror pins are the in-suite receipts).
+5. The conjunct's arming probe: a scratch escape-bearing
+   wildcard-importing producer shape flips
+   `cdiProducerAnnotation` FALSE only with the conjunct (RED receipt
+   for the interim-dead conjunct — quoted in the GREEN commit; the
+   shape is the m2c fixture re-derived against the textual table). The
+   conjunct's ONLY discrimination receipt until #420.
+6. Sibling sweep: EVERY wildcard-dependent admit site enumerated and
+   receipted — arbiter `MintArbitration:416`, QCR `:119`,
+   RepositoryLayer's EIGHT consult sites (`:158`, `:200`, `:218`,
+   `:228`, `:300`, `:306`, `:330` — :330 the deliberate redundant
+   requesting guard, receipted in-tree; :158's separateness receipt is
+   the arm-parity drift rule vs :200 — and `:447`), WBR import arm,
+   TL12 conjunct (this slice), AND the 1a-landed arms the sweep must
+   re-verify: TL09 `:133/:143/:153`,
+   TL14 `:165`, TL21 `:64/:111/:148/:214`. The DECLINE/veto consumers
+   (FrameworkRouteScanning `:179/:521`, FrameworkRouteValues
+   `:448/:462/:495/:542`, FrameworkConditionProfileValues `:90`,
+   JavacFrameworkQualifierFamilies `:235`, ArcVetoScanning
+   `:121/:179`) are out of the sweep class by direction (declines,
+   never admits). The sweep closes with zero ungated admit sites.
+7. Javadoc claims audit: every census sentence's named site carries
+   its guard at GREEN (grep-verified per edit).
+8. saga-detector (session-side harness at
+   `~/.config/opencode/plugins/saga-gate/saga-detector.py`, not a
+   repo-resident tool): zero src hits outside one-line pointers.
+
+## 6. TDD commit plan
+
+- **RED_01**: the failing cells among the seven (quoted failures). If
+  ALL seven pass at HEAD, no RED commit exists — the receipt rides
+  GREEN_01's message (the KEEPER classification is the observed result).
+- **GREEN_01**: TL12 conjunct + comment rewrite + MintArbitration
+  javadoc + MME line + the KEEPER cells + fixes for any RED failers.
+- **REFACTOR_01** (R10 gate): Form A restructuring or Form B
+  examined-and-cleared rows over the batch-grown methods; full suite
+  green.
+- **EVIDENCE_01**: gates, probes, ensemble receipts, the trial
+  measurement row (findings_new trend vs the A-baseline register).
+
+## 7. Gates / acceptance
+
+Six gates EXIT 0 (`make adapter-test`, `make java-lint` with re-derived
+baseline, `make adapter-coverage` 85% floor, `make java25-e2e`, `make
+supply-chain-scan`, `make license-inventory`); no scan-global
+diagnostic added; saga-detector zero; OCR ensemble per the
+corroboration-scoped exit; PR ~0.5k. JDK 17.0.21.1+2 pinned;
+Maven 3.9.11.
+
+## 8. Residuals (decline-direction, receipted)
+
+- The over-decline residual (benign escapes decline a file's admits) —
+  BY DESIGN, closure #409.
+- The conjunct's true-arm dead until #420's m2 cells — interim-deadness
+  receipt at the conjunct; probe 5 is its only discrimination receipt
+  until then.
+- The COMPILED_CLEAN skip-set sentence rides #420 (§1 boundary note).
+- The mixed-staging escape twins ride the post-2a slice (§1), carrying
+  two receipts forward: b3 (the arbiter conjunct's benign-escape
+  DIRECTION pin — nothing on main or in this slice pins it until then)
+  and the k432 escape twin (the ResourceDefault enrichment's escape
+  decline). Carry-forward fact for that twin: the enrichment is NOT
+  double-guarded — `JavacFrameworkQualifierFamilies:235` sits in the
+  qualified SPRING_BEAN family, and the wildcard-only @Resource
+  enrichment's decline rides `MintArbitration:416` ALONE (via
+  `wildcardResourceAdmit`; `resourceAnnotationDeclared` requires an
+  explicit canonical import and is provably false there) — the sabotage
+  probe isolates a single guard.
+- Cross-file declaration blindness (the ignorable-blind family) —
+  pre-existing, tree-wide, #302's owner decision.
