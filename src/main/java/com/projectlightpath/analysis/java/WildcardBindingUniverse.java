@@ -6430,7 +6430,8 @@ final class WildcardBindingUniverse {
     String qualifier = entry.substring(0, entry.indexOf('.'));
     if (qualifierShadowedByInScopeType(scanner, supertype.file(),
         supertype.declarationStart(), qualifier)) {
-      // JLS 6.5.2 (probed F1/G1/G2/H2b/H7b/C1/Tp/Tp2): the qualifier
+      // JLS 6.5.2 (probed F1/G1/G2/H2b/H7b/Tp/Tp2 under 17.0.21.1+2,
+      // C1 under JDK 25): the qualifier
       // resolves against IN-SCOPE types and type parameters before
       // the package — an in-scope namesake makes the package reading
       // UNAVAILABLE (javac: "cannot find symbol"/"invalid permits
@@ -6525,10 +6526,18 @@ final class WildcardBindingUniverse {
    * and fields (Ff). The package reading is then unavailable — the
    * supplier lane retains (fail-closed).
    *
-   * <p>REGISTERED RESIDUAL: an unparseable import block (the parse
-   * index does not own the file) and an unparseable type-parameter
-   * clause both retain — the fail-closed direction (error-typed
-   * source either way).
+   * <p>REGISTERED RESIDUAL: a member of a LOCAL class that is ITSELF
+   * a level of the enclosing chain IS javac-in-scope at the clause
+   * (probed: "cannot find symbol — location: class Local.q") but the
+   * guard's local exclusion drops it — a MISSED shadow that still
+   * terminates in retain through two independent fences (a local
+   * class cannot extend a sealed class; a local prefix retains
+   * early), never a false DEFINITE. An unparseable import block (the
+   * parse index does not own the file) and an unparseable
+   * type-parameter clause both retain — the fail-closed direction
+   * (error-typed source either way). The H/G/L/Tp probes above ran
+   * under Temurin 17.0.21.1+2; the C1 compact-unit shape under JDK
+   * 25.0.5.1+2.
    */
   private static boolean qualifierShadowedByInScopeType(
       SourceMetadataScanner scanner,
@@ -6624,14 +6633,18 @@ final class WildcardBindingUniverse {
    * the sealed declaration's own clause and every enclosing level's
    * are consulted (javac: "cannot select from a type variable" /
    * "non-static type variable cannot be referenced"). An unparseable
-   * clause blocks (fail-closed — error-typed source).
+   * clause blocks (fail-closed — error-typed source); a level whose
+   * declaration is not found in the file yields NO clause — the
+   * walk stops (the defense-in-depth behaviorally-empty third state,
+   * unreachable for contained declarations, the sibling
+   * classTypeParameterNames precedent).
    */
   private static boolean chainDeclaresTypeParameterNamed(
       SourceMetadataScannerState.SourceFile file,
       int supertypeDeclarationStart,
       String qualifier) {
-    String masked = SourceMetadataScanner.maskStringLiterals(
-        SourceMetadataScanner.stripComments(file.source()));
+    String masked = SourceMetadataScannerFileExtracts.of(file)
+        .literalMaskedSource();
     SourceMetadataScannerState.TypeInfo level = null;
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {

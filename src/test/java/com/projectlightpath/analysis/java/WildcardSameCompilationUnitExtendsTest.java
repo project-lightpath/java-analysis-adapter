@@ -6007,7 +6007,11 @@ final class WildcardSameCompilationUnitExtendsTest {
    * Control: the narrowing must keep the implicit-class rejection.
    * The supertype is hand-built (the compact member is unresolvable
    * through resolveDotted, the registered boundary; the render and
-   * declarationStart are the walk's own products).
+   * declarationStart are the walk's own products). FIXTURE NOTE: the
+   * fixture is multiply non-compiling at javac level independently
+   * of the probed shadow (a compact unit in a named module; the
+   * cross-package extends) — the javac receipt lives in the C1
+   * probe; the cell pins the ADAPTER arm only.
    */
   @Test
   void compactSiblingQualifierRetains() throws Exception {
