@@ -1779,13 +1779,9 @@ final class WildcardBindingUniverse {
     // BEFORE the implements abstention (the 4-before-4b order) over
     // javac-rejected source. Interface prefixes are exempt (their
     // implementsEntries ARE the extends list, consumed below).
-    if (!isInterface) {
-      for (PermitsAstIndex.SupertypeEntry entry
-          : facts.implementsEntries()) {
-        if (entry.wildcardPresent() || entry.arrayPresent()) {
-          return new ExtendsClause(true, true, List.of());
-        }
-      }
+    if (!isInterface
+        && entriesCarryNeverAdmitted(facts.implementsEntries())) {
+      return new ExtendsClause(true, true, List.of());
     }
     List<PermitsAstIndex.SupertypeEntry> ext = isInterface
         ? facts.implementsEntries() : facts.extendsEntries();
@@ -1794,22 +1790,38 @@ final class WildcardBindingUniverse {
     if (ext.isEmpty()) {
       return new ExtendsClause(false, !impl.isEmpty(), List.of());
     }
+    if (entriesCarryNeverAdmitted(ext)) {
+      return new ExtendsClause(true, true, List.of());
+    }
     List<String> names = new ArrayList<>();
     for (PermitsAstIndex.SupertypeEntry entry : ext) {
-      //: a WILDCARD- or ARRAY-bearing entry is
-      // present-but-never-admitted — the clause reads present with
-      // NO names (the parse-error shape), even beside a live
-      // sibling: the javac-rejected shape never silently drops
-      // behind one. Both consumers abstain — the error-typed CU
-      // never flows a hierarchy clear.
-      if (entry.wildcardPresent() || entry.arrayPresent()) {
-        return new ExtendsClause(true, true, List.of());
-      }
       if (entry.extractable()) {
         names.add(entry.spelling());
       }
     }
     return new ExtendsClause(true, !impl.isEmpty(), names);
+  }
+
+  /**
+   * True when any entry carries the NEVER-ADMITTED shape — a DIRECT
+   * type-argument wildcard or an array, javac-rejected in every
+   * supertype position at attribution time (probed H23/IMPWLK under
+   * the pinned 17.0.21.1+2). Shared by the facts arm's two gates
+   * (the extends entries and the class-kind implements entries —
+   * the REFACTOR dedup of the CR4 batch-2 twin loops): the clause
+   * then reads present with NO names (the parse-error shape), even
+   * beside a live sibling — the javac-rejected shape never silently
+   * drops behind one, and both consumers abstain so the error-typed
+   * CU never flows a hierarchy clear.
+   */
+  private static boolean entriesCarryNeverAdmitted(
+      List<PermitsAstIndex.SupertypeEntry> entries) {
+    for (PermitsAstIndex.SupertypeEntry entry : entries) {
+      if (entry.wildcardPresent() || entry.arrayPresent()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
