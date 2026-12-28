@@ -2152,9 +2152,10 @@ final class WildcardOnDemandSupplierRungTest {
    * UNICODE-ESCAPED keyword ({@code \u0069mplements}) —
    * javac-rejected identically to the literal spelling, but
    * invisible to every textual read in the predicate; the
-   * parse-only index's HEADER-ERROR fact retains. The fixture's
-   * implements-with-no-list is a javac PARSE error, so this
-   * cell's retain is dominated by the parse-error gate — the
+   * parse-only index's HEADER-ERROR fact retains. The
+   * interface-implements shape is a javac PARSE error
+   * ("'{' expected" at the escaped keyword), so this cell's
+   * retain is dominated by the parse-error gate — the
    * DISCRIMINATING facts-arm shape (parse-clean, entries
    * non-extractable: {@code implements I<?>[]}) is pinned by
    * presentButEmptyNonExtractableRetains below.
@@ -2878,8 +2879,8 @@ final class WildcardOnDemandSupplierRungTest {
         WildcardBindingUniverse.nearestPreKeywordTokenIsAt(
             "@Deprecated\npublic interface",
             "@Deprecated\npublic interface".indexOf("interface")),
-        "an annotated PLAIN interface — the nearest token is the"
-            + " annotation's argument, never '@'");
+        "an annotated PLAIN interface — the nearest pre-keyword"
+            + " token is the annotation NAME, never '@'");
     Assertions.assertFalse(
         WildcardBindingUniverse.nearestPreKeywordTokenIsAt(
             "interface", "interface".indexOf("interface")),

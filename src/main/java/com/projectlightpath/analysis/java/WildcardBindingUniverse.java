@@ -2631,12 +2631,12 @@ final class WildcardBindingUniverse {
       names = "interface".equals(occurrence.kind())
           ? List.of()
           : facts.implementsEntries().stream()
-              // #399 (round-4 sweep): a wildcard-bearing entry is
-              // javac-rejected source and never names a live
-              // supertype — dropped like the sibling kind-paired
-              // gate.
-              .filter(entry -> entry.extractable()
-                  && !entry.wildcardPresent())
+              // #399 (round-4 sweep): non-extractable and wildcard
+              // entries never name a live supertype — dropped like
+              // the sibling kind-paired gate (the anyMatch pre-gate
+              // above has already rejected the never-admitted
+              // shapes; this filter only extracts the names).
+              .filter(entry -> entry.extractable())
               .map(PermitsAstIndex.SupertypeEntry::spelling).toList();
     } else {
       String header = SourceMetadataScanner.maskStringLiterals(
@@ -2850,7 +2850,9 @@ final class WildcardBindingUniverse {
    * interface's supertypes ride the implements clause) carries a
    * never-admitted entry (wildcard or array). Such a sibling is
    * javac error-typed (attribution-time, parse-clean) and must
-   * reject the D02 sweep, never be silently excluded from it. The
+   * reject the D02 sweep, never be silently excluded from it. BOTH
+   * entry lists are consulted: the naming consult this pre-check
+   * guards consumes extendsEntries in both kind arms. The
    * facts==null shape keeps the textual fallback's registered
    * residual class.
    */
@@ -2861,7 +2863,14 @@ final class WildcardBindingUniverse {
     if (facts == null) {
       return false;
     }
-    for (PermitsAstIndex.SupertypeEntry entry : facts.implementsEntries()) {
+    return anyEntryNeverAdmitted(facts.implementsEntries())
+        || anyEntryNeverAdmitted(facts.extendsEntries());
+  }
+
+  /** #399: any entry of the list is present-but-never-admitted. */
+  private static boolean anyEntryNeverAdmitted(
+      List<PermitsAstIndex.SupertypeEntry> entries) {
+    for (PermitsAstIndex.SupertypeEntry entry : entries) {
       if (entry.wildcardPresent() || entry.arrayPresent()) {
         return true;
       }
@@ -6105,9 +6114,11 @@ final class WildcardBindingUniverse {
     // every supertype the index does NOT own (passed OR built
     // header — the 4-arg callers reach here with facts==null and
     // no upstream parse-error gate); on facts-owned files the
-    // parsed permits presence decides (the G2 fold) — a malformed
-    // clause there recovers WITH parse errors, retained upstream by
-    // the callers' gates.
+    // malformed gate is skipped (the G2 fold) — a malformed clause
+    // there recovers WITH parse errors, retained upstream by the
+    // callers' gates; the PERMITS-PRESENCE read below stays textual
+    // on both lanes (the facts-first permits-presence arm is the
+    // follow-up's scope, the R18-2 residual).
     boolean supertypeFactsOwned =
         parsedFactsAt(supertype.file(), supertype.declarationStart()) != null;
     if (!supertypeFactsOwned
