@@ -6711,11 +6711,12 @@ final class WildcardBindingUniverse {
         String simple = lastDot < 0 ? qualified
             : qualified.substring(lastDot + 1);
         if (qualifier.equals(simple)) {
-          return true;
+          return singleStaticImportNamesType(scanner, qualified,
+              qualifier, file.packageName());
         }
       } else {
         if (staticOnDemandPrefixDeclaresMember(scanner, qualified,
-            qualifier)) {
+            qualifier, file.packageName())) {
           return true;
         }
       }
@@ -6724,37 +6725,74 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * True when the static-on-demand prefix type declares a MEMBER
-   * named the qualifier — the prefix type is found in the WALKED
-   * sources by its dotted form, and its member declarations are
-   * checked positionally (the member's enclosing render contains the
-   * prefix's last segment).
+   * The single-static-import arm's member-KIND gate (javac-probed
+   * clean beside a legal named-module hierarchy): a static import of
+   * a TYPE member puts the type name in scope and blocks the package
+   * reading; a static FIELD import puts a VARIABLE in scope — fields
+   * never affect the package-or-type-name classification (JLS 6.5.2)
+   * and the legal package reading must proceed. An import naming NO
+   * member makes the CU error-typed (retain); a BINARY-ONLY prefix
+   * leaves the member kind unknown (retain — fail-closed). METHOD
+   * members ride the same unknown-kind residual (the field reader
+   * cannot see them; the over-retain is the safe direction).
+   */
+  private static boolean singleStaticImportNamesType(
+      SourceMetadataScanner scanner, String qualified, String qualifier,
+      String importerPackage) {
+    int lastDot = qualified.lastIndexOf('.');
+    String prefixFqn = lastDot <= 0 ? ""
+        : qualified.substring(0, lastDot);
+    WildcardBindingUniverse.ResolvedType prefix =
+        resolveDotted(scanner, prefixFqn);
+    if (prefix == null) {
+      return true;
+    }
+    if (!directMembersOf(prefix.file(), prefix.declaredName(),
+            prefix.declarationStart(), qualifier).isEmpty()) {
+      return true;
+    }
+    return !WildcardBindingSuppliers.accessibleStaticFieldOnPrefix(
+        scanner, prefix.file(), prefix.declaredName(), qualifier,
+        importerPackage);
+  }
+
+  /**
+   * True when the static-on-demand prefix type supplies a TYPE
+   * member named the qualifier (javac-probed clean beside a legal
+   * named-module hierarchy for every REJECT arm): the prefix is
+   * resolved by DECLARATION IDENTITY — an unrelated similarly-named
+   * declaration never passes a render-substring match (JLS 7.5.4:
+   * the import selects members of the NAMED type); the member must
+   * be DIRECTLY declared in the prefix, STATIC-IMPORT ELIGIBLE (the
+   * P2c predicate — an explicitly static member, an
+   * interface/enum/record member, or a member enclosed by an
+   * interface; JLS 8.10/9.5), and ACCESSIBLE from the importer
+   * (static-on-demand imports include only accessible static
+   * members — a private or non-static member class is silently not
+   * imported and the legal package reading stays). NO type member:
+   * the import silently imports nothing for the name (a field of
+   * the name never affects the classification) — FALSE. MULTIPLE
+   * type members: an ambiguous declaration — retain. A BINARY-ONLY
+   * prefix retains (fail-closed, the existing binary-lane receipt).
    */
   private static boolean staticOnDemandPrefixDeclaresMember(
-      SourceMetadataScanner scanner,
-      String prefixQualified, String qualifier) {
-    String lastSegment =
-        prefixQualified.substring(prefixQualified.lastIndexOf('.') + 1);
-    for (SourceMetadataScannerState.SourceFile walked
-        : walkedSources(scanner)) {
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(walked)) {
-        if (!qualifier.equals(type.name())) {
-          continue;
-        }
-        String render = SourceMetadataScanner.typeContaining(
-            walked, type.start());
-        // The member's render ends with $qualifier and its
-        // enclosing chain contains the prefix's last segment as a
-        // level — the simple positional check: the render contains
-        // the prefix type's simple name as the immediate encloser.
-        if (render.endsWith("$" + qualifier)
-            && render.contains(lastSegment)) {
-          return true;
-        }
-      }
+      SourceMetadataScanner scanner, String prefixQualified,
+      String qualifier, String importerPackage) {
+    WildcardBindingUniverse.ResolvedType prefix =
+        resolveDotted(scanner, prefixQualified);
+    if (prefix == null) {
+      return true;
     }
-    return false;
+    List<SourceMetadataScannerState.TypeInfo> members =
+        directMembersOf(prefix.file(), prefix.declaredName(),
+            prefix.declarationStart(), qualifier);
+    if (members.size() != 1) {
+      return members.size() > 1;
+    }
+    SourceMetadataScannerState.TypeInfo member = members.get(0);
+    return WildcardBindingSuppliers.staticEligible(prefix.file(), member)
+        && WildcardBindingSuppliers.prefixAccessibleToImporter(
+            prefix.file(), member.start(), importerPackage);
   }
 
   /**

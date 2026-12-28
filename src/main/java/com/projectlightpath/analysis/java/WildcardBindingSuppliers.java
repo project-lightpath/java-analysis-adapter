@@ -490,7 +490,11 @@ final class WildcardBindingSuppliers {
    * and confined to {@code static} statements ending at a
    * semicolon.
    */
-  private static boolean accessibleStaticFieldOnPrefix(
+  // Package-private (the CR5 qualifier-guard consult — visibility
+  // only, the declarationPrefixForModifiers precedent): the
+  // single-static arm reads the prefix's field members to classify
+  // the imported member's kind.
+  static boolean accessibleStaticFieldOnPrefix(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile typeFile,
       String declared,
@@ -1538,6 +1542,24 @@ final class WildcardBindingSuppliers {
       return true;
     }
     SourceMetadataScannerState.TypeInfo member = inheritedTypes.get(0);
+    // The resolved superclass's OWN edges validated before the member
+    // clear (javac-probed: `Mid extends FinalBase` draws "cannot
+    // inherit from final" — Mid is error-typed, so its member cannot
+    // supply; a skipped validation would reach the member
+    // conjunction and mint the confirm over rejected source). The
+    // shared hierarchyEdgesValid walk; the consult is bounded by a
+    // DEFENSIVE COPY of the threaded set seeded with the resolved
+    // identity — the mutual-recursion arc (this consult ->
+    // hierarchyEdgesValid -> the resolution consults -> the supplier
+    // lane -> this consult) terminates at the re-entrant edge
+    // (fail-closed abstain, the deeper-hierarchy rule).
+    Set<String> guarded = new HashSet<>(
+        inProgress == null ? java.util.Set.of() : inProgress);
+    guarded.add(resolved.file().path() + "#"
+        + resolved.declarationStart());
+    if (!hierarchyEdgesValid(scanner, resolved, guarded)) {
+      return true;
+    }
     // The staticEligible gate mirrors the direct-member branch:
     // conditional on staticRequired. REGISTERED RESIDUAL: every
     // in-tree caller passes staticRequired=true (the two static
