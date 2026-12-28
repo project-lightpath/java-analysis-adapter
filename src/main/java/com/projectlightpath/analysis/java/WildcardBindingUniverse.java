@@ -1703,6 +1703,17 @@ final class WildcardBindingUniverse {
    * abstention governs).
    */
   private static ExtendsClause extendsClauseOf(String header) {
+    // (probed H23/IMPWLK under the pinned 17.0.21.1+2): a DIRECT
+    // type-argument wildcard in EITHER clause slice is javac-rejected
+    // in every supertype position ("unexpected type") — present with
+    // NO names (the parse-error shape), never the typeNames-stripped
+    // clean spelling a SHADOWED definite could mint over rejected
+    // source. The header is literal-masked but NOT comment-stripped
+    // at this site (the D3-T8 divergence) — a commented "?" abstains
+    // too, the fail-safe direction.
+    if (textualWildcardInClauses(header)) {
+      return new ExtendsClause(true, true, List.of());
+    }
     int extendsIndex = topLevelKeywordIndex(header, "extends", 0);
     boolean implementsClause = topLevelKeywordIndex(header, "implements", 0)
         >= 0;
@@ -1761,6 +1772,21 @@ final class WildcardBindingUniverse {
       return new ExtendsClause(true, true, List.of());
     }
     boolean isInterface = "interface".equals(kind);
+    // (probed IMPWLK, the 18b row): a WILDCARD- or ARRAY-bearing
+    // CLASS-kind implements entry is present-but-never-admitted —
+    // the same rejected-CU gate the extends entries carry below.
+    // Without it the walk lane's inherited-member SHADOWED fires
+    // BEFORE the implements abstention (the 4-before-4b order) over
+    // javac-rejected source. Interface prefixes are exempt (their
+    // implementsEntries ARE the extends list, consumed below).
+    if (!isInterface) {
+      for (PermitsAstIndex.SupertypeEntry entry
+          : facts.implementsEntries()) {
+        if (entry.wildcardPresent() || entry.arrayPresent()) {
+          return new ExtendsClause(true, true, List.of());
+        }
+      }
+    }
     List<PermitsAstIndex.SupertypeEntry> ext = isInterface
         ? facts.implementsEntries() : facts.extendsEntries();
     List<PermitsAstIndex.SupertypeEntry> impl = isInterface
@@ -6655,7 +6681,12 @@ final class WildcardBindingUniverse {
     List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (facts == null) {
-      return true;
+      // The TEXTUAL degradation (the singleTypeImportFqns precedent,
+      // the F2 rework's narrowing): a source with NO import-bearing
+      // text can have no static member names in scope — FALSE; any
+      // import token or unicode-escape spelling present without
+      // facts RETAINS (the unenumerable residual, fail-closed).
+      return importBearingTextPresent(file);
     }
     for (PermitsAstIndex.ImportFact fact : facts) {
       if (!fact.staticImport() || fact.errorSentinel()) {
@@ -6876,6 +6907,27 @@ final class WildcardBindingUniverse {
    * not own the file) retains — the fail-closed direction of the
    * guard's registered residual.
    */
+  /**
+   * True when the literal-masked source carries ANY import-bearing
+   * text: an identifier-bounded {@code import} token, or a
+   * unicode-escape spelling (the {@code \u0069mport} family — the
+   * CR3 sentinel receipts; a real escape survives the literal mask,
+   * which blanks string literals). NULL import facts over
+   * import-bearing text retain fail-closed; a source with none of
+   * it provably declares no imports at all (the compact-no-imports
+   * lane, the F2 rework's Other control).
+   */
+  private static boolean importBearingTextPresent(
+      SourceMetadataScannerState.SourceFile file) {
+    String masked = SourceMetadataScannerFileExtracts.of(file)
+        .literalMaskedSource();
+    return java.util.regex.Pattern
+        .compile("(?<![\\p{javaJavaIdentifierPart}])import"
+            + "(?![\\p{javaJavaIdentifierPart}])")
+        .matcher(masked).find()
+        || masked.contains("\\u");
+  }
+
   private static boolean onDemandImportedQualifierExists(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
@@ -6883,8 +6935,12 @@ final class WildcardBindingUniverse {
     List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (facts == null) {
-      // Fail closed: the on-demand enumeration is unestablishable.
-      return true;
+      // Fail closed ONLY over import-bearing text (the F2 rework's
+      // narrowing, the static-arm twin): the on-demand enumeration
+      // is unestablishable when imports exist but the facts are
+      // unavailable — a source with no import text provably has no
+      // on-demand package.
+      return importBearingTextPresent(file);
     }
     Set<String> onDemandPackages = new HashSet<>();
     for (PermitsAstIndex.ImportFact fact : facts) {
