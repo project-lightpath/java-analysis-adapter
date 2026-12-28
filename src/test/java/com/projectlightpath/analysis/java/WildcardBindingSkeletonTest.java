@@ -91,8 +91,41 @@ final class WildcardBindingSkeletonTest {
    */
   private WildcardBindingResolution.Verdict seamVerdict(Path fixtureRoot)
       throws IOException {
+    return seamAdjudication(fixtureRoot).verdict();
+  }
+
+  /**
+   * The seam-level ADJUDICATION (verdict plus reason snapshot) — the
+   * visibility pin for the decline channel: the guard collects its
+   * name-independent reason into the entry-gate abstention list, so
+   * the decline is observable even when no route fact survives to
+   * carry the fact-level marker.
+   */
+  private WildcardBindingResolution.Adjudication seamAdjudication(
+      Path fixtureRoot) throws IOException {
+    SourceMetadataScanner scanner = new SourceMetadataScanner(seamContext(fixtureRoot));
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    AnnotationSurfaceRegistry.AnnotationSurfaceRow row = AnnotationSurfaceRegistry.row(
+        AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path");
+    return WildcardBindingResolution.adjudicate(
+        new WildcardBindingResolution.Site(
+            scanner, file, "demo.Usage", file.source(), false, false, null),
+        "Path", AnnotationSurfaceRegistry.canonicalSet(row));
+  }
+
+  /**
+   * The javac mirror over one fixture root — the compile-health pin
+   * channel for the cells whose premise is a CLEAN or ERRORED
+   * compilation unit.
+   */
+  private JavacSourceSymbolIndex seamMirror(Path fixtureRoot) {
+    return JavacSourceSymbolIndex.of(seamContext(fixtureRoot)).orElseThrow();
+  }
+
+  private AnalysisContext seamContext(Path fixtureRoot) {
     Path repository = fixtureRoot.getParent().getParent();
-    AnalysisContext.Builder builder = AnalysisContext.builder()
+    return AnalysisContext.builder()
         .id("k316-seam")
         .framework(AnalysisContext.Framework.QUARKUS)
         .frameworkVersion("3.40.1")
@@ -107,16 +140,8 @@ final class WildcardBindingSkeletonTest {
         .provenance(AnalysisContext.Provenance.forTesting())
         .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
             "quarkus-rest-annotations", "source_annotations",
-            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
-    SourceMetadataScanner scanner = new SourceMetadataScanner(builder.build());
-    SourceMetadataScannerState.SourceFile file =
-        scanner.sourceFile("demo.Usage").orElseThrow();
-    AnnotationSurfaceRegistry.AnnotationSurfaceRow row = AnnotationSurfaceRegistry.row(
-        AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path");
-    return WildcardBindingResolution.adjudicate(
-        new WildcardBindingResolution.Site(
-            scanner, file, "demo.Usage", file.source(), false, false, null),
-        "Path", AnnotationSurfaceRegistry.canonicalSet(row)).verdict();
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .build();
   }
 
   /**
@@ -1863,5 +1888,61 @@ final class WildcardBindingSkeletonTest {
         "the different-type import keeps the conflict: " + reasons);
     assertTrue(!reasons.contains("duplicate_single_type_import:Path"),
         "the ignored self-import never enters the duplicate count: " + reasons);
+  }
+
+  /**
+   * The escaped static import beside the single-type import: the CU
+   * is COMPILED_ERRORS (javac rejects the escaped static import
+   * itself — a static import takes only accessible static members),
+   * so the seam must never mint a binding verdict over a file with no
+   * javac binding. The decline rides the kind-consult abstention
+   * channel: the escape sits inside import territory, so the
+   * facts-gated escape reason does not fire — the ImportTree facts
+   * carry the statement javac-grounded and the sentinel prefix stays
+   * in the kind consult (the dedupe against the folded-static cells:
+   * this pins the channel, never a sibling re-derivation). The route
+   * VALUE lane admits: the qualified class mapping and the
+   * single-type-import-bound method mapping are javac-grounded and
+   * the import-position escape does not arm the facts-gated
+   * route-lane guards — the BINDING/VALUE split is the pin, and the
+   * seam's ambiguity surfaces at BOTH visibility channels (the
+   * adjudication reasons above and the route fact's
+   * wildcard-ambiguous marker below).
+   */
+  @Test
+  void escapedStaticImportBesideSingleTypeDeclinesAtTheSeam()
+      throws IOException {
+    Path root = root("escaped-static-import");
+    write(root, "com/other/Path.java",
+        "package com.other;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java",
+        usage("import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "import static com.other.\\u0050ath;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    WildcardBindingResolution.Adjudication adjudication =
+        seamAdjudication(root);
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .contains("compiler.err.static.imp.only.classes.and.interfaces"),
+        "compile-health premise: the CU is COMPILED_ERRORS — javac "
+            + "rejects the escaped static import itself");
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the seam declines over a CU javac rejects — never a minted "
+            + "binding verdict; adjudication: " + adjudication);
+    assertTrue(adjudication.reasons().stream()
+            .anyMatch(reason -> reason.startsWith("static_import_kind_unresolved")),
+        "the decline is VISIBLE at the kind-consult abstention channel "
+            + "(the facts-gated escape reason does not fire for an "
+            + "import-position escape); reasons: " + adjudication.reasons());
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("route_values_wildcard_ambiguous",
+        routeAbstentionCode(facts, CALLEE),
+        "the value lane admits the javac-grounded values and the seam's "
+            + "ambiguity surfaces at the fact channel too — BOTH "
+            + "visibility channels carry the decline, never a fabricated "
+            + "PROVEN value");
   }
 }

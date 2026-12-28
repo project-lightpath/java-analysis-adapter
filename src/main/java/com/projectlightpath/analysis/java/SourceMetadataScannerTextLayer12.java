@@ -466,19 +466,42 @@ static boolean hasModifier(String block, String modifier) {
                 // A potentially relevant UNESCAPED import line the
                 // bounded parsers DROPPED (a malformed body, or an
                 // unterminated line at EOF) is never proof the simple
-                // Produces is unshadowed — decline the admit. The
-                // arm is FAIL-OPEN on escape-bearing files: an
-                // escape-spelled single-type import naming Produces is
-                // invisible to every raw conjunct here (the relevance
-                // check, the shadow arms, and the unparsed probe all
-                // read the unfolded text), and the arm carries no
-                // escape fail-close — the simple-name admit can mint
-                // a producer whose binding an escaped import owns.
-                // The ledger's open row carries the trace and the
-                // fix shape (the @Query admission's requesting-file
-                // fail-close is the parity template; the bean-scan
-                // seam design change rides a follow-up slice).
-                && !MintArbitration.unparsedImportMentions(scanner, file, "Produces"));
+                // Produces is unshadowed — decline the admit.
+                && !MintArbitration.unparsedImportMentions(scanner, file, "Produces")
+                // DECLINE CORRECTION: the WILDCARD-DEPENDENT
+                // admit declines on an escape-bearing requesting file —
+                // the BLANKET view, mirroring the arbiter's own
+                // always-run conjunct at wildcardSimpleNameAdmitted's
+                // tail: an escape-folded
+                // single-type import naming Produces is invisible to
+                // every raw conjunct here (the relevance check, the
+                // shadow arms, and the unparsed probe all read the
+                // unfolded text), so the admit would mint a producer
+                // whose binding an escaped import owns. The
+                // wildcard-dependency is INLINED with the MEMOIZED
+                // escape guard FIRST, for cost: the conjunct's OWN
+                // added cost is zero on
+                // escape-free files (the memoized guard short-circuits
+                // before the explicit check; the arm's pre-existing
+                // conjuncts — importsCdiProducer, unparsedImportMentions
+                // — still run per occurrence exactly as before, and the
+                // explicit check follows that same per-occurrence
+                // shape, running only on escape-bearing files — the
+                // rare lane); an explicit
+                // canonical import is provable textually and stays
+                // UNGATED (JLS 6.4.1). The QUALIFIED
+                // contains arm consults QCR, whose own escape decline
+                // (the facts-gated view, the consult's first conjunct)
+                // owns that arm's fail-close. NO scanner-null gate: the
+                // guard reads the
+                // FILE's raw source, so the degradation call shape
+                // fail-closes too. The over-decline is BY DESIGN (a
+                // missed admit, never a false DEFINITE).
+                && !(MintArbitrationImportGuards.unicodeEscapePresent(
+                        scanner, file)
+                    && wildcardCdiImporter
+                    && !SourceMetadataScannerTextLayer05
+                        .explicitCdiProducerImport(file)));
   }
 
 static String selectedValue(String args, String attribute) {
