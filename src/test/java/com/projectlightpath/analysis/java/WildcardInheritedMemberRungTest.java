@@ -248,13 +248,14 @@ final class WildcardInheritedMemberRungTest {
     WildcardBindingResolution.Adjudication seam =
         seam("occurrence-sealed-array", root, "demo.Usage", false,
             "Path");
-    Assertions.assertNotEquals(
-        WildcardBindingResolution.Verdict.SHADOWED,
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
         seam.verdict(),
         "the array implements entry makes the occurrence's hierarchy"
             + " javac error-typed — the sealed-superinterface consult"
-            + " fails closed and the inherited member never shadows"
-            + " over the rejected source");
+            + " fails closed and the walk abstains over the rejected"
+            + " source, never a definite verdict (shadow or proven)"
+            + " over it");
   }
 
   /**

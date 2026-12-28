@@ -2874,7 +2874,8 @@ final class WildcardBindingUniverse {
    * name in the sibling's kind-paired supertype clause (the
    * implements clause of a class/record/enum sibling; the extends
    * clause of an interface sibling) that RESOLVES in the declared
-   * universe must be an INTERFACE — a resolved class is javac   * "interface expected here" (the probes30 P1/P2 receipts) and
+   * universe must be an INTERFACE — a resolved class is javac
+   * "interface expected here" (the probes30 P1/P2 receipts) and
    * errors the whole CU. ABSTAINING or unresolvable names are
    * IGNORED: they may be legal classpath interfaces (the
    * classpath-blindness over-decline guard — an over-broad
@@ -5959,37 +5960,13 @@ final class WildcardBindingUniverse {
         supertype.declarationStart());
     PermitsAstIndex.TypeFacts targetFacts = parsedFactsAt(
         supertype.file(), supertype.declarationStart());
-    // Round-5 union (the plan-§4 uniform gate, SEALED arm): a
-    // recovered-but-error-typed SEALED target reaches the permits
-    // consult ungated (the facts gate below fired only on
-    // !targetIsSealed) — the textual permits read over an
-    // error-typed header can misread presence (probe
-    // probes-round5/i3: `sealed class S permits { }` parses with
-    // errors); reject before the consult.
-    if (targetFacts != null && targetFacts.parseErrorsInHeader() > 0) {
+    // The implements-target pre-gates (plan-§4 uniform gate, #399
+    // target-side, #404): an error-typed header, a never-admitted
+    // own-clause entry, or permits without sealed — all
+    // javac-rejected source, REJECT before the kind/sealed arms.
+    if (implementsTargetPreGateRejects(supertype, targetIsSealed,
+        targetFacts)) {
       return ImplementsTargetVerdict.REJECT;
-    }
-    // #404 (the r16-3 superclass-arm twin): a resolved implements
-    // target carrying permits WITHOUT the sealed modifier is
-    // javac-rejected source ("invalid permits clause") — reject
-    // before the kind/sealed checks; ordinary non-sealed targets
-    // fall through unchanged. The facts arm also rejects on
-    // parseErrorsInHeader > 0; the textual fallback gates the
-    // MALFORMED shape FIRST (malformedPermitsIndex reads -1 where
-    // positionalPermitsIndex alone would read absent over
-    // `permits {`).
-    if (!targetIsSealed) {
-      boolean permitsWithoutSealed;
-      if (targetFacts != null) {
-        permitsWithoutSealed = !targetFacts.permits().isEmpty();
-      } else {
-        String targetHeader = preparedHeaderOf(supertype);
-        permitsWithoutSealed = malformedPermitsIndex(targetHeader, 0) >= 0
-            || positionalPermitsIndex(targetHeader, 0) >= 0;
-      }
-      if (permitsWithoutSealed) {
-        return ImplementsTargetVerdict.REJECT;
-      }
     }
     // Every
     // resolved implements target must be INTERFACE-kind — a class
@@ -6017,6 +5994,55 @@ final class WildcardBindingUniverse {
       return ImplementsTargetVerdict.REJECT;
     }
     return ImplementsTargetVerdict.ADMIT;
+  }
+
+  /**
+   * The implements-target pre-gates (one named predicate, the
+   * PMD-forced extraction): a resolved target whose header window
+   * carries parse errors (recovered-but-error-typed — the textual
+   * permits read over it can misread presence), whose OWN
+   * kind-paired supertype clause carries a never-admitted entry
+   * (wildcard or array — javac attribution-rejected, parse-clean;
+   * the implements lane has no cyclic back-edge consult, so this
+   * gate is the lane's own fail-closed), or that carries permits
+   * WITHOUT the sealed modifier ("invalid permits clause") — all
+   * javac-rejected source: REJECT before the kind/sealed arms,
+   * never a clear over the error-typed hierarchy. The textual
+   * fallback gates the MALFORMED permits shape FIRST
+   * (malformedPermitsIndex reads -1 where positionalPermitsIndex
+   * alone would read absent over `permits {`).
+   */
+  private static boolean implementsTargetPreGateRejects(
+      WildcardBindingUniverse.ResolvedType supertype,
+      boolean targetIsSealed,
+      PermitsAstIndex.TypeFacts targetFacts) {
+    if (targetFacts != null && targetFacts.parseErrorsInHeader() > 0) {
+      return true;
+    }
+    if (targetFacts != null) {
+      for (PermitsAstIndex.SupertypeEntry entry
+          : "interface".equals(typeKind(supertype))
+              ? targetFacts.implementsEntries()
+              : targetFacts.extendsEntries()) {
+        if (entry.wildcardPresent() || entry.arrayPresent()) {
+          return true;
+        }
+      }
+    }
+    if (!targetIsSealed) {
+      boolean permitsWithoutSealed;
+      if (targetFacts != null) {
+        permitsWithoutSealed = !targetFacts.permits().isEmpty();
+      } else {
+        String targetHeader = preparedHeaderOf(supertype);
+        permitsWithoutSealed = malformedPermitsIndex(targetHeader, 0) >= 0
+            || positionalPermitsIndex(targetHeader, 0) >= 0;
+      }
+      if (permitsWithoutSealed) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
