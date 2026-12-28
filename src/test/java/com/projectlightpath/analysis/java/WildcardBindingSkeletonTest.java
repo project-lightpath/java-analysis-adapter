@@ -1945,4 +1945,61 @@ final class WildcardBindingSkeletonTest {
             + "visibility channels carry the decline, never a fabricated "
             + "PROVEN value");
   }
+
+  /**
+   * The RESOLUTION twin of {@code escapedStaticImportBesideSingleType
+   * DeclinesAtTheSeam} : the escaped static
+   * import becomes LEGAL — the holder declares a nested annotation
+   * type {@code Path} (the parent's {@code com.other.Path} holder is
+   * rejected by javac itself), and the single-type import beside it
+   * is DROPPED (a resolved single-static import beside a single-type
+   * import of the same simple name is a JLS 7.5.1/7.5.3 compile
+   * error — the shape cannot be both "BesideSingleType" and CLEAN).
+   * The CU compiles CLEAN (the jakarta types are in-scan stubs), so
+   * the seam resolves the static import's PROVEN shadow over the
+   * on-demand supply (JLS 6.4.1) — a BINDING verdict, never the
+   * kind-consult abstention.
+   */
+  @Test
+  void escapedStaticImportResolvesAtTheSeam() throws IOException {
+    Path root = root("escaped-static-resolves");
+    write(root, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "jakarta/ws/rs/GET.java",
+        "package jakarta.ws.rs;\npublic @interface GET { }\n");
+    write(root, "com/other/Holder.java",
+        "package com.other;\n"
+            + "public class Holder {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java", usage(
+        "import jakarta.ws.rs.*;\n"
+            + "import static com.other.Holder.\\u0050ath;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    WildcardBindingResolution.Adjudication adjudication =
+        seamAdjudication(root);
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "compile-health premise: the escaped static import DECODES to the "
+            + "legal import static com.other.Holder.Path (JLS 3.3) — the "
+            + "CU compiles CLEAN");
+    assertEquals(WildcardBindingResolution.Verdict.SHADOWED,
+        adjudication.verdict(),
+        "the seam resolves the static import's PROVEN shadow over the "
+            + "on-demand supply (JLS 6.4.1) — a binding verdict, never the "
+            + "kind-consult abstention; adjudication: " + adjudication);
+    assertTrue(adjudication.reasons().stream()
+            .noneMatch(reason ->
+                reason.startsWith("static_import_kind_unresolved")),
+        "the kind consult RESOLVES the decoded import — no kind-consult "
+            + "abstention rides the slot; reasons: " + adjudication.reasons());
+    // The resolved shadow OWNS the method's @Path binding (Holder.Path,
+    // not jakarta's) — the method route legitimately drops; the class
+    // route stays via its QUALIFIED @jakarta.ws.rs.Path mapping. The
+    // parent cell's [/api/items] observable is the ABSTENTION lane's
+    // (values admitted under ambiguity); this is the RESOLVED lane's.
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+  }
 }

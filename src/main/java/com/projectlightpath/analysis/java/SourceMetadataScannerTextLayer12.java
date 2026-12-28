@@ -497,8 +497,8 @@ static boolean hasModifier(String block, String modifier) {
                 // FILE's raw source, so the degradation call shape
                 // fail-closes too. The over-decline is BY DESIGN (a
                 // missed admit, never a false DEFINITE).
-                && !(MintArbitrationImportGuards.unicodeEscapePresent(
-                        scanner, file)
+                && !(EscapeResolutionConsult.declineStands(
+                        scanner, file, ownerTypeName, "Produces")
                     && wildcardCdiImporter
                     && !SourceMetadataScannerTextLayer05
                         .explicitCdiProducerImport(file)));

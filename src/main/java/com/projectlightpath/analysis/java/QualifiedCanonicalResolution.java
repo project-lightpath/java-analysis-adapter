@@ -118,7 +118,21 @@ final class QualifiedCanonicalResolution {
     String root = qualifiedName.substring(0, dot);
     if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
             scanner, file)) {
-      return true;
+      // The consult: a facts-gated escape-bearing file the mirror
+      // provably compiled clean resolves through the decoded views —
+      // a decoded same-CU/enclosing-chain member or same-package
+      // top-level type named root PROVES the shadow (the decline
+      // stands); none — the qualified canonical resolves. The NULL-
+      // scanner lane keeps the decline (mirror-unavailable by
+      // construction — the TL16 capture's null-wrapper residual).
+      if (scanner == null
+          || !EscapeResolutionConsult.blindnessLifted(scanner, file)) {
+        return true;
+      }
+      return EscapeResolutionConsult.decodedFileDeclaresTypeNamed(
+                 scanner, file, ownerTypeName, root)
+          || EscapeResolutionConsult.decodedSamePackageNamesake(
+                 scanner, file, root);
     }
     if (!SourceMetadataScanner.importedTypes(root, file).isEmpty()) {
       return true;

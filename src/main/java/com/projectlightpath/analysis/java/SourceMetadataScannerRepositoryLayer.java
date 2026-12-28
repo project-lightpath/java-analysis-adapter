@@ -197,8 +197,22 @@ abstract class SourceMetadataScannerRepositoryLayer
    * reach's business).
    */
   private boolean queryAdmissionEscapeReach(SourceFile file) {
+    // The consult's CLOSURE RULE: a LIFTED deciding file CLOSES
+    // its reach term — the terms consult the GATE ONLY, never decoded
+    // views; the abstention never fires over a lifted, probe-matched
+    // file, and the decoded answers live ONLY in the admission's arms
+    // (queryAnnotated). The requesting term closes on lift ONLY when
+    // the member correspondence holds (every raw method matches
+    // exactly one mirror member and the counts agree — the annotation
+    // surfaces are provable); on ANY ambiguity the term keeps its
+    // raw decline open (ambiguity = unprovable surface = the
+    // abstention, never a DEFINITE default backing).
     if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-        (SourceMetadataScanner) this, file)) {
+            (SourceMetadataScanner) this, file)
+        && !(EscapeResolutionConsult.blindnessLifted(
+                 (SourceMetadataScanner) this, file)
+            && EscapeResolutionConsult.memberCorrespondenceHolds(
+                 (SourceMetadataScanner) this, file))) {
       return true;
     }
     // A single-static import of a member named Query whose holder does
@@ -215,8 +229,14 @@ abstract class SourceMetadataScannerRepositoryLayer
     boolean siblingEscape = files().stream()
         .filter(candidate -> candidate.packageName().equals(file.packageName()))
         .filter(candidate -> !candidate.typeName().equals(file.typeName()))
-        .anyMatch(candidate -> MintArbitrationImportGuards.unicodeEscapePresent(
-            (SourceMetadataScanner) this, candidate));
+        // The consult, per-deciding-file: a LIFTED sibling's term
+        // CLOSES (its decoded view feeds the admission's same-package
+        // arm instead — the closure rule); an unlifted sibling keeps
+        // the raw decline.
+        .anyMatch(candidate -> MintArbitrationImportGuards
+            .unicodeEscapePresent((SourceMetadataScanner) this, candidate)
+            && !EscapeResolutionConsult.blindnessLifted(
+                (SourceMetadataScanner) this, candidate));
     if (siblingEscape) {
       return true;
     }
@@ -224,8 +244,11 @@ abstract class SourceMetadataScannerRepositoryLayer
       Optional<SourceFile> superFile = files().stream()
           .filter(candidate -> candidate.typeName().equals(superType))
           .findFirst();
+      // The same per-deciding-file closure for the SUPER file.
       if (superFile.isPresent()
           && MintArbitrationImportGuards.unicodeEscapePresent(
+              (SourceMetadataScanner) this, superFile.get())
+          && !EscapeResolutionConsult.blindnessLifted(
               (SourceMetadataScanner) this, superFile.get())) {
         return true;
       }
@@ -249,14 +272,30 @@ abstract class SourceMetadataScannerRepositoryLayer
 
   /** Matches only the canonical Spring Data query annotation, not lookalikes. */
   boolean queryAnnotated(SourceFile file, MethodInfo method) {
+    String owner = typeContaining(
+        file, declarationStart(file, method.start()));
     if (!canonicalAnnotationOccurrences(
         // #301 (PLAN-301 D5): a METHOD ANNOTATION BLOCK — BODY scope.
         // The runtime instance is always the concrete scanner (the
         // layer chain has no other instantiation) — the cast is safe.
         (SourceMetadataScanner) this, InheritedShadowScope.BODY,
-        file, typeContaining(file, declarationStart(file, method.start())),
+        file, owner,
         method.annotationBlock(), "Query",
         SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS, false).isEmpty()) {
+      // The consult's decoded-shadow veto: an escape-spelled
+      // same-CU/enclosing member, same-package top-level, or
+      // inherited-member Query namesake the raw occurrence walk
+      // cannot see OWNS the visible spelling — the admission declines
+      // as a PROVEN namesake shadow (the visible-namesake path's own
+      // downstream: the plain CRUD backing, no escape marker).
+      // Inert on unlifted files (the decoded views are empty).
+      if (EscapeResolutionConsult.decodedFileDeclaresTypeNamed(
+              (SourceMetadataScanner) this, file, owner, "Query")
+          || EscapeResolutionConsult.decodedSamePackageNamesake(
+              (SourceMetadataScanner) this, file, "Query")
+          || decodedInheritedQueryMemberType(file)) {
+        return false;
+      }
       return true;
     }
     // A bare @Query spelling can also be canonically supplied by an
@@ -266,7 +305,15 @@ abstract class SourceMetadataScannerRepositoryLayer
     // type, a type declared in the same compilation unit, or an inherited
     // member type of an app-declared extended interface.
     if (!bareQuerySpelling(method.annotationBlock())) {
-      return false;
+      // The consult's decoded occurrence arm: an escape-spelled
+      // @Query the raw probes cannot see resolves through the
+      // mirror's rendered annotation names (the :139-146 fabrication
+      // shape) — the matched member's canonical Spring Query
+      // annotation admits; a decoded LOCAL Query or none keeps the
+      // plain path. Ambiguity cannot mint: the reach's requesting
+      // term keeps its raw decline open whenever the correspondence
+      // fails (the closure rule), so the abstention carries.
+      return queryDecodedAnnotated(file, method);
     }
     if (!importedTypes("Query", file).isEmpty()) {
       return false;
@@ -297,14 +344,30 @@ abstract class SourceMetadataScannerRepositoryLayer
     // bare-@Query admission for the whole package (the over-decline
     // direction; per-sibling narrowing is future work).
     boolean requestingEscapeBlind = MintArbitrationImportGuards
-        .unicodeEscapeOutsideImports((SourceMetadataScanner) this, file);
+        .unicodeEscapeOutsideImports((SourceMetadataScanner) this, file)
+        // The consult: a lifted, probe-matched requesting file
+        // is not blind (the closure rule's requesting term — the SAME
+        // conjunct the abstention reach rides; the arm-parity drift
+        // rule holds by construction, one predicate two consumers).
+        && !(EscapeResolutionConsult.blindnessLifted(
+                 (SourceMetadataScanner) this, file)
+            && EscapeResolutionConsult.memberCorrespondenceHolds(
+                 (SourceMetadataScanner) this, file));
     boolean samePackageQuery = requestingEscapeBlind
         || files().stream()
             .filter(candidate -> candidate.packageName().equals(file.packageName()))
             .filter(candidate -> !candidate.typeName().equals(file.typeName()))
             .anyMatch(candidate -> candidate.simpleTypeName().equals("Query")
-                || MintArbitrationImportGuards.unicodeEscapePresent(
-                    (SourceMetadataScanner) this, candidate));
+                // The consult, per-deciding-file: an unlifted
+                // sibling keeps the raw decline; a LIFTED sibling's
+                // decoded top-level view PROVES the namesake shadow
+                // (or its absence — the benign-escape admit resumes).
+                || (MintArbitrationImportGuards.unicodeEscapePresent(
+                        (SourceMetadataScanner) this, candidate)
+                    && !EscapeResolutionConsult.blindnessLifted(
+                        (SourceMetadataScanner) this, candidate))
+                || EscapeResolutionConsult.decodedSamePackageNamesake(
+                        (SourceMetadataScanner) this, candidate, "Query"));
     if (samePackageQuery) {
       return false;
     }
@@ -328,7 +391,15 @@ abstract class SourceMetadataScannerRepositoryLayer
     // fail-close. The runtime
     // instance is always the concrete scanner, so the cast is safe.
     if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-        (SourceMetadataScanner) this, file)) {
+            (SourceMetadataScanner) this, file)
+        // The consult: a lifted requesting file's own decoded
+        // same-file view decides — a decoded Query namesake PROVES
+        // the shadow (the decline stands); none, and the admit
+        // proceeds. Unlifted files keep the interim fail-close.
+        && !(EscapeResolutionConsult.blindnessLifted(
+                 (SourceMetadataScanner) this, file)
+            && !EscapeResolutionConsult.decodedFileDeclaresTypeNamed(
+                     (SourceMetadataScanner) this, file, null, "Query"))) {
       return false;
     }
     // A single-static import of a member annotation named Query binds
@@ -440,19 +511,79 @@ abstract class SourceMetadataScannerRepositoryLayer
       Optional<SourceFile> superFile = files().stream()
           .filter(candidate -> candidate.typeName().equals(superType))
           .findFirst();
-      // An escape-spelled declaration in the EXTENDED interface is
-      // invisible to the raw-view declaresQueryType scan below — fail
-      // closed for an escape-bearing super file.
-      if (superFile.isPresent()
-          && (MintArbitrationImportGuards.unicodeEscapePresent(
-                  (SourceMetadataScanner) this, superFile.get())
-              || declaresQueryType(
-                  SourceMetadataScannerFileExtracts.of(superFile.get())
-                      .literalMaskedSource()))) {
+      if (superFile.isEmpty()) {
+        continue;
+      }
+      SourceFile superSource = superFile.get();
+      // The consult, per-deciding-file: an escape-bearing SUPER
+      // file the mirror provably compiled clean resolves through the
+      // decoded member view (an escaped Query member type PROVES the
+      // inherited shadow; none — this super file does not decline);
+      // the degradation lanes keep the raw fail-close.
+      if (MintArbitrationImportGuards.unicodeEscapePresent(
+              (SourceMetadataScanner) this, superSource)) {
+        if (!EscapeResolutionConsult.blindnessLifted(
+                (SourceMetadataScanner) this, superSource)) {
+          return true;
+        }
+        if (EscapeResolutionConsult.decodedFileDeclaresTypeNamed(
+                (SourceMetadataScanner) this, superSource, superType, "Query")) {
+          return true;
+        }
+        continue;
+      }
+      if (declaresQueryType(
+          SourceMetadataScannerFileExtracts.of(superSource)
+              .literalMaskedSource())) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * The decoded inherited-member Query shadow (the consult's
+   * occurrence-veto arm): an app-declared extended interface whose
+   * LIFTED file declares a decoded Query member type. Inert on
+   * unlifted super files (the decoded view is empty) — the raw
+   * reach term keeps the decline there.
+   */
+  private boolean decodedInheritedQueryMemberType(SourceFile file) {
+    for (String superType : extendedFragmentInterfaces(file)) {
+      Optional<SourceFile> superFile = files().stream()
+          .filter(candidate -> candidate.typeName().equals(superType))
+          .findFirst();
+      if (superFile.isPresent()
+          && EscapeResolutionConsult.decodedFileDeclaresTypeNamed(
+              (SourceMetadataScanner) this, superFile.get(), superType, "Query")) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The decoded occurrence arm of the @Query admission (the
+   * consult): the matched mirror member's rendered annotations carry
+   * a canonical Spring Data Query — the escape-spelled @Query shape
+   * the raw probes cannot see. Ambiguity returns FALSE here and the
+   * abstention carries through the reach's correspondence conjunct
+   * (never a DEFINITE default backing over an unprovable surface).
+   */
+  private boolean queryDecodedAnnotated(SourceFile file, MethodInfo method) {
+    if (!EscapeResolutionConsult.blindnessLifted(
+        (SourceMetadataScanner) this, file)) {
+      return false;
+    }
+    Optional<List<String>> annotations =
+        EscapeResolutionConsult.decodedMemberAnnotationNames(
+            (SourceMetadataScanner) this, file,
+            method.name(), method.start());
+    if (annotations.isEmpty()) {
+      return false;
+    }
+    return annotations.get().stream()
+        .anyMatch(SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS::contains);
   }
 
   /** Checks for a bare @Query spelling (not a qualified or lookalike name). */

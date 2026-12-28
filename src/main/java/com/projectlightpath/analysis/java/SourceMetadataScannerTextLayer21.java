@@ -59,10 +59,13 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
     // genuine absence — the offset-blind fallback's ungated
     // explicit-import admit (the TL14 imported-arm residual) must not
     // mint the binding an escape-invisible declaration owns. The
-    // escape-free path keeps the fallback (owner not found is a real
-    // absence there); the lexical arm's answers returned above.
-    if (MintArbitrationImportGuards.unicodeEscapePresent(
-        (SourceMetadataScanner) this, sourceFile)) {
+    // consult lifts the decline on a mirror-clean file (a
+    // decoded namesake still declines — declineStands carries the
+    // fold); the escape-free path keeps the fallback (owner not
+    // found is a real absence there); the lexical arm's answers
+    // returned above.
+    if (EscapeResolutionConsult.declineStands(
+        (SourceMetadataScanner) this, sourceFile, null, reference)) {
       return Optional.empty();
     }
     // (The LOCAL trigger is the blanket approximation: on
@@ -98,18 +101,11 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
     if (importedSourceTypes.size() > 1) {
       return Optional.empty();
     }
-    // The same-package arm of resolveContractType fail-closes on an
-    // escape-bearing requesting file: an escape-spelled single-type
-    // import of the
-    // same simple name shadows the same-package type (JLS 6.4.1) and
-    // is invisible to the raw import scan — the sibling escape guards
-    // in this file carry the same class. Unlike the TL14 same-package
-    // arm (which stays ungated — its escape-hybrid matrix consumers
-    // regress under a blanket hoist, probed), this arm has no
-    // escape-bearing legitimate consumer: the lane stayed green with
-    // the gate in place, probed.
-    if (MintArbitrationImportGuards.unicodeEscapePresent(
-        (SourceMetadataScanner) this, sourceFile)) {
+    // The same-package arm of resolveContractType declines on an
+    // escape-bearing requesting file the consult did not lift (a
+    // decoded namesake owns the binding, or the degradation lanes).
+    if (EscapeResolutionConsult.declineStands(
+        (SourceMetadataScanner) this, sourceFile, null, normalized)) {
       return Optional.empty();
     }
     List<String> samePackage = files().stream()
@@ -135,18 +131,17 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
         return lexical.size() == 1 ? Optional.of(lexical.get(0)) : Optional.empty();
       }
     }
-    // The wholesale escape decline: an escape-bearing compilation
-    // unit's import and declaration view is unprovable (an
-    // escape-spelled single-type import, extends clause, or same-CU
-    // declaration is invisible to every raw scan and outranks the
-    // arms below, JLS 6.4.1), so the owner lookup fails closed —
-    // never a lower-precedence fall-through binding. The LEXICAL arm
-    // above stays exempt: its local and direct answers read same-file
-    // declarations the masked view genuinely sees, and its inherited
-    // sub-arm rides resolveParentType's ungated-arm residual
-    // below.
-    if (MintArbitrationImportGuards.unicodeEscapePresent(
-        (SourceMetadataScanner) this, sourceFile)) {
+    // The wholesale escape decline, closed by the consult: an
+    // escape-bearing compilation unit the mirror provably compiled
+    // clean resolves through the decoded views — a decoded same-CU/
+    // enclosing-chain member or same-package top-level namesake of
+    // the normalized name still owns the binding (JLS 6.4.1 — the
+    // decline stands); none, and the arms below run over the
+    // facts-decoded imports exactly like the escape-free lane. The
+    // degradation lanes keep the interim decline. The LEXICAL arm
+    // above stays exempt (its own receipt).
+    if (EscapeResolutionConsult.declineStands(
+        (SourceMetadataScanner) this, sourceFile, null, normalized)) {
       return Optional.empty();
     }
     List<String> imported = importedTypes(normalized, sourceFile);
@@ -210,9 +205,13 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
       return declared.get(0);
     }
     // An escape-spelled single-type import shadows the on-demand
-    // import for a PARENT spelling too — fail closed identically.
-    if (MintArbitrationImportGuards.unicodeEscapePresent(
-        (SourceMetadataScanner) this, reference.file())) {
+    // import for a PARENT spelling too — the decline stands UNLESS
+    // the consult lifts the blindness (a decoded same-CU or
+    // same-package namesake of the parent spelling still declines —
+    // the declineStands fold); the degradation lanes keep the
+    // interim fail-close.
+    if (EscapeResolutionConsult.declineStands(
+        (SourceMetadataScanner) this, reference.file(), null, spelling)) {
       return null;
     }
     List<String> onDemand = new ArrayList<>(onDemandImportedTypes(spelling, reference.file()));

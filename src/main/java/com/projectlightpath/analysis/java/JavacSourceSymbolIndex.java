@@ -93,7 +93,8 @@ final class JavacSourceSymbolIndex {
       Map<Path, List<String>> errorCodesByFile,
       Map<Path, List<ErrorCodeRow>> errorLinesByFile,
       long wallMillis,
-      long peakHeapBytes) {
+      long peakHeapBytes,
+      java.util.Set<Path> compiledUnits) {
     this.typesByFile = typesByFile;
     this.typesByCanonical = typesByCanonical;
     this.typesByBinary = typesByBinary;
@@ -103,7 +104,13 @@ final class JavacSourceSymbolIndex {
     this.errorLinesByFile = errorLinesByFile;
     this.wallMillis = wallMillis;
     this.peakHeapBytes = peakHeapBytes;
+    this.compiledUnits = compiledUnits;
   }
+
+  /** The compiled-unit paths, absolute-normalized (retained from the
+   *  build's unit list; empty on a failed build — the belt beside
+   *  the buildFailed() conjunct of the consult's gate). */
+  private final java.util.Set<Path> compiledUnits;
 
   /**
    * Reports whether the index seam is enabled. Default ON (issue #66);
@@ -143,6 +150,20 @@ final class JavacSourceSymbolIndex {
     }
     return typesByFile.getOrDefault(
         sourceFile.toAbsolutePath().normalize(), List.of());
+  }
+
+  /**
+   * TRUE when the path was one of the index's compiled units — the
+   * POSITIVE membership conjunct of the consult's gate
+   * (errorCodesFor-emptiness alone cannot distinguish a CLEAN file
+   * from an UNSEEN one; a failed build retains the empty set).
+   */
+  boolean compiledUnit(Path sourceFile) {
+    if (sourceFile == null) {
+      return false;
+    }
+    return compiledUnits.contains(
+        sourceFile.toAbsolutePath().normalize());
   }
 
   /** Returns the annotations declared in one package-info.java unit. */
@@ -332,7 +353,11 @@ final class JavacSourceSymbolIndex {
         extractor.scan(unit, null);
       }
       JavacSourceSymbolIndex index =
-          extractor.finish(diagnostics, errorCodesByFile, errorLinesByFile, startNano,
+          extractor.finish(diagnostics, errorCodesByFile, errorLinesByFile,
+              unitFiles.stream()
+                  .map(path -> path.toAbsolutePath().normalize())
+                  .collect(java.util.stream.Collectors.toUnmodifiableSet()),
+              startNano,
               Math.max(heapBefore, heapUsed()));
       COMPILATIONS.incrementAndGet();
       return index;
@@ -361,7 +386,8 @@ final class JavacSourceSymbolIndex {
     return new JavacSourceSymbolIndex(
         Map.of(), Map.of(), Map.of(), Map.of(), List.copyOf(diagnostics), Map.of(),
         Map.of(),
-        elapsedMillis(startNano), Math.max(heapBefore, heapUsed()));
+        elapsedMillis(startNano), Math.max(heapBefore, heapUsed()),
+        java.util.Set.of());
   }
 
   private static long elapsedMillis(long startNano) {
@@ -700,6 +726,7 @@ final class JavacSourceSymbolIndex {
     JavacSourceSymbolIndex finish(
         List<IndexDiagnostic> diagnostics, Map<Path, List<String>> errorCodesByFile,
         Map<Path, List<ErrorCodeRow>> errorLinesByFile,
+        java.util.Set<Path> compiledUnits,
         long startNano, long peakHeap) {
       List<TypeInfo> all = typesByFile.values().stream()
           .flatMap(List::stream)
@@ -714,7 +741,8 @@ final class JavacSourceSymbolIndex {
           copyOfLists(packageAnnotationsByFile), List.copyOf(diagnostics),
           copyOfCodeLists(errorCodesByFile),
           JavacMemberDiagnostics.copyOfRows(errorLinesByFile),
-          elapsedMillis(startNano), peakHeap);
+          elapsedMillis(startNano), peakHeap,
+          java.util.Set.copyOf(compiledUnits));
     }
 
     /** Deep-copies the per-file error-code lists (no live aliases escape). */

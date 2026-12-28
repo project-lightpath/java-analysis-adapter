@@ -1971,7 +1971,9 @@ final class WsQualifiedAnnotationNameTest {
         QualifiedCanonicalResolution.qualifiedCanonicalRootShadows(
             null, escaped, null, false, "jakarta.enterprise.inject.Vetoed"),
         "the DECLINE pin at the predicate surface: an escape-bearing "
-            + "requesting file is treated as root-shadowed (fail closed)");
+            + "requesting file is treated as root-shadowed (the NULL-scanner "
+            + "lane — mirror-unavailable by construction; the scanner-bearing "
+            + "twin carries the consult's resolution)");
     List<String> escapedFamilies = SourceMetadataScannerTextLayer18
         .qualifierNames(escaped, "@jakarta.enterprise.inject.Vetoed void m();");
     assertEquals(List.of("jakarta.enterprise.inject.Vetoed"), escapedFamilies,
@@ -1991,7 +1993,7 @@ final class WsQualifiedAnnotationNameTest {
 
   /**
    * The RESOLUTION twin of {@code qualifiedCanonicalConsultDeclines
-   * EscapeBearingFiles} (PLAN-425 §4.1 row 7): the same benign-escape
+   * EscapeBearingFiles} : the same benign-escape
    * file on a SCANNER-BEARING surface — the consult lifts the
    * facts-gated decline on a mirror-clean file and the qualified
    * canonical RESOLVES (not shadowed), never the fail-closed

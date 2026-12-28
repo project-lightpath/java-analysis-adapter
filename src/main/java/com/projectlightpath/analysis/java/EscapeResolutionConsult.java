@@ -1,0 +1,333 @@
+package com.projectlightpath.analysis.java;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * The consult — the DECLINE's proper closure: an escape-bearing file
+ * the javac mirror PROVABLY
+ * compiled clean resolves through the mirror's DECODED views instead
+ * of the always-run declines; the decline survives exactly the
+ * degradation lanes (mirror-unavailable, failed index, unseen file,
+ * null facts, COMPILED_ERRORS, null scanner). NO DECODER: javac's
+ * own two views — the parse facts (imports, already consumed by the
+ * facts-first arms) and the compiled elements (declarations, member
+ * annotations) — are the consult's only inputs; a textual JLS 3.3
+ * decode would reintroduce escape-formed comments (the
+ * {@link MintArbitration} javadoc's own receipt).
+ *
+ * <p>Every predicate is EMPTY/FALSE on an unlifted file, so wiring
+ * them beside a raw guard never changes the degradation lanes'
+ * behavior. All mirror lookups are map reads after the one per-context
+ * build; the verdicts memoize under the
+ * {@link MintArbitrationImportGuards#fileScoped} pattern (per
+ * (scanner, file, conjunct)) — the per-occurrence consults stay O(1).
+ */
+final class EscapeResolutionConsult {
+
+  private EscapeResolutionConsult() {}
+
+  /**
+   * TRUE when the file's escape blindness is LIFTED. ALL conjuncts:
+   * the scanner is non-null (a null scanner has no context — the
+   * null-scanner lanes keep the decline); the mirror is present
+   * (flag-on); the index build did not fail (a failed build serves
+   * present-with-empty-maps and would read as "clean"); the file IS
+   * one of the mirror's compiled units (positive membership — an
+   * unseen file's errorCodesFor also reads empty); the unit compiled
+   * CLEAN; the parse facts are authoritative (non-null — the
+   * coverage-guarded parse, an index INDEPENDENT of the mirror).
+   */
+  static boolean blindnessLifted(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    if (scanner == null) {
+      return false;
+    }
+    return MintArbitrationImportGuards.fileScoped(
+        scanner, file, "", "consultLift",
+        () -> liftedUncached(scanner, file));
+  }
+
+  private static boolean liftedUncached(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    Optional<JavacSourceSymbolIndex> mirror =
+        JavacSourceSymbolIndex.of(scanner.context);
+    if (mirror.isEmpty()) {
+      return false;
+    }
+    JavacSourceSymbolIndex index = mirror.get();
+    if (index.buildFailed() || !index.compiledUnit(file.path())) {
+      return false;
+    }
+    if (!index.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty()) {
+      return false;
+    }
+    return SourceMetadataScannerFileExtracts.importFacts(file) != null;
+  }
+
+  /**
+   * TRUE when the escape-blind decline must STAND at a blanket-view
+   * admit site (the arbiter tail, the producer admit, the on-demand
+   * owner/reference admits, the java.lang known-shape admits): the
+   * file is not lifted, or a decoded same-CU/enclosing-chain member
+   * or same-package top-level namesake owns the binding the raw arms
+   * cannot see (JLS 6.4.1 — the decoded namesake PROVES the shadow;
+   * decline-direction on every fold).
+   */
+  static boolean declineStands(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, String simpleName) {
+    if (!MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
+      return false;
+    }
+    if (!blindnessLifted(scanner, file)) {
+      return true;
+    }
+    return decodedFileDeclaresTypeNamed(scanner, file, ownerTypeName, simpleName)
+        || decodedSamePackageNamesake(scanner, file, simpleName);
+  }
+
+  /**
+   * The file's DECODED type declarations (mirror {@code typesIn}):
+   * top-level and nested, simple names; LOCAL/ANONYMOUS entries are
+   * EXCLUDED (they are present in typesIn but are not in scope at
+   * headers/member positions — an over-veto class; mirrors
+   * JavacSourceSymbolIndex's own isLocalOrAnonymous filter). Empty
+   * on any unlifted file.
+   */
+  static List<String> decodedTypeNamesIn(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    if (!blindnessLifted(scanner, file)) {
+      return List.of();
+    }
+    List<String> names = new ArrayList<>();
+    for (JavacSourceSymbolIndex.TypeInfo type : mirrorTypes(scanner, file)) {
+      if (type.nestingKind().equals("LOCAL")
+          || type.nestingKind().equals("ANONYMOUS")) {
+        continue;
+      }
+      names.add(simpleNameOf(type.binaryName()));
+    }
+    return names;
+  }
+
+  /**
+   * One decoded namesake probe: TRUE when the mirror declares a type
+   * named {@code simpleName} in the file — same-CU/enclosing-chain
+   * scope when {@code ownerTypeName} is given (the type is top-level,
+   * or a member of the owner or one of its {@code $}-enclosing
+   * types), any non-local scope when null. FALSE on any unlifted
+   * file. Member types OF local classes carry nestingKind MEMBER and
+   * survive the exclusion — over-veto, decline-direction, the §8
+   * residual.
+   */
+  static boolean decodedFileDeclaresTypeNamed(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, String simpleName) {
+    if (!blindnessLifted(scanner, file)) {
+      return false;
+    }
+    for (JavacSourceSymbolIndex.TypeInfo type : mirrorTypes(scanner, file)) {
+      if (type.nestingKind().equals("LOCAL")
+          || type.nestingKind().equals("ANONYMOUS")) {
+        continue;
+      }
+      if (!simpleNameOf(type.binaryName()).equals(simpleName)) {
+        continue;
+      }
+      if (ownerTypeName == null || inEnclosingChain(type, ownerTypeName)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The decoded SAME-PACKAGE namesake probe: TRUE when some
+   * same-package file's decoded view declares a TOP-LEVEL type named
+   * {@code simpleName} (the raw same-package arm includes the
+   * requesting CU's own top-level type; so does this). Per-deciding-
+   * file: an unlifted sibling contributes nothing and its raw
+   * reach term keeps the decline (the wiring's lockstep).
+   */
+  static boolean decodedSamePackageNamesake(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName) {
+    if (scanner == null) {
+      return false;
+    }
+    return MintArbitrationImportGuards.fileScoped(
+        scanner, file, simpleName, "consultSamePackage",
+        () -> samePackageUncached(scanner, file, simpleName));
+  }
+
+  private static boolean samePackageUncached(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName) {
+    for (SourceMetadataScannerState.SourceFile candidate : scanner.files()) {
+      if (!candidate.packageName().equals(file.packageName())) {
+        continue;
+      }
+      if (!blindnessLifted(scanner, candidate)) {
+        continue;
+      }
+      for (JavacSourceSymbolIndex.TypeInfo type
+          : mirrorTypes(scanner, candidate)) {
+        if (!type.nestingKind().equals("TOP_LEVEL")) {
+          continue;
+        }
+        if (simpleNameOf(type.binaryName()).equals(simpleName)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The decoded MEMBER-ANNOTATION probe (family 4): the mirror's
+   * rendered annotations for the member matching the raw method.
+   * MATCHING KEY: NAME FIRST (the raw extractor's start offsets sit
+   * in the leading trivia outside javac's member spans — probed on
+   * the twin-3 fixture: raw starts land 2-4 chars before the mirror
+   * spans, so span containment alone matches NOTHING); an exactly-one
+   * name match resolves directly; MULTIPLE same-named members
+   * (overloads, same-named members of nested types) fall to span
+   * containment as the disambiguator. NO unambiguous match ⇒ empty
+   * (ambiguity = unprovable surface = the abstention, never a
+   * DEFINITE default backing — the RepositoryLayer :139-146 probed
+   * shape). Empty on any unlifted file.
+   */
+  static Optional<List<String>> decodedMemberAnnotationNames(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String memberName, long declarationStart) {
+    if (!blindnessLifted(scanner, file)) {
+      return Optional.empty();
+    }
+    List<JavacSourceSymbolIndex.MemberInfo> byName = new ArrayList<>();
+    for (JavacSourceSymbolIndex.TypeInfo type : mirrorTypes(scanner, file)) {
+      for (JavacSourceSymbolIndex.MemberInfo member : type.members()) {
+        if (member.name().equals(memberName) && member.kind().equals("method")) {
+          byName.add(member);
+        }
+      }
+    }
+    JavacSourceSymbolIndex.MemberInfo matched = null;
+    if (byName.size() == 1) {
+      matched = byName.get(0);
+    } else if (byName.size() > 1) {
+      int spans = 0;
+      for (JavacSourceSymbolIndex.MemberInfo member : byName) {
+        if (member.position() == null) {
+          continue;
+        }
+        if (member.position().startOffset() <= declarationStart
+            && declarationStart <= member.position().endOffset()) {
+          spans++;
+          matched = member;
+        }
+      }
+      if (spans != 1) {
+        return Optional.empty();
+      }
+    }
+    if (matched == null || matched.annotations().isEmpty()) {
+      return Optional.of(List.of());
+    }
+    List<String> names = new ArrayList<>();
+    for (JavacSourceSymbolIndex.AnnotationInfo annotation
+        : matched.annotations()) {
+      names.add(annotation.canonicalName());
+    }
+    return Optional.of(names);
+  }
+
+  /**
+   * The REQUESTING file's member correspondence (family 4's
+   * probe-matched conjunct): the raw methods' NAME MULTISET equals
+   * the mirror's method-kind member NAME MULTISET — the raw and
+   * decoded views see the same member set (up to the extractors'
+   * offset conventions and nesting attribution, probed on the twin-3
+   * fixture: the escaped member-type declaration's methods parse as
+   * raw methods of the outer type while the mirror records them on
+   * the nested type — the multiset is invariant to both). A MISSING
+   * mirror method (an escape-spelled method declaration — a hidden
+   * surface) or a missing raw method breaks the equality — the reach
+   * keeps its raw decline and the abstention carries. FALSE on any
+   * unlifted file.
+   */
+  static boolean memberCorrespondenceHolds(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    if (!blindnessLifted(scanner, file)) {
+      return false;
+    }
+    List<String> rawNames = new ArrayList<>();
+    for (SourceMetadataScannerState.MethodInfo method
+        : SourceMetadataScannerTextLayer13.methods(file)) {
+      rawNames.add(method.name());
+    }
+    List<String> mirrorNames = new ArrayList<>();
+    for (JavacSourceSymbolIndex.TypeInfo type : mirrorTypes(scanner, file)) {
+      for (JavacSourceSymbolIndex.MemberInfo member : type.members()) {
+        if (member.kind().equals("method")) {
+          mirrorNames.add(member.name());
+        }
+      }
+    }
+    java.util.Collections.sort(rawNames);
+    java.util.Collections.sort(mirrorNames);
+    return rawNames.equals(mirrorNames);
+  }
+
+  private static List<JavacSourceSymbolIndex.TypeInfo> mirrorTypes(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    Optional<JavacSourceSymbolIndex> mirror =
+        JavacSourceSymbolIndex.of(scanner.context);
+    if (mirror.isEmpty()) {
+      return List.of();
+    }
+    return mirror.get().typesIn(file.path());
+  }
+
+  /** The binary name's simple segment (after the last {@code $} or dot). */
+  private static String simpleNameOf(String binaryName) {
+    int cut = Math.max(binaryName.lastIndexOf('$'),
+        binaryName.lastIndexOf('.'));
+    return cut < 0 ? binaryName : binaryName.substring(cut + 1);
+  }
+
+  /**
+   * TRUE when the type is top-level in its compilation unit or a
+   * member of the owner's {@code $}-enclosing chain (in scope at the
+   * owner's body, JLS 6.3) — the canonical and binary spellings both
+   * match (the owner identity carries either form).
+   */
+  private static boolean inEnclosingChain(
+      JavacSourceSymbolIndex.TypeInfo type, String ownerTypeName) {
+    if (type.nestingKind().equals("TOP_LEVEL")) {
+      return true;
+    }
+    String chain = ownerTypeName;
+    while (chain != null && !chain.isBlank()) {
+      if (type.canonicalName().equals(chain + "$" + simpleNameOf(type.binaryName()))
+          || type.binaryName().equals(chain + "$" + simpleNameOf(type.binaryName()))) {
+        return true;
+      }
+      int cut = Math.max(chain.lastIndexOf('$'), chain.lastIndexOf('.'));
+      chain = cut < 0 ? null : chain.substring(0, cut);
+    }
+    return false;
+  }
+}

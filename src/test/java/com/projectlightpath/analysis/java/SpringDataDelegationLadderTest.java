@@ -778,11 +778,13 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * An escape-declined @Query must not receive a DEFINITE default
-   * CRUD backing: the wildcard admission was declined on an escape
-   * guard, so the method's execution route is unestablishable — the
-   * backing abstains (UNRESOLVED with the decline reason), never
-   * SimpleJpaRepository with DEFINITE certainty.
+   * The post-consult resolution of the former abstention cell: the
+   * benign-escape SIBLING compiles CLEAN (its escape decodes, no
+   * Query declaration), so the consult closes its reach term and the
+   * wildcard admission resumes — the query delegation fact mints,
+   * never the proxy-identity abstention. The degradation lanes
+   * (mirror-unavailable, COMPILED_ERRORS siblings) keep the
+   * abstention — the flag-off slice's cells pin those.
    */
   @Test
   void escapeDeclinedQueryAbstainsInsteadOfDefiniteCrudBacking()
@@ -801,25 +803,16 @@ class SpringDataDelegationLadderTest {
         """));
     SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
     assertEquals(
-        "spring-data-proxy:demo.AccountRepository#findAll",
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
         findAll.callee(),
-        "the escape-declined query method's backing abstains to the "
-            + "proxy identity");
-    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
-        "the abstention's certainty");
-    assertTrue(findAll.limitation().contains("escape-blind"),
-        "the abstention's reason names the escape decline: "
-            + findAll.limitation());
-    assertTrue(findAll.limitation().contains("unprovable"),
-        findAll.limitation());
-    assertEquals("spring_data_query_admission_declined",
-        findAll.evidence().stream()
+        "post-#409: the benign-escape sibling no longer declines the "
+            + "admission — the query delegation fact mints");
+    assertEquals("", findAll.evidence().stream()
             .filter(item -> item.attributes().containsKey("diagnosticCode"))
             .map(item -> item.attributes().get("diagnosticCode"))
             .findFirst().orElse(""),
-        "the decline's machine-readable marker rides the fact — the "
-            + "prose limitation can drift, the diagnostic cannot: "
-            + findAll.evidence());
+        "the escape abstention's machine-readable marker is absent — the "
+            + "decline channel never fired on the lifted sibling");
   }
 
   /**
@@ -1019,8 +1012,9 @@ class SpringDataDelegationLadderTest {
             + "invisible escaped declaration (pre-decline, the reference "
             + "tree's fabricated fact)");
     assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
-        "the DECLINE is the repository layer's answer for escape-bearing "
-            + "files (the over-decline is BY DESIGN, closure #409)");
+        "the decline SURVIVES the #425 consult — the requesting file is "
+            + "COMPILED_ERRORS by harness construction (the degradation "
+            + "lane; the clean-lane twin carries the resolution)");
     assertEquals("spring_data_query_admission_declined",
         findAll.evidence().stream()
             .filter(item -> item.attributes().containsKey("diagnosticCode"))
@@ -1067,10 +1061,9 @@ class SpringDataDelegationLadderTest {
             + "the raw probes, never the AbstractStringBasedJpaQuery mint "
             + "over it");
     assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
-        "the escape-bearing SUPER-FILE declines the wildcard admission — "
-            + "the requesting file is escape-free, so the super-file check "
-            + "owns the fail-close solely (the over-decline is BY DESIGN, "
-            + "closure #409)");
+        "the decline SURVIVES the #425 consult — the SUPER-FILE is "
+            + "COMPILED_ERRORS by harness construction (the degradation "
+            + "lane; the clean-lane twin carries the resolution)");
     assertEquals("spring_data_query_admission_declined",
         findAll.evidence().stream()
             .filter(item -> item.attributes().containsKey("diagnosticCode"))
@@ -1081,19 +1074,12 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * The ESCAPE twin of {@code samePackageQueryAnnotationShadowsThe
-   * WildcardImport}: the escape-bearing same-package sibling declines
-   * the wildcard admission — the arm fires on the sibling's escape
-   * PRESENCE (javac-truth: the escaped Query declaration also shadows
-   * the on-demand import, JLS 6.4.1, so the admitted path would mint
-   * the AbstractStringBasedJpaQuery delegation over it — the
-   * fabricated fact), and the merged wholesale-decline design
-   * ABSTAINS the backing to the proxy identity. The benign-escape
-   * presence pin (a sibling whose only escape is a local-variable
-   * spelling, no Query declaration, declining identically) is
-   * COVERED on main by {@code escapeDeclinedQueryAbstains
-   * InsteadOfDefiniteCrudBacking} — this cell adds the invisible
-   * escaped-declaration shape (the over-decline is BY DESIGN).
+   * The post-consult resolution of the former DECLINE cell: the
+   * deciding SIBLING (`class SiblingHolder` + the escaped
+   * `@interface Query`, both package-private) compiles CLEAN, so its
+   * reach term closes and the admission's decoded same-package view
+   * PROVES the namesake shadow — the visible-namesake parent's
+   * observable (SimpleJpaRepository, DEFINITE, no escape marker).
    */
   @Test
   void escapedSamePackageQueryTypeDeclinesTheWildcardImport()
@@ -1113,28 +1099,25 @@ class SpringDataDelegationLadderTest {
         """));
     SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
     assertEquals(
-        "spring-data-proxy:demo.AccountRepository#findAll",
+        "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
         findAll.callee(),
-        "the escape-bearing same-package sibling declines the wildcard "
-            + "admission — the escaped Query declaration is invisible to "
-            + "the raw probes, and the abstention never mints the "
-            + "AbstractStringBasedJpaQuery delegation over it");
-    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
-        "the DECLINE is the repository layer's answer for an "
-            + "escape-bearing same-package sibling (the over-decline is "
-            + "BY DESIGN, closure #409)");
-    assertEquals("spring_data_query_admission_declined",
-        findAll.evidence().stream()
+        "post-#409: the decoded same-package namesake proves the shadow — "
+            + "the visible-namesake parent's observable, never the "
+            + "AbstractStringBasedJpaQuery mint over it");
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
+        "the shadow is PROVEN on the lifted sibling — the abstention "
+            + "survives only the degradation lanes");
+    assertEquals("", findAll.evidence().stream()
             .filter(item -> item.attributes().containsKey("diagnosticCode"))
             .map(item -> item.attributes().get("diagnosticCode"))
             .findFirst().orElse(""),
-        "the decline's machine-readable marker rides the fact — the prose "
-            + "limitation can drift, the diagnostic cannot");
+        "the escape abstention channel never fires on the lifted file — "
+            + "the decline's machine-readable marker is absent");
   }
 
   /**
    * The RESOLUTION twin of {@code escapedSameCompilationUnitQueryType
-   * DeclinesTheWildcardImport} (PLAN-425 §4.1 row 3): the same
+   * DeclinesTheWildcardImport} : the same
    * escaped same-CU Query declaration on a CORRECTLY-NAMED,
    * stub-resolvable fixture (the §4.0 delta — the parent's harness
    * fixture is errors-lane and pins the degradation lane) compiles
@@ -1177,7 +1160,7 @@ class SpringDataDelegationLadderTest {
 
   /**
    * The RESOLUTION twin of {@code escapedInheritedQueryMemberType
-   * DeclinesTheWildcardImport} (PLAN-425 §4.1 row 4): the
+   * DeclinesTheWildcardImport} : the
    * escape-bearing SUPER-FILE compiles CLEAN (the §4.0 delta —
    * correctly named, stub-resolvable), so the consult lifts the
    * super-file decline and the decoded inherited member type proves
@@ -1225,7 +1208,7 @@ class SpringDataDelegationLadderTest {
 
   /**
    * The RESOLUTION twin of {@code escapedSamePackageQueryTypeDeclines
-   * TheWildcardImport} (PLAN-425 §4.1 row 5): the escape-bearing
+   * TheWildcardImport} : the escape-bearing
    * same-package SIBLING compiles CLEAN (the §4.0 delta), so the
    * consult lifts the sibling decline and the decoded same-package
    * namesake proves the shadow — the visible same-package parent's
@@ -1293,8 +1276,8 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * The CLEAN-lane harness for the #409 resolution twins (PLAN-425
-   * §4.0): correctly-named fixture files plus in-scan stub sources
+   * The CLEAN-lane harness for the resolution twins (the plan's
+   * fixture-harness delta): correctly-named fixture files plus in-scan stub sources
    * carrying the Spring Data types the fixture references (a Query
    * annotation INSIDE the wildcard's package, so the on-demand
    * supply is javac-real; a bare JpaRepository supertype) — the

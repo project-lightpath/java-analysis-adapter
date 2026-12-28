@@ -19020,10 +19020,10 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * The family-1 arming cell (PLAN-425 §4.2): a benign escape on a
+   * The family-1 arming cell : a benign escape on a
    * mirror-CLEAN file must not cost the wildcard-bound marker admit —
    * the arbiter's always-run escape conjunct (the
-   * {@code wildcardSimpleNameAdmitted} tail) lifts through the #409
+   * {@code wildcardSimpleNameAdmitted} tail) lifts through the
    * consult and the D1 wildcard mint resumes. k222's shape, escaped,
    * with the jakarta types in-scan so the compilation unit is CLEAN
    * (the consult's GREEN pass is itself the clean-mirror receipt —
@@ -24932,6 +24932,61 @@ final class FrameworkEntrypointFactsTest {
                 + "declines; file: " + fileName);
       }
     }
+  }
+
+  /**
+   * The family-2 arming cell (re-derived per its
+   * contingency (ii): the planned JAAT Spring-wildcard shape is a
+   * PINS-NOTHING fixture — the Spring @Configuration/@Bean WILDCARD
+   * admit declines pre-existing, probed escape-free with in-scan
+   * stubs AND with explicit imports minting; the TL12 conjunct's own
+   * lane is the CDI {@code @Produces} admit this cell targets): a
+   * benign escape on a mirror-CLEAN file must not cost the
+   * wildcard-dependent producer admit — the conjunct lifts through
+   * the consult and the admit resumes (the k357s control's
+   * shape, escaped, with the jakarta stub in-scan so the compilation
+   * unit is CLEAN — the GREEN pass is itself the clean-mirror
+   * receipt, the admit resumes only when the gate lifts).
+   */
+  @Test
+  void benignEscapeWildcardProducerAdmitsUnderTheMirror() throws IOException {
+    Path root = quarkusRoot("quarkus-arming-produces/src/main/java");
+    write(root, "jakarta/enterprise/inject/Produces.java",
+        "package jakarta.enterprise.inject;\n"
+            + "public @interface Produces { }\n");
+    write(root, "demo/WidgetArmingProduces.java", """
+        package demo;
+        public class WidgetArmingProduces { }
+        """);
+    write(root, "demo/HostArmingProduces.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        public class HostArmingProduces {
+          int \\u0061ux = 1;
+          @Produces WidgetArmingProduces make() { return null; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        root, "quarkus-arming-produces-pins", 21);
+    SourceMetadataScannerState.SourceFile file = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString()
+            .equals("HostArmingProduces.java"))
+        .findFirst().orElseThrow();
+    JavacSourceSymbolIndex mirror =
+        JavacSourceSymbolIndex.of(scanner.context).orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the benign escape DECODES and the "
+            + "jakarta stub resolves through the wildcard — the file "
+            + "compiles CLEAN");
+    SourceMetadataScannerState.MethodInfo make =
+        SourceMetadataScanner.methods(file).stream()
+            .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
+    assertTrue(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            scanner, file, scanner.ownerTypeFor(file, make),
+            make.annotationBlock()),
+        "post-#409: the benign escape no longer declines the "
+            + "wildcard-dependent @Produces admit on a mirror-clean file");
   }
 
   /**

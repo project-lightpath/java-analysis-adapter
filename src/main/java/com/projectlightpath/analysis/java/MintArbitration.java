@@ -434,9 +434,14 @@ final class MintArbitration {
       return false;
     }
     // An escape-bearing requesting file declines the whole wildcard
-    // path: its import lines are unmatchable-raw — the textual layer
-    // cannot see the imports an escaped spelling owns.
-    return !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file);
+    // path UNLESS the consult lifts the blindness: a file the
+    // mirror provably compiled clean resolves through the decoded
+    // views (a decoded same-CU/enclosing-chain member or same-package
+    // namesake still vetoes — the declineStands fold); the
+    // degradation lanes (mirror-unavailable, failed index, unseen
+    // file, null facts, COMPILED_ERRORS) keep the interim decline.
+    return !EscapeResolutionConsult.declineStands(
+        scanner, file, owner, simpleName);
   }
 
   /**
