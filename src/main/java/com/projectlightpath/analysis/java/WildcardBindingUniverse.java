@@ -5744,12 +5744,40 @@ final class WildcardBindingUniverse {
    * ANY resolved sealed supertype rejects; a non-sealed prefix with an
    * ADMITTING sealed supertype validates; no sealed supertypes at all
    * falls back to R17-4.
-
-  /**
-   * The HEADER-THREADED form (round-3 union, 4/8-corroborated perf):
-   * {@code preBuiltHeader} is the caller's already-paid
-   * preparedHeaderOf chain — null means the consult builds its own
-   * (the once-and-thread discipline the Suppliers side established).
+   *
+   * <p>The F1 fold: the R17-4 fallback at the tail fires only when NO
+   * sealed direct supertype exists AT ALL — a resolved sealed
+   * SUPERCLASS means the modifier rule rides the SUPERCLASS admission
+   * and the implements consult must not re-apply the non-sealed reject
+   * over the legal shape. The admission loop is unchanged: a
+   * non-admitting sealed superinterface still retains (5023297648).
+   *
+   * <p>The #400 declaration-identity form: the
+   * {@code hierarchyEdgesValid} caller threads the SHARED
+   * resolved-identity set across the extends AND implements halves —
+   * an implements target resolving to a declaration the extends half
+   * already resolved is a repeated supertype ("repeated interface")
+   * and rejects. The SUPPLIER-LANE delegations mint FRESH sets: that
+   * divergence is a REGISTERED RESIDUAL (the #400 follow-up) —
+   * threading the caller's set through the supplier lane would
+   * false-retain a legal {@code interface D extends A, B}
+   * (implementsNames of an interface prefix IS its extends list, so
+   * the shared set self-dedups the very name the caller just
+   * resolved), so the cross-lane duplicate stays un-caught there by
+   * design until the follow-up separates the two lanes' identity
+   * scopes.
+   *
+   * <p>#399 entry gate: a wildcard token in the prefix's
+   * extends/implements clause SLICE retains — the consult consumes
+   * the always-textual {@link #implementsNames}, which strips the
+   * generic arguments ({@code I<?>} reads "I"); the textual-slice
+   * predicate is the facts lane's {@code wildcardPresent}
+   * observable, mirrored.
+   *
+   * <p>The HEADER-THREADED form: {@code preBuiltHeader} is the
+   * caller's already-paid preparedHeaderOf chain — null means the
+   * consult builds its own (the once-and-thread discipline the
+   * Suppliers side established).
    */
   static boolean sealedSuperinterfaceAdmits(
       SourceMetadataScanner scanner,
