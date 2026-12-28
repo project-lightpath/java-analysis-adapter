@@ -2867,7 +2867,7 @@ final class WildcardBindingUniverse {
         || anyEntryNeverAdmitted(facts.extendsEntries());
   }
 
-  /** #399: any entry of the list is present-but-never-admitted. */
+  /** Any entry of the list is present-but-never-admitted. */
   private static boolean anyEntryNeverAdmitted(
       List<PermitsAstIndex.SupertypeEntry> entries) {
     for (PermitsAstIndex.SupertypeEntry entry : entries) {
