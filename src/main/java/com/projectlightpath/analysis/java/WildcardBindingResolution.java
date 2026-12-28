@@ -362,7 +362,8 @@ final class WildcardBindingResolution {
     if (methodClause == TypeParameterState.NAMESAKE) {
       return Verdict.UNPROVABLE;
     }
-    // The INTERLEAVED owner-chain walk ( PLAN-347 §2.1 — the
+    // The INTERLEAVED owner-chain walk (the interleaved-order
+    // design): the
     // JLS 6.4.1 per-level order, replacing T-4's 2b-owner-chain +
     // rung-4 pair): each containment level, innermost first, is
     // consulted member(i) > tp(i) > inherited(i) — the probes
@@ -511,7 +512,7 @@ final class WildcardBindingResolution {
   }
 
   /**
-   * The the earlier identity rules (PLAN-320 §9c), extracted at the PMD
+   * The identity rules (the kind-gate split's design), extracted at the PMD
    * threshold (behavior identical, the placement documented per
    * AGENTS): the IDENTITY-SET collapse — one scanned import beside
    * TWO same-identity effective imports (import other.Parent.Path;
@@ -620,8 +621,7 @@ final class WildcardBindingResolution {
       Site site, TypeImportView view, String simpleName,
       Set<String> canonicalFqns, boolean sameTypeCollapse,
       boolean ambiguousOwner) {
-    // The  item-20 / B9 surgical suppression (the earlier review the earlier
-    // on , comment 4996330679): over an AMBIGUOUS owner render (a
+    // The surgical suppression over the AMBIGUOUS owner render (a
     // literal-$ collision) the MEMBER consult is render-keyed and
     // would read the WRONG declaration's members — skip ONLY it. The
     // in-file namesake rung (file-level) and the explicit-import arm
@@ -874,7 +874,7 @@ final class WildcardBindingResolution {
    * package — ALWAYS malformed, before the final name is
    * considered, the reason detail carrying the captured dot-joined
    * remainder). The two invisibility shapes stay REGISTERED on the
-   * parent  residual register (the PLAN-250 §10.3 whitespace
+   * parent  residual register (the whitespace
    * family): non-ASCII whitespace and the UNICODE-ESCAPE dot.
    */
   static List<String> malformedStaticImportReasons(
@@ -1102,7 +1102,8 @@ final class WildcardBindingResolution {
   }
 
   /**
-   * The INTERLEAVED owner-chain walk ( PLAN-347 §2.1): each
+   * The INTERLEAVED owner-chain walk (the interleaved-order
+   * design): each
    * containment level of the owner (GROUP F —
    * {@link WildcardBindingUniverse#declarationChain}, innermost
    * first) is consulted in the JLS 6.4.1 order
