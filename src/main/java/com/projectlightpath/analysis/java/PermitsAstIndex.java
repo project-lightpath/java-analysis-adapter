@@ -30,7 +30,7 @@ import javax.tools.SimpleJavaFileObject;
 import javax.tools.ToolProvider;
 
 /**
- * The #368 item-1 parse-only permits AST index (PLAN-368 §4): ONE
+ * The item-1 parse-only permits AST index (the plan §4): ONE
  * {@code JavacTask.parse()} pass over a source string derives every
  * syntax fact the permits-family migration consumes — kind, simple and
  * binary names, modifier flags (sealed / non-sealed structurally, never
@@ -44,7 +44,7 @@ import javax.tools.ToolProvider;
  * right mechanism for gates and admission decisions; the mint channel
  * stays textual-authoritative and is untouched by this index.
  *
- * <p>ERROR ATTRIBUTION (PLAN-368 §4, the round-3 receipt): a type's
+ * <p>ERROR ATTRIBUTION (the plan §4, the the): a type's
  * header window runs from the declaration start to the end of its
  * header (the {@code clauseEnd} discipline), NOT the
  * {@code SourcePositions} tree extent — for {@code class U extends B)
@@ -86,7 +86,7 @@ final class PermitsAstIndex {
       long end, boolean malformed) {}
 
   /**
-   * One extends/implements clause entry (the #368 item-4 shape, modeled
+   * One extends/implements clause entry (the item-4 shape, modeled
    * on {@link PermitsEntry}): the CLEAN NAME — type-use annotations and
    * generic arguments stripped by TREE DESCENT, never by string surgery
    * (probe receipts, pinned Temurin 17.0.21.1+2: an annotated
@@ -98,14 +98,14 @@ final class PermitsAstIndex {
    * folded {@code IdentifierTree} name) — plus its source span and
    * whether the name was extractable at all (recovered
    * {@code ErroneousTree}/empty entries are not: they read as the
-   * classpath shape the sibling gates already ignore, the #264
+   * classpath shape the sibling gates already ignore, the
    * sibling-side residual — an ARRAY entry is NOT that class, and
    * it is NOT extractable either: `I[]` takes the fallback branch
    * with an EMPTY spelling, because arrays are javac-rejected in
    * every supertype position at attribution time (parse-clean) —
-   * {@code arrayPresent} (#399) is the ONLY never-admitted marker
+   * {@code arrayPresent}  is the ONLY never-admitted marker
    * an array entry carries; the extractable-keyed filters never
-   * see it by name. {@code wildcardPresent} (#399) is set
+   * see it by name. {@code wildcardPresent}  is set
    * when the entry's OWN (first-level) type arguments contained a
    * wildcard ({@code I<?>} reduces to {@code I}; a DIRECT argument
    * wildcard is javac-rejected in every supertype clause position
@@ -244,7 +244,7 @@ final class PermitsAstIndex {
 
   /**
    * Parses one source string with the in-memory unit named after the
-   * FILE it came from (the #368 item-6 phantom-wrapper defect fix):
+   * FILE it came from (the item-6 phantom-wrapper defect fix):
    * under a 25+ JVM javac synthesizes the compact-unit implicit class
    * NAMED AFTER THE UNIT — with the pre-item-6 fixed name every such
    * wrapper was a phantom {@code class PermitsAstIndex} (the item-2
@@ -403,7 +403,7 @@ final class PermitsAstIndex {
     List<long[]> errors = errorPositions(collector, cut);
     String pkg = cut.getPackageName() == null
         ? "" : cut.getPackageName().toString();
-    // CodeRabbit round 1 (PR #381, the quick win): the mask is built
+    // CodeRabbit (PR, the quick win): the mask is built
     // ONCE per compilation unit — the per-declaration call made the
     // masking work O(D*N) in file size (every typeFacts call copied
     // and scanned the whole source). CodeRabbit r5019256419 (the
@@ -486,7 +486,7 @@ final class PermitsAstIndex {
 
   /**
    * True when the declaration itself or any enclosing class parses as
-   * LOCAL nesting (the #368 item-4 fact): a direct local class, a
+   * LOCAL nesting (the item-4 fact): a direct local class, a
    * member of one, or any deeper descendant — the parsed counterpart
    * of the textual containment walk through {@code isLocalType}.
    */
@@ -511,11 +511,11 @@ final class PermitsAstIndex {
    */
   private static SupertypeEntry supertypeEntry(
       SourcePositionsSpans spans, Tree t) {
-    // #399: the flag is computed BEFORE the cleanNameTree descent —
+    //: the flag is computed BEFORE the cleanNameTree descent —
     // the ParameterizedTypeTree branch below DISCARDS the type
     // arguments the wildcard scan reads.
     boolean wildcardPresent = containsWildcard(t);
-    // #399: an ARRAY entry is javac-rejected in every
+    //: an ARRAY entry is javac-rejected in every
     // supertype position at ATTRIBUTION time (parse-clean) — the
     // entry is never-admitted by its shape alone; the recovery
     // shapes (ErroneousTree, primitives) remain the classpath class.
@@ -552,7 +552,7 @@ final class PermitsAstIndex {
 
   /**
    * True when the type expression carries a DIRECT type-argument
-   * WILDCARD (#399): javac rejects a first-level argument wildcard in
+   * WILDCARD : javac rejects a first-level argument wildcard in
    * every supertype clause position — a class's implements, an
    * interface's or class's extends, and a permits entry (a parse
    * error). {@code G&lt;?[]&gt;} is likewise a parse error (the
@@ -619,7 +619,7 @@ final class PermitsAstIndex {
   }
 
   /**
-   * The DOTTED name of the declaration (the #368 item-5 fact): the
+   * The DOTTED name of the declaration (the item-5 fact): the
    * package, then the enclosing named-class chain of SIMPLE names
    * verbatim (a literal {@code $} inside one identifier preserved —
    * only the nesting JOINS become dots), joined with dots — the parsed
@@ -662,11 +662,11 @@ final class PermitsAstIndex {
   }
 
   /**
-   * The header window (PLAN-368 §4): declaration start through the end
+   * The header window (the plan §4): declaration start through the end
    * of the header — the position of the class body's opening brace when
    * present, else the tree end. This is the {@code clauseEnd}
    * discipline, NOT the {@code SourcePositions} tree extent (the
-   * round-3 receipt's boundary case).
+   * the receipt's boundary case).
    */
   private static Span headerWindow(
       String maskedSource, CompilationUnitTree cut, Trees trees, TreePath path) {
@@ -748,10 +748,10 @@ final class PermitsAstIndex {
 
   /**
    * The errors inside one span, INCLUSIVE of the end position (the
-   * #368 item-5 boundary receipt): the header window ends AT the
+   * item-5 boundary receipt): the header window ends AT the
    * body-opening brace, and a header that cannot terminate cleanly
    * (`class G extends Base< {`) has its recovery error reported
-   * exactly THERE — the round-3 boundary fact extended by one
+   * exactly THERE one
    * position. An error at the opening brace is always a
    * header-termination failure, never a body error (body errors sit
    * strictly after it).

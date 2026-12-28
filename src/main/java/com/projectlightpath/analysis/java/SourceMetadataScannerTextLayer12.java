@@ -56,7 +56,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
       return List.of();
     }
     boolean canonicalImport = importedTypes(simpleName, file).stream().anyMatch(canonical::contains);
-    // #246 item B (the memberTypeShadowsImport pattern, JLS 6.4.1/6.3):
+    // item B (the memberTypeShadowsImport pattern, JLS 6.4.1/6.3):
     // a simple spelling admits only when the name BINDS to the import
     // at the occurrence's scope. A MEMBER type with the annotation's
     // simple name shadows the single-type import inside its ENCLOSING
@@ -67,9 +67,9 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
     // any body-local scope, the K90 discipline). ownerTypeName == null
     // means the caller's wrapper has no owner in hand: the guard is
     // SKIPPED and the path keeps its pre-#246 behavior (the recorded
-    // wrapper residual — manifestations enumerated in PLAN-246 §B).
+    // wrapper residual — manifestations enumerated in the plan §B).
     //
-    // #301 (PLAN-301 D5): INHERITED member types shadow the import too
+    // (the plan D5): INHERITED member types shadow the import too
     // (JLS 6.4.1 precedence: inherited member types sit ABOVE the
     // single-type import; the on-demand import is already structurally
     // weaker — a simple spelling admits only through a canonical
@@ -77,12 +77,12 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
     // KIND, never the channel name: BODY (method parameter lists and
     // method annotation blocks) consults the owner's own inherited
     // members (IncludingSelf, JLS 6.3); HEADER (class-annotation
-    // blocks — the veto site's recorded #226-legacy boundary,
+    // blocks — the veto site's recorded-legacy boundary,
     // class-level co-annotations, canonicalPathDeclared's two
     // class-header sites) consults only the ENCLOSING CHAIN
     // (JDK-4901280: the type's own superclass is being named or not
     // yet in scope at its own header). A null scanner keeps the
-    // pre-#301 behavior (the wrapper residual, receipted in the
+    // pre-#301 behavior (the wrapper residual,
     // commit). PER-OCCURRENCE by construction: the qualified-canonical
     // pre-gate above admits a qualified spelling before this test can
     // blank it (the K222 whole-window-veto lesson), and a method
@@ -109,7 +109,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
                         annotationType(occurrence.source()))
                     == QualifiedCanonicalResolution.Verdict.NONE)
             || annotationType(occurrence.source()).equals(simpleName) && canonicalImport
-                // #246 §CR1 P1 (CR-1/CR-2, JLS 6.3): headerScoped swaps
+                // §CR1 P1 (CR-1/CR-2, JLS 6.3): headerScoped swaps
                 // the shadow scope for occurrences at a CLASS HEADER —
                 // a member namesake's scope (the class BODY) does not
                 // yet cover its own class header (JDK-4901280), so only proper
@@ -129,7 +129,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
   }
 
   /**
-   * The #301 D5 inherited member-type shadow: BODY consults the owner's
+   * The D5 inherited member-type shadow: BODY consults the owner's
    * own single-level inherited members plus the enclosing chain; HEADER
    * consults only the enclosing chain. A null scanner keeps the
    * pre-#301 behavior (the recorded wrapper residual).
@@ -150,7 +150,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
   }
 
   /**
-   * #246 item B: the member-type-shadows-import guard, ENCLOSING-CHAIN
+   * item B: the member-type-shadows-import guard, ENCLOSING-CHAIN
    * SCOPED: a member type named {@code simpleName} shadows the
    * single-type import at the occurrence only when its ENCLOSING type
    * is the occurrence's owner or an ancestor of it (the owner equals
@@ -169,13 +169,13 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
         continue;
       }
       if (ownerNestedInEnclosing(file, ownerTypeName, enclosing)
-          // The #443 D19/D20 enclosing-side IDENTITY tie (contract):
+          // The D19/D20 enclosing-side IDENTITY tie (contract):
           // the member's ACTUAL enclosing declaration (by position)
           // must contain the owner — the same conjunct as the
           // body-scoped form; it binds the NON-colliding identity
           // shapes (on the local-class render-collision shape the
           // encloser self-matches and the tie is vacuous there —
-          // that shape's handling is #431's).
+          // that shape's handling is's).
           && enclosingPositionallyContainsOwner(file, type, ownerTypeName)) {
         return true;
       }
@@ -184,18 +184,18 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
   }
 
   /**
-   * The #443 D19/D20 identity tie: true when the member's innermost
+   * The D19/D20 identity tie: true when the member's innermost
    * enclosing declaration by POSITION contains a declaration rendering
    * {@code ownerTypeName}. IDENTITY-
    * based, never count-based; a TOP-LEVEL namesake passes vacuously
    * (K154); straddle shapes DELIBERATELY over-shadow
    * (precision loss, never a false definite).
    */
-  // REGISTERED RESIDUAL (#443 D19/D20, owner #431; transplant-
+  // REGISTERED RESIDUAL (#443 D19/D20, owner; transplant-
   // required): the no-encloser arm returns TRUE (the vacuous
-  // top-level pass) — the cross-slice divergence is receipted on
-  // #431; this transplant carries the predicate as-designed.
-  // PROBE RECEIPT (S2a round-1 union, pinned 17.0.21.1+2): the
+  // top-level pass) — the cross-slice divergence is
+  //; this transplant carries the predicate as-designed.
+  // PROBE RECEIPT (S2a the, pinned 17.0.21.1+2): the
   // anyMatch is VACUOUS on its own motivating render-collision
   // shape — a local class L declared in Top renders
   // "p.Top$1L" at its own start (the ic3 $-ordinal), so the ENCLOSER
@@ -203,7 +203,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
   // L.start within [L.start,L.end)), and memberTypeShadowsImportFor
   // over a member of L with ownerTypeName "p.Top$1L" (a top-level
   // literal-$ type NOT in L's scope) reads TRUE — the false-shadow
-  // direction. The fix is #431's (the self-match exclusion);
+  // direction. The fix is's (the self-match exclusion);
   // behavior unchanged here per the owner disposition.
   // PERF RECEIPT (#408-family): the double typeDeclarations
   // materialization + the per-owner typeContaining recompute is
@@ -212,11 +212,11 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
       SourceFile file, SourceMetadataScannerState.TypeInfo member,
       String ownerTypeName) {
     SourceMetadataScannerState.TypeInfo innermost = null;
-    // RECEIPT (S2a round-1 union, LOW/maintainability): this
+    // RECEIPT (S2a the, LOW/maintainability): this
     // innermost-enclosing-declaration scan is byte-identical to
     // WildcardBindingUniverse.isDirectMemberOf's positional loop —
     // deliberately NOT deduplicated here (the shared helper would
-    // cross the S2b slice boundary; receipted, not fixed).
+    // cross the S2b slice boundary;.
     for (SourceMetadataScannerState.TypeInfo candidate
         : SourceMetadataScanner.typeDeclarations(file)) {
       if (candidate.start() < member.start()
@@ -238,7 +238,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
   }
 
   /**
-   * #347 (PLAN-347 §2.1): the STRICTLY LEVEL-SCOPED member consult for
+   * (the plan §2.1): the STRICTLY LEVEL-SCOPED member consult for
    * the interleaved rung-2b/2 walk — true when the given level (by its
    * rendered containing name) declares a member type named
    * {@code simpleName}. Reuses the K90/implicit-class namesake
@@ -249,7 +249,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
    * LOCAL-class level never matches here (its members are themselves
    * classified local by {@code isLocalType} and excluded by the K90
    * filter — the consult at a local level is vacuous, the collect
-   * flag carries the safety). The #443 D20 positional-identity
+   * flag carries the safety). The D20 positional-identity
    * conjunct: the render equality PLUS the direct-member positional
    * identity — a member of a LOCAL class (whose `$`-ordinal render
    * string-equals a literal-`$` top-level level name) never
@@ -288,11 +288,11 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
 
   /**
    * The enclosing owner of one namesake declaration: the innermost
-   * DECLARED outer type's computed owner, or — #246 §CR1 P11
+   * DECLARED outer type's computed owner, or — §CR1 P11
    * (CR-13) — the IMPLICITLY declared class for a zero-depth member
    * of a compact file (file.typeName() IS the owner string
    * computeTypeContaining renders for containing-empty offsets;
-   * identity by construction, round-2 fold 7; javac-probed, JLS 25
+   * identity by construction, the fold 7; javac-probed, JLS 25
    * 6.4.1/7.1.5), or null for a genuine top-level declaration in an
    * ordinary file. Shared by both shadow-scope variants.
    */
@@ -304,7 +304,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
             SourceMetadataScannerState.TypeInfo::start))
         .map(outer -> SourceMetadataScanner.typeContaining(file, outer.start()))
         .orElseGet(() -> file.implicitClass()
-            // #246 §CR3 S2 (CR 4901178628): an anonymous-CONTAINED
+            // §CR3 S2 (CR 4901178628): an anonymous-CONTAINED
             // declaration is scoped to its anonymous body (JLS), never to
             // the implicit class — the fallback excludes it (the
             // compact-file Quarkus repro: the namesake borrowed the
@@ -319,7 +319,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
   }
 
   /**
-   * #246 §CR1 P1 (CR-1/CR-2, JLS 6.3): the HEADER-scoped form. A member
+   * §CR1 P1 (CR-1/CR-2, JLS 6.3): the HEADER-scoped form. A member
    * type's scope is the class BODY — the class's own annotation header
    * sits OUTSIDE it (JDK-4901280; javac-probed: a self-member namesake at
    * the class header binds the IMPORT), so at class-header occurrences
@@ -343,12 +343,12 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
       // k149b probe direction), never a proper-ancestor header here.
       if (ownerNestedInEnclosing(file, ownerTypeName, enclosing)
           && !ownerNestedInEnclosing(file, enclosing, ownerTypeName)
-          // The #443 D19/D20 enclosing-side IDENTITY tie (contract,
+          // The D19/D20 enclosing-side IDENTITY tie (contract,
           // not history): the conjunct binds ONLY the non-colliding
           // identity shapes — on the local-class render-collision
           // shape the encloser self-matches and the tie is vacuous;
           // removal would widen the false-shadow direction, so it
-          // stays. The collision-shape handling is #431's.
+          // stays. The collision-shape handling is's.
           && enclosingPositionallyContainsOwner(file, type, ownerTypeName)) {
         return true;
       }
@@ -357,7 +357,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
   }
 
   /**
-   * #246 item B: positional containment, never a {@code $}-name prefix —
+   * item B: positional containment, never a {@code $}-name prefix —
    * a REAL TOP-LEVEL type whose simple name CONTAINS {@code $} (a CU
    * may legally declare {@code Repo$X} beside {@code Repo}) is not
    * nested inside the other. The owner counts as nested only when its
@@ -396,7 +396,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
 
   /**
    * Checks a method declaration modifier without reading annotation arguments as
-   * modifiers. #246 item F: the full C7vu5 chain — maskStringLiterals
+   * modifiers. item F: the full C7vu5 chain — maskStringLiterals
    * interposed BETWEEN stripComments and maskAnnotationArguments (the
    * single shared modifier helper, every caller inherits). A two-literal
    * quote-state swallow could otherwise erase a REAL modifier between
@@ -405,7 +405,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
    * erased modifiers, never unmask new ones (K135).
    */
 static boolean hasModifier(String block, String modifier) {
-    // #238 seed S6: maskStringLiterals interposed BETWEEN
+    // seed S6: maskStringLiterals interposed BETWEEN
     // stripComments and the argument mask (the single shared modifier
     // helper — every caller inherits). Behavior-identical here: the
     // S0 internal chain already guarantees literal-safety — the
@@ -414,7 +414,7 @@ static boolean hasModifier(String block, String modifier) {
     // invariants).
     String structural = maskAnnotationArguments(
         maskStringLiterals(stripComments(block == null ? "" : block)));
-    // #246 §CR1 P3 (CR-5) + §CR2 Q2 (CR 4898901361): a TRUE
+    // §CR1 P3 (CR-5) + §CR2 Q2 (CR 4898901361): a TRUE
     // identifier boundary — \b treats '$' as a boundary, but '$' IS a
     // Java identifier part (JLS 3.8), so return types like T$static (a
     // nested class named $static, a legal identifier) falsely tripped
@@ -422,10 +422,10 @@ static boolean hasModifier(String block, String modifier) {
     // ASCII-ONLY by default, so the [\w$] form missed UNICODE
     // identifier parts — a return type éstatic false-tripped the
     // same way. The javaIdentifierPart class covers BOTH ($ is
-    // javaIdentifierPart=true; å, U+0301, U+00AD, U+200E receipted
-    // in PLAN-246 §CR2; U+0000 unreachable — mask fills are spaces
+    // javaIdentifierPart=true; å, U+0301, U+00AD, U+200E
+    // in the plan §CR2; U+0000 unreachable — mask fills are spaces
     // only, a declared non-vector). Every hasModifier consumer
-    // inherits; the 11-channel enumeration lives in PLAN-246 §CR1
+    // inherits; the 11-channel enumeration lives in the plan §CR1
     // P3; k151 + k160 pin both directions.
     return Pattern.compile("(?<!\\p{javaJavaIdentifierPart})" + Pattern.quote(modifier)
         + "(?!\\p{javaJavaIdentifierPart})").matcher(structural).find();
@@ -433,7 +433,7 @@ static boolean hasModifier(String block, String modifier) {
 
   /**
    * Recognizes only the CDI producer annotation, not JAX-RS response
-   * producers. #246 item B (ENCLOSING-SCOPED namesake completion): the
+   * producers. item B (ENCLOSING-SCOPED namesake completion): the
    * simple {@code @Produces} spelling admits only when the name BINDS
    * to the imported canonical annotation at the method's scope — a
    * MEMBER type named Produces shadows the SINGLE-TYPE import inside
@@ -458,19 +458,19 @@ static boolean hasModifier(String block, String modifier) {
   static boolean cdiProducerAnnotation(
       SourceMetadataScanner scanner, SourceFile file,
       String ownerTypeName, String block) {
-    // #246 §CR1 P4 (CR-6): ONE import parser for both decisions —
+    // §CR1 P4 (CR-6): ONE import parser for both decisions —
     // importsCdiProducer tolerates whitespace before the ';' (its
     // own `\s*;` tail); the old substring check disarmed the guard on the spaced
     // spelling `import jakarta.enterprise.inject.* ;` and admitted a
     // non-CDI producer (k143b's receipt: the lookalike candidate formed).
     // The check also reads the literal-masked view — an in-literal import
     // string ("import ... ;" inside a method body) cannot arm the guard.
-    // #300 CodeRabbit PR-#325 round-2 fold: the wildcard import spelling
+    // CodeRabbit PR-#325 the fold: the wildcard import spelling
     // is ws-tolerant to match importsCdiProducer — a spaced
     // `import jakarta . enterprise . inject . *;` must arm the shadow
     // term exactly like the compact one, or a top-level Produces type
     // would fail to disarm a spaced wildcard importer.
-    // #302 D5 (REVIEW_302_3 finding 2): the LITERAL-KEYWORD regex is
+    // D5 (REVIEW_302_3 finding 2): the LITERAL-KEYWORD regex is
     // DELETED — the wildcard arm delegates to the ONE tolerant parser
     // (TextLayer05.wildcardCdiImporter), so the keyword-internal
     // ignorable shapes stay consistent with importsCdiProducer BY
@@ -505,7 +505,7 @@ static boolean hasModifier(String block, String modifier) {
         || (scanner != null && ownerTypeName != null
             && InheritedMemberNames.inheritedMemberTypeNames(
                 scanner, file, ownerTypeName, true).contains("Produces"));
-    // CodeRabbit round 1 (thread 4980952536): the occurrence search reads
+    // CodeRabbit (): the occurrence search reads
     // the RAW block — a nested VALUE occurrence `@Carrier(@Produces)`
     // armed the admit (the K127h class). Mask the annotation arguments
     // before the search (a direct `@Produces` keeps its name token after

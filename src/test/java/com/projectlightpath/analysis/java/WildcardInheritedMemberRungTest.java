@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Issue #319 — the T-4 acceptance cells of rung 4 (PLAN-319 §3): the
+ * Issue — the T-4 acceptance cells of rung 4 (the plan §3): the
  * ENCLOSING-CHAIN inherited-member walk over the extends clause —
  * one level per owner level, the JDK-4901280 occurrence-site keying
  * (the owner's OWN inherited members are out of scope at its own
@@ -28,7 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
  * single-static import of that name abstains until T-5).
  *
  * <p>The SHADOWED-flip cells assert the SEAM VERDICT where the
- * #336 loop-drop already declines the route value on main; every
+ * loop-drop already declines the route value on main; every
  * cell is deterministic and fires under any user.
  */
 final class WildcardInheritedMemberRungTest {
@@ -71,7 +71,7 @@ final class WildcardInheritedMemberRungTest {
 
   /**
    * The standard fixture's declaration HEADER (the CodeRabbit round 2
-   * on #343: the body-carrying constant made both helpers emit a
+   * on: the body-carrying constant made both helpers emit a
    * second class block — invalid Java; the helpers add the single
    * body around a header).
    */
@@ -88,7 +88,7 @@ final class WildcardInheritedMemberRungTest {
   /**
    * The seam-level adjudication for one site (the direct
    * {@code adjudicate} call — the SHADOWED-flip cells' discriminating
-   * observable; the #336 loop-drop already declines the route value
+   * observable; the loop-drop already declines the route value
    * on main, so the seam verdict PROVEN_CANONICAL → SHADOWED is the
    * red arm).
    */
@@ -132,7 +132,7 @@ final class WildcardInheritedMemberRungTest {
    * Cell 12 — THE FLPATH-5124 fix (the T-1 receipt's verdict-level
    * over-broadness): a superclass-declared member namesake shadows —
    * SEAM PROVEN_CANONICAL on main, SHADOWED under T-4; the route
-   * value is declined under both (main via the #336 loop-drop).
+   * value is declined under both (main via the loop-drop).
    */
   @Test
   void inheritedMemberNamesakeShadowsAtTheSeam() throws IOException {
@@ -211,7 +211,7 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
-   * Cell — #399 + the occurrence lane: an occurrence whose implements
+   * Cell — + the occurrence lane: an occurrence whose implements
    * clause carries a NEVER-ADMITTED entry (an array) beside a live
    * sealed superinterface is javac error-typed — the walk's
    * sealed-superinterface consult must fail CLOSED, never silently
@@ -309,7 +309,7 @@ final class WildcardInheritedMemberRungTest {
     // The SEAM is the discriminating channel: the route-level value
     // is dominated by the javac mirror lane on compilable fixtures
     // (javac itself enumerates the hierarchy and binds the import —
-    // the registered parent-#264 residual, PLAN-319 §6).
+    // the registered parent-#264 residual, the plan §6).
     WildcardBindingResolution.Adjudication abstention =
         seam("unenumerable", root, "demo.Usage", false, "Path");
     Assertions.assertEquals(
@@ -393,7 +393,7 @@ final class WildcardInheritedMemberRungTest {
     write(root, "demo/Usage.java", usageWithImport(STANDARD_USAGE_BODY));
     SemanticCallFacts facts = scan("hiding", root);
     assertRoutePaths(facts, CALLEE, List.of("/api/items"));
-    // The SEAM assertion (the CodeRabbit round on #343): the route
+    // The SEAM assertion (the CodeRabbit round on): the route
     // observable cannot discriminate a wrong UNPROVABLE here (the
     // mirror lane supplies the value on the compilable fixture — the
     // §6 mirror-dominance registration).
@@ -409,7 +409,7 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
-   * Cell 18 (the round-4 fixture): a SIMPLE unresolvable superclass
+   * Cell 18: a SIMPLE unresolvable superclass
    * (binary-only — the tier's most common real shape) ⇒ noneOf ⇒
    * UNPROVABLE, marker (RED on main: the arm's PROVEN trusts; a
    * wrong noneOf⇒CLEAR implementation mints the false DEFINITE).
@@ -518,7 +518,7 @@ final class WildcardInheritedMemberRungTest {
             + " the second (the real clause) ends the slice — the"
             + " qualified permits.Base spelling abstains");
 
-    // (c2) the DISCRIMINATING arm (the CodeRabbit round on #343): a
+    // (c2) the DISCRIMINATING arm (the CodeRabbit round on): a
     // reader that cuts at the FIRST permits occurrence (the package
     // form) yields the resolvable slice `Base` ⇒ PROVEN and fails;
     // the correct reader skips the package form (followed by `.`)
@@ -541,7 +541,7 @@ final class WildcardInheritedMemberRungTest {
             + " abstains — a first-cut reader would resolve Base and"
             + " PROVEN (failing this cell)");
 
-    // (d) the annotation-argument keyword (the round-9 shape) never
+    // (d) the annotation-argument keyword never
     // ends the slice; `@Mark(permits = 1 < 2)` IN THE CLASS HEADER
     // never poisons the angle depth (R13 — the paren-shielded
     // extends/permits lookups; the fresh-eyes round's re-site: the
@@ -667,7 +667,7 @@ final class WildcardInheritedMemberRungTest {
             + " clear)");
 
     // (h) a `non-sealed` modifier never derails the extends reader
-    // (the CodeRabbit round on #343's fix: the fixture is now LEGAL
+    // (the CodeRabbit round on's fix: the fixture is now LEGAL
     // Java — `non-sealed` requires a sealed supertype — and the
     // member-bearing Base makes the cell discriminate a
     // modifier-blinded reader that drops the extends clause).
@@ -858,7 +858,7 @@ final class WildcardInheritedMemberRungTest {
   // ------------------------------------------------------------------
 
   /**
-   * Cell 22 (R10-9 — RETIRED at T-5, #320; the P-k5 acceptance
+   * Cell 22 (R10-9 — RETIRED at T-5,; the P-k5 acceptance
    * cell): the single-static TYPE import of the extends name
    * resolves the member over the same-package decoy — the walk
    * reaches the rung-4 member hit. RED on main (the interim
@@ -915,7 +915,7 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
-   * Cell 23 (GUARD — the CodeRabbit round 2 rework): the entry-gate
+   * Cell 23 (GUARD — the CodeRabbit the): the entry-gate
    * poison wrapper degrades a rung-4 definite SHADOWED. A
    * WELL-FORMED single-static import of the ANNOTATION name
    * (`import static other.Holder.Path;` — the T-5 kind gate resolves
@@ -923,7 +923,7 @@ final class WildcardInheritedMemberRungTest {
    * the pair the P-k2a compile error) poisons only the `Path`
    * query; the extends `Base` lookup stays open, rung 4 reaches
    * the member hit, and the wrapper degrades the definite. The
-   * round-1 malformed shape
+   * malformed shape
    * (`import static Path;`) fired the name-INDEPENDENT malformed
    * reason for `Base` too — the cell passed on the abstention and
    * never reached the wrapper (the bot's finding). The companion
@@ -1260,7 +1260,7 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
-   * Cell 27b (the CodeRabbit round on #343): a method-local class
+   * Cell 27b (the CodeRabbit round on): a method-local class
    * renders the SAME dotted form as a real member of that name, but
    * has no canonical name (JLS 6.7) — no dotted import can ever name
    * it. Counting it would double-match a legal
@@ -1438,7 +1438,7 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
-   * Cell 31 (the CodeRabbit round on PR #348, CR-1 — PLAN-347 §8): an
+   * Cell 31 (the CodeRabbit round on PR, CR-1 — the plan §8): an
    * extends spelling that names an IN-SCOPE TYPE PARAMETER (the
    * enclosing level's clause — probed CR3: javac "unexpected type",
    * the tp outranking the import; the level's OWN clause — probed

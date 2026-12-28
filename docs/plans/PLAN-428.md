@@ -1,9 +1,9 @@
-# PLAN-428 — S2a: sealed hierarchy admission (rev 3, post round-2 review)
+# the plan — S2a: sealed hierarchy admission (rev 3, post the)
 
-Spec of record: #428 body + PLAN-367-split S2a row (dba26e72), re-anchored by
+Spec of record: body + the plan-split S2a row (dba26e72), re-anchored by
 method name. Owner rulings 2026-12-27 (comments 8124632784 / 8124677451 /
 8124842847 / 8124860208): Proposal A wiring (static-lane live); S2-row issues
-by fix-site; **B' predicate-level cells**. Round-1/round-2 adversarial reviews
+by fix-site; **B' predicate-level cells**. Round-1/the reviews
 folded (12 + 9 findings).
 
 ## What lands
@@ -16,27 +16,27 @@ folded (12 + 9 findings).
    `declaresNonSealed` + `NON_SEALED_WORD`, `scopedAbstentionTracesTypeParameter`
    (body only; cyclic/retry callers stay S2b-2); the per-kind matrix in
    `extendingDeclarationHasSealedModifier` (:3506; main-shared — sweep main
-   tests pinning all-kind `final`); #399's `extendsClauseOfFacts` (:1752) and
+   tests pinning all-kind `final`);'s `extendsClauseOfFacts` (:1752) and
    `backEdgeNames` (:4420).
-   **Visibility widenings (round-2 finding 3; visibility-only, receipted per
+   **Visibility widenings (finding 3; visibility-only,
    the :4914–:4918 precedent)**: `parsedFactsAt`, `typeKind`,
    `superclassIsSealed`, `superclassIsFinal`, `compatibleSuperclassKind`
    private → package-private (frozen WBS cross-class calls).
 2. **Suppliers**: `hierarchyEdgesValid`, `directMemberEdgeValid`,
    `directMemberEdgeNameValid` (both), `inheritedEdgeGatesValid`
-   (**transplant-landed NEW method; lands package-private** for the B' cells; round-2 finding 2),
+   (**transplant-landed NEW method; lands package-private** for the B' cells; finding 2),
    `anySourceDeclaration`, `ExtendsClauseParse` + `parseExtendsClause`,
    `preparedHeader`, `factsExtendsClause`, `factsImplementsNames`,
    `presentButEmptyImplements`, `plainInterfaceWithImplements`,
    `sealedSuperclassPresent`, `clauseOfFactsOrTextual`; the frozen
    `onDemandSupplierPresent` delta (Proposal A) + its two call sites
-   (static-lane live; **closure verified round-2 finding 5**: neither
+   (static-lane live; **closure verified finding 5**: neither
    `binaryLookupHit` nor `typePrefixClassfiles` is in the delta).
    **Signature decisions**: keep main's `memberTypesOfName` 3-arg and
    `prefixAccessibleToImporter` `(SourceFile,String,String)` for the S2b-3-region
    callers (:128/:122 byte-identical); add `memberTypesOfName` 4-arg and
    `prefixAccessibleToImporter` **3-arg-int `(SourceFile,int,String)`** overloads
-   (round-2 finding 4). `singleExtendsName` NOT transplanted.
+. `singleExtendsName` NOT transplanted.
    Kind-gate caller hunk at :94 stays S2b-3.
 3. **Transplant procedure**: method-by-method FORWARD-PORT onto main — never a
    whole-file apply; S1a's merged `staticOnDemandSupplierReasons`/
@@ -44,14 +44,14 @@ folded (12 + 9 findings).
    `onDemandSupplierPresent` calls migrate to the 6-arg form); Universe keeps
    main's `fullUniverseTypeFileInner` T-4-interim body (frozen T-6 form is S1b).
 4. **TL12**: `enclosingPositionallyContainsOwner` + the `levelDeclaresMemberType`
-   conjunct; carries #443 D19/D20 with an explicit #431 cross-linked residual
+   conjunct; carries D19/D20 with an explicit cross-linked residual
    receipt (transplant-required).
 5. **Fixes folded at source**: D01 (spelling-set matcher by REUSE of
    `entriesNameSpellings`/`matchedEntrySpelling`/`dropPackagePrefix`), D02
    (`inferredPermitsAdmit` on the same-file permits-omitted arm, REUSE),
    D03 (extends-slice cap at top-level `implements`), D04 (superHeader build
-   into the facts==null fallback), #399, #400, #404, thread 5052243161.
-6. **#399 semantics (round-2 finding 1)**: `SupertypeEntry` gains
+   into the facts==null fallback),,,, .
+6. **#399 semantics**: `SupertypeEntry` gains
    `wildcardPresent` — set when the entry's type arguments contained a wildcard
    the spelling reduction stripped (`I<?>` → `I`); construction sites: the
    `supertypeEntry` builder + every PermitsAstIndex entry build. Consumers
@@ -67,7 +67,7 @@ folded (12 + 9 findings).
    fresh). **#404**: permits-without-sealed reject in the interface arm's
    implements loop + the enumerated sibling sweep (`implementsNamesOf` :2644,
     `siblingClauseKindsClean` :2813, `siblingResolvesTo` :2892,
-    `matchedClauseToken` :2941 — each fixed or receipted). **#399 construction
+    `matchedClauseToken` :2941 — each fixed or. **#399 construction
     (rev 4)**: the `WildcardTree` scan is RECURSIVE over the discarded type
     arguments (`Box<Pair<?,?>>` nests); set in `supertypeEntry` before the
     `cleanNameTree` descent (:517-:527's `ParameterizedTypeTree` branch
@@ -81,7 +81,7 @@ WildcardOnDemandSupplierRungTest CREATED with predicate-level sealed cells
 direct `hierarchyEdgesValid`/`sealedSuperinterfaceAdmits`/`supplierEdgeValid`/
 `inheritedEdgeGatesValid` calls; verdict assertions become admit/retain
 booleans; same failure-mode names). Cell families (boundaries at cell edges,
-round-2 findings 6–8):
+findings 6–8):
 - :1293–:1485 edge-gate family (`interfaceSuperclassTargetSupplierReasons`
   body ends :1485) — the PROVEN cells here (`samePackageSuperclassStaysClear`
   :1398) are **load-bearing predicate conversions** (rung 7 stub fails them at
@@ -102,14 +102,14 @@ round-2 findings 6–8):
   `interfaceExtendingAnnotationTypeClears` :3386,
   `interfaceExtendsBinaryOnlyTargetClearsViaA6` :3425,
   `escapedNonSealedModifierReachesFactsArm` :3459): predicate-converted; the
-  bind-level assertion is **receipted trivially-green at S2a** (the :94 kind-gate
+  bind-level assertion is **
   hunk is S2b-3) — each cell's PR-body row states it.
-- **Reason-lane assertions dropped in conversion** (round-3 F2):
+- **Reason-lane assertions dropped in conversion**:
   `nonSealedOverOrdinarySupertypeRetainsTypeLane` :2261 /
   `...StaticLane` :2296 pin rung reason strings (`on_demand`) — rung
   machinery; the B' conversion keeps the retain assertion, the reason-string
   assertion lands with S2b-1's seam cells.
-- **Exemption-guard halves receipted S2b-observable** (round-3 F3):
+- **Exemption-guard halves
   `sameFileFinalSuperclassBehindDirectMemberRetains` :2684,
   `sameFileNestedFinalSuperclassRetains` :2716,
   `binarySuperclassWithSealedSuperinterfaceRetains` :3250 — the S2a predicate
@@ -118,7 +118,7 @@ round-2 findings 6–8):
   gate/rung cells, `escapedExtendsInheritedMemberBinds` (:4276),
   `plainExtendsInheritedMemberBinds` (:4309),
   `headerErrorRetainsNeverNonTypeClear` (:4341) — S2b lanes.
-  **Receipted out at RED_01 (round-3-F6 note)**:
+  **Receipted out at 01**:
   `blankPackageDottedImportPrefixRetains` (:3868 — the unnamed-package
   reject fires in the rung consult BEFORE any predicate; resolveDotted
   null-returns for the blank-package prefix, so the predicate pin cannot
@@ -133,9 +133,9 @@ round-2 findings 6–8):
 
 ## Build order
 
-1. RED_01: cell files; run → record the failing set (compile stubs receipted).
-2. GREEN_01: forward-port method-by-method with folded fixes; run to green.
-3. REFACTOR_01; 4. EVIDENCE_01 (adapter-test, java-lint, adapter-coverage 85%,
+1. 01: cell files; run → record the failing set (compile stubs.
+2. 01: forward-port method-by-method with folded fixes; run to green.
+3. 01; 4. 01 (adapter-test, java-lint, adapter-coverage 85%,
    pinned 17.0.21.1+2); 5. OCR + R9a trial rider (breadth + family passes
    parallel in-round; derive-families.py from rules-b @ 8fc590e if canonical
    hasn't landed — provenance named in the trial record); 6. preemption +
@@ -144,5 +144,5 @@ round-2 findings 6–8):
 ## Stop condition
 
 >10 CodeRabbit rounds or a diff nobody can hold in mind ⇒ STOP and re-split per
-AGENTS.md. Size ~3.5k receipted in the PR body (round-2 finding 7 receipts).
+AGENTS.md. Size ~3.5k.
 Baseline receipt: adapter-test green at 99d7a87c (BUILD SUCCESS, 6:21).

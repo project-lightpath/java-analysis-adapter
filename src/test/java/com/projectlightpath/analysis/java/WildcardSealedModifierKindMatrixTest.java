@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The S2a (#428) kind-matrix predicate cells (thread 5052243161):
+ * The S2a  kind-matrix predicate cells ():
  * the sealed-hierarchy modifier requirement is DECLARATION-KIND-
  * AWARE — an interface subinterface of a sealed interface requires
  * sealed or non-sealed (a {@code final interface} is
@@ -21,14 +21,14 @@ import org.junit.jupiter.api.io.TempDir;
  * discipline: the head's compile stub admits unconditionally, so
  * the abstain cell FAILS at RED and the two controls PASS.
  *
- * <p>COVERAGE RESIDUAL (round-3 union): the cells pin the FACTS arm
+ * <p>COVERAGE RESIDUAL: the cells pin the FACTS arm
  * (the index owns these clean fixtures, so ModifiersTree flags
  * decide); the textual-fallback regex arm of the matrix — the
  * {@code (final|sealed|non-sealed)} vs {@code (sealed|non-sealed)}
  * kind-split pattern — is unreachable in this harness (forcing
  * prefixFacts == null requires a file the index declines to parse;
  * the malformed-header cells in the rung file pin the parse-error
- * retain instead). The textual arm rides the #383 facts-first
+ * retain instead). The textual arm rides the facts-first
  * migration's cells.
  *
  * <p>Every cell is deterministic and fires under any user.
@@ -84,7 +84,7 @@ final class WildcardSealedModifierKindMatrixTest {
    * Decision: the {@code final interface} subinterface RETAINS —
    * assertFalse on hierarchyEdgesValid.
    *
-   * <p>Q17ca / thread 5052243161 (RED): a `final interface` direct
+   * <p>Q17ca /  (RED): a `final interface` direct
    * subinterface of a sealed interface is javac-illegal ("illegal
    * combination of modifiers: interface and final" — probed); the
    * sealed-hierarchy modifier gate must be declaration-kind-aware:
