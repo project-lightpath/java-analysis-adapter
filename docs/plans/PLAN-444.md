@@ -1,0 +1,378 @@
+# PLAN-444 — the escape-decline residual arms (issue #444)
+
+Branch `escape-residuals-444`, cut from origin/main @ `a2786c07` (PR
+#437's squash head). Spec of record for issue #444's six rows, ratified
+on the issue. This slice implements ROW 1 ONLY; rows 2 and 6 are
+owner-gated designs (§6) escalated on the issue, never implemented past
+owner authorization (the task directive's row triage); row 5 is
+retracted by the owner's amendment (§6.3).
+
+## 1. Row triage (the issue's decline-first ladder)
+
+| Row | Finding | Disposition |
+|-----|---------|-------------|
+| 1 | parameter-path qualifier drop | IMPLEMENT (§2–§4) |
+| 2 | beanKind precedence imprecision | owner-gated design (§6.1) |
+| 3 | @Primary marker loss | COVERED — fixed on main (§5) |
+| 4 | sourceAnnotations miss | COVERED — receipted miss-direction (§5) |
+| 5 | value-less ignorable over-decline | RETRACTED by the owner's amendment (§6.3) |
+| 6 | route-scan escape diagnostic | owner-gated design (§6.2) |
+
+## 2. Row 1 — the signal-path design
+
+### 2.1 The defect (probe receipts, scratch probes at a2786c07)
+
+The Spring parameter consult `parameters(file, source)`
+(SourceMetadataScannerTextLayer19:195-198) parses each raw argument
+through `qualifierNames` (TextLayer18:131-146) into `annotationQualifiers`
+(TextLayer16:272-326), whose guarded Spring-bean check (TextLayer16:290-294)
+quietly empties a QUALIFIED CANONICAL spelling of a
+`SPRING_BEAN_ANNOTATION_TYPES`-listed name when the canonical consult
+escape-declines it. `@jakarta.inject.Named("special")` on a parameter of
+a file bearing an escape outside import territory drops the
+`Named:special` family with no signal.
+
+Probe ground truth (scratch probes, FLAG=`flpath.java.symbolindex`):
+
+- escape file, flag off: parameter families `[]`; the injection fact
+  `spring:injection:demo.NamedConsumer#<init>(Greeter) ->
+  demo.Greeter#<init>` mints at **POSSIBLE** with an empty qualifier
+  request — the empty-relaxation class: the dropped qualifier silently
+  binds a match the escape-free semantics rejects;
+- escape-free twin, flag off: families `[Named:special]`; the fact is
+  `Greeter#<unresolved-bean>` at UNRESOLVED (the qualified request
+  matches no candidate);
+- escape file, flag on: the index repairs `[Named:special]`; no
+  residual.
+
+The correlated lane already detects this decline
+(FrameworkInjectionScanning.injectionParameters:385-409): each raw
+parameter consults `JavacFrameworkQualifierFamilies.qualifiers`, whose
+CR-R11 escape conjunct (JFQF:189-192, the
+`escapeDeclinedQualifiedQualifierName` predicate at :216-240) declines
+the dropped-name shape; declined indexes aggregate into
+`qualifier_mirror_unattributed` evidence (member `owner#member(arity)[i]`)
+that flows `ParametersOutcome` → `InjectionPoint.qualifierAbstention`
+(both arms, member-level-first precedence) → the #197 slice-1
+qualifier-abstention certainty cap
+(BoundedFrameworkModel:444-448) → `javacQualifierAbstention` fact
+attributes (:826). The TEXTUAL-FALLBACK exits (flag off; uncorrelated
+member; `countsMatch=false`) return `ParametersOutcome.textual` BEFORE
+that loop — the decline never runs there. That is the residual's entire
+habitat.
+
+Sibling sweep (the guarded parameter consult's other consumers):
+QuartzJobRegistrationScanning:144, SpiSuperTypeScanning:192, and
+InheritedObserverScanning:657 read `parameter.type()` only — no
+qualifier consumption; not affected. The member-block consults already
+carry the GREEN_05 decline; field sites have no parameters.
+
+### 2.2 The fix (REUSE — the correlated lane's own machinery)
+
+One production seam: `FrameworkInjectionScanning.injectionParameters`
+(:357-410). On the uncorrelated-but-aligned exits, synthesize EMPTY
+per-parameter mirror lists and fall through into the existing
+correlated loop, unchanged. The consult itself is unchanged; the
+fallback lane is ROUTED THROUGH it (the arm-parity drift rule — the
+fallback lane's families were the laxer walk's):
+
+- `textual.isEmpty()` keeps `ParametersOutcome.textual` (no parameters
+  exist; nothing to detect).
+- `perParameter.isEmpty() && raws.size() == textual.size()` (flag off;
+  flag on with an UNCORRELATABLE member — two probed triggers: the
+  AMBIGUOUS member lookup (`matches.size() > 1` → empty,
+  JavacFrameworkMemberLookup:96-100; a same-arity constructor overload
+  pair) and the PARSEDCOUNT DIVERGENCE (JavacFrameworkAnnotations:133 —
+  javac and the textual splitter disagree, e.g. a comma inside a
+  comment; probed: the split is comment-blind, JavaSourceText:9-27).
+  NOTE: comment-corrupted arity (−1) does NOT uncorrelate a unique
+  member — the lookup bypasses the arity filter for −1
+  (JavacFrameworkMemberLookup:88-89), probed: the mirror repairs;
+  `countsMatch=false`): `perParameter := nCopies(textual.size(),
+  List.of())` — the SAME per-parameter JFQF consult the correlated lane
+  runs, with no mirrors; declines aggregate through the existing
+  `declinedIndexes` block; families come from the consult exactly as
+  the correlated lane's do. `allowIndex=false` now skips the
+  `javac.parameterAnnotations` call (the ternary) instead of exiting —
+  the phantom-constructor arm (K119 registry-only) gets the same
+  detection; decline-direction, harmless there.
+- `raws.size() != textual.size()` (misaligned malformed-parameter text,
+  the `(*)` arity family): keeps `ParametersOutcome.textual` — RECEIPTED
+  RESIDUAL R1 (§8): the aggregation identity requires index alignment.
+- Quarkus (`guarded=false`): the consult's unguarded arm keeps the
+  receipted null-file mint on the parameter lane — pinned by C9 (the
+  existing `quarkusArmKeepsTheQualifiedNamedMintOnEscapeFiles`, JQDAT:596,
+  asserts the BEAN pipeline, not this seam). The conjunct cannot arm
+  (JFQF:189 requires `guarded`); the malformed-capture and
+  `qualifiedCaptureContinues` whole-site declines DO apply — the
+  uniform JFQF contract, receipted with C9's lane axis (§4).
+
+No consult semantics change (§2.2's headline): the consult the
+correlated lane runs is reused verbatim; what changes is the fallback
+lane's ANSWER SOURCE — it was the laxer textual walk's, now the JFQF
+consult's. Designed consequences, probed and pinned (§3, §4):
+
+- the escape-declined qualified canonical qualifier declines the WHOLE
+  parameter (fail-closed, one verdict per raw, the JFQF block contract):
+  a surviving simple family beside the dropped qualified one no longer
+  masks the drop;
+- malformed/truncated captures the textual walk SKIPPED now decline the
+  parameter (the JFQF whole-site contract, uniform across lanes). The
+  truncated ($-continuation) class is PROBED and pinned by C11: today
+  the textual walk mints the WRONG family `Named:` from
+  `@jakarta.inject.Named$Other` — the fix removes a fabricated family,
+  decline-direction. The malformed-null class (JFQF:76-80) and the
+  Quarkus lane's exposure are receipted (R5, §8); the full suite is the
+  regression probe for expectation flips;
+- the JFQF escape conjunct's BLANKET detector (`unicodeEscapePresent`)
+  over-declines import-position escapes for qualified canonical
+  spellings — the receipted threading-family residual (JFQF:202-205),
+  inherited unchanged (R2, §8).
+
+Cost: one JFQF consult per parameter on uncorrelated sites — the flag-on
+lane already pays it; the escape predicates are `fileScoped`-memoized
+(MintArbitrationImportGuards:124-129).
+
+### 2.3 Option ladder (why this shape)
+
+DECLINE (silent) cannot serve: AGENTS — incomplete scans must be
+visible; the decline IS the answer and must reach the fact. REUSE
+serves: the consult, the aggregation, the cap, and the attribute channel
+all exist; the fix only routes the fallback lane through them. No
+`Parameter`/`InjectionPoint` signature changes; no new evidence family —
+`qualifier_mirror_unattributed` is the qualifier-occurrence correlation's
+own code, the same lookup kind this decline is (the family-separation
+discipline, JavacAbstentionEvidence's contract javadoc :24-46 and the
+qualifier family's :152-158, keeps it out of every other family).
+
+## 3. Acceptance cells
+
+Home: `JavacQualifierDeclineAuthorityTest` (the issue-named pin's home;
+@Isolated @SAME_THREAD; the qualifier-decline authority lane). No
+existing cell is edited except C1 (the issue-named pin; plan-sanctioned).
+
+- **C1 RED — AMEND `parameterPathPinsTheSilentQualifiedDrop`**: keep the
+  fail-closed family assertion and the twin control; ADD the signal:
+  `point.qualifierAbstention()` present, code
+  `qualifier_mirror_unattributed`, member
+  `demo.NamedConsumer#NamedConsumer(1)[0]`. (Constructor arm, flag off
+  — the `allowIndex=false` exit: no index → `memberCount` −1 →
+  `countsMatch=false`.)
+- **C2 RED — NEW `parameterPathDeclineCapsTheFallbackLaneFact`**
+  (@Tag("sootup"); the correlated cell's `injectionFact` pattern): the
+  escape file's injection fact certainty UNRESOLVED (today POSSIBLE —
+  the empty-relaxation flip), `javacQualifierAbstention` +
+  `javacQualifierAbstentionMember` attributes present; twin control:
+  no `javacQualifierAbstention` attribute.
+- **C3 RED — NEW mixed-supply, two parameters**: parameter 0 carries
+  the qualified canonical escape-dropped `@jakarta.inject.Named` beside
+  an admitting simple `@Qualifier("q")` (the WHOLE parameter declines —
+  today `[Qualifier:q]` masks the drop); parameter 1 is clean
+  (`@Qualifier("other")` simple, imported) and keeps its consult
+  families. Asserts the aggregation identity `demo.X#X(2)[0]` and the
+  neighbor's survival — the per-parameter isolation
+  (FrameworkInjectionScanning:394-398) is pinned, not assumed.
+- **C4 RED — NEW argument-less qualified canonical**: bare
+  `@jakarta.inject.Named` (no argument) on the escape file declines —
+  its ADMITTING answer is non-empty (`Named:` — the null-file consult's
+  simple-key arm, TextLayer16:320-323), the class the JFQF conjunct
+  requires; distinct from the javadoc's "value-less shapes keep the
+  designed suppressions" (JFQF:185-186), which names the
+  ADMITTING-EMPTY class spelled out at JFQF:210-214. Today: quiet
+  empty, no evidence.
+- **C11 RED — NEW truncated-capture lookalike (no escape needed)**:
+  `@jakarta.inject.Named$Other` on a parameter, flag off — today the
+  textual walk mints the WRONG family `Named:` (probed); after the fix
+  the JFQF `qualifiedCaptureContinues` decline empties it with the
+  abstention attached. Pins the malformed/truncated class's lane
+  unification (the escape class's sibling consequence).
+- **C5 KEEPER — NEW foreign-qualified control**: `@missing.Named("a")`
+  keeps the lookalike suppression (the guard at TextLayer16:290-294
+  empties it — families empty, NO abstention) — the decline is reserved
+  for canonical spellings whose escape-free answer is non-empty.
+- **C6 KEEPER — NEW flag-on control**: the escape fixture with FLAG=true
+  keeps the mirror repair (`[Named:special]`, no abstention) — the
+  synthesis never runs beside an authoritative mirror answer.
+- **C7 KEEPER — NEW misalignment residual**: a raw that parses to zero
+  parameters (a trailing `@Deprecated` raw) keeps the textual outcome
+  (no abstention) — R1's boundary pin.
+- **C8 RED — NEW method arm**: `@Autowired` setter with the qualified
+  canonical parameter on the escape file, flag off — the method arm
+  hardcodes `allowIndex=true` (InjectionMemberScanning:279-280), so
+  this exercises the `parameterAnnotations`-empty synthesis exit, and
+  the member-first precedence against the method arm's UNGUARDED
+  member consult (InjectionMemberScanning:290-299): assert the decline
+  + identity `demo.X#setGreeter(1)[0]`.
+- **C9 KEEPER — NEW Quarkus parameter lane**: `@ApplicationScoped` bean,
+  `@Inject` constructor with the qualified canonical
+  `@jakarta.inject.Named("special")` parameter on an escape file, flag
+  off — the mint survives (`[Named:special]`, no abstention): the
+  parameter-lane null-file mint this seam must keep (the existing
+  `quarkusArmKeepsTheQualifiedNamedMintOnEscapeFiles` pins the BEAN
+  pipeline, not this seam).
+- **C10 RED — NEW flag-on uncorrelated (member-ambiguous)**: two
+  same-arity constructors (one unannotated, one `@Autowired` carrying
+  the qualified canonical parameter) on the escape file, flag ON — the
+  ambiguous member lookup empties `parameterAnnotations`
+  (JavacFrameworkMemberLookup:96-100) while `countsMatch` holds: the
+  second habitat arm. The synthesis fires, the decline attaches
+  (probed pre-fix: silent `[]` at the exit,
+  FrameworkInjectionScanning:375-376). A comment-corrupted arity (−1)
+  is NOT the trigger — the lookup bypasses the arity filter for −1
+  (:88-89) and the mirror repairs (probed).
+
+KEEPERs verified passing pre-fix per the TDD rule; they ride GREEN
+atomically.
+
+## 4. Probes (empirical; scratch probes live outside the tree)
+
+- P1 ground truth — run at plan time (§2.1's receipts); re-run at the
+  RED commit to quote the pre-fix facts.
+- P2 C1–C4, C8, C10, C11 RED observations at the RED commit (`surefire
+  -Dtest`, failures quoted in the commit message).
+- P3 boundary matrix per AGENTS: escape position (body — declines;
+  import-position — over-decline receipted; annotation-position —
+  declines) × capture class (qualified canonical — declines; foreign
+  qualified — lookalike-suppressed; simple — untouched; truncated
+  $-continuation — declines, C11; malformed-null — receipted R5) ×
+  value class (valued; argument-less) × lane (constructor flag off;
+  method flag off; flag-on member-ambiguous; flag-on parsedCount
+  divergence — receipted; `countsMatch=false`; misaligned; QUARKUS
+  parameter lane). Every cell probed by C1–C11 or receipted; the two
+  axis cells that ride already-pinned paths without their own cell —
+  annotation-position escape (the blanket detector is position-blind,
+  MintArbitrationImportGuards:124-134) and the flag-on
+  `countsMatch=false` phantom arm (§2.2's prose disposition) — are
+  scratch-probed at the RED commit alongside P1.
+- P4 timing: the synthesized consult adds one JFQF walk per
+  uncorrelated parameter; quote the suite timing delta at EVIDENCE.
+
+## 5. Rows 3–4 verification receipts (never re-implemented)
+
+- **Row 3 (@Primary)**: FIXED on main — `FrameworkBeanScanning.primary`
+  (:141-157) ORs `escapeDeclinedQualifiedPrimary`: an escape-declined
+  qualified @Primary KEEPS its candidate primary; the in-code comment
+  carries the facts-gated blindness and the escape+proven-shadow
+  residual (round-14 row 3). Receipt: the FIX_36 census amendment (PR
+  #437 squash message) + the comment.
+- **Row 4 (sourceAnnotations)**: COVERED — miss-direction receipted in
+  the same census amendment ("primary and sourceAnnotations are
+  miss-direction (receipted)"); `canonicalAnnotationSources`
+  (TextLayer17:42-65) consults the filtered canonical view by design;
+  the qualified canonical @Bean's empty source annotations are the
+  escape decline's designed miss. The census row is the receipt of
+  record.
+
+## 6. Owner-gated designs (escalated on the issue; NOT implemented)
+
+### 6.1 Row 2 — the beanKind kind-decline channel (an ADDITION)
+
+Defect: `beanKind`'s Service-first precedence loop (TextLayer17:32-37)
+consults the escape-filtered `canonicalSpringAnnotation`; a qualified
+canonical `@Service` beside a simple `@Component` on an escape file
+reads kind `Component` (miss-direction — the candidate still forms; the
+wrong-kind `repository_interface` shape is UNREACHABLE, probed: the
+candidate gate shares the filtered view).
+
+Why decline/reuse cannot serve: the kind is a scalar `String` on the
+`BeanCandidate` record; a declined kind has no channel. Reusing an
+existing slot (`qualifierAbstention`/`mirrorAbstention`) would
+misattribute the lookup kind — the family-separation discipline
+(JavacAbstentionEvidence's contract javadoc :24-46, :152-158). A
+sentinel kind string would change every kind consumer's contract (the
+`repository_interface` gate at FrameworkBeanScanning:89, candidate
+metadata rows, fact rendering) — a dropped promised behavior. The fix
+therefore ADDS:
+
+1. an eighth evidence slot `kindAbstention` on `BeanCandidate` (compact
+   constructor null-normalization; the 3-arg convenience constructor);
+2. a `javacKindAbstention` key family (`keyedAttributes`) — fail-closed;
+3. detection: a table-listed qualified canonical spelling of a
+   beanKind name whose canonical consult escape-declined while its
+   null-file consult admits (the
+   `escapeDeclinedQualifiedQualifierName` shape over the beanKind name
+   set);
+4. a candidate-side certainty cap (the BoundedFrameworkModel:457-459
+   symmetric-cap precedent) and attribute attachment (the :867
+   pattern).
+
+Blast radius: SourceMetadataScannerState (the record),
+JavacAbstentionEvidence (one family), FrameworkBeanScanning/TL17
+(detection), BoundedFrameworkModel (cap + attributes), cells. ~5 files.
+
+### 6.2 Row 6 — the route-scan escape diagnostic (CR 5064110499)
+
+Defect: the class-lane and method-lane escape suppressions emit NO scan
+diagnostic; the silence is pinned (WildcardBindingSkeletonTest:502-541,
+687-735). The ratified wholesale-decline design propagates abstentions
+through per-fact channels only; a suppression emits NO fact, so no
+per-fact channel can carry it. Options:
+
+- **(a) ACCEPT** the pinned silence — the per-fact design stands; the
+  incompleteness is visible only through the pins (the status quo).
+- **(b) SCAN-LEVEL diagnostic** (`AdapterScanDiagnostics`, one code per
+  file, e.g. `escape_declined_route_suppressed`): BLAST RADIUS —
+  `ServiceLoaderDescriptorScanner.isUnique` requires empty
+  `scan.diagnostics()`, so ONE escaped route file caps certainty below
+  DEFINITE for the WHOLE scan (every archive, every entry — the AGENTS
+  scan-global law). The incompleteness becomes runtime-visible at the
+  cost of a global downgrade any contrived file can trigger.
+- **(c) A NON-blocking visibility channel**: the facts-side Diagnostic
+  list is flat (code/path/detail; every entry blocks) — a non-blocking
+  variant is a NEW channel and a contract change for every diagnostics
+  consumer (a cross-slice review).
+
+The owner arbitrates (a)/(b)/(c).
+
+### 6.3 Row 5 — verification only (the owner's amendment retracts the row)
+
+The owner's amendment (issue #444 comment, the `e3688e12` boundary-probe
+correction): javac 17.0.21.1 drops the whole `isIdentifierIgnorable`
+class mid-token uniformly (probed against guaranteed-present packages);
+the mid-token FORMAT guard from FIX_36 was an over-decline against a
+confounded probe and is REVERTED; the normalization is javac-faithful
+for every ignorable shape. Verified at a2786c07:
+`carriesJavacKeptFormatIgnorable` absent from the tree;
+WildcardBindingResolution:830-851 carries the corrected receipt. Nothing
+to design or implement; rows 1–4 and 6 stand per the amendment.
+
+## 7. Gates
+
+`make adapter-test` (zero failures, three lanes), `make java-lint`
+(zero findings), `make adapter-coverage` (85% floor) after every item —
+all three live in the repo's Makefile. External tooling (not in this
+tree): the saga-gate reads zero before any push
+(`python3 ~/.config/opencode/plugins/saga-gate/saga-detector.py --diff
+$(git merge-base HEAD origin/main)..HEAD`); the OCR pass and the
+corroboration-scoped ensemble
+(`.../ocr-rules-clone/ocr-gate-plugin/ensemble-concurrent.sh` + its
+`dedup.py`) must read zero actionable findings before push. RED/GREEN/
+REFACTOR/EVIDENCE commits per AGENTS TDD.
+
+## 8. Residuals ledger (this slice)
+
+- **R1** misaligned raws (C7): the aggregation identity requires index
+  alignment; the malformed-parameter family keeps the textual answer.
+- **R2** import-position-escape over-decline: inherited from the JFQF
+  blanket detector (JFQF:202-205), now also on the parameter fallback
+  lane.
+- **R3** member-level decline precedence: a member-block decline
+  subsumes the parameter decline (one evidence slot per point; the site
+  is already capped) — the existing member-first contract.
+- **R4** the #419 parallel lane owns the adjacent test homes (TL12
+  conjunct, javadoc corrections); merge-order friction receipted —
+  whoever merges second rebases. This slice's cells are scoped to the
+  pins the issue names.
+- **R5** the malformed-null capture class (JFQF:76-80) and the QUARKUS
+  parameter lane's malformed/truncated exposure: the C11 mechanism
+  (the JFQF whole-site contract reaching the fallback lanes) applies
+  uniformly; pinned once on the Spring lane, receipted here for the
+  remaining shapes/lanes. The full suite is the regression probe; an
+  expectation flip on a malformed-capture fixture is a sanctioned
+  GREEN edit, never a mid-review surprise.
+- **R6** the parsedCount-divergence trigger (comma-in-comment, probed):
+  the textual splitter is comment-blind (JavaSourceText:9-27), so the
+  parameter list parses CORRUPTED (`type=*/`) — the pre-existing
+  comment-blind split family, out of this slice's scope; the flag-on
+  synthesis still fires for the readable raw (the C10 mechanism covers
+  the arm; the corrupted parse itself stays as-is).
