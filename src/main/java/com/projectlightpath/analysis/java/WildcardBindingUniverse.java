@@ -6607,15 +6607,8 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo member,
       int supertypeDeclarationStart) {
-    SourceMetadataScannerState.TypeInfo encloser = null;
-    for (SourceMetadataScannerState.TypeInfo candidate
-        : SourceMetadataScanner.typeDeclarations(file)) {
-      if (candidate.start() < member.start()
-          && member.start() < candidate.end()
-          && (encloser == null || candidate.start() > encloser.start())) {
-        encloser = candidate;
-      }
-    }
+    SourceMetadataScannerState.TypeInfo encloser =
+        innermostEnclosingDeclaration(file, member);
     if (encloser == null) {
       return file.implicitClass();
     }
@@ -6653,16 +6646,7 @@ final class WildcardBindingUniverse {
       if (names == null || names.contains(qualifier)) {
         return true;
       }
-      SourceMetadataScannerState.TypeInfo next = null;
-      for (SourceMetadataScannerState.TypeInfo candidate
-          : SourceMetadataScanner.typeDeclarations(file)) {
-        if (candidate.start() < level.start()
-            && level.start() < candidate.end()
-            && (next == null || candidate.start() > next.start())) {
-          next = candidate;
-        }
-      }
-      level = next;
+      level = innermostEnclosingDeclaration(file, level);
     }
     return false;
   }
@@ -6699,17 +6683,31 @@ final class WildcardBindingUniverse {
     }
     for (SourceMetadataScannerState.SourceFile walked
         : walkedSources(scanner)) {
-      if (onDemandPackages.contains(walked.packageName())) {
-        String render = walked.packageName().isBlank()
-            ? qualifier : walked.packageName() + "." + qualifier;
-        for (SourceMetadataScannerState.TypeInfo type
-            : SourceMetadataScanner.typeDeclarations(walked)) {
-          if (qualifier.equals(type.name())
-              && SourceMetadataScanner.typeContaining(walked,
-                  type.start()).equals(render)) {
-            return true;
-          }
-        }
+      if (onDemandPackages.contains(walked.packageName())
+          && declaresTopLevelNamed(walked, qualifier)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * True when the source declares a TOP-LEVEL type of the name — the
+   * render comparison pinned to the source's OWN package (a nested
+   * member renders Owner$name and never matches; an on-demand import
+   * brings in only top-level types, probed H6/G1).
+   */
+  private static boolean declaresTopLevelNamed(
+      SourceMetadataScannerState.SourceFile source,
+      String simpleName) {
+    String render = source.packageName().isBlank()
+        ? simpleName : source.packageName() + "." + simpleName;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(source)) {
+      if (simpleName.equals(type.name())
+          && SourceMetadataScanner.typeContaining(source, type.start())
+              .equals(render)) {
+        return true;
       }
     }
     return false;
