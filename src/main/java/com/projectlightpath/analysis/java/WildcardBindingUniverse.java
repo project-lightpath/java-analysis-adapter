@@ -4443,6 +4443,16 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * Package-private (the CR4 protected-subclass arm's reuse —
+   * visibility-only, the :4914-:4918 precedent): the WBS modifier
+   * read consumes the same comment-stripped declaration prefix.
+   */
+  static String declarationPrefixForModifiers(
+      SourceMetadataScannerState.SourceFile file, int declarationStart) {
+    return commentStrippedPrefix(file, declarationStart);
+  }
+
+  /**
    * The release-25 COMPACT-UNIT gate (item 16 / B5): a compact
    * source file's depth-zero members belong to its implicit class and
    * have NO simple-name or canonical standing in sibling compilation
@@ -6167,6 +6177,16 @@ final class WildcardBindingUniverse {
     if (!"interface".equals(typeKind(supertype))) {
       return ImplementsTargetVerdict.REJECT;
     }
+    // (probed P4/P4b/PG8): the implements target's ACCESSIBILITY from
+    // the prefix's declaration scope — a package-private target
+    // cross-package ("I is not public in p") RETAINS before SKIP or
+    // ADMIT (both are clears); a private target in the same
+    // top-level body admits (JLS 6.6.1, probed PG8). The WBS
+    // superclass-edge composite is the shared predicate.
+    if (!WildcardBindingSuppliers.superclassEdgeAccessible(scanner,
+            prefixType, supertype)) {
+      return ImplementsTargetVerdict.REJECT;
+    }
     // An ANNOTATION
     // interface IS a valid supertype (javac's Attr.checkBase only
     // requires the INTERFACE flag) — never an isAnnotation
@@ -6492,16 +6512,59 @@ final class WildcardBindingUniverse {
     String prefixIdentity =
         prefixType.file().path() + "#" + prefixType.declarationStart();
     Set<String> identities = new HashSet<>();
+    Set<String> spellings = new HashSet<>();
     boolean prefixListed = false;
     for (String entry : permitted) {
+      if (!spellings.add(entry)) {
+        // (probed P2): a REPEATED spelling is javac-rejected in
+        // every clause position ("repeated interface") — the string
+        // dedup fires BEFORE the resolution and the A6 exemption,
+        // which would otherwise exempt both unresolvable copies.
+        return null;
+      }
       String identity = supplierPermitsEntryIdentity(scanner, supertype,
           prefixType, entry, enclosingRenders, inProgress);
       if (identity == null || !identities.add(identity)) {
         return null;
       }
-      prefixListed |= identity.equals(prefixIdentity);
+      if (identity.equals(prefixIdentity)) {
+        prefixListed = true;
+      }
+      // (probed P5/P5b/P5c): the locality rule fires PER ENTRY —
+      // a CROSS-PACKAGE entry makes the whole list invalid unless
+      // the named-module gate admits it (the prefix's own package
+      // included). Every RESOLVED entry's declaring package is
+      // checked; unresolvable entries retained above.
+      String entryPkg = entryPackageOf(scanner, identity);
+      if (entryPkg != null
+          && !entryPkg.equals(supertype.file().packageName())
+          && !permitsCrossPackageAdmissible(scanner, supertype,
+              prefixType)) {
+        return null;
+      }
     }
     return prefixListed;
+  }
+
+  /**
+   * The declaring file's package from an identity string
+   * ({@code path#start}): the file is located among the WALKED
+   * sources by real-path identity and its package read. NULL when
+   * the file cannot be found (the conservative retain direction —
+   * the locality gate skips rather than fabricates).
+   */
+  private static String entryPackageOf(
+      SourceMetadataScanner scanner, String identity) {
+    String pathPart = identity.substring(0,
+        identity.lastIndexOf('#'));
+    for (SourceMetadataScannerState.SourceFile walked
+        : walkedSources(scanner)) {
+      if (walked.path().toAbsolutePath().normalize().toString()
+          .equals(pathPart)) {
+        return walked.packageName();
+      }
+    }
+    return null;
   }
 
   /**
@@ -6548,8 +6611,20 @@ final class WildcardBindingUniverse {
         .isEmpty()) {
       return true;
     }
+    if (staticImportNamesQualifier(scanner, file, qualifier)) {
+      // JLS 7.5.3/7.5.4 (probed PG1/PG2): single-static and
+      // static-on-demand imports of NESTED types bring the member
+      // names into scope — the package reading is unavailable.
+      return true;
+    }
     if (declaresInScopeTypeNamed(scanner, file,
         supertypeDeclarationStart, qualifier)) {
+      return true;
+    }
+    if (inheritedEnclosingMemberNamed(scanner, file,
+        supertypeDeclarationStart, qualifier)) {
+      // JLS 6.3/6.4.1 (probed P1): an INHERITED member type at an
+      // enclosing level is in scope at the permits clause.
       return true;
     }
     if (chainDeclaresTypeParameterNamed(file,
@@ -6557,6 +6632,128 @@ final class WildcardBindingUniverse {
       return true;
     }
     return onDemandImportedQualifierExists(scanner, file, qualifier);
+  }
+
+  /**
+   * The STATIC-IMPORT scope source of the qualifier guard (probed
+   * PG1/PG2 under the pinned 17.0.21.1+2): a SINGLE-STATIC import
+   * whose last segment names the qualifier (`import static
+   * p.Outer.q;`), or a STATIC-ON-DEMAND import whose prefix type
+   * declares a member named the qualifier (`import static
+   * p.Outer.*;` with `Outer.q`), brings the name into scope — the
+   * package reading is unavailable. NULL import facts retain
+   * (fail-closed, the guard's registered residual).
+   */
+  private static boolean staticImportNamesQualifier(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String qualifier) {
+    List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts == null) {
+      return true;
+    }
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      if (!fact.staticImport() || fact.errorSentinel()) {
+        continue;
+      }
+      String qualified = fact.qualifiedName();
+      if (!fact.onDemand()) {
+        int lastDot = qualified.lastIndexOf('.');
+        String simple = lastDot < 0 ? qualified
+            : qualified.substring(lastDot + 1);
+        if (qualifier.equals(simple)) {
+          return true;
+        }
+      } else {
+        if (staticOnDemandPrefixDeclaresMember(scanner, qualified,
+            qualifier)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * True when the static-on-demand prefix type declares a MEMBER
+   * named the qualifier — the prefix type is found in the WALKED
+   * sources by its dotted form, and its member declarations are
+   * checked positionally (the member's enclosing render contains the
+   * prefix's last segment).
+   */
+  private static boolean staticOnDemandPrefixDeclaresMember(
+      SourceMetadataScanner scanner,
+      String prefixQualified, String qualifier) {
+    String lastSegment =
+        prefixQualified.substring(prefixQualified.lastIndexOf('.') + 1);
+    for (SourceMetadataScannerState.SourceFile walked
+        : walkedSources(scanner)) {
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(walked)) {
+        if (!qualifier.equals(type.name())) {
+          continue;
+        }
+        String render = SourceMetadataScanner.typeContaining(
+            walked, type.start());
+        // The member's render ends with $qualifier and its
+        // enclosing chain contains the prefix's last segment as a
+        // level — the simple positional check: the render contains
+        // the prefix type's simple name as the immediate encloser.
+        if (render.endsWith("$" + qualifier)
+            && render.contains(lastSegment)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The INHERITED-MEMBER scope source of the qualifier guard (probed
+   * P1 under the pinned 17.0.21.1+2): JLS 6.3 includes nested
+   * declarations within an enclosing class's INHERITED-member scope —
+   * `Outer extends Parent { Base permits q.Child }` with
+   * `Parent.q` puts q in scope at Base's permits clause. The
+   * consult walks the supertype's enclosing chain; at each level,
+   * the level's single-level SUPERCLASS's member types are checked
+   * (the AGENTS one-level rule; the transitive chain is the
+   * registered residual). Base's OWN inherited members stay out
+   * (probed H5 — the header boundary).
+   */
+  private static boolean inheritedEnclosingMemberNamed(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      int supertypeDeclarationStart,
+      String qualifier) {
+    SourceMetadataScannerState.TypeInfo level = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (type.start() == supertypeDeclarationStart) {
+        level = type;
+        break;
+      }
+    }
+    if (level == null) {
+      return false;
+    }
+    level = innermostEnclosingDeclaration(file, level);
+    while (level != null) {
+      String levelRender = SourceMetadataScanner.typeContaining(
+          file, level.start());
+      // includingSelf=TRUE at each ENCLOSING level: the level's OWN
+      // single-level superclass's members are in scope throughout
+      // the level's body (JLS 6.3), which contains the supertype's
+      // permits clause. The supertype's OWN inherited members stay
+      // out (H5 — the chain starts at the enclosing level, never the
+      // supertype itself).
+      if (InheritedMemberNames.inheritedMemberTypeNames(
+              scanner, file, levelRender, true)
+          .contains(qualifier)) {
+        return true;
+      }
+      level = innermostEnclosingDeclaration(file, level);
+    }
+    return false;
   }
 
   /**

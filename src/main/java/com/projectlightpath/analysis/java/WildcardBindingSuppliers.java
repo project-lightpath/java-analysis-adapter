@@ -1901,7 +1901,15 @@ final class WildcardBindingSuppliers {
     //: duplicate extends names resolving to one declaration
     // are javac-rejected too ('repeated interface') — the shared
     // resolved-identity set rejects the repeat.
+    // (probed P2): the REPEATED-SPELLING dedup fires BEFORE the
+    // resolution and the A6 exemption — `extends Gone, Gone` with
+    // no source Gone would otherwise exempt both unresolvable
+    // copies and admit.
+    Set<String> spellings = new HashSet<>();
     for (String name : clause.names()) {
+      if (!spellings.add(name)) {
+        return false;
+      }
       if (!directMemberEdgeNameValid(scanner, prefixType, name,
           WildcardBindingUniverse.fullUniverseTypeFile(scanner,
               prefixType.file(), prefixType.declaredName(), name,
@@ -2189,7 +2197,7 @@ final class WildcardBindingSuppliers {
     // the import-scope walk wired against the PREFIX's package —
     // javac's error is superclass-vs-PREFIX-package at the extends
     // site.
-    if (!superclassEdgeAccessible(prefixType, resolved)) {
+    if (!superclassEdgeAccessible(scanner, prefixType, resolved)) {
       return false;
     }
     // R14-1: the FINAL-superclass gate —
@@ -2226,14 +2234,152 @@ final class WildcardBindingSuppliers {
    * prefixes").
    */
   static boolean superclassEdgeAccessible(
+      SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType prefixType,
       WildcardBindingUniverse.ResolvedType resolved) {
     if (sameTopLevelBody(prefixType, resolved)) {
       return true;
     }
+    if (!prefixAccessibleToImporter(resolved.file(),
+        resolved.declarationStart(),
+        prefixType.file().packageName())
+        && accessibleViaProtectedSubclass(scanner, prefixType,
+            resolved)) {
+      return true;
+    }
     return prefixAccessibleToImporter(resolved.file(),
         resolved.declarationStart(),
         prefixType.file().packageName());
+  }
+
+  /**
+   * The JLS 6.6.2.1 protected-subclass arm (probed P3/P3b/PG4 under
+   * the pinned 17.0.21.1+2): a PROTECTED member type is accessible
+   * when the prefix's declaration sits inside a class that is a
+   * DIRECT SUBCLASS of the protected type's declaring class — the
+   * subclass's body, including nested declarations, gains the
+   * protected access. DIRECT-subclass only; the transitive chain is
+   * the AGENTS one-level residual. The PG3 shape (protected
+   * same-package) already admits via the import walk's package
+   * handling — this arm fires only after the import walk rejects.
+   */
+  private static boolean accessibleViaProtectedSubclass(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      WildcardBindingUniverse.ResolvedType resolved) {
+    String prefix = SourceMetadataScanner.stripComments(
+        WildcardBindingUniverse.declarationPrefixForModifiers(
+            resolved.file(), resolved.declarationStart()));
+    if (!SourceMetadataScannerTextLayer12.hasModifier(prefix,
+        "protected")) {
+      return false;
+    }
+    SourceMetadataScannerState.TypeInfo declaringClass = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(resolved.file())) {
+      if (type.start() < resolved.declarationStart()
+          && resolved.declarationStart() < type.end()
+          && (declaringClass == null
+              || type.start() > declaringClass.start())) {
+        declaringClass = type;
+      }
+    }
+    if (declaringClass == null) {
+      return false;
+    }
+    SourceMetadataScannerState.TypeInfo level = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(prefixType.file())) {
+      if (type.start() == prefixType.declarationStart()) {
+        level = type;
+        break;
+      }
+    }
+    while (level != null) {
+      if (levelExtendsDeclaration(scanner, prefixType.file(), level,
+          resolved.file(), declaringClass)) {
+        return true;
+      }
+      SourceMetadataScannerState.TypeInfo next = null;
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(
+              prefixType.file())) {
+        if (type.start() < level.start()
+            && level.start() < type.end()
+            && (next == null || type.start() > next.start())) {
+          next = type;
+        }
+      }
+      level = next;
+    }
+    return false;
+  }
+
+  /**
+   * True when the level's EXTENDS clause names the declaring class
+   * (a DIRECT subclass relation, one level only — the AGENTS
+   * single-level rule). The comparison is by declaration IDENTITY:
+   * the resolved name's (file, declarationStart) equals the
+   * declaring class's.
+   */
+  private static boolean levelExtendsDeclaration(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile levelFile,
+      SourceMetadataScannerState.TypeInfo level,
+      SourceMetadataScannerState.SourceFile declaringFile,
+      SourceMetadataScannerState.TypeInfo declaringClass) {
+    String header = SourceMetadataScanner.maskStringLiterals(
+        SourceMetadataScanner.stripComments(
+            WildcardBindingUniverse.headerAtDeclaration(
+                levelFile, level.start())));
+    int extendsIndex = WildcardBindingUniverse.topLevelKeywordIndex(
+        header, "extends", 0);
+    if (extendsIndex < 0) {
+      return false;
+    }
+    int end = WildcardBindingUniverse.clauseEnd(header, extendsIndex);
+    if (end < 0 || end <= extendsIndex + "extends".length()) {
+      return false;
+    }
+    List<String> names = SourceMetadataScanner.typeNames(
+        header.substring(extendsIndex + "extends".length(), end));
+    if (names.size() != 1) {
+      return false;
+    }
+    String name = names.get(0);
+    WildcardBindingUniverse.TypeResolution resolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(scanner,
+            levelFile,
+            SourceMetadataScanner.typeContaining(levelFile,
+                level.start()),
+            name, null);
+    if (!resolution.abstain() && resolution.resolved() != null) {
+      return WildcardBindingUniverse.samePhysicalFile(
+          resolution.resolved().file(), declaringFile)
+          && resolution.resolved().declarationStart()
+              == declaringClass.start();
+    }
+    // The resolution abstained (the QUALIFIED-spelling boundary, the
+    // rung-3/5 same-package rule): the package-aware fallback —
+    // the name's simple segment matches the declaring class's name
+    // AND the qualification/import context reaches the declaring
+    // class's package. Fail-closed: a mismatch retains.
+    int lastDot = name.lastIndexOf('.');
+    String simple = lastDot < 0 ? name
+        : name.substring(lastDot + 1);
+    if (!simple.equals(declaringClass.name())) {
+      return false;
+    }
+    String declaringPkg = declaringFile.packageName();
+    if (lastDot >= 0) {
+      return name.substring(0, lastDot).equals(
+          declaringPkg.isBlank() ? "" : declaringPkg);
+    }
+    if (declaringPkg.equals(levelFile.packageName())) {
+      return true;
+    }
+    return !WildcardBindingResolution.singleTypeImportFqns(levelFile,
+        simple).isEmpty();
   }
 
   /**
