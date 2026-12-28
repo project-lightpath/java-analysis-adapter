@@ -62,11 +62,14 @@ lanes are LIVE), but the unresolved-holder class does NOT drop there.
 Consequence per lane:
 
 - **Spring mapping/media supplies** (`mappingPaths` TL18:89,
-  `scanner.mediaValues`) ride the wrapper and ADMIT the qualified
-  spelling on the unresolved class — minting an unprovable binding as
-  fact. This is the owner-receipted TL13 wrapper residual, NOT this
-  slice's defect to fix: the arms' terms cannot reach an upstream supply,
-  and threading scanners into the wrapper is out of charter (§8 row 1).
+  `scanner.mediaValues`) ride the wrapper and would admit the qualified
+  spelling — but every probed Spring route shape SELF-SUPPRESSES first
+  (the scanner-backed annotation enumeration/presence consults drop the
+  qualified mapping: both-qualified → no routes; qualified-class +
+  simple-method → no routes — probed at GREEN_01): the wrapper's
+  route-lane value channels are UNREACHABLE in fact shape. The residual
+  is trace-level on the route lanes; its OBSERVABLE face is the
+  condition/profile VALUES channels (below).
 - **Spring condition/profile textual supply** also rides the wrapper and
   admits — the UNRESOLVED-class mint is fixed by this slice: the
   condition/profile term is supply-independent (it fires in `beanValues`
@@ -218,19 +221,19 @@ ArcVeto fallbacks (the drift rule).
   `canonicalSpringAnnotationTypes(probeName)`). Quarkus LIVE — the
   scanner-backed supply drops the qualified method mapping, the degraded
   class-prefix-only route mints at HEAD (cell 1's RED). Spring INERT —
-  the mapping supply rides the wrapper (§1): literal shapes keep
-  `methodPaths` non-empty; non-literal shapes are suppressed by the
-  explicit-path guard (:481-487); the value-less marker shape mints a
-  class-prefix route (`mappingPaths` → `List.of("")`, TL18:111) and rides
-  the §8 row-1 wrapper residual. The Spring branch keeps the shared term
-  (the predicate's established shape) with this inertness receipt.
+  probed: every Spring route shape self-suppresses on the unresolved
+  class (the scanner-backed annotation enumeration drops the qualified
+  mapping; both-qualified and qualified-class shapes mint nothing), so
+  no Spring shape reaches the term with a live consequence — kept for
+  the shared predicate's shape with this probed receipt.
 - **Route class lane** (`classIsRouteable:177-185`): NO TERM — dead at
   the fact level on BOTH frameworks, for different reasons:
-  - Spring: the wrapper ADMITS the qualified occurrence, so the tail
-    guard (`!canonicalSpringAnnotation(...) || !classPaths.isEmpty()`,
-    :186-188) already returns not-routeable for the pathless shapes,
-    while literal shapes keep `classPaths` non-empty and never reach the
-    trigger.
+  - Spring: probed at GREEN_01 — the unresolved-class shapes mint
+    nothing (both-qualified and qualified-class + simple-method shapes
+    both self-suppress through the scanner-backed consults upstream of
+    this gate); the escape-free qualified-class shape keeps its routes,
+    so the escape arm stays LIVE (the wrapper's file-local escape
+    decline).
   - Quarkus: the scanner-backed supplies DROP the qualified class mapping
     → `quarkusClassPath=false` → `methodPathsAllowed`'s tail (:491,
     `framework != QUARKUS || request.quarkusClassPath()`) disallows
@@ -239,17 +242,17 @@ ArcVeto fallbacks (the drift rule).
     both-qualified — none mints wrongly; the escape class-path cell
     WBS:449 pins suppression through exactly this :491 mechanism).
   Adding the term would be unreachable dead code (line-level economy).
-  The escape term stays (LIVE — the wrapper's file-local escape decline
-  drops the occurrence there).
 - **Media arms** (`classMediaEscapeDeclined` both branches,
   `methodMediaEscapeDeclined`, `escapeDeclinedMediaEvidence`): the term
   joins each escape conjunct with the arm's own canonical set (Quarkus:
   `canonicalSet(classRow/methodRow/row)`; Spring:
   `canonicalSpringAnnotationTypes(...)`). Quarkus LIVE (scanner-backed
   supplies, FRV:278-302); the marker arm is Quarkus-only (Spring passes
-  row=null). Spring branches INERT by the wrapper receipt where their
-  supplies ride `scanner.mediaValues` — the term keeps the shared shape
-  with the receipt.
+  row=null). Spring branches INERT — probed: the Spring route lanes
+  self-suppress on the unresolved class upstream of the media arms (no
+  route is ever built for a Spring unresolved shape), so the arms never
+  see a live Spring shape — the term keeps the shared shape with this
+  probed receipt.
 - **Condition/profile** (`beanValues:89-92`): the file-level trigger
   becomes `(unicodeEscapePresent(scanner, site.file()) ||
   escapeRows.stream().anyMatch(row -> canonicalSetRootUnresolved(
@@ -401,18 +404,20 @@ run.
 ## 8. Residuals (decline-direction or owner-receipted, receipted)
 
 - **The TL13 wrapper admit** (owner-receipted, QCR:73-75): the Spring
-  MAPPING/MEDIA supplies that ride the null-scanner chain ADMIT the
-  qualified spelling on the unresolved class, minting unprovable
-  bindings — on the literal shapes (full values admitted) AND the
-  value-less marker shapes (class-prefix routes). This slice's arms'
-  terms cannot reach an upstream supply; threading scanners into the
-  wrapper is out of charter — FOLLOW-UP CANDIDATE (the #425
-  compiled-state consult supersedes the family on mirror-bearing
-  deployments). The condition/profile supply's wrapper admit is fixed
-  BY THE TERM on the unresolved class (§2.3, cells 4-5); the supply's
-  MISSED-SHADOW admit on the PROVEN shape (the wrapper cannot see the
-  static-root shadow even when the holder resolves — the cells' PROVEN
-  controls pin the carried value) remains this same residual family.
+  value channels that ride the null-scanner chain would admit the
+  qualified spelling on the unresolved class, but the ROUTE lanes'
+  channels are UNREACHABLE in fact shape — every probed Spring route
+  shape self-suppresses through the scanner-backed
+  enumeration/presence consults (both-qualified → no routes;
+  qualified-class + simple-method → no routes — probed at GREEN_01).
+  The residual's OBSERVABLE face is the condition/profile VALUES
+  channels: the UNRESOLVED-class mint is fixed by this slice's term
+  (§2.3, cells 4-5); the MISSED-SHADOW carry on the PROVEN shape (the
+  wrapper cannot see the static-root shadow even when the holder
+  resolves — the cells' PROVEN controls pin the carried value) remains.
+  Threading scanners into the wrapper is out of charter — FOLLOW-UP
+  CANDIDATE (the #425 compiled-state consult supersedes the family on
+  mirror-bearing deployments).
 - The over-decline residual (benign escapes decline a file's admits) —
   BY DESIGN, closure #409; unchanged by this slice.
 - The blanket-vs-facts-gated view divergence at the blanket arms — the

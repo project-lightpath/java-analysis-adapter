@@ -504,8 +504,9 @@ final class FrameworkRouteValues {
     // qualified spelling, so the method's true media are unprovable);
     // an import-position escape is javac-grounded and the consult
     // admits; the Spring branch of the unresolved term is inert (the
-    // wrapper-admitted supply), kept for the shared predicate's shape
-    // (the liveness receipt in the slice's plan of record).
+    // Spring route lanes self-suppress on the unresolved class before
+    // the media arms run), kept for the shared predicate's shape per
+    // the probed liveness receipt.
     java.util.Set<String> canonical =
         question.framework() == AnalysisContext.Framework.QUARKUS
             ? AnnotationSurfaceRegistry.canonicalSet(methodRow)

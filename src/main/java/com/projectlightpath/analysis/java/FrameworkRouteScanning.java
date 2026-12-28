@@ -549,12 +549,11 @@ final class FrameworkRouteScanning {
       // indistinguishable from the type form, so the scanner-backed
       // supply's drop leaves the method's true paths unprovable and
       // the route must not mint degraded). The Spring branch of the
-      // unresolved term is inert (the wrapper-admitted supply keeps
-      // methodPaths non-empty for literal shapes, the explicit-path
-      // guard covers the non-literal ones, and the value-less marker
-      // shape rides the TL13 wrapper residual) — kept for the shared
-      // predicate's shape, per the liveness receipt in the slice's
-      // plan of record.
+      // unresolved term is inert — every Spring route shape
+      // self-suppresses on the unresolved class (the scanner-backed
+      // annotation enumeration drops the qualified mapping before this
+      // arm can matter) — kept for the shared predicate's shape, per
+      // the probed liveness receipt.
       if (!MintArbitrationImportGuards.unicodeEscapePresent(
               request.scanner(), request.file())
           && !MintArbitration.canonicalSetRootUnresolved(
