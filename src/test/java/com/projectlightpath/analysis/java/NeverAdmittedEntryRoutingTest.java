@@ -10,12 +10,14 @@ import com.sun.source.tree.MethodTree;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
+import com.sun.source.util.Trees;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -162,7 +164,7 @@ class NeverAdmittedEntryRoutingTest {
     // allowlisted PRESENCE files — must appear EXACTLY ONCE under
     // src/main/java; a second same-named file anywhere would silently
     // ride the exclusion or the allowlist, the fail-open direction.
-    java.util.Map<String, Integer> simpleNameCounts = new HashMap<>();
+    Map<String, Integer> simpleNameCounts = new HashMap<>();
     try (Stream<Path> paths = Files.walk(root)) {
       for (Path path
           : paths.filter(Files::isRegularFile).sorted().toList()) {
@@ -233,7 +235,7 @@ class NeverAdmittedEntryRoutingTest {
         }
       }
       RoutingScan scan = new RoutingScan(
-          com.sun.source.util.Trees.instance(task));
+          Trees.instance(task));
       for (CompilationUnitTree unit : parsed) {
         scan.scan(unit, null);
       }
@@ -247,6 +249,7 @@ class NeverAdmittedEntryRoutingTest {
     private final String method;
     private final long position;
     private final CompilationUnitTree unit;
+    private long firstRawPosition;
     private boolean rawRead;
     private boolean accessorRead;
 
@@ -256,11 +259,15 @@ class NeverAdmittedEntryRoutingTest {
       this.method = method;
       this.position = position;
       this.unit = unit;
+      this.firstRawPosition = -1;
     }
 
     private String location() {
+      // The first RAW read's line when one was recorded (the violation
+      // anchor); the first recorded invocation otherwise.
+      long anchor = firstRawPosition >= 0 ? firstRawPosition : position;
       return file + ":"
-          + unit.getLineMap().getLineNumber(position) + " " + method;
+          + unit.getLineMap().getLineNumber(anchor) + " " + method;
     }
   }
 
@@ -272,13 +279,13 @@ class NeverAdmittedEntryRoutingTest {
    */
   private static final class RoutingScan
       extends TreePathScanner<Void, Void> {
-    private final com.sun.source.util.Trees trees;
+    private final Trees trees;
     private final Map<MethodTree, MethodReads> reads =
         new IdentityHashMap<>();
     private final Map<String, Integer> methodCounts = new HashMap<>();
     private final List<String> initializerRawReads = new ArrayList<>();
 
-    RoutingScan(com.sun.source.util.Trees trees) {
+    RoutingScan(Trees trees) {
       this.trees = trees;
     }
 
@@ -337,6 +344,12 @@ class NeverAdmittedEntryRoutingTest {
             path.getCompilationUnit());
         reads.put(method, methodReads);
       }
+      // The reported position tracks the FIRST RAW read (never an
+      // accessor call that happens to precede it — the violation
+      // message must point at the ungated read itself).
+      if (raw && methodReads.firstRawPosition < 0) {
+        methodReads.firstRawPosition = startPosition(path);
+      }
       methodReads.rawRead |= raw;
       methodReads.accessorRead |= accessor;
     }
@@ -363,7 +376,7 @@ class NeverAdmittedEntryRoutingTest {
     }
 
     private void report(List<String> violations) {
-      Set<String> matchedAllowlist = new java.util.HashSet<>();
+      Set<String> matchedAllowlist = new HashSet<>();
       for (MethodReads methodReads : reads.values()) {
         if (!methodReads.rawRead) {
           continue;
