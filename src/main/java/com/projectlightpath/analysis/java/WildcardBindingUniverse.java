@@ -5731,74 +5731,19 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The R18-2 fold:
-   * the SEALED-SUPERINTERFACE admission — JLS 8.1.1.2 makes a sealed
-   * direct SUPERINTERFACE a valid sealed direct supertype, so the
-   * R17-4 reject fires only when NO sealed direct supertype admits the
-   * prefix. Rules: a resolved SEALED superinterface runs the same
-   * admission as the superclass path (modifier requirement; permits
-   * listing against the prefix's spellings; same-CU permits omitted
-   * infers admission). An unresolvable superinterface RETAINS the consult (sawUndecidable rejects BEFORE the anyAdmitted clear — an admitting sealed supertype beside it does not validate past the undecidable one; the round-4 receipt of the prior sentence).
-   * A plain prefix with ANY resolved sealed supertype rejects; a
-   * non-sealed prefix with an ADMITTING sealed supertype validates; no
-   * sealed supertypes at all falls back to R17-4.
-   */
-  static boolean sealedSuperinterfaceAdmits(
-      SourceMetadataScanner scanner,
-      WildcardBindingUniverse.ResolvedType prefixType,
-      List<String> implementsNames,
-      Set<String> inProgress) {
-    // REGISTERED RESIDUAL (#400 follow-up): the fresh set here means
-    // a cross-clause extends-vs-implements duplicate reaching the
-    // consult through the SUPPLIER lane does not dedup — threading
-    // would false-retain legal interface multi-name extends (see the
-    // 6-arg form's javadoc).
-    return sealedSuperinterfaceAdmits(scanner, prefixType,
-        implementsNames, inProgress, false, new HashSet<>());
-  }
-
-  /**
-   * The F1 fold: the R17-4 fallback at the
-   * tail fires only when NO sealed direct supertype exists AT ALL — a
-   * resolved sealed SUPERCLASS means the modifier rule rides the
-   * SUPERCLASS admission and the implements consult must not re-apply
-   * the non-sealed reject over the legal shape. The admission loop is
-   * unchanged: a non-admitting sealed superinterface still retains
-   * (5023297648).
-   *
-   * <p>The #400 declaration-identity form: the
-   * {@code hierarchyEdgesValid} caller threads the SHARED
-   * resolved-identity set across the extends AND implements halves —
-   * an implements target resolving to a declaration the extends half
-   * already resolved is a repeated supertype ("repeated interface")
-   * and rejects. The SUPPLIER-LANE delegations (the 4-arg form above)
-   * mint FRESH sets: that divergence is a REGISTERED RESIDUAL
-   * (the #400 follow-up) — threading the caller's set through the
-   * supplier lane would false-retain a legal
-   * {@code interface D extends A, B} (implementsNames of an
-   * interface prefix IS its extends list, so the shared set
-   * self-dedups the very name the caller just resolved), so the
-   * cross-lane duplicate stays un-caught there by design until the
-   * follow-up separates the two lanes' identity scopes.
-   *
-   * <p>#399 entry gate: a wildcard token in the prefix's
-   * extends/implements clause SLICE retains — the consult consumes
-   * the always-textual {@link #implementsNames}, which strips the
-   * generic arguments ({@code I<?>} reads "I"); the textual-slice
-   * predicate is the facts lane's {@code wildcardPresent}
-   * observable, mirrored.
-   */
-  static boolean sealedSuperinterfaceAdmits(
-      SourceMetadataScanner scanner,
-      WildcardBindingUniverse.ResolvedType prefixType,
-      List<String> implementsNames,
-      Set<String> inProgress,
-      boolean sealedSuperclassPresent,
-      Set<String> preResolvedIdentities) {
-    return sealedSuperinterfaceAdmits(scanner, prefixType,
-        implementsNames, inProgress, sealedSuperclassPresent,
-        preResolvedIdentities, null);
-  }
+   * The R18-2 fold: the SEALED-SUPERINTERFACE admission — JLS 8.1.1.2
+   * makes a sealed direct SUPERINTERFACE a valid sealed direct
+   * supertype, so the R17-4 reject fires only when NO sealed direct
+   * supertype admits the prefix. Rules: a resolved SEALED superinterface
+   * runs the same admission as the superclass path (modifier
+   * requirement; permits listing against the prefix's spellings;
+   * same-CU permits omitted infers admission). An unresolvable
+   * superinterface RETAINS the consult (sawUndecidable rejects BEFORE
+   * the anyAdmitted clear — an admitting sealed supertype beside it
+   * does not validate past the undecidable one). A plain prefix with
+   * ANY resolved sealed supertype rejects; a non-sealed prefix with an
+   * ADMITTING sealed supertype validates; no sealed supertypes at all
+   * falls back to R17-4.
 
   /**
    * The HEADER-THREADED form (round-3 union, 4/8-corroborated perf):
