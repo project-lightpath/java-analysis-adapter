@@ -1516,6 +1516,14 @@ final class WildcardBindingSuppliers {
         // alone would clear over the rejected hierarchy — the
         // declaresNonSealed retain mirrors the prefix-side no-extends
         // arm.
+        //
+        // RAW presence reads (#448 PRESENCE polarity): the entry lists
+        // are read for PRESENCE, never for names — `class C implements
+        // int` parses clean with the entry carrying NO wildcard and NO
+        // array flag (probe receipt, pinned 17.0.21.1+2), so an
+        // admissibility view would read absent here and mint a
+        // definite verdict over the rejected hierarchy. Allowlisted
+        // in NeverAdmittedEntryRoutingTest.
         return superFacts.parseErrorsInHeader() > 0
             || superFacts.extendsClause() != null
             || !superFacts.implementsEntries().isEmpty()
@@ -1831,6 +1839,14 @@ final class WildcardBindingSuppliers {
       return presentButEmptyImplements(preparedHeader,
           implementsList);
     }
+    // RAW presence read (#448 PRESENCE polarity): the raw list is the
+    // point here — `class C implements int` parses clean with the
+    // entry carrying NO wildcard and NO array flag (probe receipt,
+    // pinned 17.0.21.1+2), so it is present-but-invisible to every
+    // admissibility filter; routing this read through
+    // admissibleEntries would stop THIS gate from firing and clear
+    // over the attribution-rejected hierarchy (the fail-open
+    // direction). Allowlisted in NeverAdmittedEntryRoutingTest.
     return !"interface".equals(
                WildcardBindingUniverse.typeKind(prefixType))
         && !prefixFacts.implementsEntries().isEmpty()
@@ -1956,10 +1972,10 @@ final class WildcardBindingSuppliers {
    * silently skipped the extends half for interfaces). Illegal
    * kinds cannot appear here (header parse errors retain above), so
    * parseable is unconditionally true and the presence semantics
-   * ride the entry list — EXCEPT the wildcard shape: a
-   * WILDCARD-bearing entry makes the clause NON-PARSEABLE (retain),
-   * presence preserved, never a name admitted over the shape javac
-   * rejects.
+   * ride the entry list — EXCEPT the #399 never-admitted shape
+   * (anyNeverAdmitted): a wildcard- or array-bearing entry makes the
+   * clause NON-PARSEABLE (retain), presence preserved, never a name
+   * admitted over the shape javac rejects.
    */
   private static ExtendsClauseParse factsExtendsClause(
       PermitsAstIndex.TypeFacts facts) {
@@ -1967,19 +1983,19 @@ final class WildcardBindingSuppliers {
         facts.kind() == com.sun.source.tree.Tree.Kind.INTERFACE
             ? facts.implementsEntries()
             : facts.extendsEntries();
+    // RAW presence read (the implementsClause flag): a non-extractable
+    // CLASSPATH-shaped entry (`class C implements int` parses clean,
+    // carries NO wildcard/array flag — probe receipt, pinned
+    // 17.0.21.1+2) must still count as PRESENT here; an admissibility
+    // view would flip the clause verdicts (the #448 polarity note).
     boolean implementsClause = !facts.implementsEntries().isEmpty()
         && facts.kind() != com.sun.source.tree.Tree.Kind.INTERFACE;
-    boolean wildcardPresent = false;
+    if (PermitsAstIndex.anyNeverAdmitted(entries)) {
+      return new ExtendsClauseParse(true, implementsClause, false,
+          List.of());
+    }
     List<String> names = new ArrayList<>();
     for (PermitsAstIndex.SupertypeEntry entry : entries) {
-      //: a WILDCARD- or ARRAY-bearing entry is
-      // present-but-never-admitted — the whole clause reads
-      // NON-PARSEABLE (retain), even beside a live sibling: the
-      // javac-rejected shape never silently drops behind one.
-      if (entry.wildcardPresent() || entry.arrayPresent()) {
-        wildcardPresent = true;
-        continue;
-      }
       if (entry.extractable()) {
         // spelling(), the same accessor every Universe-side facts
         // reader consumes — ONE accessor across the lanes keeps the
@@ -1987,28 +2003,29 @@ final class WildcardBindingSuppliers {
         names.add(entry.spelling());
       }
     }
-    if (wildcardPresent) {
-      return new ExtendsClauseParse(true, implementsClause, false,
-          List.of());
-    }
+    // RAW presence read (`!entries.isEmpty()`): same polarity note as
+    // the implementsClause flag — presence is not admissibility.
     return new ExtendsClauseParse(!entries.isEmpty(),
         implementsClause, true, names);
   }
 
   /**
    * The implements list from the parse-only index — the clean
-   * tree-descended names (implementsEntries). The kind-paired
-   * mapping: an INTERFACE's implementsEntries ARE its extends list
-   * (consumed by the extends half above), and an interface takes NO
-   * implements clause — the list is empty for interface prefixes.
-   * An @interface or interface with implements entries is a header
-   * parse error (retained above); a class's entries feed the sealed
-   * admission loop directly, so an escaped {@code \u0069mplements}
-   * ENTRY reaches the gates the textual slice could not see.
-   * Never-admitted entries (wildcard or array) are dropped from the
-   * names here and flagged by implementsWildcardPresent — the
-   * caller consults both (the two-helper split of the extends
-   * half's inline fold).
+   * tree-descended names (the ADMISSIBLE entries, #448:
+   * {@code PermitsAstIndex.admissibleEntries} — never-admitted
+   * entries are invisible to naming). The kind-paired mapping: an
+   * INTERFACE's implementsEntries ARE its extends list (consumed by
+   * the extends half above), and an interface takes NO implements
+   * clause — the list is empty for interface prefixes. An @interface
+   * or interface with implements entries is a header parse error
+   * (retained above); a class's entries feed the sealed admission
+   * loop directly, so an escaped {@code \u0069mplements} ENTRY
+   * reaches the gates the textual slice could not see. The wildcard
+   * conjunct is masked end-to-end: every consumer of this list sits
+   * behind {@code prefixClauseShapeRejects}'s implementsWildcardPresent
+   * consult, which fires FIRST — the mixed clause {@code implements
+   * I<?>, J} is rejected there and never reaches the admission loops
+   * (the r6a-qualified-wildcard cell pins the order).
    */
   private static List<String> factsImplementsNames(
       PermitsAstIndex.TypeFacts facts) {
@@ -2017,12 +2034,10 @@ final class WildcardBindingSuppliers {
     }
     List<String> names = new ArrayList<>();
     for (PermitsAstIndex.SupertypeEntry entry
-        : facts.implementsEntries()) {
-      if (entry.extractable()) {
-        // spelling(), never dottedForm() — the factsExtendsClause
-        // accessor discipline.
-        names.add(entry.spelling());
-      }
+        : PermitsAstIndex.admissibleEntries(facts.implementsEntries())) {
+      // spelling(), never dottedForm() — the factsExtendsClause
+      // accessor discipline.
+      names.add(entry.spelling());
     }
     return names;
   }
@@ -2033,22 +2048,17 @@ final class WildcardBindingSuppliers {
    * NON-PARSEABLE (retain); the same observable the extends half's
    * factsExtendsClause produces. Interface prefixes are exempt (their
    * implementsEntries ARE the extends list, consumed by the extends
-   * half). The extractable conjunct is dropped: the never-admitted
-   * flag rides the entry's own shape, and no parse-clean
-   * non-extractable entry escapes it.
+   * half). Detection is {@code anyNeverAdmitted} (#448); the
+   * extractable conjunct is dropped: the never-admitted flag rides
+   * the entry's own shape, and no parse-clean non-extractable entry
+   * escapes it.
    */
   private static boolean implementsWildcardPresent(
       PermitsAstIndex.TypeFacts facts) {
     if (facts.kind() == com.sun.source.tree.Tree.Kind.INTERFACE) {
       return false;
     }
-    for (PermitsAstIndex.SupertypeEntry entry
-        : facts.implementsEntries()) {
-      if (entry.wildcardPresent() || entry.arrayPresent()) {
-        return true;
-      }
-    }
-    return false;
+    return PermitsAstIndex.anyNeverAdmitted(facts.implementsEntries());
   }
 
   /**

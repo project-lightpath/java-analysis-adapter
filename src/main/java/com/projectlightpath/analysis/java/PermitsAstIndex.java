@@ -595,6 +595,48 @@ final class PermitsAstIndex {
     return false;
   }
 
+  /**
+   * #448: true when ANY entry is never-admitted (wildcard- or
+   * array-bearing — javac attribution-rejects both in every supertype
+   * position, parse-clean). The MARK-class consumers' single detection
+   * point; each consumer keeps its own fail-closed DECISION local
+   * (clause-non-parseable, abstain, sweep-reject, verdict-REJECT — the
+   * directions differ by design, and a shared verdict here would
+   * flatten them). Never-admitted detection lives HERE, never in
+   * per-site scans.
+   */
+  static boolean anyNeverAdmitted(List<SupertypeEntry> entries) {
+    for (SupertypeEntry entry : entries) {
+      if (entry.wildcardPresent() || entry.arrayPresent()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * #448: the EXCLUDE-class consumers' entry view — the
+   * name-admissible entries only: extractable and non-wildcard
+   * (arrays are never extractable, so extractability alone excludes
+   * them; the wildcard conjunct is load-bearing — a wildcard entry
+   * IS extractable, probe receipt pinned 17.0.21.1+2). Never-admitted
+   * entries are INVISIBLE to naming/matching by construction.
+   * PRESENCE-class consumers must keep reading the RAW list: {@code
+   * class C implements int} parses CLEAN and its entry carries NO
+   * wildcard and NO array flag — an excluding view here would stop
+   * the present-empty gates from firing, the fail-open direction.
+   */
+  static List<SupertypeEntry> admissibleEntries(
+      List<SupertypeEntry> entries) {
+    List<SupertypeEntry> admissible = new ArrayList<>();
+    for (SupertypeEntry entry : entries) {
+      if (entry.extractable() && !entry.wildcardPresent()) {
+        admissible.add(entry);
+      }
+    }
+    return admissible;
+  }
+
   /** Strips type-use annotations and generic arguments from a type. */
   private static Tree cleanNameTree(Tree t) {
     while (true) {
