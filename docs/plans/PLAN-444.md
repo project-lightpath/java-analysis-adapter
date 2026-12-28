@@ -232,7 +232,9 @@ atomically.
   -Dtest`, failures quoted in the commit message).
 - P3 boundary matrix per AGENTS: escape position (body — declines;
   import-position — over-decline receipted; annotation-position —
-  declines) × capture class (qualified canonical — declines; foreign
+  VACUOUS on the parameter lane, probed: the valued escaped spelling
+  loses the site at extraction, the PLAN-197 §10 probe-2 family,
+  identical pre- and post-fix) × capture class (qualified canonical — declines; foreign
   qualified — lookalike-suppressed; simple — untouched; truncated
   $-continuation — declines, C11; malformed-null — receipted R5) ×
   value class (valued; argument-less) × lane (constructor flag off;
@@ -240,9 +242,10 @@ atomically.
   divergence — receipted; `countsMatch=false`; misaligned; QUARKUS
   parameter lane). Every cell probed by C1–C11 or receipted; the two
   axis cells that ride already-pinned paths without their own cell —
-  annotation-position escape (the blanket detector is position-blind,
-  MintArbitrationImportGuards:124-134) and the flag-on
-  `countsMatch=false` phantom arm (§2.2's prose disposition) — are
+  the flag-on `countsMatch=false` phantom arm (§2.2's prose
+  disposition; scratch-probed post-fix: the synthesis fires,
+  decline `(1)[0]`) and the annotation-position escape (probed VACUOUS:
+  the site is lost at extraction before any consult runs) — are
   scratch-probed at the RED commit alongside P1.
 - P4 timing: the synthesized consult adds one JFQF walk per
   uncorrelated parameter; quote the suite timing delta at EVIDENCE.
