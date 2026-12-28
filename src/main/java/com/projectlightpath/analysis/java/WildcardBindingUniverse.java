@@ -3795,11 +3795,48 @@ final class WildcardBindingUniverse {
       List<String> enclosingRenders,
       String entry,
       Set<String> inProgress) {
-    // The CR2 identity fold (namingSpellingsOf's javadoc carries the
-    // receipt): a miss here fails closed — the entry is unresolvable.
+    return permitsEntryResolution(scanner, file, resolved,
+        topLevelReading, enclosingRenders, entry, inProgress)
+        .identity();
+  }
+
+  /**
+   * The three-state per-entry resolution the occurrence lane's
+   * null-collapse wrapper above and the supplier lane's
+   * package-reading fallback BOTH consume (ONE D5-2 loop, no
+   * near-duplicate): RESOLVED (the single validated candidate's
+   * identity), REJECTED (a matched candidate failed validation —
+   * the entry names an INVALID declaration; a second
+   * render-matching candidate; or the sealed declaration's own
+   * spellings unestablishable — NO fallback may run after a
+   * rejection), or MISS (no same-package candidate at all — the
+   * JLS 6.5.2 package reading is the supplier lane's next
+   * candidate, subject to its in-scope qualifier guard).
+   */
+  private record PermitsEntryResolution(String identity, boolean matched) {
+
+    static final PermitsEntryResolution MISS =
+        new PermitsEntryResolution(null, false);
+
+    static final PermitsEntryResolution REJECTED =
+        new PermitsEntryResolution(null, true);
+
+    static PermitsEntryResolution resolved(String identity) {
+      return new PermitsEntryResolution(identity, true);
+    }
+  }
+
+  private static PermitsEntryResolution permitsEntryResolution(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      ResolvedType resolved,
+      String topLevelReading,
+      List<String> enclosingRenders,
+      String entry,
+      Set<String> inProgress) {
     DeclaredSpellings superSpellings = namingSpellingsOf(resolved);
     if (superSpellings == null) {
-      return null;
+      return PermitsEntryResolution.REJECTED;
     }
     String superSimpleName = superSpellings.simple();
     String superDotted = superSpellings.dotted();
@@ -3825,18 +3862,20 @@ final class WildcardBindingUniverse {
         }
         matched++;
         if (matched > 1) {
-          return null;
+          return PermitsEntryResolution.REJECTED;
         }
         String validated = permitsEntryValidatedIdentity(scanner, file,
             resolved, candidate, type, superSimpleName, superDotted,
             inProgress);
         if (validated == null) {
-          return null;
+          return PermitsEntryResolution.REJECTED;
         }
         identity = validated;
       }
     }
-    return identity;
+    return identity != null
+        ? PermitsEntryResolution.resolved(identity)
+        : PermitsEntryResolution.MISS;
   }
 
   /**
@@ -5361,8 +5400,10 @@ final class WildcardBindingUniverse {
    * The R17-3 sealed-permits admission for the supplier lanes: same-file
    * delegates to {@link #sealedPermitsOccurrence}; CROSS-FILE is the
    * supplier lane's DIRECTIONAL extension: a sealed superclass's
-   * EXPLICIT permits clause must LIST one of the prefix's admissible
-   * spellings ({@link #permitsEntryAdmitsSupertype}), a sealed
+   * EXPLICIT permits clause must resolve and list THE PREFIX
+   * declaration ({@link #permitsEntryAdmitsSupertype} — every entry
+   * resolves to a validated direct subtype, uniquely by identity),
+   * a sealed
    * superclass OMITTING the permits clause REJECTS
    * ({@link #permitsEntryAdmitsSupertype}'s permits-omitted arm
    * returns false — the same-CU permits-omitted INFERENCE is the
@@ -6199,27 +6240,24 @@ final class WildcardBindingUniverse {
 
   /**
    * The shared cross-file/same-file permits admission for one SEALED
-   * resolved supertype against a prefix (D01/D02,): same-file
-   * permits omitted infers admission through the
-   * occurrence-and-sibling sweep (the prefix is one of the siblings
-   * — a plain sibling makes the whole CU error-typed); an explicit
-   * clause must LIST one of the prefix's admissible spellings
-   * (probes A1-A5/B1-B4c, pinned 17.0.21.1+2): SAME-PACKAGE entries
-   * match the prefix's simple, package-relative dotted, and
-   * qualified dotted spellings; CROSS-PACKAGE only the QUALIFIED
-   * spelling admits, and only when the compilation is in a NAMED
-   * module (the unnamed-module reject is javac's own error: "class
-   * Base in unnamed module cannot extend a sealed class in a
-   * different package"). The spellings are DECLARATION-IDENTITY
-   * based (a literal {@code $} inside an identifier preserved —
-   * {@code permits p.C$X} names the top-level C$X; only the nesting
-   * joins are dotted). The $-RENDER forms and the pkg+simple
-   * recombinations are DROPPED (D01's javac-exact probes: a
-   * cross-package simple entry is "cannot extend a sealed class in
-   * a different package" — even named, probed A5; a $-render of a
-   * NESTED type is "cannot find symbol" — the literal-$ identifier
-   * distinction is the CR2 fold: its $-form IS the canonical
-   * spelling, probed B1/B4b).
+   * resolved supertype against a prefix (D01/D02): same-file
+    * permits omitted infers admission through the
+    * occurrence-and-sibling sweep (the prefix is one of the siblings
+    * — a plain sibling makes the whole CU error-typed); an explicit
+    * clause admits the prefix only when the prefix is the RESOLVED,
+    * VALID, UNIQUELY-LISTED declaration of the clause (probes
+    * D1-D3/F1-F2/G1-G2, pinned 17.0.21.1+2): EVERY entry must
+    * resolve to a direct subtype of the supertype (an unresolvable,
+    * invalid, or duplicate-by-identity entry rejects the whole list —
+    * javac's "invalid permits clause") and the resolution is JLS
+    * 6.5.2-aware (a same-package type, single-type import, or
+    * on-demand-import package naming an entry's first qualifier
+    * redirects the entry — never a spelling match). The
+    * CROSS-PACKAGE match admits only when the compilation is in a
+    * NAMED module (the unnamed-module reject is javac's own error:
+    * "class Base in unnamed module cannot extend a sealed class in a
+    * different package"); a package-private cross-package entry
+    * retains (the accessibility component, probed F2).
    */
   // REGISTERED RESIDUAL: this read is still TEXTUAL — an escaped
   // \u0070ermits keyword parses clean (JLS 3.3) and is invisible to
@@ -6307,55 +6345,251 @@ final class WildcardBindingUniverse {
     }
     List<String> permitted = SourceMetadataScanner.typeNames(
         superHeader.substring(permitsIndex + "permits".length(), close));
-    // D01 (the CR2 identity fold): the spelling pair from the
-    // POSITIONAL declaration — a literal $ inside an identifier is
-    // preserved (probes B1/B3/B4b: `permits p.C$X` names the
-    // top-level C$X; `permits p.Outer$Mid.Inner` preserves the $
-    // and converts only the nesting join), never the predecessor
-    // blanket declaredName().replace mangle (the mangled forms are
-    // javac "not visible"/"inaccessible", probes B2/B4c). NULL
-    // spellings retain (the lookup-failure/local-class fail-closed
-    // receipt); the DOTTED form is null for compact-file members
-    // (the implicit-class level is unqualifiable, P16/JEP-512).
-    DeclaredSpellings prefixSpellings =
-        declaredSpellingsOf(prefixType);
-    if (prefixSpellings == null) {
+    // The CR3 entry-identity fold (probes D1-D3/F1-F2, pinned
+    // 17.0.21.1+2): a prefix is admitted only when it is the
+    // RESOLVED, VALID, UNIQUELY-LISTED declaration of the sealed
+    // supertype's permits clause — never a spelling match. Every
+    // entry must resolve to a direct subtype (an unresolvable or
+    // invalid entry rejects the whole list — javac's "invalid
+    // permits clause", probed D1) and no two entries may resolve to
+    // one declaration (probed D3, the r11 identity dedup); some
+    // entry must resolve to THE PREFIX declaration — a
+    // same-package type or single-type import shadowing the entry's
+    // first segment redirects it elsewhere (JLS 6.5.2, probed
+    // D2/D2b/F1); the cross-package match admits only under the
+    // named-module gate. A locally-enclosed or lookup-failed prefix
+    // can never be named (JLS 6.7) — retain before the loop.
+    if (declaredSpellingsOf(prefixType) == null) {
       return false;
     }
-    String prefixPkg = prefixType.file().packageName();
-    String superPkg = supertype.file().packageName();
-    boolean samePackage = prefixPkg.equals(superPkg);
-    String prefixDotted = prefixSpellings.dotted();
-    // The compact-member simple arm: the implicit-class member is
-    // nameable ONLY in its own compilation unit (probed: same-CU
-    // `permits Helper` compiles; cross-file is "cannot find
-    // symbol") — the simple spelling admits same-file only.
-    boolean simpleArmsAdmit = samePackage
-        && (prefixDotted != null
-            || samePhysicalFile(supertype.file(), prefixType.file()));
-    String prefixPackageRelative =
-        prefixDotted == null ? null
-            : dropPackagePrefix(prefixDotted, superPkg);
-    // The QUALIFIED cross-package entry admits ONLY in a named-module
-    // compilation (probes A1/A2/A5: "class Base in unnamed module
-    // cannot extend a sealed class in a different package"; the
-    // cross-package SIMPLE entry is "cannot find symbol" even
-    // named). The predecessor canonical spelling (prefixPkg + "." +
-    // a pkg-INCLUSIVE dotted) was doubly-prepended and matched
-    // nothing legal, ever.
-    boolean crossPackageAdmitted = !samePackage
-        && prefixDotted != null
-        && permitsCrossPackageAdmissible(scanner, supertype,
-            prefixType);
-    final String prefixSimple = prefixSpellings.simple();
-    return permitted.stream().anyMatch(entry ->
-        (simpleArmsAdmit
-            && (entry.equals(prefixSimple)
-                || (prefixDotted != null
-                    && (entry.equals(prefixDotted)
-                        || entry.equals(prefixPackageRelative)))))
-        || (crossPackageAdmitted
-            && entry.equals(prefixDotted)));
+    boolean samePackage = prefixType.file().packageName()
+        .equals(supertype.file().packageName());
+    Boolean listed = permitsListResolvesToPrefix(scanner, supertype,
+        prefixType, permitted, enclosingRendersOf(supertype),
+        inProgress);
+    return listed != null && listed
+        && (samePackage
+            || permitsCrossPackageAdmissible(scanner, supertype,
+                prefixType));
+  }
+
+  /**
+   * One permits entry's SUPPLIER-lane identity (the CR3 entry-identity
+   * fold, probed D1-D3/F1-F2 under the pinned 17.0.21.1+2): the entry
+   * must resolve to a DIRECT SUBTYPE of the sealed supertype, and the
+   * resolution is SHADOWING-AWARE. Stage 1 — the same-package-biased
+   * scan (the occurrence lane's permitsEntryResolution core): a
+   * MATCHED candidate that fails validation REJECTS the whole list
+   * (the entry names THAT declaration — javac's "invalid permits
+   * clause", probed D2), and the single validated candidate is the
+   * identity. Stage 2 (a stage-1 MISS on a QUALIFIED entry only) —
+   * the JLS 6.5.2 PACKAGE reading: the first qualifier resolves
+   * against in-scope types first, so a SINGLE-TYPE IMPORT naming the
+   * qualifier (probed F1) makes the package reading UNAVAILABLE —
+   * retain; otherwise resolveDotted over the walked universe. A hit
+   * ON THE PREFIX is valid by context for the subtype edge and the
+   * modifier (both production callers establish them before the
+   * consult) and runs ONLY the accessibility component
+   * (isInheritedIntoPackage against the SUPERTYPE's package —
+   * probed F2: "Child is not public in q"); any OTHER hit runs the
+   * full direct-subtype validation (fail-closed — the qualified
+   * clause resolution's abstention retains, the registered rung-3/5
+   * boundary). A SIMPLE entry with a stage-1 miss is
+   * same-package-unresolvable — a single-type-import resolution for
+   * it is the REGISTERED RESIDUAL (retain direction).
+   *
+   * <p>Identity keys are raw path#start strings (the occurrence
+   * lane's r11 convention); a symlink-aliased declaration reads as a
+   * miss — the retain direction.
+   */
+  private static String supplierPermitsEntryIdentity(
+      SourceMetadataScanner scanner,
+      ResolvedType supertype,
+      ResolvedType prefixType,
+      String entry,
+      List<String> enclosingRenders,
+      Set<String> inProgress) {
+    String pkg = supertype.file().packageName();
+    String packagePrefix = pkg.isBlank() ? "" : pkg + ".";
+    String topLevel = entry.indexOf('.') >= 0
+        ? entry : packagePrefix + entry;
+    PermitsEntryResolution resolution =
+        permitsEntryResolution(scanner, supertype.file(), supertype,
+            topLevel, enclosingRenders, entry, inProgress);
+    if (resolution.matched()) {
+      return resolution.identity();
+    }
+    if (entry.indexOf('.') < 0) {
+      // A SIMPLE entry is same-package-exhaustive at stage 1; the
+      // single-type-import reading is the registered residual
+      // (retain direction).
+      return null;
+    }
+    String qualifier = entry.substring(0, entry.indexOf('.'));
+    if (qualifierShadowedByInScopeType(scanner, supertype.file(),
+        qualifier)) {
+      // JLS 6.5.2 (probed F1/G1/G2): the qualifier resolves against
+      // IN-SCOPE types before the package — a single-type import, a
+      // same-CU/same-package declaration, or an on-demand-imported
+      // package's declaration named like the qualifier makes the
+      // package reading UNAVAILABLE (javac: "cannot find symbol"/
+      // "invalid permits clause"). Fail closed.
+      return null;
+    }
+    ResolvedType hit = resolveDotted(scanner, entry);
+    if (hit == null) {
+      return null;
+    }
+    String hitIdentity = hit.file().path() + "#" + hit.declarationStart();
+    String prefixIdentity =
+        prefixType.file().path() + "#" + prefixType.declarationStart();
+    SourceMetadataScannerState.TypeInfo hitInfo = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(hit.file())) {
+      if (type.start() == hit.declarationStart()) {
+        hitInfo = type;
+        break;
+      }
+    }
+    if (hitInfo == null) {
+      return null;
+    }
+    if (hitIdentity.equals(prefixIdentity)) {
+      // Valid by context for the edge and the modifier (the
+      // consult's callers established both); the accessibility
+      // component still applies (probed F2).
+      return InheritedSuperclassResolution.isInheritedIntoPackage(
+          scanner, hit.file(), hitInfo,
+          supertype.file().packageName())
+          ? prefixIdentity : null;
+    }
+    DeclaredSpellings superSpellings = namingSpellingsOf(supertype);
+    if (superSpellings == null) {
+      return null;
+    }
+    return permitsEntryValidatedIdentity(scanner, supertype.file(),
+        supertype, hit.file(), hitInfo, superSpellings.simple(),
+        superSpellings.dotted(), inProgress);
+  }
+
+  /**
+   * The CR3 list driver (the PMD-forced split of the identity fold):
+   * EVERY entry must resolve, validate as a direct subtype, and be
+   * unique by declaration identity (a null return — an unresolvable,
+   * invalid, or duplicate entry — retains the whole list, javac's
+   * "invalid permits clause", probed D1/D3); the return reports
+   * whether some entry resolved to THE PREFIX declaration.
+   */
+  private static Boolean permitsListResolvesToPrefix(
+      SourceMetadataScanner scanner,
+      ResolvedType supertype,
+      ResolvedType prefixType,
+      List<String> permitted,
+      List<String> enclosingRenders,
+      Set<String> inProgress) {
+    String prefixIdentity =
+        prefixType.file().path() + "#" + prefixType.declarationStart();
+    Set<String> identities = new HashSet<>();
+    boolean prefixListed = false;
+    for (String entry : permitted) {
+      String identity = supplierPermitsEntryIdentity(scanner, supertype,
+          prefixType, entry, enclosingRenders, inProgress);
+      if (identity == null || !identities.add(identity)) {
+        return null;
+      }
+      prefixListed |= identity.equals(prefixIdentity);
+    }
+    return prefixListed;
+  }
+
+  /**
+   * True when a permits entry's FIRST QUALIFIER names an IN-SCOPE
+   * TYPE of the sealed declaration's file (JLS 6.5.2 — the qualifier
+   * resolves against in-scope types before the package; probed
+   * F1/G1/G2 under the pinned 17.0.21.1+2): a SINGLE-TYPE import
+   * naming the qualifier, a SAME-CU or SAME-PACKAGE declaration
+   * named like it, or an ON-DEMAND type import whose package
+   * declares it. The package reading is then unavailable — the
+   * supplier lane retains (fail-closed); javac draws "cannot find
+   * symbol" or "invalid permits clause" for the redirected entry.
+   *
+   * <p>REGISTERED RESIDUAL: an unparseable import block (the parse
+   * index does not own the file) retains every qualified
+   * cross-package entry — the fail-closed direction. The in-scope
+   * enumeration covers exactly the JLS 6.4.1 scope sources javac
+   * consults for the first segment: single-type imports, same-CU
+   * types, same-package types, and on-demand-import packages.
+   */
+  private static boolean qualifierShadowedByInScopeType(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String qualifier) {
+    if (!WildcardBindingResolution.singleTypeImportFqns(file, qualifier)
+        .isEmpty()) {
+      return true;
+    }
+    if (declaresTypeNamed(permitsEntrySources(scanner, file),
+        qualifier)) {
+      return true;
+    }
+    return onDemandImportedQualifierExists(scanner, file, qualifier);
+  }
+
+  /** True when any source of the list declares a type of the name. */
+  private static boolean declaresTypeNamed(
+      List<SourceMetadataScannerState.SourceFile> sources,
+      String simpleName) {
+    for (SourceMetadataScannerState.SourceFile source : sources) {
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(source)) {
+        if (simpleName.equals(type.name())) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The ON-DEMAND scope source of the qualifier guard: true when an
+   * on-demand type import of the file brings a type of the
+   * qualifier's name into scope (its package declares one over the
+   * walked universe). A null import-facts list (the index does not
+   * own the file) retains — the fail-closed direction of the guard's
+   * registered residual.
+   */
+  private static boolean onDemandImportedQualifierExists(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String qualifier) {
+    List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts == null) {
+      // Fail closed: the on-demand enumeration is unestablishable.
+      return true;
+    }
+    Set<String> onDemandPackages = new HashSet<>();
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      if (!fact.staticImport() && fact.onDemand()
+          && !fact.errorSentinel()) {
+        onDemandPackages.add(fact.qualifiedName());
+      }
+    }
+    if (onDemandPackages.isEmpty()) {
+      return false;
+    }
+    for (SourceMetadataScannerState.SourceFile walked
+        : walkedSources(scanner)) {
+      if (onDemandPackages.contains(walked.packageName())) {
+        for (SourceMetadataScannerState.TypeInfo type
+            : SourceMetadataScanner.typeDeclarations(walked)) {
+          if (qualifier.equals(type.name())) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
   }
 
   /**
