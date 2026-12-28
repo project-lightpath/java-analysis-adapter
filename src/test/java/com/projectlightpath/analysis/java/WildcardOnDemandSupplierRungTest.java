@@ -2983,7 +2983,7 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: a MODIFIER-CLEAN class sibling whose EXTENDS clause is
    * javac-rejected (an array entry — `extends Base[]`) REJECTS the
    * permits-omitted sweep — assertFalse on sealedSuperinterfaceAdmits
-   * (#448's receipted behavior change (a), the extends-lane twin of
+   * (the #448 behavior change (a), the extends-lane twin of
    * {@link #sameFilePermitsOmittedArraySiblingRetains}).
    *
    * <p>The sibling must be modifier-clean for discrimination: a PLAIN
@@ -3029,13 +3029,13 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: the WILDCARD shape of the extends lane — a modifier-clean
    * class sibling extending a wildcard-bearing generic — REJECTS the
    * permits-omitted sweep — assertFalse on sealedSuperinterfaceAdmits
-   * (#448's receipted behavior change (a), the wildcard twin of
+   * (the #448 behavior change (a), the wildcard twin of
    * {@link #sameFilePermitsOmittedExtendsArraySiblingRetains}; the
    * OCR-ensemble coverage-gap receipt: a wrong implementation narrowing
    * anyNeverAdmitted to arrays-only passes the array twin while
    * re-opening this shape).
    *
-   * <p>Probe receipt, pinned 17.0.21.1+2: {@code class Sib extends
+   * <p>{@code class Sib extends
    * G<?> implements SI} parses CLEAN (parseErrorsInHeader == 0) with
    * the extends entry {@code spelling=G, extractable=true,
    * wildcardPresent=true} — the entry IS extractable, so the naming
@@ -3065,6 +3065,52 @@ final class WildcardOnDemandSupplierRungTest {
         "the extends-wildcard sibling is javac-rejected source — the"
             + " never-admitted pre-check must flag the wildcard kind on"
             + " the extends lane, never admit C in isolation over it");
+  }
+
+  /**
+   * Decision: the QUALIFIER-wildcard shape of the extends lane — a
+   * modifier-clean class sibling extending a member selected from a
+   * parameterized qualifier — REJECTS the permits-omitted sweep —
+   * assertFalse on sealedSuperinterfaceAdmits (#448: the scan now descends entry-level MemberSelectTree
+   * qualifiers, so the qualifier's type-argument wildcard flags the
+   * entry; a wrong implementation scanning only the entry's own
+   * argument list misses this shape and admits C over
+   * javac-rejected source).
+   *
+   * <p>{@code class Sib extends
+   * p.Outer<?>.Inner implements SI} parses CLEAN
+   * (parseErrorsInHeader == 0) with the entry spelling
+   * p.Outer.Inner, extractable=true — the wildcard lives in the
+   * QUALIFIER's type arguments; javac attributes "unexpected type /
+   * required: class or interface without bounds / found: ?" on the
+   * qualifier selection. The NESTED argument form
+   * {@code G<p.Outer<?>.Inner>} is legal Java and must NOT flag —
+   * only the entry-level member-select descends.
+   */
+  @Test
+  void sameFilePermitsOmittedQualifiedWildcardSiblingRetains()
+      throws IOException {
+    Path root = root("d02-permits-omitted-qualified-wildcard-sibling");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "sealed interface SI {\n"
+            + "}\n"
+            + "public non-sealed class C implements SI {\n"
+            + "}\n"
+            + "non-sealed class Sib extends p.Outer<?>.Inner"
+            + " implements SI {\n"
+            + "}\n"
+            + "class Outer<T> {\n"
+            + "  public static class Inner {\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits(
+            "d02-permits-omitted-qualified-wildcard-sibling",
+            root, "p.C", List.of("SI")),
+        "the qualifier-wildcard extends entry is javac-rejected"
+            + " source — the pre-check must flag the qualifier's"
+            + " wildcard, never admit C in isolation over it");
   }
 
   /**

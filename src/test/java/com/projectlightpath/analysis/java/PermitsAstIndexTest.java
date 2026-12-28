@@ -291,7 +291,7 @@ class PermitsAstIndexTest {
 
   @Test
   void arraySupertypeEntryIsNeverExtractable() {
-    // #448 premise pin (the OCR-ensemble receipt): admissibleEntries
+    // #448 premise pin: admissibleEntries
     // excludes ARRAY entries through extractability alone — the filter
     // is `extractable && !wildcardPresent`, so this cell mechanically
     // pins the array⇒!extractable invariant the filter rests on: a
@@ -332,6 +332,37 @@ class PermitsAstIndexTest {
     assertFalse(sib.extendsEntries().get(0).arrayPresent());
     assertEquals("G", sib.extendsEntries().get(0).spelling());
     assertEquals("SI", sib.implementsEntries().get(0).spelling());
+  }
+
+  @Test
+  void qualifiedWildcardSupertypeEntryIsNeverAdmitted() {
+    // #448 premise pin (the qualifier-wildcard shape): a member
+    // selected from a PARAMETERIZED qualifier is extractable with the
+    // clean dotted spelling while javac attribution-rejects the
+    // selection ("cannot select a static class from a parameterized
+    // type") — the scan descends the entry-level member-select into
+    // the qualifier so its type-argument wildcard flags the entry.
+    // The NESTED argument form (G<Outer<?>.Inner>) is legal Java and
+    // must NOT flag: only direct argument wildcards and entry-level
+    // member-selects are scanned.
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class Sib extends p.Outer<?>.Inner implements SI {}");
+    PermitsAstIndex.TypeFacts sib = facts.types().get(0);
+    assertEquals(0, sib.parseErrorsInHeader());
+    assertTrue(sib.extendsEntries().get(0).extractable());
+    assertTrue(sib.extendsEntries().get(0).wildcardPresent());
+    assertFalse(sib.extendsEntries().get(0).arrayPresent());
+    assertEquals("p.Outer.Inner",
+        sib.extendsEntries().get(0).spelling());
+    assertEquals("SI", sib.implementsEntries().get(0).spelling());
+    // The nested argument form stays UNFLAGGED (legal Java): the
+    // argument list scan flags only DIRECT wildcards.
+    PermitsAstIndex.UnitFacts nested = PermitsAstIndex.parse(
+        "class Sib extends G<p.Outer<?>.Inner> implements SI {}");
+    assertFalse(nested.types().get(0).extendsEntries().get(0)
+        .wildcardPresent());
+    assertEquals("G", nested.types().get(0).extendsEntries().get(0)
+        .spelling());
   }
 
   @Test

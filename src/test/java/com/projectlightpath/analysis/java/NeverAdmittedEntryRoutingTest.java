@@ -42,24 +42,24 @@ import org.junit.jupiter.api.Test;
  * PRESENCE allowlist below. Detection is centralized in the accessors;
  * each consumer's fail-closed DECISION stays local; this cell is what
  * makes an ungated consumer unable to land silently AT METHOD
- * GRANULARITY — the receipted limits below name the residual bypasses
+ * GRANULARITY — the limits below name the residual bypasses
  * (a lambda-body read riding an accessor call in the enclosing
  * method, bare-name matching against a same-named helper), so the
  * guarantee and the limits cannot be read as contradictory; the
- * enumeration-by-memory root cause #448 closes at the granularity
- * the issue receipted.
- * DETECTION-KIND BOUNDARY (the OCR round-4 residual receipt): the
+ * enumeration-by-memory root cause #448 closes at the method
+ * granularity the issue speced.
+ * DETECTION-KIND BOUNDARY (the registered residual): the
  * enforced kinds are the two ENTRY-LEVEL shapes the #399 sweep
- * receipted (wildcard, array); an illegal TYPE ARGUMENT inside an
- * extractable generic entry (class Sib extends G<int> — probe P10,
- * pinned 17.0.21.1+2: parse-clean, entry extractable with NEITHER
- * flag, javac "unexpected type / required: reference / found: int")
+ * covers (wildcard, array); an illegal TYPE ARGUMENT inside an
+ * extractable generic entry (class Sib extends G<int>: parse-clean,
+ * entry extractable with NEITHER flag, javac "unexpected type /
+ * required: reference / found: int")
  * is a registered fail-open residual of the sweep's scoping, not a
  * kind this cell or the accessors claim to cover.
- * The allowlist exemption is also method-granular (the OCR-ensemble
- * residual receipt): an allowlisted PRESENCE method that gains a NEW
+ * The allowlist exemption is also method-granular: an allowlisted
+ * PRESENCE method that gains a NEW
  * naming read of the raw list rides the whole-method exemption — the
- * cell exempts the receipted presence reads, not the added read; any
+ * cell exempts the presence reads, not the added read; any
  * change to the three allowlisted methods re-opens this cell's review
  * by hand.
  *
@@ -73,7 +73,7 @@ import org.junit.jupiter.api.Test;
  * presentButEmptyImplementsEitherLane} (Suppliers), {@code
  * deeperHierarchyAbstains} (Universe).
  *
- * <p>Granularity limits (the receipted design, parse-only matching):
+ * <p>Granularity limits (the registered design, parse-only matching):
  * co-occurrence is METHOD-granular — a raw read inside a LAMBDA of a
  * rerouted body passes on the strength of the accessor call in the
  * enclosing method (the lambda has no MethodTree of its own), while a
@@ -81,10 +81,10 @@ import org.junit.jupiter.api.Test;
  * method and flagged unless it carries its own accessor call. The rule
  * is also PER-METHOD, not per-list: a method may gate one entry list
  * through an accessor while reading the other raw (the PRESENCE-class
- * presence reads in {@code extendsClauseOfFacts} are the receipted
+ * presence reads in {@code extendsClauseOfFacts} are the named
  * instance) — the cell cannot tell a presence-only raw read from an
  * ungated naming read of the second list. Matching is by bare method
- * NAME (the issue's parse-only receipt): a same-named private helper
+ * NAME (the issue's parse-only matching rule): a same-named private helper
  * would satisfy the rule without being the index accessor, and a
  * same-named method on a non-TypeFacts receiver fires the rule
  * spuriously — fail-closed, never fail-open. The allowlist is keyed by

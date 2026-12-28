@@ -580,6 +580,16 @@ final class PermitsAstIndex {
     while (unwrapped instanceof AnnotatedTypeTree annotated) {
       unwrapped = annotated.getUnderlyingType();
     }
+    if (unwrapped instanceof MemberSelectTree memberSelect) {
+      // A QUALIFIER's type arguments (p.Outer<?>.Inner) make the entry
+      // javac attribution-rejected ("cannot select a static class from
+      // a parameterized type") — the entry-level member-select
+      // unwraps to its qualifier so the parameterized scan sees the
+      // wildcard. A NESTED argument qualifier (G<Outer<?>.Inner>) is
+      // legal Java and never reaches this branch — only the argument
+      // scan below applies there, and it flags DIRECT wildcards only.
+      return containsWildcard(memberSelect.getExpression());
+    }
     if (!(unwrapped instanceof ParameterizedTypeTree parameterized)) {
       return false;
     }
@@ -604,11 +614,10 @@ final class PermitsAstIndex {
    * directions differ by design, and a shared verdict here would
    * flatten them). Never-admitted detection lives HERE, never in
    * per-site scans — scoped to the two ENTRY-LEVEL kinds the #399
-   * sweep receipted (wildcard, array). REGISTERED RESIDUAL (OCR
-   * round-4, probe P10 pinned 17.0.21.1+2): an ILLEGAL TYPE ARGUMENT
-   * inside an extractable generic entry — {@code class Sib extends
-   * G<int>} — is javac attribution-rejected ("unexpected type /
-   * required: reference / found: int", parse-clean) yet carries
+   * sweep covers (wildcard, array). REGISTERED RESIDUAL: an ILLEGAL
+   * TYPE ARGUMENT inside an extractable generic entry — {@code class
+   * Sib extends G<int>} — is javac attribution-rejected ("unexpected
+   * type / required: reference / found: int", parse-clean) yet carries
    * NEITHER flag and reads admissible by name; the argument-level
    * illegal shapes are outside the #399/#448 detection-kind boundary,
    * a fail-open residual of the sweep's scoping, not of this slice.

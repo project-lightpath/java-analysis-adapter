@@ -3340,10 +3340,9 @@ final class WildcardBindingUniverse {
     // consults extendsEntries in BOTH kind arms (over an interface
     // superclass the extends naming is the ILLEGAL one; over a class
     // superclass the LEGAL one), so both spellings read the
-    // admissible view; each view is computed ONCE (the OCR round-1
-    // hoist — the cross-consult repetition across the sweep's
-    // separate consults is the #408-family per-scanner-caching
-    // residual).
+    // admissible view; each view is computed ONCE per consult (the
+    // cross-consult repetition across the sweep's separate consults
+    // is a registered perf residual).
     List<PermitsAstIndex.SupertypeEntry> extendsAdmissible =
         PermitsAstIndex.admissibleEntries(facts.extendsEntries());
     List<PermitsAstIndex.SupertypeEntry> implementsAdmissible =
