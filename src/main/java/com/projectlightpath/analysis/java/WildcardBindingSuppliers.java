@@ -2179,12 +2179,17 @@ final class WildcardBindingSuppliers {
       WildcardBindingUniverse.ResolvedType prefixType,
       WildcardBindingUniverse.ResolvedType resolved,
       Set<String> inProgress) {
-    // R15-3: the imported superclass's
-    // ACCESSIBILITY, wired against the PREFIX's package — javac's
-    // error is superclass-vs-PREFIX-package at the extends site.
-    if (!prefixAccessibleToImporter(
-            resolved.file(), resolved.declarationStart(),
-            prefixType.file().packageName())) {
+    // R15-3 (the CR2 declaration-scope fold, probed C1/C2/C6):
+    // the superclass's ACCESSIBILITY at the prefix's extends site —
+    // DECLARATION-SCOPE first (JLS 6.6.1: a private nested
+    // superclass is accessible from ANYWHERE in the same top-level
+    // body, sibling branches included; the reused import-scope
+    // helper rejected every private type and retained this legal
+    // edge — the CR thread r5075303194); every other shape keeps
+    // the import-scope walk wired against the PREFIX's package —
+    // javac's error is superclass-vs-PREFIX-package at the extends
+    // site.
+    if (!superclassEdgeAccessible(prefixType, resolved)) {
       return false;
     }
     // R14-1: the FINAL-superclass gate —
@@ -2206,6 +2211,74 @@ final class WildcardBindingSuppliers {
     // extension included).
     return WildcardBindingUniverse.supplierEdgeValid(scanner, prefixType,
         resolved, inProgress);
+  }
+
+  /**
+   * The superclass-edge accessibility (JLS 6.6.1 + the import-site
+   * discipline; probed C1-C6, pinned 17.0.21.1+2): a declaration is
+   * accessible at the prefix's extends site when the site lies
+   * within the SAME TOP-LEVEL BODY enclosing the superclass's
+   * declaration (private access included — the whole top-level
+   * body, sibling branches too: C2/C6) — every other shape keeps
+   * the import-scope walk against the PREFIX's package (the
+   * kind-gate helper's own discipline; the prefix-import site and
+   * the kind-gate lane keep it, the CR thread's "keep for imported
+   * prefixes").
+   */
+  static boolean superclassEdgeAccessible(
+      WildcardBindingUniverse.ResolvedType prefixType,
+      WildcardBindingUniverse.ResolvedType resolved) {
+    if (sameTopLevelBody(prefixType, resolved)) {
+      return true;
+    }
+    return prefixAccessibleToImporter(resolved.file(),
+        resolved.declarationStart(),
+        prefixType.file().packageName());
+  }
+
+  /**
+   * True when the prefix's declaration sits positionally inside the
+   * TOP-LEVEL body enclosing the resolved superclass's declaration
+   * (JLS 6.6.1's private-access scope, real-path file identity via
+   * {@link WildcardBindingUniverse#samePhysicalFile}). A TOP-LEVEL
+   * resolved walks to itself: a nested prefix inside it extending it
+   * admits here and retains downstream on the cyclic gate;
+   * prefix==resolved at the TOP LEVEL falls to the import walk (the
+   * strict positional containment fails) and the cyclic gate retains
+   * (a NESTED prefix==resolved admits here and likewise retains
+   * downstream). Same-file local/anonymous-enclosed prefixes admit
+   * here AND under the import walk (local declarations carry no
+   * explicit private modifier) — the pre-existing observable,
+   * unchanged.
+   */
+  private static boolean sameTopLevelBody(
+      WildcardBindingUniverse.ResolvedType prefixType,
+      WildcardBindingUniverse.ResolvedType resolved) {
+    if (!WildcardBindingUniverse.samePhysicalFile(
+            prefixType.file(), resolved.file())) {
+      return false;
+    }
+    SourceMetadataScannerState.TypeInfo current = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(resolved.file())) {
+      if (type.start() == resolved.declarationStart()) {
+        current = type;
+        break;
+      }
+    }
+    if (current == null) {
+      return false;
+    }
+    while (true) {
+      SourceMetadataScannerState.TypeInfo outer =
+          innermostEnclosing(resolved.file(), current);
+      if (outer == null) {
+        break;
+      }
+      current = outer;
+    }
+    return current.start() < prefixType.declarationStart()
+        && prefixType.declarationStart() < current.end();
   }
 
   private WildcardBindingSuppliers() {}

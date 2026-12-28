@@ -224,8 +224,11 @@ final class WildcardBindingUniverse {
   /**
    * Real-path file identity (the walk's own {@code realIdentity}
    * shape): the same physical file under two spellings is one file.
+   * Package-private (the CR2 round): the WBS superclass-edge
+   * declaration-scope arm reuses it — visibility-only, the
+   * :4914-:4918 precedent.
    */
-  private static boolean samePhysicalFile(
+  static boolean samePhysicalFile(
       SourceMetadataScannerState.SourceFile first,
       SourceMetadataScannerState.SourceFile second) {
     return first == second
@@ -2776,72 +2779,123 @@ final class WildcardBindingUniverse {
               SourceMetadataScannerState.TypeInfo>
           admit) {
     String superKind = typeKind(resolved);
-    int lastDelimiter = Math.max(
-        resolved.declaredName().lastIndexOf('$'),
-        resolved.declaredName().lastIndexOf('.'));
-    String superSimpleName =
-        resolved.declaredName().substring(lastDelimiter + 1);
-    String superDotted = resolved.declaredName().replace('$', '.');
+    // The CR2 identity fold (probes B1-B4c): the sealed supertype's
+    // spellings from the POSITIONAL declaration (namingSpellingsOf's
+    // javadoc carries the receipt) — the predecessor last-$/. split
+    // plus replace mangled a literal-$ name (p.C$X -> "X"/"p.C.X"),
+    // so a naming sibling was EXCLUDED from the reverse-coverage
+    // sweep and the plain sibling's reject was skipped (a false
+    // DEFINITE, the primary bug class).
+    DeclaredSpellings superSpellings = namingSpellingsOf(resolved);
+    if (superSpellings == null) {
+      // Unestablishable identity (lookup failure, a locally-enclosed
+      // or compact-file declaration): fail closed — retain.
+      return false;
+    }
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
-      if (type.start() == resolved.declarationStart()
-          || SourceMetadataScanner.typeContaining(file, type.start())
-              .equals(level)) {
-        // The superclass itself; the occurrence (validated by the
-        // caller's own gate).
-        continue;
-      }
-      //: a sibling whose kind-paired clause carries a
-      // never-admitted entry (wildcard or array) is javac
-      // error-typed — the sweep must REJECT, never silently
-      // exclude the sibling (the naming gate below would drop it)
-      // and admit over the remaining ones.
-      if (siblingClauseNeverAdmitted(file, type)) {
-        return false;
-      }
-      SiblingNaming naming = siblingNamingKind(file, type, superKind,
-          superSimpleName, superDotted);
-      if (naming == SiblingNaming.NONE) {
-        continue;
-      }
-      // The item-4 facts-first local read: the parsed
-      // locallyEnclosed fact (self or an enclosing class parses as
-      // LOCAL nesting) replaces the textual containment walk; the
-      // anonymous containment keeps its textual reader (javac records
-      // anonymous classes as name-empty trees the index skips — no
-      // parsed counterpart).
-      PermitsAstIndex.TypeFacts siblingFacts =
-          parsedFactsAt(file, type.start());
-      boolean enclosed = siblingFacts != null
-          ? siblingFacts.locallyEnclosed() : locallyEnclosed(file, type);
-      if (enclosed
-          || SourceMetadataScannerTextLayer15.anonymousTypeContaining(
-              file, type.start()) != null
-          || naming == SiblingNaming.ILLEGAL) {
-        return false;
-      }
-      if (!siblingResolvesTo(scanner, file, type, resolved,
-          inProgress)) {
-        // RESOLVED-DIFFERENT or NONEOF: the sibling's supertype is
-        // another declaration — excluded from this sealed
-        // hierarchy's set.
-        continue;
-      }
-      // The sibling-side kind gate (the D5-1 class closure,
-      // the plan review's finding 1): a sibling whose OWN supertype
-      // clause names a RESOLVED class where an interface is
-      // required is javac error-typed ("interface expected here",
-      // the probe receipts) and rejects the sweep; the
-      // classpath shape (unresolvable names) stays UNCHECKED — the
-      // registered sibling-side residual.
-      if (!siblingClauseKindsClean(scanner, file, type, inProgress)) {
-        return false;
-      }
-      if (!admit.test(type)) {
+      if (siblingSweepVerdict(new SiblingSweepContext(scanner, file,
+          level, resolved, superKind, superSpellings, inProgress,
+          admit), type) == SiblingVerdict.REJECT) {
         return false;
       }
     }
     return true;
+  }
+
+  /**
+   * The immutable per-sweep context (the CR2 refactor fold: the
+   * PMD-forced extraction's parameter carrier — one record, the
+   * per-sibling verdict stays a two-parameter read).
+   */
+  private record SiblingSweepContext(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String level,
+      ResolvedType resolved,
+      String superKind,
+      DeclaredSpellings superSpellings,
+      Set<String> inProgress,
+      java.util.function.Predicate<
+              SourceMetadataScannerState.TypeInfo>
+          admit) {}
+
+  /**
+   * The per-sibling sweep verdict (the CR2 PMD-forced extraction —
+   * everyNamingSiblingAdmits sat at the cognitive threshold; behavior
+   * identical, placement documented per AGENTS): SKIP — the sibling
+   * does not join this sealed hierarchy (the occurrence itself, a
+   * NON-naming declaration, or a RESOLVED-DIFFERENT supertype; the
+   * sweep continues over it); REJECT — the sibling is javac
+   * error-typed or fails an admit gate (the sweep fails closed);
+   * ADMIT — the sibling names the sealed declaration and every gate
+   * passes.
+   */
+  private enum SiblingVerdict { SKIP, REJECT, ADMIT }
+
+  private static SiblingVerdict siblingSweepVerdict(
+      SiblingSweepContext context,
+      SourceMetadataScannerState.TypeInfo type) {
+    if (type.start() == context.resolved().declarationStart()
+        || SourceMetadataScanner.typeContaining(context.file(),
+            type.start()).equals(context.level())) {
+      // The superclass itself; the occurrence (validated by the
+      // caller's own gate).
+      return SiblingVerdict.SKIP;
+    }
+    //: a sibling whose kind-paired clause carries a
+    // never-admitted entry (wildcard or array) is javac
+    // error-typed — the sweep must REJECT, never silently
+    // exclude the sibling (the naming gate below would drop it)
+    // and admit over the remaining ones.
+    if (siblingClauseNeverAdmitted(context.file(), type)) {
+      return SiblingVerdict.REJECT;
+    }
+    SiblingNaming naming = siblingNamingKind(context.file(), type,
+        context.superKind(), context.superSpellings().simple(),
+        context.superSpellings().dotted());
+    if (naming == SiblingNaming.NONE) {
+      return SiblingVerdict.SKIP;
+    }
+    // The item-4 facts-first local read: the parsed
+    // locallyEnclosed fact (self or an enclosing class parses as
+    // LOCAL nesting) replaces the textual containment walk; the
+    // anonymous containment keeps its textual reader (javac records
+    // anonymous classes as name-empty trees the index skips — no
+    // parsed counterpart).
+    PermitsAstIndex.TypeFacts siblingFacts =
+        parsedFactsAt(context.file(), type.start());
+    boolean enclosed = siblingFacts != null
+        ? siblingFacts.locallyEnclosed()
+        : locallyEnclosed(context.file(), type);
+    if (enclosed
+        || SourceMetadataScannerTextLayer15.anonymousTypeContaining(
+            context.file(), type.start()) != null
+        || naming == SiblingNaming.ILLEGAL) {
+      return SiblingVerdict.REJECT;
+    }
+    if (!siblingResolvesTo(context.scanner(), context.file(), type,
+        context.resolved(), context.inProgress())) {
+      // RESOLVED-DIFFERENT or NONEOF: the sibling's supertype is
+      // another declaration — excluded from this sealed
+      // hierarchy's set.
+      return SiblingVerdict.SKIP;
+    }
+    // The sibling-side kind gate (the D5-1 class closure,
+    // the plan review's finding 1): a sibling whose OWN supertype
+    // clause names a RESOLVED class where an interface is
+    // required is javac error-typed ("interface expected here",
+    // the probe receipts) and rejects the sweep; the
+    // classpath shape (unresolvable names) stays UNCHECKED — the
+    // registered sibling-side residual.
+    if (!siblingClauseKindsClean(context.scanner(), context.file(),
+        type, context.inProgress())) {
+      return SiblingVerdict.REJECT;
+    }
+    if (!context.admit().test(type)) {
+      return SiblingVerdict.REJECT;
+    }
+    return SiblingVerdict.ADMIT;
   }
 
   /**
@@ -2992,10 +3046,16 @@ final class WildcardBindingUniverse {
       Set<String> inProgress) {
     String siblingLevel = SourceMetadataScanner.typeContaining(file,
         sibling.start());
-    String superSimpleName = resolved.declaredName().substring(
-        Math.max(resolved.declaredName().lastIndexOf('$'),
-            resolved.declaredName().lastIndexOf('.')) + 1);
-    String superDotted = resolved.declaredName().replace('$', '.');
+    // The CR2 identity fold (namingSpellingsOf's javadoc carries the
+    // receipt): a miss here fails closed — keep flipping (the
+    // over-abstention direction; the sweep-site twin is the
+    // false-DEFINITE one).
+    DeclaredSpellings superSpellings = namingSpellingsOf(resolved);
+    if (superSpellings == null) {
+      return true;
+    }
+    String superSimpleName = superSpellings.simple();
+    String superDotted = superSpellings.dotted();
     String matchedToken = matchedClauseToken(file, sibling,
         superSimpleName, superDotted);
     if (matchedToken == null) {
@@ -3735,12 +3795,14 @@ final class WildcardBindingUniverse {
       List<String> enclosingRenders,
       String entry,
       Set<String> inProgress) {
-    int lastDelimiter = Math.max(
-        resolved.declaredName().lastIndexOf('$'),
-        resolved.declaredName().lastIndexOf('.'));
-    String superSimpleName =
-        resolved.declaredName().substring(lastDelimiter + 1);
-    String superDotted = resolved.declaredName().replace('$', '.');
+    // The CR2 identity fold (namingSpellingsOf's javadoc carries the
+    // receipt): a miss here fails closed — the entry is unresolvable.
+    DeclaredSpellings superSpellings = namingSpellingsOf(resolved);
+    if (superSpellings == null) {
+      return null;
+    }
+    String superSimpleName = superSpellings.simple();
+    String superDotted = superSpellings.dotted();
     // The D5-2 candidate discipline (the earlier review the,
     // #4994754622): a MATCHED candidate that fails validation
     // REJECTS the entry — never skipped in favor of a later match —
@@ -3799,9 +3861,23 @@ final class WildcardBindingUniverse {
           || entry.equals(dropPackagePrefix(dotted,
               candidate.packageName()));
     }
-    return render.equals(topLevelReading)
+    if (render.equals(topLevelReading)
         || enclosingRenders.stream().anyMatch(
-            enclosing -> render.equals(enclosing + "$" + entry));
+            enclosing -> render.equals(enclosing + "$" + entry))) {
+      return true;
+    }
+    // The compact-file arm (the CR2 fold, probed scu1c/scu2b): a
+    // same-CU permits entry names the implicit class's member by its
+    // SIMPLE name — the member renders the implicit-class $-join
+    // ("X$Usage"), which the top-level and enclosing-render joins
+    // above never match. The only compact candidate permitted here
+    // is the occurrence's OWN file (permitsEntrySources excludes
+    // compact units from the walked additions), so the arm is
+    // same-file by construction; the cross-file spelling is
+    // unnameable (P16/JEP-512) and never reaches the identity
+    // consult through it.
+    return candidate.implicitClass()
+        && render.equals(candidate.typeName() + "$" + entry);
   }
 
   /**
@@ -4522,6 +4598,21 @@ final class WildcardBindingUniverse {
         return true;
       }
     }
+    if (file.implicitClass()
+        && level.equals(file.typeName() + "$" + entry)) {
+      // The compact-file arm (the CR2 fold, probed scu1c under the
+      // pinned JDK 25): a same-CU permits entry may name the
+      // implicit class's member by its SIMPLE name (javac-legal
+      // in-file); the level renders the implicit-class $-join
+      // ("X$Usage"), which neither the package-prefixed top-level
+      // arm nor the enclosing-render joins can match — the consult
+      // retained a LEGAL hierarchy. Same-file by construction (both
+      // callers sit behind sealedPermitsOccurrence's
+      // samePhysicalFile guard); the CROSS-FILE spelling remains
+      // unnameable (P16/JEP-512, probed scu2b) and never matches
+      // here.
+      return true;
+    }
     return false;
   }
 
@@ -4633,10 +4724,6 @@ final class WildcardBindingUniverse {
       String level,
       ResolvedType resolved,
       Set<String> inProgress) {
-    int lastDelimiter = Math.max(level.lastIndexOf('$'),
-        level.lastIndexOf('.'));
-    String occurrenceSimpleName =
-        level.substring(lastDelimiter + 1);
     if (!samePhysicalFile(resolved.file(), file)) {
       return false;
     }
@@ -4655,19 +4742,35 @@ final class WildcardBindingUniverse {
     // for `interface Usage extends Base` (the r11-8 javac receipt:
     // "cyclic inheritance involving Usage"), the first-name-only
     // form missed it.
+    // The CR2 identity hoist: the occurrence's simple name from the
+    // POSITIONAL chain head — the predecessor last-$/. split mangled
+    // a literal-$ name (p.C$X read as "X", the verbatim C$X
+    // back-edge token missed, the cyclic pair FALSE-ADMITTED — the
+    // probed cyclic shape compiled NOT). The chain walk moves ahead
+    // of the cheap name pre-check (a per-consult same-file
+    // typeDeclarations scan — receipted; the correctness of the
+    // identity read wins). The hoist also fixes the local-ordinal
+    // mis-split ("Top$1L" read as "1L" vs the true "L" — safe
+    // direction).
+    List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
+        declarationChain(scanner, file, level);
+    if (occurrenceChain == null || occurrenceChain.isEmpty()) {
+      // The occurrence declaration cannot be located — the identity
+      // is unestablishable; fail closed. The hoist makes this retain
+      // UNCONDITIONAL for the null/ambiguous-chain shapes: the
+      // predecessor order ran the names pre-check first and could
+      // still read not-cyclic there (the mis-split miss); the
+      // fail-closed direction now wins regardless of the back-edge
+      // names.
+      return true;
+    }
+    String occurrenceSimpleName = occurrenceChain.get(0).name();
+    int occurrenceStart = occurrenceChain.get(0).start();
     if (!names.contains(occurrenceSimpleName)) {
       // The name-matched pre-check: no back-edge name equals the
       // occurrence's simple name ⇒ no resolution, not-cyclic.
       return false;
     }
-    List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
-        declarationChain(scanner, file, level);
-    if (occurrenceChain == null || occurrenceChain.isEmpty()) {
-      // The occurrence declaration cannot be located — the identity
-      // is unestablishable; fail closed (the pre-fix answer).
-      return true;
-    }
-    int occurrenceStart = occurrenceChain.get(0).start();
     // The fresh-eyes round's finding 2: the kind gate must validate
     // EVERY resolved name on the back-edge clause, not only the
     // occurrence-named one — `interface Base extends Usage, ClassX`
@@ -5059,6 +5162,76 @@ final class WildcardBindingUniverse {
     Collections.reverse(chain);
     String pkg = file.packageName();
     return (pkg.isBlank() ? "" : pkg + ".") + String.join(".", chain);
+  }
+
+  /**
+   * The declaration-identity spellings of one resolved declaration
+   * (D01's literal-$ completion; probes B1-B4c, pinned
+   * 17.0.21.1+2): the SIMPLE name is the declaration's own
+   * identifier — a literal {@code $} inside it preserved
+   * ({@code permits p.C$X} names the top-level C$X; the mangled
+   * {@code p.C.X} is javac "not visible") — and the DOTTED form is
+   * {@link #dottedFormOf} over the POSITIONAL TypeInfo (only the
+   * NESTING JOINS become dots; the package rides exactly once). The
+   * predecessor derivation ({@code declaredName()} split at the last
+   * {@code $}/{@code .} delimiter, then
+   * {@code replace('$', '.')}) mangled literal-$ identifiers AND
+   * mis-split a literal-$ top-level name into a nested reading.
+   *
+   * <p>NULL (the whole pair) when the positional declaration is not
+   * found or the declaration is LOCALLY ENCLOSED (JLS 6.7: no
+   * permits or supertype-clause entry can ever name it — every
+   * caller takes its fail-closed direction, the predecessor
+   * matcher's lookup-failure retain receipt generalized to the
+   * whole spelling pair). A COMPACT-FILE declaration
+   * ({@code file.implicitClass()}) keeps the SIMPLE spelling — a
+   * same-CU permits entry CAN name the member by its simple name
+   * (probed: the compact-member permits compiles in-file) — and
+   * NULLS the DOTTED form ({@code dottedFormOf}'s chain DROPS the
+   * implicit-class level — the form would collide with a real
+   * top-level name; cross-file spellings are javac "cannot find
+   * symbol", the P16/JEP-512 receipt). Dotted-dependent comparisons
+   * null-guard; the permits matcher's simple arm for these members
+   * is additionally gated same-physical-file.
+   */
+  private record DeclaredSpellings(String simple, String dotted) {}
+
+  private static DeclaredSpellings declaredSpellingsOf(
+      ResolvedType type) {
+    for (SourceMetadataScannerState.TypeInfo info
+        : SourceMetadataScanner.typeDeclarations(type.file())) {
+      if (info.start() == type.declarationStart()) {
+        if (locallyEnclosedOrFact(type.file(), info)) {
+          return null;
+        }
+        if (type.file().implicitClass()) {
+          return new DeclaredSpellings(info.name(), null);
+        }
+        return new DeclaredSpellings(info.name(),
+            dottedFormOf(type.file(), info));
+      }
+    }
+    return null;
+  }
+
+  /**
+   * The naming-family form (the sibling sweep / matched-token /
+   * entry-identity consults, all SAME-FILE machineries): the
+   * compact-member NULL dotted form degrades to the simple name —
+   * the implicit-class member has no qualifiable dotted spelling
+   * (P16), so the dotted comparisons match simple-equal entries
+   * only and a QUALIFIED entry never matches (the javac-rejected
+   * direction). NULL passes through NULL (the caller's fail-closed
+   * direction).
+   */
+  private static DeclaredSpellings namingSpellingsOf(
+      ResolvedType resolved) {
+    DeclaredSpellings spellings = declaredSpellingsOf(resolved);
+    if (spellings == null) {
+      return null;
+    }
+    return spellings.dotted() != null ? spellings
+        : new DeclaredSpellings(spellings.simple(), spellings.simple());
   }
 
   /**
@@ -6033,14 +6206,23 @@ final class WildcardBindingUniverse {
    * permits omitted infers admission through the
    * occurrence-and-sibling sweep (the prefix is one of the siblings
    * — a plain sibling makes the whole CU error-typed); an explicit
-   * clause must LIST one of the prefix's admissible spellings —
-   * same-package entries match the prefix's simple, dotted
-   * ($-rendered-to-dots), and package-relative spellings; the
-   * CANONICAL qualified spelling (prefixPkg + "." + prefixDotted)
-   * always matches. The $-render forms and the pkg+simple
+   * clause must LIST one of the prefix's admissible spellings
+   * (probes A1-A5/B1-B4c, pinned 17.0.21.1+2): SAME-PACKAGE entries
+   * match the prefix's simple, package-relative dotted, and
+   * qualified dotted spellings; CROSS-PACKAGE only the QUALIFIED
+   * spelling admits, and only when the compilation is in a NAMED
+   * module (the unnamed-module reject is javac's own error: "class
+   * Base in unnamed module cannot extend a sealed class in a
+   * different package"). The spellings are DECLARATION-IDENTITY
+   * based (a literal {@code $} inside an identifier preserved —
+   * {@code permits p.C$X} names the top-level C$X; only the nesting
+   * joins are dotted). The $-RENDER forms and the pkg+simple
    * recombinations are DROPPED (D01's javac-exact probes: a
-   * cross-package simple entry is "cannot extend a sealed class in a
-   * different package"; a $-render entry is "cannot find symbol").
+   * cross-package simple entry is "cannot extend a sealed class in
+   * a different package" — even named, probed A5; a $-render of a
+   * NESTED type is "cannot find symbol" — the literal-$ identifier
+   * distinction is the CR2 fold: its $-form IS the canonical
+   * spelling, probed B1/B4b).
    */
   // REGISTERED RESIDUAL: this read is still TEXTUAL — an escaped
   // \u0070ermits keyword parses clean (JLS 3.3) and is invisible to
@@ -6128,44 +6310,116 @@ final class WildcardBindingUniverse {
     }
     List<String> permitted = SourceMetadataScanner.typeNames(
         superHeader.substring(permitsIndex + "permits".length(), close));
-    // D01: prefixSimpleName is the declaration's OWN identifier
-    // (TypeInfo.name() at the positional identity — the
-    // declaresRecordOrEnum scan pattern); the last-$/. split is the
-    // LOOKUP-FAILURE fallback ONLY (a literal-$ top-level name must
-    // never mis-split into a nested reading).
-    String prefixSimpleName = null;
-    for (SourceMetadataScannerState.TypeInfo type
-        : SourceMetadataScanner.typeDeclarations(prefixType.file())) {
-      if (type.start() == prefixType.declarationStart()) {
-        prefixSimpleName = type.name();
-        break;
-      }
-    }
-    if (prefixSimpleName == null) {
-      // Fail-closed: the fallback is dead for every
-      // in-tree caller (both callers pass typeDeclarations-backed
-      // ResolvedTypes), and a naive split would reintroduce the D01
-      // mis-split — retain, never the split.
+    // D01 (the CR2 identity fold): the spelling pair from the
+    // POSITIONAL declaration — a literal $ inside an identifier is
+    // preserved (probes B1/B3/B4b: `permits p.C$X` names the
+    // top-level C$X; `permits p.Outer$Mid.Inner` preserves the $
+    // and converts only the nesting join), never the predecessor
+    // blanket declaredName().replace mangle (the mangled forms are
+    // javac "not visible"/"inaccessible", probes B2/B4c). NULL
+    // spellings retain (the lookup-failure/local-class fail-closed
+    // receipt); the DOTTED form is null for compact-file members
+    // (the implicit-class level is unqualifiable, P16/JEP-512).
+    DeclaredSpellings prefixSpellings =
+        declaredSpellingsOf(prefixType);
+    if (prefixSpellings == null) {
       return false;
     }
-    // D01: the dotted form ($-joins become dots) and its
-    // package-relative reading against the SUPERCLASS's package.
-    String prefixDotted =
-        prefixType.declaredName().replace('$', '.');
     String prefixPkg = prefixType.file().packageName();
     String superPkg = supertype.file().packageName();
-    String prefixPackageRelative = dropPackagePrefix(prefixDotted,
-        superPkg);
     boolean samePackage = prefixPkg.equals(superPkg);
-    String canonical = prefixPkg.isBlank() ? prefixDotted
-        : prefixPkg + "." + prefixDotted;
-    final String prefixSimple = prefixSimpleName;
+    String prefixDotted = prefixSpellings.dotted();
+    // The compact-member simple arm: the implicit-class member is
+    // nameable ONLY in its own compilation unit (probed: same-CU
+    // `permits Helper` compiles; cross-file is "cannot find
+    // symbol") — the simple spelling admits same-file only.
+    boolean simpleArmsAdmit = samePackage
+        && (prefixDotted != null
+            || samePhysicalFile(supertype.file(), prefixType.file()));
+    String prefixPackageRelative =
+        prefixDotted == null ? null
+            : dropPackagePrefix(prefixDotted, superPkg);
+    // The QUALIFIED cross-package entry admits ONLY in a named-module
+    // compilation (probes A1/A2/A5: "class Base in unnamed module
+    // cannot extend a sealed class in a different package"; the
+    // cross-package SIMPLE entry is "cannot find symbol" even
+    // named). The predecessor canonical spelling (prefixPkg + "." +
+    // a pkg-INCLUSIVE dotted) was doubly-prepended and matched
+    // nothing legal, ever.
+    boolean crossPackageAdmitted = !samePackage
+        && prefixDotted != null
+        && permitsCrossPackageAdmissible(scanner, supertype,
+            prefixType);
+    final String prefixSimple = prefixSpellings.simple();
     return permitted.stream().anyMatch(entry ->
-        (samePackage
+        (simpleArmsAdmit
             && (entry.equals(prefixSimple)
-                || entry.equals(prefixDotted)
-                || entry.equals(prefixPackageRelative)))
-            || entry.equals(canonical));
+                || (prefixDotted != null
+                    && (entry.equals(prefixDotted)
+                        || entry.equals(prefixPackageRelative)))))
+        || (crossPackageAdmitted
+            && entry.equals(prefixDotted)));
+  }
+
+  /**
+   * The CR2 cross-package named-module gate (probes A1/A2, pinned
+   * 17.0.21.1+2): javac admits a cross-package permits entry ONLY in
+   * a named module ("class Base in unnamed module cannot extend a
+   * sealed class in a different package" otherwise). REGISTERED
+   * RESIDUAL (a conservative approximation, not a proof): the
+   * in-model signal is that BOTH the sealed supertype and the prefix
+   * resolve through the SAME governing walk root (same root means
+   * same compilation; every cross-root shape retains — the
+   * same-module reading is unprovable) AND that root CARRIES a
+   * module-info.java descriptor on disk. Descriptor presence does
+   * not prove the analyzed compilation ran in module mode (a
+   * classpath-mode compile excluding module-info.java rejects the
+   * same source) — the miss direction retains; this is the
+   * strongest in-model reading. A BLANK package on either side
+   * retains unconditionally (JLS 7.4.2: the unnamed package belongs
+   * to no named module).
+   */
+  private static boolean permitsCrossPackageAdmissible(
+      SourceMetadataScanner scanner,
+      ResolvedType supertype,
+      ResolvedType prefixType) {
+    if (supertype.file().packageName().isBlank()
+        || prefixType.file().packageName().isBlank()) {
+      return false;
+    }
+    java.nio.file.Path superRoot =
+        governingRootOf(scanner, supertype.file());
+    if (superRoot == null) {
+      return false;
+    }
+    if (!superRoot.equals(governingRootOf(scanner,
+        prefixType.file()))) {
+      return false;
+    }
+    return java.nio.file.Files.isRegularFile(
+        superRoot.resolve("module-info.java"));
+  }
+
+  /**
+   * The governing walk root of one walked source file (the SAME walk
+   * truth that resolved it), or NULL when the file is not in the
+   * walk (the fail-closed retain direction). The lookup matches the
+   * WalkedFile by real-path identity ({@link #samePhysicalFile}),
+   * never raw path equality — a symlink-alias miss keeps the safe
+   * retain direction without baking it in.
+   */
+  private static java.nio.file.Path governingRootOf(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    for (List<AdvisoryDeclaredRootWalk.WalkedFile> files
+        : scanner.declaredRootWalk().walked().values()) {
+      for (AdvisoryDeclaredRootWalk.WalkedFile walked : files) {
+        if (samePhysicalFile(walked.source(), file)) {
+          return walked.governingRoot().path();
+        }
+      }
+    }
+    return null;
   }
 
   /**
