@@ -3530,9 +3530,12 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: the SAME cross-package shape WITHOUT module-info.java
-   * RETAINS — assertFalse (probed A2: the unnamed-module reject is
-   * javac's own error; the bot's warning: never simply drop the
-   * package). Control: passes before and after.
+   * RETAINS — the module gate's descriptor check pins the retain
+   * (probed A2: the unnamed-module reject is javac's own error; the
+   * bot's warning: never simply drop the package). Pinned at the
+   * direct gate predicate so the retain fires AT the module gate
+   * (the end-to-end predicate retains earlier at the qualified-clause
+   * resolution abstention).
    */
   @Test
   void crossPackagePermitsUnnamedModuleRetains() throws IOException {
@@ -3544,16 +3547,19 @@ final class WildcardOnDemandSupplierRungTest {
         "package q;\n"
             + "public final class Child extends p.Base {}\n");
     Assertions.assertFalse(
-        hierarchyAdmits("cr2-cross-package-unnamed", root, "q.Child"),
+        inheritedGatesAdmit("cr2-cross-package-unnamed", root, "q.Child",
+            "p.Base"),
         "the unnamed-module cross-package permits is javac-rejected"
             + " (probed A2) — the named-module gate retains");
   }
 
   /**
    * Decision: a cross-package SIMPLE entry (permits Child) RETAINS
-   * even in a named module — assertFalse (probed A5: javac "cannot
-   * find symbol"; only the QUALIFIED spelling admits cross-package).
-   * Control: passes before and after.
+   * even in a named module — a simple entry's stage-1 resolution is
+   * same-package-exhaustive (probed A5: javac "cannot find symbol");
+   * the single-type-import reading for simple entries is the
+   * consult's registered residual (retain direction). Pinned at the
+   * direct gate predicate.
    */
   @Test
   void crossPackageSimpleEntryRetains() throws IOException {
@@ -3570,11 +3576,11 @@ final class WildcardOnDemandSupplierRungTest {
         "package q;\n"
             + "public final class Child extends p.Base {}\n");
     Assertions.assertFalse(
-        hierarchyAdmits("cr2-cross-package-simple-entry", root,
-            "q.Child"),
+        inheritedGatesAdmit("cr2-cross-package-simple-entry", root,
+            "q.Child", "p.Base"),
         "the simple spelling never admits cross-package (probed A5)"
-            + " — the cross-package arm matches the qualified form"
-            + " only");
+            + " — the same-package scan is exhaustive for simple"
+            + " names, the entry never resolves");
   }
 
   /**
@@ -3608,10 +3614,12 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: a cross-ROOT cross-package permits shape RETAINS even
-   * when the supertype's root carries module-info.java — assertFalse
-   * (same-compilation identity is unprovable across declared roots;
-   * the named-module gate requires the SAME governing root).
-   * Control: passes before and after.
+   * when the supertype's root carries module-info.java — the module
+   * gate's SAME-GOVERNING-ROOT conjunct pins the retain
+   * (same-compilation identity is unprovable across declared roots).
+   * Pinned at the direct gate predicate over BOTH resolved
+   * declarations (the end-to-end predicate retains earlier at the
+   * qualified-clause resolution abstention).
    */
   @Test
   void crossRootPermitsRetains() throws IOException {
@@ -3634,12 +3642,307 @@ final class WildcardOnDemandSupplierRungTest {
         WildcardBindingUniverse.resolveDotted(scan, "q.Child");
     Assertions.assertNotNull(prefix,
         "the fixture's prefix must resolve uniquely: q.Child");
+    WildcardBindingUniverse.ResolvedType supertype =
+        WildcardBindingUniverse.resolveDotted(scan, "p.Base");
+    Assertions.assertNotNull(supertype,
+        "the fixture's supertype must resolve uniquely: p.Base");
     Assertions.assertFalse(
-        WildcardBindingSuppliers.hierarchyEdgesValid(scan, prefix,
-            new HashSet<>()),
+        WildcardBindingSuppliers.inheritedEdgeGatesValid(scan, prefix,
+            supertype, new HashSet<>()),
         "the supertype and prefix resolve through DIFFERENT declared"
             + " roots — the same-named-module reading is unprovable"
             + " and the cross-package arm retains");
+  }
+
+  /**
+   * Decision: an UNRESOLVABLE sibling entry RETAINS the supplier —
+   * assertFalse on the direct gate predicate (probed D1 under the
+   * pinned 17.0.21.1+2: `permits q.Child, q.Missing` draws "cannot
+   * find symbol" + "invalid permits clause" — javac invalidates the
+   * WHOLE hierarchy, so a supplier clear over it is a false
+   * DEFINITE). Every entry must resolve to a direct subtype.
+   */
+  @Test
+  void unresolvablePermitsEntryRetains() throws IOException {
+    Path root = root("cr3-unresolvable-entry");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits q.Child, q.Missing"
+            + " {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr3-unresolvable-entry", root, "q.Child",
+            "p.Base"),
+        "the unresolvable q.Missing entry makes the whole permits"
+            + " list javac-invalid (probed) — the consult retains,"
+            + " never a clear over the rejected hierarchy");
+  }
+
+  /**
+   * Decision: a SHADOWED package qualifier RETAINS the supplier —
+   * assertFalse (probed D2: package p declares a type q, so the
+   * qualified entry `q.Child` names p.q.Child per JLS 6.5.2 — the
+   * top-level q.Child draws "not listed in its permits clause").
+   * The entry must resolve to THE PREFIX declaration, never match
+   * its spelling.
+   */
+  @Test
+  void shadowedPackageQualifierEntryRetains() throws IOException {
+    Path root = root("cr3-shadowed-qualifier");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/q.java",
+        "package p;\n"
+            + "public class q {\n"
+            + "  public static class Child {}\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits q.Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr3-shadowed-qualifier", root, "q.Child",
+            "p.Base"),
+        "the entry q.Child names the SHADOWED p.q.Child (JLS 6.5.2,"
+            + " probed) — the top-level q.Child is not listed and the"
+            + " consult retains, never the text-match admit");
+  }
+
+  /**
+   * Decision: the LEGAL shadowing shape ADMITS — assertTrue (probed
+   * D2b: with p.q.Child extending Base, the entry `q.Child` legally
+   * permits the NESTED p.q.Child — the shadowing redirect is
+   * resolution, not rejection). Control: pins the identity consult
+   * against over-retain.
+   */
+  @Test
+  void shadowedNestedPermitsEntryAdmits() throws IOException {
+    Path root = root("cr3-shadowed-nested");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "}\n");
+    write(root, "p/q.java",
+        "package p;\n"
+            + "public class q {\n"
+            + "  public static final class Child extends p.Base {}\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits q.Child {}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr3-shadowed-nested", root, "p.q.Child",
+            "p.Base"),
+        "the entry q.Child legally names the nested p.q.Child"
+            + " (probed) — the identity consult resolves the shadowed"
+            + " declaration and admits the permitted edge");
+  }
+
+  /**
+   * Decision: DUPLICATE entries resolving to one declaration RETAIN
+   * — assertFalse (probed D3: `permits Child, p.Child` draws
+   * "invalid permits clause" — both spellings resolve to the same
+   * declaration and javac rejects the list). The identity dedup
+   * mirrors the occurrence lane's r11 discipline.
+   */
+  @Test
+  void duplicatePermitsEntriesRetains() throws IOException {
+    Path root = root("cr3-duplicate-entries");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child, p.Child {}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base {}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr3-duplicate-entries", root, "p.Child",
+            "p.Base"),
+        "two spellings resolving to ONE declaration are javac-rejected"
+            + " (probed) — the identity dedup retains, never the"
+            + " first-match admit");
+  }
+
+  /**
+   * Decision: a SINGLE-TYPE IMPORT shadowing the entry's first
+   * qualifier RETAINS the supplier — assertFalse (probed F1: with
+   * `import other.q;`, the entry `q.Child` names other.q.Child per
+   * JLS 6.5.2 — the imported type outranks the package, and the
+   * top-level q.Child draws "not listed in its permits clause").
+   * The package reading is UNAVAILABLE behind an import — retain.
+   */
+  @Test
+  void importShadowedQualifierEntryRetains() throws IOException {
+    Path root = root("cr3-import-shadowed");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "other/q.java",
+        "package other;\n"
+            + "public class q {\n"
+            + "  public static class Child {}\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "import other.q;\n"
+            + "public sealed class Base permits q.Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr3-import-shadowed", root, "q.Child",
+            "p.Base"),
+        "the imported other.q outranks the package q (JLS 6.5.2,"
+            + " probed) — the entry names other.q.Child and the"
+            + " consult retains, never the package-reading admit");
+  }
+
+  /**
+   * Decision: a cross-package PACKAGE-PRIVATE permitted subtype
+   * RETAINS — assertFalse (probed F2: javac "Child is not public in
+   * q; cannot be accessed from outside package" — the permits
+   * clause requires the entry to be accessible from the SEALED
+   * type's package; the supplier-lane edge gates check the reverse
+   * direction only).
+   */
+  @Test
+  void packagePrivateCrossPackagePermitsRetains() throws IOException {
+    Path root = root("cr3-package-private");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits q.Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "final class Child extends p.Base {}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr3-package-private", root, "q.Child",
+            "p.Base"),
+        "a package-private cross-package permitted subtype is"
+            + " javac-inaccessible from the sealed type's package"
+            + " (probed F2) — the accessibility component retains,"
+            + " never the valid-by-context admit");
+  }
+
+  /**
+   * Decision: a SAME-PACKAGE type named like the entry's first
+   * qualifier RETAINS — assertFalse (probed G2: with p.q declared
+   * and NO nested Child, `permits q.Child` draws "cannot find
+   * symbol" — the qualifier resolves to the in-scope p.q and the
+   * package reading is unavailable, whatever the member's
+   * existence).
+   */
+  @Test
+  void samePackageQualifierTypeWithoutMemberRetains()
+      throws IOException {
+    Path root = root("cr3-qualifier-without-member");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/q.java",
+        "package p;\n"
+            + "public class q {}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits q.Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr3-qualifier-without-member", root,
+            "q.Child", "p.Base"),
+        "the in-scope p.q redirects the qualifier (JLS 6.5.2, probed"
+            + " G2) — the package reading is unavailable and the"
+            + " consult retains, never the resolveDotted admit");
+  }
+
+  /**
+   * Decision: an ON-DEMAND import whose package declares the
+   * qualifier type RETAINS — assertFalse (probed G1: with
+   * `import other.*;` and other.q declared, the entry `q.Child`
+   * names other.q.Child — "invalid permits clause"; the on-demand
+   * scope source shadows the package exactly like a single-type
+   * import).
+   */
+  @Test
+  void onDemandImportedQualifierRetains() throws IOException {
+    Path root = root("cr3-ondemand-qualifier");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "other/q.java",
+        "package other;\n"
+            + "public class q {\n"
+            + "  public static class Child {}\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "import other.*;\n"
+            + "public sealed class Base permits q.Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr3-ondemand-qualifier", root, "q.Child",
+            "p.Base"),
+        "the on-demand-imported other.q is in scope for the qualifier"
+            + " (JLS 6.5.2, probed G1) — the package reading is"
+            + " unavailable and the consult retains");
+  }
+
+  /**
+   * Decision: an ON-DEMAND import whose package declares NO type
+   * named like the qualifier ADMITS — assertTrue (probed G1b: with
+   * `import other.*;` and no other.q, the qualifier keeps the
+   * package reading and the legal cross-package hierarchy stands).
+   * Control: pins the guard against over-retain.
+   */
+  @Test
+  void onDemandImportWithoutQualifierAdmits() throws IOException {
+    Path root = root("cr3-ondemand-no-qualifier");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "  exports other;\n"
+            + "}\n");
+    write(root, "other/Other.java",
+        "package other;\n"
+            + "public class Other {}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "import other.*;\n"
+            + "public sealed class Base permits q.Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr3-ondemand-no-qualifier", root,
+            "q.Child", "p.Base"),
+        "no in-scope type named q exists (probed G1b) — the package"
+            + " reading applies and the legal named-module hierarchy"
+            + " admits, never a blanket import retain");
   }
 
   /**
