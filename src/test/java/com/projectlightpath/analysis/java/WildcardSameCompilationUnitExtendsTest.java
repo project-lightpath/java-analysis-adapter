@@ -5903,13 +5903,13 @@ final class WildcardSameCompilationUnitExtendsTest {
    * class has no declaration, so no render join ever matched and
    * the walk retained this legal shape — RED at head, empirically
    * confirmed against the HEAD production tree); a blanket
-   * implicit-class null would have regressed the same pin (the
-   * round-2 review's finding). (2) The CROSS-FILE spelling is
-   * javac "cannot find symbol"/"not listed in its permits clause"
-   * — the compact member's dotted spelling is unqualifiable
+   * implicit-class null regresses the same pin. (2) The CROSS-FILE
+   * spelling is javac "cannot find symbol"/"not listed in its permits
+   * clause" — the compact member's dotted spelling is unqualifiable
    * (P16/JEP-512), the supplier-lane gates retain, and no arm
-   * admits (the occurrence lane's cross-file skip is the REGISTERED
-   * #451 residual — the cell pins the part the sealed gates own).
+   * admits (the occurrence lane's cross-file permits skip is out of
+   * scope for this cell — the registered residual lives in the
+   * commit message; the cell pins the part the sealed gates own).
    */
   @Test
   void compactMemberPermitsSameCuAdmitsCrossFileRetains()

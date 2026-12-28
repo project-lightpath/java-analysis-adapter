@@ -4742,16 +4742,13 @@ final class WildcardBindingUniverse {
     // for `interface Usage extends Base` (the r11-8 javac receipt:
     // "cyclic inheritance involving Usage"), the first-name-only
     // form missed it.
-    // The CR2 identity hoist: the occurrence's simple name from the
-    // POSITIONAL chain head — the predecessor last-$/. split mangled
-    // a literal-$ name (p.C$X read as "X", the verbatim C$X
-    // back-edge token missed, the cyclic pair FALSE-ADMITTED — the
-    // probed cyclic shape compiled NOT). The chain walk moves ahead
-    // of the cheap name pre-check (a per-consult same-file
-    // typeDeclarations scan — receipted; the correctness of the
-    // identity read wins). The hoist also fixes the local-ordinal
-    // mis-split ("Top$1L" read as "1L" vs the true "L" — safe
-    // direction).
+    // The occurrence's simple name from the POSITIONAL chain head —
+    // the last-$/. split cannot distinguish a literal $ inside an
+    // identifier from a nesting join (C$X read as "X" missed the
+    // verbatim C$X back-edge token; Top$1L read as "1L" instead of
+    // "L"). The chain walk precedes the name pre-check: the
+    // positional identity read governs the match (a per-consult
+    // same-file typeDeclarations scan).
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
         declarationChain(scanner, file, level);
     if (occurrenceChain == null || occurrenceChain.isEmpty()) {

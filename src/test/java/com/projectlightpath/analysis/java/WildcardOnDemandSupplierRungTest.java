@@ -3243,8 +3243,7 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   // ------------------------------------------------------------------
-  // The CR2 batch (the second CodeRabbit round on PR #450): the
-  // private-superclass declaration-scope arm, the literal-$ spelling
+  // The declaration-scope superclass arm, the literal-$ spelling
   // family, and the cross-package named-module permits arm. Every
   // shape is probe-pinned under the pinned Temurin 17.0.21.1+2
   // (cr1-probe.sh: C1-C6, B1-B4c, A1-A5).
@@ -3309,9 +3308,10 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Decision: a chain-private ENCLOSING level — private static Mid,
    * public Base nested inside it, Child extending Mid.Base from a
-   * sibling branch — ADMITS (probed C6; the STATIC form is required:
-   * the non-static variant is javac-rejected by the 8.1.3
-   * enclosing-instance rule, not access — receipted out-of-model).
+   * sibling branch — ADMITS (probed C6). STATIC members required: the
+   * non-static variant is javac-rejected by the 8.1.3
+   * enclosing-instance rule, not access — a different failure mode
+   * this cell must not depend on.
    */
   @Test
   void chainPrivateEnclosingSuperclassAdmits() throws IOException {
@@ -3582,8 +3582,7 @@ final class WildcardOnDemandSupplierRungTest {
    * RETAINS even with module-info.java at the root — assertFalse on
    * the direct gate predicate (JLS 7.4.2: the unnamed package cannot
    * belong to a named module; javac rejects default-package
-   * cross-references unconditionally — the round-2 review's
-   * blank-SUPER-package amendment). Control: passes before and
+   * cross-references unconditionally). Control: passes before and
    * after.
    */
   @Test
@@ -3645,12 +3644,11 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: a literal-$ CYCLIC pair RETAINS — assertFalse (the
-   * cyclic back-edge check's own last-$ mis-split read p.C$X's
-   * simple name as "X", missed the verbatim C$X back-edge token, and
-   * ADMITTED the cyclic hierarchy at head — the round-2 review's
-   * traced false DEFINITE; the identity-based occurrence read closes
-   * it). RED at head in the ADMIT direction; the Base-side direction
-   * (whose split was always correct) stays a pass-both control.
+   * cyclic back-edge check reads the occurrence's simple name from
+   * the positional chain head; a last-$/. split reads "X" for C$X,
+   * misses the verbatim C$X back-edge token, and admits the cyclic
+   * hierarchy — the identity read closes it). The Base-side
+   * direction (whose split is correct either way) stays a control.
    * The pair shares ONE file: the cyclic consult is same-file by
    * design (the R17 "DIRECT cyclic pair" scope).
    *
