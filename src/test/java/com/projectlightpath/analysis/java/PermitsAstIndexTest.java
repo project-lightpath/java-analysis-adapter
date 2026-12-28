@@ -290,6 +290,50 @@ class PermitsAstIndexTest {
   }
 
   @Test
+  void arraySupertypeEntryIsNeverExtractable() {
+    // #448 premise pin (the OCR-ensemble receipt): admissibleEntries
+    // excludes ARRAY entries through extractability alone — the filter
+    // is `extractable && !wildcardPresent`, so this cell mechanically
+    // pins the array⇒!extractable invariant the filter rests on: a
+    // parser change that made array entries extractable would
+    // silently admit the array's clean spelling at every EXCLUDE
+    // consumer, the fail-open direction. Probe receipt: `implements
+    // I[], J` parses clean with the array entry spelling=<>,
+    // extractable=false, arrayPresent=true; javac attributes
+    // "unexpected type / required: class / found: I[]".
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class C implements I[], J {}");
+    List<PermitsAstIndex.SupertypeEntry> entries =
+        facts.types().get(0).implementsEntries();
+    assertEquals(2, entries.size());
+    assertFalse(entries.get(0).extractable());
+    assertTrue(entries.get(0).arrayPresent());
+    assertFalse(entries.get(0).wildcardPresent());
+    assertEquals("", entries.get(0).spelling());
+    assertTrue(entries.get(1).extractable());
+    assertEquals("J", entries.get(1).spelling());
+  }
+
+  @Test
+  void wildcardSupertypeEntryIsExtractableWithTheCleanName() {
+    // #448 premise pin (the wildcard twin of the array cell): a DIRECT
+    // wildcard entry is EXTRACTABLE with the clean base spelling —
+    // admissibleEntries' !wildcardPresent conjunct is what excludes
+    // it, never extractability. Probe receipt: `class Sib extends G<?>
+    // implements SI` parses clean (parseErrorsInHeader == 0) with the
+    // extends entry spelling=G, extractable=true, wildcardPresent=true.
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class Sib extends G<?> implements SI {}");
+    PermitsAstIndex.TypeFacts sib = facts.types().get(0);
+    assertEquals(0, sib.parseErrorsInHeader());
+    assertTrue(sib.extendsEntries().get(0).extractable());
+    assertTrue(sib.extendsEntries().get(0).wildcardPresent());
+    assertFalse(sib.extendsEntries().get(0).arrayPresent());
+    assertEquals("G", sib.extendsEntries().get(0).spelling());
+    assertEquals("SI", sib.implementsEntries().get(0).spelling());
+  }
+
+  @Test
   void genericSupertypeEntryCarriesTheBaseName() {
     // Probe receipt: `extends Base<String>` parses as
     // ParameterizedTypeTree carrying the identifier as its type — the

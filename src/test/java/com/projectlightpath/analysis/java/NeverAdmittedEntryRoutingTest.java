@@ -7,7 +7,6 @@ import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
-import com.sun.source.tree.Tree;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
@@ -47,6 +46,12 @@ import org.junit.jupiter.api.Test;
  * guarantee and the limits cannot be read as contradictory; the
  * enumeration-by-memory root cause #448 closes at the granularity
  * the issue receipted.
+ * The allowlist exemption is also method-granular (the OCR-ensemble
+ * residual receipt): an allowlisted PRESENCE method that gains a NEW
+ * naming read of the raw list rides the whole-method exemption — the
+ * cell exempts the receipted presence reads, not the added read; any
+ * change to the three allowlisted methods re-opens this cell's review
+ * by hand.
  *
  * <p>Allowlist — the three PRESENCE-class readers (the raw list is the
  * point there: {@code class C implements int} parses CLEAN, is

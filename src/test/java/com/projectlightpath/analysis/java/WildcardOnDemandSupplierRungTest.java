@@ -3026,6 +3026,48 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Decision: the WILDCARD shape of the extends lane — a modifier-clean
+   * class sibling extending a wildcard-bearing generic — REJECTS the
+   * permits-omitted sweep — assertFalse on sealedSuperinterfaceAdmits
+   * (#448's receipted behavior change (a), the wildcard twin of
+   * {@link #sameFilePermitsOmittedExtendsArraySiblingRetains}; the
+   * OCR-ensemble coverage-gap receipt: a wrong implementation narrowing
+   * anyNeverAdmitted to arrays-only passes the array twin while
+   * re-opening this shape).
+   *
+   * <p>Probe receipt, pinned 17.0.21.1+2: {@code class Sib extends
+   * G<?> implements SI} parses CLEAN (parseErrorsInHeader == 0) with
+   * the extends entry {@code spelling=G, extractable=true,
+   * wildcardPresent=true} — the entry IS extractable, so the naming
+   * lanes see the clean spelling and only the never-admitted flag
+   * rejects; javac attributes "unexpected type / required: class or
+   * interface without bounds / found: ?" — the class-extends wildcard
+   * rejection, probed in-tree by this cell's fixture.
+   */
+  @Test
+  void sameFilePermitsOmittedExtendsWildcardSiblingRetains()
+      throws IOException {
+    Path root = root("d02-permits-omitted-extends-wildcard-sibling");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "sealed interface SI {\n"
+            + "}\n"
+            + "public non-sealed class C implements SI {\n"
+            + "}\n"
+            + "non-sealed class Sib extends G<?> implements SI {\n"
+            + "}\n"
+            + "class G<T> {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits(
+            "d02-permits-omitted-extends-wildcard-sibling",
+            root, "p.C", List.of("SI")),
+        "the extends-wildcard sibling is javac-rejected source — the"
+            + " never-admitted pre-check must flag the wildcard kind on"
+            + " the extends lane, never admit C in isolation over it");
+  }
+
+  /**
    * Decision: an implements TARGET whose own supertype clause carries a
    * never-admitted entry REJECTS the consult — assertFalse on
    * hierarchyEdgesValid ( target-side: the implements lane never
