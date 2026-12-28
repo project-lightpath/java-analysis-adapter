@@ -338,15 +338,21 @@ class PermitsAstIndexTest {
 
   @Test
   void qualifiedWildcardSupertypeEntryIsNeverAdmitted() {
-    // #448 premise pin (the qualifier-wildcard shape): a member
-    // selected from a PARAMETERIZED qualifier is extractable with the
-    // clean dotted spelling while javac attribution-rejects the
-    // selection ("cannot select a static class from a parameterized
-    // type") — the scan descends the entry-level member-select into
-    // the qualifier so its type-argument wildcard flags the entry.
-    // The NESTED argument form (G<Outer<?>.Inner>) is legal Java and
-    // must NOT flag: only direct argument wildcards and entry-level
-    // member-selects are scanned.
+    // #448 premise pin (the qualifier-wildcard shape): a STATIC
+    // member selected from a PARAMETERIZED qualifier is extractable
+    // with the clean dotted spelling while javac attribution-rejects
+    // the selection ("cannot select a static class from a
+    // parameterized type") — the scan descends the entry-level
+    // member-select into the qualifier so its type-argument wildcard
+    // flags the entry. A NON-STATIC inner class selected WITHIN its
+    // enclosing context is legal there yet flagged too — the parse
+    // scan is blind to the target's staticness, a registered
+    // over-reject (retain, the safe direction). The NESTED argument
+    // form with a non-static Inner (Wrap<Outer<?>.Inner>) is legal
+    // Java and must NOT flag; its STATIC-member variant is rejected
+    // but rides the registered argument-position residual — only
+    // direct argument wildcards and entry-level member-selects are
+    // scanned.
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
         "class Sib extends p.Outer<?>.Inner implements SI {}");
     PermitsAstIndex.TypeFacts sib = facts.types().get(0);
@@ -375,6 +381,20 @@ class PermitsAstIndexTest {
         .wildcardPresent());
     assertEquals("p.Outer.Inner",
         wrapped.types().get(0).extendsEntries().get(0).spelling());
+    // The ENCLOSING-CONTEXT over-reject pin: a NON-STATIC inner
+    // class selected within its own enclosing type is LEGAL Java yet
+    // flagged (the scan's staticness blindness — retain, the safe
+    // direction).
+    PermitsAstIndex.UnitFacts enclosing = PermitsAstIndex.parse(
+        "class Outer<T> { class Inner {}"
+            + " class Inner2 extends Outer<?>.Inner {} }");
+    PermitsAstIndex.TypeFacts inner2 =
+        enclosing.types().stream()
+            .filter(t -> "Inner2".contentEquals(t.simpleName()))
+            .findFirst().orElseThrow();
+    assertTrue(inner2.extendsEntries().get(0).wildcardPresent());
+    assertEquals("Outer.Inner",
+        inner2.extendsEntries().get(0).spelling());
     // REGISTERED-RESIDUAL CONTROLS (javac-rejected, NO reachable
     // wildcard): a parameterized qualifier without a first-level
     // wildcard argument stays unflagged — outside the kinds.

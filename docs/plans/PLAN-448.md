@@ -202,15 +202,28 @@ renaming/deleting any #428 gate.
 
 ## Registered residuals (round-discovered, in-slice receipts)
 
-- ARGUMENT-LEVEL illegal type shapes (OCR round-4, probe P10 pinned
-  17.0.21.1+2): `class Sib extends G<int>` — parse-clean,
-  attribution-rejected ("unexpected type / required: reference /
-  found: int"), the entry extractable with NEITHER flag, admissible by
-  name. The #399 sweep's detection-kind boundary (wildcard|array) is
-  entry-level by spec; the argument-level shapes are a fail-open
-  residual of that scoping, receipted at the accessor and the routing
-  cell (follow-up candidate for the owner; NOT widened in this slice —
-  the issue's spec of record pins the two-kind scan).
+- ARGUMENT-LEVEL illegal type shapes (probe P10): `class Sib extends
+  G<int>` — parse-clean, attribution-rejected ("unexpected type /
+  required: reference / found: int"), the entry extractable with
+  NEITHER flag, admissible by name. The #399 sweep's detection-kind
+  boundary (wildcard|array) is entry-level by spec; the
+  argument-level shapes are a fail-open residual of that scoping,
+  receipted at the accessor and the routing cell (follow-up candidate
+  for the owner; NOT widened in this slice — the issue's spec of
+  record pins the two-kind scan).
+- PARAMETERIZED-QUALIFIER shapes without a first-level wildcard
+  (probes P12-B/C): `G<String>.H`, `G<L<?>>.H` — javac-rejected
+  ("cannot select a static class from a parameterized type"),
+  parse-clean, no wildcard the scan reaches — same registered class
+  as the argument-level shapes. Includes the argument-position variant
+  `Wrap<p.Outer<?>.Inner>` with a STATIC Inner (probe P18b).
+- THE QUALIFIER-WILDCARD OVER-REJECT (probes P16b/P16c, ensemble
+  2/4-corroborated): a NON-STATIC inner class selected within its
+  enclosing context (`class Outer<T> { class Inner {} class Inner2
+  extends Outer<?>.Inner {} }`) is LEGAL Java yet flagged — the
+  parse-level scan is blind to the target's staticness. Retain, the
+  safe direction; never a false DEFINITE. Receipted at
+  containsWildcard's javadoc and pinned by the premise cell.
 - The WBU baseline rows' pre-existing WMC/CC label mixing (the
   811/829 entries) and the duplicated round-10 entries — #428-loop
   residue on the parent branch, carried verbatim.

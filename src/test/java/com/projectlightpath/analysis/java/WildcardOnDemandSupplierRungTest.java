@@ -3114,6 +3114,79 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Decision: the QUALIFIER-WILDCARD shape on the IMPLEMENTS lane —
+   * a modifier-clean class sibling implementing a member selected
+   * from a parameterized qualifier — REJECTS the permits-omitted
+   * sweep — assertFalse on sealedSuperinterfaceAdmits (the lane-parity
+   * twin of the extends cell above: the pre-check consults BOTH
+   * entry lists, and the implements-list variant must reject
+   * identically). javac: "cannot select a static class from a
+   * parameterized type" on the STATIC-member selection.
+   */
+  @Test
+  void sameFilePermitsOmittedQualifiedWildcardImplementsSiblingRetains()
+      throws IOException {
+    Path root =
+        root("d02-permits-omitted-qualified-wildcard-implements");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "sealed interface SI {\n"
+            + "}\n"
+            + "public non-sealed class C implements SI {\n"
+            + "}\n"
+            + "non-sealed class Sib implements p.Outer<?>.Inner, SI {\n"
+            + "}\n"
+            + "class Outer<T> {\n"
+            + "  public static class Inner {\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits(
+            "d02-permits-omitted-qualified-wildcard-implements",
+            root, "p.C", List.of("SI")),
+        "the qualifier-wildcard implements entry is javac-rejected"
+            + " source — the pre-check must flag it on the implements"
+            + " lane, never admit C in isolation over it");
+  }
+
+  /**
+   * Decision: the LEGAL nested-argument qualifier shape — a
+   * modifier-clean class sibling whose supertype argument carries a
+   * qualifier-wildcard selection of a NON-STATIC inner class —
+   * ADMITS — assertTrue on sealedSuperinterfaceAdmits (the
+   * sweep-level positive control: the entry-level scan never
+   * descends argument-position member-selects, and the shape is
+   * legal Java for a non-static Inner — a false reject here would
+   * over-decline a legal hierarchy).
+   */
+  @Test
+  void sameFilePermitsOmittedNestedArgumentQualifierAdmits()
+      throws IOException {
+    Path root = root("d02-permits-omitted-nested-argument-qualifier");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "sealed interface SI {\n"
+            + "}\n"
+            + "public non-sealed class C implements SI {\n"
+            + "}\n"
+            + "non-sealed class Sib extends Wrap<p.Outer<?>.Inner> {\n"
+            + "}\n"
+            + "non-sealed class Wrap<W> implements SI {\n"
+            + "}\n"
+            + "class Outer<T> {\n"
+            + "  public class Inner {\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        sealedSuperinterfaceAdmits(
+            "d02-permits-omitted-nested-argument-qualifier",
+            root, "p.C", List.of("SI")),
+        "the nested-argument qualifier selection of a non-static"
+            + " inner class is legal Java — the sweep admits C; the"
+            + " entry-level scan must never flag it");
+  }
+
+  /**
    * Decision: an implements TARGET whose own supertype clause carries a
    * never-admitted entry REJECTS the consult — assertFalse on
    * hierarchyEdgesValid ( target-side: the implements lane never
