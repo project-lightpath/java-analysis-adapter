@@ -6983,6 +6983,14 @@ final class WildcardBindingUniverse {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String qualifier) {
+    // The IMPLICIT java.lang on-demand import (JLS 7.5.1) runs FIRST:
+    // the binding needs NO import statement, so neither the facts
+    // enumeration nor the null-facts fail-closed can gate it. The
+    // type-first classification (JLS 6.5.2) binds the qualifier to a
+    // java.lang type before any package interpretation.
+    if (javaLangTypeBindsQualifier(qualifier)) {
+      return true;
+    }
     List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (facts == null) {
@@ -6993,24 +7001,100 @@ final class WildcardBindingUniverse {
       // on-demand package.
       return importBearingTextPresent(file);
     }
-    Set<String> onDemandPackages = new HashSet<>();
+    Set<String> onDemandNames = new HashSet<>();
     for (PermitsAstIndex.ImportFact fact : facts) {
       if (!fact.staticImport() && fact.onDemand()
           && !fact.errorSentinel()) {
-        onDemandPackages.add(fact.qualifiedName());
+        onDemandNames.add(fact.qualifiedName());
       }
     }
-    if (onDemandPackages.isEmpty()) {
+    if (onDemandNames.isEmpty()) {
       return false;
     }
+    for (String onDemandName : onDemandNames) {
+      // TYPE-PREFIX first (JLS 7.5.2/6.5.2): a type-import-on-demand
+      // from a TYPE brings in its ACCESSIBLE member types — the type
+      // name beats the package interpretation, so a resolved type
+      // prefix NEVER falls back to a package reading for that name.
+      WildcardBindingUniverse.ResolvedType typePrefix =
+          resolveDotted(scanner, onDemandName);
+      if (typePrefix != null) {
+        if (typeOnDemandMemberBinds(typePrefix, qualifier,
+            file.packageName())) {
+          return true;
+        }
+        continue;
+      }
+      // The PACKAGE reading (the top-level-only rule, unchanged).
+      if (packageOnDemandBinds(scanner, onDemandName, qualifier)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The type-import-on-demand member consult (JLS 7.5.2/6.5.2): the
+   * resolved type prefix's accessible MEMBER TYPES of the qualifier
+   * name. No member of the name: this import binds nothing for the
+   * qualifier. Multiple members: an ambiguous declaration (retain).
+   */
+  private static boolean typeOnDemandMemberBinds(
+      WildcardBindingUniverse.ResolvedType typePrefix, String qualifier,
+      String importerPackage) {
+    List<SourceMetadataScannerState.TypeInfo> members =
+        directMembersOf(typePrefix.file(), typePrefix.declaredName(),
+            typePrefix.declarationStart(), qualifier);
+    if (members.size() > 1) {
+      return true;
+    }
+    return members.size() == 1
+        && WildcardBindingSuppliers.prefixAccessibleToImporter(
+            typePrefix.file(), members.get(0).start(), importerPackage);
+  }
+
+  /**
+   * The package-reading consult (the top-level-only rule, unchanged
+   * from the pre-CR6 shape): an on-demand import naming a PACKAGE
+   * brings in its top-level types only (probed H6/G1 — a nested
+   * member renders Owner$name and never matches).
+   */
+  private static boolean packageOnDemandBinds(
+      SourceMetadataScanner scanner, String onDemandName,
+      String qualifier) {
     for (SourceMetadataScannerState.SourceFile walked
         : walkedSources(scanner)) {
-      if (onDemandPackages.contains(walked.packageName())
+      if (onDemandName.equals(walked.packageName())
           && declaresTopLevelNamed(walked, qualifier)) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * The IMPLICIT java.lang on-demand import (JLS 7.5.1) consulted
+   * through JDK type resolution (javac-probed: `p.Base permits
+   * Thread.Child` with a top-level `Thread.Child` and no explicit
+   * imports is "cannot find symbol" — the qualifier binds to
+ * java.lang.Thread first, JLS 6.5.2, and the member reading
+   * errors before any package interpretation). Shadowing needs no
+   * exclusion here: a same-package top-level declaration of the
+   * name is IN SCOPE (JLS 6.4.1) and fires the guard's earlier
+   * same-file/on-demand arms before this consult runs — the arm
+   * only ever sees qualifiers no walked-source declaration binds.
+   */
+  private static boolean javaLangTypeBindsQualifier(String qualifier) {
+    if (qualifier.isEmpty() || qualifier.indexOf('.') >= 0) {
+      return false;
+    }
+    try {
+      Class.forName("java.lang." + qualifier, false,
+          ClassLoader.getPlatformClassLoader());
+    } catch (ClassNotFoundException | LinkageError unavailable) {
+      return false;
+    }
+    return true;
   }
 
   /**

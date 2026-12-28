@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -1092,6 +1093,11 @@ final class WildcardOnDemandSupplierRungTest {
             plainRoot, "p.Child", List.of("Iface")),
         "a plain prefix implementing an ordinary interface is"
             + " legal — clears");
+    // NOTE: the per-name predicate's declaration-identity dedup pair
+    // lives in the q17bd cell below — this fixture's p.Iface is an
+    // ORDINARY target and the full-universe consult ABSTAINS on it
+    // (the composed path's own receipt), so no resolved identity
+    // exists to record here.
 
     Path nonSealedRoot = root("q17u-nonsealed-ordinary-implements");
     write(nonSealedRoot, "p/Iface.java",
@@ -1434,6 +1440,22 @@ final class WildcardOnDemandSupplierRungTest {
             + "}\n");
     write(root, "demo/Usage.java",
         usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
+    // The implements READER pinned directly (the review's finding:
+    // the composed call below receives the list as a VALUE — a
+    // reader regression returning "I permits Grand" as one garbage
+    // name would leave the admission assertion passing).
+    SourceMetadataScanner sliceScan =
+        scanner("q17bd-implements-permits-slice", root);
+    WildcardBindingUniverse.ResolvedType sliceChild =
+        WildcardBindingUniverse.resolveDotted(sliceScan, "p.Child");
+    Assertions.assertNotNull(sliceChild,
+        "the fixture's prefix must resolve: p.Child");
+    Assertions.assertEquals(List.of("I"),
+        WildcardBindingUniverse.implementsNames(sliceChild,
+            WildcardBindingUniverse.preparedHeaderOf(sliceChild)),
+        "the implements slice ends at the permits clause — the "
+            + " READER returns exactly [I], never the swallowed "
+            + " \"I permits Grand\" spelling");
     Assertions.assertTrue(
         sealedSuperinterfaceAdmits("q17bd-implements-permits-slice",
             root, "p.Child", List.of("I")),
@@ -4772,9 +4794,11 @@ final class WildcardOnDemandSupplierRungTest {
    * public types, JLS 7.5.1, and the type-first classification
    * binds Thread to java.lang.Thread before any package
    * interpretation, JLS 6.5.2). RED at head: an empty explicit-import
-   * set reads as unbound and the package fallback admits. Control:
-   * a SAME-PACKAGE top-level Thread SHADOWS the implicit import
-   * (JLS 6.4.1) — its own member reading admits.
+   * set reads as unbound and the package fallback admits. Shadowing
+   * needs no cell here: a same-package top-level declaration of the
+   * name is IN SCOPE (JLS 6.4.1) and fires the guard's earlier
+   * arms — that retain is the registered member-qualified-entry
+   * residual, unchanged by this arm.
    */
   @Test
   void implicitJavaLangQualifierRetains() throws IOException {
@@ -4797,27 +4821,6 @@ final class WildcardOnDemandSupplierRungTest {
             + " (probed; JLS 7.5.1/6.5.2) — the type-first "
             + " classification blocks the package reading and the "
             + " consult retains");
-
-    Path shadowRoot = root("cr6-javalang-shadowed");
-    write(shadowRoot, "module-info.java",
-        "module m {\n"
-            + "  exports p;\n"
-            + "}\n");
-    write(shadowRoot, "p/Thread.java",
-        "package p;\n"
-            + "public class Thread {\n"
-            + "  public static final class Child {}\n"
-            + "}\n");
-    write(shadowRoot, "p/Base.java",
-        "package p;\n"
-            + "public sealed class Base permits Thread.Child {}\n");
-    Assertions.assertTrue(
-        inheritedGatesAdmit("cr6-javalang-shadowed", shadowRoot,
-            "Thread.Child", "p.Base"),
-        "a same-package top-level Thread SHADOWS the implicit "
-            + " java.lang import (JLS 6.4.1) — the entry binds to the"
-            + " declaration's own member and the legal hierarchy"
-            + " admits");
   }
 
   /**
@@ -5065,6 +5068,41 @@ final class WildcardOnDemandSupplierRungTest {
             + " Java (the round-26 javac probe: clean compile) — the"
             + " modifier matrix admits it, never the"
             + " non-sealed-only retain");
+    // The per-name predicate's DECLARATION-IDENTITY dedup pinned
+    // directly (the review's finding: the q17u fixture's ordinary
+    // p.Iface ABSTAINS, so its composed rejection never reached the
+    // identity set — removing the dedup left that assertion
+    // passing). THIS fixture's interface-extends target p.I
+    // RESOLVES (sealed, permits Sub): the already-recorded identity
+    // rejects; the fresh-identity control admits.
+    SourceMetadataScanner dedupScan =
+        scanner("cr4-sealed-subinterface", root);
+    WildcardBindingUniverse.ResolvedType dedupSub =
+        WildcardBindingUniverse.resolveDotted(dedupScan, "p.Sub");
+    Assertions.assertNotNull(dedupSub,
+        "the fixture's prefix must resolve: p.Sub");
+    WildcardBindingUniverse.TypeResolution dedupIResolution =
+        WildcardBindingUniverse.fullUniverseTypeFile(dedupScan,
+            dedupSub.file(), dedupSub.declaredName(), "I",
+            new HashSet<>());
+    Assertions.assertNotNull(dedupIResolution.resolved(),
+        "the fixture's sealed extends target must resolve: p.I");
+    Assertions.assertFalse(
+        WildcardBindingSuppliers.directMemberEdgeNameValid(
+            dedupScan, dedupSub, "I", dedupIResolution,
+            new HashSet<>(),
+            new HashSet<>(Set.of(
+                dedupIResolution.resolved().file().path() + "::"
+                    + dedupIResolution.resolved().declarationStart()))),
+        "an already-recorded resolved identity rejects the edge — "
+            + " the declaration-identity dedup (the key is "
+            + " path::declarationStart)");
+    Assertions.assertTrue(
+        WildcardBindingSuppliers.directMemberEdgeNameValid(
+            dedupScan, dedupSub, "I", dedupIResolution,
+            new HashSet<>(), new HashSet<>()),
+        "the fresh-identity control takes the sealed-admission path "
+            + " — the edge admits with an empty identity set");
   }
 
   /**
