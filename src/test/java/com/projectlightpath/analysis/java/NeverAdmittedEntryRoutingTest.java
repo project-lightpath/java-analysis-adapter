@@ -84,10 +84,14 @@ import org.junit.jupiter.api.Test;
  * presence reads in {@code extendsClauseOfFacts} are the named
  * instance) — the cell cannot tell a presence-only raw read from an
  * ungated naming read of the second list. Matching is by bare method
- * NAME (the issue's parse-only matching rule): a same-named private helper
- * would satisfy the rule without being the index accessor, and a
- * same-named method on a non-TypeFacts receiver fires the rule
- * spuriously (a violation, never a silent pass). The allowlist is keyed by
+ * NAME (the issue's parse-only matching rule), and the weakness cuts
+ * BOTH ways: a same-named private helper would satisfy the rule
+ * without being the index accessor, and a same-named method on a
+ * non-TypeFacts receiver fires the rule spuriously (a violation,
+ * never a silent pass) — while on the ACCESSOR side a raw read
+ * beside an unrelated same-named admissibleEntries/anyNeverAdmitted
+ * call on a non-index receiver is silently exempted (the
+ * silent-pass direction of the same weakness). The allowlist is keyed by
  * simple FILE name, unique today.
  * The simple-name keys are uniqueness-ASSERTED by the scan (a second
  * same-named file under src/main/java fails the cell loudly instead of
@@ -146,22 +150,12 @@ class NeverAdmittedEntryRoutingTest {
   }
 
   /**
-   * The in-tree discriminator: a scratch tree carrying one ungated
-   * raw consumer must be NAMED by the scan — the detection arms
-   * (ungated read, allowlist rider, missing accessor) are exercised
-   * against tree CONTENTS, not just the all-green production scan
-   * above.
+   * The scratch-tree guard files: the index, the two consumer files,
+   * and the three allowlisted PRESENCE methods (raw reads without
+   * accessors — every allowlist row matches). Each arm cell below
+   * tweaks one file to fire one guard.
    */
-  @Test
-  void scratchTreeUngatedConsumerIsNamedByTheScan()
-      throws IOException {
-    Path root = temp.resolve("scratch-src");
-    Path pkg = root.resolve("com/projectlightpath/analysis/java");
-    Files.createDirectories(pkg);
-    // The scan-visibility and allowlist guards require these names:
-    // the index, the two consumer files, and the three allowlisted
-    // PRESENCE methods (raw reads without accessors — the allowlist
-    // rows must each match).
+  private static void writeGuardFiles(Path pkg) throws IOException {
     Files.writeString(pkg.resolve("PermitsAstIndex.java"), """
         package com.projectlightpath.analysis.java;
         """);
@@ -190,6 +184,34 @@ class NeverAdmittedEntryRoutingTest {
           }
         }
         """);
+  }
+
+  private Path scratchTree(String name) throws IOException {
+    Path root = temp.resolve(name);
+    Path pkg = root.resolve("com/projectlightpath/analysis/java");
+    Files.createDirectories(pkg);
+    return pkg;
+  }
+
+  private List<String> scanScratch(Path pkg)
+      throws IOException {
+    List<String> violations = new ArrayList<>();
+    scanSources(pkg.getParent().getParent(), violations);
+    return violations;
+  }
+
+  /**
+   * Arm 1 — the ungated raw consumer is NAMED by the scan: the
+   * violation must be a ROUTING violation (its class prefix), never
+   * a parse-error diagnostic that happens to carry the same
+   * substrings — a scratch file that fails to parse must not satisfy
+   * this cell.
+   */
+  @Test
+  void scratchTreeUngatedConsumerIsNamedByTheScan()
+      throws IOException {
+    Path pkg = scratchTree("scratch-ungated");
+    writeGuardFiles(pkg);
     Files.writeString(pkg.resolve("ScratchProbe.java"), """
         package com.projectlightpath.analysis.java;
 
@@ -199,12 +221,97 @@ class NeverAdmittedEntryRoutingTest {
           }
         }
         """);
-    List<String> violations = new ArrayList<>();
-    scanSources(root, violations);
+    List<String> violations = scanScratch(pkg);
     assertTrue(violations.size() == 1
+            && violations.get(0).startsWith(
+                "raw entry-list read without a same-method"
+                    + " routing accessor")
             && violations.get(0).contains("ScratchProbe.java")
             && violations.get(0).contains("probe"),
-        "the scratch ungated consumer must be named by the scan:"
+        "the scratch ungated consumer must be named as a ROUTING"
+            + " violation: " + violations);
+  }
+
+  /**
+   * Arm 2 — the stale-allowlist row: a tree whose Universe carries
+   * NO deeperHierarchyAbstains method fires the stale-row guard
+   * naming the unmatched row (the allowlist file EXISTS, so the
+   * uniqueness guard passes; only the row match is missing).
+   */
+  @Test
+  void scratchTreeStaleAllowlistRowIsNamed() throws IOException {
+    Path pkg = scratchTree("scratch-stale-row");
+    writeGuardFiles(pkg);
+    Files.writeString(pkg.resolve("WildcardBindingUniverse.java"), """
+        package com.projectlightpath.analysis.java;
+
+        final class WildcardBindingUniverse {
+        }
+        """);
+    List<String> violations = scanScratch(pkg);
+    assertTrue(violations.size() == 1
+            && violations.get(0).startsWith("stale allowlist row")
+            && violations.get(0).contains("deeperHierarchyAbstains"),
+        "the missing allowlisted method must fire the stale-row"
+            + " guard: " + violations);
+  }
+
+  /**
+   * Arm 3 — the overload-ambiguity guard: a tree whose Universe
+   * declares TWO same-named allowlisted methods (overloads, both
+   * raw-reading) fires the ambiguity guard — the file#method key
+   * must not silently exempt both.
+   */
+  @Test
+  void scratchTreeOverloadedAllowlistIsAmbiguous() throws IOException {
+    Path pkg = scratchTree("scratch-overload");
+    writeGuardFiles(pkg);
+    Files.writeString(pkg.resolve("WildcardBindingUniverse.java"), """
+        package com.projectlightpath.analysis.java;
+
+        final class WildcardBindingUniverse {
+          static boolean deeperHierarchyAbstains(
+              PermitsAstIndex.TypeFacts f) {
+            return !f.implementsEntries().isEmpty();
+          }
+
+          static boolean deeperHierarchyAbstains(
+              PermitsAstIndex.TypeFacts f, boolean extra) {
+            return extra && !f.extendsEntries().isEmpty();
+          }
+        }
+        """);
+    List<String> violations = scanScratch(pkg);
+    assertTrue(violations.size() == 2
+            && violations.stream().allMatch(v -> v.startsWith(
+                "allowlist row is overload-ambiguous")),
+        "the overloaded allowlisted name must fire the ambiguity"
+            + " guard once per overload: " + violations);
+  }
+
+  /**
+   * Arm 4 — the initializer lane: a raw read in a FIELD initializer
+   * (no enclosing method) is a violation, never out-of-scope.
+   */
+  @Test
+  void scratchTreeFieldInitializerRawReadIsNamed()
+      throws IOException {
+    Path pkg = scratchTree("scratch-field-init");
+    writeGuardFiles(pkg);
+    Files.writeString(pkg.resolve("ScratchProbe.java"), """
+        package com.projectlightpath.analysis.java;
+
+        final class ScratchProbe {
+          static final PermitsAstIndex.TypeFacts FACTS = null;
+          static final boolean FIELD =
+              FACTS.implementsEntries().isEmpty();
+        }
+        """);
+    List<String> violations = scanScratch(pkg);
+    assertTrue(violations.size() == 1
+            && violations.get(0).contains("(no enclosing method)")
+            && violations.get(0).contains("ScratchProbe.java"),
+        "the field-initializer raw read must be named by the scan:"
             + " " + violations);
   }
 
