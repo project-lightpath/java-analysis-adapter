@@ -3946,6 +3946,410 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Decision: a member type of an UNRELATED same-package class does
+   * NOT block the package reading — assertTrue (probed H1: with
+   * `p.Unrelated { public static class q {} }` beside it, the legal
+   * `p.Base permits q.Child` compiles — JLS 6.3 scopes the member to
+   * Unrelated's body, never to Base's permits clause). The guard's
+   * member arm counts only the sealed declaration's enclosing chain.
+   */
+  @Test
+  void unrelatedNestedQualifierDoesNotBlockAdmits() throws IOException {
+    Path root = root("cr3b-unrelated-nested");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Unrelated.java",
+        "package p;\n"
+            + "public class Unrelated {\n"
+            + "  public static class q {}\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits q.Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr3b-unrelated-nested", root, "q.Child",
+            "p.Base"),
+        "a member of an unrelated class is never lexically in scope"
+            + " at the permits clause (probed H1) — the package"
+            + " reading applies and the legal hierarchy admits");
+  }
+
+  /**
+   * Decision: a NESTED type of an on-demand-imported package does
+   * NOT block the package reading — assertTrue (probed H6: with
+   * `import other.*;` and `other.Unrelated { public static class q {} }`
+   * — no top-level other.q — the legal cross-package permits
+   * compiles; an on-demand import brings only TOP-LEVEL types into
+   * scope).
+   */
+  @Test
+  void onDemandNestedQualifierDoesNotBlockAdmits()
+      throws IOException {
+    Path root = root("cr3b-ondemand-nested");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "  exports other;\n"
+            + "}\n");
+    write(root, "other/Unrelated.java",
+        "package other;\n"
+            + "public class Unrelated {\n"
+            + "  public static class q {}\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "import other.*;\n"
+            + "public sealed class Base permits q.Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr3b-ondemand-nested", root, "q.Child",
+            "p.Base"),
+        "an on-demand import brings only top-level types into scope"
+            + " (probed H6) — the nested other.Unrelated.q never"
+            + " shadows and the legal hierarchy admits");
+  }
+
+  /**
+   * Decision: a SIBLING-branch member does NOT block the package
+   * reading — assertTrue (probed H3b: with `Outer { Sib { q {} }
+   * Base permits q.Child }`, the sibling Sib.q is scoped to Sib's
+   * body, never to Base's permits clause — the legal hierarchy
+   * compiles).
+   */
+  @Test
+  void siblingNestedQualifierDoesNotBlockAdmits() throws IOException {
+    Path root = root("cr3b-sibling-nested");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer {\n"
+            + "  public static class Sib {\n"
+            + "    public static class q {}\n"
+            + "  }\n"
+            + "  public static sealed class Base permits q.Child {}\n"
+            + "}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Outer.Base {}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr3b-sibling-nested", root, "q.Child",
+            "p.Outer.Base"),
+        "a sibling branch's member is scoped to the sibling's body"
+            + " (probed H3b) — the package reading applies and the"
+            + " legal hierarchy admits");
+  }
+
+  /**
+   * Decision: the sealed type's OWN member does NOT block the
+   * package reading — assertTrue (probed H4: `Base permits q.Child
+   * { class q {} }` compiles — the member's scope is Base's BODY,
+   * which starts after the header; the permits clause precedes it,
+   * the JDK-4901280 boundary).
+   */
+  @Test
+  void ownMemberQualifierDoesNotBlockAdmits() throws IOException {
+    Path root = root("cr3b-own-member");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits q.Child {\n"
+            + "  public class q {}\n"
+            + "}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr3b-own-member", root, "q.Child",
+            "p.Base"),
+        "the sealed type's own member is not yet in scope at its own"
+            + " header (probed H4, the JDK-4901280 boundary) — the"
+            + " package reading applies and the legal hierarchy"
+            + " admits");
+  }
+
+  /**
+   * Decision: an INHERITED member does NOT block the package
+   * reading — assertTrue (probed H5: `Base extends Parent permits
+   * q.Child` with `Parent { class q {} }` compiles — the inherited
+   * member is in scope in the BODY, not at the header, the
+   * JDK-4901280 boundary).
+   */
+  @Test
+  void inheritedMemberQualifierDoesNotBlockAdmits()
+      throws IOException {
+    Path root = root("cr3b-inherited-member");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Parent.java",
+        "package p;\n"
+            + "public class Parent {\n"
+            + "  public class q {}\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base extends Parent permits"
+            + " q.Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr3b-inherited-member", root, "q.Child",
+            "p.Base"),
+        "the inherited member is in scope in the body, never at the"
+            + " header (probed H5) — the package reading applies and"
+            + " the legal hierarchy admits");
+  }
+
+  /**
+   * Decision: an ENCLOSING-chain member DOES block the package
+   * reading — assertFalse (probed H2b: `Outer { static class q {}
+   * static sealed class Base permits q.Child }` draws "cannot find
+   * symbol" — JLS 6.3 scopes Outer.q to Outer's whole body, which
+   * contains Base's declaration INCLUDING its header). Control: the
+   * narrowing must keep the enclosing-chain rejection.
+   */
+  @Test
+  void enclosingMemberQualifierRetains() throws IOException {
+    Path root = root("cr3b-enclosing-member");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer {\n"
+            + "  public static class q {}\n"
+            + "  public static sealed class Base permits q.Child {}\n"
+            + "}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Outer.Base {}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr3b-enclosing-member", root, "q.Child",
+            "p.Outer.Base"),
+        "the enclosing chain's member is in scope at Base's permits"
+            + " clause (probed H2b) — the package reading is"
+            + " unavailable and the consult retains");
+  }
+
+  /**
+   * Decision: a same-CU TOP-LEVEL type DOES block the package
+   * reading — assertFalse (probed H7b: a package-private top-level
+   * `q` in Base's own compilation unit draws "cannot find symbol" —
+   * JLS 6.4.1 scopes a top-level type to the entire CU). Control:
+   * the narrowing must keep the top-level rejection.
+   */
+  @Test
+  void sameCuTopLevelQualifierRetains() throws IOException {
+    Path root = root("cr3b-samecu-toplevel");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "class q {}\n"
+            + "public sealed class Base permits q.Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr3b-samecu-toplevel", root, "q.Child",
+            "p.Base"),
+        "the same-CU top-level q is in scope at the permits clause"
+            + " (probed H7b) — the package reading is unavailable and"
+            + " the consult retains");
+  }
+
+  /**
+   * Decision: a method-LOCAL class in the enclosing body does NOT
+   * block the package reading — assertTrue (probed L1: a local
+   * `class q {}` inside one of Outer's methods is scoped to the
+   * BLOCK, never to Base's permits clause — the legal hierarchy
+   * compiles).
+   */
+  @Test
+  void localClassQualifierDoesNotBlockAdmits() throws IOException {
+    Path root = root("cr3b-local-class");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer {\n"
+            + "  void m() {\n"
+            + "    class q {}\n"
+            + "  }\n"
+            + "  public static sealed class Base permits q.Child {}\n"
+            + "}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Outer.Base {}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr3b-local-class", root, "q.Child",
+            "p.Outer.Base"),
+        "a method-local class is scoped to its block (probed L1) —"
+            + " never to a sibling declaration's permits clause; the"
+            + " package reading applies and the legal hierarchy"
+            + " admits");
+  }
+
+  /**
+   * Decision: a member of an ANONYMOUS body does NOT block the
+   * package reading — assertTrue (probed L1b: a member declared
+   * inside `new Object() { class q {} }` in one of Outer's methods
+   * is scoped to the anonymous body, never to Base's permits
+   * clause).
+   */
+  @Test
+  void anonymousBodyQualifierDoesNotBlockAdmits() throws IOException {
+    Path root = root("cr3b-anonymous-body");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer {\n"
+            + "  void m() {\n"
+            + "    new Object() {\n"
+            + "      class q {}\n"
+            + "    };\n"
+            + "  }\n"
+            + "  public static sealed class Base permits q.Child {}\n"
+            + "}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Outer.Base {}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr3b-anonymous-body", root, "q.Child",
+            "p.Outer.Base"),
+        "an anonymous body's member is scoped to that body (probed"
+            + " L1b) — the package reading applies and the legal"
+            + " hierarchy admits");
+  }
+
+
+  /**
+   * Decision: a FIELD named like the qualifier does NOT block the
+   * package reading — assertTrue (probed Ff: `Base permits q.Child
+   * { Object q; }` compiles — a field's scope is the body, and the
+   * permits clause precedes it, the JDK-4901280 boundary). Control:
+   * pins the non-type scope boundary.
+   */
+  @Test
+  void fieldQualifierDoesNotBlockAdmits() throws IOException {
+    Path root = root("cr3b-field-qualifier");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits q.Child {\n"
+            + "  Object q;\n"
+            + "}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr3b-field-qualifier", root, "q.Child",
+            "p.Base"),
+        "a field named like the qualifier is not in scope at the"
+            + " header (probed Ff, the JDK-4901280 boundary) — the"
+            + " package reading applies and the legal hierarchy"
+            + " admits");
+  }
+
+  /**
+   * Decision: the sealed type's OWN type parameter named like the
+   * qualifier DOES block the package reading — assertFalse (probed
+   * Tp: `Base<q> permits q.Child` draws "cannot select from a type
+   * variable" — JLS 6.3 scopes a class's type parameters over its
+   * whole declaration INCLUDING the header, unlike its members).
+   */
+  @Test
+  void ownTypeParameterQualifierRetains() throws IOException {
+    Path root = root("cr3b-own-typeparameter");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base<q> permits q.Child {\n"
+            + "}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr3b-own-typeparameter", root, "q.Child",
+            "p.Base"),
+        "the sealed type's own type parameter is in scope at its"
+            + " header (probed Tp — unlike its members) — the package"
+            + " reading is unavailable and the consult retains");
+  }
+
+  /**
+   * Decision: an ENCLOSING class's type parameter named like the
+   * qualifier DOES block the package reading — assertFalse (probed
+   * Tp2: `Outer<q> { static sealed class Base permits q.Child }`
+   * draws "non-static type variable q cannot be referenced from a
+   * static context" — the enclosing clause spans the nested
+   * declaration's header).
+   */
+  @Test
+  void enclosingTypeParameterQualifierRetains() throws IOException {
+    Path root = root("cr3b-enclosing-typeparameter");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer<q> {\n"
+            + "  public static sealed class Base permits q.Child {}\n"
+            + "}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Outer.Base {}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr3b-enclosing-typeparameter", root,
+            "q.Child", "p.Outer.Base"),
+        "the enclosing class's type parameter spans Base's header"
+            + " (probed Tp2) — the package reading is unavailable and"
+            + " the consult retains");
+  }
+
+  /**
    * Decision: a literal-$ CYCLIC pair RETAINS — assertFalse (the
    * cyclic back-edge check reads the occurrence's simple name from
    * the positional chain head; a last-$/. split reads "X" for C$X,

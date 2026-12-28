@@ -5999,6 +5999,59 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * Decision: a COMPACT-UNIT sibling member DOES block the package
+   * reading — assertFalse (probed C1 under the pinned JDK 25: in a
+   * compact file, a sibling `class q {}` is a member of the implicit
+   * class — the enclosing chain of every declaration in the unit —
+   * and javac draws "cannot find symbol" for the permits entry).
+   * Control: the narrowing must keep the implicit-class rejection.
+   * The supertype is hand-built (the compact member is unresolvable
+   * through resolveDotted, the registered boundary; the render and
+   * declarationStart are the walk's own products).
+   */
+  @Test
+  void compactSiblingQualifierRetains() throws Exception {
+    Path root = root("cr3b-compact-sibling");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "X.java",
+        "void main() {}\n"
+            + "class q {}\n"
+            + "public sealed class Base permits q.Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends Base {}\n");
+    SourceMetadataScanner scan = release25Scanner(
+        "cr3b-compact-sibling", root);
+    SourceMetadataScannerState.SourceFile xFile =
+        scan.sourceFile("X").orElseThrow();
+    WildcardBindingUniverse.ResolvedType prefix =
+        WildcardBindingUniverse.resolveDotted(scan, "q.Child");
+    org.junit.jupiter.api.Assertions.assertNotNull(prefix,
+        "the fixture's prefix must resolve: q.Child");
+    int baseStart = -1;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(xFile)) {
+      if (type.name().equals("Base")) {
+        baseStart = type.start();
+      }
+    }
+    org.junit.jupiter.api.Assertions.assertTrue(baseStart >= 0,
+        "the fixture's compact member must be declared: Base");
+    WildcardBindingUniverse.ResolvedType supertype =
+        new WildcardBindingUniverse.ResolvedType(xFile, "X$Base",
+            baseStart);
+    org.junit.jupiter.api.Assertions.assertFalse(
+        WildcardBindingSuppliers.inheritedEdgeGatesValid(scan, prefix,
+            supertype, new java.util.HashSet<>()),
+        "the implicit class's member q is in the enclosing chain of"
+            + " Base (probed C1) — the package reading is unavailable"
+            + " and the consult retains");
+  }
+
+  /**
    * Cell 49 — #351 item 17 / B6: the anonymous-body inherited-member
    * shadow (a PRE-FIX FALSE DEFINITE). An occurrence inside an
    * anonymous-class body has the INHERITED members of the anonymous
