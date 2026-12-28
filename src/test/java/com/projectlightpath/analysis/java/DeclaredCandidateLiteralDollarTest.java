@@ -192,7 +192,7 @@ final class DeclaredCandidateLiteralDollarTest {
    * escape-spelled imports (sabotage receipt: the disarmed guard
    * returns com.acme.Proxy, the escaped import's OWN binding), so
    * the decline is the BY-DESIGN blanket over-decline (a missed
-   * admit, never a false DEFINITE; closure #409).
+   * admit, never a false DEFINITE).
    */
   @Test
   void escapeShadowedBareProxyOnDemandOwnerResolutionDeclines()
@@ -268,7 +268,7 @@ final class DeclaredCandidateLiteralDollarTest {
    * fires before the on-demand arm, so a benign eligible escape (a
    * local-variable spelling) declines a resolution the wildcard
    * would otherwise supply — the BY-DESIGN over-decline (a missed
-   * admit, never a false DEFINITE; closure #409). The reference
+   * admit, never a false DEFINITE). The reference
    * shape's escaped-import shadow premise is superseded on main: the
    * folded import matcher resolves escape-spelled single-type
    * imports (probed: the escaped import owns the binding over the

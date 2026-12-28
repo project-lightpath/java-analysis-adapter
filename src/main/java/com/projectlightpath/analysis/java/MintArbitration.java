@@ -317,7 +317,7 @@ final class MintArbitration {
    * tree-wide decoder decision belongs to the owner (candidate
    * follow-up under #302).
    *
-   * <p>DECLINE CORRECTION (#419): the drop is ALWAYS-RUN by
+   * <p>DECLINE CORRECTION: the drop is ALWAYS-RUN by
    * construction on this tree — the raw import scans are blind to
    * escape-folded spellings and no verdict about the file's decoded
    * semantics can restore their sight, so the guard never conditions
@@ -337,7 +337,7 @@ final class MintArbitration {
    * extended interface's file). An escape-bearing requesting file
    * declines the wildcard-dependent admit at each, under its own
    * view. The mirror-member table's
-   * wholesale escape decline will join the family (3a, #422 — not
+   * wholesale escape decline will join the family (3a's slice — not
    * yet in this tree).
    */
   static boolean wildcardSimpleNameAdmitted(

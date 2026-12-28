@@ -995,7 +995,7 @@ class SpringDataDelegationLadderTest {
    * escape-guard fail-close declines the admission, and the merged
    * wholesale-decline design ABSTAINS the backing to the proxy
    * identity (the method's execution route is unprovable — a missed
-   * canonical admit, never a false DEFINITE; closure #409).
+   * canonical admit, never a false DEFINITE).
    */
   @Test
   void escapedSameCompilationUnitQueryTypeDeclinesTheWildcardImport()
@@ -1038,7 +1038,7 @@ class SpringDataDelegationLadderTest {
    * — the requesting file is escape-free, so the super-file check owns
    * the fail-close SOLELY, and the merged wholesale-decline design
    * ABSTAINS the backing to the proxy identity (the over-decline is
-   * BY DESIGN, closure #409).
+   * BY DESIGN).
    */
   @Test
   void escapedInheritedQueryMemberTypeDeclinesTheWildcardImport()
@@ -1093,8 +1093,7 @@ class SpringDataDelegationLadderTest {
    * spelling, no Query declaration, declining identically) is
    * COVERED on main by {@code escapeDeclinedQueryAbstains
    * InsteadOfDefiniteCrudBacking} — this cell adds the invisible
-   * escaped-declaration shape (the over-decline is BY DESIGN,
-   * closure #409).
+   * escaped-declaration shape (the over-decline is BY DESIGN).
    */
   @Test
   void escapedSamePackageQueryTypeDeclinesTheWildcardImport()

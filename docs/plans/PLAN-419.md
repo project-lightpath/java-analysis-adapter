@@ -52,7 +52,7 @@ nothing covered is re-implemented.
    principle + family census + the MME one-line citation).
 3. The seven consuming cells across the four contract homes.
 
-**Boundary note (the COMPILED_CLEAN clause):** PLAN-418's OUT boundary
+**Boundary note (the COMPILED_CLEAN clause):** the 1a plan's OUT boundary
 worded item 2 as "the ... sentences that reference the COMPILED_CLEAN
 skip set". No compiled-state skip set exists at this stack position
 (2a's surface, `JavacSourceSymbolIndex.CompiledState` absent from main,
@@ -63,7 +63,7 @@ own issue text carries the constraint ("the escape guard NEVER enters
 the skip-set"). Content preserved, landing position derived from the
 stack.
 
-**Mixed-staging twins (the issue's round-1 note):** the escape-variant
+**Mixed-staging twins (the issue's mixed-staging note):** the escape-variant
 twins of 1a's mixed cells (k432's `\u0040` form) land after 2a's stub
 variant by the note's own ordering ("after 1a's main-behavior variant
 and 2a's stub variant") — NOT in this slice, which stacks before 2a.

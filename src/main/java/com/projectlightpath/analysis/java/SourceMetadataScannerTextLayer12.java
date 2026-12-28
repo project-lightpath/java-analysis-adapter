@@ -468,7 +468,7 @@ static boolean hasModifier(String block, String modifier) {
                 // unterminated line at EOF) is never proof the simple
                 // Produces is unshadowed — decline the admit.
                 && !MintArbitration.unparsedImportMentions(scanner, file, "Produces")
-                // DECLINE CORRECTION (#419): the WILDCARD-DEPENDENT
+                // DECLINE CORRECTION: the WILDCARD-DEPENDENT
                 // admit declines on an escape-bearing requesting file —
                 // the BLANKET view, mirroring the arbiter's own
                 // always-run conjunct at wildcardSimpleNameAdmitted's
@@ -479,8 +479,8 @@ static boolean hasModifier(String block, String modifier) {
                 // unfolded text), so the admit would mint a producer
                 // whose binding an escaped import owns. The
                 // wildcard-dependency is INLINED with the MEMOIZED
-                // escape guard FIRST (the ensemble performance
-                // receipts): the conjunct's OWN added cost is zero on
+                // escape guard FIRST, for cost: the conjunct's OWN
+                // added cost is zero on
                 // escape-free files (the memoized guard short-circuits
                 // before the explicit check; the arm's pre-existing
                 // conjuncts — importsCdiProducer, unparsedImportMentions
@@ -495,12 +495,8 @@ static boolean hasModifier(String block, String modifier) {
                 // owns that arm's fail-close. NO scanner-null gate: the
                 // guard reads the
                 // FILE's raw source, so the degradation call shape
-                // fail-closes too (PLAN-419 §2.1). Interim-dead: the
-                // conjunct's discriminating cells (m2c/m2e) ride 2a
-                // (#420's mirror-member machinery); the arming probe is
-                // this slice's discrimination receipt (PLAN-419 §5
-                // probe 5). The over-decline is BY DESIGN (closure
-                // #409).
+                // fail-closes too. The over-decline is BY DESIGN (a
+                // missed admit, never a false DEFINITE).
                 && !(MintArbitrationImportGuards.unicodeEscapePresent(
                         scanner, file)
                     && wildcardCdiImporter
