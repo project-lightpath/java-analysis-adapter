@@ -1988,4 +1988,48 @@ final class WsQualifiedAnnotationNameTest {
         "the escape-free control keeps the simple-key family (the "
             + "canonical path byte-identical); families: " + controlFamilies);
   }
+
+  /**
+   * The RESOLUTION twin of {@code qualifiedCanonicalConsultDeclines
+   * EscapeBearingFiles} (PLAN-425 §4.1 row 7): the same benign-escape
+   * file on a SCANNER-BEARING surface — the consult lifts the
+   * facts-gated decline on a mirror-clean file and the qualified
+   * canonical RESOLVES (not shadowed), never the fail-closed
+   * root-shadow decline. The NULL-scanner lane keeps the decline
+   * (mirror-unavailable by construction — the parent cell's pin,
+   * the residual-class control).
+   */
+  @Test
+  void qualifiedCanonicalConsultResolvesEscapeBearingFilesUnderTheMirror()
+      throws IOException {
+    AnalysisContext context = quarkusContext(
+        "wsqant-escape-resolves",
+        java.util.Map.of("demo/Synthetic.java", """
+            package demo;
+            class Synthetic {
+              int \\u0061ux = 1;
+              void m() {}
+            }
+            """));
+    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Synthetic").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the benign escape DECODES (JLS 3.3) — "
+            + "the file compiles CLEAN");
+    assertFalse(
+        QualifiedCanonicalResolution.qualifiedCanonicalRootShadows(
+            scanner, file, null, false, "jakarta.enterprise.inject.Vetoed"),
+        "post-#409: the consult lifts the facts-gated decline on a "
+            + "mirror-clean file — the qualified canonical resolves "
+            + "(not shadowed)");
+    assertTrue(
+        QualifiedCanonicalResolution.qualifiedCanonicalRootShadows(
+            null, file, null, false, "jakarta.enterprise.inject.Vetoed"),
+        "the NULL-scanner lane never lifts — mirror-unavailable by "
+            + "construction, the residual-class control");
+  }
 }

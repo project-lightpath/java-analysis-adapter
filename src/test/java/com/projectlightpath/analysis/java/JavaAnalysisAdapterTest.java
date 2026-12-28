@@ -726,6 +726,67 @@ class JavaAnalysisAdapterTest {
         "the escape-free twin mints the runner fact: " + controlFacts);
   }
 
+  /**
+   * The family-2 arming cell (PLAN-425 §4.2): the wildcard-dependent
+   * producer admit resumes on a mirror-CLEAN escape-bearing file —
+   * the §4.0 delta (stub-resolvable Spring imports) turns the
+   * errors-lane parent shape clean, and the #409 consult lifts the
+   * decline: the @Bean producer's return type registers, the runner
+   * lifecycle fact mints. The escape-free control direction is the
+   * file's own {@code escapeDeclinedProducerType…} family.
+   */
+  @Test
+  void benignEscapeWildcardProducerAdmitsUnderTheMirror() throws IOException {
+    Path sourceRoot = temp.resolve("arming-producer/src/main/java");
+    write(sourceRoot, "org/springframework/boot/CommandLineRunner.java",
+        "package org.springframework.boot;\n"
+            + "public interface CommandLineRunner {\n"
+            + "  void run(String... args);\n"
+            + "}\n");
+    write(sourceRoot, "org/springframework/context/annotation/Bean.java",
+        "package org.springframework.context.annotation;\n"
+            + "public @interface Bean { }\n");
+    write(sourceRoot, "org/springframework/context/annotation/Configuration.java",
+        "package org.springframework.context.annotation;\n"
+            + "public @interface Configuration { }\n");
+    write(sourceRoot, "demo/ArmingRunner.java", """
+        package demo;
+        import org.springframework.boot.CommandLineRunner;
+        public class ArmingRunner implements CommandLineRunner {
+          @Override public void run(String... args) { }
+        }
+        """);
+    write(sourceRoot, "demo/ArmingRunnerConfig.java", """
+        package demo;
+        import org.springframework.context.annotation.*;
+        @Configuration
+        public class ArmingRunnerConfig {
+          int \\u0061ux = 1;
+          @Bean public ArmingRunner armingRunner() {
+            return new ArmingRunner();
+          }
+        }
+        """);
+    AnalysisContext context = context(
+        AnalysisContext.Framework.SPRING_BOOT,
+        sourceRoot,
+        null,
+        List.of(new AnalysisContext.FrameworkMetadata(
+            "spring-bean-annotations",
+            "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED,
+            "src/main/java")));
+    SemanticCallFacts facts = new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
+    List<SemanticCallFacts.Fact> lifecycleFacts = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("lifecycle_callback"))
+        .toList();
+    assertTrue(lifecycleFacts.stream()
+            .anyMatch(item -> item.callee().equals("demo.ArmingRunner#run")),
+        "post-#409: the benign escape no longer declines the "
+            + "wildcard-dependent producer admit on a mirror-clean file — "
+            + "the runner fact mints: " + lifecycleFacts);
+  }
+
   /** Rejects Spring route and advisor lookalikes while retaining canonical resolution. */
   @Test
   void springRoutesAndProxiesRequireCanonicalAnnotationResolution() throws IOException {

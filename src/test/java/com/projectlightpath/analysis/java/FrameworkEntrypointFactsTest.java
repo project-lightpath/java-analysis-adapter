@@ -19020,6 +19020,53 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * The family-1 arming cell (PLAN-425 §4.2): a benign escape on a
+   * mirror-CLEAN file must not cost the wildcard-bound marker admit —
+   * the arbiter's always-run escape conjunct (the
+   * {@code wildcardSimpleNameAdmitted} tail) lifts through the #409
+   * consult and the D1 wildcard mint resumes. k222's shape, escaped,
+   * with the jakarta types in-scan so the compilation unit is CLEAN
+   * (the consult's GREEN pass is itself the clean-mirror receipt —
+   * the admit resumes only when the gate lifts).
+   */
+  @Test
+  void benignEscapeWildcardInjectAdmitsUnderTheMirror() throws IOException {
+    Path root = quarkusRoot("quarkus-arming-escape/src/main/java");
+    write(root, "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}\n");
+    write(root, "jakarta/enterprise/context/ApplicationScoped.java",
+        "package jakarta.enterprise.context;"
+            + " public @interface ApplicationScoped {}\n");
+    write(root, "demo/WidgetArming.java", """
+        package demo;
+        \u0040ApplicationScoped
+        public class WidgetArming { }
+        """);
+    write(root, "demo/InjectHostArming.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class InjectHostArming {
+          int \\u0061ux = 1;
+          \u0040Inject WidgetArming widget;
+          \u0040Inject void take(WidgetArming w) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(2, injections.stream()
+            .filter(item -> item.caller().contains("InjectHostArming#"))
+            .count(),
+        "post-#409: the benign escape no longer declines the wildcard "
+            + "admit on a mirror-clean file — BOTH the field and the "
+            + "method mint resume; facts: " + injections);
+  }
+
+  /**
    * The keyword-dot sentinel ({@code import
    * static.other.*;}) must never reach the single-static veto — a
    * sentinel is never a name, so the wildcard admit stands (k202b/k202

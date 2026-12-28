@@ -262,6 +262,47 @@ final class DeclaredCandidateLiteralDollarTest {
   }
 
   /**
+   * The RESOLUTION twin of {@code escapeShadowedBareProxyOnDemand
+   * OwnerResolutionDeclines} (PLAN-425 §4.1 row 1): the same
+   * escape-bearing, mirror-CLEAN file — the escaped import decodes
+   * (JLS 3.3) and compiles — RESOLVES through the #409 consult
+   * instead of abstaining: the wholesale decline lifts on a file the
+   * mirror provably compiled, and the escaped single-type import's
+   * OWN binding wins over the wildcard supply (JLS 6.4.1 — the
+   * parent cell's own disarmed-guard receipt names this binding).
+   */
+  @Test
+  void escapeShadowedBareProxyOnDemandOwnerResolutionResolves()
+      throws IOException {
+    SourceMetadataScanner scanner = scanner("r7-escaped-proxy-resolves",
+        "com/acme/Proxy.java", """
+            package com.acme;
+            public class Proxy { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import java.lang.reflect.*;
+            import com.acme.\\u0050roxy;
+            public class Usage {
+              public void h(Proxy p) { }
+            }
+            """);
+    SourceFile usage = fileNamed(scanner, "demo.Usage");
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            usage.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the escaped import DECODES to the legal "
+            + "import com.acme.Proxy (JLS 3.3) — the file compiles CLEAN");
+    int siteOffset = usage.source().indexOf("Proxy p");
+    assertEquals(Optional.of("com.acme.Proxy"),
+        scanner.resolveOwnerType("Proxy", usage, siteOffset),
+        "post-#409: the consult lifts the wholesale decline on a "
+            + "mirror-clean file — the escaped import's own binding "
+            + "resolves, never the abstention");
+  }
+
+  /**
    * An escape-bearing file declines the on-demand type admit in
    * {@code resolveReferenceType} (the 2-arg lane; the offset-aware
    * TL21 path carries its own decline): the blanket escape guard
@@ -358,6 +399,81 @@ final class DeclaredCandidateLiteralDollarTest {
         "the escape-free twin resolves through the wildcard — the guard "
             + "declines only escape-bearing files; the decline twin above "
             + "pins the other direction");
+  }
+
+  /**
+   * The RESOLUTION twin of {@code escapeShadowedOnDemandReference
+   * ResolutionDeclines} (PLAN-425 §4.1 row 2): the benign escape
+   * (a local-variable spelling, no shadow anywhere) on a
+   * mirror-CLEAN file no longer costs the file its on-demand admit —
+   * the consult lifts the blanket decline and the wildcard supply
+   * resumes. The escaped-import SHADOW shapes keep the folded-matcher
+   * precedence (the parent cell's second arm pins that direction).
+   */
+  @Test
+  void escapeShadowedOnDemandReferenceResolutionResolves()
+      throws IOException {
+    SourceMetadataScanner scanner = scanner("r9-escaped-reference-resolves",
+        "lib/Proxy.java", """
+            package lib;
+            public class Proxy { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import lib.*;
+            public class Usage {
+              int \\u0061ux = 1;
+              public void h(Proxy p) { }
+            }
+            """);
+    SourceFile usage = fileNamed(scanner, "demo.Usage");
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            usage.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the benign escape DECODES (JLS 3.3) — "
+            + "the file compiles CLEAN, so the decline at HEAD is the "
+            + "escape guard's, never a compile failure's");
+    assertEquals(Optional.of("lib.Proxy"),
+        scanner.resolveReferenceType("Proxy", usage),
+        "post-#409: the consult lifts the blanket decline on a "
+            + "mirror-clean file — the wildcard supply resumes; the "
+            + "abstention survives only the degradation lanes");
+  }
+
+  /**
+   * The family-5 arming cell (PLAN-425 §4.2): a benign escape on a
+   * mirror-CLEAN file must not cost the java.lang on-demand owner
+   * admit — the known-shape arms (TL09's {@code Class}/{@code Proxy}
+   * admits) lift with the consult and resolve the implicit
+   * java.lang.reflect binding. The escape-free control direction is
+   * the parent family's own {@code escapeFree*} twins; this cell
+   * pins the RESUMED admit on the escape-bearing clean file.
+   */
+  @Test
+  void benignEscapeOnDemandOwnerAdmitsUnderTheMirror()
+      throws IOException {
+    SourceMetadataScanner scanner = scanner("r11-escaped-jdk-owner",
+        "demo/Usage.java", """
+            package demo;
+            import java.lang.reflect.*;
+            public class Usage {
+              int \\u0061ux = 1;
+              public void h(Proxy p) { }
+            }
+            """);
+    SourceFile usage = fileNamed(scanner, "demo.Usage");
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            usage.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the wildcard import resolves against the "
+            + "JDK, the escape DECODES — the file compiles CLEAN");
+    int siteOffset = usage.source().indexOf("Proxy p");
+    assertEquals(Optional.of("java.lang.reflect.Proxy"),
+        scanner.resolveOwnerType("Proxy", usage, siteOffset),
+        "post-#409: the benign escape no longer declines the implicit "
+            + "java.lang.reflect on-demand admit on a mirror-clean file");
   }
 
   /**

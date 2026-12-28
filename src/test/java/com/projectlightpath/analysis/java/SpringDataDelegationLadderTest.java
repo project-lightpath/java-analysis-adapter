@@ -1132,6 +1132,147 @@ class SpringDataDelegationLadderTest {
             + "limitation can drift, the diagnostic cannot");
   }
 
+  /**
+   * The RESOLUTION twin of {@code escapedSameCompilationUnitQueryType
+   * DeclinesTheWildcardImport} (PLAN-425 §4.1 row 3): the same
+   * escaped same-CU Query declaration on a CORRECTLY-NAMED,
+   * stub-resolvable fixture (the §4.0 delta — the parent's harness
+   * fixture is errors-lane and pins the degradation lane) compiles
+   * CLEAN, so the consult lifts the decline and the decoded same-CU
+   * namesake proves the shadow — the visible-namesake parent's
+   * observable (DEFINITE), never the escape abstention.
+   */
+  @Test
+  void escapedSameCompilationUnitQueryTypeResolvesLikeTheVisibleNamesake()
+      throws IOException {
+    CleanAnalysis analysis = analyzeClean("twin-same-cu",
+        "demo/AccountRepository.java", """
+            package demo;
+            import org.springframework.data.jpa.repository.*;
+            public interface AccountRepository
+                extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+              @interface \\u0051uery { String value(); }
+              @Query("select a from Account a")
+              java.util.List<Account> findAll();
+            }
+            """);
+    JavacSourceSymbolIndex mirror =
+        JavacSourceSymbolIndex.of(analysis.context()).orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            analysis.sourceRoot().resolve("demo/AccountRepository.java")
+                .toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the escaped declaration DECODES (JLS 3.3) "
+            + "and the stub package resolves — the file compiles CLEAN");
+    SemanticCallFacts.Fact findAll =
+        delegationFact(analysis.facts(), "demo.AccountRepository#findAll");
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
+        "post-#409: the decoded same-CU namesake proves the shadow "
+            + "(JLS 6.4.1) — the visible-namesake parent's observable");
+    assertEquals("", findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse(""),
+        "the escape abstention channel never fires on the lifted file");
+  }
+
+  /**
+   * The RESOLUTION twin of {@code escapedInheritedQueryMemberType
+   * DeclinesTheWildcardImport} (PLAN-425 §4.1 row 4): the
+   * escape-bearing SUPER-FILE compiles CLEAN (the §4.0 delta —
+   * correctly named, stub-resolvable), so the consult lifts the
+   * super-file decline and the decoded inherited member type proves
+   * the shadow — the visible inherited-namesake parent's observable
+   * (DEFINITE), never the escape abstention.
+   */
+  @Test
+  void escapedInheritedQueryMemberTypeResolvesLikeTheVisibleNamesake()
+      throws IOException {
+    CleanAnalysis analysis = analyzeClean("twin-inherited",
+        "repo/BaseRepository.java", """
+            package repo;
+            public interface BaseRepository {
+              @interface \\u0051uery { String value(); }
+            }
+            """,
+        "demo/AccountRepository.java", """
+            package demo;
+            import repo.BaseRepository;
+            import org.springframework.data.jpa.repository.*;
+            public interface AccountRepository extends BaseRepository,
+                org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+              @Query("select a from Account a")
+              java.util.List<Account> findAll();
+            }
+            """);
+    JavacSourceSymbolIndex mirror =
+        JavacSourceSymbolIndex.of(analysis.context()).orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            analysis.sourceRoot().resolve("repo/BaseRepository.java")
+                .toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the super-file compiles CLEAN");
+    SemanticCallFacts.Fact findAll =
+        delegationFact(analysis.facts(), "demo.AccountRepository#findAll");
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
+        "post-#409: the decoded inherited member type proves the shadow "
+            + "(JLS 6.4.1) — the visible inherited-namesake parent's "
+            + "observable");
+    assertEquals("", findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse(""),
+        "the escape abstention channel never fires on the lifted file");
+  }
+
+  /**
+   * The RESOLUTION twin of {@code escapedSamePackageQueryTypeDeclines
+   * TheWildcardImport} (PLAN-425 §4.1 row 5): the escape-bearing
+   * same-package SIBLING compiles CLEAN (the §4.0 delta), so the
+   * consult lifts the sibling decline and the decoded same-package
+   * namesake proves the shadow — the visible same-package parent's
+   * FULL observable (SimpleJpaRepository DEFINITE), never the
+   * escape abstention.
+   */
+  @Test
+  void escapedSamePackageQueryTypeResolvesLikeTheVisibleNamesake()
+      throws IOException {
+    CleanAnalysis analysis = analyzeClean("twin-same-package",
+        "demo/QueryNamesake.java", """
+            package demo;
+            class QueryNamesake { }
+            @interface \\u0051uery { String value(); }
+            """,
+        "demo/AccountRepository.java", """
+            package demo;
+            import org.springframework.data.jpa.repository.*;
+            public interface AccountRepository
+                extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+              @Query("select a from Account a")
+              java.util.List<Account> findAll();
+            }
+            """);
+    JavacSourceSymbolIndex mirror =
+        JavacSourceSymbolIndex.of(analysis.context()).orElseThrow();
+    assertTrue(mirror.errorCodesFor(
+            analysis.sourceRoot().resolve("demo/QueryNamesake.java")
+                .toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the package-private sibling compiles "
+            + "CLEAN (JLS 7.6 constrains only public types)");
+    SemanticCallFacts.Fact findAll =
+        delegationFact(analysis.facts(), "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        findAll.callee(),
+        "post-#409: the decoded same-package namesake proves the shadow — "
+            + "the visible same-package parent's full observable");
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
+        "the shadow is PROVEN, never abstained");
+    assertEquals("", findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse(""),
+        "the escape abstention channel never fires on the lifted file");
+  }
+
   private SemanticCallFacts.Fact delegationFact(SemanticCallFacts facts, String caller) {
     return facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("delegated_implementation"))
@@ -1149,6 +1290,41 @@ class SpringDataDelegationLadderTest {
     return new JavaAnalysisAdapter().analyze(
         context(sourceRoot, temp.resolve("ladder/classes"), List.of()),
         AnalysisGraph.empty());
+  }
+
+  /**
+   * The CLEAN-lane harness for the #409 resolution twins (PLAN-425
+   * §4.0): correctly-named fixture files plus in-scan stub sources
+   * carrying the Spring Data types the fixture references (a Query
+   * annotation INSIDE the wildcard's package, so the on-demand
+   * supply is javac-real; a bare JpaRepository supertype) — the
+   * fixture compiles CLEAN, the mirror decodes the escaped
+   * declarations, and the consult's premise lines are assertable.
+   */
+  private record CleanAnalysis(
+      SemanticCallFacts facts, AnalysisContext context, Path sourceRoot) {}
+
+  private CleanAnalysis analyzeClean(String id, String... files)
+      throws IOException {
+    Path sourceRoot = temp.resolve(id + "/src/main/java");
+    write(sourceRoot.resolve("demo/Account.java"),
+        "package demo; public class Account {}\n");
+    write(sourceRoot.resolve(
+            "org/springframework/data/jpa/repository/Query.java"),
+        "package org.springframework.data.jpa.repository;\n"
+            + "public @interface Query { String value(); }\n");
+    write(sourceRoot.resolve(
+            "org/springframework/data/jpa/repository/JpaRepository.java"),
+        "package org.springframework.data.jpa.repository;\n"
+            + "public interface JpaRepository<T, ID> { }\n");
+    for (int index = 0; index < files.length; index += 2) {
+      write(sourceRoot.resolve(files[index]), files[index + 1]);
+    }
+    AnalysisContext context =
+        context(sourceRoot, temp.resolve(id + "/classes"), List.of());
+    return new CleanAnalysis(
+        new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty()),
+        context, sourceRoot);
   }
 
 
