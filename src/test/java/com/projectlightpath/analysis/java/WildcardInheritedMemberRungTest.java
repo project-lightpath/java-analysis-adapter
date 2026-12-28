@@ -211,6 +211,53 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
+   * Cell — #399 + the occurrence lane: an occurrence whose implements
+   * clause carries a NEVER-ADMITTED entry (an array) beside a live
+   * sealed superinterface is javac error-typed — the walk's
+   * sealed-superinterface consult must fail CLOSED, never silently
+   * drop the array entry and let the live sibling satisfy the
+   * modifier disjunct (a fabricated member shadow over rejected
+   * source).
+   */
+  @Test
+  void occurrenceSealedSuperinterfaceArrayEntryDeclines()
+      throws IOException {
+    Path root = root("occurrence-sealed-array");
+    write(root, "demo/Ord.java",
+        "package demo;\n"
+            + "public class Ord {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/IArr.java",
+        "package demo;\n"
+            + "public interface IArr {\n"
+            + "}\n");
+    write(root, "demo/SealedJ.java",
+        "package demo;\n"
+            + "public sealed interface SealedJ permits Usage {\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public non-sealed class"
+            + " Usage extends Ord implements IArr[], SealedJ {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication seam =
+        seam("occurrence-sealed-array", root, "demo.Usage", false,
+            "Path");
+    Assertions.assertNotEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam.verdict(),
+        "the array implements entry makes the occurrence's hierarchy"
+            + " javac error-typed — the sealed-superinterface consult"
+            + " fails closed and the inherited member never shadows"
+            + " over the rejected source");
+  }
+
+  /**
    * Cell 14 (CR-…108): the nested owner sees the ENCLOSING level's
    * inherited members — a member on Outer's superclass is in scope
    * inside Inner's body.

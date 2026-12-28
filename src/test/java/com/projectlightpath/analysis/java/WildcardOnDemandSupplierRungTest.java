@@ -2919,6 +2919,32 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Decision: an ERROR-TYPED sibling (a never-admitted entry in its
+   * kind-paired clause) REJECTS the permits-omitted sweep — assertFalse
+   * on sealedSuperinterfaceAdmits (#399 + D02: the array sibling is
+   * javac-rejected with the whole CU; the sweep must reject over it,
+   * never silently exclude it and infer-admit over the live sibling).
+   */
+  @Test
+  void sameFilePermitsOmittedArraySiblingRetains() throws IOException {
+    Path root = root("d02-permits-omitted-array-sibling");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "sealed interface SI {\n"
+            + "}\n"
+            + "public non-sealed class C implements SI {\n"
+            + "}\n"
+            + "class Sib implements SI[] {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits("d02-permits-omitted-array-sibling",
+            root, "p.C", List.of("SI")),
+        "the array sibling makes the permits-omitted CU error-typed —"
+            + " the sweep must reject over the never-admitted entry,"
+            + " never exclude the sibling and admit C in isolation");
+  }
+
+  /**
    * Decision: the inherited arm admits a LEGAL non-sealed prefix over
    * a SEALED superclass — assertTrue on onDemandSupplierPresent
    * (round-5; probe probes-round5/i1: the shape compiles clean; the
@@ -3102,5 +3128,69 @@ final class WildcardOnDemandSupplierRungTest {
         "a wildcard-under-array implements entry is javac-rejected"
             + " source — the consult retains (the textual ?-scan and"
             + " the facts-lane gate agree)");
+  }
+
+  /**
+   * Decision: a QUALIFIED wildcard implements entry beside a live
+   * sibling RETAINS — assertFalse on hierarchyEdgesValid (#399:
+   * `implements Good, p.G<?>` — the qualified spelling is EXTRACTABLE
+   * and wildcardPresent, so the never-admitted gate fires; the entry
+   * never drops silently behind the sibling).
+   */
+  @Test
+  void qualifiedWildcardImplementsWithSiblingRetains()
+      throws IOException {
+    Path root = root("r6a-qualified-wildcard-implements");
+    write(root, "p/G.java",
+        "package p;\n"
+            + "public interface G<T> {\n"
+            + "}\n");
+    write(root, "p/Good.java",
+        "package p;\n"
+            + "public interface Good {\n"
+            + "}\n");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "public class C implements Good, p.G<?> {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("r6a-qualified-wildcard-implements", root,
+            "p.C"),
+        "a qualified wildcard entry is javac-rejected source — the"
+            + " never-admitted gate fires over the extracted"
+            + " spelling, never a clear over the sibling");
+  }
+
+  /**
+   * Decision: a wildcard under a PARAMETERIZED QUALIFIER beside a
+   * live sibling RETAINS — assertFalse on hierarchyEdgesValid (#399:
+   * `implements Good, Outer<String>.Inner<?>` — cleanNameTree strips
+   * the qualifier's arguments and the entry is EXTRACTABLE with
+   * wildcardPresent, so the gate fires).
+   */
+  @Test
+  void parameterizedQualifierWildcardImplementsRetains()
+      throws IOException {
+    Path root = root("r6a-parameterized-qualifier-wildcard");
+    write(root, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer<X> {\n"
+            + "  public interface Inner<T> {\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "p/Good.java",
+        "package p;\n"
+            + "public interface Good {\n"
+            + "}\n");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "public class C implements Good, Outer<String>.Inner<?> {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("r6a-parameterized-qualifier-wildcard", root,
+            "p.C"),
+        "a parameterized-qualifier wildcard entry is javac-rejected"
+            + " source — the gate fires, never a clear over the"
+            + " sibling");
   }
 }
