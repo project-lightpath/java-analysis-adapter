@@ -1031,6 +1031,185 @@ class JavacValuesDeclineAuthorityTest {
             + "motivating spelling): " + controlBean.conditions());
   }
 
+  @Test
+  void unresolvedStaticRootQualifiedConditionAbstainsNeverUnconditions()
+      throws IOException {
+    // The unresolved single-static root (the dependency-gap class,
+    // #412): the holder is out of scan, so a member TYPE named like
+    // the qualified condition's root is textually indistinguishable
+    // from the field form — the qualified condition's presence is
+    // unattributable and the abstention fires, never a conditioned
+    // DEFINITE minted over the unprovable binding. The condition
+    // annotation is deliberately NOT stubbed (the sibling escape
+    // cell's convention: the un-mirrored shape is the decline this
+    // cell pins).
+    AnalysisContext context = springContext("unresolved-static-condition", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/QualifiedCond.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import static lib.Constants.org;
+            @Component
+            @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "flag")
+            public class QualifiedCond {
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(QualifiedCond bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate bean = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.QualifiedCond"))
+        .findFirst().orElseThrow();
+    assertTrue(bean.conditionAbstention().present(),
+        "the unresolved static root leaves the qualified condition "
+            + "unattributable — the abstention fires, never a "
+            + "conditioned DEFINITE: " + bean);
+    assertEquals("condition_mirror_unattributed",
+        bean.conditionAbstention().code());
+    // The PROVEN control: the in-scan holder declares the member type,
+    // so the consult's decline is javac-truth (the qualified spelling
+    // binds through the member type, not the annotation) — the bean
+    // carries NO condition and NO abstention; the unresolved term
+    // never re-arms the proven class.
+    AnalysisContext proven = springContext("unresolved-static-condition-proven", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "lib/Constants.java",
+        "package lib; public class Constants {"
+            + " public static class org { } }",
+        "demo/QualifiedCond.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import static lib.Constants.org;
+            @Component
+            @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "flag")
+            public class QualifiedCond {
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(QualifiedCond bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate provenBean =
+        new SourceMetadataScanner(proven)
+            .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+            .filter(candidate -> candidate.candidateId().equals("demo.QualifiedCond"))
+            .findFirst().orElseThrow();
+    assertFalse(provenBean.conditionAbstention().present(),
+        "the PROVEN control keeps the javac-truth decline — no "
+            + "abstention over the resolved member type: " + provenBean);
+    assertTrue(provenBean.conditions().isEmpty(),
+        "the PROVEN control's condition binds through the member type, "
+            + "never the annotation: " + provenBean);
+  }
+
+  @Test
+  void unresolvedStaticRootQualifiedProfileAbstainsNeverUnprofiled()
+      throws IOException {
+    // The profile twin of the condition cell above: the unresolved
+    // single-static root leaves the qualified @Profile's presence
+    // unattributable — the abstention fires, never a profiled DEFINITE
+    // minted over the unprovable binding. The Profile annotation is
+    // deliberately NOT stubbed (the escape cell's convention).
+    AnalysisContext context = springContext("unresolved-static-profile", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/ProfiledCond.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import static lib.Constants.org;
+            @Component
+            @org.springframework.context.annotation.Profile("prod")
+            public class ProfiledCond {
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(ProfiledCond bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate bean = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.ProfiledCond"))
+        .findFirst().orElseThrow();
+    assertTrue(bean.profileAbstention().present(),
+        "the unresolved static root leaves the qualified profile "
+            + "unattributable — the abstention fires, never a profiled "
+            + "DEFINITE: " + bean);
+    assertEquals("profile_mirror_unattributed",
+        bean.profileAbstention().code());
+    // The PROVEN control: the javac-truth decline — no abstention and
+    // no profile over the resolved member type.
+    AnalysisContext proven = springContext("unresolved-static-profile-proven", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "lib/Constants.java",
+        "package lib; public class Constants {"
+            + " public static class org { } }",
+        "demo/ProfiledCond.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import static lib.Constants.org;
+            @Component
+            @org.springframework.context.annotation.Profile("prod")
+            public class ProfiledCond {
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(ProfiledCond bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate provenBean =
+        new SourceMetadataScanner(proven)
+            .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+            .filter(candidate -> candidate.candidateId().equals("demo.ProfiledCond"))
+            .findFirst().orElseThrow();
+    assertFalse(provenBean.profileAbstention().present(),
+        "the PROVEN control keeps the javac-truth decline — no "
+            + "abstention over the resolved member type: " + provenBean);
+    assertTrue(provenBean.profiles().isEmpty(),
+        "the PROVEN control's profile binds through the member type, "
+            + "never the annotation: " + provenBean);
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
