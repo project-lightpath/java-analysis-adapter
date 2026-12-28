@@ -698,8 +698,8 @@ class JavacQualifierDeclineAuthorityTest {
   // CR-R11 sibling pin: the PARAMETER textual path
   // (qualifierNames -> parameters) shared the defective guard with NO
   // abstention channel (TL19:195-198 returns List<Parameter>) — the
-  // #444 row-1 fix routes the uncorrelated exits through the correlated
-  // lane's JFQF consult, so the drop is VOICED (fail-closed families +
+  // uncorrelated exits route through the correlated lane's JFQF
+  // consult, so the drop is VOICED (fail-closed families +
   // qualifier_mirror_unattributed evidence) instead of silent.
   // ------------------------------------------------------------------
 
@@ -741,9 +741,9 @@ class JavacQualifierDeclineAuthorityTest {
             .stream().anyMatch(q -> q.startsWith("Named")),
         "the parameter path's qualified drop mints no family: "
             + point.parameters());
-    // #444 row 1: the drop is VOICED — the uncorrelated exit's
-    // synthesized-mirror consult declines with the correlated lane's own
-    // aggregated evidence (member identity owner#member(arity)[index]).
+    // The drop is VOICED: the uncorrelated exit's synthesized-mirror
+    // consult declines with the correlated lane's own aggregated
+    // evidence (member identity owner#member(arity)[index]).
     assertTrue(point.qualifierAbstention().present(),
         "the parameter-site decline carries evidence on the point: " + point);
     assertEquals("qualifier_mirror_unattributed",
@@ -789,9 +789,12 @@ class JavacQualifierDeclineAuthorityTest {
   }
 
   // ------------------------------------------------------------------
-  // #444 row 1: the fallback-lane cells (PLAN-444 §3). RED: C2, C3,
-  // C4, C8, C10, C11; KEEPERs (verified passing pre-fix, riding GREEN
-  // atomically per the TDD rule): C5, C6, C7, C9.
+  // The fallback-lane cells: the decline matrix (the fact-level cap,
+  // the mixed-supply whole-parameter verdict, the argument-less
+  // qualified canonical, the method arm, the flag-on member-ambiguous
+  // habitat, the truncated-capture lookalike) and its controls — the
+  // control cells pin pre-fix behavior and ride the fix atomically
+  // per the TDD rule.
   // ------------------------------------------------------------------
 
   @Tag("sootup")

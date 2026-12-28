@@ -355,7 +355,7 @@ final class FrameworkInjectionScanning {
 
     /**
      * Parses injection parameters, repairing qualifiers from the index.
-     * #444 row 1: an UNCORRELATABLE member (flag off, an ambiguous or
+     * An UNCORRELATABLE member (flag off, an ambiguous or
      * absent index lookup, or {@code countsMatch=false}) whose raws stay
      * index-aligned synthesizes EMPTY mirror lists and falls through the
      * SAME per-parameter JFQF consult the correlated lane runs — the
@@ -364,7 +364,7 @@ final class FrameworkInjectionScanning {
      * of silently dropping (the arm-parity drift rule: the fallback
      * lane's families were the laxer textual walk's). A misaligned raw
      * split (the {@code (*)} arity family) keeps the textual outcome —
-     * the aggregation identity requires index alignment (PLAN-444 R1).
+     * the aggregation identity requires index alignment.
      */
     static ParametersOutcome injectionParameters(
         SourceMetadataScanner scanner,
