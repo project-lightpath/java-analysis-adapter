@@ -158,7 +158,9 @@ final class WildcardOnDemandSupplierRungTest {
     Assertions.assertNotNull(prefix,
         "the fixture's prefix must resolve uniquely: " + prefixDotted);
     return WildcardBindingUniverse.sealedSuperinterfaceAdmits(scan,
-        prefix, implementsNames, new HashSet<>());
+        prefix, implementsNames, new HashSet<>(), false,
+        new HashSet<>(),
+        WildcardBindingUniverse.preparedHeaderOf(prefix));
   }
 
   // ------------------------------------------------------------------
