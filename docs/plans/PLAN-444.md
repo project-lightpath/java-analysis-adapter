@@ -70,7 +70,7 @@ carry the GREEN_05 decline; field sites have no parameters.
 ### 2.2 The fix (REUSE — the correlated lane's own machinery)
 
 One production seam: `FrameworkInjectionScanning.injectionParameters`
-(:357-410). On the uncorrelated-but-aligned exits, synthesize EMPTY
+(:368-428 at HEAD). On the uncorrelated-but-aligned exits, synthesize EMPTY
 per-parameter mirror lists and fall through into the existing
 correlated loop, unchanged. The consult itself is unchanged; the
 fallback lane is ROUTED THROUGH it (the arm-parity drift rule — the
@@ -129,9 +129,13 @@ consult's. Designed consequences, probed and pinned (§3, §4):
   spellings — the receipted threading-family residual (JFQF:202-205),
   inherited unchanged (R2, §8).
 
-Cost: one JFQF consult per parameter on uncorrelated sites — the flag-on
-lane already pays it; the escape predicates are `fileScoped`-memoized
-(MintArbitrationImportGuards:124-129).
+Cost: one JFQF consult per parameter on uncorrelated sites — the
+flag-on lane already pays it. The escape predicate the consult rides
+(`unicodeEscapePresent(null, file)`, the null-scanner path) computes
+UNCACHED (MintArbitrationImportGuards:87-89 — the retention trade at
+:68-81): one linear whole-file scan per qualified canonical
+occurrence; no regex, no backtracking, so no timing-degradation class
+exists (probed per the fresh-eyes round).
 
 ### 2.3 Option ladder (why this shape)
 
@@ -171,7 +175,7 @@ existing cell is edited except C1 (the issue-named pin; plan-sanctioned).
   (`@Qualifier("other")` simple, imported) and keeps its consult
   families. Asserts the aggregation identity `demo.X#X(2)[0]` and the
   neighbor's survival — the per-parameter isolation
-  (FrameworkInjectionScanning:394-398) is pinned, not assumed.
+  (FrameworkInjectionScanning:403-417 at HEAD) is pinned, not assumed.
 - **C4 RED — NEW argument-less qualified canonical**: bare
   `@jakarta.inject.Named` (no argument) on the escape file declines —
   its ADMITTING answer is non-empty (`Named:` — the null-file consult's
@@ -216,10 +220,11 @@ existing cell is edited except C1 (the issue-named pin; plan-sanctioned).
   ambiguous member lookup empties `parameterAnnotations`
   (JavacFrameworkMemberLookup:96-100) while `countsMatch` holds: the
   second habitat arm. The synthesis fires, the decline attaches
-  (probed pre-fix: silent `[]` at the exit,
-  FrameworkInjectionScanning:375-376). A comment-corrupted arity (−1)
-  is NOT the trigger — the lookup bypasses the arity filter for −1
-  (:88-89) and the mirror repairs (probed).
+  (probed pre-fix: silent `[]` at the pre-fix exit; at HEAD the
+  synthesis guard sits at FrameworkInjectionScanning:389-395). A
+  comment-corrupted arity (−1) is NOT the trigger — the lookup
+  bypasses the arity filter for −1 (:88-89) and the mirror repairs
+  (probed).
 
 KEEPERs verified passing pre-fix per the TDD rule; they ride GREEN
 atomically.
@@ -379,3 +384,15 @@ REFACTOR/EVIDENCE commits per AGENTS TDD.
   comment-blind split family, out of this slice's scope; the flag-on
   synthesis still fires for the readable raw (the C10 mechanism covers
   the arm; the corrupted parse itself stays as-is).
+- **R7** the member-block consults keep the parameter lane's pre-fix
+  residual shape (NAMED by the fresh-eyes sweep — follow-up
+  candidates, outside this slice's issue-named scope): the constructor
+  member-block consult (FrameworkInjectionScanning:99-104,
+  `guarded=false`) and the field/method member-block consults
+  (InjectionMemberScanning:198-199, :295-298) mint fail-open and
+  unvoiced when the index cannot attribute a qualified canonical
+  member-block spelling on an escape file — the parameter lane's
+  twins.
+- **R8** the point-level aggregation (the #197 contract) caps the CLEAN
+  neighbor parameter's fact too in a mixed-decline shape (C3):
+  decline-direction, pre-existing, informational.

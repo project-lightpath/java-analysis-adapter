@@ -75,8 +75,11 @@ final class MintArbitrationImportGuards {
    * backing WeakHashMap has NO weak referent, so it is never
    * expunged — memoizing under it retains every file the null path
    * ever touched, for the map's lifetime. The null path's volume is
-   * one tier-2 capture per qualified occurrence (bounded, small);
-   * the uncached recomputation is the accepted trade against the
+   * one tier-2 capture per qualified occurrence (bounded, small) PLUS,
+   * since #444 row 1, the JFQF escape predicate's whole-file scan per
+   * qualified canonical occurrence on every uncorrelated Spring
+   * parameter consult — both linear, no regex; the uncached
+   * recomputation is the accepted trade against the
    * retention.
    */
   static boolean fileScoped(

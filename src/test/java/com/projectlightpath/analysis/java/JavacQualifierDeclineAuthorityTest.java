@@ -1084,9 +1084,11 @@ class JavacQualifierDeclineAuthorityTest {
   void methodArmDeclinesTheEscapeDroppedQualifiedParameter() throws IOException {
     // The METHOD arm hardcodes allowIndex=true
     // (InjectionMemberScanning:279-280), so the flag-off setter rides
-    // the parameterAnnotations-empty synthesis exit; the member-level
-    // consult stays mirror-less (the ambiguous lookup declines), so the
-    // parameter decline wins the member-first precedence.
+    // the parameterAnnotations-empty synthesis exit (the index is
+    // disabled at flag off — the absent-index lookup returns empty;
+    // the method arm's member consult is deliberately unguarded,
+    // JFQF:292-294), so the parameter decline wins the member-first
+    // precedence.
     AnalysisContext context = springContext("escape-qualified-setter", Map.of(
         "org/springframework/stereotype/Component.java",
         "package org.springframework.stereotype; public @interface Component {}",
