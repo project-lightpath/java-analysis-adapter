@@ -4183,6 +4183,494 @@ final class WildcardOnDemandSupplierRungTest {
             + " the consult retains");
   }
 
+  // ------------------------------------------------------------------
+  // The CR4 batch: the OCR HIGHs + the family enumeration. Every
+  // shape probe-pinned (P1-P5c, PG1-PG8, H19-P4/P5, H23, H24, H26,
+  // IMPWLK under pinned Temurin 17.0.21.1+2, JDK 25 for compact).
+  // ------------------------------------------------------------------
+
+  /**
+   * Decision: a qualifier-segment WILDCARD in a supertype entry
+   * RETAINS — assertFalse on hierarchyEdgesValid (probed H24:
+   * `implements p.Outer<?>.Inner` draws javac "interface expected
+   * here"; the entry parses as a MemberSelectTree wrapping a
+   * ParameterizedTypeTree, so the flag must scan the qualifier chain,
+   * not only the top-level argument list). RED at head: the entry
+   * stays extractable ("p.Outer.Inner") with both flags false and the
+   * edge admits — a false DEFINITE over javac-rejected source.
+   */
+  @Test
+  void qualifierSegmentWildcardRetains() throws IOException {
+    Path root = root("cr4-qualifier-segment-wildcard");
+    write(root, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer<T> {\n"
+            + "  public static class Inner {\n"
+            + "    public static class Path {}\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "public class C implements Outer<?>.Inner {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("cr4-qualifier-segment-wildcard", root, "p.C"),
+        "the qualifier-segment wildcard is javac-rejected in every"
+            + " supertype position (probed H24) — the flag must scan"
+            + " the qualifier chain and the edge retains, never the"
+            + " extractable-clean-name admit");
+  }
+
+  /**
+   * Decision: an INHERITED member over an INVALID superclass edge
+   * RETAINS the supplier — assertTrue on onDemandSupplierPresent
+   * (probed H26: `Mid extends FinalBase` draws "cannot inherit from
+   * final" — Mid is error-typed, so its member Path cannot supply;
+   * the inherited arm must validate the RESOLVED superclass's own
+   * edges before the member clear). RED at head: the arm validates
+   * only the prefix->superclass edge and clears.
+   */
+  @Test
+  void inheritedSuperclassInvalidEdgesRetains() throws IOException {
+    Path root = root("cr4-inherited-invalid-edges");
+    write(root, "p/FinalBase.java",
+        "package p;\n"
+            + "public final class FinalBase {}\n");
+    write(root, "p/Mid.java",
+        "package p;\n"
+            + "public class Mid extends FinalBase {\n"
+            + "  public static class Path {}\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Mid {}\n");
+    SourceMetadataScanner scan =
+        scanner("cr4-inherited-invalid-edges", root);
+    SourceMetadataScannerState.SourceFile file =
+        scan.sourceFile("p.Child").orElseThrow();
+    Assertions.assertTrue(
+        WildcardBindingSuppliers.onDemandSupplierPresent(scan, file,
+            "p.Child", "Path", true, null),
+        "Mid extends FinalBase is javac-rejected (probed H26) — the"
+            + " inherited arm must validate Mid's OWN edges before the"
+            + " member clear, retaining the supplier over the"
+            + " error-typed hierarchy");
+  }
+
+  /**
+   * Decision: DUPLICATE cleaned spellings before the binary-only
+   * exemption RETAIN — assertFalse (probed P2: `extends List, List`
+   * draws "repeated interface"; the A6 exemption returns true for
+   * both unresolvable copies, no identity recorded, so the string
+   * dedup must fire before the exemption). RED at head.
+   */
+  @Test
+  void duplicateImplementsSpellingsRetains() throws IOException {
+    Path root = root("cr4-duplicate-spellings");
+    write(root, "p/D.java",
+        "package p;\n"
+            + "public interface D extends Gone, Gone {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("cr4-duplicate-spellings", root, "p.D"),
+        "a repeated spelling is javac-rejected even when the name"
+            + " is binary-only unresolvable (probed P2) — the string"
+            + " dedup fires before the A6 exemption, never the"
+            + " first-copy admit");
+  }
+
+  /**
+   * Decision: PROTECTED access via an enclosing SUBCLASS ADMITS —
+   * assertTrue (probed P3: JLS 6.6.2.1 — q.Outer extends p.Parent
+   * makes the protected p.Parent.Base accessible throughout Outer's
+   * body including nested declarations; the import-scope fallback
+   * wrongly retains). RED at head.
+   */
+  @Test
+  void protectedViaEnclosingSubclassAdmits() throws IOException {
+    Path root = root("cr4-protected-subclass");
+    write(root, "p/Parent.java",
+        "package p;\n"
+            + "public class Parent {\n"
+            + "  protected static class Base {}\n"
+            + "}\n");
+    write(root, "q/Outer.java",
+        "package q;\n"
+            + "import p.Parent;\n"
+            + "public class Outer extends Parent {\n"
+            + "  public static class Child extends Base {\n"
+            + "    private static class Path {}\n"
+            + "  }\n"
+            + "}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr4-protected-subclass", root,
+            "q.Outer.Child", "p.Parent.Base"),
+        "the protected Base is accessible via the enclosing subclass"
+            + " relation (JLS 6.6.2.1, probed P3) — the declaration-scope"
+            + " arm admits, never the import-scope retain");
+  }
+
+  /**
+   * Decision: the NO-subclass control RETAINS — assertFalse (probed
+   * P3b: without the extends relation, "Base has protected access in
+   * Parent"). Control: the protected arm must not over-admit.
+   */
+  @Test
+  void protectedWithoutSubclassRetains() throws IOException {
+    Path root = root("cr4-protected-no-subclass");
+    write(root, "p/Parent.java",
+        "package p;\n"
+            + "public class Parent {\n"
+            + "  protected static class Base {}\n"
+            + "}\n");
+    write(root, "q/Outer.java",
+        "package q;\n"
+            + "import p.Parent;\n"
+            + "public class Outer {\n"
+            + "  public static class Child extends Parent.Base {}\n"
+            + "}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr4-protected-no-subclass", root,
+            "q.Outer.Child", "p.Parent.Base"),
+        "without the subclass relation the protected type is not"
+            + " accessible cross-package (probed P3b) — the gate"
+            + " retains");
+  }
+
+  /**
+   * Decision: PROTECTED via the prefix's OWN extends chain ADMITS —
+   * assertTrue (probed PG4: q.Child extends p.Parent inherits the
+   * protected Base; the nested Inner extends Base is legal).
+   * RED at head.
+   */
+  @Test
+  void protectedViaOwnExtendsAdmits() throws IOException {
+    Path root = root("cr4-protected-own-extends");
+    write(root, "p/Parent.java",
+        "package p;\n"
+            + "public class Parent {\n"
+            + "  protected static class Base {}\n"
+            + "}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public class Child extends p.Parent {\n"
+            + "  public static class Inner extends Base {}\n"
+            + "}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr4-protected-own-extends", root,
+            "q.Child.Inner", "p.Parent.Base"),
+        "the protected Base is accessible via the prefix's own"
+            + " extends chain (probed PG4) — the declaration-scope"
+            + " arm admits");
+  }
+
+  /**
+   * Decision: PROTECTED same-package ADMITS — assertTrue (probed
+   * PG3: protected includes package access; the same-package clear
+   * must hold). Control/pass-both check: run first, cell only if the
+   * current gate rejects.
+   */
+  @Test
+  void protectedSamePackageAdmits() throws IOException {
+    Path root = root("cr4-protected-same-package");
+    write(root, "p/Parent.java",
+        "package p;\n"
+            + "public class Parent {\n"
+            + "  protected static class Base {}\n"
+            + "}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends Parent.Base {}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr4-protected-same-package", root,
+            "p.Child", "p.Parent.Base"),
+        "protected includes package access (probed PG3) — the"
+            + " same-package edge admits");
+  }
+
+  /**
+   * Decision: an INHERITED member type at an ENCLOSING level blocks
+   * the package reading — assertFalse (probed P1: Parent.q via
+   * Outer extends Parent is in scope at nested Base's permits
+   * clause — javac "cannot find symbol"). RED at head.
+   */
+  @Test
+  void inheritedEnclosingMemberQualifierRetains() throws IOException {
+    Path root = root("cr4-inherited-enclosing-member");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Parent.java",
+        "package p;\n"
+            + "public class Parent {\n"
+            + "  public static class q {}\n"
+            + "}\n");
+    write(root, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer extends Parent {\n"
+            + "  public static sealed class Base permits q.Child {}\n"
+            + "}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Outer.Base {}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr4-inherited-enclosing-member", root,
+            "q.Child", "p.Outer.Base"),
+        "the inherited Parent.q is in scope at Base's permits clause"
+            + " (probed P1) — the package reading is unavailable and"
+            + " the consult retains");
+  }
+
+  /**
+   * Decision: the control WITHOUT Parent.q ADMITS — assertTrue
+   * (probed P1b). Control: the inherited-member consult must not
+   * over-retain.
+   */
+  @Test
+  void noInheritedEnclosingMemberAdmits() throws IOException {
+    Path root = root("cr4-no-inherited-member");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Parent.java",
+        "package p;\n"
+            + "public class Parent {}\n");
+    write(root, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer extends Parent {\n"
+            + "  public static sealed class Base permits q.Child {}\n"
+            + "}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Outer.Base {}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr4-no-inherited-member", root,
+            "q.Child", "p.Outer.Base"),
+        "without Parent.q the package reading applies and the legal"
+            + " named-module hierarchy admits (probed P1b)");
+  }
+
+  /**
+   * Decision: a STATIC-IMPORT-ON-DEMAND nested type blocks the
+   * package reading — assertFalse (probed PG1:
+   * `import static p.Outer.*;` brings Outer's member types into
+   * scope; the permits entry q.Child names the imported Outer.q's
+   * Child, not the package q's). RED at head: the guard consults
+   * only single-type and type-on-demand imports.
+   */
+  @Test
+  void staticOnDemandNestedQualifierRetains() throws IOException {
+    Path root = root("cr4-static-ondemand-nested");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer {\n"
+            + "  public static class q {\n"
+            + "    public static class Child {}\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "import static p.Outer.*;\n"
+            + "public sealed class Base permits q.Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr4-static-ondemand-nested", root,
+            "q.Child", "p.Base"),
+        "the static-imported nested Outer.q is in scope (probed PG1)"
+            + " — the package reading is unavailable and the consult"
+            + " retains");
+  }
+
+  /**
+   * Decision: a SINGLE STATIC IMPORT of a nested type blocks the
+   * package reading — assertFalse (probed PG2:
+   * `import static p.Outer.q;` — the same shadow, the single form).
+   * RED at head.
+   */
+  @Test
+  void singleStaticImportNestedQualifierRetains() throws IOException {
+    Path root = root("cr4-single-static-nested");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer {\n"
+            + "  public static class q {\n"
+            + "    public static class Child {}\n"
+            + "  }\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "import static p.Outer.q;\n"
+            + "public sealed class Base permits q.Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr4-single-static-nested", root,
+            "q.Child", "p.Base"),
+        "the single-static-imported Outer.q is in scope (probed PG2)"
+            + " — the package reading is unavailable and the consult"
+            + " retains");
+  }
+
+  /**
+   * Decision: a PACKAGE-PRIVATE implements target cross-package
+   * RETAINS — assertFalse (probed P4: "I is not public in p; cannot
+   * be accessed from outside package" — the implements lane must
+   * check target accessibility from the prefix's declaration scope
+   * before SKIP or ADMIT; both are clears). RED at head.
+   */
+  @Test
+  void packagePrivateImplementsTargetRetains() throws IOException {
+    Path root = root("cr4-package-private-implements");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "interface I {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "import p.I;\n"
+            + "public class Child implements I {\n"
+            + "  private static class Path {}\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("cr4-package-private-implements", root,
+            "q.Child"),
+        "the package-private I is javac-inaccessible cross-package"
+            + " (probed P4) — the implements-lane accessibility check"
+            + " retains, never the clear over the invalid edge");
+  }
+
+  /**
+   * Decision: the PUBLIC implements target control ADMITS —
+   * assertTrue (probed P4b). Control.
+   */
+  @Test
+  void publicImplementsTargetAdmits() throws IOException {
+    Path root = root("cr4-public-implements");
+    write(root, "p/I.java",
+        "package p;\n"
+            + "public interface I {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "import p.I;\n"
+            + "public class Child implements I {\n"
+            + "}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("cr4-public-implements", root, "q.Child"),
+        "the public I is accessible (probed P4b) — the legal"
+            + " hierarchy admits");
+  }
+
+  /**
+   * Decision: a PRIVATE implements target in the same top-level body
+   * ADMITS — assertTrue (probed PG8: JLS 6.6.1's private access spans
+   * the whole top-level body; the implements lane needs the
+   * same-body arm). RED at head if the lane uses the import walk.
+   */
+  @Test
+  void privateImplementsSameBodyAdmits() throws IOException {
+    Path root = root("cr4-private-same-body");
+    write(root, "p/Holder.java",
+        "package p;\n"
+            + "public class Holder {\n"
+            + "  private interface I {}\n"
+            + "  public static class Child implements I {}\n"
+            + "}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("cr4-private-same-body", root, "p.Holder"
+            + ".Child"),
+        "the private I is accessible within the same top-level body"
+            + " (probed PG8, JLS 6.6.1) — the implements lane's"
+            + " same-body arm admits");
+  }
+
+  /**
+   * Decision: MIXED locality in an unnamed module RETAINS —
+   * assertFalse (probed P5: `permits Child, q.Other` — one
+   * cross-package entry invalidates the whole unnamed-module list;
+   * the locality rule must fire PER ENTRY, not only for the prefix).
+   * RED at head.
+   */
+  @Test
+  void mixedLocalityPermitsRetains() throws IOException {
+    Path root = root("cr4-mixed-locality");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child, q.Other {}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "final class Child extends Base {}\n");
+    write(root, "q/Other.java",
+        "package q;\n"
+            + "public final class Other extends p.Base {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("cr4-mixed-locality", root, "p.Child"),
+        "one cross-package entry invalidates the whole unnamed-module"
+            + " permits list (probed P5) — the per-entry locality gate"
+            + " retains, never the prefix-only admit");
+  }
+
+  /**
+   * Decision: the NAMED-MODULE mixed control ADMITS — assertTrue
+   * (probed P5b). Control.
+   */
+  @Test
+  void namedModuleMixedLocalityAdmits() throws IOException {
+    Path root = root("cr4-named-module-mixed");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child, q.Other {}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "final class Child extends Base {}\n");
+    write(root, "q/Other.java",
+        "package q;\n"
+            + "public final class Other extends p.Base {}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("cr4-named-module-mixed", root, "p.Child"),
+        "the named-module mixed list is legal (probed P5b) — the"
+            + " per-entry gate admits");
+  }
+
+  /**
+   * Decision: the SINGLE-ENTRY unnamed control ADMITS — assertTrue
+   * (probed P5c: `permits Child` same-package unnamed is legal).
+   * Control: the per-entry gate must not over-retain.
+   */
+  @Test
+  void singleEntryUnnamedAdmits() throws IOException {
+    Path root = root("cr4-single-unnamed");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {}\n");
+    write(root, "p/Child.java",
+        "package p;\n"
+            + "final class Child extends Base {}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("cr4-single-unnamed", root, "p.Child"),
+        "the single same-package entry is legal unnamed (probed P5c)"
+            + " — the per-entry gate admits");
+  }
+
   /**
    * Decision: a method-LOCAL class in the enclosing body does NOT
    * block the package reading — assertTrue (probed L1: a local
