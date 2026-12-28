@@ -53,15 +53,27 @@ import org.junit.jupiter.api.Test;
  * presentButEmptyImplementsEitherLane} (Suppliers), {@code
  * deeperHierarchyAbstains} (Universe).
  *
- * <p>Granularity limit (the receipted design): co-occurrence is
- * METHOD-granular — a raw read inside a lambda or anonymous-class method
- * in a rerouted body passes on the strength of the accessor call in the
- * enclosing method. A raw read with NO enclosing method (field or
- * instance initializer) is a VIOLATION, never out-of-scope; a
- * {@code TypeFacts::implementsEntries} method reference is a raw read.
- * An allowlist row whose (file, method) resolves to more than one
- * method, or matches no raw-reading method, fails the cell — a stale or
- * overload-riding row must break loudly, not silently exempt.
+ * <p>Granularity limits (the receipted design, parse-only matching):
+ * co-occurrence is METHOD-granular — a raw read inside a LAMBDA of a
+ * rerouted body passes on the strength of the accessor call in the
+ * enclosing method (the lambda has no MethodTree of its own), while a
+ * raw read inside an ANONYMOUS-CLASS method is attributed to that
+ * method and flagged unless it carries its own accessor call. The rule
+ * is also PER-METHOD, not per-list: a method may gate one entry list
+ * through an accessor while reading the other raw (the PRESENCE-class
+ * presence reads in {@code extendsClauseOfFacts} are the receipted
+ * instance) — the cell cannot tell a presence-only raw read from an
+ * ungated naming read of the second list. Matching is by bare method
+ * NAME (the issue's parse-only receipt): a same-named private helper
+ * would satisfy the rule without being the index accessor, and a
+ * same-named method on a non-TypeFacts receiver fires the rule
+ * spuriously — fail-closed, never fail-open. The allowlist is keyed by
+ * simple FILE name, unique today. A raw read with NO enclosing method
+ * (field or instance initializer) is a VIOLATION, never out-of-scope;
+ * a {@code TypeFacts::implementsEntries} method reference is a raw
+ * read. An allowlist row whose (file, method) resolves to more than
+ * one method, or matches no raw-reading method, fails the cell — a
+ * stale or overload-riding row must break loudly, not silently exempt.
  *
  * <p>Scope pins ({@code src/main/java} ONLY): tests legitimately invoke
  * the accessors raw on hand-built facts ({@code PermitsAstIndexTest}),
