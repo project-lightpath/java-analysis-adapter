@@ -173,7 +173,9 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
           // body-scoped form; it binds the NON-colliding identity
           // shapes (on the local-class render-collision shape the
           // encloser self-matches and the tie is vacuous there —
-          // that shape's handling is's).
+          // that shape's handling is the walk lane's UNIQUE-render
+          // chain lookup, which abstains on the ambiguous bit, not
+          // this conjunct's).
           && enclosingPositionallyContainsOwner(file, type, ownerTypeName)) {
         return true;
       }
@@ -189,32 +191,36 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
    * (K154); straddle shapes DELIBERATELY over-shadow
    * (precision loss, never a false definite).
    */
-  // REGISTERED RESIDUAL (D19/D20, owner; transplant-
-  // required): the no-encloser arm returns TRUE (the vacuous
-  // top-level pass) — the cross-slice divergence is
-  //; this transplant carries the predicate as-designed.
-  // PROBE RECEIPT (S2a the, pinned 17.0.21.1+2): the
-  // anyMatch is VACUOUS on its own motivating render-collision
-  // shape — a local class L declared in Top renders
-  // "p.Top$1L" at its own start (the ic3 $-ordinal), so the ENCLOSER
-  // SELF-MATCHES (typeContaining(L.start)=="p.Top$1L" &&
-  // L.start within [L.start,L.end)), and memberTypeShadowsImportFor
-  // over a member of L with ownerTypeName "p.Top$1L" (a top-level
-  // literal-$ type NOT in L's scope) reads TRUE — the false-shadow
-  // direction. The fix is's (the self-match exclusion);
-  // behavior unchanged here per the owner disposition.
-  // PERF RECEIPT (-family): the double typeDeclarations
+  // REGISTERED RESIDUAL (D19/D20, owner; transplant-required,
+  // receipted to #431): the no-encloser arm returns TRUE (the
+  // vacuous top-level pass) — the cross-slice divergence (the S2b
+  // slice's owner-side narrowing of that pass) is registered with
+  // the owner in #431; this transplant carries the predicate
+  // as-designed.
+  // PROBE RECEIPT (S2a round, pinned 17.0.21.1+2): the anyMatch is
+  // VACUOUS on its own motivating render-collision shape — a local
+  // class L declared in Top renders "p.Top$1L" at its own start (the
+  // ic3 $-ordinal), so the ENCLOSER SELF-MATCHES
+  // (typeContaining(L.start)=="p.Top$1L" && L.start within
+  // [L.start,L.end)), and memberTypeShadowsImportFor over a member
+  // of L with ownerTypeName "p.Top$1L" (a top-level literal-$ type
+  // NOT in L's scope) reads TRUE — the false-shadow direction (the
+  // deliberate over-shadow). The fix (a self-match exclusion) is
+  // REGISTERED as the owner's follow-up in #431; behavior is
+  // unchanged here per the owner disposition.
+  // PERF RECEIPT (render-collision family): the double typeDeclarations
   // materialization + the per-owner typeContaining recompute is
   // quadratic-plus; the per-scanner memoization follow-up owns it.
   private static boolean enclosingPositionallyContainsOwner(
       SourceFile file, SourceMetadataScannerState.TypeInfo member,
       String ownerTypeName) {
     SourceMetadataScannerState.TypeInfo innermost = null;
-    // RECEIPT (S2a the, LOW/maintainability): this
+    // RECEIPT (S2a round, LOW/maintainability): this
     // innermost-enclosing-declaration scan is byte-identical to
     // WildcardBindingUniverse.isDirectMemberOf's positional loop —
     // deliberately NOT deduplicated here (the shared helper would
-    // cross the S2b slice boundary;.
+    // cross the S2b slice boundary; the duplication is the
+    // slice-seam receipt).
     for (SourceMetadataScannerState.TypeInfo candidate
         : SourceMetadataScanner.typeDeclarations(file)) {
       if (candidate.start() < member.start()
@@ -346,7 +352,9 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
           // identity shapes — on the local-class render-collision
           // shape the encloser self-matches and the tie is vacuous;
           // removal would widen the false-shadow direction, so it
-          // stays. The collision-shape handling is's.
+          // stays. The collision-shape handling is the walk lane's
+          // UNIQUE-render chain lookup, which abstains on the
+          // ambiguous bit, not this conjunct's.
           && enclosingPositionallyContainsOwner(file, type, ownerTypeName)) {
         return true;
       }

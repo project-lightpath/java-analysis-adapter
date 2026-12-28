@@ -7,7 +7,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Issue  — the T-1 tier of the  from-scratch decomposition
+ * The T-1 tier of the from-scratch decomposition
  * (PLAN-316), since T-2/T-3 hosting the landed rungs 3 and 5: the JLS 6.4.1
  * adjudication seam for a wildcard-bound simple annotation spelling. ONE seam,
  * one definite entry-gate arm,
@@ -278,7 +278,7 @@ final class WildcardBindingResolution {
     }
     TypeImportView view =
         TypeImportView.of(file, simpleName, effectiveTypeImports);
-    // The IDENTITY collapse (The earlier the earlier fold on ,
+    // The IDENTITY collapse (an earlier round's fold,
     // PLAN-320 §9c; probes P-k18/P-k27/P-k28): imports that
     // identify the SAME declaration are legal duplicates — a mixed
     // single-type/static pair (`import p.Parent.Path;` +
@@ -396,8 +396,8 @@ final class WildcardBindingResolution {
       // per-level consults on resolved chains and remains the only
       // member sensor for the unresolved-owner paths). The T-5 fold
       // (: the arm carries the sameTypeCollapse flag. The
-      // AMBIGUOUS bit (item 20 / B9, the earlier review the earlier on
-      // ) suppresses ONLY the RENDER-KEYED member lookup inside
+      // AMBIGUOUS bit (item 20 / B9, an earlier review round,
+      // comment 4996330679) suppresses ONLY the RENDER-KEYED member lookup inside
       // the call — the namesake rung (file-level) and the
       // explicit-import arm still run, so the arm's PROVEN degrades
       // through clauseAbstained BEFORE the same-package rungs can
@@ -711,7 +711,7 @@ final class WildcardBindingResolution {
       boolean topLevelNamesake =
           RegistrationCallSiteTextualScanning.sameFileTopLevelNamesake(file, simpleName);
       if (topLevelNamesake) {
-        // JLS 7.5.1 (the earlier review the earlier on PR ): a single-type
+        // JLS 7.5.1 (an earlier review round): a single-type
         // import naming the SAME type as a top-level declaration of
         // the same simple name in this compilation unit is IGNORED
         // (redundant, not erroneous) — it leaves the SCANNED view,
@@ -911,8 +911,8 @@ final class WildcardBindingResolution {
   }
 
   /**
-   * The malformed single-TYPE-import reasons (the earlier review the earlier on
-   * PR ): a ONE-SEGMENT {@code import X;} cannot name an
+   * The malformed single-TYPE-import reasons (an earlier review
+   * round): a ONE-SEGMENT {@code import X;} cannot name an
    * accessible type (the grammar requires a qualified name) — the
    * whole compilation unit is error-typed, whatever the name, so the
    * reasons are collected NAME-INDEPENDENTLY like the one-segment
@@ -951,7 +951,7 @@ final class WildcardBindingResolution {
    * {@code import P.N;} with N == simpleName, whitespace-tolerant
    * around every dot (the shared legacy extractor cannot span those
    * spaces — a distinct duplicate escaped the abstention through the
-   * gap, the earlier review the earlier on PR ). IDENTICAL re-imports collapse
+   * gap, an earlier review round). IDENTICAL re-imports collapse
    * (legal Java, JLS 7.5.1). The SPACED static form never matches (the
    * name group cannot cross the keyword's trailing space); the
    * KEYWORD-DOT form yields a {@code static.}-prefixed pseudo-FQN that
@@ -1062,7 +1062,7 @@ final class WildcardBindingResolution {
    * other consult (the same-package rungs, the arm's import
    * machinery) is render-independent and still runs; inside the
    * arm call, ONLY the render-keyed member lookup is skipped
-   * (the earlier review the earlier on : the explicit-import arm must stay
+   * (an earlier review round: the explicit-import arm must stay
    * reachable so its PROVEN degrades before the same-package rungs).
    */
   private record InterleavedState(

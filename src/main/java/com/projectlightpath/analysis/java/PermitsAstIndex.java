@@ -511,9 +511,11 @@ final class PermitsAstIndex {
    */
   private static SupertypeEntry supertypeEntry(
       SourcePositionsSpans spans, Tree t) {
-    //: the flag is computed BEFORE the cleanNameTree descent —
-    // the ParameterizedTypeTree branch below DISCARDS the type
-    // arguments the wildcard scan reads.
+    //: the flag reads the ORIGINAL tree — cleanNameTree is a
+    // pure function (it loops on a local variable and returns a new
+    // Tree, never mutating the argument), so no ordering dependency
+    // exists between the two reads; the flag simply reads the
+    // type arguments cleanNameTree's own descent does not carry.
     boolean wildcardPresent = containsWildcard(t);
     //: an ARRAY entry is javac-rejected in every
     // supertype position at ATTRIBUTION time (parse-clean) — the
@@ -552,11 +554,20 @@ final class PermitsAstIndex {
 
   /**
    * True when the type expression carries a DIRECT type-argument
-   * WILDCARD : javac rejects a first-level argument wildcard in
-   * every supertype clause position — a class's implements, an
-   * interface's or class's extends, and a permits entry (a parse
-   * error). {@code G&lt;?[]&gt;} is likewise a parse error (the
-   * header-error gates retain it). NESTED wildcards are legal Java
+   * WILDCARD: javac rejects a first-level argument wildcard in every
+   * supertype clause position at ATTRIBUTION time (parse-clean — the
+   * JLS grammar's ClassType TypeArguments accept wildcards; the
+   * rejection is the "unexpected type" attribution error, the
+   * SupertypeEntry class receipt's own classification) — a class's
+   * implements and an interface's or class's extends. PERMITS
+   * entries never reach this scan (they flow through
+   * {@code permitsEntry}, which marks only the
+   * non-identifier/empty-render shapes malformed; a qualified
+   * wildcard permits entry lands as a well-formed entry carrying
+   * the wildcard verbatim in its spelling — the permits-lane gates
+   * read it there, never this flag). {@code G&lt;?[]&gt;} is likewise
+   * javac-rejected (the header-error gates retain it). NESTED
+   * wildcards are legal Java
    * ({@code G&lt;L&lt;?&gt;&gt;}, {@code G&lt;G&lt;?&gt;[]&gt;}) and must not
    * flag. A wildcard under an ARRAY entry ({@code G&lt;?&gt;[]}) is
    * covered by the entry's {@code arrayPresent} shape — arrays are
