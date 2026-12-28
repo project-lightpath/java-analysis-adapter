@@ -419,11 +419,10 @@ final class FrameworkRouteValues {
    * probe: the Spring arm probes the RequestMapping occurrence, the
    * Quarkus arm the class block's own media annotation (the unified
    * method arm's RAW view). The scan seam consumes this flag on both
-   * frameworks. The escape trigger is the BLANKET approximation
-   * (unicodeEscapePresent — on facts-bearing files an
-   * import-position escape is javac-grounded and the consult admits,
-   * so the blanket trigger over-declines there: the threading-family
-   * residual). RESIDUAL: a genuinely-absent attribute beside a
+   * frameworks. The escape trigger is the import-territory view
+   * (unicodeEscapeOutsideImports — an import-position escape is
+   * javac-grounded and the consult admits). RESIDUAL: a
+   * genuinely-absent attribute beside a
    * qualified occurrence suppresses too - the owner-gated value-less
    * restriction family.
    */
@@ -446,7 +445,7 @@ final class FrameworkRouteValues {
           && methodSupplyEmpty
           && classValues.isEmpty()
           && !classOutcome.value().isPresent()
-          && MintArbitrationImportGuards.unicodeEscapePresent(
+          && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
               question.scanner(), question.file())
           && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
               question.classBlock(), classAnnotation,
@@ -460,7 +459,7 @@ final class FrameworkRouteValues {
     return methodSupplyEmpty
         && classValues.isEmpty()
         && !classOutcome.value().isPresent()
-        && MintArbitrationImportGuards.unicodeEscapePresent(
+        && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
             question.scanner(), question.file())
         && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
             question.classBlock(), "RequestMapping",
@@ -489,12 +488,11 @@ final class FrameworkRouteValues {
       AnnotationSurfaceRegistry.AnnotationSurfaceRow methodRow,
       boolean mirrorAnswered,
       boolean methodSupplyEmpty) {
-    // The escape trigger is the BLANKET approximation (on
-    // facts-bearing files an import-position escape is javac-grounded
-    // and the consult admits, so the blanket trigger over-declines
-    // there: the threading-family residual).
+    // The escape trigger is the import-territory view: an
+    // import-position escape is javac-grounded and the consult
+    // admits; escapes OUTSIDE import territory suppress.
     if (mirrorAnswered || !methodSupplyEmpty
-        || !MintArbitrationImportGuards.unicodeEscapePresent(
+        || !MintArbitrationImportGuards.unicodeEscapeOutsideImports(
             question.scanner(), question.file())) {
       return false;
     }
@@ -541,7 +539,7 @@ final class FrameworkRouteValues {
       boolean mirrorAnswered) {
     if (row == null
         || mirrorAnswered
-        || !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
+        || !MintArbitrationImportGuards.unicodeEscapeOutsideImports(scanner, file)
         || !SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
             SourceMetadataScanner.maskAnnotationArguments(block),
             name, AnnotationSurfaceRegistry.canonicalSet(row))) {

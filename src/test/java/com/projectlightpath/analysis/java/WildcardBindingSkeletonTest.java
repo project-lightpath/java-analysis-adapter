@@ -739,6 +739,38 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * CR 5068448647: an import-POSITION escape is javac-grounded (the
+   * facts lane resolves the folded spelling), so the method-media
+   * decline's import-territory view KEEPS the qualified mapping's
+   * route with its produces value — only escapes OUTSIDE import
+   * territory suppress (the outside-escape twin pins that side).
+   */
+  @Test
+  void importPositionEscapeKeepsTheQualifiedSpringMethodMappingRoute()
+      throws IOException {
+    Path root = root("escape-import-position-spring-method-mapping");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import java.util.\\u004cist;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "@RestController\n"
+            + "@RequestMapping(\"/api\")\n"
+            + "public class Usage {\n"
+            + "  @org.springframework.web.bind.annotation.GetMapping(value = \"/items\","
+            + " produces = \"application/json\")"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = springRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertRouteProduces(facts, CALLEE, List.of("application/json"));
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the import-position escape admits like the escape-free twin "
+            + "— no marker: " + facts.frameworkFacts());
+  }
+
+  /**
    * The owner-authorized Spring class-media suppression (the CR-R12
    * mixed-block hole): a class block carrying BOTH a simple and a
    * qualified canonical RequestMapping supplies the path from the
@@ -1312,6 +1344,58 @@ final class WildcardBindingSkeletonTest {
     }
   }
 
+  /**
+   * CR 5068837812, the lane view: on the facts-null lane (a
+   * top-level statement drops every import fact) the FOLDED keyword
+   * entry STAYS in the single-type list — the guard reads the raw
+   * capture, never the ignorable-stripped value — while the plain
+   * spaced-static and keyword-dot spellings still never enter it.
+   */
+  @Test
+  void foldedStaticStaysInTheLaneWhileThePlainFormsDiscard()
+      throws IOException {
+    Path root = root("folded-static-lane");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "int probe = 1;\n"
+            + "import stat\u200Cic.other.Path;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage { }\n");
+    SourceMetadataScanner scanner =
+        WildcardTestHarness.scanner("folded-static-lane", root, temp);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    assertEquals(List.of("static.other.Path", "jakarta.ws.rs.Path"),
+        WildcardBindingResolution.singleTypeImportFqns(file, "Path"),
+        "the folded keyword entry competes beside the canonical import");
+    Path plainRoot = root("folded-static-plain-control");
+    write(plainRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "int probe = 1;\n"
+            + "import static other.Path;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage { }\n");
+    SourceMetadataScanner plainScanner =
+        WildcardTestHarness.scanner("folded-static-plain-control", plainRoot, temp);
+    assertEquals(List.of("jakarta.ws.rs.Path"),
+        WildcardBindingResolution.singleTypeImportFqns(
+            plainScanner.sourceFile("demo.Usage").orElseThrow(), "Path"),
+        "the plain spaced-static form never enters the list");
+    Path keywordRoot = root("folded-static-keyword-control");
+    write(keywordRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "int probe = 1;\n"
+            + "import static.other.Path;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class Usage { }\n");
+    SourceMetadataScanner keywordScanner =
+        WildcardTestHarness.scanner("folded-static-keyword-control", keywordRoot, temp);
+    assertEquals(List.of("jakarta.ws.rs.Path"),
+        WildcardBindingResolution.singleTypeImportFqns(
+            keywordScanner.sourceFile("demo.Usage").orElseThrow(), "Path"),
+        "the keyword-dot form still discards");
+  }
+
   @Test
   void commentMaskedImportCollectsNoReason() throws IOException {
     Path root = root("boundary-comment");
@@ -1376,6 +1460,35 @@ final class WildcardBindingSkeletonTest {
     assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE));
     assertTrue(routeDiagnostics(facts, CALLEE).contains("malformed_static_import:Path"),
         "the keyword-dot shape reaches the reason channel: "
+            + routeDiagnostics(facts, CALLEE));
+  }
+
+  /**
+   * CR 5068837812: on the facts-null lane (a top-level statement
+   * drops every import fact) the FOLDED keyword spelling
+   * (stat+U+200C+ic) stays a competing single-type entry — the
+   * keyword guard reads the raw capture, never the
+   * ignorable-stripped value — so the canonical jakarta Path import
+   * beside it fires the duplicate-import abstention, never a
+   * PROVEN_CANONICAL definite.
+   */
+  @Test
+  void foldedStaticImportCompetesAndAbstainsTheCanonicalProof()
+      throws IOException {
+    Path root = root("folded-static-competing");
+    write(root, "demo/Usage.java",
+        usage("int probe = 1;\n"
+            + "import stat\u200Cic.other.Path;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of("/api/items"));
+    assertEquals("route_values_wildcard_ambiguous", routeAbstentionCode(facts, CALLEE),
+        "the folded static entry competes - the duplicate abstention "
+            + "fires, never a proven canonical: " + facts.frameworkFacts());
+    assertTrue(routeDiagnostics(facts, CALLEE)
+            .contains("duplicate_single_type_import:Path"),
+        "the duplicate reason rides the fact-level slot: "
             + routeDiagnostics(facts, CALLEE));
   }
 

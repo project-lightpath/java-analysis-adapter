@@ -144,15 +144,45 @@ class MintArbitrationImportGuardsTerritoryTest {
   }
 
   @Test
-  void missingSemicolonSameLineCodeKeepsTheFailOpenCover() {
-    // PROBED: the missing-semicolon shape errors to javac (a sentinel
-    // fact), so the recovery-span extension reaches the next
-    // same-line semicolon and covers same-line code — the
-    // NEW-relative-to-the-blanket-baseline fail-open residual, pinned
-    // as observed (the ledger's tracking row).
-    assertFalse(blind("import a.B class Sample { @Quer\\u0079 int x; }"),
-        "pinned fail-open: the errored span's extension covers "
-            + "same-line code beyond the presumed terminator");
+  void missingSemicolonSameLineDeclarationStopsTheTerritory() {
+    // CR 5068448654: the recovery scan STOPS at the following
+    // declaration's keyword - the field's semicolon is never the
+    // import's terminator, the unestablished boundary keeps the
+    // territory at the span, and the body escape stays OUTSIDE
+    // (blind, the abstention direction - the pinned fail-open
+    // residual closes; the ledger's tracking row retires).
+    assertTrue(blind("import a.B class Sample { @Quer\\u0079 int x; }"),
+        "the recovery territory stops at the class keyword: the body "
+            + "escape is blind");
+  }
+
+  @Test
+  void recoveryScanDoesNotStopInsideAnIdentifier() {
+    // `classx` is ONE token - the keyword prefix inside an identifier
+    // never stops the scan, and the malformed tail still extends to
+    // the same-line terminator (the malformed-tail cover).
+    assertFalse(blind("import a.B classx\\u0043; class Sample { }"),
+        "an identifier carrying the keyword as a prefix does not stop "
+            + "the recovery scan");
+  }
+
+  @Test
+  void keywordBeforeTheTerminatorStopsTheRecoveryScan() {
+    // `class;` - the keyword token ends at the terminator itself, and
+    // the scan stops AT the keyword, never taking that semicolon as
+    // the import's (the exact-boundary shape).
+    assertTrue(blind("import a.B class; @Quer\\u0079 int x;"),
+        "the declaration keyword ends the extension even when the "
+            + "terminator immediately follows it");
+  }
+
+  @Test
+  void braceBeforeTheTerminatorStopsTheRecoveryScan() {
+    // An annotation-array `{` on the malformed line is a declaration
+    // boundary the keyword arm cannot see - the extension stops at
+    // the brace, and the in-brace escape stays outside the territory.
+    assertTrue(blind("import a.B @Ann({\\u0031}) class Sample { int x; }"),
+        "the opening brace ends the extension before the terminator");
   }
 
   @Test

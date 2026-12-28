@@ -888,6 +888,7 @@ class JavacQualifierDeclineAuthorityTest {
    * binding the qualified root, escape-free) still declines A - the
    * probe never keeps a proven-shadowed primary.
    */
+  @Tag("sootup")
   @Test
   void escapeDeclinedQualifiedPrimaryKeepsBothCandidates()
       throws IOException {
@@ -926,17 +927,20 @@ class JavacQualifierDeclineAuthorityTest {
         """);
     SemanticCallFacts facts =
         new JavaAnalysisAdapter().analyze(springContext("r14-primary-escape", files));
-    List<String> named = facts.frameworkFacts().stream()
+    List<SemanticCallFacts.Fact> primaryFacts = facts.frameworkFacts().stream()
         .filter(f -> f.relationshipType().equals("dependency_injection"))
         .filter(f -> f.caller().contains("widget"))
+        .toList();
+    assertTrue(primaryFacts.stream().noneMatch(
+            f -> f.certainty() == SemanticCallFacts.Certainty.DEFINITE),
+        "the multi-primary selection is non-DEFINITE: " + primaryFacts);
+    List<String> named = primaryFacts.stream()
         .map(f -> f.callee())
         .sorted()
         .toList();
     assertTrue(named.stream().anyMatch(c -> c.startsWith("demo.A"))
             && named.stream().anyMatch(c -> c.startsWith("demo.B")),
         "BOTH primary candidates are named - never B alone: " + named);
-    assertTrue(named.stream().noneMatch(c -> c.contains("DEFINITE")),
-        "the multi-primary selection is non-DEFINITE: " + named);
 
     java.util.Map<String, String> controlFiles = new java.util.LinkedHashMap<>(files);
     controlFiles.put("demo/A.java", """

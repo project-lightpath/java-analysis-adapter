@@ -216,6 +216,40 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
+   * The recovery boundary at the abstention seam: a MISSING-semicolon
+   * import followed by a same-line class declaration leaves the
+   * import boundary unestablishable — the territory stops at the
+   * declaration keyword, the body escape is BLIND, and the
+   * requesting-file abstention opens over the {@code @Query}
+   * redeclaration — never a classified backing on a file whose
+   * blindness the extended territory swallowed.
+   */
+  @Test
+  void missingSemicolonDeclarationBoundaryAbstainsTheQueryRedeclaration()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        import org.springframework.data.jpa.repository.Query;
+        import a.B public interface AccountRepository extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> { int \\u0078 = 1; @Query("select a from Account a") java.util.List<Account> findAll(); }
+        """));
+    SemanticCallFacts.Fact findAll =
+        delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
+        "the body escape beyond the unestablishable import boundary is "
+            + "blind — the requesting-file abstention fires, never a "
+            + "classified backing on the swallowed-escape file");
+    assertEquals(
+        "spring-data-proxy:demo.AccountRepository#findAll",
+        findAll.callee(),
+        "the abstention's proxy identity");
+    assertTrue(findAll.evidence().stream()
+            .anyMatch(evidence -> "spring_data_query_admission_declined"
+                .equals(evidence.attributes().get("diagnosticCode"))),
+        "the decline's machine-readable marker rides the fact: "
+            + findAll.evidence());
+  }
+
+  /**
    * The qualified-path arm parity: an import-position escape (the
    * folded {@code java.util.\u004cist}) no longer declines a qualified
    * {@code @Query} — the qualified-canonical consult rides the same

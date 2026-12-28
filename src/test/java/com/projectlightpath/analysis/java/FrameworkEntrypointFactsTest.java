@@ -9136,6 +9136,38 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * CR 5068448637 sweep, the CLASS-level sibling probe: an escape
+   * added to the wildcard-imported {@code @Vetoed} shape (K53) still
+   * EMITS — the class-level veto is canonical-binding-driven (a
+   * simple occurrence counts only through a canonical single-type
+   * import), so no escape-mediated marginal loss exists at this
+   * consumer: the wildcard blindness is the K53/FV10 family
+   * over-approximation, escape or not. Receipt, not a fix.
+   */
+  @Test
+  void classLevelWildcardVetoedWithEscapeStillEmits() throws IOException {
+    Path root = quarkusRoot("quarkus-k53-esc/src/main/java");
+    write(root, "demo/WildcardVetoedEscConsumer.java", """
+        package demo;
+        import jakarta.enterprise.inject.*;
+        import io.quarkus.vertx.ConsumeEvent;
+        @Vetoed
+        public class WildcardVetoedEscConsumer {
+          int \\u0061ux = 1;
+          @ConsumeEvent("orders")
+          public void onEvent(String message) { }
+        }
+        """);
+
+    List<AnalysisContext.FrameworkMetadata> metadata = List.of(
+        metadata("quarkus-consume-event-annotations"));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root, metadata);
+    assertEquals(1, entrypoints(facts, "demo.WildcardVetoedEscConsumer#onEvent").size(),
+        "the class-level wildcard blindness is escape-invariant (the "
+            + "K53 family); facts: " + facts.frameworkFacts());
+  }
+
+  /**
    * K54 (PIN): the token `Vetoed` ONLY inside an annotation argument
    * on the class's own type block (`@SuppressWarnings("Vetoed")`) ⇒
    * the consumer fact STILL EMITS — the veto check reads the
@@ -25021,6 +25053,51 @@ final class FrameworkEntrypointFactsTest {
         "the escape-bearing file's textual qualified veto re-arms");
   }
 
+  /**
+   * CR 5068448637: a SIMPLE {@code @VetoedProducer} over the on-demand
+   * import on an ESCAPE-BEARING file still vetoes — the wildcard
+   * consult declines its whole path for such files (the arbiter's
+   * fail-close), and a lost veto MINTS the producer's bean evidence
+   * (the one false-DEFINITE direction at this consumer), so any
+   * simple occurrence in an escape-bearing file re-arms the veto —
+   * the qualified fallback's own decline direction.
+   */
+  @Test
+  void arcMethodVetoEscapeBearingWildcardSimpleStillVetoes()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-arc-method-veto-escwild/src/main/java");
+    write(root, "demo/WidgetVeto.java", """
+        package demo;
+        public class WidgetVeto { }
+        """);
+    write(root, "demo/HostVetoEscWildcard.java", """
+        package demo;
+        import io.quarkus.arc.*;
+        import jakarta.enterprise.inject.Produces;
+        public class HostVetoEscWildcard {
+          int \\u0061ux = 1;
+          @VetoedProducer
+          @Produces
+          WidgetVeto make() { return null; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        root, "quarkus-arc-method-veto-escwild", 21);
+    SourceMetadataScannerState.SourceFile host = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString()
+            .equals("HostVetoEscWildcard.java"))
+        .findFirst().orElseThrow();
+    String owner = scanner.ownerTypeFor(host,
+        SourceMetadataScanner.methods(host).stream()
+            .filter(m -> m.name().equals("make")).findFirst().orElseThrow());
+    assertTrue(ArcVetoScanning.isArcVetoedProducerMethod(
+            scanner, host, owner,
+            SourceMetadataScanner.methods(host).stream()
+                .filter(m -> m.name().equals("make"))
+                .findFirst().orElseThrow().annotationBlock()),
+        "the simple spelling over the wildcard on an escape-bearing "
+            + "file still vetoes");
+  }
 
   /**
    * K425 (CodeRabbit round 16, thread 5033862028): a missing

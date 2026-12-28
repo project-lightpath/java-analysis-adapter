@@ -145,7 +145,11 @@ final class QualifiedCanonicalResolution {
               scanner, file, ownerTypeName, !headerScoped).contains(root)) {
         return true;
       }
-      if (!scanner.samePackageTypeCandidates(root, file).isEmpty()) {
+      // 5068837802: the file-level walk rides the fileScoped memo -
+      // the qualified consult re-runs it per occurrence.
+      if (MintArbitrationImportGuards.fileScoped(
+          scanner, file, root, "samePackage",
+          () -> !scanner.samePackageTypeCandidates(root, file).isEmpty())) {
         return true;
       }
     }
@@ -177,7 +181,11 @@ final class QualifiedCanonicalResolution {
     return wildcardCdiImporter
         && !SourceMetadataScannerTextLayer05.explicitCdiProducerImport(file)
         && scanner != null
-        && !scanner.samePackageTypeCandidates("Produces", file).isEmpty();
+        // 5068837802: the file-level walk rides the fileScoped memo -
+        // cdiProducerAnnotation re-consults it for every method.
+        && MintArbitrationImportGuards.fileScoped(
+            scanner, file, "Produces", "samePackage",
+            () -> !scanner.samePackageTypeCandidates("Produces", file).isEmpty());
   }
 
   private QualifiedCanonicalResolution() {}

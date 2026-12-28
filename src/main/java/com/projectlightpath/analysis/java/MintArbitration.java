@@ -301,10 +301,14 @@ final class MintArbitration {
    * DECLINES the whole wildcard path for a requesting file whose RAW
    * source contains any eligible escape (fail-closed — the drop covers
    * all three shapes at once, k368/k369/k370 pin the declines).
-   * Residuals, both decline-direction and receipted (PLAN-353 §7):
+   * Residuals, each scoped by consumer direction:
    * (a) the drop over-declines a file with an escape ANYWHERE (a string
-   * literal, an even-backslash-escaped spelling) — a missed wildcard
-   * admit, never a false DEFINITE; (b) CROSS-FILE blindness: an
+   * literal, an even-backslash-escaped spelling) — for the
+   * ADMISSION consumers a missed wildcard admit, never a false
+   * DEFINITE; the VETO consumers invert the direction (a declined
+   * admit drops a veto and MINTS bean evidence), which is why
+   * ArcVetoScanning re-arms its vetoes through its own escape
+   * fallback; (b) CROSS-FILE blindness: an
    * escape-spelled DECLARATION in a consulted sibling file (a
    * same-package candidate, an inherited-member chain file, a
    * single-static holder) is invisible to the tree's declared-type

@@ -165,20 +165,28 @@ final class ArcVetoScanning {
             file, owner, block, "VetoedProducer",
             VETOED_PRODUCER_CANONICAL_NAMES, false)
             .isEmpty();
-    // The same fail-armed fallback as the class-level veto: a
-    // QUALIFIED canonical VetoedProducer occurrence on an
-    // escape-bearing file vetoes. RESIDUAL (the same fail-open
-    // class as the class-level helper): a SIMPLE
-    // spelling whose canonical import is escape-spelled is invisible
-    // to every arm here (the raw occurrence scan, the qualified-only
-    // fallback, and the wildcard consult's escape guard), so the
-    // veto is lost on that one shape.
+    // The same fail-armed fallback as the class-level veto: on an
+    // escape-bearing file a QUALIFIED canonical occurrence vetoes,
+    // and a SIMPLE occurrence vetoes too — the wildcard consult
+    // declines its whole path for such files, and a lost veto MINTS
+    // the producer's bean evidence (the false-DEFINITE direction at
+    // this consumer), so the veto is kept instead. RESIDUAL (the
+    // fail-open shape every textual arm here shares): an
+    // escape-formed SPELLING of the annotation name itself is
+    // invisible to the occurrence scans (the tree-wide decoder
+    // family).
+    boolean escapeBearing =
+        MintArbitrationImportGuards.unicodeEscapePresent(scanner, file);
     if (canonicalVeto
         || vetoDeclinedByUnresolvedRoot(
             scanner, file, block, "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES)
-        || (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
-            && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-                block, "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES))) {
+        || (escapeBearing
+            && (SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+                    block, "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES)
+                || SourceMetadataScanner.annotationOccurrences(
+                        block, "VetoedProducer").stream()
+                    .anyMatch(occurrence -> SourceMetadataScanner.annotationType(
+                        occurrence.source()).equals("VetoedProducer"))))) {
       return true;
     }
     return MintArbitration.wildcardSimpleNameAdmitted(

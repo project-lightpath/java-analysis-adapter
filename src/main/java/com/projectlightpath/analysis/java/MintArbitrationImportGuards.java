@@ -270,6 +270,9 @@ final class MintArbitrationImportGuards {
     return false;
   }
 
+  private static final String[] DECLARATION_TYPE_KEYWORDS = {
+      "class", "interface", "enum", "record"};
+
   /**
    * The statement territory's end: the span itself when the statement
    * was TERMINATED — either the raw tail already reaches its own
@@ -280,7 +283,13 @@ final class MintArbitrationImportGuards {
    * means javac completed the statement — every legal import ends
    * with its semicolon, folded spellings included, so a folded
    * {@code \u003B} terminator needs no raw decoding); else the first
-   * same-line semicolon for the incomplete recovery spans; a missing
+   * same-line semicolon for the incomplete recovery spans — but the
+   * extension never crosses a declaration boundary: a type keyword
+   * token (class, interface, enum, record — a keyword segment inside
+   * a longer identifier is one token and never a boundary) or
+   * {@code '{'} ends the extension with the span as-is (a following
+   * declaration's semicolon is never the import's terminator — the
+   * boundary is unestablished and blindness is retained); a missing
    * terminator keeps the span as-is.
    */
   private static long territoryEnd(
@@ -294,12 +303,40 @@ final class MintArbitrationImportGuards {
       if (c == ';') {
         return scan + 1;
       }
+      if (c == '{' || declarationKeywordStartsAt(source, scan)) {
+        return end;
+      }
       if (c == '\n' || c == '\r') {
         break;
       }
       scan++;
     }
     return end;
+  }
+
+  /**
+   * A type-declaration keyword token starting at {@code scan} — the
+   * keyword delimited on BOTH sides: an identifier carrying it as a
+   * prefix or suffix ({@code classx}, {@code xclass}) is ONE token
+   * and never stops the recovery scan.
+   */
+  private static boolean declarationKeywordStartsAt(String source, int scan) {
+    for (String keyword : DECLARATION_TYPE_KEYWORDS) {
+      if (!source.startsWith(keyword, scan)) {
+        continue;
+      }
+      int after = scan + keyword.length();
+      if (after < source.length()
+          && Character.isJavaIdentifierPart(source.charAt(after))) {
+        return false;
+      }
+      if (scan > 0
+          && Character.isJavaIdentifierPart(source.charAt(scan - 1))) {
+        return false;
+      }
+      return true;
+    }
+    return false;
   }
 
   /**

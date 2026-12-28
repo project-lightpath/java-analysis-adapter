@@ -955,11 +955,14 @@ final class WildcardBindingResolution {
    * (legal Java, JLS 7.5.1). The SPACED static form never matches (the
    * name group cannot cross the keyword's trailing space); the
    * KEYWORD-DOT form yields a {@code static.}-prefixed pseudo-FQN that
-   * is excluded ({@code static} is a keyword, never a package — the
-   * static scan classifies the shape); a ONE-SEGMENT name (an illegal
-   * type import) is excluded and the site falls to the abstention
-   * guard. The unicode-escape dot is invisible here (the registered
-   * PLAN-250 §10.3 residual family).
+   * is excluded when the CAPTURED spelling carries the keyword raw
+   * ({@code static} is a keyword, never a package — the static scan
+   * classifies the shape; a FOLDED spelling, ignorable characters
+   * inside the keyword, guards clean and stays a COMPETING entry
+   * whose duplicate fires the abstention); a ONE-SEGMENT name (an
+   * illegal type import) is excluded and the site falls to the
+   * abstention guard. The unicode-escape dot is invisible here (the
+   * registered unicode-escape-dot residual family).
    */
   static List<String> singleTypeImportFqns(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
@@ -992,6 +995,16 @@ final class WildcardBindingResolution {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
+      // 5068837812: the keyword guard reads the WHITESPACE-STRIPPED
+      // RAW capture - the ignorable-character normalization runs
+      // AFTER it, so a folded keyword spelling (stat+U+200C+ic)
+      // stays a competing entry and keeps the duplicate-import
+      // abstention armed.
+      String spelled = matcher.group(1).replaceAll("\\s+", "");
+      if (spelled.startsWith("static.")) {
+        // static.-prefixed: the keyword-dot static form.
+        continue;
+      }
       // The IGNORABLE-CHARACTER normalization — the four-case
       // compile-battery receipt at the sibling capture above (no
       // mechanism claimed): stripping \\s AND
@@ -1003,10 +1016,9 @@ final class WildcardBindingResolution {
       String imported =
           SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       int dot = imported.lastIndexOf('.');
-      if (dot <= 0 || imported.startsWith("static.")) {
+      if (dot <= 0) {
         // dot == -1: a one-segment (illegal) type import; dot == 0
         // cannot occur (the name group starts with an identifier).
-        // static.-prefixed: the keyword-dot static form.
         continue;
       }
       if (imported.substring(dot + 1).equals(simpleName)) {
