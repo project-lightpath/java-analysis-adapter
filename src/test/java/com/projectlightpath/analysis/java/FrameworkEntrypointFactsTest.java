@@ -11732,10 +11732,10 @@ final class FrameworkEntrypointFactsTest {
    * declarations render one ownerTypeName — the nested {@code Top.X}
    * and the top-level {@code Top$X} both render "demo.Top$X" (the
    * literal-$ collision family's receipt). FIXTURE NOTE: the pair is
-   * javac-illegal as a UNIT (the round-26 probe: "duplicate class:
+   * javac-illegal as a UNIT (javac-probed: "duplicate class:
    * demo.Top.X" — the binary names collide), so the javac receipt
-   * lives in the h25f probe WITHOUT the colliding top-level: the
-   * occurrence inside Top.X's body is shadowed by Top.X.Produces
+   * lives in the collision-free probe WITHOUT the colliding
+   * top-level: the occurrence inside Top.X's body is shadowed by Top.X.Produces
    * ("incompatible types: Top.X.Produces cannot be converted to
    * Annotation" — scope-bound, JLS 6.4.1). The cell pins the ADAPTER
    * arm only: on the collision input the identity tie FAILS CLOSED

@@ -191,12 +191,11 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
    * (K154); straddle shapes DELIBERATELY over-shadow
    * (precision loss, never a false definite).
    */
-  // REGISTERED RESIDUAL (D19/D20, owner; transplant-required,
-  // receipted to #431): the no-encloser arm returns TRUE (the
-  // vacuous top-level pass) — the cross-slice divergence (the S2b
-  // slice's owner-side narrowing of that pass) is registered with
-  // the owner in #431; this transplant carries the predicate
-  // as-designed.
+  // REGISTERED RESIDUAL (D19/D20, owner; transplant-required): the
+  // no-encloser arm returns TRUE (the vacuous top-level pass) — the
+  // cross-slice divergence (the S2b slice's owner-side narrowing of
+  // that pass) is registered with the owner; this transplant carries
+  // the predicate as-designed.
   // PROBE RECEIPT (S2a round, pinned 17.0.21.1+2): the anyMatch is
   // VACUOUS on its own motivating render-collision shape — a local
   // class L declared in Top renders "p.Top$1L" at its own start (the
@@ -206,8 +205,8 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
   // of L with ownerTypeName "p.Top$1L" (a top-level literal-$ type
   // NOT in L's scope) reads TRUE — the false-shadow direction (the
   // deliberate over-shadow). The fix (a self-match exclusion) is
-  // REGISTERED as the owner's follow-up in #431; behavior is
-  // unchanged here per the owner disposition.
+  // REGISTERED as the owner's follow-up; behavior is unchanged here
+  // per the owner disposition.
   // PERF RECEIPT (render-collision family): the double typeDeclarations
   // materialization + the per-owner typeContaining recompute is
   // quadratic-plus; the per-scanner memoization follow-up owns it.
