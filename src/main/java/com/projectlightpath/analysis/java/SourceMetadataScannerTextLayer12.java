@@ -481,15 +481,18 @@ static boolean hasModifier(String block, String modifier) {
                 && !MintArbitration.unparsedImportMentions(scanner, file, "Produces")
                 // DECLINE CORRECTION (#419): the WILDCARD-DEPENDENT
                 // admit declines on an escape-bearing requesting file —
-                // the BLANKET view, mirroring the arbiter's own conjunct
-                // (wildcardSimpleNameAdmitted:416): an escape-folded
+                // the BLANKET view, mirroring the arbiter's own
+                // always-run conjunct at wildcardSimpleNameAdmitted's
+                // tail: an escape-folded
                 // single-type import naming Produces is invisible to
                 // every raw conjunct here (the relevance check, the
                 // shadow arms, and the unparsed probe all read the
                 // unfolded text), so the admit would mint a producer
                 // whose binding an escaped import owns. The QUALIFIED
-                // contains arm is covered by QCR's own always-run
-                // decline. NO scanner-null gate: the guard reads the
+                // contains arm consults QCR, whose own escape decline
+                // (the facts-gated view, the consult's first conjunct)
+                // owns that arm's fail-close. NO scanner-null gate: the
+                // guard reads the
                 // FILE's raw source, so the degradation call shape
                 // fail-closes too (PLAN-419 §2.1). Interim-dead: the
                 // conjunct's discriminating cells (m2c/m2e) ride 2a
