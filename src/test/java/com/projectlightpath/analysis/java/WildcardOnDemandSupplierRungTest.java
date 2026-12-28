@@ -3083,9 +3083,13 @@ final class WildcardOnDemandSupplierRungTest {
    * p.Outer.Inner, extractable=true — the wildcard lives in the
    * QUALIFIER's type arguments; javac attributes "cannot select a
    * static class from a parameterized type" on the qualifier
-   * selection. The NESTED argument form
-   * {@code G<p.Outer<?>.Inner>} is legal Java and must NOT flag —
-   * only the entry-level member-select descends.
+   * selection (a STATIC member's — the inner-class variant rides
+   * the registered over-reject). The NESTED argument form
+   * {@code G<p.Outer<?>.Inner>} with a NON-STATIC Inner is legal
+   * Java and must NOT flag; its STATIC-member variant is
+   * 'cannot select...' rejected but argument-position — the
+   * registered residual. Only the entry-level member-select
+   * descends.
    */
   @Test
   void sameFilePermitsOmittedQualifiedWildcardSiblingRetains()
@@ -3115,13 +3119,15 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: the QUALIFIER-WILDCARD shape on the IMPLEMENTS lane —
-   * a modifier-clean class sibling implementing a member selected
-   * from a parameterized qualifier — REJECTS the permits-omitted
-   * sweep — assertFalse on sealedSuperinterfaceAdmits (the lane-parity
-   * twin of the extends cell above: the pre-check consults BOTH
-   * entry lists, and the implements-list variant must reject
-   * identically). javac: "cannot select a static class from a
-   * parameterized type" on the STATIC-member selection.
+   * a modifier-clean class sibling implementing a STATIC NESTED
+   * INTERFACE selected from a parameterized qualifier — REJECTS the
+   * permits-omitted sweep — assertFalse on sealedSuperinterfaceAdmits
+   * (the lane-parity twin of the extends cell above: the pre-check
+   * consults BOTH entry lists, and the implements-list variant must
+   * reject identically). The IFACE target keeps the fixture
+   * unconfounded: a static nested interface in an implements clause
+   * is kind-legal, so the ONLY rejection is the qualifier rule —
+   * javac: "cannot select a static class from a parameterized type".
    */
   @Test
   void sameFilePermitsOmittedQualifiedWildcardImplementsSiblingRetains()
@@ -3134,10 +3140,10 @@ final class WildcardOnDemandSupplierRungTest {
             + "}\n"
             + "public non-sealed class C implements SI {\n"
             + "}\n"
-            + "non-sealed class Sib implements p.Outer<?>.Inner, SI {\n"
+            + "non-sealed class Sib implements p.Outer<?>.Iface, SI {\n"
             + "}\n"
             + "class Outer<T> {\n"
-            + "  public static class Inner {\n"
+            + "  public interface Iface {\n"
             + "  }\n"
             + "}\n");
     Assertions.assertFalse(
@@ -3169,7 +3175,7 @@ final class WildcardOnDemandSupplierRungTest {
             + "}\n"
             + "public non-sealed class C implements SI {\n"
             + "}\n"
-            + "non-sealed class Sib extends Wrap<p.Outer<?>.Inner> {\n"
+            + "class Sib extends Wrap<p.Outer<?>.Inner> {\n"
             + "}\n"
             + "non-sealed class Wrap<W> implements SI {\n"
             + "}\n"

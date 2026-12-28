@@ -87,7 +87,7 @@ import org.junit.jupiter.api.Test;
  * NAME (the issue's parse-only matching rule): a same-named private helper
  * would satisfy the rule without being the index accessor, and a
  * same-named method on a non-TypeFacts receiver fires the rule
- * spuriously — fail-closed, never fail-open. The allowlist is keyed by
+ * spuriously (a violation, never a silent pass). The allowlist is keyed by
  * simple FILE name, unique today.
  * The simple-name keys are uniqueness-ASSERTED by the scan (a second
  * same-named file under src/main/java fails the cell loudly instead of

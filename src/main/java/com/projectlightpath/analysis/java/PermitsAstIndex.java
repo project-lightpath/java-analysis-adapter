@@ -105,14 +105,19 @@ final class PermitsAstIndex {
    * every supertype position at attribution time (parse-clean) —
    * {@code arrayPresent}  is the ONLY never-admitted marker
    * an array entry carries; the extractable-keyed filters never
-   * see it by name. {@code wildcardPresent}  is set
-   * when the entry's OWN (first-level) type arguments contained a
-   * wildcard ({@code I<?>} reduces to {@code I}; a DIRECT argument
-   * wildcard is javac-rejected in every supertype clause position
-   * while NESTED wildcards like {@code I<L<?>>} are legal Java
-   * and must not flag): the entry is present-but-never-admitted,
-   * the same observable as {@code extractable == false} at the
-   * entry-based consumers.
+   * see it by name. {@code wildcardPresent} is set when the entry
+   * carries a WILDCARD javac rejects in a supertype position: in the
+   * entry's OWN (first-level) type arguments ({@code I<?>} reduces
+   * to {@code I}; a DIRECT argument wildcard is javac-rejected in
+   * every supertype clause position while NESTED wildcards like
+   * {@code I<L<?>>} are legal Java and must not flag), or in the
+   * QUALIFIER CHAIN of an entry-level member-select
+   * ({@code p.Outer<?>.Inner} and its parameterized-wrapper /
+   * annotation-wrapped variants — a STATIC member's selection from a
+   * parameterized qualifier is javac-rejected; the inner-class
+   * variant rides the registered over-reject). Either way the entry
+   * is present-but-never-admitted, the same observable as
+   * {@code extractable == false} at the entry-based consumers.
    */
   record SupertypeEntry(
       boolean simple, String spelling, String dottedForm, long start,
@@ -553,15 +558,17 @@ final class PermitsAstIndex {
   }
 
   /**
-   * True when the type expression carries a DIRECT type-argument
-   * WILDCARD: javac rejects a first-level argument wildcard in every
-   * supertype clause position at ATTRIBUTION time (parse-clean — the
-   * JLS grammar's ClassType TypeArguments accept wildcards; the
-   * rejection is the "unexpected type" attribution error, the
-   * SupertypeEntry class receipt's own classification) — a class's
-   * implements and an interface's or class's extends. PERMITS
-   * entries never reach this scan (they flow through
-   * {@code permitsEntry}, which marks only the
+   * True when the type expression carries a WILDCARD javac rejects
+   * in a supertype position — the entry's own DIRECT type-argument
+   * list (a class's implements, an interface's or class's extends),
+   * or the QUALIFIER CHAIN of an entry-level member-select
+   * (p.Outer<?>.Inner and its parameterized-wrapper and
+   * annotation-wrapped variants): javac rejects a first-level
+   * argument wildcard in every supertype clause position at
+   * ATTRIBUTION time (parse-clean — the JLS grammar's ClassType
+   * TypeArguments accept wildcards; the rejection is the "unexpected
+   * type" attribution error). PERMITS entries never reach this scan
+   * (they flow through {@code permitsEntry}, which marks only the
    * non-identifier/empty-render shapes malformed; a qualified
    * wildcard permits entry lands as a well-formed entry carrying
    * the wildcard verbatim in its spelling — the permits-lane gates
@@ -624,13 +631,14 @@ final class PermitsAstIndex {
       }
     }
     // The parameterized wrapper's BASE may itself be an entry-level
-    // member-select (p.Outer<?>.Inner<String>) — the wrapper's own
-    // arguments are scanned above, the base's qualifier below. A
-    // legal generic entry's base is an identifier or an
-    // unparameterized member-select, so this cannot flag legal
-    // nested-argument wildcards.
-    return parameterized.getType() instanceof MemberSelectTree
-        && containsWildcard(parameterized.getType());
+    // member-select (p.Outer<?>.Inner<String>), possibly
+    // annotation-wrapped (p.Outer<?>.@A Inner<String>) — the
+    // wrapper's own arguments are scanned above, the base below;
+    // containsWildcard unwraps annotations at every level. A legal
+    // generic entry's base is an identifier or an unparameterized
+    // member-select, so this cannot flag legal nested-argument
+    // wildcards.
+    return containsWildcard(parameterized.getType());
   }
 
   /**
@@ -652,13 +660,19 @@ final class PermitsAstIndex {
    * the argument-position parameterized selection
    * ({@code Wrap<p.Outer<?>.Inner>} with a STATIC Inner) — the last
    * two "cannot select a static class from a parameterized type";
-   * (b) an OVER-REJECT INSIDE the wildcard kind — a NON-STATIC
-   * inner class selected within its enclosing context
+   * the class is GENERIC — any depth of parameterized-qualifier or
+   * argument-position selection beyond a first-level wildcard (the
+   * deeper chains {@code p.G<p.Outer<?>.Inner>.Inner} included)
+   * rides it; (b) OVER-REJECTS INSIDE the wildcard kind — a
+   * NON-STATIC inner class selected within its enclosing context
    * ({@code class Outer<T> { class Inner {} class Inner2 extends
    * Outer<?>.Inner {} }}) is LEGAL Java yet flagged, the parse-level
-   * scan blind to the target's staticness — retain, the safe
-   * direction, never a false DEFINITE.
-   * */
+   * scan blind to the target's staticness; and the ANNOTATED
+   * member-segment variant under a parameterized qualifier
+   * ({@code p.Outer<?>.@A Inner<String>}) reads javac-ACCEPTED
+   * under 17.0.21.1+2 where its plain form rejects — the flag
+   * covers both, retain, the safe direction, never a false DEFINITE.
+   */
   static boolean anyNeverAdmitted(List<SupertypeEntry> entries) {
     for (SupertypeEntry entry : entries) {
       if (entry.wildcardPresent() || entry.arrayPresent()) {
@@ -673,8 +687,12 @@ final class PermitsAstIndex {
    * name-admissible entries only: extractable and non-wildcard
    * (arrays are never extractable, so extractability alone excludes
    * them; the wildcard conjunct is load-bearing — a wildcard entry
-   * IS extractable, probe receipt pinned 17.0.21.1+2). Never-admitted
-   * entries are INVISIBLE to naming/matching by construction.
+   * IS extractable, unlike an array). The two
+   * ENTRY-LEVEL kinds' never-admitted entries are INVISIBLE to
+   * naming/matching by construction; the REGISTERED RESIDUALS at
+   * {@code anyNeverAdmitted} (the argument-level and
+   * parameterized-qualifier shapes) are javac-rejected yet still
+   * admitted here — the kinds' boundary, registered above.
    * PRESENCE-class consumers must keep reading the RAW list: {@code
    * class C implements int} parses CLEAN and its entry carries NO
    * wildcard and NO array flag — an excluding view here would stop

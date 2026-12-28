@@ -1873,13 +1873,16 @@ final class WildcardBindingSuppliers {
     boolean recordOrEnumPrefix = !annotationPrefix
         && WildcardBindingUniverse.declaresRecordOrEnum(
             prefixType.file(), prefixType.declarationStart());
-    //: a WILDCARD-bearing implements entry is present-but-
+    // A never-admitted implements entry (WILDCARD or ARRAY — the
+    // legacy-named implementsWildcardPresent delegates to
+    // anyNeverAdmitted and covers both kinds) is present-but-
     // never-admitted — the implements clause reads NON-PARSEABLE
     // (retain), presence preserved. BOTH lanes: the facts arm reads
-    // the parsed wildcardPresent flag; the TEXTUAL fallback reads the
-    // clause SLICE — implementsNames strips the generic arguments
-    // (`I<?>` reads the clean "I"), so a `?` in the masked/stripped
-    // implements slice is the wildcard's only textual trace.
+    // the parsed flags; the TEXTUAL fallback reads the clause SLICE —
+    // implementsNames strips the generic arguments (`I<?>` reads the
+    // clean "I"), so a `?` in the masked/stripped implements slice is
+    // the wildcard's only textual trace (the array's textual twin
+    // rides the present-empty gate below).
     if (prefixFacts != null
         ? implementsWildcardPresent(prefixFacts)
         : WildcardBindingUniverse.textualWildcardInClauses(
