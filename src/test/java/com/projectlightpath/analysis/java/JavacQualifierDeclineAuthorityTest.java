@@ -41,8 +41,10 @@ import org.junit.jupiter.api.parallel.Isolated;
  * their call-site flips are protective-only. The flag-off arm keeps the
  * textual answer for the ESCAPE-SPELLED-NAME shapes (the opt-out golden
  * stays non-vacuous), while the escape-declined qualified canonical and
- * truncated-lookalike classes are voiced on every uncorrelated lane
- * (the fallback cells below pin both).
+ * truncated-lookalike classes are voiced on every uncorrelated SPRING
+ * lane — the QUARKUS parameter lane rides the same synthesized consult
+ * but keeps the receipted unguarded null-file mint (guarded=false, the
+ * conjunct cannot arm; the fallback cells below pin each arm).
  *
  * <p>Same-thread and {@link Isolated isolated}: the class writes the
  * {@code flpath.java.symbolindex} flag, which production scan code reads.
