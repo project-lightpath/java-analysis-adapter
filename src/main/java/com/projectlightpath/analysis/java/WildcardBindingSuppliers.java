@@ -1873,9 +1873,9 @@ final class WildcardBindingSuppliers {
     boolean recordOrEnumPrefix = !annotationPrefix
         && WildcardBindingUniverse.declaresRecordOrEnum(
             prefixType.file(), prefixType.declarationStart());
-    // A never-admitted implements entry (WILDCARD or ARRAY — the
-    // legacy-named implementsWildcardPresent delegates to
-    // anyNeverAdmitted and covers both kinds) is present-but-
+    // A never-admitted implements entry (WILDCARD or ARRAY —
+    // implementsNeverAdmittedPresent delegates to anyNeverAdmitted
+    // and covers both kinds) is present-but-
     // never-admitted — the implements clause reads NON-PARSEABLE
     // (retain), presence preserved. BOTH lanes: the facts arm reads
     // the parsed flags; the TEXTUAL fallback reads the clause SLICE —
@@ -1884,7 +1884,7 @@ final class WildcardBindingSuppliers {
     // the wildcard's only textual trace (the array's textual twin
     // rides the present-empty gate below).
     if (prefixFacts != null
-        ? implementsWildcardPresent(prefixFacts)
+        ? implementsNeverAdmittedPresent(prefixFacts)
         : WildcardBindingUniverse.textualWildcardInClauses(
             preparedHeader)) {
       return Boolean.FALSE;
@@ -2025,7 +2025,7 @@ final class WildcardBindingSuppliers {
    * loop directly, so an escaped {@code \u0069mplements} ENTRY
    * reaches the gates the textual slice could not see. The wildcard
    * conjunct is masked end-to-end: every consumer of this list sits
-   * behind {@code prefixClauseShapeRejects}'s implementsWildcardPresent
+   * behind {@code prefixClauseShapeRejects}'s implementsNeverAdmittedPresent
    * consult, which fires FIRST — the mixed clause {@code implements
    * I<?>, J} is rejected there and never reaches the admission loops
    * (the r6a-qualified-wildcard cell pins the order).
@@ -2046,17 +2046,17 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   *: a WILDCARD- or ARRAY-bearing implements entry is
+   * A WILDCARD- or ARRAY-bearing implements entry is
    * present-but-never-admitted — the implements clause reads
    * NON-PARSEABLE (retain); the same observable the extends half's
    * factsExtendsClause produces. Interface prefixes are exempt (their
    * implementsEntries ARE the extends list, consumed by the extends
-   * half). Detection is {@code anyNeverAdmitted} (#448); the
-   * extractable conjunct is dropped: the never-admitted flag rides
-   * the entry's own shape, and no parse-clean non-extractable entry
-   * escapes it.
+   * half). Detection is {@code anyNeverAdmitted} (#448) — both kinds,
+   * matching the method name; the extractable conjunct is dropped: the
+   * never-admitted flag rides the entry's own shape, and no
+   * parse-clean non-extractable entry escapes it.
    */
-  private static boolean implementsWildcardPresent(
+  private static boolean implementsNeverAdmittedPresent(
       PermitsAstIndex.TypeFacts facts) {
     if (facts.kind() == com.sun.source.tree.Tree.Kind.INTERFACE) {
       return false;

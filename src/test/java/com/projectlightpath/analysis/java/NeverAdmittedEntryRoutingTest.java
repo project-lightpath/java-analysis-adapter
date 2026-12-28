@@ -106,6 +106,9 @@ import org.junit.jupiter.api.Test;
  * components, never as invocations.
  */
 class NeverAdmittedEntryRoutingTest {
+  @org.junit.jupiter.api.io.TempDir
+  Path temp;
+
   /** The raw entry-list record accessors the invariant guards. */
   private static final Set<String> RAW_ENTRY_READS =
       Set.of("implementsEntries", "extendsEntries");
@@ -134,11 +137,75 @@ class NeverAdmittedEntryRoutingTest {
     List<String> violations = new ArrayList<>();
     scanSources(Path.of("src", "main", "java"), violations);
     assertTrue(violations.isEmpty(),
-        "ungated raw entry-list consumer(s) — every read of"
+        "the routing invariant is violated — every read of"
             + " implementsEntries()/extendsEntries() outside"
             + " PermitsAstIndex must route through anyNeverAdmitted or"
             + " admissibleEntries in the same method body, or be an"
-            + " allowlisted PRESENCE reader: " + violations);
+            + " allowlisted PRESENCE reader; each violation below"
+            + " carries its own class: " + violations);
+  }
+
+  /**
+   * The in-tree discriminator: a scratch tree carrying one ungated
+   * raw consumer must be NAMED by the scan — the detection arms
+   * (ungated read, allowlist rider, missing accessor) are exercised
+   * against tree CONTENTS, not just the all-green production scan
+   * above.
+   */
+  @Test
+  void scratchTreeUngatedConsumerIsNamedByTheScan()
+      throws IOException {
+    Path root = temp.resolve("scratch-src");
+    Path pkg = root.resolve("com/projectlightpath/analysis/java");
+    Files.createDirectories(pkg);
+    // The scan-visibility and allowlist guards require these names:
+    // the index, the two consumer files, and the three allowlisted
+    // PRESENCE methods (raw reads without accessors — the allowlist
+    // rows must each match).
+    Files.writeString(pkg.resolve("PermitsAstIndex.java"), """
+        package com.projectlightpath.analysis.java;
+        """);
+    Files.writeString(pkg.resolve("WildcardBindingSuppliers.java"), """
+        package com.projectlightpath.analysis.java;
+
+        final class WildcardBindingSuppliers {
+          static boolean inheritedChainSupplies(
+              PermitsAstIndex.TypeFacts f) {
+            return !f.implementsEntries().isEmpty();
+          }
+
+          static boolean presentButEmptyImplementsEitherLane(
+              PermitsAstIndex.TypeFacts f) {
+            return !f.implementsEntries().isEmpty();
+          }
+        }
+        """);
+    Files.writeString(pkg.resolve("WildcardBindingUniverse.java"), """
+        package com.projectlightpath.analysis.java;
+
+        final class WildcardBindingUniverse {
+          static boolean deeperHierarchyAbstains(
+              PermitsAstIndex.TypeFacts f) {
+            return !f.implementsEntries().isEmpty();
+          }
+        }
+        """);
+    Files.writeString(pkg.resolve("ScratchProbe.java"), """
+        package com.projectlightpath.analysis.java;
+
+        final class ScratchProbe {
+          static boolean probe(PermitsAstIndex.TypeFacts facts) {
+            return !facts.implementsEntries().isEmpty();
+          }
+        }
+        """);
+    List<String> violations = new ArrayList<>();
+    scanSources(root, violations);
+    assertTrue(violations.size() == 1
+            && violations.get(0).contains("ScratchProbe.java")
+            && violations.get(0).contains("probe"),
+        "the scratch ungated consumer must be named by the scan:"
+            + " " + violations);
   }
 
   /**
@@ -148,14 +215,14 @@ class NeverAdmittedEntryRoutingTest {
    */
   private static void requireRepoRoot() {
     assertTrue(Files.isRegularFile(Path.of("pom.xml"))
-            && Files.isDirectory(Path.of("src")),
+            && Files.isDirectory(Path.of("src", "main", "java")),
         "NeverAdmittedEntryRoutingTest must run from the adapter repo"
             + " root (user.dir=" + System.getProperty("user.dir")
             + "); surefire's default working directory is the module"
-            + " base directory");
+            + " base directory, and the scan walks src/main/java");
   }
 
-  private static void scanSources(Path root, List<String> violations)
+  static void scanSources(Path root, List<String> violations)
       throws IOException {
     List<Path> files = new ArrayList<>();
     List<String> indexFileNames = new ArrayList<>();
@@ -247,27 +314,26 @@ class NeverAdmittedEntryRoutingTest {
   private static final class MethodReads {
     private final String file;
     private final String method;
-    private final long position;
     private final CompilationUnitTree unit;
     private long firstRawPosition;
     private boolean rawRead;
     private boolean accessorRead;
 
-    MethodReads(String file, String method, long position,
+    MethodReads(String file, String method,
         CompilationUnitTree unit) {
       this.file = file;
       this.method = method;
-      this.position = position;
       this.unit = unit;
       this.firstRawPosition = -1;
     }
 
     private String location() {
-      // The first RAW read's line when one was recorded (the violation
-      // anchor); the first recorded invocation otherwise.
-      long anchor = firstRawPosition >= 0 ? firstRawPosition : position;
+      // Every reported instance has rawRead true, and record() sets
+      // firstRawPosition on the first raw read — the violation anchor
+      // is always the first RAW read's line.
       return file + ":"
-          + unit.getLineMap().getLineNumber(anchor) + " " + method;
+          + unit.getLineMap().getLineNumber(firstRawPosition)
+          + " " + method;
     }
   }
 
@@ -340,7 +406,7 @@ class NeverAdmittedEntryRoutingTest {
       MethodReads methodReads = reads.get(method);
       if (methodReads == null) {
         methodReads = new MethodReads(fileName(path),
-            method.getName().toString(), startPosition(path),
+            method.getName().toString(),
             path.getCompilationUnit());
         reads.put(method, methodReads);
       }

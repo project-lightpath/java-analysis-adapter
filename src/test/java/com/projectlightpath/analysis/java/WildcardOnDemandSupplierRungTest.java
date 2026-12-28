@@ -2571,7 +2571,7 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Decision: a WILDCARD implements entry is present-but-never-
    * admitted — assertFalse on hierarchyEdgesValid ( the facts
-   * path's machinery: implementsWildcardPresent at the shape gate).
+   * path's machinery: implementsNeverAdmittedPresent at the shape gate).
    *
    * <p> (RED): a permitted final prefix implementing the sealed
    * generic interface through a WILDCARD type argument
