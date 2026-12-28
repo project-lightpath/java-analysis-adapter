@@ -11,8 +11,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The S2a (#428) predicate-level sealed-hierarchy admission cells: the
- * PLAN-428 B' conversion of the frozen rung cells — every frozen
+ * The S2a  predicate-level sealed-hierarchy admission cells: the
+ * the plan B' conversion of the frozen rung cells — every frozen
  * fixture is kept verbatim (a receipt), the seam verdict assertion
  * becomes the direct predicate call ({@code hierarchyEdgesValid},
  * {@code inheritedEdgeGatesValid}, {@code supplierEdgeValid},
@@ -21,9 +21,9 @@ import org.junit.jupiter.api.io.TempDir;
  * PROVEN_CANONICAL/SHADOWED controls become {@code assertTrue}
  * (admit). RED discipline: the head's compile stubs admit
  * unconditionally, so every retain cell FAILS at RED and every
- * control PASSES; GREEN_01's transplanted bodies flip the retain
+ * control PASSES; 01's transplanted bodies flip the retain
  * cells. The rung-level reason-string and exemption-guard halves
- * are receipted S2b observables (round-3 F2/F3) and are not pinned
+ * are
  * here.
  *
  * <p>Every cell is deterministic and fires under any user.
@@ -549,7 +549,7 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: the member-carrying permitted non-sealed subclass's
    * sealed SUPERCLASS edge ADMITS — assertTrue on supplierEdgeValid
    * (the S2a half of the MIXED cell; the single-static bind
-   * assertion is receipted trivially-green at S2a, the :94 kind-gate
+   * assertion is
    * hunk is S2b-3).
    *
    * <p>Q17bm (RED, the area-review F1 — the member-carrying twin of
@@ -594,7 +594,7 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: the ordinary superinterface beside the sealed
    * superclass does not disturb the ADMITTING superclass edge —
    * assertTrue on supplierEdgeValid (the S2a half of the MIXED
-   * cell; the bind assertion is receipted trivially-green at S2a).
+   * cell; the bind assertion is.
    *
    * <p>Q17bn (RED, F1's second shape): the same member-carrying
    * non-sealed permitted subclass with an ORDINARY superinterface
@@ -698,7 +698,7 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: non-sealed over an ORDINARY supertype RETAINS —
    * assertFalse on hierarchyEdgesValid (the S2a half of the MIXED
    * cell; the type-lane reason-string assertion lands with S2b-1's
-   * seam cells, round-3 F2).
+   * seam cells, F2).
    *
    * <p>Q17j (RED, the type-on-demand lane): a `non-sealed` class
    * whose direct supertype is ORDINARY — invalid Java ("non-sealed
@@ -730,7 +730,7 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Decision: the static-lane twin RETAINS identically —
    * assertFalse on hierarchyEdgesValid (the reason-string
-   * assertion is S2b-1's, round-3 F2).
+   * assertion is S2b-1's, F2).
    *
    * <p>Q17k (RED, the static lane): the same invalid `non-sealed`
    * Child consulted through `import static p.Child.*` — the
@@ -997,7 +997,7 @@ final class WildcardOnDemandSupplierRungTest {
    * implements-only prefix over a sealed interface — javac rejects
    * (the modifier requirement); the A3(ii) early return answers
    * !declaresNonSealed = true today — the false DEFINITE site. Must
-   * retain. Fixture legality (round-1 union): the permits entry
+   * retain. Fixture legality: the permits entry
    * names the prefix itself, so the missing modifier is the
    * fixture's ONLY javac error.
    */
@@ -1107,7 +1107,7 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Decision: the same-file FINAL superclass RETAINS — assertFalse
    * on hierarchyEdgesValid (the S2a half of the MIXED cell; the
-   * rung-level no-clear-over-reject guard rides S2b, round-3 F3).
+   * rung-level no-clear-over-reject guard rides S2b, F3).
    *
    * <p>Q17v (RED — the same-CU rejected edge): a same-file FINAL
    * superclass behind a direct member — the abstention is a
@@ -1137,7 +1137,7 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Decision: the same-file final NESTED superclass RETAINS —
    * assertFalse on hierarchyEdgesValid (the exemption-guard half
-   * rides S2b, round-3 F3).
+   * rides S2b, F3).
    *
    * <p>Q17w (RED, §34.8 item 1 — the nested same-file probe, RETAIN
    * pinned): `class Child extends Outer.Base` with a same-file
@@ -1286,7 +1286,7 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: the non-sealed interface's sealed direct superinterface
    * (through its EXTENDS clause) ADMITS — assertTrue on
    * hierarchyEdgesValid (the S2a half of the MIXED kind-lane cell;
-   * the single-static bind assertion is receipted trivially-green
+   * the single-static bind assertion is
    * at S2a, the :94 kind-gate hunk is S2b-3).
    *
    * <p>Q17ba (RED, the INTERFACE-EXTENDS form): a NON-SEALED
@@ -1685,7 +1685,7 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: a BINARY superclass does not bypass the implements
    * validation — the modifier-less prefix over a sealed
    * superinterface RETAINS (assertFalse on sealedSuperinterfaceAdmits;
-   * the rung-level exemption guard rides S2b, round-3 F3).
+   * the rung-level exemption guard rides S2b, F3).
    *
    * <p>Q17bk (RED): a BINARY superclass with a source sealed
    * superinterface and NO modifier — the binary exemption must not
@@ -1721,7 +1721,7 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: a parseable-but-nameless extends slice RETAINS —
-   * assertFalse on hierarchyEdgesValid (round-5 reshape).
+   * assertFalse on hierarchyEdgesValid.
    *
    * <p>Q17bo (the fixture's extends-with-no-list is a javac PARSE
    * error, so the facts-arm cell was shadowed by
@@ -1805,7 +1805,7 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: a class implementing an ANNOTATION interface ADMITS —
    * assertTrue on sealedSuperinterfaceAdmits (the S2a half of the
    * MIXED kind-lane cell; the single-static bind assertion is
-   * receipted trivially-green at S2a).
+   *.
    *
    * <p>Q17bq (pin): a class implementing an ANNOTATION interface —
    * the SUPERTYPE relationship is LEGAL (javac's Attr.checkBase
@@ -1847,7 +1847,7 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Decision: an interface EXTENDING an annotation interface ADMITS
    * — assertTrue on hierarchyEdgesValid (the S2a half of the MIXED
-   * kind-lane cell; the bind assertion is receipted trivially-green
+   * kind-lane cell; the bind assertion is
    * at S2a).
    *
    * <p>Q17br (pin): an interface EXTENDING an annotation interface —
@@ -1923,7 +1923,7 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: the escaped non-sealed spellings split by supertype —
    * the REJECT arm RETAINS (assertFalse on hierarchyEdgesValid),
    * the POSITIVE arm ADMITS (assertTrue on hierarchyEdgesValid; the
-   * single-static bind assertions are receipted trivially-green at
+   * single-static bind assertions are
    * S2a).
    *
    * <p>Q17by (RED pair — the escaped modifier spelling, JLS 3.3
@@ -2390,7 +2390,7 @@ final class WildcardOnDemandSupplierRungTest {
             + "}\n");
     write(root, "demo/Usage.java",
         usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
-    // Round-3 union: the facts path never runs the textual strip (the
+    // the union: the facts path never runs the textual strip (the
     // index owns clean fixtures), so the TEXTUAL reader is pinned
     // DIRECTLY — implementsNames must strip the comment and read only
     // the live Iface entry; the admission then keeps the plain clear.
@@ -2410,7 +2410,7 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   // ------------------------------------------------------------------
-  // The D01/D02/D03 and #399/#400/#404 fresh cells (predicate-level,
+  // The D01/D02/D03 and/#400/#404 fresh cells (predicate-level,
   // no frozen verdict anchor).
   // ------------------------------------------------------------------
 
@@ -2540,7 +2540,7 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: a WILDCARD implements entry is present-but-never-
-   * admitted — assertFalse on hierarchyEdgesValid (#399, the facts
+   * admitted — assertFalse on hierarchyEdgesValid ( the facts
    * path's machinery: implementsWildcardPresent at the shape gate).
    *
    * <p>#399 (RED): a permitted final prefix implementing the sealed
@@ -2551,7 +2551,7 @@ final class WildcardOnDemandSupplierRungTest {
    * the wildcard would be legal nested, {@code I<Box<?>>}, but is
    * illegal as the supertype's own argument); the pre-fix spelling
    * reduction strips the wildcard to "I" and the consult would
-   * admit over the shape javac rejects. Re-routed (round-1 union):
+   * admit over the shape javac rejects. Re-routed:
    * the cell now drives the PRODUCTION machinery end-to-end — the
    * prefix's own facts/implements read detects the wildcard — never
    * a hand-minted {@code List.of("I<?>")} spelling no production
@@ -2578,11 +2578,11 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: a NESTED wildcard (under an array type argument) is
-   * LEGAL Java — assertTrue on hierarchyEdgesValid (round-2 union,
-   * probe w4: G&lt;G&lt;?&gt;[]&gt; compiles clean; the round-1 cell
+   * LEGAL Java — assertTrue on hierarchyEdgesValid (the,
+   * probe w4: G&lt;G&lt;?&gt;[]&gt; compiles clean; the cell
    * wrongly pinned the over-decline as design).
    *
-   * <p>#399 (round-2 correction): only a DIRECT type-argument
+   * <p> only a DIRECT type-argument
    * wildcard is javac-rejected (w1/w3/w8); a wildcard nested under
    * an ARRAY element type is legal ({@code Box<?>[]} is a valid
    * type) and the depth-1 facts read must NOT flag it — the edge
@@ -2613,10 +2613,10 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: a NESTED type-argument wildcard is LEGAL Java —
-   * assertTrue on hierarchyEdgesValid (round-2 union HIGH's repro,
+   * assertTrue on hierarchyEdgesValid (the union HIGH's repro,
    * probe w2: G&lt;L&lt;?&gt;&gt; compiles clean).
    *
-   * <p>#399 (round-2 correction): the round-1 recursive scan flagged
+   * <p> the recursive scan flagged
    * ANY wildcard and over-declined this legal shape; the depth-1
    * design admits it.
    */
@@ -2644,7 +2644,7 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: a WILDCARD extends entry is present-but-never-admitted
-   * — assertFalse on hierarchyEdgesValid (#399).
+   * — assertFalse on hierarchyEdgesValid .
    *
    * <p>#399 (RED): a permitted non-sealed interface extending the
    * sealed generic interface through a WILDCARD type argument
@@ -2713,7 +2713,7 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Decision: a class extending and implementing the SAME resolution
    * RETAINS — assertFalse on hierarchyEdgesValid (#400's shared
-   * resolved-set shape, reshaped per the round-1 union).
+   * resolved-set shape, reshaped per the the).
    *
    * <p>#400 (RED, the cross-clause duplicate): {@code class C
    * extends Base implements Base} — one declaration reached from
@@ -2723,7 +2723,7 @@ final class WildcardOnDemandSupplierRungTest {
    * BEFORE any implements consult — the dedup was never reached;
    * the extends target is now a resolvable, kind-legal CLASS so the
    * extends tail passes its gates and the implements half
-   * RE-RESOLVES the same declaration and rejects. Round-4 scope
+   * RE-RESOLVES the same declaration and rejects. the scope
    * receipt: the retain is a COMPOSITE — the implements half's
    * KIND gate alone rejects the class-kind target, so this cell
    * cannot isolate the identity dedup (a kind-legal cross-clause
@@ -2816,15 +2816,15 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: the 5043574318 original shape RETAINS — assertFalse on
-   * sealedSuperinterfaceAdmits (#404).
+   * sealedSuperinterfaceAdmits .
    *
    * <p>#404 (RED): {@code public interface I permits Child} with no
    * sealed modifier and a plain Child implementing it — the original
    * 5043574318 shape; the permits-without-sealed reject in the
    * interface arm's implements loop must retain. A near-duplicate of
-   * the #400 amendment cell by shape — kept a SEPARATE cell because
-   * the defect IDs differ (the #400 amendment rides the dedup PR,
-   * #404 the enumerated sibling sweep).
+   * the amendment cell by shape — kept a SEPARATE cell because
+   * the defect IDs differ (the amendment rides the dedup PR,
+   * the enumerated sibling sweep).
    */
   @Test
   void permitsOnOrdinaryInterfaceRetains() throws IOException {
@@ -2847,7 +2847,7 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Q17bw (pin, the synthesis L3+L2 fold — the unbounded backward
-   * walk, unit-pinned; GREEN_01's added cell): the wide-separated
+   * walk, unit-pinned; 01's added cell): the wide-separated
    * {@code @ interface} spelling reads as an annotation type through
    * nearestPreKeywordTokenIsAt — 40 spaces (beyond the former
    * 32-char bound), a comment between the @ and the keyword, and
@@ -2898,7 +2898,7 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Decision: a present implements clause whose entries are ALL
    * non-extractable parses CLEAN and RETAINS — assertFalse on
-   * hierarchyEdgesValid (round-5; probe probes-round3/e3:
+   * hierarchyEdgesValid (the; probe:
    * {@code class C implements I<?>[]} reads "unexpected type" with
    * parseErrorsInHeader == 0 — the rejection is attribution-time, so
    * only the presentButEmptyImplementsEitherLane facts arm catches
@@ -2952,7 +2952,7 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Decision: an implements TARGET whose own supertype clause carries a
    * never-admitted entry REJECTS the consult — assertFalse on
-   * hierarchyEdgesValid (#399, target-side: the implements lane never
+   * hierarchyEdgesValid ( target-side: the implements lane never
    * runs the cyclic back-edge consult the extends half uses, so the
    * target's own error-typed clause is gated HERE; `interface S extends
    * I<?>` is parse-clean, attribution-rejected).
@@ -2987,8 +2987,8 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Decision: the inherited arm admits a LEGAL non-sealed prefix over
    * a SEALED superclass — assertTrue on onDemandSupplierPresent
-   * (round-5; probe probes-round5/i1: the shape compiles clean; the
-   * round-4 gate hardcoded sealedSuperclassPresent=false and
+   * (the; probe: the shape compiles clean; the
+   * gate hardcoded sealedSuperclassPresent=false and
    * false-retained it — this cell is the discriminator the round-4
    * fix shipped without).
    */
@@ -3008,8 +3008,8 @@ final class WildcardOnDemandSupplierRungTest {
         scanner("r5-inherited-nonsealed-over-sealed", root);
     SourceMetadataScannerState.SourceFile file =
         scanner.sourceFile("p.C").orElseThrow();
-    // Round-5 receipt: the boolean CANNOT discriminate the flag fix
-    // at predicate level — the round-4 bug retained (true) over this
+    // the boolean CANNOT discriminate the flag fix
+    // at predicate level (true) over this
     // legal shape and the fix supplies (true); the observable
     // difference rides the REASON channel (S2b-1's seam cells, the
     // q17x UNPROVABLE-vs-PROVEN family). The cell pins the CORRECT
@@ -3058,7 +3058,7 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: an ARRAY entry in the extends clause RETAINS — assertFalse
-   * on hierarchyEdgesValid (#399: an array type is javac-rejected in
+   * on hierarchyEdgesValid ( an array type is javac-rejected in
    * every supertype position at attribution time; the entry must read
    * present-but-never-admitted, never dropped behind a live sibling).
    *
@@ -3090,7 +3090,7 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: a WILDCARD-UNDER-ARRAY extends entry RETAINS — assertFalse
-   * on hierarchyEdgesValid (#399: `A<?>[]` is attribution-rejected; the
+   * on hierarchyEdgesValid ( `A<?>[]` is attribution-rejected; the
    * wildcard never reaches the wildcard scan because the array wraps
    * it — the entry is never-admitted by its array shape alone).
    */
@@ -3118,7 +3118,7 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: a CLASS with an ARRAY implements entry RETAINS —
-   * assertFalse on hierarchyEdgesValid (#399: `implements I[], J` is
+   * assertFalse on hierarchyEdgesValid ( `implements I[], J` is
    * attribution-rejected; the array entry must read present-but-never-
    * admitted, never dropped behind the live J).
    */
@@ -3146,7 +3146,7 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Decision: a WILDCARD-UNDER-ARRAY implements entry RETAINS (the
    * regression pin — the belt-and-braces textual ?-scan retains this
-   * shape today; the facts-lane gate must keep it retained, #399).
+   * shape today; the facts-lane gate must keep it retained,).
    */
   @Test
   void classImplementsWildcardUnderArrayRetains() throws IOException {
@@ -3172,7 +3172,7 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: a QUALIFIED wildcard implements entry beside a live
-   * sibling RETAINS — assertFalse on hierarchyEdgesValid (#399:
+   * sibling RETAINS — assertFalse on hierarchyEdgesValid (
    * `implements Good, p.G<?>` — the qualified spelling is EXTRACTABLE
    * and wildcardPresent, so the never-admitted gate fires; the entry
    * never drops silently behind the sibling).
@@ -3203,7 +3203,7 @@ final class WildcardOnDemandSupplierRungTest {
 
   /**
    * Decision: a wildcard under a PARAMETERIZED QUALIFIER beside a
-   * live sibling RETAINS — assertFalse on hierarchyEdgesValid (#399:
+   * live sibling RETAINS — assertFalse on hierarchyEdgesValid (
    * `implements Good, Outer<String>.Inner<?>` — cleanNameTree strips
    * the qualifier's arguments and the entry is EXTRACTABLE with
    * wildcardPresent, so the gate fires).
