@@ -322,7 +322,9 @@ class PermitsAstIndexTest {
     // admissibleEntries' !wildcardPresent conjunct is what excludes
     // it, never extractability. Probe receipt: `class Sib extends G<?>
     // implements SI` parses clean (parseErrorsInHeader == 0) with the
-    // extends entry spelling=G, extractable=true, wildcardPresent=true.
+    // extends entry spelling=G, extractable=true, wildcardPresent=true;
+    // javac attributes "unexpected type / required: class or interface
+    // without bounds / found: ?".
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
         "class Sib extends G<?> implements SI {}");
     PermitsAstIndex.TypeFacts sib = facts.types().get(0);
@@ -363,6 +365,27 @@ class PermitsAstIndexTest {
         .wildcardPresent());
     assertEquals("G", nested.types().get(0).extendsEntries().get(0)
         .spelling());
+    // The PARAMETERIZED-WRAPPER form of the qualified shape flags too:
+    // the wrapper's base is an entry-level member-select whose
+    // qualifier carries the wildcard (javac: "cannot select a static
+    // class from a parameterized type").
+    PermitsAstIndex.UnitFacts wrapped = PermitsAstIndex.parse(
+        "class Sib extends p.Outer<?>.Inner<String> implements SI {}");
+    assertTrue(wrapped.types().get(0).extendsEntries().get(0)
+        .wildcardPresent());
+    assertEquals("p.Outer.Inner",
+        wrapped.types().get(0).extendsEntries().get(0).spelling());
+    // REGISTERED-RESIDUAL CONTROLS (javac-rejected, NO reachable
+    // wildcard): a parameterized qualifier without a first-level
+    // wildcard argument stays unflagged — outside the kinds.
+    PermitsAstIndex.UnitFacts plainQualifier = PermitsAstIndex.parse(
+        "class Sib extends G<String>.H implements SI {}");
+    assertFalse(plainQualifier.types().get(0).extendsEntries().get(0)
+        .wildcardPresent());
+    PermitsAstIndex.UnitFacts nestedQualifier = PermitsAstIndex.parse(
+        "class Sib extends G<L<?>>.H implements SI {}");
+    assertFalse(nestedQualifier.types().get(0).extendsEntries().get(0)
+        .wildcardPresent());
   }
 
   @Test

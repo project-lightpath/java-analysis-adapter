@@ -3081,9 +3081,9 @@ final class WildcardOnDemandSupplierRungTest {
    * p.Outer<?>.Inner implements SI} parses CLEAN
    * (parseErrorsInHeader == 0) with the entry spelling
    * p.Outer.Inner, extractable=true — the wildcard lives in the
-   * QUALIFIER's type arguments; javac attributes "unexpected type /
-   * required: class or interface without bounds / found: ?" on the
-   * qualifier selection. The NESTED argument form
+   * QUALIFIER's type arguments; javac attributes "cannot select a
+   * static class from a parameterized type" on the qualifier
+   * selection. The NESTED argument form
    * {@code G<p.Outer<?>.Inner>} is legal Java and must NOT flag —
    * only the entry-level member-select descends.
    */

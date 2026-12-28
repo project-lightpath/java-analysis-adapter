@@ -572,8 +572,17 @@ final class PermitsAstIndex {
    * flag. A wildcard under an ARRAY entry ({@code G&lt;?&gt;[]}) is
    * covered by the entry's {@code arrayPresent} shape — arrays are
    * never-admitted regardless of their element. Annotation wrappers
-   * unwrap; the entry's OWN argument list is the only level
-   * scanned.
+   * unwrap. TWO levels are scanned: the entry's OWN first-level
+   * argument list, and the QUALIFIER CHAIN of an entry-level
+   * member-select ({@code p.Outer<?>.Inner}, including under a
+   * parameterized wrapper {@code p.Outer<?>.Inner<String>}) — a
+   * wildcard in a qualifier's own arguments is javac-rejected
+   * ("cannot select a static class from a parameterized type").
+   * REGISTERED RESIDUAL: a parameterized qualifier WITHOUT a
+   * first-level wildcard argument ({@code G<String>.H},
+   * {@code G<L<?>>.H}) is javac-rejected by the same rule but
+   * carries no wildcard the scan reaches — outside the
+   * wildcard|array kinds.
    */
   private static boolean containsWildcard(Tree t) {
     Tree unwrapped = t;
@@ -602,7 +611,14 @@ final class PermitsAstIndex {
         return true;
       }
     }
-    return false;
+    // The parameterized wrapper's BASE may itself be an entry-level
+    // member-select (p.Outer<?>.Inner<String>) — the wrapper's own
+    // arguments are scanned above, the base's qualifier below. A
+    // legal generic entry's base is an identifier or an
+    // unparameterized member-select, so this cannot flag legal
+    // nested-argument wildcards.
+    return parameterized.getType() instanceof MemberSelectTree
+        && containsWildcard(parameterized.getType());
   }
 
   /**
@@ -614,13 +630,16 @@ final class PermitsAstIndex {
    * directions differ by design, and a shared verdict here would
    * flatten them). Never-admitted detection lives HERE, never in
    * per-site scans — scoped to the two ENTRY-LEVEL kinds the #399
-   * sweep covers (wildcard, array). REGISTERED RESIDUAL: an ILLEGAL
-   * TYPE ARGUMENT inside an extractable generic entry — {@code class
-   * Sib extends G<int>} — is javac attribution-rejected ("unexpected
-   * type / required: reference / found: int", parse-clean) yet carries
-   * NEITHER flag and reads admissible by name; the argument-level
-   * illegal shapes are outside the #399/#448 detection-kind boundary,
-   * a fail-open residual of the sweep's scoping, not of this slice.
+   * sweep covers (wildcard, array). REGISTERED RESIDUALS (outside
+   * the detection-kind boundary, each javac attribution-rejected
+   * yet carrying NEITHER flag): an ILLEGAL TYPE ARGUMENT inside an
+   * extractable generic entry — {@code class Sib extends G<int>}
+   * ("unexpected type / required: reference / found: int") — and a
+   * PARAMETERIZED QUALIFIER without a first-level wildcard
+   * argument — {@code G<String>.H}, {@code G<L<?>>.H} ("cannot
+   * select a static class from a parameterized type") — both
+   * parse-clean and admissible by name, fail-open residuals of the
+   * sweep's scoping, not of this slice.
    */
   static boolean anyNeverAdmitted(List<SupertypeEntry> entries) {
     for (SupertypeEntry entry : entries) {
