@@ -861,6 +861,15 @@ class JavacQualifierDeclineAuthorityTest {
             }
             """));
     SemanticCallFacts.Fact controlFact = injectionFact(control, "demo.NamedConsumer");
+    // The comment's claimed mechanism, verified positively: the twin's
+    // fact is UNRESOLVED through the UNMATCHED-request arm (the
+    // unresolved-bean placeholder callee), never through the qualifier
+    // abstention.
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED,
+        controlFact.certainty(), controlFact.toString());
+    assertTrue(controlFact.callee().endsWith("#<unresolved-bean>"),
+        "the twin's UNRESOLVED comes from the unmatched request: "
+            + controlFact.callee());
     assertNull(attribute(controlFact, "javacQualifierAbstention"),
         "the escape-free twin carries no qualifier abstention: "
             + controlFact.evidence());
@@ -906,6 +915,8 @@ class JavacQualifierDeclineAuthorityTest {
     // surviving simple family beside it must not mask the drop.
     assertTrue(point.qualifierAbstention().present(),
         "the mixed-supply decline carries evidence: " + point);
+    assertEquals("qualifier_mirror_unattributed",
+        point.qualifierAbstention().code());
     assertEquals("demo.MixedConsumer#MixedConsumer(2)[0]",
         point.qualifierAbstention().member());
     assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
@@ -953,6 +964,8 @@ class JavacQualifierDeclineAuthorityTest {
         .findFirst().orElseThrow();
     assertTrue(point.qualifierAbstention().present(),
         "the argument-less qualified canonical declines: " + point);
+    assertEquals("qualifier_mirror_unattributed",
+        point.qualifierAbstention().code());
     assertEquals("demo.BareConsumer#BareConsumer(1)[0]",
         point.qualifierAbstention().member());
     assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
@@ -973,6 +986,12 @@ class JavacQualifierDeclineAuthorityTest {
             + " public @interface Autowired {}",
         "jakarta/inject/Named.java",
         "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        // The foreign package is DECLARED so the fixture is legal Java
+        // (the positive-control discipline): `missing.Named` resolves,
+        // and the suppression under test is the LOOKALIKE guard's — a
+        // resolved but non-canonical spelling.
+        "missing/Named.java",
+        "package missing; public @interface Named { String value() default \"\"; }",
         "demo/Greeter.java", """
             package demo;
             import org.springframework.stereotype.Component;
@@ -1079,8 +1098,12 @@ class JavacQualifierDeclineAuthorityTest {
     assertEquals(1, point.parameters().size(),
         "the annotation-only raw parses to zero parameters: "
             + point.parameters());
+    assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
+        "the misaligned exit keeps the textual answer — the quiet "
+            + "pre-fix drop persists on this lane (the receipted "
+            + "residual), not a voiced decline: " + point.parameters());
     assertFalse(point.qualifierAbstention().present(),
-        "R1: the misaligned family keeps the textual outcome: " + point);
+        "the misaligned family attaches no abstention: " + point);
   }
 
   @Test
@@ -1122,6 +1145,8 @@ class JavacQualifierDeclineAuthorityTest {
         .findFirst().orElseThrow();
     assertTrue(point.qualifierAbstention().present(),
         "the method arm's parameter decline carries evidence: " + point);
+    assertEquals("qualifier_mirror_unattributed",
+        point.qualifierAbstention().code());
     assertEquals("demo.SetterConsumer#setGreeter(1)[0]",
         point.qualifierAbstention().member());
     assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
@@ -1213,10 +1238,55 @@ class JavacQualifierDeclineAuthorityTest {
         .findFirst().orElseThrow();
     assertTrue(point.qualifierAbstention().present(),
         "the member-ambiguous parameter decline carries evidence: " + point);
+    assertEquals("qualifier_mirror_unattributed",
+        point.qualifierAbstention().code());
     assertEquals("demo.OverloadConsumer#OverloadConsumer(1)[0]",
         point.qualifierAbstention().member());
     assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
         "the declined parameter mints no family: " + point.parameters());
+  }
+
+  @Test
+  void commentCorruptedArityKeepsTheMirrorRepair() throws IOException {
+    // Control for the member-ambiguous cell's claim: a comment-corrupted
+    // arity (parameterArity -1) does NOT uncorrelate a UNIQUE member —
+    // the lookup bypasses the arity filter for -1
+    // (JavacFrameworkMemberLookup:88-89) and the mirror repairs the
+    // family; the synthesis never fires.
+    AnalysisContext context = springContext("escape-commented-param", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/CommentedConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class CommentedConsumer {
+              int \\u0061ux = 1;
+              @Autowired public CommentedConsumer(
+                  /* c */ @jakarta.inject.Named("special") Greeter greeter) { }
+            }
+            """));
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> p.ownerType().equals("demo.CommentedConsumer"))
+        .findFirst().orElseThrow();
+    assertTrue(point.parameters().get(0).qualifiers()
+            .stream().anyMatch(q -> q.equals("Named:special")),
+        "the unique member correlates despite the corrupted arity and "
+            + "the mirror repairs: " + point.parameters());
+    assertFalse(point.qualifierAbstention().present(),
+        "no abstention beside the repaired answer: " + point);
   }
 
   @Test
@@ -1235,6 +1305,13 @@ class JavacQualifierDeclineAuthorityTest {
             + " public @interface Autowired {}",
         "jakarta/inject/Named.java",
         "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        // The $-spelled top-level type makes the fixture LEGAL Java (the
+        // positive-control discipline): `jakarta.inject.Named$Other` in
+        // source names THIS type, never the nested member form — the
+        // truncated-capture decline is exercised against a resolvable,
+        // genuinely distinct annotation.
+        "jakarta/inject/Named$Other.java",
+        "package jakarta.inject; public @interface Named$Other { }",
         "demo/Greeter.java", """
             package demo;
             import org.springframework.stereotype.Component;
@@ -1259,6 +1336,10 @@ class JavacQualifierDeclineAuthorityTest {
             + point.parameters());
     assertTrue(point.qualifierAbstention().present(),
         "the truncated-capture decline carries evidence: " + point);
+    assertEquals("qualifier_mirror_unattributed",
+        point.qualifierAbstention().code());
+    assertEquals("demo.DollarConsumer#DollarConsumer(1)[0]",
+        point.qualifierAbstention().member());
   }
 
   @Test
