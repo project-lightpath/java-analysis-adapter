@@ -78,7 +78,10 @@ import org.junit.jupiter.api.Test;
  * would satisfy the rule without being the index accessor, and a
  * same-named method on a non-TypeFacts receiver fires the rule
  * spuriously — fail-closed, never fail-open. The allowlist is keyed by
- * simple FILE name, unique today. A raw read with NO enclosing method
+ * simple FILE name, unique today.
+ * The simple-name keys are uniqueness-ASSERTED by the scan (a second
+ * same-named file under src/main/java fails the cell loudly instead of
+ * silently riding the exclusion or the allowlist). A raw read with NO enclosing method
  * (field or instance initializer) is a VIOLATION, never out-of-scope;
  * a {@code TypeFacts::implementsEntries} method reference is a raw
  * read. An allowlist row whose (file, method) resolves to more than
@@ -145,31 +148,51 @@ class NeverAdmittedEntryRoutingTest {
   private static void scanSources(Path root, List<String> violations)
       throws IOException {
     List<Path> files = new ArrayList<>();
-    boolean sawIndexFile = false;
+    List<String> indexFileNames = new ArrayList<>();
+    // Simple-name census (the OCR-ensemble uniqueness guard): every
+    // name the cell keys on — the excluded index file and the three
+    // allowlisted PRESENCE files — must appear EXACTLY ONCE under
+    // src/main/java; a second same-named file anywhere would silently
+    // ride the exclusion or the allowlist, the fail-open direction.
+    java.util.Map<String, Integer> simpleNameCounts = new HashMap<>();
     try (Stream<Path> paths = Files.walk(root)) {
       for (Path path
           : paths.filter(Files::isRegularFile).sorted().toList()) {
-        if (path.getFileName().toString().equals(INDEX_FILE)) {
-          sawIndexFile = true;
+        if (!path.toString().endsWith(".java")) {
           continue;
         }
-        if (path.toString().endsWith(".java")) {
-          files.add(path);
+        String simpleName = path.getFileName().toString();
+        simpleNameCounts.merge(simpleName, 1, Integer::sum);
+        if (simpleName.equals(INDEX_FILE)) {
+          indexFileNames.add(root.relativize(path).toString());
+          continue;
         }
+        files.add(path);
       }
     }
     // Scan visibility (the incomplete-scan rule): the walk must have
-    // reached the accessor home (so the exclusion is pointed at a real
-    // file, not a silent typo) and the two consumer files.
-    assertTrue(sawIndexFile,
-        "the scan did not find " + INDEX_FILE + " — the exclusion and"
-            + " the accessors' home moved; re-point the cell");
+    // reached the accessor home EXACTLY ONCE (a second same-named file
+    // anywhere under the root would silently ride the exclusion) and
+    // the two consumer files.
+    assertTrue(indexFileNames.size() == 1,
+        "the scan found " + indexFileNames.size()
+            + " files named " + INDEX_FILE + " (" + indexFileNames
+            + ") — the exclusion must exempt exactly the accessors'"
+            + " home; re-point the cell");
     for (String required : REQUIRED_CONSUMER_FILES) {
       assertTrue(
           files.stream().anyMatch(
               path -> path.getFileName().toString().equals(required)),
           "the scan did not find " + required + " — the consumer set"
               + " moved; re-point the cell");
+    }
+    for (String keyed : RAW_PRESENCE_ALLOWLIST) {
+      String simpleName = keyed.substring(0, keyed.indexOf('#'));
+      int count = simpleNameCounts.getOrDefault(simpleName, 0);
+      assertTrue(count == 1,
+          "the allowlist key " + simpleName + " matches " + count
+              + " files under src/main/java — the file#method key is"
+              + " ambiguous; re-key the allowlist by package path");
     }
     parseAndScan(files, violations);
   }

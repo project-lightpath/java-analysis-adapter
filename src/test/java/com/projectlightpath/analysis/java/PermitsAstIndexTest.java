@@ -305,6 +305,7 @@ class PermitsAstIndexTest {
         "class C implements I[], J {}");
     List<PermitsAstIndex.SupertypeEntry> entries =
         facts.types().get(0).implementsEntries();
+    assertEquals(0, facts.types().get(0).parseErrorsInHeader());
     assertEquals(2, entries.size());
     assertFalse(entries.get(0).extractable());
     assertTrue(entries.get(0).arrayPresent());
