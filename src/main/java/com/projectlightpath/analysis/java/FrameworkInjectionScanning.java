@@ -353,7 +353,19 @@ final class FrameworkInjectionScanning {
               "qualifier_mirror_unattributed", member, List.of());
     }
 
-    /** Parses injection parameters, repairing qualifiers from the index. */
+    /**
+     * Parses injection parameters, repairing qualifiers from the index.
+     * #444 row 1: an UNCORRELATABLE member (flag off, an ambiguous or
+     * absent index lookup, or {@code countsMatch=false}) whose raws stay
+     * index-aligned synthesizes EMPTY mirror lists and falls through the
+     * SAME per-parameter JFQF consult the correlated lane runs — the
+     * escape-declined qualified canonical qualifier declines with
+     * aggregated {@code qualifier_mirror_unattributed} evidence instead
+     * of silently dropping (the arm-parity drift rule: the fallback
+     * lane's families were the laxer textual walk's). A misaligned raw
+     * split (the {@code (*)} arity family) keeps the textual outcome —
+     * the aggregation identity requires index alignment (PLAN-444 R1).
+     */
     static ParametersOutcome injectionParameters(
         SourceMetadataScanner scanner,
         JavacFrameworkAnnotations javac,
@@ -363,15 +375,21 @@ final class FrameworkInjectionScanning {
         boolean allowIndex) {
       List<Parameter> textual =
           scanner.parameters(framework, site.file(), rawParameters);
-      if (textual.isEmpty() || !allowIndex) {
+      if (textual.isEmpty()) {
         return ParametersOutcome.textual(textual);
       }
       boolean spring = framework == AnalysisContext.Framework.SPRING_BOOT;
       List<String> raws = SourceMetadataScanner.splitArguments(rawParameters.trim());
       Optional<List<List<JavacSourceSymbolIndex.AnnotationInfo>>> perParameter =
-          javac.parameterAnnotations(
-              site.owner(), site.memberName(), site.kind(),
-              JavacFrameworkAnnotations.parameterArity(rawParameters), textual.size());
+          allowIndex
+              ? javac.parameterAnnotations(
+                  site.owner(), site.memberName(), site.kind(),
+                  JavacFrameworkAnnotations.parameterArity(rawParameters), textual.size())
+              : Optional.empty();
+      if (perParameter.isEmpty() && raws.size() == textual.size()) {
+        perParameter = Optional.of(java.util.Collections.nCopies(
+            textual.size(), List.<JavacSourceSymbolIndex.AnnotationInfo>of()));
+      }
       if (perParameter.isEmpty() || raws.size() != textual.size()) {
         return ParametersOutcome.textual(textual);
       }
