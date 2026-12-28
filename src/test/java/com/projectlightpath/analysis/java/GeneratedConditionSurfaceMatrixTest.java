@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -58,6 +59,92 @@ final class GeneratedConditionSurfaceMatrixTest {
     List<RowSpec> specs = conditionRows();
     assertSpecInventory(specs, 14);
     return specs;
+  }
+
+  /**
+   * The row-form escape restoration: a QUALIFIED canonical condition
+   * occurrence on an escape-bearing file answers the UNATTRIBUTED
+   * CONFLICT (the direct abstention), never the re-guess's textual
+   * answer over an unattributable occurrence — and never an
+   * unconditioned bean. The escape-free control twin carries the
+   * condition textually.
+   */
+  @Test
+  void escapeDeclinedQualifiedConditionRowAbstains() throws IOException {
+    Path root = temp.resolve("cr-row-escape/src/main/java");
+    // The condition annotation is deliberately NOT stubbed: the
+    // mirror cannot resolve it, so the textual occurrence is the only
+    // source (with a resolving mirror the condition attributes and
+    // the defect cannot fire).
+    ConditionProfileSurfaceMatrixSupport.write(root,
+        ConditionProfileSurfaceMatrixSupport.stubPath(
+            "jakarta.enterprise.context.ApplicationScoped"),
+        ConditionProfileSurfaceMatrixSupport.stubSource(
+            "jakarta.enterprise.context.ApplicationScoped"));
+    ConditionProfileSurfaceMatrixSupport.write(root, "demo/Helper.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "flag")
+        public class Helper {
+          int \\u0061ux = 1;
+        }
+        """);
+    ConditionProfileSurfaceMatrixSupport.write(root, "demo/Bean.java",
+        ConditionProfileSurfaceMatrixSupport.consumerSource());
+    SemanticCallFacts facts = ConditionProfileSurfaceMatrixSupport.analyze(temp, root);
+    assertTrue(
+        facts.frameworkFacts().stream()
+            .filter(fact -> fact.callee().startsWith("demo.Helper#"))
+            .anyMatch(fact ->
+                !ConditionProfileSurfaceMatrixSupport.attribute(fact,
+                    "javacConditionAbstention").isEmpty()),
+        "the escape-declined qualified condition must surface the "
+            + "abstention on the Helper candidate, never an "
+            + "unconditioned bean; facts: "
+            + facts.frameworkFacts());
+    // The escape-free control twin: the identical bean (including the
+    // folded body member) without the escape carries the condition
+    // textually (no abstention) — the abstention above is attributable
+    // to the escape decline alone.
+    Path controlRoot = temp.resolve("cr-row-escape-control/src/main/java");
+    ConditionProfileSurfaceMatrixSupport.write(controlRoot,
+        ConditionProfileSurfaceMatrixSupport.stubPath(
+            "jakarta.enterprise.context.ApplicationScoped"),
+        ConditionProfileSurfaceMatrixSupport.stubSource(
+            "jakarta.enterprise.context.ApplicationScoped"));
+    ConditionProfileSurfaceMatrixSupport.write(controlRoot, "demo/Helper.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "flag")
+        public class Helper {
+          int aux = 1;
+        }
+        """);
+    ConditionProfileSurfaceMatrixSupport.write(controlRoot, "demo/Bean.java",
+        ConditionProfileSurfaceMatrixSupport.consumerSource());
+    SemanticCallFacts control = ConditionProfileSurfaceMatrixSupport.analyze(temp, controlRoot);
+    assertTrue(
+        control.frameworkFacts().stream()
+            .filter(fact -> fact.callee().startsWith("demo.Helper#"))
+            .anyMatch(fact -> ConditionProfileSurfaceMatrixSupport
+                .conditionSet(fact).stream()
+                .anyMatch(condition -> condition.contains(
+                    "org.springframework.boot.autoconfigure"
+                        + ".condition.ConditionalOnProperty"))),
+        "the escape-free twin's Helper candidate forms and carries the "
+            + "qualified condition textually — the noneMatch below "
+            + "cannot pass vacuously; facts: " + control.frameworkFacts());
+    assertTrue(
+        control.frameworkFacts().stream()
+            .filter(fact -> fact.callee().startsWith("demo.Helper#"))
+            .noneMatch(fact ->
+                !ConditionProfileSurfaceMatrixSupport.attribute(fact,
+                    "javacConditionAbstention").isEmpty()),
+        "the escape-free twin carries no abstention on the Helper "
+            + "candidate — the condition is attributed textually; "
+            + "facts: " + control.frameworkFacts());
   }
 
   @TestFactory

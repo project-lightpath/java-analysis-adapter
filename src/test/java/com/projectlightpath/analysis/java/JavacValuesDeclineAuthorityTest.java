@@ -714,6 +714,324 @@ class JavacValuesDeclineAuthorityTest {
   }
 
   // ------------------------------------------------------------------
+  // An escape-declined QUALIFIED condition must record the decline
+  // (the abstention channel), never degrade into an unconditioned
+  // bean — the canonical occurrence gate drops the qualified spelling
+  // on escape files, so the Spring boolean arm's presence check sees
+  // nothing; the raw fallback restores presence-but-unattributed.
+  // ------------------------------------------------------------------
+
+  @Test
+  void escapeDeclinedQualifiedProfileAbstainsNeverUnprofiled()
+      throws IOException {
+    // The Profile annotation is deliberately NOT stubbed (the sibling
+    // condition cell's convention): with a resolving mirror the
+    // profile attributes and the abstention would not fire — the
+    // un-mirrored shape is the decline this cell pins.
+    AnalysisContext context = springContext("escape-qualified-profile", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/ProfiledCond.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.context.annotation.Profile("prod")
+            public class ProfiledCond {
+              int \\u0061ux = 1;
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(ProfiledCond bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate bean = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.ProfiledCond"))
+        .findFirst().orElseThrow();
+    assertTrue(bean.profileAbstention().present(),
+        "the escape-declined qualified profile must carry the abstention "
+            + "evidence, never an unprofiled bean: " + bean);
+    assertEquals("profile_mirror_unattributed", bean.profileAbstention().code());
+    // The escape-free control twin: the identical bean (including the
+    // folded body member) carries the profile textually — the
+    // abstention above is attributable to the escape decline alone.
+    AnalysisContext control = springContext("escape-qualified-profile-control", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/ProfiledCond.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.context.annotation.Profile("prod")
+            public class ProfiledCond {
+              int aux = 1;
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(ProfiledCond bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate controlBean =
+        new SourceMetadataScanner(control)
+            .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+            .filter(candidate -> candidate.candidateId().equals("demo.ProfiledCond"))
+            .findFirst().orElseThrow();
+    assertFalse(controlBean.profileAbstention().present(),
+        "the escape-free twin carries the profile textually (no "
+            + "abstention) — the abstention above is the escape "
+            + "decline's: " + controlBean);
+    assertTrue(controlBean.profiles().stream().anyMatch(p -> p.contains("prod")),
+        "the control's profile is textually attributed: "
+            + controlBean.profiles());
+  }
+
+  @Test
+  void escapeDeclinedProfileMirrorAnswerAttributesNeverAbstains()
+      throws IOException {
+    // The mirror-answer parity (the media seam's rule, applied
+    // symmetrically): the javac mirror folds escapes before parsing,
+    // so a RESOLVED profile is attributable regardless of what the
+    // textual consult dropped — the escape decline never abstains
+    // beside an authoritative mirror answer. The Profile annotation
+    // IS stubbed here (the mirror resolves), unlike the un-mirrored
+    // cell above.
+    AnalysisContext context = springContext("escape-qualified-profile-mirrored", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "org/springframework/context/annotation/Profile.java",
+        "package org.springframework.context.annotation;"
+            + " public @interface Profile { String[] value() default {}; }",
+        "demo/ProfiledMirror.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.context.annotation.Profile("prod")
+            public class ProfiledMirror {
+              int \\u0061ux = 1;
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(ProfiledMirror bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate bean = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.ProfiledMirror"))
+        .findFirst().orElseThrow();
+    assertFalse(bean.profileAbstention().present(),
+        "the mirror-answered shape attributes — no abstention beside "
+            + "an authoritative mirror answer: " + bean);
+    assertTrue(bean.profiles().stream().anyMatch(p -> p.contains("prod")),
+        "the mirror's resolved profile is attributed: " + bean.profiles());
+  }
+
+  @Test
+  void escapeDeclinedMixedConditionRowsAbstainPerRow()
+      throws IOException {
+    // The PER-ROW mirror rule (the area-review mixed-block shape):
+    // row A (simple ConditionalOnProperty, STUBBED - the mirror
+    // answers) must never mask row B (qualified canonical
+    // ConditionalOnClass, NOT stubbed - dropped, unmirrored). The
+    // whole block abstains: one answered row does not attribute
+    // another row's lost condition.
+    AnalysisContext context = springContext("escape-mixed-condition-rows", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "org/springframework/boot/autoconfigure/condition/ConditionalOnProperty.java",
+        "package org.springframework.boot.autoconfigure.condition;"
+            + " public @interface ConditionalOnProperty { String name() default \"\"; }",
+        "demo/MixedRows.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+            @Component
+            @ConditionalOnProperty(name = "flag")
+            @org.springframework.boot.autoconfigure.condition.ConditionalOnClass(Object.class)
+            public class MixedRows {
+              int \\u0061ux = 1;
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(MixedRows bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate bean = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.MixedRows"))
+        .findFirst().orElseThrow();
+    assertTrue(bean.conditionAbstention().present(),
+        "row A's answered mirror must not mask row B's unmirrored "
+            + "drop - the mixed block abstains: " + bean);
+    assertEquals("condition_mirror_unattributed", bean.conditionAbstention().code());
+    // The complementary twin: row B ALSO stubbed (its mirror answers)
+    // -> no abstention anywhere - the abstention above is row B's
+    // unmirrored drop's alone.
+    AnalysisContext twinContext = springContext("escape-mixed-condition-rows-answered", Map.of(
+            "org/springframework/stereotype/Component.java",
+            "package org.springframework.stereotype; public @interface Component {}",
+            "org/springframework/beans/factory/annotation/Autowired.java",
+            "package org.springframework.beans.factory.annotation;"
+                + " public @interface Autowired {}",
+            "org/springframework/boot/autoconfigure/condition/ConditionalOnProperty.java",
+            "package org.springframework.boot.autoconfigure.condition;"
+                + " public @interface ConditionalOnProperty { String name() default \"\"; }",
+            "org/springframework/boot/autoconfigure/condition/ConditionalOnClass.java",
+            "package org.springframework.boot.autoconfigure.condition;"
+                + " public @interface ConditionalOnClass { Class<?>[] value() default {}; }",
+            "demo/MixedRows.java", """
+                package demo;
+                import org.springframework.stereotype.Component;
+                import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+                import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+                @Component
+                @ConditionalOnProperty(name = "flag")
+                @org.springframework.boot.autoconfigure.condition.ConditionalOnClass(Object.class)
+                public class MixedRows {
+                  int \\u0061ux = 1;
+                }
+                """,
+            "demo/Consumer.java", """
+                package demo;
+                import org.springframework.stereotype.Component;
+                import org.springframework.beans.factory.annotation.Autowired;
+                @Component public class Consumer {
+                  @Autowired public Consumer(MixedRows bean) { }
+                }
+                """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate twin = new SourceMetadataScanner(
+        twinContext).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.MixedRows"))
+        .findFirst().orElseThrow();
+    assertFalse(twin.conditionAbstention().present(),
+        "both rows answered -> no abstention (the mirror-present rule "
+            + "holds per-row): " + twin);
+  }
+
+  @Test
+  void escapeDeclinedQualifiedConditionAbstainsNeverUnconditions()
+      throws IOException {
+    AnalysisContext context = springContext("cr3069-escape-qualified-condition", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        // The condition annotation is deliberately NOT stubbed: the
+        // mirror cannot resolve it, so the textual occurrence is the
+        // only source (with a resolving mirror the condition
+        // attributes and the defect cannot fire).
+        "demo/QualifiedCond.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "flag")
+            public class QualifiedCond {
+              int \\u0061ux = 1;
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(QualifiedCond bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate bean = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.QualifiedCond"))
+        .findFirst().orElseThrow();
+    assertTrue(bean.conditionAbstention().present(),
+        "the escape-declined qualified condition must carry the "
+            + "abstention evidence, never an unconditioned bean: " + bean);
+    assertEquals("condition_mirror_unattributed",
+        bean.conditionAbstention().code());
+    // The escape-free control twin: the identical bean without the
+    // escape carries the qualified condition textually — the
+    // abstention above is attributable to the escape decline.
+    AnalysisContext control = springContext("cr3069-control", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/QualifiedCond.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "flag")
+            public class QualifiedCond {
+              int aux = 1;
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(QualifiedCond bean) { }
+            }
+            """),
+        List.of());
+    SourceMetadataScannerState.BeanCandidate controlBean =
+        new SourceMetadataScanner(control)
+            .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+            .filter(candidate -> candidate.candidateId().equals("demo.QualifiedCond"))
+            .findFirst().orElseThrow();
+    assertFalse(controlBean.conditionAbstention().present(),
+        "the escape-free twin carries the condition textually (no "
+            + "abstention) — the abstention above is the escape "
+            + "decline's: " + controlBean);
+    assertFalse(controlBean.conditions().isEmpty(),
+        "the control's conditions are textually attributed: "
+            + controlBean.conditions());
+    assertTrue(controlBean.conditions().stream()
+            .anyMatch(condition -> condition.contains("ConditionalOnProperty")),
+        "the textually attributed condition is the QUALIFIED one (the "
+            + "motivating spelling): " + controlBean.conditions());
+  }
+
+  // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
 

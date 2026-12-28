@@ -80,6 +80,18 @@ static List<String> values(List<String> arguments, String attribute) {
       return Optional.of(normalized);
     }
     String referenceName = normalized;
+    // RESIDUAL: the explicit-import and lowercase-qualified
+    // arms below stay UNGATED by the escape fail-close further down —
+    // a blanket hoist regressed the escape-hybrid matrix consumers,
+    // probed (the same-package arm's receipt below carries the probe).
+    // The residual now covers DIRECT 2-arg callers only: the
+    // offset-aware TL21 path propagates the escape decline at its own
+    // caller and never reaches these arms on escape-bearing files
+    // (CR-R11 5064147779). The ungated arms can therefore mint the
+    // imported binding an escape-spelled same-CU declaration or
+    // competing import owns on an escape-bearing file — the
+    // imported-arm fabrication residual, the same family as the
+    // same-package arm's residual below.
     List<String> imported = importedTypes(normalized, sourceFile);
     if (imported.size() > 1) {
       return Optional.empty();
@@ -125,9 +137,41 @@ static List<String> values(List<String> arguments, String attribute) {
     if (samePackage.size() > 1) {
       return Optional.empty();
     }
+    // The same-package arm above stays UNGATED by the escape guard
+    // (the escape-hybrid matrix cells resolve same-package names
+    // through escape-bearing candidate files — a blanket hoist
+    // regressed them, probed). RESIDUAL: an escape-spelled
+    // single-type import of the same simple name shadows the
+    // same-package type (JLS 6.4.1) and is invisible to the raw scan,
+    // so this arm can fabricate the binding the escaped import owns
+    // on an escape-bearing file — the pre-existing declaration-
+    // side gap's resolution twin; probed and pinned CURRENT by
+    // escapeShadowedSamePackageReferenceResolutionAdmitsCurrent
+    // Behavior. WHY UNGATED where the TL21
+    // resolveContractType twin is gated: the escape-hybrid matrix
+    // cells resolve same-package names through escape-bearing
+    // candidate files VIA THIS ARM (a blanket hoist regressed them,
+    // probed) while the TL21 arm has no escape-bearing legitimate
+    // consumer (its lane stayed green with the gate in place,
+    // probed).
     if (samePackage.size() == 1) {
       return Optional.of(samePackage.get(0));
     }
+    // An escape-bearing file declines the on-demand admit and the
+    // java.lang tail below: an escape-spelled single-type import of
+    // the same simple name shadows both (JLS 6.4.1) and is invisible
+    // to the raw import scan, so admitting would fabricate the
+    // binding the escaped import owns.
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+        (SourceMetadataScanner) this, sourceFile)) {
+      return Optional.empty();
+    }
+    // (The LOCAL trigger is the blanket approximation: on
+    // facts-bearing files an import-position escape is
+    // javac-grounded and the import views resolve it, so the
+    // blanket decline over-declines there — the threading-
+    // family residual, the ledger row.)
+
     List<String> onDemandImported = onDemandImportedTypes(normalized, sourceFile);
     if (onDemandImported.size() > 1) {
       return Optional.empty();

@@ -351,8 +351,9 @@ final class WildcardBindingResolution {
     // member shadow; an unparseable clause COLLECTS the abstention
     // (the M-1 sentinel mapping: no clause ⇒ empty; failed parse ⇒
     // abstain — never conflated). The TWO UNPROVABLE early returns
-    // (the method-clause NAMESAKE here and the chain NAMESAKE below)
-    // and the arm-degrade exit are the only #347 exits that bypass
+    // (the method-clause NAMESAKE here and the chain NAMESAKE below),
+    // the import-arm escape decline, and the arm-degrade exit
+    // are the only exits that bypass
     // the poison wrapper — joining the pre-existing UNPROVABLE exits
     // (the conflict return, rungs 3/5, the guard); all UNPROVABLE,
     // nothing to degrade.
@@ -404,6 +405,31 @@ final class WildcardBindingResolution {
       // over a cross-file namesake — the 4996330679 finding).
       definite = namesakeOrArmVerdict(site, view, simpleName,
           canonicalFqns, sameTypeCollapse, chain.ambiguous());
+      // An escape-bearing requesting file answers UNPROVABLE on the
+      // import arm's PROVEN_CANONICAL — the one exit minted from the
+      // escape-blind raw scans: the escaped import lines are
+      // unmatchable-raw, so the unguarded mint would answer PROVEN
+      // over a file whose bindings javac alone can prove. The
+      // STRUCTURAL answers above stay untouched (every SHADOWED
+      // verdict is decline-direction anyway). The reason is collected
+      // BEFORE the clauseAbstained degrade below, so the COMBINED case
+      // still surfaces unicode_escape_present.
+      // THE MERGE AMENDMENT (the ImportTree facts arm): the gate rides
+      // the FACTS-GATED blindness - an import-position escape is
+      // javac-grounded (the single-type import view IS the parse) and
+      // the gate must not fire for it, while an escape OUTSIDE import
+      // territory keeps the whole decline even with facts present
+      // (the namesake-precedence consults minting this PROVEN read the
+      // raw view and stay blind there), and the degradation lane
+      // (facts == null) keeps the blanket decline via the predicate's
+      // own null path.
+      if (definite == Verdict.PROVEN_CANONICAL
+          && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+              scanner, file)) {
+        addDeduplicated(scanner.wildcardEntryGateAbstentionReasons,
+            "unicode_escape_present");
+        return Verdict.UNPROVABLE;
+      }
       if (definite == Verdict.PROVEN_CANONICAL && clauseAbstained) {
         // The arm's PROVEN degraded by an unestablishable clause scope
         // (2b), an unenumerable inherited set (rung 4), or the
@@ -801,7 +827,30 @@ final class WildcardBindingResolution {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      String imported = matcher.group(1).replaceAll("\\s+", "");
+      // The IGNORABLE-CHARACTER normalization, matching javac's
+      // OBSERVED behavior (the boundary-probe correction, probed
+      // against a GUARANTEED-PRESENT package — `import
+      // ja\u200Cva.util.List` and every other isIdentifierIgnorable
+      // char resolve, exit 0; declarations drop identically: `class
+      // ja\u200CaB` declares the name "jaaB", probed): javac DROPS the
+      // whole ignorable class mid-token UNIFORMLY, so
+      // normalizeAnnotationText's strip of \\s AND
+      // \\p{javaIdentifierIgnorable} is javac-faithful for every
+      // ignorable shape — no divergence class exists. HISTORY: the
+      // original four-case battery claimed a mid-segment FORMAT
+      // divergence (`jakart\u200Ca`, package-does-not-exist); that
+      // probe was CONFOUNDED (jakarta absent from the probe
+      // classpath — the error came from the missing package, not a
+      // kept char; the k198 collide probe's other rows stood). A
+      // SEGMENT-LEADING ignorable still never enters the capture
+      // (the segment class requires identifier-Start) — that line
+      // falls to the loose/unparsed guards and fails closed. The
+      // capture sites OUTSIDE this normalization (the malformed
+      // body scans, the loose matchers, JavacFrameworkQualifier
+      // Families/TextLayer07's package capture) keep their raw
+      // shapes — each decline-direction.
+      String imported =
+          SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       int dot = imported.lastIndexOf('.');
       if (dot < 0) {
         // The R18-5 one-segment malformed shape is the malformed
@@ -906,11 +955,14 @@ final class WildcardBindingResolution {
    * (legal Java, JLS 7.5.1). The SPACED static form never matches (the
    * name group cannot cross the keyword's trailing space); the
    * KEYWORD-DOT form yields a {@code static.}-prefixed pseudo-FQN that
-   * is excluded ({@code static} is a keyword, never a package — the
-   * static scan classifies the shape); a ONE-SEGMENT name (an illegal
-   * type import) is excluded and the site falls to the abstention
-   * guard. The unicode-escape dot is invisible here (the registered
-   * PLAN-250 §10.3 residual family).
+   * is excluded when the CAPTURED spelling carries the keyword raw
+   * ({@code static} is a keyword, never a package — the static scan
+   * classifies the shape; a FOLDED spelling, ignorable characters
+   * inside the keyword, guards clean and stays a COMPETING entry
+   * whose duplicate fires the abstention); a ONE-SEGMENT name (an
+   * illegal type import) is excluded and the site falls to the
+   * abstention guard. The unicode-escape dot is invisible here (the
+   * registered unicode-escape-dot residual family).
    */
   static List<String> singleTypeImportFqns(
       SourceMetadataScannerState.SourceFile file, String simpleName) {
@@ -943,12 +995,30 @@ final class WildcardBindingResolution {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      String imported = matcher.group(1).replaceAll("\\s+", "");
+      // 5068837812: the keyword guard reads the WHITESPACE-STRIPPED
+      // RAW capture - the ignorable-character normalization runs
+      // AFTER it, so a folded keyword spelling (stat+U+200C+ic)
+      // stays a competing entry and keeps the duplicate-import
+      // abstention armed.
+      String spelled = matcher.group(1).replaceAll("\\s+", "");
+      if (spelled.startsWith("static.")) {
+        // static.-prefixed: the keyword-dot static form.
+        continue;
+      }
+      // The IGNORABLE-CHARACTER normalization — the four-case
+      // compile-battery receipt at the sibling capture above (no
+      // mechanism claimed): stripping \\s AND
+      // \\p{javaIdentifierIgnorable} matches javac's observable
+      // bindings UNIFORMLY (the boundary-probe correction: every
+      // ignorable char resolves mid-token against a present package,
+      // exit 0 — the old mid-segment-FORMAT divergence line was a
+      // confounded probe).
+      String imported =
+          SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       int dot = imported.lastIndexOf('.');
-      if (dot <= 0 || imported.startsWith("static.")) {
+      if (dot <= 0) {
         // dot == -1: a one-segment (illegal) type import; dot == 0
         // cannot occur (the name group starts with an identifier).
-        // static.-prefixed: the keyword-dot static form.
         continue;
       }
       if (imported.substring(dot + 1).equals(simpleName)) {

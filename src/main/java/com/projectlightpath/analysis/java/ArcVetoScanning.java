@@ -26,6 +26,10 @@ final class ArcVetoScanning {
   private static final Set<String> VETOED_CANONICAL_NAMES =
       Set.of("jakarta.enterprise.inject.Vetoed");
 
+  /** The canonical FQN of the method-level ArC producer veto. */
+  private static final Set<String> VETOED_PRODUCER_CANONICAL_NAMES =
+      Set.of("io.quarkus.arc.VetoedProducer");
+
   /**
    * True when the declaring type carries a canonical `@Vetoed`
    * (jakarta only) on its own annotation block. Deliberately does NOT
@@ -96,6 +100,29 @@ final class ArcVetoScanning {
     if (qualified) {
       return true;
     }
+    // The qualified spelling is self-identifying and ALWAYS applies
+    // (the class contract) — the root-shadow consult declines
+    // qualified occurrences on the degradation lane and for escapes
+    // OUTSIDE import territory (the LOCAL trigger is the blanket
+    // approximation, over-declining on import-position-escape files:
+    // the threading-family residual), so this textual
+    // fallback re-arms the veto there through the consult's own
+    // masked block: a kept veto abstains evidence,
+    // a lost one fabricates a bean (the fail-armed direction; the
+    // over-veto on an escape file whose root is genuinely shadowed
+    // is the accepted decline-direction residual). An
+    // escape INSIDE the annotation name itself matches neither the
+    // consult nor the fallback probe — the same fail-open shape the
+    // textual occurrence scan always had.
+    if (vetoDeclinedByUnresolvedRoot(
+        scanner, file, block, "Vetoed", VETOED_CANONICAL_NAMES)) {
+      return true;
+    }
+    if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
+        && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+            block, "Vetoed", VETOED_CANONICAL_NAMES)) {
+      return true;
+    }
     return simple
         && !SourceMetadataScannerTextLayer12.memberTypeShadowsImportFor(
             file, "Vetoed", declaringType)
@@ -110,6 +137,95 @@ final class ArcVetoScanning {
    */
   static boolean isCanonicalVetoedName(String capture) {
     return VETOED_CANONICAL_NAMES.contains(capture);
+  }
+
+  /**
+   * Whether one METHOD's annotation block declares a canonical
+   * {@code io.quarkus.arc.VetoedProducer} — the METHOD-level producer
+   * veto: ArC excludes a vetoed producer method before the findBeans
+   * add, so such a method grants its declaring class NO bean
+   * evidence. The canonical set is the single FQN — javax has no
+   * VetoedProducer (the annotation is ArC-specific, introduced
+   * jakarta-only; javax.enterprise.inject never carried it); a simple spelling binds through the canonical
+   * single-type import (the first arm's canonical occurrences) or,
+   * without one, through the shared wildcard-shadow consult
+   * ({@code wildcardSimpleNameAdmitted}, the drift rule). The
+   * PLANNED consumer is the member-gate's
+   * {@code FrameworkBeanScanning.producerEvidenceOwners} (not yet in
+   * this tree) — the method is interim-dead until that wiring lands
+   * (the {@code explicitCdiProducerImport} precedent's wording).
+   */
+  static boolean isArcVetoedProducerMethod(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock) {
+    String block = SourceMetadataScanner.maskAnnotationArguments(rawBlock);
+    boolean canonicalVeto = !SourceMetadataScanner.canonicalAnnotationOccurrences(
+            scanner, InheritedShadowScope.BODY,
+            file, owner, block, "VetoedProducer",
+            VETOED_PRODUCER_CANONICAL_NAMES, false)
+            .isEmpty();
+    // The same fail-armed fallback as the class-level veto: on an
+    // escape-bearing file a QUALIFIED canonical occurrence vetoes,
+    // and a SIMPLE occurrence vetoes too — the wildcard consult
+    // declines its whole path for such files, and a lost veto MINTS
+    // the producer's bean evidence (the false-DEFINITE direction at
+    // this consumer), so the veto is kept instead. RESIDUAL (the
+    // fail-open shape every textual arm here shares): an
+    // escape-formed SPELLING of the annotation name itself is
+    // invisible to the occurrence scans (the tree-wide decoder
+    // family).
+    boolean escapeBearing =
+        MintArbitrationImportGuards.unicodeEscapePresent(scanner, file);
+    if (canonicalVeto
+        || vetoDeclinedByUnresolvedRoot(
+            scanner, file, block, "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES)
+        || (escapeBearing
+            && (SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+                    block, "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES)
+                || SourceMetadataScanner.annotationOccurrences(
+                        block, "VetoedProducer").stream()
+                    .anyMatch(occurrence -> SourceMetadataScanner.annotationType(
+                        occurrence.source()).equals("VetoedProducer"))))) {
+      return true;
+    }
+    return MintArbitration.wildcardSimpleNameAdmitted(
+        scanner, file, owner, block,
+        "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES);
+  }
+
+  /**
+   * Whether a qualified canonical veto occurrence in the block was
+   * dropped because its ROOT's single-static import has an UNRESOLVED
+   * holder (dependency-only - the consult's open-world veto): the
+   * veto is KEPT (a lost genuine veto fabricates a bean). The
+   * out-of-scan FIELD-form re-arm is javac-correct (JLS 6.5.5.2: a
+   * field import never shadows the package root); the fail-armed
+   * residual is the out-of-scan TYPE member (the re-arm keeps the
+   * veto where javac would shadow - a missed bean, decline
+   * direction). A PROVEN in-scan type member keeps the consult's
+   * javac-truth decline - never re-armed here.
+   */
+  private static boolean vetoDeclinedByUnresolvedRoot(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String maskedBlock,
+      String annotationName, Set<String> canonicalNames) {
+    // Family-scoped by the CALL SITE: the class gate consults only
+    // the Vetoed family, the producer gate only VetoedProducer - an
+    // unrelated unresolved static import of the other family's root
+    // can never re-arm a veto that was never declined. The block
+    // arrives argument-masked from both callers.
+    if (!SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+        maskedBlock, annotationName, canonicalNames)) {
+      return false;
+    }
+    for (String canonical : canonicalNames) {
+      String root = canonical.substring(0, canonical.indexOf('.'));
+      if (MintArbitration.staticImportRootUnresolved(scanner, file, root)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private ArcVetoScanning() {}

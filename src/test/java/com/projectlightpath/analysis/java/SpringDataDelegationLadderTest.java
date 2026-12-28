@@ -131,6 +131,169 @@ class SpringDataDelegationLadderTest {
         "the evidence matches the unannotated control too");
   }
 
+  /**
+   * Arm parity (the exit-ensemble HIGH): an escape INSIDE a
+   * well-formed import folds to legal Java the facts lane resolves,
+   * so the admission's requesting-file arms ride the same
+   * facts-gated blindness as the abstention reach — the bare
+   * {@code @Query} admits exactly like the escape-free twin. A
+   * divergent blanket view would decline the spelling while the
+   * abstention reach stayed closed, minting a DEFINITE default over
+   * an unprovable binding.
+   */
+  @Test
+  void importPositionEscapeAdmitsTheWildcardQueryLikeTheEscapeFreeTwin()
+      throws IOException {
+    SemanticCallFacts escaped = analyze(List.of("""
+        package demo;
+        import a.B\\u0043;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts plain = analyze(List.of("""
+        package demo;
+        import a.BC;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact escapedFindAll =
+        delegationFact(escaped, "demo.AccountRepository#findAll");
+    SemanticCallFacts.Fact plainFindAll =
+        delegationFact(plain, "demo.AccountRepository#findAll");
+    assertEquals(plainFindAll.certainty(), escapedFindAll.certainty(),
+        "the import-position escape admits like the escape-free twin — "
+            + "the admission and its abstention share one blindness view");
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        escapedFindAll.callee(),
+        "the escaped file's bare @Query classifies as the query backing");
+  }
+
+  /**
+   * The terminated-span boundary at the abstention seam: the file's
+   * ONLY escape sits in a trailing comment BEYOND a terminated
+   * import's span, on its same physical line (the comment also
+   * carries the semicolon the pre-fix forward extension reached
+   * for). The territory arithmetic must classify the escape blind (a
+   * terminated span never extends), opening the requesting-file
+   * abstention over the plain CRUD redeclaration — never a DEFINITE
+   * default on a file whose blindness was swallowed.
+   */
+  @Test
+  void sameLineTerminatedImportEscapeAbstainsTheCrudRedeclaration()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        import org.springframework.data.jpa.repository.*; /* \\u0079 ; */
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact findAll =
+        delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
+        "the same-line escape beyond the terminated import is blind — "
+            + "the requesting-file abstention fires, never a definite "
+            + "default on the swallowed-escape file");
+    assertEquals(
+        "spring-data-proxy:demo.AccountRepository#findAll",
+        findAll.callee(),
+        "the abstention's proxy identity");
+    assertTrue(findAll.evidence().stream()
+            .anyMatch(evidence -> "spring_data_query_admission_declined"
+                .equals(evidence.attributes().get("diagnosticCode"))),
+        "the decline's machine-readable marker rides the fact: "
+            + findAll.evidence());
+  }
+
+  /**
+   * The recovery boundary at the abstention seam: a MISSING-semicolon
+   * import followed by a same-line class declaration leaves the
+   * import boundary unestablishable — the territory stops at the
+   * declaration keyword, the body escape is BLIND, and the
+   * requesting-file abstention opens over the {@code @Query}
+   * redeclaration — never a classified backing on a file whose
+   * blindness the extended territory swallowed.
+   */
+  @Test
+  void missingSemicolonDeclarationBoundaryAbstainsTheQueryRedeclaration()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        import org.springframework.data.jpa.repository.Query;
+        import a.B public interface AccountRepository extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> { int \\u0078 = 1; @Query("select a from Account a") java.util.List<Account> findAll(); }
+        """));
+    SemanticCallFacts.Fact findAll =
+        delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
+        "the body escape beyond the unestablishable import boundary is "
+            + "blind — the requesting-file abstention fires, never a "
+            + "classified backing on the swallowed-escape file");
+    assertEquals(
+        "spring-data-proxy:demo.AccountRepository#findAll",
+        findAll.callee(),
+        "the abstention's proxy identity");
+    assertTrue(findAll.evidence().stream()
+            .anyMatch(evidence -> "spring_data_query_admission_declined"
+                .equals(evidence.attributes().get("diagnosticCode"))),
+        "the decline's machine-readable marker rides the fact: "
+            + findAll.evidence());
+  }
+
+  /**
+   * The qualified-path arm parity: an import-position escape (the
+   * folded {@code java.util.\u004cist}) no longer declines a qualified
+   * {@code @Query} — the qualified-canonical consult rides the same
+   * facts-gated blindness view as the abstention reach, so the slot
+   * classifies exactly like the escape-free twin, never a definite
+   * default over a rejected spelling.
+   */
+  @Test
+  void importPositionEscapeAdmitsTheQualifiedQueryLikeTheEscapeFreeTwin()
+      throws IOException {
+    SemanticCallFacts escaped = analyze(List.of("""
+        package demo;
+        import java.util.\\u004cist;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @org.springframework.data.jpa.repository.Query("select count(a) from Account a")
+          long count();
+        }
+        """));
+    SemanticCallFacts plain = analyze(List.of("""
+        package demo;
+        import java.util.List;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @org.springframework.data.jpa.repository.Query("select count(a) from Account a")
+          long count();
+        }
+        """));
+    SemanticCallFacts.Fact escapedCount =
+        delegationFact(escaped, "demo.AccountRepository#count");
+    SemanticCallFacts.Fact plainCount =
+        delegationFact(plain, "demo.AccountRepository#count");
+    assertEquals(plainCount.certainty(), escapedCount.certainty(),
+        "the import-position escape admits like the escape-free twin — "
+            + "one blindness view across the admission and its abstention");
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        escapedCount.callee(),
+        "the qualified @Query classifies as the query backing, never a "
+            + "definite default");
+  }
+
   @Test
   void unrelatedOverloadDoesNotDowngradeCrud() throws IOException {
     SemanticCallFacts facts = analyze(List.of("""
@@ -614,6 +777,195 @@ class SpringDataDelegationLadderTest {
         "a same-compilation-unit Query type shadows the on-demand import (JLS 6.4.1)");
   }
 
+  /**
+   * An escape-declined @Query must not receive a DEFINITE default
+   * CRUD backing: the wildcard admission was declined on an escape
+   * guard, so the method's execution route is unestablishable — the
+   * backing abstains (UNRESOLVED with the decline reason), never
+   * SimpleJpaRepository with DEFINITE certainty.
+   */
+  @Test
+  void escapeDeclinedQueryAbstainsInsteadOfDefiniteCrudBacking()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        class Sibling { int \\u0061ux = 1; }
+        """, """
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(
+        "spring-data-proxy:demo.AccountRepository#findAll",
+        findAll.callee(),
+        "the escape-declined query method's backing abstains to the "
+            + "proxy identity");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
+        "the abstention's certainty");
+    assertTrue(findAll.limitation().contains("escape-blind"),
+        "the abstention's reason names the escape decline: "
+            + findAll.limitation());
+    assertTrue(findAll.limitation().contains("unprovable"),
+        findAll.limitation());
+    assertEquals("spring_data_query_admission_declined",
+        findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse(""),
+        "the decline's machine-readable marker rides the fact — the "
+            + "prose limitation can drift, the diagnostic cannot: "
+            + findAll.evidence());
+  }
+
+  /**
+   * A declaration named Query followed by a literal identifier-ignorable
+   * control still declares Query to javac (the ISO-CONTROL class folds
+   * anywhere in a token, the compile battery): the wildcard @Query must
+   * decline — the old word boundary matched this shape; the identifier
+   * lookahead alone regressed it.
+   */
+  @Test
+  void trailingIgnorableQueryDeclarationStillShadowsTheWildcardAdmit()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        @interface Query\u0001 { String value(); }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        findAll.callee(),
+        "Query followed by an ignorable control is the SAME name to "
+            + "javac (the compile battery's ISO-CONTROL fold) — the "
+            + "shadow declines the wildcard admit");
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
+        "the namesake-declined default backing stays DEFINITE — the "
+            + "file's own decline-cell convention");
+    assertEquals("",
+        findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse(""),
+        "a javac-truth namesake decline carries no decline diagnostic — "
+            + "the escape abstention's marker is the discriminator: "
+            + findAll.evidence());
+  }
+
+  /**
+   * A same-unit type named {@code Query$Other} is NOT a Query
+   * declaration: {@code $} is a Java identifier part (JLS 3.8), so the
+   * names are distinct and the canonical wildcard {@code @Query} binds
+   * — the delegation takes the query-backed route. A regex word
+   * boundary {@code \b} fires between {@code y} and {@code $} because
+   * {@code $} is not a word character — the boundary must be an
+   * identifier-part lookahead instead. Controls: a real
+   * {@code Query} declaration still declines; {@code Query_Other}
+   * never matched either way.
+   */
+  @Test
+  void dollarSuffixedSameUnitQueryNamesakeKeepsTheWildcardAdmit()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        @interface Query$Other { String value(); }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        findAll.callee(),
+        "Query$Other is a DISTINCT type name (JLS 3.8: $ is an "
+            + "identifier part), so no same-unit Query shadow exists and "
+            + "the canonical @Query admit stands");
+
+    SemanticCallFacts factsShadow = analyze(List.of("""
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        @interface Query { String value(); }
+        """));
+    SemanticCallFacts.Fact shadowFindAll =
+        delegationFact(factsShadow, "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        shadowFindAll.callee(),
+        "a genuine same-unit Query declaration still shadows the "
+            + "wildcard admit — the identifier boundary never weakens "
+            + "the exact-name decline");
+
+    SemanticCallFacts factsUnderscore = analyze(List.of("""
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        @interface Query_Other { String value(); }
+        """));
+    SemanticCallFacts.Fact underscoreFindAll =
+        delegationFact(factsUnderscore, "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        underscoreFindAll.callee(),
+        "Query_Other is a distinct name under BOTH boundaries — the "
+            + "control never flips");
+  }
+
+  /**
+   * The inherited arm of the {@code Query$Other} shape: an extended
+   * interface declaring a member type named {@code Query$Other} is not
+   * a Query supplier, so the inherited check must not decline the
+   * wildcard admit (both arms route through the same
+   * {@code declaresQueryType} predicate).
+   */
+  @Test
+  void dollarSuffixedInheritedQueryNamesakeKeepsTheWildcardAdmit()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package repo;
+        public interface BaseRepository {
+          @interface Query$Other { String value(); }
+        }
+        """, """
+        package demo;
+        import repo.BaseRepository;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository extends BaseRepository,
+            org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        findAll.callee(),
+        "the extended interface's Query$Other member type is NOT a "
+            + "Query supplier (JLS 3.8), so the inherited check keeps "
+            + "the canonical @Query admit");
+  }
+
   @Test
   void inheritedQueryMemberTypeShadowsTheWildcardImport() throws IOException {
     SemanticCallFacts facts = analyze(List.of("""
@@ -652,6 +1004,105 @@ class SpringDataDelegationLadderTest {
     return new JavaAnalysisAdapter().analyze(
         context(sourceRoot, temp.resolve("ladder/classes"), List.of()),
         AnalysisGraph.empty());
+  }
+
+
+  /**
+   * F2 (CR 5067858396), the PROVEN form: a single-static import of a
+   * member annotation named Query binds the bare spelling ABOVE the
+   * on-demand import (JLS 6.4.1) — the method is NOT a Spring query
+   * method; the contract default backing stands, DEFINITE
+   * (javac-truth).
+   */
+  @Test
+  void singleStaticMemberTypeQueryShadowsTheWildcardAdmit()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package other;
+        public class Holder {
+          public @interface Query { String value() default ""; }
+        }
+        """, """
+        package demo;
+        import static other.Holder.Query;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        findAll.callee(),
+        "the single-static member annotation binds the bare @Query - the "
+            + "default CRUD backing");
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
+        "javac-truth: the certainty is pinned");
+  }
+
+  /**
+   * F2, the FIELD-form control: a single-static import of a FIELD
+   * named exactly Query never binds the type context (JLS 6.5.2) —
+   * the admit stands, the query backing with it.
+   */
+  @Test
+  void fieldOnlyStaticQueryImportKeepsTheAdmit() throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package other;
+        public class Holder {
+          public static String Query = "";
+        }
+        """, """
+        package demo;
+        import static other.Holder.Query;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        findAll.callee(),
+        "the field-only static import never shadows the type context - "
+            + "the query backing stands");
+  }
+
+  /**
+   * F2, the UNRESOLVED holder: a dependency-only holder cannot be
+   * proven to supply a type member (the open-world veto) - the bare
+   * @Query's binding is unprovable, so the abstention fires: never a
+   * DEFINITE default backing over the unprovable spelling.
+   */
+  @Test
+  void unresolvedStaticQueryHolderAbstainsNeverDefiniteDefault()
+      throws IOException {
+    SemanticCallFacts facts = analyze(List.of("""
+        package demo;
+        import static other.Holder.Query;
+        import org.springframework.data.jpa.repository.*;
+        public interface AccountRepository
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+        }
+        """));
+    SemanticCallFacts.Fact findAll = delegationFact(facts, "demo.AccountRepository#findAll");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
+        "the unresolved holder makes the binding unprovable - the "
+            + "abstention fires, never a definite default");
+    assertEquals(
+        "spring-data-proxy:demo.AccountRepository#findAll",
+        findAll.callee(),
+        "the abstention's proxy identity");
+    assertTrue(findAll.evidence().stream()
+            .anyMatch(evidence -> "spring_data_query_admission_declined"
+                .equals(evidence.attributes().get("diagnosticCode"))),
+        "the decline's marker rides the fact: " + findAll.evidence());
   }
 
   private AnalysisContext context(Path source, Path classes, List<Path> dependencies) {

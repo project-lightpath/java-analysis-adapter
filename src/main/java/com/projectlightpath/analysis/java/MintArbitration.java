@@ -14,14 +14,12 @@ import java.util.Map;
  * {@code InheritedInjectionKeys} hoist is superseded — this class is the
  * one seam home; nothing is transplanted from the closed PR #280 tree.
  *
- * <p>S2A SLICE NOTE (#353): this file lands whole with the S2a slice
- * (mint-site arbiter core + marker wiring). Two of its consumers are
- * NOT yet in this tree: the member gate's producer-evidence arm
- * ({@code memberGatewayAllows} D2/D3 — rides S3a, #356) and the
- * cross-file wildcard-shadow consults (QualifiedCanonicalResolution
- * and the eligibility gate's jakarta consult — ride S2b, #354). The
- * interim deadness of the D3 supplier is receipted in its javadoc
- * below (the {@code explicitCdiProducerImport} precedent).
+ * <p>Interim-dead consult sites: the member gate's producer-evidence
+ * arm ({@code memberGatewayAllows} D2/D3) and the eligibility gate's
+ * jakarta consult — neither consumer is in this tree yet. The
+ * {@code @VetoedProducer} veto consult (ArcVetoScanning) is live;
+ * its consumer is not yet wired. The D3 supplier's interim deadness
+ * is noted in its javadoc below.
  */
 final class MintArbitration {
 
@@ -225,10 +223,11 @@ final class MintArbitration {
    * {@link #wildcardSimpleNameAdmitted} (the drift rule: the
    * {@code @VetoedProducer} veto and the gate's jakarta-only
    * {@code @Inject} eligibility consult ride the same arms) —
-   * byte-identical for both existing callers. IN THIS TREE the
-   * injection arbiter (row form) and the Resource binding decision
-   * below are the live consumers; the veto's and the gate's consults
-   * ride the S2b/S3b slices (#354/#355).
+   * byte-identical for both existing callers. Live consults in this
+   * tree: the injection arbiter (row form), the Resource binding
+   * decision below, and the {@code @VetoedProducer} producer veto
+   * (ArcVetoScanning — its consumer not yet wired); the
+   * eligibility consult is likewise interim-dead.
    */
   private static boolean wildcardMarkerAdmitted(
       SourceMetadataScanner scanner,
@@ -262,9 +261,10 @@ final class MintArbitration {
    * fail-closed, and the unicode-escape fail-closed. Consumers: the
    * injection arbiter (row form), the per-marker Resource binding
    * decision ({@link #wildcardResourceAdmitted} — both in this tree
-   * via the S2a slice), and — riding S2b/S3b (#354/#355) — the
-   * {@code @VetoedProducer} producer veto and the eligibility gate's
-   * jakarta {@code @Inject} consult.
+   * via the S2a slice), the {@code @VetoedProducer} producer veto
+   * (ArcVetoScanning; its consumer not yet wired), and the
+   * eligibility gate's jakarta {@code @Inject} consult (likewise
+   * interim-dead).
    *
    * <p>CONJUNCT (c) SUBSUMPTION NOTE (S2a, #353): main's
    * {@code canonicalAmbiguity} gained the #283-freeze INHERITED arm
@@ -301,10 +301,14 @@ final class MintArbitration {
    * DECLINES the whole wildcard path for a requesting file whose RAW
    * source contains any eligible escape (fail-closed — the drop covers
    * all three shapes at once, k368/k369/k370 pin the declines).
-   * Residuals, both decline-direction and receipted (PLAN-353 §7):
+   * Residuals, each scoped by consumer direction:
    * (a) the drop over-declines a file with an escape ANYWHERE (a string
-   * literal, an even-backslash-escaped spelling) — a missed wildcard
-   * admit, never a false DEFINITE; (b) CROSS-FILE blindness: an
+   * literal, an even-backslash-escaped spelling) — for the
+   * ADMISSION consumers a missed wildcard admit, never a false
+   * DEFINITE; the VETO consumers invert the direction (a declined
+   * admit drops a veto and MINTS bean evidence), which is why
+   * ArcVetoScanning re-arms its vetoes through its own escape
+   * fallback; (b) CROSS-FILE blindness: an
    * escape-spelled DECLARATION in a consulted sibling file (a
    * same-package candidate, an inherited-member chain file, a
    * single-static holder) is invisible to the tree's declared-type
@@ -406,9 +410,9 @@ final class MintArbitration {
     if (unparsedImportMentions(scanner, file, simpleName)) {
       return false;
     }
-    // The unicode-escape fail-closed (the class javadoc's drop): a
-    // requesting file whose raw source carries an eligible escape has
-    // unmatchable-raw import lines — decline the whole wildcard path.
+    // An escape-bearing requesting file declines the whole wildcard
+    // path: its import lines are unmatchable-raw — the textual layer
+    // cannot see the imports an escaped spelling owns.
     return !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file);
   }
 
@@ -473,13 +477,112 @@ final class MintArbitration {
   static boolean staticImportShadowsSimpleName(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String simpleName) {
-    // Facts-first (folded spellings exact; the tail shapes excluded
-    // like the capture's); the verdict is shared with the textual arm
-    // below (parity is the contract).
+    return staticImportShadows(scanner, file, simpleName, true);
+  }
+
+  /**
+   * The VALUE-LANE entry of conjunct (e): the qualified-canonical
+   * ROOT guard's arm — and any other canonicalSimple-admit consumer
+   * — must NOT consume the shape-scoped SENTINEL veto below. The
+   * BINDING entry keeps it (a single-static-shaped parse sentinel
+   * types the whole compilation unit error-side, so the
+   * definite-mint seams decline file-wide); the value lane is
+   * malformed-tolerant instead: a malformed import's member name is
+   * unprovable — never a PROVEN shadow of the consulted name — and
+   * the binding seam's own abstention (the widened scan's
+   * {@code malformed_static_import} reason beside it) already
+   * degrades the affected binding, while the VALUE keeps the
+   * canonical policy's canonicalSimple admission over the
+   * error-typed unit (the route-value pins on main). PARITY: the
+   * facts arm skips sentinels by construction (the loop's
+   * errorSentinel skip), so every malformed single-static import the
+   * facts lane classifies answers vacuous there. The textual arm
+   * (the degradation lane) is vacuous on the shapes the route-value
+   * pins cover: the keyword-dot forms fail the matcher's
+   * {@code import\s+static\s+} prefix plus identifier-start grammar
+   * (a dot cannot follow the keyword), and the ONE-SEGMENT capture
+   * carries no dot and is vacuous by the endsWith name check.
+   * RESIDUAL, decline-direction: the degradation lane's textual arm
+   * can still capture a KEYWORD-LED body ({@code import static
+   * static.a.B;} — the identifier classes do not exclude keywords)
+   * and veto through the unresolved holder — the pre-facts behavior,
+   * a decline-direction residual; the facts lane never does.
+   */
+  static boolean staticImportShadowsSimpleNameValueLane(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String simpleName) {
+    return staticImportShadows(scanner, file, simpleName, false);
+  }
+
+  /**
+   * TRUE when some single-static import ending {@code .simpleName} has
+   * an UNRESOLVED holder (the open-world veto: the holder does not
+   * resolve in scan, so the import could supply a type member
+   * shadowing the consulted name, or a field beside it - the binding
+   * is unprovable). FALSE for the PROVEN type form (the holder
+   * resolves and declares the member - javac-truth shadow, never
+   * re-armed by the veto fallbacks) and the field form. The fold is
+   * the VALUE lane's (parse sentinels excluded - the declined
+   * consult is the value-lane one). TRUE PRIORITY: a PROVEN shadow of
+   * the same name wins regardless of import order (the boolean
+   * mapping's original priority), so a proven-and-unresolved pair -
+   * an illegal file shape; two imports ending .simpleName cannot
+   * legally coexist - keeps the consult's javac-truth decline, never
+   * the re-arm.
+   */
+  static boolean staticImportRootUnresolved(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String simpleName) {
+    return staticImportTriState(scanner, file, simpleName) == Boolean.FALSE;
+  }
+
+  private static boolean staticImportShadows(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String simpleName,
+      boolean bindingLane) {
+    Boolean triState = staticImportTriState(scanner, file, simpleName);
+    if (triState == Boolean.TRUE || triState == Boolean.FALSE) {
+      return true;
+    }
+    return bindingLane && staticImportSentinelPresent(file);
+  }
+
+  /** TRUE when a single-static-shaped parse sentinel is present. */
+  private static boolean staticImportSentinelPresent(
+      SourceMetadataScannerState.SourceFile file) {
+    java.util.List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts == null) {
+      return false;
+    }
+    return facts.stream().anyMatch(fact -> fact.staticImport()
+        && fact.errorSentinel()
+        && !fact.onDemandShapedSentinel(file.source()));
+  }
+
+  /**
+   * The single-static shadow tri-state: TRUE when some import resolves
+   * to a type member of the name (a PROVEN shadow), FALSE when some
+   * import's holder does not resolve in scan (the open-world veto),
+   * null when every matching import is vacuous or the field form.
+   * Facts-first (folded spellings exact; the tail shapes excluded
+   * like the capture's); the verdict is shared with the textual arm
+   * below (parity is the contract). TRUE-priority: a PROVEN shadow
+   * returns regardless of import order. Parse sentinels are excluded
+   * here - the sentinel veto lives in the BINDING lane's boolean
+   * mapping (staticImportShadows), the value lane's malformed
+   * tolerance the ValueLane entry's contract.
+   */
+  private static Boolean staticImportTriState(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String simpleName) {
     java.util.List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (facts != null) {
-      boolean unresolvedShadows = false;
+      // TRUE-priority: a PROVEN shadow wins regardless of import
+      // order (the boolean mapping's original fold); FALSE
+      // (unresolved) accumulates behind it.
+      boolean unresolved = false;
       for (PermitsAstIndex.ImportFact fact : facts) {
         if (!fact.staticImport() || fact.onDemand() || fact.errorSentinel()) {
           continue;
@@ -487,34 +590,26 @@ final class MintArbitration {
         Boolean verdict = singleStaticImportVerdict(
             scanner, file, fact.qualifiedName(), simpleName);
         if (verdict == Boolean.TRUE) {
-          return true;
+          return Boolean.TRUE;
         }
-        unresolvedShadows |= verdict == Boolean.FALSE;
+        unresolved |= verdict == Boolean.FALSE;
       }
-      // Shape-scoped sentinel veto (fail-closed): a single-static-shaped
-      // SENTINEL vetoes, an on-demand-shaped one never shadows (JLS 6.4.1).
-      // errorSentinel() is load-bearing: unrelated sentinels must not veto.
-      if (facts.stream().anyMatch(fact -> fact.staticImport()
-          && fact.errorSentinel()
-          && !fact.onDemandShapedSentinel(file.source()))) {
-        unresolvedShadows = true;
-      }
-      return unresolvedShadows;
+      return unresolved ? Boolean.FALSE : null;
     }
     java.util.regex.Matcher matcher = SINGLE_STATIC_IMPORT.matcher(
         SourceMetadataScannerFileExtracts.of(file).literalMaskedSource());
-    boolean unresolvedShadows = false;
+    boolean unresolved = false;
     while (matcher.find()) {
       String imported = SourceMetadataScannerState.normalizeAnnotationText(
           matcher.group(1));
       Boolean verdict = singleStaticImportVerdict(
           scanner, file, imported, simpleName);
       if (verdict == Boolean.TRUE) {
-        return true;
+        return Boolean.TRUE;
       }
-      unresolvedShadows |= verdict == Boolean.FALSE;
+      unresolved |= verdict == Boolean.FALSE;
     }
-    return unresolvedShadows;
+    return unresolved ? Boolean.FALSE : null;
   }
 
   /**

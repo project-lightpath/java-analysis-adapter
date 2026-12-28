@@ -14,7 +14,14 @@ import java.util.List;
  * unique covering mirror that cannot yield a usable answer) keep the
  * caller's textual re-guess and mark every route fact built from the
  * affected block with {@code route_values_mirror_unattributed}
- * evidence (visibility-only: the route certainty ladder is untouched).
+ * evidence (visibility-only: the route certainty ladder is untouched)
+ * — EXCEPT the escape-declined media arms (CR-R12, 5064164911): a
+ * block's unattributable media suppress the route outright (a missed
+ * route, never the inherited class media riding the selection
+ * criteria) on BOTH frameworks — the METHOD arm when the method's own
+ * supply dropped, the CLASS arm when the class's supply dropped AND
+ * the method supplies no media of its own (a method-supplied override
+ * keeps the route).
  */
 final class FrameworkRouteValues {
   private FrameworkRouteValues() {}
@@ -53,12 +60,21 @@ final class FrameworkRouteValues {
    * selected block (suppressed when the method's non-empty values
    * override); the METHOD abstention is always kept (the method's
    * empty textual fallback under an unprovable conflict drove the
-   * inheritance — its true values are unreadable).
+   * inheritance — its true values are unreadable). The
+   * {@code methodEscapeDeclined} flag is the method arm's
+   * escape-decline verdict and {@code classEscapeDeclined} the class
+   * arm's (both single-sourced from the marker computation): the
+   * ROUTE suppresses on either (CR-R12, both frameworks), so neither
+   * escape term rides the abstention — the class MARKER channel
+   * survives only for the non-suppressing shapes (mirror-answered,
+   * method-supplied).
    */
   record MediaValues(
       List<String> values,
       JavacAbstentionEvidence classAbstention,
-      JavacAbstentionEvidence methodAbstention) {}
+      JavacAbstentionEvidence methodAbstention,
+      boolean methodEscapeDeclined,
+      boolean classEscapeDeclined) {}
 
   /** Asks the class-level values questions once, flag-first. */
   static ClassValues classValues(
@@ -300,12 +316,55 @@ final class FrameworkRouteValues {
     }
     // CodeRabbit CR-3 + the CR-round follow-up F2 (PR #216): the CLASS
     // marker follows the selected block (suppressed when the method's
-    // non-empty values override); the METHOD marker is ALWAYS kept —
-    // when the method's textual fallback is EMPTY under an unprovable
-    // conflict, that contamination drove the class inheritance and the
-    // method's true media values are unreadable (they may have
-    // overridden). The two-slot merge in the caller decides precedence.
+    // non-empty values override); the METHOD marker's escape term now
+    // SUPPRESSES the route (CR-R12, 5064164911) — the flag below — so
+    // the abstention's method slot keeps only the mirror-unattributable
+    // and wildcard terms.
     boolean methodSelected = !methodValues.isEmpty();
+    // The wholesale escape decline at the media seam: a qualified
+    // canonical media occurrence the canonical consult dropped
+    // (certain on the degradation lane and for escapes OUTSIDE import
+    // territory; an import-position escape is javac-grounded and the
+    // consult admits) makes that block's values
+    // unattributable — the METHOD arm suppresses the route at the
+    // caller, and the CLASS arm suppresses too (both frameworks,
+    // never the silent class-media inheritance into the selection
+    // criteria); the class MARKER survives only for the
+    // non-suppressing shapes. The probe masks
+    // annotation arguments while the consult's parity set counts
+    // value-nested occurrences — a value-nested dropped shape evades
+    // the probe: miss-direction, the standing mask-divergence
+    // residual. An authoritative mirror answer
+    // suppresses the decline (the wildcard markers' rule): the mirror
+    // folds escapes before parsing, so a resolved value is
+    // attributable regardless of what the textual consult dropped.
+    JavacAbstentionEvidence classEscape = escapeDeclinedMediaEvidence(
+        scanner, question.file(), classBlock, classAnnotation, classRow,
+        question.file().typeName(), classOutcome.value().isPresent());
+    // The unified method-media decline (the out9 3/4 HIGH fix, the
+    // design-reviewed predicate): single-sourced for both frameworks
+    // with the four irreducible terms - the mirror answered
+    // (methodOutcome, NOT the final list: a mirror can answer the
+    // mapping while the attribute is absent), the textual supply
+    // empty (a simple-occurrence-supplied media is partial-but-real:
+    // no suppression, the standing mixed-supply residual), the escape
+    // present, and a qualified canonical occurrence the consult
+    // dropped. The occurrence probe reads the RAW block on BOTH arms
+    // - both consults count value-nested occurrences (TextLayer09
+    // masks only comments and literals; AnnotationSurfaceRegistry's
+    // VALUES adapter and the Spring canonical chain both receipt
+    // this) - closing the masked-probe evasion that published the
+    // INHERITED class media on the value-nested shape.
+    boolean methodEscapeDeclined = methodMediaEscapeDeclined(
+        question, classAnnotation, methodRow,
+        methodOutcome.value().isPresent(), methodValues.isEmpty());
+    // The class-media escape decline (the out10 2/4 HIGH fix): the
+    // same shape on the class block plus the method-supply conjunct
+    // (the method arm's discipline, single-sourced in the named
+    // predicate).
+    boolean classEscapeDeclined = classMediaEscapeDeclined(
+        question, classValues, classOutcome,
+        methodValues.isEmpty(), classAnnotation, classRow);
     // CodeRabbit round 2 (PR #263): the wildcard-ambiguity markers on the
     // media arms (visibility-only; null rows on the Spring arm). The
     // LADDER channel (#316): the per-kind marker fires only on the
@@ -340,9 +399,152 @@ final class FrameworkRouteValues {
             : FrameworkRouteValues.firstPresent(
                 routeAbstention(question.file().typeName(),
                     classOutcome.mirrorUnattributed()),
-                classWildcard),
+                FrameworkRouteValues.firstPresent(classWildcard, classEscape)),
         FrameworkRouteValues.firstPresent(
             routeAbstention(methodIdentity, methodOutcome.mirrorUnattributed()),
-            methodWildcard));
+            methodWildcard),
+        methodEscapeDeclined,
+        classEscapeDeclined);
+  }
+
+  /**
+   * The class-media escape decline (the out10 2/4 HIGH fix): fires
+   * when the class mirror stayed silent, the class's OWN media supply
+   * is empty (NOT the method-merged list), and the file is
+   * escape-blind (the degradation lane or escapes OUTSIDE import
+   * territory; an import-position escape is javac-grounded and the
+   * consult admits). BOTH arms add the method-supply conjunct (a
+   * method-supplied override keeps the route - the effective media
+   * comes from the method) and the qualified-canonical occurrence
+   * probe: the Spring arm probes the RequestMapping occurrence, the
+   * Quarkus arm the class block's own media annotation (the unified
+   * method arm's RAW view). The scan seam consumes this flag on both
+   * frameworks. The escape trigger is the import-territory view
+   * (unicodeEscapeOutsideImports — an import-position escape is
+   * javac-grounded and the consult admits). RESIDUAL: a
+   * genuinely-absent attribute beside a
+   * qualified occurrence suppresses too - the owner-gated value-less
+   * restriction family.
+   */
+  private static boolean classMediaEscapeDeclined(
+      ValuesQuestion question,
+      List<String> classValues,
+      JavacFrameworkAnnotationValues.ValuesOutcome classOutcome,
+      boolean methodSupplyEmpty,
+      String classAnnotation,
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow classRow) {
+    if (question.framework() == AnalysisContext.Framework.QUARKUS) {
+      // The unified predicate, matching the Spring sibling: the
+      // mirror-answered term, the class's OWN supply, the
+      // method-supply conjunct, the escape blindness, and the class
+      // block's qualified canonical media occurrence (the RAW view -
+      // the unified method arm's own; value-nested class occurrences
+      // now SUPPRESS on Quarkus instead of evading the masked
+      // marker's probe).
+      return classRow != null
+          && methodSupplyEmpty
+          && classValues.isEmpty()
+          && !classOutcome.value().isPresent()
+          && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+              question.scanner(), question.file())
+          && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+              question.classBlock(), classAnnotation,
+              AnnotationSurfaceRegistry.canonicalSet(classRow));
+    }
+    // The method-supply conjunct: when the method block supplies its
+    // own media, the effective media comes from the method (the slot
+    // merge discards the class abstention) and the class-media escape
+    // decline must not suppress the route; suppression stays for the
+    // method-supply-empty shapes.
+    return methodSupplyEmpty
+        && classValues.isEmpty()
+        && !classOutcome.value().isPresent()
+        && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            question.scanner(), question.file())
+        && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+            question.classBlock(), "RequestMapping",
+            SourceMetadataScanner.canonicalSpringAnnotationTypes(
+                "RequestMapping"));
+  }
+
+  /**
+   * The unified method-media escape decline (CR-R12 + the out9 3/4
+   * HIGH): fires when the mirror stayed silent, the textual supply is
+   * empty, the file is escape-blind (the degradation lane or escapes
+   * OUTSIDE import territory; an import-position escape is
+   * javac-grounded and the consult admits), and the method block carries a
+   * qualified canonical occurrence the consult dropped. The occurrence
+   * probe reads the RAW block on both frameworks (both consults count
+   * value-nested occurrences); the annotation and canonical set differ
+   * per framework BY DESIGN - the Quarkus consult enumerates the MEDIA
+   * annotation (Consumes/Produces via the registry row), the Spring
+   * consult the MAPPING annotation (the media ride its attributes).
+   * The CLASS arm stays on escapeDeclinedMediaEvidence (mark-only);
+   * this helper's contract is suppression.
+   */
+  private static boolean methodMediaEscapeDeclined(
+      ValuesQuestion question,
+      String mediaAnnotation,
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow methodRow,
+      boolean mirrorAnswered,
+      boolean methodSupplyEmpty) {
+    // The escape trigger is the import-territory view: an
+    // import-position escape is javac-grounded and the consult
+    // admits; escapes OUTSIDE import territory suppress.
+    if (mirrorAnswered || !methodSupplyEmpty
+        || !MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            question.scanner(), question.file())) {
+      return false;
+    }
+    String methodBlock = question.method().annotationBlock();
+    return question.framework() == AnalysisContext.Framework.QUARKUS
+        ? SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+            methodBlock, mediaAnnotation,
+            AnnotationSurfaceRegistry.canonicalSet(methodRow))
+        : SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+            methodBlock, question.annotationName(),
+            SourceMetadataScanner.canonicalSpringAnnotationTypes(
+                question.annotationName()));
+  }
+
+  /**
+   * The escape-declined qualified-canonical CLASS-media marker: the
+   * canonical consult drops every qualified spelling on the
+   * degradation lane and for escapes OUTSIDE import territory (an
+   * import-position escape is javac-grounded and the consult
+   * admits), so a qualified canonical occurrence with no
+   * supplied value is a DROPPED value, never an absent one — the
+   * class block's true media are unattributable and the existing
+   * route-values abstention marks the built route — the marker
+   * channel for the NON-suppressing shapes (mirror-answered,
+   * method-supplied; the suppressing shapes never build the route).
+   * The METHOD arm lives in methodMediaEscapeDeclined and the CLASS
+   * arm in classMediaEscapeDeclined (both suppression, CR-R12) —
+   * this helper serves the surviving marker shapes only. Rows are
+   * non-null only on the Quarkus arm (the Spring class media ride
+   * the RequestMapping attributes, classMediaEscapeDeclined's own
+   * Spring probe).
+   * RESIDUAL: the masked probe is weaker than the raw consult on
+   * value-nested class-block shapes — the marker evades and the
+   * class's own partial media publish unmarked (miss-direction); the
+   * method arm's raw probe closed its mirror of this residual.
+   */
+  private static JavacAbstentionEvidence escapeDeclinedMediaEvidence(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String block,
+      String name,
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      String member,
+      boolean mirrorAnswered) {
+    if (row == null
+        || mirrorAnswered
+        || !MintArbitrationImportGuards.unicodeEscapeOutsideImports(scanner, file)
+        || !SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+            SourceMetadataScanner.maskAnnotationArguments(block),
+            name, AnnotationSurfaceRegistry.canonicalSet(row))) {
+      return JavacAbstentionEvidence.NONE;
+    }
+    return routeAbstention(member, true);
   }
 }

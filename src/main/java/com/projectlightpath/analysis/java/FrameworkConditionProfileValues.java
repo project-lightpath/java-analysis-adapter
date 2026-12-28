@@ -12,9 +12,11 @@ import java.util.Optional;
  * conflict flag, the #202 fail-closed abstention, and — since #268 —
  * the QUARKUS arm's registry-row consults (canonical presence, parity
  * sets, mirror identity, and the trust-and-mark re-guess). The SPRING
- * arm keeps its merged-set delegation, byte-identical (the JFCV:96
- * receipt). EXTRACTED from {@code FrameworkBeanScanning} at #268 — a
- * PMD-forced, behavior-identical move (FrameworkBeanScanning's WMC
+ * arm keeps its merged-set delegation, byte-identical for escape-free
+ * files (the JFCV:96 receipt); the pre-dispatch escape decline below
+ * abstains both arms' condition and profile answers on escape-bearing
+ * files first. Extracted from {@code FrameworkBeanScanning} (a
+ * PMD-forced, behavior-identical move: FrameworkBeanScanning's WMC
  * crossed the GodClass threshold when the lane's Quarkus arm landed;
  * placement documented per AGENTS).
  */
@@ -64,6 +66,52 @@ final class FrameworkConditionProfileValues {
       Optional<List<JavacSourceSymbolIndex.AnnotationInfo>> mirrors,
       String kind,
       ValuesSite site) {
+    // The kind domain is closed ("condition" | "profile" - every
+    // caller passes one of the two; the third ternary branch the
+    // ensemble flagged as unreachable is REMOVED, never a silent
+    // empty-list fall-through).
+    List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> escapeRows =
+        kind.equals("condition")
+            ? conditionRows(site.methodBlock())
+            : List.of(AnnotationSurfaceRegistry.row(
+                site.methodBlock()
+                    ? AnnotationSurfaceRegistry.Kind.PROFILE_METHOD
+                    : AnnotationSurfaceRegistry.Kind.PROFILE_CLASS,
+                "Profile"));
+    // The mirror-answer rule, applied symmetrically with the media
+    // seam (escapeDeclinedMediaEvidence) and the Quarkus marker rule,
+    // and PER-ROW like both: the mirror folds escapes before parsing,
+    // so a row whose mirror RESOLVED is attributable regardless of
+    // what the textual consult dropped — that row's decline is
+    // suppressed, but a DIFFERENT row's unmirrored drop still
+    // abstains (the mixed-block shape: one answered row must never
+    // mask another row's lost condition).
+    if (!escapeRows.isEmpty()
+        && MintArbitrationImportGuards.unicodeEscapePresent(scanner, site.file())
+        && escapeRows.stream().anyMatch(row ->
+            rowEscapeDeclined(mirrors, site, row))) {
+      // The wholesale escape decline: the canonical consult drops
+      // every qualified spelling on the degradation lane and for
+      // escapes OUTSIDE import territory (an import-position escape
+      // is javac-grounded and the consult admits — the LOCAL trigger
+      // is the blanket approximation, over-declining there: the
+      // threading-family residual), so the
+      // block's condition or profile presence is unattributable —
+      // abstain through the existing unattributed channel, never an
+      // unconditioned or unprofiled bean. The RAW-block
+      // probe is deliberate and asymmetric with the route seam's
+      // argument-masked one: BOTH value consults count value-nested
+      // occurrences (TextLayer09 masks only comments and string
+      // literals), so this probe must see them; the route seam's
+      // probes mask arguments and so miss the value-nested dropped
+      // shape (miss-direction, the standing mask-divergence
+      // residual). An
+      // escape INSIDE the annotation name itself and a SIMPLE
+      // spelling whose canonical import is escape-spelled both match
+      // neither the consult nor this probe — the fail-open shapes
+      // the textual occurrence scan always had.
+      return new BlockValues(List.of(), true, JavacAbstentionEvidence.NONE);
+    }
     if (framework == AnalysisContext.Framework.QUARKUS) {
       // #268: the Quarkus arm consults the REGISTRY ROWS — canonical
       // presence, canonical parity sets, canonical mirror identity,
@@ -117,7 +165,7 @@ final class FrameworkConditionProfileValues {
       textualPerName.put(row.simpleName(),
           AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
               scanner, row, file, owner, block));
-      // #268-CR §1.3 (CodeRabbit F3/F4): the trust-and-mark probe per
+      // The trust-and-mark probe per
       // row — NULL when it declines. The probe's trusted SOURCES feed
       // the core's trusted arm; the mirror-answered flag feeds the
       // marker rule.
@@ -305,6 +353,26 @@ final class FrameworkConditionProfileValues {
       }
     }
     return false;
+  }
+
+  /**
+   * The per-row escape decline (the out7/area-review mixed-block
+   * rule): the row carries a qualified canonical occurrence the
+   * consult dropped AND that row's own mirror stayed silent - one
+   * answered row never masks another row's lost condition.
+   */
+  private static boolean rowEscapeDeclined(
+      Optional<List<JavacSourceSymbolIndex.AnnotationInfo>> mirrors,
+      ValuesSite site,
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row) {
+    return SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+               site.block(), row.simpleName(),
+               AnnotationSurfaceRegistry.canonicalSet(row))
+        && !JavacFrameworkAnnotationValues
+               .uniqueMirror(mirrors.orElse(List.of()), row.simpleName(),
+                   AnnotationSurfaceRegistry.canonicalSet(row))
+               .flatMap(JavacFrameworkAnnotationValues::mirrorAnswer)
+               .isPresent();
   }
 
   /** The condition rows for one block form, in the lane's canonical order. */

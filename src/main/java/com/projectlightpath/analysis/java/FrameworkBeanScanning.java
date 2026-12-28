@@ -141,9 +141,19 @@ final class FrameworkBeanScanning {
     private static boolean primary(
         SourceMetadataScanner scanner, AnalysisContext.Framework framework,
         SourceFile file, String block) {
-      return framework == AnalysisContext.Framework.QUARKUS
-          ? scanner.hasAnnotation(block, "Primary")
-          : scanner.canonicalSpringAnnotation(file, block, "Primary");
+      if (framework == AnalysisContext.Framework.QUARKUS) {
+        return scanner.hasAnnotation(block, "Primary");
+      }
+      // An escape-declined qualified @Primary keeps its candidate
+      // primary: the primary decision never silently omits a
+      // candidate the source declares primary (a shrunk primary set
+      // can DEFINITE-select the other candidate). The facts-gated
+      // blindness - an import-position escape admits (the consult
+      // resolves it), and a PROVEN root shadow (the consult's other
+      // arms) still declines; RESIDUAL: an escape AND a proven shadow
+      // together keep a spurious primary - over-abstention.
+      return scanner.canonicalSpringAnnotation(file, block, "Primary")
+          || escapeDeclinedQualifiedPrimary(scanner, file, block);
     }
 
     private static void addProducerCandidates(
@@ -197,8 +207,8 @@ final class FrameworkBeanScanning {
         SourceMetadataScanner scanner, AnalysisContext.Framework framework,
         SourceFile file, MethodInfo method) {
       return framework == AnalysisContext.Framework.QUARKUS
-          ? scanner.cdiProducerAnnotation(
-              file, scanner.ownerTypeFor(file, method), method.annotationBlock())
+          ? SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+              scanner, file, scanner.ownerTypeFor(file, method), method.annotationBlock())
           : scanner.springBeanAnnotation(file, method.annotationBlock());
     }
 
@@ -415,7 +425,19 @@ final class FrameworkBeanScanning {
             || scanner.hasAnnotation(method.annotationBlock(), "Primary");
       }
       return scanner.canonicalSpringAnnotation(file, block, "Primary")
-          || scanner.canonicalSpringAnnotation(file, method.annotationBlock(), "Primary");
+          || scanner.canonicalSpringAnnotation(file, method.annotationBlock(), "Primary")
+          || escapeDeclinedQualifiedPrimary(scanner, file, block)
+          || escapeDeclinedQualifiedPrimary(scanner, file, method.annotationBlock());
+    }
+
+    /** The fail-armed qualified @Primary probe (see primary and producerPrimary). */
+    private static boolean escapeDeclinedQualifiedPrimary(
+        SourceMetadataScanner scanner, SourceFile file, String block) {
+      return MintArbitrationImportGuards.unicodeEscapeOutsideImports(scanner, file)
+          && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+              SourceMetadataScanner.maskAnnotationArguments(block),
+              "Primary",
+              SourceMetadataScanner.canonicalSpringAnnotationTypes("Primary"));
     }
 
 

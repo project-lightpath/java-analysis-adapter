@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Responsibility layer for bounded framework source scanning. */
 final class FrameworkRouteScanning {
@@ -155,6 +156,31 @@ final class FrameworkRouteScanning {
       }
       if (framework == AnalysisContext.Framework.QUARKUS
           && quarkusClassPath && classPaths.isEmpty()) {
+        return false;
+      }
+      // The wholesale escape decline at the Spring class lane: a
+      // qualified canonical class-level mapping the canonical consult
+      // dropped (certain on the degradation lane and for escapes
+      // OUTSIDE import territory; an import-position escape is
+      // javac-grounded and the consult admits — the LOCAL trigger is
+      // the blanket approximation, over-declining there: the
+      // threading-family residual) would emit the
+      // method routes WITHOUT the class prefix — the class's routes
+      // suppress instead (a missed route, never a wrong prefix). The
+      // probe masks annotation arguments while the consult's parity
+      // set counts value-nested occurrences (TextLayer09 masks only
+      // comments and string literals) — a value-nested dropped shape
+      // evades the probe: miss-direction, the standing mask-
+      // divergence residual. The Quarkus lane
+      // self-suppresses through the quarkusClassPath requirement in
+      // methodPathsAllowed's tail.
+      if (framework == AnalysisContext.Framework.SPRING_BOOT
+          && classPaths.isEmpty()
+          && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
+          && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+              SourceMetadataScanner.maskAnnotationArguments(classBlock),
+              "RequestMapping",
+              SourceMetadataScanner.canonicalSpringAnnotationTypes("RequestMapping"))) {
         return false;
       }
       return framework != AnalysisContext.Framework.SPRING_BOOT
@@ -359,6 +385,46 @@ final class FrameworkRouteScanning {
           FrameworkRouteValues.mediaValues(question, "consumes");
       FrameworkRouteValues.MediaValues produces =
           FrameworkRouteValues.mediaValues(question, "produces");
+      // The wholesale escape decline at the media seam (CR-R12,
+      // 5064164911): an escape-dropped qualified canonical METHOD media
+      // occurrence with NO mirror answer and an EMPTY textual supply
+      // makes the method's true media unattributable — the route
+      // suppresses (a missed route, never the inherited class media
+      // the method never declared riding the selection criteria).
+      // Single-sourced across both frameworks in
+      // methodMediaEscapeDeclined (the mirror-answer keying and the
+      // supply conjunct included — the out9 3/4 HIGH fix); the CLASS
+      // arm stays mark-only (miss-direction). RESIDUALS: a VALUE-LESS
+      // qualified spelling suppresses too — wider than the path
+      // lane's residual (there the prefix-only route was wrong; here
+      // the inherited media could be correct); and a MIXED-SUPPLY
+      // shape (a simple occurrence supplies the media beside the
+      // dropped qualified one) publishes partial real media with no
+      // marker — miss-direction; both ride the owner-gated follow-up
+      // family.
+      if (consumes.methodEscapeDeclined() || produces.methodEscapeDeclined()) {
+        return List.of();
+      }
+      // The class-media suppression on both frameworks (the
+      // CR-R12 mixed-block hole, review-falsified transcoverage): a
+      // class block carrying BOTH a simple and a qualified canonical
+      // RequestMapping supplies the path from the simple occurrence
+      // while the qualified occurrence's media drop empties the class
+      // media — the route would publish with silently-unconstrained
+      // media. The shape is invalid Java (duplicate non-repeatable
+      // annotation, the k357u deliberate-syntax-error precedent) but
+      // the textual seam scans it; the route suppresses — never a
+      // wrong-media attribute — UNLESS the method supplies its own
+      // media (the method-override keeps the route; the conjunct
+      // rides the class flag). The flag is single-sourced in
+      // mediaValues (the mirror-answered term included — the out10
+      // 2/4 HIGH fix; a mirror that answers the class mapping never
+      // suppresses); RESIDUAL: a genuinely-absent attribute beside a
+      // qualified occurrence suppresses too (the owner-gated
+      // value-less restriction family).
+      if (consumes.classEscapeDeclined() || produces.classEscapeDeclined()) {
+        return List.of();
+      }
       classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, consumes.classAbstention());
       methodSlot = FrameworkRouteValues.firstPresentMerged(methodSlot, consumes.methodAbstention());
       classSlot = FrameworkRouteValues.firstPresentMerged(classSlot, produces.classAbstention());
@@ -419,7 +485,62 @@ final class FrameworkRouteScanning {
                   request.file(), method.annotationBlock(), annotationName))) {
         return false;
       }
+      if (escapeDeclinedMethodPath(request, methodPaths, annotationName)) {
+        return false;
+      }
       return framework != AnalysisContext.Framework.QUARKUS || request.quarkusClassPath();
+    }
+
+    /**
+     * The wholesale escape decline at the route seam: the canonical
+     * consult drops every qualified spelling on the degradation lane
+     * and for escapes OUTSIDE import territory (an import-position
+     * escape is javac-grounded and the consult admits — the LOCAL
+     * trigger is the blanket approximation, over-declining there:
+     * the threading-family residual), so a
+     * qualified canonical occurrence with an empty
+     * method-path supply is a DROPPED path, never an absent one —
+     * the route suppresses (a missed route, never the degraded
+     * class-prefix-only one). RESIDUAL: the probe tests
+     * occurrence PRESENCE, so a VALUE-LESS marker spelling (a
+     * qualified @GetMapping or @Path carrying no path argument)
+     * legitimately supplies nothing, yet its class-path-supplied
+     * route is suppressed too — the accepted over-decline direction
+     * (restricting the probe to value-bearing occurrences is the
+     * owner-gated follow-up). The Quarkus probe
+     * always reads the PATH-SUPPLYING row (the verb annotations
+     * iterate the gate with the same empty supply); the probe masks
+     * annotation arguments while the consult's parity set counts
+     * value-nested occurrences - a value-nested dropped shape evades
+     * the probe: miss-direction, the standing mask-divergence
+     * residual.
+     */
+    private static boolean escapeDeclinedMethodPath(
+        RouteAnnotationRequest request, List<String> methodPaths, String annotationName) {
+      if (!methodPaths.isEmpty()
+          || !MintArbitrationImportGuards.unicodeEscapePresent(
+              request.scanner(), request.file())) {
+        return false;
+      }
+      String probeName = request.framework() == AnalysisContext.Framework.QUARKUS
+          ? "Path" : annotationName;
+      // The canonical-set authorities differ by arm BY DESIGN: the
+      // Quarkus arm always reads the path-supplying row through
+      // probeName ("Path" — annotationName itself iterates the verb
+      // names here, and the verb iterations share this gate with the
+      // same empty supply); the Spring arm reads the same
+      // route-annotation registry families
+      // (SPRING_*_ANNOTATION_TYPES) that routeAnnotations itself
+      // enumerates from, so an unknown name cannot reach this call
+      // and the empty-set shape is unreachable.
+      Set<String> canonical =
+          request.framework() == AnalysisContext.Framework.QUARKUS
+              ? AnnotationSurfaceRegistry.canonicalSet(AnnotationSurfaceRegistry.row(
+                  AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, probeName))
+              : SourceMetadataScanner.canonicalSpringAnnotationTypes(probeName);
+      return SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+          SourceMetadataScanner.maskAnnotationArguments(request.method().annotationBlock()),
+          probeName, canonical);
     }
 
     private static List<Route> routeVariants(RouteVariantsRequest request) {

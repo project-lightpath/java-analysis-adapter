@@ -331,7 +331,7 @@ final class PermitsAstIndex {
 
   /** True when the source slice [start,end) terminates a completed
    *  import: the last non-whitespace character is ';'. */
-  private static boolean sliceEndsWithSemicolon(
+  static boolean sliceEndsWithSemicolon(
       String source, long start, long end) {
     if (end > source.length()) {
       return false;

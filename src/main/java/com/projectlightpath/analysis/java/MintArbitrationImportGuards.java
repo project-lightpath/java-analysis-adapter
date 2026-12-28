@@ -25,9 +25,11 @@ final class MintArbitrationImportGuards {
    * 1): most of the arbiter's arms depend only on
    * (file, simpleName) — the whole-file passes re-ran per annotation
    * block — so their verdicts are memoized under that key (the
-   * scanner-keyed WeakHashMap precedent; no re-entry — the guarded
-   * computations never consult the memo). The block/owner-keyed
-   * admit memo in MintArbitration stays for the masked-view arms.
+   * scanner-keyed WeakHashMap precedent). A guarded verdict MAY
+   * consult another file-scoped guard mid-compute; the re-entrant
+   * call computes directly (the fileScoped sentinel). The
+   * block/owner-keyed admit memo in MintArbitration stays for the
+   * masked-view arms.
    */
   private static final Map<SourceMetadataScanner,
       Map<FileConjunctKey, Boolean>> FILE_SCOPED_MEMO =
@@ -39,34 +41,85 @@ final class MintArbitrationImportGuards {
       java.nio.file.Path file, String name, String conjunct) {}
 
   /**
+   * Re-entrancy sentinel for {@link #fileScoped}: a guarded verdict may
+   * consult another file-scoped guard WHILE the memo's compute is
+   * running on the same thread (an escape fail-close inside a consult
+   * that runs inside the arbiter's memo lambda). A nested
+   * {@code computeIfAbsent} on the same map can try to update a bin
+   * the outer compute already holds — ConcurrentHashMap then fails
+   * with its "Recursive update" IllegalStateException —
+   * so a thread already inside a verdict computes nested verdicts
+   * DIRECTLY, never touching the map (the outer call still memoizes;
+   * verdicts are deterministic, so this only skips caching). The
+   * sentinel is deliberately BLANKET (any nested consult, any
+   * scanner): the Recursive-update hazard is same-MAP, but the
+   * nested consult's map is only known mid-compute, and nested
+   * consults are rare (the escape guards inside arbiter lambdas)
+   * — the skipped caching is the accepted cost of a one-line
+   * invariant. A nested consult takes the EARLY RETURN before any
+   * flag write, so a verdict consulting guard A then guard B keeps
+   * the flag armed through BOTH (cleared exactly once, by the
+   * outermost compute's finally) — a multi-guard verdict cannot
+   * re-arm the bin hazard mid-compute.
+   */
+  private static final ThreadLocal<Boolean> IN_PROGRESS =
+      ThreadLocal.withInitial(() -> false);
+
+  /**
    * Consults one file-scoped conjunct through the memo — the verdict
-   * supplier runs at most once per (scanner, file, name, conjunct).
+   * supplier runs at most once per (scanner, file, name, conjunct) on
+   * non-re-entrant paths; a re-entrant call computes directly. A
+   * NULL scanner is a LIVE input (QualifiedCanonicalResolution's
+   * tier-2 consumer, TextLayer16.canonicalQualifiedAnnotationName,
+   * passes one) and computes directly TOO: a null-key entry in the
+   * backing WeakHashMap has NO weak referent, so it is never
+   * expunged — memoizing under it retains every file the null path
+   * ever touched, for the map's lifetime. The null path's volume is
+   * one tier-2 capture per qualified occurrence (bounded, small);
+   * the uncached recomputation is the accepted trade against the
+   * retention.
    */
   static boolean fileScoped(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName, String conjunct,
       java.util.function.BooleanSupplier verdict) {
+    if (scanner == null || IN_PROGRESS.get()) {
+      return verdict.getAsBoolean();
+    }
+    FileConjunctKey key = new FileConjunctKey(
+        file.path().toAbsolutePath().normalize(), simpleName, conjunct);
     Map<FileConjunctKey, Boolean> byScanner = FILE_SCOPED_MEMO.computeIfAbsent(
         scanner, ignored -> new java.util.concurrent.ConcurrentHashMap<>());
-    return byScanner.computeIfAbsent(
-        new FileConjunctKey(
-            file.path().toAbsolutePath().normalize(), simpleName, conjunct),
-        ignored -> verdict.getAsBoolean());
+    IN_PROGRESS.set(true);
+    try {
+      return byScanner.computeIfAbsent(key, ignored -> verdict.getAsBoolean());
+    } finally {
+      IN_PROGRESS.remove();
+    }
   }
 
   /**
-   * The unicode-escape fail-closed detector (#357 rounds 5-7; PLAN-302
-   * (e)): TRUE when the RAW source contains an eligible JLS 3.3
-   * unicode escape — a backslash run of ODD length whose last
-   * {@code \} is followed by one-or-more {@code u} and ZERO-OR-MORE
-   * hex digits (an empty digit run COUNTS: a {@code \}+{@code u} with
-   * no digits is a non-compiling file whose bindings are unprovable).
-   * A single left-to-right pass — no regex, no backtracking; each
-   * character is visited once (a 100k-backslash run scans in ~2ms,
-   * probed). Probed boundaries
-   * (PLAN-353 §5): position 0, lone-{@code \} EOF, odd/even backslash
-   * runs, multi-{@code u}, truncated and empty digit runs.
+   * TRUE when the file's RAW source contains an eligible JLS 3.3
+   * unicode escape: a backslash run of ODD length whose last
+   * {@code \} is followed by one-or-more {@code u} and zero-or-more
+   * hex digits (an empty digit run counts — a non-compiling file
+   * whose bindings are unprovable). An escape-bearing file's import
+   * lines and declared-type scans are unmatchable-raw, so every
+   * wildcard-dependent admit consulting this guard FAILS CLOSED: a
+   * missed admit, never a false DEFINITE (the accepted over-decline).
+   *
+   * <p>Mechanism: a single left-to-right pass, no regex, no
+   * backtracking; each character is visited once (a 100k-backslash
+   * run scans in ~2ms, probed). Memoized per (scanner, file) under
+   * the file-scoped key — O(1) per occurrence through the per-arm
+   * consults; a NULL scanner is accepted and computes directly (the
+   * {@link #fileScoped} null routing — the retention trade); a
+   * re-entrant consult computes directly (the {@link #fileScoped}
+   * sentinel).
+   * Probed boundaries: position 0, lone-{@code \} EOF, odd/even
+   * backslash runs, multi-{@code u}, truncated and empty digit
+   * runs.
    */
   static boolean unicodeEscapePresent(
       SourceMetadataScanner scanner,
@@ -77,12 +130,24 @@ final class MintArbitrationImportGuards {
 
   private static boolean unicodeEscapePresentUncached(
       SourceMetadataScannerState.SourceFile file) {
-    String source = file.source();
-    // CodeRabbit round 1 (thread 5001512362): the forward scan TRACKS
-    // the current backslash-run parity — no backward re-walk (the
-    // former runStart loop was quadratic on long backslash runs). A
-    // run of even length is all escaped-backslash pairs; a run of odd
-    // length leaves one plain escape whose char sits at the run's end.
+    return escapePositionMatches(file.source(), position -> true);
+  }
+
+  /**
+   * TRUE when some eligible raw JLS 3.3 escape position satisfies the
+   * membership predicate — the SHARED parity scan (the blanket
+   * detector's any-position form and the import-territory form are
+   * the same walk; a copy would drift).
+   */
+  private static boolean escapePositionMatches(
+      String source, java.util.function.IntPredicate member) {
+    // The forward scan TRACKS the current backslash-run parity — no
+    // backward re-walk, no regex, no backtracking; each character is
+    // visited once (linear on long backslash runs). A run of even
+    // length is all escaped-backslash pairs; a run of odd length
+    // leaves one plain escape whose char sits at the run's end.
+    // FLATTENED (the gate's nesting budget): each run shape continues
+    // at its own depth — the parity cases never nest.
     int index = 0;
     while (index < source.length()) {
       int run = 0;
@@ -94,24 +159,182 @@ final class MintArbitrationImportGuards {
         index++;
         continue;
       }
-      if (run % 2 == 1) {
-        int us = index;
-        while (us < source.length() && source.charAt(us) == 'u') {
-          us++;
-        }
-        if (us > index) {
-          // One-or-more u consumed; ANY trailing hex run (including
-          // empty) keeps the escape eligible.
-          return true;
-        }
+      if (run % 2 == 0) {
+        // An even run is all pairs; the char at index is fresh.
+        continue;
+      }
+      int us = index;
+      while (us < source.length() && source.charAt(us) == 'u') {
+        us++;
+      }
+      if (us == index) {
         // An odd run NOT followed by u is a plain escape (\n, \\,
         // ...) — step past the escaped char (the char after a plain
         // escape can never complete an eligible escape itself).
         if (index < source.length()) {
           index++;
         }
+        continue;
       }
-      // An even run is all pairs; the char at index is fresh.
+      // One-or-more u consumed; ANY trailing hex run (including
+      // empty) keeps the escape eligible.
+      if (member.test(index - 1)) {
+        return true;
+      }
+      index = us;
+    }
+    return false;
+  }
+
+  /**
+   * The FACTS-GATED escape blindness of the REQUESTING file: TRUE
+   * when a raw JLS 3.3 escape sits at a position the ImportTree
+   * facts do not cover. The blanket {@link #unicodeEscapePresent}
+   * blindness held whole files because the raw shadow scans cannot
+   * see escape-folded spellings; the facts arm parses the import
+   * statements javac-grounded (the folded spellings resolved like
+   * javac's), so an escape INSIDE an import statement no longer
+   * blinds THE CONSULTS RIDING THIS PREDICATE (the @Query
+   * admission's requesting-file arms, the qualified-canonical root
+   * consult, and the abstention reach — the arm-parity drift rule: the admission and its abstention must
+   * share one blindness view, or a declined spelling loses its
+   * abstention and a DEFINITE default is minted over it); every
+   * OTHER blanket escape consumer keeps its own receipt. An escape
+   * at any other position keeps the blanket blindness (an
+   * escape-spelled annotation or declaration is invisible to every
+   * raw probe — the fabrication class this predicate still guards),
+   * and a null-facts file (the degradation lane) keeps it whole.
+   *
+   * <p>TERRITORY: one ImportFact's span, extended forward to the
+   * statement's terminating {@code ;} on the same line ONLY when the
+   * span does not already reach its own terminator — a TERMINATED
+   * span takes no extension (javac's end position sits past the
+   * {@code ;}; a forward scan from there would run to the NEXT
+   * same-line semicolon and cover same-line code as import
+   * territory). The extension serves the incomplete recovery spans
+   * (javac's recovery stops at the parse error), stops at the first
+   * line terminator (the territory never crosses lines), and a
+   * missing terminator at EOF keeps the span as-is (the tail stays
+   * blind). RESIDUALS: a MISSING semicolon with same-line code
+   * beyond (the recovery span stops mid-statement and the extension
+   * reaches the next same-line semicolon) mis-covers — FAIL-OPEN,
+   * NEW relative to the blanket detector this predicate replaces
+   * (the blanket view blinded the whole file; probed: the swallow
+   * persists identically pre- and post-fix) — the ledger's tracking
+   * row; a {@code ;} inside a trailing comment shortens the
+   * territory — decline-direction; escapes in the raw text of string
+   * literals count exactly like the blanket detector's semantics.
+   * A FOLDED semicolon terminator ({@code \u003B}) is NOT residual:
+   * the statement parses cleanly (a non-sentinel fact), and the
+   * clean-fact rule ends the territory at the span.
+   */
+  static boolean unicodeEscapeOutsideImports(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    return fileScoped(scanner, file, "", "escapeOutsideImports",
+        () -> unicodeEscapeOutsideImportsUncached(file));
+  }
+
+  private static boolean unicodeEscapeOutsideImportsUncached(
+      SourceMetadataScannerState.SourceFile file) {
+    if (!unicodeEscapePresentUncached(file)) {
+      return false;
+    }
+    java.util.List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(file);
+    if (facts == null) {
+      return true;
+    }
+    String source = file.source();
+    return escapePositionMatches(
+        source, position -> !insideImportTerritory(facts, source, position));
+  }
+
+  /** One ImportFact's same-line statement territory (see the guard above). */
+  private static boolean insideImportTerritory(
+      java.util.List<PermitsAstIndex.ImportFact> facts, String source, int escapeAt) {
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      long start = fact.start();
+      long end = fact.end();
+      // The spans index the same source the escape scan walks, so the
+      // long-to-int narrowing below is bounded by construction; the
+      // guard keeps the scan honest against any index drift.
+      if (start < 0 || end < start || end > source.length()) {
+        continue;
+      }
+      if (start <= escapeAt
+          && escapeAt < territoryEnd(fact.errorSentinel(), source, start, end)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static final String[] DECLARATION_TYPE_KEYWORDS = {
+      "class", "interface", "enum", "record"};
+
+  /**
+   * The statement territory's end: the span itself when the statement
+   * was TERMINATED — either the raw tail already reaches its own
+   * {@code ';'} (javac's end position for a terminated import sits
+   * past the semicolon — a forward scan from there would run to the
+   * NEXT same-line semicolon and cover same-line code as import
+   * territory) or the fact parsed CLEANLY (a non-sentinel ImportTree
+   * means javac completed the statement — every legal import ends
+   * with its semicolon, folded spellings included, so a folded
+   * {@code \u003B} terminator needs no raw decoding); else the first
+   * same-line semicolon for the incomplete recovery spans — but the
+   * extension never crosses a declaration boundary: a type keyword
+   * token (class, interface, enum, record — a keyword segment inside
+   * a longer identifier is one token and never a boundary) or
+   * {@code '{'} ends the extension with the span as-is (a following
+   * declaration's semicolon is never the import's terminator — the
+   * boundary is unestablished and blindness is retained); a missing
+   * terminator keeps the span as-is.
+   */
+  private static long territoryEnd(
+      boolean errorSentinel, String source, long start, long end) {
+    if (!errorSentinel || PermitsAstIndex.sliceEndsWithSemicolon(source, start, end)) {
+      return end;
+    }
+    int scan = (int) end;
+    while (scan < source.length()) {
+      char c = source.charAt(scan);
+      if (c == ';') {
+        return scan + 1;
+      }
+      if (c == '{' || declarationKeywordStartsAt(source, scan)) {
+        return end;
+      }
+      if (c == '\n' || c == '\r') {
+        break;
+      }
+      scan++;
+    }
+    return end;
+  }
+
+  /**
+   * A type-declaration keyword token starting at {@code scan} — the
+   * keyword delimited on BOTH sides: an identifier carrying it as a
+   * prefix or suffix ({@code classx}, {@code xclass}) is ONE token
+   * and never stops the recovery scan.
+   */
+  private static boolean declarationKeywordStartsAt(String source, int scan) {
+    for (String keyword : DECLARATION_TYPE_KEYWORDS) {
+      if (!source.startsWith(keyword, scan)) {
+        continue;
+      }
+      int after = scan + keyword.length();
+      if (after < source.length()
+          && Character.isJavaIdentifierPart(source.charAt(after))) {
+        return false;
+      }
+      if (scan > 0
+          && Character.isJavaIdentifierPart(source.charAt(scan - 1))) {
+        return false;
+      }
+      return true;
     }
     return false;
   }

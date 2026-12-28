@@ -21,7 +21,11 @@ import java.util.regex.Pattern;
  * not resolve — some compilers drop error-typed mirrors from
  * {@code getAnnotationMirrors} — or the occurrence is type-use or nested)
  * keeps the textual family answer, so nothing is dropped and nothing
- * fabricated. Mirrors with no possible textual occurrence (Unicode-initial
+ * fabricated — EXCEPT the escape decline (CR-R11 5064147775): a QUALIFIED
+ * CANONICAL name-bearing occurrence on an escape-bearing guarded file is
+ * DROPPED by the consult's own escape guard, and the site declines rather
+ * than publish the defaulted name. Mirrors with no possible textual
+ * occurrence (Unicode-initial
  * names) append as pure index corrections. A mirror with an ASCII name that
  * no occurrence consumed means the correlation is untrustworthy: the site
  * declines.
@@ -88,7 +92,9 @@ final class JavacFrameworkQualifierFamilies {
       if (qualifiedCaptureContinues(matcher.group(1), masked, matcher.end())) {
         return Optional.empty();
       }
-      addOccurrenceFamilies(file, block, source, matcher, guarded, remaining, result);
+      if (!addOccurrenceFamilies(file, block, source, matcher, guarded, remaining, result)) {
+        return Optional.empty();
+      }
     }
     for (JavacSourceSymbolIndex.AnnotationInfo mirror : remaining) {
       if (asciiPrefix(JavacFrameworkAnnotations.simpleName(mirror)).isEmpty()) {
@@ -148,7 +154,7 @@ final class JavacFrameworkQualifierFamilies {
    * no-mirror arm, and the crossed-pairing decline — the textual answer
    * carries the per-occurrence guard and value, the safe direction).
    */
-  private static void addOccurrenceFamilies(
+  private static boolean addOccurrenceFamilies(
       SourceMetadataScannerState.SourceFile file,
       String block,
       String source,
@@ -167,10 +173,70 @@ final class JavacFrameworkQualifierFamilies {
                 file, mirror, guarded, occurrence);
     if (families != null) {
       result.addAll(families);
-    } else {
-      result.addAll(SourceMetadataScanner.annotationQualifiers(
-          guarded ? file : null, source, matcher));
+      return true;
     }
+    // CR-R11 (5064147775): the wholesale escape decline at the qualifier
+    // seam. On an escape-blind file (the degradation lane or escapes
+    // outside import territory) the guarded consult drops every
+    // qualified canonical spelling, so a QUALIFIED CANONICAL occurrence
+    // whose admitting-shape answer is non-empty is a DROPPED name,
+    // never an absent one — the site declines
+    // (qualifier_mirror_unattributed at every consumer), never a
+    // successful empty that defaults the bean name. Foreign spellings
+    // and value-less shapes keep the designed suppressions; the
+    // unguarded arms (null file) never reach this arm. This fallback
+    // IS the mirror predicate: a paired usable mirror answered above.
+    if (guarded
+        && escapeDeclinedQualifiedQualifierName(file, source, matcher, occurrence)) {
+      return false;
+    }
+    result.addAll(SourceMetadataScanner.annotationQualifiers(
+        guarded ? file : null, source, matcher));
+    return true;
+  }
+
+  /**
+   * CR-R11 (5064147775): whether this textual occurrence is a QUALIFIED
+   * CANONICAL name-bearing qualifier annotation on an escape-blind
+   * file — the guarded consult's certain drop on the degradation lane
+   * and for escapes outside import territory (the LOCAL trigger is
+   * the blanket approximation: it also fires on import-position-escape
+   * files where the consult admits — over-decline, the threading-
+   * family residual). The canonical set is REUSED from the
+   * spring-bean table; the admitting-shape answer is the null-file
+   * consult (the escape-free answer). Cheapest first: the capture
+   * filters, the table lookup, and the uncached whole-file escape
+   * scan (the null-scanner fileScoped routing) all run BEFORE the
+   * admitting-answer consult, so the answer is evaluated once on
+   * every path EXCEPT the value-less shape (a qualified canonical
+   * occurrence whose admitting answer is empty runs the probe and
+   * then falls through to the guarded call - both consults, no
+   * decline); the decline path evaluates the probe alone.
+   */
+  private static boolean escapeDeclinedQualifiedQualifierName(
+      SourceMetadataScannerState.SourceFile file,
+      String source,
+      Matcher matcher,
+      SourceMetadataScannerState.ParsedAnnotation occurrence) {
+    if (file == null) {
+      return false;
+    }
+    String capture = SourceMetadataScannerState.normalizedAnnotationCapture(
+        matcher.group(1), source, matcher.end());
+    if (capture == null || !capture.contains(".")) {
+      return false;
+    }
+    List<String> canonical =
+        SourceMetadataScannerState.SPRING_BEAN_ANNOTATION_TYPES.get(
+            occurrence.name());
+    if (canonical == null || !canonical.contains(capture)) {
+      return false;
+    }
+    if (!MintArbitrationImportGuards.unicodeEscapePresent(null, file)) {
+      return false;
+    }
+    return !SourceMetadataScanner.annotationQualifiers(null, source, matcher)
+        .isEmpty();
   }
 
   /**
@@ -223,6 +289,14 @@ final class JavacFrameworkQualifierFamilies {
       boolean setterMethod,
       java.util.function.BooleanSupplier wildcardResourceAdmit) {
     SourceMetadataScannerState.SourceFile file = site.file();
+    // The guarded=false call is deliberate: the injection delegation
+    // rides the UNGUARDED consult (the null-file fail-open admits
+    // qualified canonical spellings with no root-shadow check on
+    // escape-bearing files) — the same @jakarta.inject.Named that
+    // declines the BEAN declaration publishes as a real requested
+    // qualifier at an injection point. The asymmetry is the standing
+    // admit-direction residual (TL16's null-file receipt); the
+    // decline conjunct never arms here.
     return qualifiers(file, block, mirrors, false).map(families -> {
       List<String> result = new ArrayList<>(families);
       // The enrichment triggers reproduce the textual simple-name
@@ -303,6 +377,12 @@ final class JavacFrameworkQualifierFamilies {
     // #300: the pairing key is the NORMALIZED capture (whitespace is
     // always dot-adjacent); malformed/past-bound captures were declined
     // by the walk before reaching here.
+    // Receipt: an identifier-ignorable control inside this capture
+    // stays in the raw capture while javac drops the whole ignorable
+    // class mid-token UNIFORMLY (the boundary-probe correction:
+    // `import ja\u200Cva.util.List` resolves, exit 0) — the
+    // raw/normalized mismatch fails the mirror pairing: a decline,
+    // never a mint.
     String capture = matcher.group(1).replaceAll("\\s+", "");
     for (int index = 0; index < remaining.size(); index++) {
       if (captureMatches(remaining.get(index), capture, occurrenceArguments)) {

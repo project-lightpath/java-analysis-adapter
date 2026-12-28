@@ -60,6 +60,10 @@ static boolean quotedArgumentIsFirst(String source, int start, int closing) {
     String maskedStructuralSource = maskStringLiterals(structuralSource);
     Matcher packageMatcher = PACKAGE.matcher(maskedStructuralSource);
     boolean hasPackage = packageMatcher.find();
+    // Receipt: an identifier-ignorable control inside the package
+    // capture is javac-equivalent to its stripped spelling but stays
+    // raw, so same-package name comparisons miss — a decline, never a
+    // mint; the same-family normalization question stays open.
     String packageName = hasPackage
         ? packageMatcher.group(1).replaceAll("\\s+", "") : "";
     // Issue #165: a compact source file (JEP 512, final in JDK 25) has

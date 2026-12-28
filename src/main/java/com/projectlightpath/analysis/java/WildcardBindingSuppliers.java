@@ -1223,7 +1223,14 @@ final class WildcardBindingSuppliers {
             + "([\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+(?:\\s*+\\.\\s*+[\\p{javaJavaIdentifierStart}][\\p{javaJavaIdentifierPart}]*+)*+)\\s*+\\.\\s*+\\*\\s*+;")
         .matcher(masked);
     while (matcher.find()) {
-      String prefix = matcher.group(1).replaceAll("\\s+", "");
+      // The sibling capture — the same ignorable-character
+      // normalization, javac-faithful UNIFORMLY (the boundary-probe
+      // correction: javac drops the whole ignorable class mid-token)
+      // — these reasons run only at the ladder's abstention guard
+      // and never mint; the mint-side risk is the single-type import
+      // captures' own (the sibling capture's family).
+      String prefix =
+          SourceMetadataScannerState.normalizeAnnotationText(matcher.group(1));
       if (onDemandSupplierPresent(scanner, file, prefix, simpleName)) {
         addDeduplicated(reasons, "static_on_demand_supplier:" + prefix);
       }
