@@ -4725,6 +4725,102 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Decision: a TYPE-IMPORT-ON-DEMAND from a TYPE blocks the package
+   * reading — assertFalse (probed: `import other.Holder.*;` with
+   * Holder declaring a public static member q, beside a top-level
+   * `q.Child`, is javac "cannot find symbol" — the qualifier binds
+   * to the imported Holder.q FIRST, JLS 6.5.2/7.5.2, and the member
+   * reading errors; the package interpretation never runs). RED at
+   * head: the on-demand arm treats every import name as a package,
+   * misses the type prefix, and the package fallback admits.
+   */
+  @Test
+  void typeOnDemandFromTypeQualifierRetains() throws IOException {
+    Path root = root("cr6-type-ondemand-from-type");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports q;\n"
+            + "  exports other;\n"
+            + "}\n");
+    write(root, "other/Holder.java",
+        "package other;\n"
+            + "public class Holder {\n"
+            + "  public static class q {}\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "import other.Holder.*;\n"
+            + "public sealed class Base permits q.Child {}\n");
+    write(root, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr6-type-ondemand-from-type", root,
+            "q.Child", "p.Base"),
+        "the type-import-on-demand from the TYPE Holder brings "
+            + "Holder.q into scope (probed; JLS 7.5.2/6.5.2) — the "
+            + " type-first classification blocks the package reading"
+            + " and the consult retains");
+  }
+
+  /**
+   * Decision: the IMPLICIT java.lang import binds the qualifier —
+   * assertFalse (probed: `p.Base permits Thread.Child` with a
+   * top-level `Thread.Child` and NO explicit imports is javac
+   * "cannot find symbol" — every ordinary CU imports java.lang's
+   * public types, JLS 7.5.1, and the type-first classification
+   * binds Thread to java.lang.Thread before any package
+   * interpretation, JLS 6.5.2). RED at head: an empty explicit-import
+   * set reads as unbound and the package fallback admits. Control:
+   * a SAME-PACKAGE top-level Thread SHADOWS the implicit import
+   * (JLS 6.4.1) — its own member reading admits.
+   */
+  @Test
+  void implicitJavaLangQualifierRetains() throws IOException {
+    Path root = root("cr6-implicit-javalang");
+    write(root, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "  exports Thread;\n"
+            + "}\n");
+    write(root, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Thread.Child {}\n");
+    write(root, "Thread/Child.java",
+        "package Thread;\n"
+            + "public final class Child extends p.Base {}\n");
+    Assertions.assertFalse(
+        inheritedGatesAdmit("cr6-implicit-javalang", root,
+            "Thread.Child", "p.Base"),
+        "the implicitly imported java.lang.Thread binds the qualifier"
+            + " (probed; JLS 7.5.1/6.5.2) — the type-first "
+            + " classification blocks the package reading and the "
+            + " consult retains");
+
+    Path shadowRoot = root("cr6-javalang-shadowed");
+    write(shadowRoot, "module-info.java",
+        "module m {\n"
+            + "  exports p;\n"
+            + "}\n");
+    write(shadowRoot, "p/Thread.java",
+        "package p;\n"
+            + "public class Thread {\n"
+            + "  public static final class Child {}\n"
+            + "}\n");
+    write(shadowRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Thread.Child {}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("cr6-javalang-shadowed", shadowRoot,
+            "Thread.Child", "p.Base"),
+        "a same-package top-level Thread SHADOWS the implicit "
+            + " java.lang import (JLS 6.4.1) — the entry binds to the"
+            + " declaration's own member and the legal hierarchy"
+            + " admits");
+  }
+
+  /**
    * Decision: a PACKAGE-PRIVATE implements target cross-package
    * RETAINS — assertFalse (probed P4: "I is not public in p; cannot
    * be accessed from outside package" — the implements lane must
