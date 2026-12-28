@@ -696,10 +696,11 @@ class JavacQualifierDeclineAuthorityTest {
 
   // ------------------------------------------------------------------
   // CR-R11 sibling pin: the PARAMETER textual path
-  // (qualifierNames -> parameters) shares the defective guard and has
-  // NO abstention channel (TL19:195-198 returns List<Parameter>) —
-  // this pin records the current silent drop; the arm stays open in
-  // the follow-up family (the census row names it).
+  // (qualifierNames -> parameters) shared the defective guard with NO
+  // abstention channel (TL19:195-198 returns List<Parameter>) — the
+  // #444 row-1 fix routes the uncorrelated exits through the correlated
+  // lane's JFQF consult, so the drop is VOICED (fail-closed families +
+  // qualifier_mirror_unattributed evidence) instead of silent.
   // ------------------------------------------------------------------
 
   @Test
@@ -733,13 +734,22 @@ class JavacQualifierDeclineAuthorityTest {
         context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
         .filter(p -> p.ownerType().equals("demo.NamedConsumer"))
         .findFirst().orElseThrow();
-    // CURRENT (pinned): the qualified canonical Named is silently
-    // absent from the parameter's families — the arm stays open in
-    // the follow-up family.
+    // Fail-closed families: the qualified canonical Named never re-guesses
+    // textually — the escape-dropped spelling mints no family (the
+    // pre-fix silent drop, now the JFQF decline's designed answer).
     assertFalse(point.parameters().get(0).qualifiers()
             .stream().anyMatch(q -> q.startsWith("Named")),
-        "pinned current behavior — the parameter path's silent drop: "
+        "the parameter path's qualified drop mints no family: "
             + point.parameters());
+    // #444 row 1: the drop is VOICED — the uncorrelated exit's
+    // synthesized-mirror consult declines with the correlated lane's own
+    // aggregated evidence (member identity owner#member(arity)[index]).
+    assertTrue(point.qualifierAbstention().present(),
+        "the parameter-site decline carries evidence on the point: " + point);
+    assertEquals("qualifier_mirror_unattributed",
+        point.qualifierAbstention().code());
+    assertEquals("demo.NamedConsumer#NamedConsumer(1)[0]",
+        point.qualifierAbstention().member());
     // The escape-free counterfactual twin: the identical parameter
     // MINTS the qualified Named family (no escape -> no drop) — the
     // drop above is the escape decline's alone, never a widened
@@ -776,6 +786,474 @@ class JavacQualifierDeclineAuthorityTest {
             .stream().anyMatch(q -> q.startsWith("Named")),
         "the escape-free twin mints the qualified Named family: "
             + controlPoint.parameters());
+  }
+
+  // ------------------------------------------------------------------
+  // #444 row 1: the fallback-lane cells (PLAN-444 §3). RED: C2, C3,
+  // C4, C8, C10, C11; KEEPERs (verified passing pre-fix, riding GREEN
+  // atomically per the TDD rule): C5, C6, C7, C9.
+  // ------------------------------------------------------------------
+
+  @Tag("sootup")
+  @Test
+  void parameterPathDeclineCapsTheFallbackLaneFact() throws IOException {
+    AnalysisContext context = springContext("escape-qualified-param-fact", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/NamedConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class NamedConsumer {
+              int \\u0061ux = 1;
+              @Autowired public NamedConsumer(
+                  @jakarta.inject.Named("special") Greeter greeter) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    // End to end: the pre-fix empty-relaxation fact (POSSIBLE, matched
+    // on the emptied request) caps at UNRESOLVED with the abstention
+    // attribute — the dropped qualifier never binds silently.
+    SemanticCallFacts.Fact fact = injectionFact(context, "demo.NamedConsumer");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(),
+        fact.toString());
+    assertEquals("qualifier_mirror_unattributed",
+        attribute(fact, "javacQualifierAbstention"), fact.evidence().toString());
+    assertEquals("demo.NamedConsumer#NamedConsumer(1)[0]",
+        attribute(fact, "javacQualifierAbstentionMember"),
+        fact.evidence().toString());
+    // The escape-free twin's fact carries no qualifier abstention (its
+    // UNRESOLVED comes from the unmatched Named:special request, a
+    // different mechanism).
+    AnalysisContext control = springContext("escape-qualified-param-fact-ctl", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/NamedConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class NamedConsumer {
+              @Autowired public NamedConsumer(
+                  @jakarta.inject.Named("special") Greeter greeter) { }
+            }
+            """));
+    SemanticCallFacts.Fact controlFact = injectionFact(control, "demo.NamedConsumer");
+    assertNull(attribute(controlFact, "javacQualifierAbstention"),
+        "the escape-free twin carries no qualifier abstention: "
+            + controlFact.evidence());
+  }
+
+  @Test
+  void mixedSupplyParameterDeclinesTheWholeParameter() throws IOException {
+    AnalysisContext context = springContext("escape-mixed-supply-param", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "org/springframework/beans/factory/annotation/Qualifier.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Qualifier { String value() default \"\"; }",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/MixedConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            import org.springframework.beans.factory.annotation.Qualifier;
+            @Component public class MixedConsumer {
+              int \\u0061ux = 1;
+              @Autowired public MixedConsumer(
+                  @jakarta.inject.Named("special") @Qualifier("q") Greeter one,
+                  @Qualifier("other") Greeter two) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> p.ownerType().equals("demo.MixedConsumer"))
+        .findFirst().orElseThrow();
+    // One verdict per RAW (the JFQF block contract): the declined
+    // qualified canonical occurrence empties the WHOLE parameter — a
+    // surviving simple family beside it must not mask the drop.
+    assertTrue(point.qualifierAbstention().present(),
+        "the mixed-supply decline carries evidence: " + point);
+    assertEquals("demo.MixedConsumer#MixedConsumer(2)[0]",
+        point.qualifierAbstention().member());
+    assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
+        "the whole parameter declines: " + point.parameters());
+    assertEquals(List.of("Qualifier:other"),
+        point.parameters().get(1).qualifiers(),
+        "the clean neighbor parameter keeps its consult families: "
+            + point.parameters());
+  }
+
+  @Test
+  void argumentLessQualifiedCanonicalDeclines() throws IOException {
+    // The ARGUMENT-LESS qualified canonical (bare @jakarta.inject.Named):
+    // its ADMITTING answer is non-empty ("Named:", the null-file
+    // consult's simple-key arm) — the class the JFQF conjunct requires;
+    // distinct from the javadoc's "value-less" admitting-empty class
+    // (JFQF:210-214).
+    AnalysisContext context = springContext("escape-bare-qualified-param", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/BareConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class BareConsumer {
+              int \\u0061ux = 1;
+              @Autowired public BareConsumer(
+                  @jakarta.inject.Named Greeter greeter) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> p.ownerType().equals("demo.BareConsumer"))
+        .findFirst().orElseThrow();
+    assertTrue(point.qualifierAbstention().present(),
+        "the argument-less qualified canonical declines: " + point);
+    assertEquals("demo.BareConsumer#BareConsumer(1)[0]",
+        point.qualifierAbstention().member());
+    assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
+        "the declined parameter mints no family: " + point.parameters());
+  }
+
+  @Test
+  void foreignQualifiedParameterKeepsTheLookalikeSuppression() throws IOException {
+    // KEEPER (pre-fix passing): the FOREIGN qualified spelling empties
+    // through the guarded Spring-bean check (the lookalike guard), not
+    // the escape conjunct — no abstention; the decline is reserved for
+    // canonical spellings whose escape-free answer is non-empty.
+    AnalysisContext context = springContext("escape-foreign-qualified-param", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/ForeignConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class ForeignConsumer {
+              int \\u0061ux = 1;
+              @Autowired public ForeignConsumer(
+                  @missing.Named("a") Greeter greeter) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> p.ownerType().equals("demo.ForeignConsumer"))
+        .findFirst().orElseThrow();
+    assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
+        "the foreign qualified spelling keeps the lookalike suppression: "
+            + point.parameters());
+    assertFalse(point.qualifierAbstention().present(),
+        "no abstention for the foreign spelling: " + point);
+  }
+
+  @Test
+  void flagOnMirrorRepairKeepsTheQualifiedFamilyWithoutAbstention() throws IOException {
+    // KEEPER (pre-fix passing): with the flag ON the index correlates
+    // and repairs — the synthesis never runs beside an authoritative
+    // mirror answer.
+    AnalysisContext context = springContext("escape-qualified-param-on", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/NamedConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class NamedConsumer {
+              int \\u0061ux = 1;
+              @Autowired public NamedConsumer(
+                  @jakarta.inject.Named("special") Greeter greeter) { }
+            }
+            """));
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> p.ownerType().equals("demo.NamedConsumer"))
+        .findFirst().orElseThrow();
+    assertTrue(point.parameters().get(0).qualifiers()
+            .stream().anyMatch(q -> q.equals("Named:special")),
+        "the flag-on mirror repair keeps the family: " + point.parameters());
+    assertFalse(point.qualifierAbstention().present(),
+        "no abstention beside the authoritative mirror answer: " + point);
+  }
+
+  @Test
+  void misalignedParameterTextKeepsTheTextualOutcome() throws IOException {
+    // KEEPER (pre-fix passing), R1's boundary pin: a raw that parses to
+    // zero parameters (the trailing annotation-only raw — a parse-shape
+    // NEGATIVE control, illegal Java by construction; the flag-off lane
+    // never compiles it) misaligns raws from textual, and the
+    // aggregation identity requires alignment — the textual outcome
+    // stands, no abstention.
+    AnalysisContext context = springContext("escape-misaligned-param", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/MisalignedConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class MisalignedConsumer {
+              int \\u0061ux = 1;
+              @Autowired public MisalignedConsumer(
+                  @jakarta.inject.Named("special") Greeter greeter, @Deprecated) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> p.ownerType().equals("demo.MisalignedConsumer"))
+        .findFirst().orElseThrow();
+    assertEquals(1, point.parameters().size(),
+        "the annotation-only raw parses to zero parameters: "
+            + point.parameters());
+    assertFalse(point.qualifierAbstention().present(),
+        "R1: the misaligned family keeps the textual outcome: " + point);
+  }
+
+  @Test
+  void methodArmDeclinesTheEscapeDroppedQualifiedParameter() throws IOException {
+    // The METHOD arm hardcodes allowIndex=true
+    // (InjectionMemberScanning:279-280), so the flag-off setter rides
+    // the parameterAnnotations-empty synthesis exit; the member-level
+    // consult stays mirror-less (the ambiguous lookup declines), so the
+    // parameter decline wins the member-first precedence.
+    AnalysisContext context = springContext("escape-qualified-setter", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/SetterConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class SetterConsumer {
+              int \\u0061ux = 1;
+              @Autowired public void setGreeter(
+                  @jakarta.inject.Named("special") Greeter greeter) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> p.member().equals("setGreeter"))
+        .findFirst().orElseThrow();
+    assertTrue(point.qualifierAbstention().present(),
+        "the method arm's parameter decline carries evidence: " + point);
+    assertEquals("demo.SetterConsumer#setGreeter(1)[0]",
+        point.qualifierAbstention().member());
+    assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
+        "the declined setter parameter mints no family: " + point.parameters());
+  }
+
+  @Test
+  void quarkusParameterLaneKeepsTheQualifiedNamedMintOnEscapeFiles() throws IOException {
+    // KEEPER (pre-fix passing): the QUARKUS parameter lane's unguarded
+    // null-file mint (guarded=false — the conjunct cannot arm); the
+    // existing quarkusArmKeepsTheQualifiedNamedMintOnEscapeFiles pins
+    // the BEAN pipeline, this pins the parameter seam.
+    AnalysisContext context = context("quarkus-qualified-param",
+        AnalysisContext.Framework.QUARKUS, Map.of(
+            "jakarta/enterprise/context/ApplicationScoped.java",
+            "package jakarta.enterprise.context;"
+                + " public @interface ApplicationScoped {}",
+            "jakarta/inject/Inject.java",
+            "package jakarta.inject; public @interface Inject {}",
+            "jakarta/inject/Named.java",
+            "package jakarta.inject;"
+                + " public @interface Named { String value() default \"\"; }",
+            "demo/Greeter.java", """
+                package demo;
+                import jakarta.enterprise.context.ApplicationScoped;
+                @ApplicationScoped public class Greeter { }
+                """,
+            "demo/QuarkusConsumer.java", """
+                package demo;
+                import jakarta.enterprise.context.ApplicationScoped;
+                import jakarta.inject.Inject;
+                @ApplicationScoped public class QuarkusConsumer {
+                  int \\u0061ux = 1;
+                  @Inject public QuarkusConsumer(
+                      @jakarta.inject.Named("special") Greeter greeter) { }
+                }
+                """), List.of());
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.QUARKUS).stream()
+        .filter(p -> p.ownerType().equals("demo.QuarkusConsumer"))
+        .findFirst().orElseThrow();
+    assertTrue(point.parameters().get(0).qualifiers()
+            .stream().anyMatch(q -> q.equals("Named:special")),
+        "the Quarkus parameter lane keeps the null-file mint: "
+            + point.parameters());
+    assertFalse(point.qualifierAbstention().present(),
+        "no abstention on the unguarded Quarkus arm: " + point);
+  }
+
+  @Test
+  void flagOnMemberAmbiguousParameterDeclines() throws IOException {
+    // The flag-on UNCORRELATABLE habitat: two same-arity constructors
+    // make the member lookup ambiguous (matches.size() > 1 -> empty,
+    // JavacFrameworkMemberLookup:96-100) while countsMatch holds —
+    // parameterAnnotations empties and the synthesis fires. (A
+    // comment-corrupted arity is NOT this trigger: the lookup bypasses
+    // the arity filter for -1, JavacFrameworkMemberLookup:88-89, and
+    // the mirror repairs — probed.)
+    AnalysisContext context = springContext("escape-overload-param", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/OverloadConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class OverloadConsumer {
+              int \\u0061ux = 1;
+              public OverloadConsumer(int count) { }
+              @Autowired public OverloadConsumer(
+                  @jakarta.inject.Named("special") Greeter greeter) { }
+            }
+            """));
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> !p.parameters().isEmpty()
+            && p.parameters().get(0).type().equals("Greeter"))
+        .findFirst().orElseThrow();
+    assertTrue(point.qualifierAbstention().present(),
+        "the member-ambiguous parameter decline carries evidence: " + point);
+    assertEquals("demo.OverloadConsumer#OverloadConsumer(1)[0]",
+        point.qualifierAbstention().member());
+    assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
+        "the declined parameter mints no family: " + point.parameters());
+  }
+
+  @Test
+  void truncatedQualifiedCaptureLookalikeDeclinesOnTheFallbackLane() throws IOException {
+    // The truncated-capture class (no escape needed): today the textual
+    // walk mints the WRONG family "Named:" from
+    // @jakarta.inject.Named$Other (the capture truncates at $, the
+    // canonical tier-2 check passes, the simple-key arm mints the empty
+    // value); the fix's JFQF qualifiedCaptureContinues decline empties
+    // it with the abstention attached — a fabricated family removed.
+    AnalysisContext context = springContext("dollar-continuation-param", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/DollarConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class DollarConsumer {
+              @Autowired public DollarConsumer(
+                  @jakarta.inject.Named$Other Greeter greeter) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> p.ownerType().equals("demo.DollarConsumer"))
+        .findFirst().orElseThrow();
+    assertFalse(point.parameters().get(0).qualifiers().contains("Named:"),
+        "the truncated lookalike must not mint the Named family: "
+            + point.parameters());
+    assertTrue(point.qualifierAbstention().present(),
+        "the truncated-capture decline carries evidence: " + point);
   }
 
   @Test
