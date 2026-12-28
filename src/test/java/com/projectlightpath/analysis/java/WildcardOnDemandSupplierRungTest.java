@@ -2980,6 +2980,52 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
+   * Decision: a MODIFIER-CLEAN class sibling whose EXTENDS clause is
+   * javac-rejected (an array entry — `extends Base[]`) REJECTS the
+   * permits-omitted sweep — assertFalse on sealedSuperinterfaceAdmits
+   * (#448's receipted behavior change (a), the extends-lane twin of
+   * {@link #sameFilePermitsOmittedArraySiblingRetains}).
+   *
+   * <p>The sibling must be modifier-clean for discrimination: a PLAIN
+   * Sib already rejects via the modifier gate
+   * ({@code permitsEntryCarriesRequiredModifier}), and a naming-NONE
+   * sibling is excluded before any gate — only the never-admitted
+   * pre-check can catch this shape. The pre-check consults BOTH entry
+   * lists because {@code classNamingOfEntries} reads extendsEntries in
+   * both kind arms (the class arm's first check is the extends
+   * naming); the implements-only pre-check this cell replaces was
+   * invisible to the extends array and the sweep admitted C over the
+   * error-typed CU. Probe receipt, pinned 17.0.21.1+2:
+   * {@code class Sib extends Base[] implements SI} parses CLEAN
+   * (parseErrorsInHeader == 0) with the extends entry
+   * {@code arrayPresent=true, extractable=false}; javac attributes
+   * "unexpected type / required: class / found: Base[]".
+   */
+  @Test
+  void sameFilePermitsOmittedExtendsArraySiblingRetains()
+      throws IOException {
+    Path root = root("d02-permits-omitted-extends-array-sibling");
+    write(root, "p/C.java",
+        "package p;\n"
+            + "sealed interface SI {\n"
+            + "}\n"
+            + "public non-sealed class C implements SI {\n"
+            + "}\n"
+            + "non-sealed class Sib extends Base[] implements SI {\n"
+            + "}\n"
+            + "class Base {\n"
+            + "}\n");
+    Assertions.assertFalse(
+        sealedSuperinterfaceAdmits(
+            "d02-permits-omitted-extends-array-sibling",
+            root, "p.C", List.of("SI")),
+        "the extends-array sibling makes the permits-omitted CU"
+            + " error-typed — the never-admitted pre-check must consult"
+            + " the extends lane, never admit C in isolation over the"
+            + " javac-rejected sibling");
+  }
+
+  /**
    * Decision: an implements TARGET whose own supertype clause carries a
    * never-admitted entry REJECTS the consult — assertFalse on
    * hierarchyEdgesValid ( target-side: the implements lane never
