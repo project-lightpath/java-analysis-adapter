@@ -674,26 +674,42 @@ candidate must share the sealed declaration's package; a cross-package
 MATCHED candidate rejects (fail-closed), never a definite over the
 javac-rejected list.
 
-### Fix design §6 (minimal shapes)
+### Fix design §6 (minimal shapes; round-5 reworked)
 
 1. **F5 (every-entry identity + dedup)**: in the matcher's tail
    (`permitsEntryAdmitsSupertype`), before the spelling anyMatch, loop
    every `permitted` entry through `permitsEntryIdentity` (same class,
-   private access is fine) with the parameter mapping traced from
-   `permitsListAdmits`' own call: the PREFIX's file + package build the
-   `topLevelReading` (`entry.indexOf('.') >= 0 ? entry : packagePrefix +
-   entry`), `enclosingRendersOf(supertype)` carries the nesting context,
-   and the resolved SUPERCLASS is the identity target's anchor. A null
-   identity or a duplicate identity retains (the :3415 reject precedent).
-   The single-entry `permits Child` clause stays admitted (the identity
-   resolves; the anyMatch then matches).
-2. **F6 (locality)**: a first-check conjunct inside the identity lane —
-   a candidate whose package differs from the sealed declaration's
-   package rejects (return null), the fail-closed direction. Same-file
-   lanes are same-package by construction (no behavior change there);
-   cross-file legal same-package admissions keep flowing (the 96-cell
-   suite's cross-file admits — cells 4/8 — must stay green through the
-   identity lane).
+   private access is fine) with the parameter mapping FAITHFULLY
+   ANCHORED AT THE SEALED DECLARATION'S FILE (round-5 major 2: the
+   permits clause lives in the SUPERCLASS's file; the loop passes
+   `supertype.file()` as the `file` argument — `permitsEntrySources`
+   roots the candidate universe there and the accessibility gate
+   reads its package; `topLevelReading` is
+   `entry.indexOf('.') >= 0 ? entry : (superPkg.isBlank() ? "" :
+   superPkg + ".") + entry` — the isBlank guard copied verbatim from
+   the :3410 shape, the blank-package boundary receipted below) and
+   `enclosingRendersOf(supertype)` carries the nesting context. A null
+   identity or a duplicate identity retains (the :3433-3435 reject
+   precedent, now a fresh matcher-lane `resolvedIdentities` set).
+   The single-entry `permits Child` clause stays admitted (the
+   identity resolves; the anyMatch then matches).
+2. **F6 (locality)**: NO new conjunct (round-5 major 3: the
+   `permitsEntrySources` same-package filter (WBU:4385) already keeps
+   cross-package candidates OUT of the identity lane — the conjunct
+   was dead code). The F6 mechanism IS the every-entry loop: a
+   cross-package entry (`q.Other`) finds no candidate in the
+   superclass's same-package universe → identity null → the whole
+   list retains. The anyMatch's `samePackage` conjunct stays as the
+   spelling-side twin.
+3. **Registered residual (round-5 blocker 1)**: a fully-valid nested
+   `p.p.Child` entry beside a matching `Holder` — javac rejects the
+   clause (the in-scope class `p` shadows the package reading,
+   P9/P13's "cannot find symbol"), but the adapter's entry matcher
+   resolves the entry (no JLS 6.5.2 scope-precedence model) and the
+   list admits — a false-DEFINITE residual routed to the
+   cross-package/name-resolution policy follow-up (FLPATH-5124
+   family). Cell 12 therefore uses F5's canonical unresolvable shape
+   (`q.Missing`), which the loop genuinely closes.
 
 ### Probes
 
@@ -702,30 +718,61 @@ javac-rejected list.
 | P13 | pkg p: `p/Base.java` = `public sealed class Base permits Holder, p.p.Child {}` + `p/p.java` (nested Child extends Base) + `p/Holder.java` = `public final class Holder extends Base {}` | exit 1: "cannot find symbol: class p" + "invalid permits clause" — the unresolvable entry invalidates the WHOLE clause; the prefix is not permitted; the pre-fix gate ADMITS (the anyMatch on Holder) — the false-DEFINITE premise, verified |
 | P14 | F6's own example: `p/Base.java` = `public sealed class Base permits Child, q.Other {}` + `p/Child.java` + `q/Other.java`, no module-info | exit 1: "class Base in unnamed module cannot extend a sealed class in a different package" — the cross-package entry invalidates the whole list; the pre-fix gate admits Child as definite — the premise, verified |
 
-### Cells (12-13, the same file)
+### Cells (12-13, 16; cells 14-15 live in the F7 section below)
 
 12. `unresolvableEntryBesideMatchRetains` — RED (today's false
-    DEFINITE). P13's shape, cross-file package p; `hierarchyAdmits(p.Holder)`
-    false.
+    DEFINITE). F5's canonical shape (round-5 blocker 1: NOT the P13
+    class-p shape — its nested entry resolves in the adapter's
+    universe and the defect would survive): cross-file package p,
+    `p/Base.java` = `public sealed class Base permits Holder,
+    q.Missing {}` + `p/Holder.java` = `public final class Holder
+    extends Base {}`; `hierarchyAdmits(p.Holder)` false (pre-fix the
+    anyMatch on `Holder` admits; post-fix `q.Missing` resolves to
+    nothing in the superclass's same-package universe → null →
+    retain).
 13. `crossPackageEntryInvalidatesWholeListRetains` — RED (today's
-    false DEFINITE). P14's shape; `hierarchyAdmits(p.Child)` false.
-    Guard carried inside the same fixture: the single-entry same-package
-    clause (cell 4's shape) stays admitted — pinned by cell 4 itself
-    running through the identity lane post-fix.
+    false DEFINITE). P14's shape; `hierarchyAdmits(p.Child)` false
+    (the entry `q.Other` finds no same-package candidate — the F6
+    mechanism; the pre-fix anyMatch on `Child` admits).
+16. `duplicateIdentityEntriesRetains` — RED (round-5 major 4: R22's
+    dedup must be BEHAVIORALLY pinned — the occurrence lane's
+    :3433-3435 precedent covers a different code path). Cross-file
+    package p: `public sealed class Base permits Holder, p.Holder {}
+    + `public final class Holder extends Base {}`; both spellings
+    resolve to ONE declaration → the fresh matcher-lane
+    `resolvedIdentities` set rejects (javac: "must not contain
+    duplicates"); pre-fix the anyMatch on `Holder` admits → RED;
+    `hierarchyAdmits(p.Holder)` false.
+    Cell 8's guard repair (R27) and the F1-fixture receipt ride this
+    same RED commit.
 
 ### Coverage rows
 
 | req | requirement | code location | probe / evidence | observed |
 |-----|-------------|---------------|------------------|----------|
 | R21 | every entry resolves to a direct subtype before the prefix match (F5 both fields) | the matcher's every-entry loop | P13; cell 12 | |
-| R22 | no two entries resolve to the same declaration (F5) | the loop's identity dedup | the :3415 precedent; cell 12's family | |
-| R23 | the locality rule applies to every resolved entry (F6 issue) | the identity lane's locality conjunct | P14; cell 13 | |
+| R22 | no two entries resolve to the same declaration (F5) | the loop's fresh matcher-lane identity dedup | cell 16 (behavioral pin; the :3433-3435 precedent is the occurrence lane's twin) | |
+| R23 | the locality rule applies to every resolved entry (F6 issue) | the every-entry loop + the permitsEntrySources same-package universe (WBU:4385) — the mechanism, not a conjunct (round-5 major 3) | P14; cell 13 | |
 | R24 | a single valid matching entry stays admitted (F5 prompt) | the loop + anyMatch conjunction | cell 4 green through the identity lane | |
 | R25 | same-package single-entry clauses stay admitted (F6 prompt) | unchanged anyMatch arms | existing same-package cells green | |
-| R26 | the named-module admission stays the registered residual (F6 prompt's gate) | the fail-closed conjunct + the residual | P8; the F3 residual row | |
+| R26 | the named-module admission stays the registered residual (F6 prompt's gate) | the fail-closed loop + the residual | P8; the F3 residual row | |
+| R26b | the P9 class-p shape (a fully-valid nested p.p.Child beside a match) registers as the false-DEFINITE residual (round-5 blocker 1) | the entry matcher's missing scope-precedence model | P9/P13 receipts; routed to the FLPATH-5124 family | |
+| R26c | the loop's blank-package branch (the isBlank guard) is receipted untested (round-5 minor 5) | the copied :3410 shape | fact-cited: the guarded construction is fail-closed by construction (`.Child` never matches) — the P12-class receipt | |
 | R27 | cell 8 pins the cross-package conjunct's mechanism, not the A6 abstention (risk-lens round-1 finding 3) | cell 8's fixture: `import p.Base;` + unqualified extends | the pre-fix fixture abstains at the T-4 qualified-head boundary; the fixed fixture forces the entry match | |
 | R28 | the sealedSuperinterfaceAdmits entry-gate javadoc states the post-F4 caller truth (risk-lens round-1 finding 1) | WBU:5830-5835 reworded | the escaped `\u003F`/array divergence registered as the residual (probe: parse-clean, attribution-rejected) | |
 | R29 | the class-prefix binary-implements over-decline is registered (risk-lens round-1 finding 2) | the unresolvableImplementsRetains javadoc note | probe: `implements Serializable` compiles clean; the retain is the fail-closed direction; the pin cell is the residual's follow-up | |
+| R34 | the matcher's javadoc gains the every-entry validation contract (round-5 minor 6: "must LIST one of..." alone goes stale post-fix) | WBU:6090-6106 rewritten | the F5/F6 fold | |
+| R35 | the samePackage-conjunct residual comment gains the every-entry loop's terms (round-5 minor 6) | WBU:6210-6213 rewritten | the F5/F6 fold | |
+
+Mechanical pre-push budget (round-5 minor 7): the measured src-only gross at
+the 3f81fb6b head is 7,201; the batch adds cell 8's repair (~2), the F5/F6
+loop (~22, the dead conjunct dropped), F7 (~135), cells 12/13/16 (~84), and
+the prose rewrites (~8) — the pre-push ceiling is pinned at
+**≤ 7,452 gross AND ≤ +651 net-new** over the ratified baseline, measured as
+`git diff --stat 3f49b034..HEAD -- src/main src/test`; past it is a
+STOP-and-escalate. The trim contingency: prose-only compression first
+(the 11 first-batch cells' single-line Decision contracts are the
+template).
 
 ### F7 — the fresh-eyes HIGH (fix-induced; owner ruling 2026-12-29: fix in-batch)
 
