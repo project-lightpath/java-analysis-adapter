@@ -347,27 +347,14 @@ final class EscapeResolutionConsult {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String ownerTypeName, String simpleName) {
-    if (scanner == null) {
-      return true;
-    }
     if (!MintArbitrationImportGuards.unicodeEscapeOutsideImports(
             scanner, file)) {
       return false;
     }
+    if (scanner == null) {
+      return true;
+    }
     return decodedShadowOrBlindSibling(scanner, file, ownerTypeName, simpleName);
-  }
-
-  /**
-   * The decoded namesake shadow fold (the family-4 occurrence veto):
-   * a decoded same-CU/enclosing-chain member or same-package
-   * top-level type of the name owns the visible occurrence.
-   */
-  static boolean decodedNamesakeShadow(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String ownerTypeName, String simpleName) {
-    return decodedFileDeclaresTypeNamed(scanner, file, ownerTypeName, simpleName)
-        || decodedSamePackageNamesake(scanner, file, simpleName);
   }
 
   /**

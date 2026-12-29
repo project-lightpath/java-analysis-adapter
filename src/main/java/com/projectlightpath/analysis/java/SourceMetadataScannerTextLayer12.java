@@ -497,24 +497,25 @@ static boolean hasModifier(String block, String modifier) {
                 // FILE's raw source, so the degradation call shape
                 // fail-closes too. The over-decline is BY DESIGN (a
                 // missed admit, never a false DEFINITE).
-                && !(EscapeResolutionConsult.declineStands(
-                        scanner, file, ownerTypeName, "Produces")
-                    && wildcardCdiImporter
+                && !(wildcardCdiImporter
                     && !SourceMetadataScannerTextLayer05
                         .explicitCdiProducerImport(file)
-                    // IMPORT PRECEDENCE at the wildcard-admit conjunct:
-                    // a single-type import of a Produces-namesake
-                    // (foreign) OWNS the binding over the on-demand
-                    // supply (JLS 6.4.1) — the admit declines. The
-                    // canonical shape never reaches here
-                    // (explicitCdiProducerImport ungates it above);
-                    // this conjunct catches the FOREIGN import that
-                    // arm cannot see. Facts-first: escaped imports
-                    // are seen. NULL-scanner-safe: the degradation
-                    // lane keeps the decline.
-                    && (scanner == null
+                    // The decline fires when EITHER the consult finds
+                    // a decoded shadow OR a foreign single-type import
+                    // of a Produces-namesake OWNS the binding over the
+                    // on-demand supply (JLS 6.4.1) — two INDEPENDENT
+                    // decline reasons, never conjunctive (an AND would
+                    // gate the consult's shadow on import presence and
+                    // mint a false DEFINITE). The canonical import shape
+                    // never reaches here (explicitCdiProducerImport
+                    // ungates it above). Facts-first: escaped imports
+                    // are seen. NULL-scanner: the degradation lane
+                    // keeps the decline.
+                    && (EscapeResolutionConsult.declineStands(
+                            scanner, file, ownerTypeName, "Produces")
+                        || scanner == null
                         || !scanner.importedTypes("Produces", file)
-                            .isEmpty())));
+                            .isEmpty()));
   }
 
 static String selectedValue(String args, String attribute) {

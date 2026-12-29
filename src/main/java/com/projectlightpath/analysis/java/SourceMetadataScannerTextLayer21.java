@@ -208,8 +208,11 @@ abstract class SourceMetadataScannerTextLayer21 extends SourceMetadataScannerTex
     // import for a PARENT spelling too — the decline stands UNLESS
     // the consult lifts the blindness (a decoded same-CU or
     // same-package namesake of the parent spelling still declines —
-    // the declineStands fold); the degradation lanes keep the
-    // interim fail-close.
+    // the declineStands fold; the RAW parent spelling from the
+    // extends header is guarded by the fold's escape-spelling and
+    // dotted-argument arms — an escape-spelled parent never matches
+    // the decoded mirror names and keeps the decline); the
+    // degradation lanes keep the interim fail-close.
     if (EscapeResolutionConsult.declineStands(
         (SourceMetadataScanner) this, reference.file(), null, spelling)) {
       return null;

@@ -1014,10 +1014,10 @@ class SpringDataDelegationLadderTest {
             + "invisible escaped declaration (pre-decline, the reference "
             + "tree's fabricated fact)");
     assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
-        "the decline SURVIVES the #425 consult — the requesting file is "
-            + "kept COMPILED_ERRORS by the errors-lane harness's filename "
-            + "mismatch (public interface in demo/SourceN.java; the degradation "
-            + "lane; the clean-lane twin carries the resolution)");
+        "the decline SURVIVES the #425 consult — the requesting file "
+            + "stays in the degradation lane (the errors-lane harness: "
+            + "filename mismatch AND unresolvable Spring imports); the "
+            + "clean-lane twin carries the resolution");
     assertEquals("spring_data_query_admission_declined",
         findAll.evidence().stream()
             .filter(item -> item.attributes().containsKey("diagnosticCode"))
@@ -1063,10 +1063,10 @@ class SpringDataDelegationLadderTest {
             + "the raw probes, never the AbstractStringBasedJpaQuery mint "
             + "over it");
     assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
-        "the decline SURVIVES the #425 consult — the SUPER-FILE is "
-            + "kept COMPILED_ERRORS by the errors-lane harness's filename "
-            + "mismatch (public interface in demo/SourceN.java; the degradation "
-            + "lane; the clean-lane twin carries the resolution)");
+        "the decline SURVIVES the #425 consult — the SUPER-FILE stays "
+            + "in the degradation lane (the errors-lane harness: "
+            + "filename mismatch AND unresolvable Spring imports); the "
+            + "clean-lane twin carries the resolution");
     assertEquals("spring_data_query_admission_declined",
         findAll.evidence().stream()
             .filter(item -> item.attributes().containsKey("diagnosticCode"))
@@ -1147,11 +1147,14 @@ class SpringDataDelegationLadderTest {
             """);
     JavacSourceSymbolIndex mirror =
         JavacSourceSymbolIndex.of(analysis.context()).orElseThrow();
-    assertTrue(mirror.errorCodesFor(
-            analysis.sourceRoot().resolve("demo/AccountRepository.java")
-                .toAbsolutePath().normalize()).isEmpty(),
-        "compile-health premise: the escaped declaration DECODES (JLS 3.3) "
-            + "and the stub package resolves — the file compiles CLEAN");
+    assertTrue(mirror.compiledUnit(
+            analysis.sourceRoot().resolve("demo/AccountRepository.java"))
+            && mirror.errorCodesFor(
+                analysis.sourceRoot().resolve("demo/AccountRepository.java")
+                    .toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the mirror COMPILED the unit and it "
+            + "is CLEAN — the escaped declaration DECODES (JLS 3.3) "
+            + "and the stub package resolves");
     SemanticCallFacts.Fact findAll =
         delegationFact(analysis.facts(), "demo.AccountRepository#findAll");
     assertEquals(
@@ -1202,10 +1205,13 @@ class SpringDataDelegationLadderTest {
             """);
     JavacSourceSymbolIndex mirror =
         JavacSourceSymbolIndex.of(analysis.context()).orElseThrow();
-    assertTrue(mirror.errorCodesFor(
-            analysis.sourceRoot().resolve("repo/BaseRepository.java")
-                .toAbsolutePath().normalize()).isEmpty(),
-        "compile-health premise: the super-file compiles CLEAN");
+    assertTrue(mirror.compiledUnit(
+            analysis.sourceRoot().resolve("repo/BaseRepository.java"))
+            && mirror.errorCodesFor(
+                analysis.sourceRoot().resolve("repo/BaseRepository.java")
+                    .toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the mirror COMPILED the super-file "
+            + "and it is CLEAN");
     SemanticCallFacts.Fact findAll =
         delegationFact(analysis.facts(), "demo.AccountRepository#findAll");
     assertEquals(
@@ -1253,11 +1259,14 @@ class SpringDataDelegationLadderTest {
             """);
     JavacSourceSymbolIndex mirror =
         JavacSourceSymbolIndex.of(analysis.context()).orElseThrow();
-    assertTrue(mirror.errorCodesFor(
-            analysis.sourceRoot().resolve("demo/QueryNamesake.java")
-                .toAbsolutePath().normalize()).isEmpty(),
-        "compile-health premise: the package-private sibling compiles "
-            + "CLEAN (JLS 7.6 constrains only public types)");
+    assertTrue(mirror.compiledUnit(
+            analysis.sourceRoot().resolve("demo/QueryNamesake.java"))
+            && mirror.errorCodesFor(
+                analysis.sourceRoot().resolve("demo/QueryNamesake.java")
+                    .toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the mirror COMPILED the package-"
+            + "private sibling and it is CLEAN (JLS 7.6 constrains "
+            + "only public types)");
     SemanticCallFacts.Fact findAll =
         delegationFact(analysis.facts(), "demo.AccountRepository#findAll");
     assertEquals(
@@ -1327,7 +1336,6 @@ class SpringDataDelegationLadderTest {
         new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty()),
         context, sourceRoot);
   }
-
 
   /**
    * F2 (CR 5067858396), the PROVEN form: a single-static import of a

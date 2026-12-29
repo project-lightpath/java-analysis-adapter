@@ -58,7 +58,9 @@ final class RepositoryEscapeResolution {
       SourceMetadataScannerState.SourceFile file,
       String ownerTypeName, String simpleName) {
     return MintArbitrationImportGuards.fileScoped(
-        scanner, file, simpleName, "queryNamesakeShadow",
+        scanner, file,
+        simpleName + ":" + (ownerTypeName == null ? "" : ownerTypeName),
+        "queryNamesakeShadow",
         () -> EscapeResolutionConsult.decodedShadowOrBlindSibling(
             scanner, file, ownerTypeName, simpleName));
   }
