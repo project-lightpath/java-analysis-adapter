@@ -626,6 +626,21 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * The enclosing consult's own-edges gate wrapper: the null-guarded
+   * copy of the threaded set (the entry callers pass null — the R1-6
+   * receipt) feeding the shared immediate-edge predicate (the PMD-
+   * forced extraction, behavior identical).
+   */
+  private static boolean enclosingOwnEdgeAbstains(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType resolved,
+      Set<String> inProgress) {
+    Set<String> guarded = new HashSet<>(
+        inProgress == null ? java.util.Set.of() : inProgress);
+    return resolvedOwnEdgeProvenInvalid(scanner, resolved, guarded);
+  }
+
+  /**
    * The walk lane's immediate own-edges gate (probed: `Ord extends
    * FinalBase` is javac-rejected — the resolved superclass is
    * error-typed and its inherited member cannot mint a DEFINITE).
@@ -2007,10 +2022,7 @@ final class WildcardBindingUniverse {
     // qualified-head residual — never the abstention-reject). Runs
     // unconditionally before the member read; the null-guarded copy
     // of the threaded set bounds the arc.
-    Set<String> ownEdgesGuarded = new HashSet<>(
-        inProgress == null ? java.util.Set.of() : inProgress);
-    if (resolvedOwnEdgeProvenInvalid(scanner, resolved,
-        ownEdgesGuarded)) {
+    if (enclosingOwnEdgeAbstains(scanner, resolved, inProgress)) {
       return TypeResolution.abstainOf();
     }
     List<SourceMetadataScannerState.TypeInfo> members =
@@ -6812,16 +6824,8 @@ final class WildcardBindingUniverse {
       // facts RETAINS (the unenumerable residual, fail-closed).
       return importBearingTextPresent(file);
     }
-    for (PermitsAstIndex.ImportFact fact : facts) {
-      if (fact.errorSentinel()) {
-        // The T-5/R18-5 mirror: a MALFORMED import leaves the member
-        // names unenumerable — the arm retains name-independently
-        // (the CU is error-typed; the shape is the
-        // escapedKeywordImportYieldsErrorSentinel receipt; the
-        // sentinel's own form flags are an error state, so the scan
-        // does not trust them).
-        return true;
-      }
+    if (anySentinelImportPresent(facts)) {
+      return true;
     }
     for (PermitsAstIndex.ImportFact fact : facts) {
       if (!fact.staticImport() || fact.errorSentinel()) {
@@ -6841,6 +6845,24 @@ final class WildcardBindingUniverse {
             qualifier, file.packageName())) {
           return true;
         }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * True when ANY import fact carries the errorSentinel — a
+   * MALFORMED import leaves the imported member names unenumerable,
+   * so the arm retains name-independently (the T-5/R18-5 mirror;
+   * the CU is error-typed; the sentinel's own form flags are an
+   * error state, untrusted — the shape is the
+   * escapedKeywordImportYieldsErrorSentinel receipt).
+   */
+  private static boolean anySentinelImportPresent(
+      List<PermitsAstIndex.ImportFact> facts) {
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      if (fact.errorSentinel()) {
+        return true;
       }
     }
     return false;
@@ -6926,8 +6948,28 @@ final class WildcardBindingUniverse {
     }
     // NO direct member: the ONE-LEVEL inherited consult (JLS 7.5.4
     // includes inherited members; probed — the prefix's superclass's
-    // member of the name binds and javac rejects the entry). The
-    // prefix's clause must be a parseable SINGLE extends name.
+    // member of the name binds and javac rejects the entry).
+    return inheritedOnDemandMemberBinds(scanner, prefix, qualifier,
+        importerPackage);
+  }
+
+  /**
+   * The ONE-LEVEL inherited consult of the static-on-demand arm: the
+   * prefix's own clause must be a parseable SINGLE extends name; the
+   * superclass resolved and ITS direct members of the qualifier
+   * read through the shared member conjuncts. The miss-path
+   * partition (probed): an unresolvable/unparseable superclass
+   * retains (the member set is unenumerable); a further hierarchy
+   * retains (the transitively inherited member is beyond the
+   * one-level rule); a clauseless superclass provably declares no
+   * type member of the name — the miss admits. A present-but-
+   * unenumerable prefix clause (multi-name, implements, the empty
+   * slice) retains; a genuinely clauseless prefix admits.
+   */
+  private static boolean inheritedOnDemandMemberBinds(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType prefix, String qualifier,
+      String importerPackage) {
     SourceMetadataScannerState.TypeInfo prefixInfo = null;
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(prefix.file())) {
@@ -6943,9 +6985,6 @@ final class WildcardBindingUniverse {
         extendsClauseOfDeclaration(prefix.file(), prefixInfo);
     if (!clause.present() || clause.implementsClause()
         || clause.names().size() != 1) {
-      // A present-but-unenumerable clause (multi-name, implements,
-      // or the empty slice) retains; a genuinely clauseless prefix
-      // provably declares no further hierarchy — the miss admits.
       return clause.present() || clause.implementsClause();
     }
     WildcardBindingUniverse.TypeResolution superResolution =
@@ -6953,8 +6992,6 @@ final class WildcardBindingUniverse {
             prefix.declaredName(), clause.names().get(0), null);
     if (superResolution.abstain()
         || superResolution.resolved() == null) {
-      // The one-level superclass unresolvable or ambiguous — the
-      // member set is unenumerable; retain.
       return true;
     }
     WildcardBindingUniverse.ResolvedType superType =
@@ -6963,19 +7000,12 @@ final class WildcardBindingUniverse {
         directMembersOf(superType.file(), superType.declaredName(),
             superType.declarationStart(), qualifier);
     if (superMembers.isEmpty()) {
-      // The S3 miss-path partition: a further hierarchy makes the
-      // inherited set unenumerable (the transitively inherited
-      // member is beyond the one-level rule; probed — javac rejects
-      // the shape) — retain; a clauseless superclass provably
-      // declares no type member of the name — the miss admits.
       return deeperHierarchyAbstains(superType);
     }
     if (superMembers.size() > 1) {
       return true;
     }
-    SourceMetadataScannerState.TypeInfo inherited =
-        superMembers.get(0);
-    return onDemandMemberAdmits(superType.file(), inherited,
+    return onDemandMemberAdmits(superType.file(), superMembers.get(0),
         importerPackage, true);
   }
 
@@ -7207,14 +7237,8 @@ final class WildcardBindingUniverse {
       // on-demand package.
       return importBearingTextPresent(file);
     }
-    for (PermitsAstIndex.ImportFact fact : facts) {
-      if (fact.errorSentinel()) {
-        // The non-static sentinel twin: a MALFORMED import leaves
-        // the imported names unenumerable — the arm retains
-        // name-independently (the CU is error-typed; the sentinel's
-        // form flags are an error state, untrusted).
-        return true;
-      }
+    if (anySentinelImportPresent(facts)) {
+      return true;
     }
     Set<String> onDemandNames = new HashSet<>();
     for (PermitsAstIndex.ImportFact fact : facts) {
