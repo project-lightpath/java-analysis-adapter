@@ -43,6 +43,20 @@ executed instead of it. When the repo also runs the OCR gate
 (ocr-gate-loop), that skill's classification, exit criteria, and
 ensemble-form push gate govern the outer loop.
 
+Written output — thread replies, PR prose, commit messages — is
+shaped with the `i-have-adhd` skill loaded: lead with the action,
+no preamble or recap, capped lists, one concrete next action.
+
+The skill's gates are OWNER-WAIVABLE ONLY. "Expedite" — including
+the agent's own judgment about momentum — never waives a plan
+review, a pre-push topology, an ensemble pass, or the line-economy
+gate. The batch's line sum is checked at the plan stage and before
+every push: a sum that grows the PR past its issue's budget is a
+STOP-and-escalate to the owner, never a finding to fix through.
+GitHub comments carry one line per requirement — requirement ->
+code location -> pushed hash — nothing else (Hard rule 4; receipts
+and ledgers live in commit messages and docs/, never on the PR).
+
 Two repo constants the skill does not carry: the mandatory gates are
 `make adapter-test` (zero failures), `make java-lint` (zero
 findings), `make adapter-coverage` (85% floor met) — and every probe
