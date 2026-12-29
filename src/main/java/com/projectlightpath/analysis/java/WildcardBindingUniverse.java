@@ -7249,9 +7249,14 @@ final class WildcardBindingUniverse {
     if (members.size() > 1) {
       return true;
     }
-    return members.size() == 1
+    if (members.size() != 1) {
+      return false;
+    }
+    SourceMetadataScannerState.TypeInfo member = members.get(0);
+    return WildcardBindingSuppliers.importableToImporter(
+            typePrefix.file(), member, importerPackage)
         && WildcardBindingSuppliers.prefixAccessibleToImporter(
-            typePrefix.file(), members.get(0).start(), importerPackage);
+            typePrefix.file(), member.start(), importerPackage);
   }
 
   /**
