@@ -531,11 +531,12 @@ final class MintArbitration {
    * dependency-gap holder is textually indistinguishable from the
    * type form, so the qualified spelling's canonicality is unprovable
    * either way). The per-canonical-set fold the veto fallback
-   * (ArcVetoScanning.vetoDeclinedByUnresolvedRoot) hand-inlines today;
-   * the @Query reach is the same consult family's SINGLE-NAME
-   * precedent (it probes the member name "Query" guarding the BARE
-   * spelling, never a canonical set - it does NOT delegate and stays
-   * no-diff). The {@code dot <= 0} guard is the boundary probe: no-dot
+   * (ArcVetoScanning.vetoDeclinedByUnresolvedRoot) delegates to (it
+   * formerly hand-inlined it); the @Query reach is the same consult
+   * family's SINGLE-NAME precedent (it probes the member name "Query"
+   * guarding the BARE spelling, never a canonical set - it does NOT
+   * delegate and stays no-diff). The {@code dot <= 0} guard is the
+   * boundary probe: no-dot
    * entries are never qualified spellings, and both veto canonical
    * families are dotted FQNs (behavior-identical for the delegating
    * fallback).
@@ -596,7 +597,11 @@ final class MintArbitration {
    * is unprovable, never a PROVEN shadow; the BINDING lane's boolean
    * mapping (staticImportShadows) keeps the sentinel veto, and the
    * binding seam's own abstention ({@code malformed_static_import})
-   * degrades the affected binding. Package-private for the
+   * degrades the affected binding. RESIDUAL, decline-direction: the
+   * degradation lane's textual arm can still capture a KEYWORD-LED
+   * body ({@code import static static.a.B;} — the identifier classes
+   * do not exclude keywords) and veto through the unresolved holder;
+   * the facts lane never does. Package-private for the
    * qualified-canonical root consult (the UNRESOLVED-holder class maps
    * its Verdict.UNRESOLVED; the PROVEN type form its PROVEN_SHADOW) -
    * the SAME fold the value-lane semantics always ran, never a copy
