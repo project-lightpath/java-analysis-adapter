@@ -178,7 +178,10 @@ final class PermitsIndexSiblingMigrationTest {
             + " public String h(String r) { return r; }\n"
             + "  }\n"
             + "}\n"
-            + "final class S extends @Deprecated Top.Base {}\n");
+            + "@java.lang.annotation.Target("
+            + "java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@interface UseMarker {}\n"
+            + "final class S extends @UseMarker Top.Base {}\n");
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.SHADOWED,
         seam("sibling-annotated-qualified-final", controlRoot,

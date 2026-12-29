@@ -3381,7 +3381,8 @@ final class WildcardOnDemandSupplierRungTest {
             + "public sealed class Base permits q.Child {}\n");
     write(sourceRoot, "q/Child.java",
         "package q;\n"
-            + "public final class Child extends p.Base {}\n");
+            + "import p.Base;\n"
+            + "public final class Child extends Base {}\n");
     Assertions.assertFalse(
         hierarchyAdmits("f3-cross-package", sourceRoot, "q.Child"),
         "a cross-package permits entry is javac-rejected in an"
@@ -3459,5 +3460,93 @@ final class WildcardOnDemandSupplierRungTest {
             importer, "p.Child", "Path", false, null),
         "the private Path member is excluded once the hierarchy"
             + " admits, never retained at the edge");
+  }
+
+  /** Decision: an unresolvable permits entry beside a matching one retains — assertFalse (the whole clause is invalid, never a definite over it). */
+  @Test
+  void unresolvableEntryBesideMatchRetains() throws IOException {
+    Path sourceRoot = root("f5-unresolvable-entry");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Holder, q.Missing {}\n");
+    write(sourceRoot, "p/Holder.java",
+        "package p;\n"
+            + "public final class Holder extends Base {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f5-unresolvable-entry", sourceRoot, "p.Holder"),
+        "the unresolvable q.Missing invalidates the whole clause —"
+            + " the matched Holder must retain");
+  }
+
+  /** Decision: a cross-package entry invalidates the whole list in an unnamed module — assertFalse (locality applies per entry). */
+  @Test
+  void crossPackageEntryInvalidatesWholeListRetains() throws IOException {
+    Path sourceRoot = root("f6-cross-package-list");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child, q.Other {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "final class Child extends Base {}\n");
+    write(sourceRoot, "q/Other.java",
+        "package q;\n"
+            + "public final class Other extends p.Base {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f6-cross-package-list", sourceRoot, "p.Child"),
+        "the cross-package entry is javac-rejected in an unnamed"
+            + " module — the whole list retains");
+  }
+
+  /** Decision: two spellings resolving to ONE declaration retain — assertFalse (javac: "must not contain duplicates"). */
+  @Test
+  void duplicateIdentityEntriesRetains() throws IOException {
+    Path sourceRoot = root("f5-duplicate-identity");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Holder, p.Holder {}\n");
+    write(sourceRoot, "p/Holder.java",
+        "package p;\n"
+            + "public final class Holder extends Base {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f5-duplicate-identity", sourceRoot, "p.Holder"),
+        "the duplicate spellings resolve to one declaration — the"
+            + " list retains");
+  }
+
+  /** Decision: an implements entry annotated with a non-TYPE_USE annotation retains — assertFalse (javac rejects the type context; the proof is fail-closed). */
+  @Test
+  void nonTypeUseAnnotatedImplementsEntryRetains() throws IOException {
+    Path sourceRoot = root("f7-non-type-use-implements");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "@interface NonTypeUse {}\n"
+            + "interface I {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base"
+            + " implements @NonTypeUse I {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f7-non-type-use-implements", sourceRoot,
+            "p.Child"),
+        "the non-TYPE_USE annotation is javac-rejected in the type"
+            + " context — the entry retains, fail-closed");
+  }
+
+  /** Decision: an extends entry annotated with a non-TYPE_USE annotation retains — assertFalse (the extends twin of the same class). */
+  @Test
+  void nonTypeUseAnnotatedExtendsEntryRetains() throws IOException {
+    Path sourceRoot = root("f7-non-type-use-extends");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "@interface NonTypeUse {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends @NonTypeUse Base {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f7-non-type-use-extends", sourceRoot, "p.Child"),
+        "the non-TYPE_USE annotation is javac-rejected in the type"
+            + " context — the extends entry retains, fail-closed");
   }
 }

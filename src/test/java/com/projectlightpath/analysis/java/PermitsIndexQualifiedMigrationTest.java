@@ -88,7 +88,10 @@ final class PermitsIndexQualifiedMigrationTest {
         + "}\n"
         + "sealed class Base permits " + permitsClause + " {\n"
         + "  public @interface Path { String value() default \"\"; }\n"
-        + "}\n";
+        + "}\n"
+        + "@java.lang.annotation.Target("
+        + "java.lang.annotation.ElementType.TYPE_USE)\n"
+        + "@interface UseMarker {}\n";
   }
 
   @Test
@@ -103,7 +106,7 @@ final class PermitsIndexQualifiedMigrationTest {
     // the listed direct subtype stays SHADOWED.
     Path root = root("qualified-annotated-candidate");
     write(root, "demo/Usage.java",
-        explicitOver("Usage", "extends @Deprecated Base"));
+        explicitOver("Usage", "extends @UseMarker Base"));
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.SHADOWED,
         seam("qualified-annotated-candidate", root, "demo.Usage",
