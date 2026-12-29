@@ -18,8 +18,8 @@
       },
       {
         "classification": "intentional",
-        "fingerprint": "53300728d5d5e3413008c4bd77af87f078b77254bc843698331a3b0b2a063c44",
-        "rationale": "The pre-push fix batch re-derivation: the kind-agnostic same-package Target set, the single-type-import binding decider with the on-demand supply consult, the entry ladder's same-CU/sentinel layers, and the walk edge's accessibility consult moved the class aggregate to 975/ATFD 80 (977 before the FD-2 withhold-only flip removed the full-resolution recursion and its three index maps) — the one-consult-surface receipt stands. GodClass twin."
+        "fingerprint": "6a43924782bc8bc7b80a6eb694d6989c95f42cf3db00652a04348d1b56f10026",
+        "rationale": "The pre-push fix batch re-derivation: the kind-agnostic same-package Target set, the single-type-import binding decider with the on-demand supply consult, the entry ladder's same-CU/sentinel layers, and the walk edge's accessibility consult moved the class aggregate to 976/ATFD 80 (975 after the FD-2 withhold-only flip, +1 for the qualified-spelling gate) — the one-consult-surface receipt stands. GodClass twin."
       },
       {
         "classification": "config-noise",
@@ -183,8 +183,8 @@
       },
       {
         "classification": "intentional",
-        "fingerprint": "ff7b1844ef9a24e0decbcbe9c07eb027b93ff4e9ff61f0657b003688ff2001aa",
-        "rationale": "The pre-push fix batch re-derivation: the kind-agnostic same-package Target set, the single-type-import binding decider with the on-demand supply consult, the entry ladder's same-CU/sentinel layers, and the walk edge's accessibility consult moved the class aggregate to 975 (977 before the FD-2 withhold-only flip removed the full-resolution recursion and its three index maps) — the one-consult-surface receipt stands. CC twin."
+        "fingerprint": "36cd6c7cef2a352a62f3a25d73c949fb37522dd82303da72a0f9bc4915f8a4eb",
+        "rationale": "The pre-push fix batch re-derivation: the kind-agnostic same-package Target set, the single-type-import binding decider with the on-demand supply consult, the entry ladder's same-CU/sentinel layers, and the walk edge's accessibility consult moved the class aggregate to 976 (975 after the FD-2 withhold-only flip, +1 for the qualified-spelling gate) — the one-consult-surface receipt stands. CC twin."
       },
       {
         "classification": "maintainability",
