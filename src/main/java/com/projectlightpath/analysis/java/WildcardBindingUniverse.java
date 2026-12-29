@@ -2809,20 +2809,7 @@ final class WildcardBindingUniverse {
       if (naming == SiblingNaming.NONE) {
         continue;
       }
-      // The item-4 facts-first local read: the parsed
-      // locallyEnclosed fact (self or an enclosing class parses as
-      // LOCAL nesting) replaces the textual containment walk; the
-      // anonymous containment keeps its textual reader (javac records
-      // anonymous classes as name-empty trees the index skips — no
-      // parsed counterpart).
-      PermitsAstIndex.TypeFacts siblingFacts =
-          parsedFactsAt(file, type.start());
-      boolean enclosed = siblingFacts != null
-          ? siblingFacts.locallyEnclosed() : locallyEnclosed(file, type);
-      if (enclosed
-          || SourceMetadataScannerTextLayer15.anonymousTypeContaining(
-              file, type.start()) != null
-          || naming == SiblingNaming.ILLEGAL) {
+      if (siblingRejectsEnclosure(file, type, naming)) {
         return false;
       }
       if (!siblingResolvesTo(scanner, file, type, resolved,
@@ -2847,6 +2834,30 @@ final class WildcardBindingUniverse {
       }
     }
     return true;
+  }
+
+  /**
+   * True when the sibling is locally enclosed, anonymously
+   * contained, or kind-ILLEGAL in its naming of the sealed
+   * superclass — every such shape REJECTS the sweep, never a
+   * silent exclusion (the item-4 facts-first local read: the
+   * parsed locallyEnclosed fact replaces the textual containment
+   * walk; the anonymous containment keeps its textual reader —
+   * javac records anonymous classes as name-empty trees the index
+   * skips, so no parsed counterpart exists).
+   */
+  private static boolean siblingRejectsEnclosure(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type,
+      SiblingNaming naming) {
+    PermitsAstIndex.TypeFacts siblingFacts =
+        parsedFactsAt(file, type.start());
+    boolean enclosed = siblingFacts != null
+        ? siblingFacts.locallyEnclosed() : locallyEnclosed(file, type);
+    return enclosed
+        || SourceMetadataScannerTextLayer15.anonymousTypeContaining(
+            file, type.start()) != null
+        || naming == SiblingNaming.ILLEGAL;
   }
 
   /**
@@ -6192,23 +6203,16 @@ final class WildcardBindingUniverse {
     // (TypeInfo.name() at the positional identity — the
     // declaresRecordOrEnum scan pattern); a missing declaration
     // retains (fail-closed), never a split render.
-    String prefixSimpleName = null;
-    SourceMetadataScannerState.TypeInfo prefixInfo = null;
-    for (SourceMetadataScannerState.TypeInfo type
-        : SourceMetadataScanner.typeDeclarations(prefixType.file())) {
-      if (type.start() == prefixType.declarationStart()) {
-        prefixSimpleName = type.name();
-        prefixInfo = type;
-        break;
-      }
-    }
-    if (prefixSimpleName == null) {
+    SourceMetadataScannerState.TypeInfo prefixInfo =
+        declarationInfoOf(prefixType);
+    if (prefixInfo == null) {
       // Fail-closed: the fallback is dead for every
       // in-tree caller (both callers pass typeDeclarations-backed
       // ResolvedTypes), and a naive split would reintroduce the D01
       // mis-split — retain, never the split.
       return false;
     }
+    String prefixSimpleName = prefixInfo.name();
     // D01: the dotted form from the declaration identity —
     // nesting joins render as dots and a literal {@code $} inside
     // an identifier is preserved (dottedFormOf); the
