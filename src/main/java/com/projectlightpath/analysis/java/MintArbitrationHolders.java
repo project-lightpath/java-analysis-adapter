@@ -17,6 +17,56 @@ package com.projectlightpath.analysis.java;
  */
 final class MintArbitrationHolders {
 
+  /**
+   * One single-static import's shadow verdict: TRUE when the holder
+   * binds a type member of the name, FALSE when textually
+   * indistinguishable (decline direction), null when vacuous or the
+   * FIELD form.
+   */
+  static java.lang.Boolean singleStaticImportVerdict(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String imported, String simpleName) {
+    if (!imported.endsWith("." + simpleName)) {
+      // The member-static form imports a member NAME — vacuous.
+      return null;
+    }
+    String holder =
+        imported.substring(0, imported.length() - simpleName.length() - 1);
+    // The holder resolves CONTEXTUALLY from the requesting unit (JLS
+    // 6.5.5.1) — the resolved name feeds BOTH the bind walk and the
+    // resolution check.
+    java.util.Optional<String> resolvedHolder =
+        scanner.resolveReferenceType(holder, file);
+    String matchName = resolvedHolder.isEmpty()
+        ? holder : resolvedHolder.orElseThrow();
+    if (MintArbitrationHolders.holderMemberTypeCanBind(
+            scanner, file, matchName, simpleName)) {
+      return true;
+    }
+    if (!MintArbitrationHolders.typeResolvesInScan(scanner, matchName)) {
+      return false;
+    }
+    // The holder-file fail-close (the escape-blind member view): a
+    // body-escape-bearing holder file blinds the raw member-kind
+    // consult — the FIELD-form conclusion below is a guess, so the
+    // verdict maps to the AMBIGUOUS decline (FALSE here; the
+    // consumers' fail-closed lanes veto/abstain, never a PROVEN
+    // anything over an unprovable member view). An import-position
+    // escape leaves plain body members raw-readable — the
+    // facts-gated detector is the precise condition.
+    java.util.Optional<SourceMetadataScannerState.SourceFile> holderFile =
+        DeclaringFileResolution.selectedTypeFile(scanner, matchName);
+    if (holderFile.isPresent()
+        && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            scanner, holderFile.orElseThrow())) {
+      return false;
+    }
+    // A resolved holder with no type member of the name is the
+    // FIELD form — no veto from this line.
+    return null;
+  }
+
   private MintArbitrationHolders() {}
 
   /**

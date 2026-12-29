@@ -23,8 +23,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "17587f48e16d0bc33a2bfc5e68fa1c607ab45864f188a7945fb3184c53230428",
-        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers is the PMD-forced split of the kind gate from WildcardBindingUniverse (the reference ISR split precedent) - the single-static-import tri-state, the prefix/hierarchy/inherited consults, and the field-declarator grammar are one consult surface over one input shape; the metrics are the class's creation measurements. Re-derived at total CC=233 after the #439 CR1 round (the textual-retain arm's addTextualSupplierReasones extraction). Re-derived at total CC=242 after the CR2 retry (the shared sentinelSupplies extraction; the class entry carries the total-CC identity, the method entry the prefixHierarchy finding). Re-derived at total CC=235 after the CR2b single-owner refactor (the predicate moved to the ImportFact record)."
+        "fingerprint": "d208f9bb34bb7d8060c7547a4e54e129dbed37799a908232685b597de3d15365",
+        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers is the PMD-forced split of the kind gate from WildcardBindingUniverse (the reference ISR split precedent) - the single-static-import tri-state, the prefix/hierarchy/inherited consults, and the field-declarator grammar are one consult surface over one input shape; the metrics are the class's creation measurements. Re-derived at total CC=233 after the #439 CR1 round (the textual-retain arm's addTextualSupplierReasones extraction). Re-derived at total CC=242 after the CR2 retry (the shared sentinelSupplies extraction; the class entry carries the total-CC identity, the method entry the prefixHierarchy finding). Re-derived at total CC=235 after the CR2b single-owner refactor (the predicate moved to the ImportFact record). Re-derived at total CC=237 over the round-19 holder-file fail-close (the escape-blind member-kind abstain, one decision point beside the memberTypes emptiness arm). Supersedes the CC=235 row."
       },
       {
         "classification": "maintainability",
