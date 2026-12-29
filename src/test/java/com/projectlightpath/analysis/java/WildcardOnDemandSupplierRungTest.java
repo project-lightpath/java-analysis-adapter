@@ -2947,7 +2947,7 @@ final class WildcardOnDemandSupplierRungTest {
     write(sourceRoot, "p/Base.java",
         "package p;\n"
             + "public sealed class Base permits Child {}\n"
-            + "public interface Holder<T> {}\n"
+            + "interface Holder<T> {}\n"
             + "@java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)\n"
             + "@interface UseMarker {}\n");
     write(sourceRoot, "p/Child.java",
@@ -2991,7 +2991,7 @@ final class WildcardOnDemandSupplierRungTest {
         "package p;\n"
             + "import java.lang.annotation.ElementType;\n"
             + "public sealed class Base permits Child {}\n"
-            + "public interface I {}\n"
+            + "interface I {}\n"
             + "@java.lang.annotation.Target(ElementType.TYPE_USE)\n"
             + "@interface Mark {}\n");
     write(sourceRoot, "p/Child.java",
@@ -3147,6 +3147,7 @@ final class WildcardOnDemandSupplierRungTest {
             + " unestablished and the entry retains");
     write(sourceRoot, "q/Base.java",
         "package q;\n"
+            + "import java.lang.annotation.*;\n"
             + "public sealed class Base permits Child {}\n"
             + "@Target(java.lang.annotation.ElementType.TYPE_USE)\n"
             + "@interface Mark {}\n"
