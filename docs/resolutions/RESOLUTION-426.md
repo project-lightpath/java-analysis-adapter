@@ -11,11 +11,36 @@ direct responses, never this register).
 
 | Round | Head | Union | >=2/4 | Post-disposition | Shape |
 |-------|------|-------|-------|------------------|-------|
-| 1 | (pending) | | | | |
+| 1 | 16dad305 | 9 | 0 | 0 (all fixed, FIX_02) | 1 HIGH premise-coupling + 3 MEDIUM test-hygiene + 5 LOW doc/perf/style; runs 3-4 clean |
+| 2 | 302d942e | 16 | 3 | 16 OPEN - MONOTONICITY FULL STOP | 0 HIGH + 2 MEDIUM doc-drift + 14 LOW (prose/perf/style/test); all four runs finding |
+
+**TERMINAL STATE (round 2): the monotonicity guard FIRED** —
+findings_new rose 0 → 16 post-disposition. The blame-based
+classification: ~11/16 FIX-INDUCED (FIX_02's own 143 lines: the
+4/4-corroborated mangled signature at FCPV:376 - the rule-11
+edit-discipline class; the misnomer citations
+"SelfSuppresses" vs the cell's actual name "SelfSuppress"; the
+vacuous routeAbstentionCode assertions - the pin returns ""
+vacuously with zero facts, the escape family's own receipt; the
+rowsCanonicalRootUnresolved javadoc drift; the Spring/Quarkus
+asymmetry left by the site-scoped perf fix), ~5 re-derived siblings
+(the canonicalSet double-computation family across the media arms,
+the evaluation-order class). Escalated to the owner with the
+three-question interrogation; the loop is PAUSED pending
+arbitration. Severity FELL (1 HIGH → 0 HIGH; classes all
+prose/perf/hygiene - zero architecture/grammar), but the guard
+governs regardless of severity trend.
 
 ## Fix commits
 
-(pending — recorded per round)
+- **FIX_02 (302d942e)**: the round-1 nine - the liveness cell
+  graduation (springUnresolvedRootRouteShapesSelfSuppress), the
+  chain-distinction javadoc, the three silent-channel pins (later
+  found vacuous - see round 2), the root-dedup fold, the FRV
+  early-out reorder + the Spring hoist, the Set import. Two
+  PMD-forced placements (the rows fold moved to MintArbitration
+  after the same-class extraction RAISED FCPV's GodClass WMC).
+
 
 ## Standing dispositions (re-derive every pass, by construction)
 
