@@ -212,10 +212,12 @@ final class DeclaredCandidateLiteralDollarTest {
     SourceFile usage = fileNamed(scanner, "demo.Usage");
     JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
         .orElseThrow();
-    assertTrue(mirror.errorCodesFor(
-            usage.path().toAbsolutePath().normalize()).isEmpty(),
-        "compile-health premise: the escaped import DECODES to the legal "
-            + "import com.acme.Proxy (JLS 3.3) — the file compiles CLEAN");
+    assertTrue(mirror.compiledUnit(usage.path())
+            && mirror.errorCodesFor(
+                usage.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the mirror COMPILED the unit and it "
+            + "is CLEAN — the escaped import DECODES to the legal "
+            + "import com.acme.Proxy (JLS 3.3)");
     int siteOffset = usage.source().indexOf("Proxy p");
     assertEquals(Optional.of("com.acme.Proxy"),
         scanner.resolveOwnerType("Proxy", usage, siteOffset),

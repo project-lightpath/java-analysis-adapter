@@ -2019,10 +2019,11 @@ final class WsQualifiedAnnotationNameTest {
         scanner.sourceFile("demo.Synthetic").orElseThrow();
     JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(context)
         .orElseThrow();
-    assertTrue(mirror.errorCodesFor(
-            file.path().toAbsolutePath().normalize()).isEmpty(),
-        "compile-health premise: the benign escape DECODES (JLS 3.3) — "
-            + "the file compiles CLEAN");
+    assertTrue(mirror.compiledUnit(file.path())
+            && mirror.errorCodesFor(
+                file.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the mirror COMPILED the unit and it "
+            + "is CLEAN — the benign escape DECODES (JLS 3.3)");
     assertFalse(
         QualifiedCanonicalResolution.qualifiedCanonicalRootShadows(
             scanner, file, null, false, "jakarta.enterprise.inject.Vetoed"),

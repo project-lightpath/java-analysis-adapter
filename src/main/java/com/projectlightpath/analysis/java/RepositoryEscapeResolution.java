@@ -149,31 +149,12 @@ final class RepositoryEscapeResolution {
       if (!EscapeResolutionConsult.blindnessLifted(scanner, superFile)) {
         return true;
       }
-      // MEMBER-ONLY scope: a TOP-LEVEL type named Query in the
-      // super's file is NOT inherited into the requesting unit —
-      // only the supertype's own member types shadow via
-      // inheritance (JLS 6.4.1/8.1.5); the same-package arm covers
-      // top-level namesakes separately.
-      java.util.Optional<JavacSourceSymbolIndex> mirror =
-          JavacSourceSymbolIndex.of(scanner.context);
-      if (mirror.isPresent()) {
-        for (JavacSourceSymbolIndex.TypeInfo entry :
-            mirror.get().typesIn(superFile.path())) {
-          if (!entry.nestingKind().equals("MEMBER")) {
-            continue;
-          }
-          String simple = entry.binaryName().substring(
-              Math.max(entry.binaryName().lastIndexOf('$'),
-                  entry.binaryName().lastIndexOf('.')) + 1);
-          if (simple.equals("Query")
-              && (entry.binaryName().equals(superType + "$Query")
-                  || entry.canonicalName().equals(
-                      superType.replace('$', '.') + ".Query"))) {
-            return true;
-          }
-        }
-      }
-      return false;
+      // MEMBER-ONLY scope (the consult's shared helper): a TOP-LEVEL
+      // type named Query in the super's file is NOT inherited into
+      // the requesting unit — only the supertype's own member types
+      // shadow via inheritance (JLS 6.4.1/8.1.5).
+      return EscapeResolutionConsult.decodedMemberNamesakeOf(
+          scanner, superFile, superType, "Query");
     }
     return rawShadow;
   }

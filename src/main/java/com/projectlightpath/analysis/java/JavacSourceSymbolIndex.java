@@ -84,6 +84,11 @@ final class JavacSourceSymbolIndex {
   private final long wallMillis;
   private final long peakHeapBytes;
 
+  /** The compiled-unit paths, absolute-normalized (retained from the
+   *  build's unit list; empty on a failed build — the belt beside
+   *  the buildFailed() conjunct of the consult's gate). */
+  private final java.util.Set<Path> compiledUnits;
+
   private JavacSourceSymbolIndex(
       Map<Path, List<TypeInfo>> typesByFile,
       Map<String, List<TypeInfo>> typesByCanonical,
@@ -106,11 +111,6 @@ final class JavacSourceSymbolIndex {
     this.peakHeapBytes = peakHeapBytes;
     this.compiledUnits = compiledUnits;
   }
-
-  /** The compiled-unit paths, absolute-normalized (retained from the
-   *  build's unit list; empty on a failed build — the belt beside
-   *  the buildFailed() conjunct of the consult's gate). */
-  private final java.util.Set<Path> compiledUnits;
 
   /**
    * Reports whether the index seam is enabled. Default ON (issue #66);

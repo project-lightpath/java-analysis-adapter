@@ -20,9 +20,11 @@ import java.util.Optional;
  * <p>Every predicate is EMPTY/FALSE on an unlifted file, so wiring
  * them beside a raw guard never changes the degradation lanes'
  * behavior. All mirror lookups are map reads after the one per-context
- * build; the verdicts memoize under the
- * {@link MintArbitrationImportGuards#fileScoped} pattern (per
- * (scanner, file, conjunct)) — the per-occurrence consults stay O(1).
+ * build; the file-scoped verdicts memoize under the
+ * {@link MintArbitrationImportGuards#fileScoped} pattern — use the
+ * *Memoized wrappers (the lift gate, the same-package probe, the
+ * correspondence) or the fileScoped key directly; the unwrapped
+ * probes are for single-shot diagnostics.
  */
 final class EscapeResolutionConsult {
 
@@ -110,20 +112,13 @@ final class EscapeResolutionConsult {
     if (!blindnessLifted(scanner, file)) {
       return true;
     }
-    // IMPORT PRECEDENCE: an explicit single-type import of the name
-    // outranks same-package namesakes (JLS 6.4.1) — the same-package
-    // and sibling arms yield; the same-CU and inherited arms stand
-    // (they outrank the import).
-    boolean importWins =
-        !scanner.importedTypes(simpleName, file).isEmpty();
     if (decodedFileDeclaresTypeNamed(scanner, file, ownerTypeName, simpleName)
         || decodedInheritedNamesake(scanner, file, ownerTypeName, simpleName)) {
       return true;
     }
-    return !importWins
-        && (RepositoryEscapeResolution.unliftedEscapeSiblingPresent(
-                scanner, file)
-            || decodedSamePackageNamesake(scanner, file, simpleName));
+    return RepositoryEscapeResolution.unliftedEscapeSiblingPresent(
+               scanner, file)
+        || decodedSamePackageNamesake(scanner, file, simpleName);
   }
 
   /**
@@ -153,6 +148,31 @@ final class EscapeResolutionConsult {
         if (supertypesDeclareDecoded(scanner, supertype, simpleName)) {
           return true;
         }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * One file's MEMBER-ONLY decoded namesake: TRUE when the file's
+   * mirror declares a member type of the given name in the named
+   * owner's own scope (a TOP-LEVEL type in the file is NOT the
+   * owner's member — JLS 6.4.1/8.1.5). Shared by the inherited walk
+   * and the repository lane's super-file decision.
+   */
+  static boolean decodedMemberNamesakeOf(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, String simpleName) {
+    for (JavacSourceSymbolIndex.TypeInfo entry : mirrorTypes(scanner, file)) {
+      if (!entry.nestingKind().equals("MEMBER")) {
+        continue;
+      }
+      if (!simpleNameOf(entry.binaryName()).equals(simpleName)) {
+        continue;
+      }
+      if (inEnclosingChain(entry, ownerTypeName)) {
+        return true;
       }
     }
     return false;
@@ -420,19 +440,6 @@ final class EscapeResolutionConsult {
    * keeps its raw decline and the abstention carries. FALSE on any
    * unlifted file.
    */
-  /**
-   * The MEMOIZED correspondence (the fileScoped key — the raw-method
-   * walk is O(file); the per-occurrence consumers pay one map lookup
-   * after the first).
-   */
-  static boolean memberCorrespondenceHoldsMemoized(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file) {
-    return MintArbitrationImportGuards.fileScoped(
-        scanner, file, "", "consultCorrespondence",
-        () -> memberCorrespondenceHolds(scanner, file));
-  }
-
   static boolean memberCorrespondenceHolds(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file) {
@@ -464,6 +471,19 @@ final class EscapeResolutionConsult {
     boolean uniqueNames =
         new java.util.HashSet<>(rawNames).size() == rawNames.size();
     return rawNames.equals(mirrorNames) && uniqueNames;
+  }
+
+  /**
+   * The MEMOIZED correspondence (the fileScoped key — the raw-method
+   * walk is O(file); the per-occurrence consumers pay one map lookup
+   * after the first).
+   */
+  static boolean memberCorrespondenceHoldsMemoized(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    return MintArbitrationImportGuards.fileScoped(
+        scanner, file, "", "consultCorrespondence",
+        () -> memberCorrespondenceHolds(scanner, file));
   }
 
   private static List<JavacSourceSymbolIndex.TypeInfo> mirrorTypes(

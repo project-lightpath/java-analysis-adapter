@@ -319,10 +319,10 @@ abstract class SourceMetadataScannerRepositoryLayer
       }
       return true;
     }
-    // (The decoded probe above is memoized per (scanner, file,
-    // name) under the fileScoped key — the per-method cost is one
-    // map lookup after the first; the raw arms in the folds are the
-    // per-method scans the memo exists to bound.)
+    // (The fold's arms are ordered cheap-first: the raw stream
+    // terms scan per method, the package-wide decoded probe is
+    // memoized per (scanner, file, name) under the fileScoped key
+    // and computes only when the raw terms all miss.)
     // A bare @Query spelling can also be canonically supplied by an
     // on-demand import of the annotation's package — the weakest
     // declaration form (JLS 6.4.1). Every stronger declaration of a Query
