@@ -42,7 +42,7 @@ final class EscapeDecodedNamesakes {
       return false;
     }
     for (JavacSourceSymbolIndex.TypeInfo type : mirrorTypes(scanner, file)) {
-      if (!simpleNameOf(type.binaryName()).equals(simpleName)) {
+      if (!declaredSimpleNameOf(type).equals(simpleName)) {
         continue;
       }
       if (type.nestingKind().equals("TOP_LEVEL")) {
@@ -91,7 +91,7 @@ final class EscapeDecodedNamesakes {
         if (!type.nestingKind().equals("TOP_LEVEL")) {
           continue;
         }
-        if (simpleNameOf(type.binaryName()).equals(simpleName)) {
+        if (declaredSimpleNameOf(type).equals(simpleName)) {
           return true;
         }
       }
@@ -127,6 +127,35 @@ final class EscapeDecodedNamesakes {
     int cut = Math.max(binaryName.lastIndexOf('$'),
         binaryName.lastIndexOf('.'));
     return cut < 0 ? binaryName : binaryName.substring(cut + 1);
+  }
+
+  /**
+   * The type's DECLARED simple name — the last DOT segment of the
+   * canonical name (canonical names encode nesting with dots only; a
+   * literal {@code $} inside a type NAME stays inside the segment,
+   * JLS 3.8 — a top-level {@code Unrelated$Inject} is a DIFFERENT
+   * name from {@code Inject}, never its namesake). LOCAL types carry
+   * a bare dot-free qualified name (the last segment IS the declared
+   * name); the binary fallback serves only ANONYMOUS classes (empty
+   * canonical names — the synthetic segment matches nothing).
+   */
+  static String declaredSimpleNameOf(
+      JavacSourceSymbolIndex.TypeInfo type) {
+    String canonical = type.canonicalName();
+    if (!canonical.isEmpty()) {
+      return canonicalSimpleNameOf(canonical);
+    }
+    return simpleNameOf(type.binaryName());
+  }
+
+  /**
+   * The canonical name's declared segment — the last DOT (a literal
+   * {@code $} inside the declared name stays in the segment; the
+   * annotation-name matches ride this cut).
+   */
+  static String canonicalSimpleNameOf(String canonicalName) {
+    int cut = canonicalName.lastIndexOf('.');
+    return cut < 0 ? canonicalName : canonicalName.substring(cut + 1);
   }
 
   /**

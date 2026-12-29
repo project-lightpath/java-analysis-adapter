@@ -56,13 +56,16 @@ final class RepositoryEscapeResolution {
   static boolean decodedQueryNamesakeShadow(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String ownerTypeName, String simpleName) {
+      String ownerTypeName, String simpleName,
+      boolean suppressCrossFileNamesakeTerms) {
     return MintArbitrationImportGuards.fileScoped(
         scanner, file,
-        simpleName + ":" + (ownerTypeName == null ? "" : ownerTypeName),
+        simpleName + ":" + (ownerTypeName == null ? "" : ownerTypeName)
+            + ":" + suppressCrossFileNamesakeTerms,
         "queryNamesakeShadow",
         () -> EscapeResolutionConsult.decodedShadowOrBlindSibling(
-            scanner, file, ownerTypeName, simpleName));
+            scanner, file, ownerTypeName, simpleName,
+            suppressCrossFileNamesakeTerms));
   }
 
   /**
@@ -215,7 +218,17 @@ final class RepositoryEscapeResolution {
       return retainedFirstArmAdmits(
           scanner, file, method, owner, retained);
     }
-    if (!bareQuerySpelling(method.annotationBlock())) {
+    // The explicit-import-present term: the decoded occurrence arm
+    // runs when the bare spelling is absent OR bound through an
+    // explicit import — a foreign single-type import must not block
+    // the mirror's view of an escape-spelled CANONICAL annotation on
+    // the same method (the ladder's importedTypes decline still
+    // governs the no-mirror-evidence case BELOW, unreachable when an
+    // import exists — the gate absorbs it).
+    boolean explicitImportPresent =
+        !scanner.importedTypes("Query", file).isEmpty();
+    if (!bareQuerySpelling(method.annotationBlock())
+        || explicitImportPresent) {
       // The consult's decoded occurrence arm: an escape-spelled
       // @Query the raw probes cannot see resolves through the
       // mirror's rendered annotation names (the :139-146 fabrication
@@ -230,9 +243,6 @@ final class RepositoryEscapeResolution {
       return scanner.queryEscapePresentSomewhere(file)
           && decodedOccurrenceAnnotated(scanner, file, method.name(),
               SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS);
-    }
-    if (!scanner.importedTypes("Query", file).isEmpty()) {
-      return false;
     }
     // The sentinel-decline: a FOLDED malformed import's shadowing name
     // is unrecoverable, so the bare @Query's binding is unprovable —
@@ -282,15 +292,36 @@ final class RepositoryEscapeResolution {
     // The veto blanks ONLY the BARE occurrence (the K196/K222
     // per-occurrence discipline: never a whole-window veto).
     // FAIL-CLOSED on unlifted files (the shared fold's blind-
-    // sibling terms), never inert.
+    // sibling terms), never inert. IMPORT PRECEDENCE (JLS 6.4.1):
+    // when a canonical single-type Query import binds the bare
+    // spelling, the cross-file same-package family terms are inert —
+    // the import outranks any same-package type in another
+    // compilation unit; the same-CU and inherited-member terms stay
+    // (those member types DO shadow single-type imports).
     if (scanner.queryEscapePresentSomewhere(file)
         && bareQuerySpelling(method.annotationBlock())
-        && decodedQueryNamesakeShadow(scanner, file, owner, "Query")) {
+        && decodedQueryNamesakeShadow(
+              scanner, file, owner, "Query",
+              canonicalQueryImportBound(scanner, file))) {
       return retained.stream()
           .anyMatch(occurrence -> !SourceMetadataScanner
               .annotationType(occurrence.source()).equals("Query"));
     }
     return true;
+  }
+
+  /**
+   * TRUE when a CANONICAL single-type Query import binds the bare
+   * spelling — the JLS 6.4.1 precedence the veto's cross-file
+   * suppression rides. A pure function of the file (the memo key
+   * stays deterministic under it).
+   */
+  private static boolean canonicalQueryImportBound(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    return scanner.importedTypes("Query", file).stream()
+        .anyMatch(SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS
+            ::contains);
   }
 
   /**

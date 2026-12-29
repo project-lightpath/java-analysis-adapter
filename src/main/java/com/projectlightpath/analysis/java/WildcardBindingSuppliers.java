@@ -127,6 +127,17 @@ final class WildcardBindingSuppliers {
     List<SourceMetadataScannerState.TypeInfo> memberTypes =
         memberTypesOfName(prefixType.file(), prefixType.declaredName(),
             simpleName);
+    if (memberTypes.isEmpty()
+        && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            scanner, prefixType.file())) {
+      // The holder-file fail-close (the escape-blind member view): a
+      // body-escape-bearing holder file blinds the raw member-kind
+      // walk — the field-form conclusion is a guess, so the kind
+      // gate abstains (UNKNOWN), never a field-form classification
+      // over an unprovable member view. The poison wrapper carries
+      // the abstention to every definite exit.
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
     if (memberTypes.size() > 1) {
       // Illegal Java (scanned textually past the duplicate): the
       // fail-closed divergence from the reference's anyMatch.

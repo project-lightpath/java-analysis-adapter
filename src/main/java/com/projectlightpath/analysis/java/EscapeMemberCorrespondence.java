@@ -197,7 +197,7 @@ final class EscapeMemberCorrespondence {
       }
       long parsed = candidates.get(0).annotations().stream()
           .filter(annotation -> EscapeDecodedNamesakes
-              .simpleNameOf(annotation.canonicalName())
+              .canonicalSimpleNameOf(annotation.canonicalName())
               .equals(simpleName))
           .count();
       return parsed >= rawOccurrenceCount;
@@ -209,7 +209,7 @@ final class EscapeMemberCorrespondence {
       }
       boolean backed = type.annotations().stream()
           .anyMatch(annotation -> EscapeDecodedNamesakes
-              .simpleNameOf(annotation.canonicalName())
+              .canonicalSimpleNameOf(annotation.canonicalName())
               .equals(simpleName));
       if (backed) {
         return true;
@@ -217,7 +217,7 @@ final class EscapeMemberCorrespondence {
       for (JavacSourceSymbolIndex.MemberInfo member : type.members()) {
         if (member.annotations().stream()
             .anyMatch(annotation -> EscapeDecodedNamesakes
-                .simpleNameOf(annotation.canonicalName())
+                .canonicalSimpleNameOf(annotation.canonicalName())
                 .equals(simpleName))) {
           return true;
         }
@@ -229,7 +229,10 @@ final class EscapeMemberCorrespondence {
   /**
    * The MEMOIZED backing (the fileScoped key — the mirror walk is
    * O(file); the per-occurrence consumers pay one map lookup after
-   * the first).
+   * the first). The key carries the OCCURRENCE COUNT: the masked-block
+   * counter (the arbiter rows) and the raw-block counter (the WBR
+   * seam) legitimately differ for the same member — each count gets
+   * its own entry, never one caller's verdict for another's.
    */
   static boolean parsedAnnotationBacksOccurrenceMemoized(
       SourceMetadataScanner scanner,
@@ -239,7 +242,8 @@ final class EscapeMemberCorrespondence {
     return MintArbitrationImportGuards.fileScoped(
         scanner, file,
         simpleName + ":" + (memberName == null ? "" : memberName)
-            + ":" + (ownerTypeName == null ? "" : ownerTypeName),
+            + ":" + (ownerTypeName == null ? "" : ownerTypeName)
+            + ":" + rawOccurrenceCount,
         "consultOccurrenceBacking",
         () -> parsedAnnotationBacksOccurrence(
             scanner, file, ownerTypeName, memberName,

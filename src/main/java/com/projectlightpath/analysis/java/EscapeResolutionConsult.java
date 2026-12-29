@@ -116,7 +116,8 @@ final class EscapeResolutionConsult {
     if (!MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
       return false;
     }
-    return decodedShadowOrBlindSibling(scanner, file, ownerTypeName, simpleName);
+    return decodedShadowOrBlindSibling(
+        scanner, file, ownerTypeName, simpleName, false);
   }
 
   /**
@@ -128,12 +129,22 @@ final class EscapeResolutionConsult {
    * match the decoded mirror names) keep the decline; an unlifted
    * escape-bearing same-package sibling has an unprovable namesake
    * set and fails closed; otherwise the decoded same-CU/enclosing
-   * and same-package probes decide.
+   * and same-package probes decide. The {@code
+   * suppressCrossFileNamesakeTerms} arm serves the import-precedence
+   * consumers: when a canonical single-type import binds the name
+   * (JLS 6.4.1 — the import outranks any same-package type in
+   * another compilation unit), the CROSS-FILE same-package family
+   * terms (the decoded same-package namesake and the unlifted
+   * sibling fail-close) are inert — the same-CU and inherited-member
+   * terms stay (those member types DO shadow single-type imports).
+   * The flag is a pure function of (file, name); the existing
+   * consumers pass false (behavior-identical).
    */
   static boolean decodedShadowOrBlindSibling(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String ownerTypeName, String simpleName) {
+      String ownerTypeName, String simpleName,
+      boolean suppressCrossFileNamesakeTerms) {
     if (simpleName == null || simpleName.indexOf('.') >= 0
         || simpleName.indexOf('\\') >= 0 || simpleName.indexOf('$') >= 0) {
       return true;
@@ -163,6 +174,9 @@ final class EscapeResolutionConsult {
             scanner, file, ownerTypeName, simpleName)) {
       return true;
     }
+    if (suppressCrossFileNamesakeTerms) {
+      return false;
+    }
     return RepositoryEscapeResolution.unliftedEscapeSiblingPresent(
                scanner, file)
         || EscapeDecodedNamesakes.decodedSamePackageNamesake(
@@ -171,12 +185,20 @@ final class EscapeResolutionConsult {
 
   /**
    * TRUE when some type declaration in the file
-   * carries a RAW parent spelling containing a backslash — the raw
-   * parent lookup's escape guard rejects it, so the requesting
-   * type's supertype never resolves raw-side. Reads the SAME
+   * carries a backslash in its HEADER — any escape in the header
+   * defeats the raw parent extraction (the escaped KEYWORD
+   * {@code ext\u0065nds}, escaped generics in the extends clause, and
+   * the escaped parent NAME alike: the keyword index and the spelling
+   * walk read the same un-decoded header). Reads the SAME
    * literal-masked view and the SAME helpers the raw walk reads
    * (parentSpellings over the masked header), so the two views
-   * cannot disagree about resolvability.
+   * cannot disagree about extractability. The type-start begins at
+   * the modifiers (PermitsTypeDeclarations.mapped) — annotations
+   * above the class sit OUTSIDE the header and never fire. The
+   * over-approximation: escaped names or bounds in a NESTED type's
+   * header fire the fold file-wide — decline-direction (the
+   * twin-same-cu and enclosing-superclass cells pin declines for
+   * those shapes).
    */
   private static boolean escapeSpelledParentPresent(
       SourceMetadataScannerState.SourceFile file) {
@@ -192,6 +214,9 @@ final class EscapeResolutionConsult {
         continue;
       }
       String header = masked.substring(type.start(), opening);
+      if (header.indexOf('\\') >= 0) {
+        return true;
+      }
       for (String parent : SourceMetadataScannerTextLayer12.parentSpellings(
           type, header)) {
         if (parent != null && parent.indexOf('\\') >= 0) {
@@ -232,6 +257,7 @@ final class EscapeResolutionConsult {
     if (scanner == null) {
       return true;
     }
-    return decodedShadowOrBlindSibling(scanner, file, ownerTypeName, simpleName);
+    return decodedShadowOrBlindSibling(
+        scanner, file, ownerTypeName, simpleName, false);
   }
 }

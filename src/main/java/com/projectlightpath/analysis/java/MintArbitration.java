@@ -74,9 +74,10 @@ final class MintArbitration {
           java.util.Collections.synchronizedMap(
               new java.util.WeakHashMap<>());
 
-  /** The wildcard-admit memo key: file identity, owner, masked block, marker. */
+  /** The wildcard-admit memo key: file identity, owner, member, masked block, marker. */
   private record MemoKey(
-      java.nio.file.Path file, String owner, String masked, String marker) {}
+      java.nio.file.Path file, String owner, String memberName,
+      String masked, String marker) {}
 
   /**
    * The loose TERMINATED import-line matcher (OCR round 2, finding 2:
@@ -238,11 +239,14 @@ final class MintArbitration {
         scanner, ignored -> new java.util.concurrent.ConcurrentHashMap<>());
     // The memo key: the verdict's ONLY inputs (the canonical set
     // derives from the marker; the scanner is fixed per map; the
-    // masked block already distinguishes the member's site). No
-    // re-entry — wildcardSimpleNameAdmitted never consults the memo.
+    // member IS a verdict input — the ghost guard's member-anchored
+    // backing differs per member, and two sibling members can carry
+    // IDENTICAL masked blocks). No re-entry — wildcardSimpleNameAdmitted
+    // never consults the memo.
     return byScanner.computeIfAbsent(
         new MemoKey(
-            file.path().toAbsolutePath().normalize(), owner, masked, marker),
+            file.path().toAbsolutePath().normalize(), owner, memberName,
+            masked, marker),
         ignored -> wildcardSimpleNameAdmitted(
             scanner, file, owner, memberName, masked, marker,
             AnnotationSurfaceRegistry.canonicalSet(
@@ -467,12 +471,6 @@ final class MintArbitration {
         && !EscapeMemberCorrespondence.parsedAnnotationBacksOccurrenceMemoized(
             scanner, file, owner, memberName, simpleName,
             simpleOccurrenceCount(masked, simpleName))) {
-      // TEMP-DEBUG-5
-      System.err.println("DBG-TAIL-GUARD file="
-          + file.path().getFileName() + " marker=" + simpleName
-          + " member=" + memberName + " owner=" + owner
-          + " count=" + simpleOccurrenceCount(masked, simpleName));
-      // TEMP-DEBUG-5-END
       return false;
     }
     return true;
@@ -787,6 +785,21 @@ final class MintArbitration {
       return true;
     }
     if (!MintArbitrationHolders.typeResolvesInScan(scanner, matchName)) {
+      return false;
+    }
+    // The holder-file fail-close (the escape-blind member view): a
+    // body-escape-bearing holder file blinds the raw member-kind
+    // consult — the FIELD-form conclusion below is a guess, so the
+    // verdict maps to the AMBIGUOUS decline (FALSE here; the
+    // consumers' fail-closed lanes veto/abstain, never a PROVEN
+    // anything over an unprovable member view). An import-position
+    // escape leaves plain body members raw-readable — the
+    // facts-gated detector is the precise condition.
+    java.util.Optional<SourceMetadataScannerState.SourceFile> holderFile =
+        DeclaringFileResolution.selectedTypeFile(scanner, matchName);
+    if (holderFile.isPresent()
+        && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            scanner, holderFile.orElseThrow())) {
       return false;
     }
     // A resolved holder with no type member of the name is the

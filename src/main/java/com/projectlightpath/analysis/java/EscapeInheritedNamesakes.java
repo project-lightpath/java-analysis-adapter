@@ -62,7 +62,7 @@ final class EscapeInheritedNamesakes {
       if (!entry.nestingKind().equals("MEMBER")) {
         continue;
       }
-      if (!EscapeDecodedNamesakes.simpleNameOf(entry.binaryName())
+      if (!EscapeDecodedNamesakes.declaredSimpleNameOf(entry)
           .equals(simpleName)) {
         continue;
       }
@@ -117,8 +117,8 @@ final class EscapeInheritedNamesakes {
       for (JavacSourceSymbolIndex.TypeInfo superTypeEntry
           : EscapeDecodedNamesakes.mirrorTypes(scanner, superFile)) {
         if (!superTypeEntry.nestingKind().equals("MEMBER")
-            || !EscapeDecodedNamesakes.simpleNameOf(
-                    superTypeEntry.binaryName()).equals(simpleName)) {
+            || !EscapeDecodedNamesakes.declaredSimpleNameOf(superTypeEntry)
+                .equals(simpleName)) {
           continue;
         }
         if (EscapeDecodedNamesakes.inEnclosingChain(
