@@ -919,8 +919,8 @@ final class PermitsAstIndex {
    * item-5 boundary receipt): the header window ends AT the
    * body-opening brace, and a header that cannot terminate cleanly
    * (`class G extends Base< {`) has its recovery error reported
-   * exactly THERE — at one
-    * position. An error at the opening brace is always a
+   * exactly THERE — at one position. An error at
+    * the opening brace is always a
    * header-termination failure, never a body error (body errors sit
    * strictly after it).
    */

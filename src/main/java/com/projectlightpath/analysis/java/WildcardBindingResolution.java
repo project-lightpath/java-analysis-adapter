@@ -395,8 +395,8 @@ final class WildcardBindingResolution {
       // post-loop FALLBACK (defense-in-depth — it subsumes the
       // per-level consults on resolved chains and remains the only
       // member sensor for the unresolved-owner paths). The T-5 fold
-      // (: the arm carries the sameTypeCollapse flag. The
-      // AMBIGUOUS bit (item 20 / B9, the earlier review the earlier on
+      // (the arm carries the sameTypeCollapse flag; the
+      // AMBIGUOUS bit (item 20 / B9, a prior review's finding:
       // ) suppresses ONLY the RENDER-KEYED member lookup inside
       // the call — the namesake rung (file-level) and the
       // explicit-import arm still run, so the arm's PROVEN degrades

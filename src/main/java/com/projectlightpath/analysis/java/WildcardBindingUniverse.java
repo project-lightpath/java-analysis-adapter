@@ -1350,7 +1350,7 @@ final class WildcardBindingUniverse {
    * extends clause), the 8.1/14.3 positional clash guard (probes
    * A/B/C, the earlier/6 probes — a declared type inside a
    * same-named declared type, any enclosure path), and the FIRST
-   * block-local transition (the earlier review on — locals
+   * block-local transition (a prior review — locals
    * between the occurrence level and its first enclosing level are
    * in scope at the occurrence and INNER to the enclosing level's
    * members, checked before the enclosing consults run).
@@ -1497,7 +1497,7 @@ final class WildcardBindingUniverse {
     if (span.isEmpty()) {
       return false;
     }
-    // the earlier review the pass: identifier-part boundaries on BOTH
+    // a prior review's pass receipt:identifier-part boundaries on BOTH
     // sides — a `$` before the match is an identifier part (the
     // spelling `Base` inside a declared `$Base` is a DIFFERENT
     // identifier and must not match; the spelling `$Base` still
@@ -1792,7 +1792,7 @@ final class WildcardBindingUniverse {
    * The ENCLOSING level's single-level inherited member of the
    * spelling (P8/P11b): the enclosing level's superclass is resolved
    * through the same full-universe consult (recursion-guarded — the
-   * same-CU rung and the nested own-name check,, apply to it
+   * same-CU rung and the nested own-name check, apply to it
    * alike) and its DIRECT members of the spelling checked; the
    * deeper-hierarchy abstention applies when the resolved superclass
    * has its own clauses and no declared member of the name; the
@@ -2124,7 +2124,7 @@ final class WildcardBindingUniverse {
     List<SourceMetadataScannerState.TypeInfo> matches = new ArrayList<>();
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
-      // the earlier review the pass: a LOCAL class is never a top-level
+      // a prior review's pass receipt:a LOCAL class is never a top-level
       // type — in an implicit-class file a method-local namesake has
       // no enclosing declaration span (isNested false) and would
       // count as the top-level match, abstaining a valid imported
@@ -2155,13 +2155,13 @@ final class WildcardBindingUniverse {
 
   /**
    * The rung's post-match guard tail: the identifier-aware
-   * single-type-import clash view (the earlier review on — the
+   * single-type-import clash view (a prior review — the
    * legacy extractor was $-blind), the same-package namesake
    * co-presence (7.6), the literal-$ binary-name collision (locals
    * skipped — javac renames their binary forms), the M-2 health gate
-   * on the uniqueness-dependent hit (— the precedent;
-   * the import-based definite exits are untouched per the plan
-   * the), the KIND gate (— an extends clause
+   * on the uniqueness-dependent hit (the precedent;
+    * the import-based definite exits are untouched per the plan),
+    * the KIND gate (an extends clause
    * names a CLASS from a class level and an INTERFACE from an
    * interface level; every other pairing, and an unresolvable
    * occurrence level, abstains), and the FINAL gate (item 10 —
@@ -2370,7 +2370,7 @@ final class WildcardBindingUniverse {
     }
     if (!superclassIsSealed(resolved.file(),
         resolved.declarationStart())) {
-      // the earlier review the pass: a permits clause on a NON-sealed
+      // a prior review's pass receipt:a permits clause on a NON-sealed
       // superclass is error-typed (the r16-3 receipt: "invalid
       // permits clause") — the explicit branch rejects. The
       // comment-stripped prefix (the fresh-eyes HIGH-2 fix): a
@@ -2416,7 +2416,7 @@ final class WildcardBindingUniverse {
     if (permitsIndex >= close) {
       return true;
     }
-    // The SEALED-SUBCLASS MODIFIER requirement (the earlier review the earlier
+    // The SEALED-SUBCLASS MODIFIER requirement (a prior review
     // on, javac receipt: "sealed, non-sealed or final modifiers
     // expected"), decided per-kind through
     // extendingDeclarationHasSealedModifier's matrix (thread
@@ -2504,8 +2504,8 @@ final class WildcardBindingUniverse {
    * edge's {@code firstNameVerdict} and the enclosing edge's {@code
    * enclosingInheritedScopeType} — behavior identical): the KIND
    * pairing (an unresolvable occurrence level, or a
-   * class/interface pairing javac rejects — the earlier review the earlier/7 on
-   *), the SEALED-PERMITS admission (— a sealed
+   * class/interface pairing javac rejects — a prior
+    * review), the SEALED-PERMITS admission (— a sealed
    * superclass whose permits clause does not list the occurrence
    * level), and the item-5 NON-SEALED gate (an occurrence
    * carrying `non-sealed` over a superclass that is NOT sealed — the
@@ -2562,7 +2562,7 @@ final class WildcardBindingUniverse {
     // `non-sealed` is satisfied by a sealed direct supertype of ANY
     // clause — the EXTENDS target OR a kind-gated resolved
     // implements superinterface (the review's load-bearing
-    // disjunct). RESIDUAL (registered on, the T-4 qualified
+    // disjunct). REGISTERED RESIDUAL (the T-4 qualified
     // family): an ABSTAINING implements name fails CLOSED — the
     // sealed-ness of that supertype is unestablishable; a
     // qualified `implements Top.I` over-declines. The
@@ -3437,7 +3437,7 @@ final class WildcardBindingUniverse {
     String packagePrefix = pkg.isBlank() ? "" : pkg + ".";
     List<String> enclosingRenders = enclosingRendersOf(resolved);
     // The r11 duplicate discipline, by DECLARATION IDENTITY
-    // (the earlier review the, the probes19-i3 receipt: `permits
+    // (a prior review, the probes19-i3 receipt: `permits
     // Top.Usage, demo.Top.Usage` both resolve to ONE declaration and
     // javac rejects — "must not contain duplicates"); the string-keyed
     // form missed the package-relative alias.
@@ -3450,7 +3450,7 @@ final class WildcardBindingUniverse {
       }
       String topLevel = entry.indexOf('.') >= 0
           ? entry : packagePrefix + entry;
-      // the earlier review the pass: every entry must resolve to a DIRECT
+      // a prior review's pass receipt:every entry must resolve to a DIRECT
       // SUBTYPE of the sealed superclass (the r13-b receipt:
       // "invalid permits clause" — an entry naming an unrelated
       // class rejects the whole list); an unresolvable entry
@@ -3871,7 +3871,7 @@ final class WildcardBindingUniverse {
     }
     String superSimpleName = superInfo.name();
     String superDotted = dottedFormOf(resolved.file(), superInfo);
-    // The D5-2 candidate discipline (the earlier review the,
+    // The D5-2 candidate discipline (a prior review,
     // #4994754622): a MATCHED candidate that fails validation
     // REJECTS the entry — never skipped in favor of a later match —
     // and a SECOND render-matching candidate rejects too (a
@@ -4779,7 +4779,7 @@ final class WildcardBindingUniverse {
     if (names == null) {
       return true;
     }
-    // the earlier review the pass: the back edge is checked across EVERY
+    // a prior review's pass receipt:the back edge is checked across EVERY
     // direct name — `interface Base extends Extra, Usage` is cyclic
     // for `interface Usage extends Base` (the r11-8 javac receipt:
     // "cyclic inheritance involving Usage"), the first-name-only

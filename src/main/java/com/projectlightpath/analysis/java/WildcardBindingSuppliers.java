@@ -2046,10 +2046,10 @@ final class WildcardBindingSuppliers {
    * parse error (retained above); a class's entries feed the sealed
    * admission loop directly, so an escaped {@code \u0069mplements}
    * ENTRY reaches the gates the textual slice could not see.
-   * Never-admitted entries (wildcard or array) are dropped from the
-   * names here and flagged by implementsWildcardPresent — the
-   * caller consults both (the two-helper split of the extends
-   * half's inline fold).
+   * Never-admitted entries (wildcard, array, or an unproven
+    * annotation) are dropped from the names here and flagged by
+    * implementsWildcardPresent — the caller consults both (the
+    * two-helper split of the extends half's inline fold).
    */
   static List<String> factsImplementsNames(
       SourceMetadataScanner scanner,
@@ -2072,7 +2072,8 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   *: a WILDCARD- or ARRAY-bearing implements entry is
+   *: a WILDCARD-, ARRAY-, or UNPROVEN-ANNOTATION-bearing
+    * implements entry is
    * present-but-never-admitted — the implements clause reads
    * NON-PARSEABLE (retain); the same observable the extends half's
    * factsExtendsClause produces. Interface prefixes are exempt (their
