@@ -1947,8 +1947,7 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * The RESOLUTION twin of {@code escapedStaticImportBesideSingleType
-   * DeclinesAtTheSeam} : the escaped static
+   * The RESOLUTION twin of {@code escapedStaticImportBesideSingleTypeDeclinesAtTheSeam} : the escaped static
    * import becomes LEGAL — the holder declares a nested annotation
    * type {@code Path} (the parent's {@code com.other.Path} holder is
    * rejected by javac itself), and the single-type import beside it

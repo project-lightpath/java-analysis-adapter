@@ -82,6 +82,13 @@ final class EscapeResolutionConsult {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String ownerTypeName, String simpleName) {
+    // A QUALIFIED spelling is never shadowed by a simple name (JLS
+    // 6.5.5.1 — qualified references bypass simple-name scope), so
+    // the decoded simple-name probes do not apply; the arms' dotted
+    // paths are escape-insensitive and the lift proceeds.
+    if (simpleName != null && simpleName.indexOf('.') >= 0) {
+      return false;
+    }
     if (!MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
       return false;
     }
@@ -119,27 +126,18 @@ final class EscapeResolutionConsult {
 
   /**
    * One decoded namesake probe: TRUE when the mirror declares a type
-   * named {@code simpleName} in the file — same-CU/enclosing-chain
-   * scope when {@code ownerTypeName} is given (the type is top-level,
-   * or a member of the owner or one of its {@code $}-enclosing
-   * types), any non-local scope when null. FALSE on any unlifted
-   * file. Member types OF local classes carry nestingKind MEMBER and
-   * survive the exclusion — over-veto, decline-direction, the §8
-   * residual.
-   */
-  /**
-   * TRUE when the type is top-level in its compilation unit or a
-   * member of the owner's {@code $}-enclosing chain (in scope at the
-   * owner's body, JLS 6.3) — matched on BOTH spellings: the BINARY
-   * name against the {@code $}-built candidate (binary-form owners)
-   * and the CANONICAL name against the dot-joined candidate
-   * (canonical-form owners; canonical names separate nesting with
-   * dots). LOCAL/ANONYMOUS types are INCLUDED: a same-named local
-   * class in ANY method of the file can own a body-position
-   * reference (JLS 6.3) — the exclusion would fabricate on exactly
-   * that shape (the ensemble finding); the over-veto (a local
-   * namesake in an unrelated method) is decline-direction, the
-   * accepted decline-direction residual.
+   * named {@code simpleName} in the file, matched on BOTH owner
+   * spellings (the BINARY name against the {@code $}-built candidate,
+   * the CANONICAL name against the dot-joined candidate). Scope per
+   * path: an ANY-SCOPE fold when {@code ownerTypeName} is null
+   * (top-level, member, LOCAL/ANONYMOUS alike — a same-named local
+   * class in any method can own a body-position reference, JLS 6.3;
+   * the over-veto from an unrelated method's local is
+   * decline-direction, the accepted residual); the OWNER-SCOPED fold
+   * when non-null (top-level or the {@code $}-enclosing chain —
+   * JLS 6.3 scope at the owner's positions, where an unrelated
+   * method's local class is NOT in scope and does not match). FALSE
+   * on any unlifted file.
    */
   static boolean decodedFileDeclaresTypeNamed(
       SourceMetadataScanner scanner,
@@ -259,7 +257,7 @@ final class EscapeResolutionConsult {
   static Optional<List<String>> decodedMemberAnnotationNames(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String memberName, long declarationStart) {
+      String memberName) {
     if (!blindnessLifted(scanner, file)) {
       return Optional.empty();
     }

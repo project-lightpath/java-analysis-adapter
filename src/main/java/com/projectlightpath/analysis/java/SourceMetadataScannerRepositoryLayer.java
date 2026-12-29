@@ -335,7 +335,7 @@ abstract class SourceMetadataScannerRepositoryLayer
       // fails (the closure rule), so the abstention carries.
       return RepositoryEscapeResolution.decodedOccurrenceAnnotated(
           (SourceMetadataScanner) this, file,
-          method.name(), method.start(),
+          method.name(),
           SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS);
     }
     if (!importedTypes("Query", file).isEmpty()) {

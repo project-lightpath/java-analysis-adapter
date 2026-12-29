@@ -981,8 +981,7 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * The ESCAPE twin of {@code sameCompilationUnitQueryTypeShadowsThe
-   * WildcardImport}: the escaped same-CU Query namesake declaration is
+   * The ESCAPE twin of {@code sameCompilationUnitQueryTypeShadowsTheWildcardImport}: the escaped same-CU Query namesake declaration is
    * invisible to the raw probes, so the wildcard admission would mint
    * the AbstractStringBasedJpaQuery delegation over it — the
    * escape-guard fail-close declines the admission, and the merged
@@ -1025,8 +1024,7 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * The ESCAPE twin of {@code inheritedQueryMemberTypeShadowsThe
-   * WildcardImport}: the escape-bearing SUPER-FILE (the extended
+   * The ESCAPE twin of {@code inheritedQueryMemberTypeShadowsTheWildcardImport}: the escape-bearing SUPER-FILE (the extended
    * interface's escaped Query member type, cross-package so the
    * same-package arm cannot reach it) declines the wildcard admission
    * — the requesting file is escape-free, so the super-file check owns
@@ -1116,8 +1114,7 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * The RESOLUTION twin of {@code escapedSameCompilationUnitQueryType
-   * DeclinesTheWildcardImport} : the same
+   * The RESOLUTION twin of {@code escapedSameCompilationUnitQueryTypeDeclinesTheWildcardImport} : the same
    * escaped same-CU Query declaration on a CORRECTLY-NAMED,
    * stub-resolvable fixture (the §4.0 delta — the parent's harness
    * fixture is errors-lane and pins the degradation lane) compiles
@@ -1167,8 +1164,7 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * The RESOLUTION twin of {@code escapedInheritedQueryMemberType
-   * DeclinesTheWildcardImport} : the
+   * The RESOLUTION twin of {@code escapedInheritedQueryMemberTypeDeclinesTheWildcardImport} : the
    * escape-bearing SUPER-FILE compiles CLEAN (the §4.0 delta —
    * correctly named, stub-resolvable), so the consult lifts the
    * super-file decline and the decoded inherited member type proves
@@ -1221,8 +1217,7 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * The RESOLUTION twin of {@code escapedSamePackageQueryType
-   * TheWildcardImport} : the escape-bearing
+   * The RESOLUTION twin of {@code escapedSamePackageQueryTypeResolvesOnTheLiftedSibling} : the escape-bearing
    * same-package SIBLING compiles CLEAN (the §4.0 delta), so the
    * consult lifts the sibling decline and the decoded same-package
    * namesake proves the shadow — the visible same-package parent's

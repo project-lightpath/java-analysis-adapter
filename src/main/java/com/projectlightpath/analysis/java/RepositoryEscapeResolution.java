@@ -168,14 +168,14 @@ final class RepositoryEscapeResolution {
   static boolean decodedOccurrenceAnnotated(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String memberName, long declarationStart,
+      String memberName,
       java.util.Set<String> canonicalNames) {
     if (!EscapeResolutionConsult.blindnessLifted(scanner, file)) {
       return false;
     }
     java.util.Optional<List<String>> annotations =
         EscapeResolutionConsult.decodedMemberAnnotationNames(
-            scanner, file, memberName, declarationStart);
+            scanner, file, memberName);
     if (annotations.isEmpty()) {
       return false;
     }

@@ -1949,8 +1949,10 @@ final class WsQualifiedAnnotationNameTest {
   }
 
   /**
-   * The qualified-canonical consult declines escape-bearing requesting
-   * files wholesale (fail closed, identity-preserving abstention): at
+   * The qualified-canonical consult's NULL-SCANNER lane declines
+   * escape-bearing requesting files (fail closed, identity-preserving
+   * abstention — the scanner-bearing lane resolves through the
+   * consult): at
    * the predicate surface the file reads root-SHADOWED, and the
    * qualified capture takes tier 3's FULL-NAME family — never the
    * simple-key mint a false DEFINITE would ride. The escape sits
@@ -1992,8 +1994,7 @@ final class WsQualifiedAnnotationNameTest {
   }
 
   /**
-   * The RESOLUTION twin of {@code qualifiedCanonicalConsultDeclines
-   * EscapeBearingFiles} : the same benign-escape
+   * The RESOLUTION twin of {@code qualifiedCanonicalConsultDeclinesEscapeBearingFiles} : the same benign-escape
    * file on a SCANNER-BEARING surface — the consult lifts the
    * facts-gated decline on a mirror-clean file and the qualified
    * canonical RESOLVES (not shadowed), never the fail-closed
