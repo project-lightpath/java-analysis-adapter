@@ -998,7 +998,7 @@ final class WildcardOnDemandSupplierRungTest {
             + " the recursion) and the admitting shape clears");
   }
 
-  /** Decision: the non-sealed interface's sealed direct superinterface (through its EXTENDS clause) ADMITS — assertTrue on hierarchyEdgesValid (Q17ba, the INTERFACE-EXTENDS form: a consult reading only implementsNames never sees an interface's extends list; the S2a half of the MIXED kind-lane cell — the :94 kind-gate hunk rides S2b-3). */
+  /** Decision: the non-sealed interface's sealed direct superinterface (through its EXTENDS clause) ADMITS — assertTrue on hierarchyEdgesValid (Q17ba, the INTERFACE-EXTENDS form: a consult reading only implementsNames never sees an interface's extends list; the S2a half of the MIXED kind-lane cell — the :94 kind-gate hunk rides S2b-3). The sealed hierarchy sits in ONE package with a simple permits spelling; the ordinary Ordinary stays cross-package. */
   @Test
   void nonSealedInterfaceExtendsSealedSuperinterfaceClears()
       throws IOException {
@@ -1244,7 +1244,7 @@ final class WildcardOnDemandSupplierRungTest {
             + " resolves; the shape clears");
   }
 
-  /** Decision: the sealed-superclass-admitting / superinterface-non-admitting composition RETAINS — assertFalse on sealedSuperinterfaceAdmits (Q17bi, the composition: the implements half alone decides — Child's non-admission by I is the point). */
+  /** Decision: the sealed-superclass-admitting / superinterface-non-admitting composition RETAINS — assertFalse on sealedSuperinterfaceAdmits (Q17bi, the composition: the implements half alone decides — Child's non-admission by I is the point). The sealed Base sits in Child's package; I and its permitted Dummy stay in other. */
   @Test
   void sealedSuperclassAdmittingWithNonAdmittingSuperinterfaceRetains()
       throws IOException {
@@ -1686,7 +1686,7 @@ final class WildcardOnDemandSupplierRungTest {
             + " javac-rejected — the arm retains");
   }
 
-  /** Decision: a NON-ADMITTING second sealed superinterface RETAINS — assertFalse on sealedSuperinterfaceAdmits (Q17ac, JLS 8.1.1.2: the prefix must be a permitted subtype of EVERY sealed direct supertype — an any-match early clear would be a false DEFINITE). */
+  /** Decision: a NON-ADMITTING second sealed superinterface RETAINS — assertFalse on sealedSuperinterfaceAdmits (Q17ac, JLS 8.1.1.2: the prefix must be a permitted subtype of EVERY sealed direct supertype — an any-match early clear would be a false DEFINITE). The sealed Good sits in Child's package; Bad and its permitted Dummy stay in other. */
   @Test
   void nonAdmittingSecondSealedSuperinterfaceRetains()
       throws IOException {
@@ -1909,7 +1909,7 @@ final class WildcardOnDemandSupplierRungTest {
             + " error-typed header (D03)");
   }
 
-  /** Decision: a WILDCARD implements entry is present-but-never-admitted — assertFalse on hierarchyEdgesValid (the wildcard is the fixture's ONLY defect; the cell drives the PRODUCTION machinery end-to-end, never a hand-minted spelling). */
+  /** Decision: a WILDCARD implements entry is present-but-never-admitted — assertFalse on hierarchyEdgesValid (the wildcard is the fixture's ONLY defect; the cell drives the PRODUCTION machinery end-to-end, never a hand-minted spelling). The interface IS generic, so the wildcard would be legal nested, {@code I<Box<?>>}, but is illegal as the supertype's own argument. */
   @Test
   void wildcardArgumentImplementsEntryRetains() throws IOException {
     Path root = root("n399-wildcard-implements-entry");

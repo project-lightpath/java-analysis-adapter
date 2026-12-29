@@ -3958,12 +3958,13 @@ final class WildcardBindingUniverse {
   /**
    * JLS 6.6.2's subclass-scope access (the R15-3 companion): a
    * PROTECTED member type of a holder is accessible inside any
-   * subclass body — the prefix's enclosing chain is walked level by
-   * level; a level whose first extends name RESOLVES to the holder
-   * declaration (same file, same declarationStart — never a
-   * name-only match) admits. RESIDUAL: transitive chains beyond the
-   * first extends name, qualified spellings, and unresolvable
-   * holders keep the import discipline (retain).
+   * subclass body — the prefix's enclosing chain (itself included)
+   * is walked level by level; a level whose first extends name
+   * RESOLVES to the holder declaration (same file, same
+   * declarationStart — never a name-only match) admits. RESIDUAL:
+   * transitive chains beyond the first extends name, qualified
+   * spellings (the consult abstains), and unresolvable holders keep
+   * the import discipline (retain).
    */
   // Package-private (S2a): WildcardBindingSuppliers'
   // superclassEdgeAccessible calls this cross-class.
@@ -5671,10 +5672,12 @@ final class WildcardBindingUniverse {
   /**
    * The QUALIFIED back-edge cycle: a same-file back edge spelled
    * package-qualified (`class B extends p.A` beside `class A extends
-   * B`) is the same direct cycle the simple spelling catches — a hit
+   * B`) is the same direct cycle the simple spelling catches. A
+   * qualified name whose last segment equals the occurrence's
+   * simple name is resolved through the dotted-form consult: a hit
    * on the occurrence's OWN declaration is CYCLIC (retain), an
-   * unresolvable spelling is UNESTABLISHED and retains (fail-closed),
-   * a hit elsewhere is javac-correctly not-cyclic.
+   * unresolvable spelling is UNESTABLISHED and retains
+   * (fail-closed), a hit elsewhere is javac-correctly not-cyclic.
    */
   private static boolean qualifiedBackEdgeCycleRetains(
       SourceMetadataScanner scanner, ResolvedType prefixType,
