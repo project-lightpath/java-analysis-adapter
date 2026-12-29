@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.Test;
 
@@ -810,5 +811,42 @@ final class DeclaredCandidateLiteralDollarTest {
         scanner.resolveOwnerType("Implicit.Helper", implicit, siteOffset),
         "CR2-P11: resolveOwnerType abstains through the on-demand/knownOwner"
             + " fallthrough — the pre-fix match was the conflation (P16)");
+  }
+
+  /**
+   * The ANY-SCOPE fold's local-class coverage pin (body positions): a
+   * same-named LOCAL class IS in scope at a body-position reference
+   * inside its own block (JLS 6.3) — the null-owner fold matches it
+   * and the on-demand admit declines, never the wildcard supply. The
+   * boundary guard for the owner-scoped fold's nestingKind filter:
+   * the filter holds locals out of MEMBER-ANNOTATION positions only
+   * (the field cell pins that direction); BODY coverage stands.
+   */
+  @Test
+  void localClassStillShadowsTheBodyPositionOnDemandAdmit()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    SourceMetadataScanner scanner = scanner("r14-local-body-namesake",
+        "jakarta/inject/Inject.java", """
+        package jakarta.inject;
+        public @interface Inject { }
+        """,
+        "demo/Usage.java", """
+        package demo;
+        import jakarta.inject.*;
+        public class Usage {
+          int \\u0061ux = 1;
+          void holder() {
+            class Inject { }
+            Inject x = null;
+          }
+        }
+        """);
+    SourceFile usage = fileNamed(scanner, "demo.Usage");
+    assertEquals(Optional.empty(),
+        scanner.resolveReferenceType("Inject", usage),
+        "the LOCAL class owns the body-position reference inside its "
+            + "own block (JLS 6.3) — the any-scope fold matches it and "
+            + "the on-demand admit declines, never the wildcard supply");
   }
 }

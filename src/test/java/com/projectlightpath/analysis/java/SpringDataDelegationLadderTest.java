@@ -791,6 +791,7 @@ class SpringDataDelegationLadderTest {
   @Test
   void benignEscapeSiblingAdmitsTheQueryDelegation()
       throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     SemanticCallFacts facts = analyze(List.of("""
         package demo;
         class Sibling { int \\u0061ux = 1; }
@@ -1042,6 +1043,98 @@ class SpringDataDelegationLadderTest {
         "the single-type import owns the binding (JLS 6.4.1) — the "
             + "same-package namesake never shadows it, decoded veto "
             + "included");
+  }
+
+  /**
+   * The qualified-only pin: a mirror-CLEAN escape-bearing repository
+   * method whose ONLY {@code @Query} is the QUALIFIED canonical
+   * spelling. The ghost guard's occurrence count must include
+   * qualified canonical spellings — a bare-only count reads ZERO,
+   * treats the live parsed annotation as unbacked, and declines the
+   * admission on the escape lane (the over-decline). The qualified
+   * occurrence is parse-backed; the delegation mints.
+   */
+  @Test
+  void qualifiedOnlyQueryAdmitsOnTheEscapeBearingFile()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    CleanAnalysis clean = analyzeClean("qualified-only-query",
+        "demo/QualifiedOnlyRepo.java", """
+            package demo;
+            import org.springframework.data.jpa.repository.*;
+            public interface QualifiedOnlyRepo
+                extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+              int \\u0061ux = 1;
+              @org.springframework.data.jpa.repository.Query("select a from Account a")
+              java.util.List<Account> findAll();
+            }
+            """);
+    SemanticCallFacts.Fact findAll =
+        delegationFact(clean.facts(), "demo.QualifiedOnlyRepo#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        findAll.callee(),
+        "the qualified-only occurrence is parse-backed — the ghost "
+            + "guard's count includes qualified canonical spellings and "
+            + "the admission stands on the escape-bearing file");
+    assertEquals("", findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse(""),
+        "no abstention marker — the over-decline never fires");
+  }
+
+  /**
+   * The arm-parity abstention pin (the FALSE-DEFINITE class): a
+   * mirror-CLEAN file whose UNRELATED secondary type carries an
+   * escaped header fires the file-scoped parent-spelling term — the
+   * veto declines the parse-backed, canonically-imported bare
+   * {@code @Query} on a guaranteed slot. The reach is CLOSED (lift +
+   * correspondence hold), so today the declined spelling falls to the
+   * plain-CRUD default with DEFINITE certainty while javac binds the
+   * canonical @Query. The UNPROVABLE decline class must keep the
+   * ABSTENTION — never a DEFINITE default over an unproven binding.
+   */
+  @Test
+  void unprovablyDeclinedQueryKeepsTheAbstention() throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    CleanAnalysis clean = analyzeClean("unprovable-decline-abstention",
+        "demo/HeaderEscapeRepo.java", """
+            package demo;
+            import org.springframework.data.jpa.repository.Query;
+            import org.springframework.data.jpa.repository.*;
+            public interface HeaderEscapeRepo
+                extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+              @Query("select a from Account a")
+              java.util.List<Account> findAll();
+            }
+            class Helper ext\\u0065nds Object { }
+            """);
+    JavacSourceSymbolIndex mirror =
+        JavacSourceSymbolIndex.of(clean.context()).orElseThrow();
+    assertTrue(mirror.compiledUnit(
+            clean.sourceRoot().resolve("demo/HeaderEscapeRepo.java"))
+            && mirror.errorCodesFor(
+                clean.sourceRoot().resolve("demo/HeaderEscapeRepo.java")
+                    .toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the escaped Helper header DECODES — "
+            + "the unit is CLEAN and the lift holds");
+    SemanticCallFacts.Fact findAll =
+        delegationFact(clean.facts(), "demo.HeaderEscapeRepo#findAll");
+    assertEquals(
+        "spring-data-proxy:demo.HeaderEscapeRepo#findAll",
+        findAll.callee(),
+        "the unprovably-declined bare spelling keeps the ABSTENTION — "
+            + "the proxy identity, never the SimpleJpaRepository "
+            + "DEFINITE default; fact: " + findAll);
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
+        "the abstention's certainty");
+    assertEquals("spring_data_query_admission_declined",
+        findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse(""),
+        "the decline's machine-readable marker rides the fact");
   }
 
   /**
@@ -1317,6 +1410,7 @@ class SpringDataDelegationLadderTest {
   @Test
   void escapedSamePackageQueryTypeResolvesOnTheLiftedSibling()
       throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     SemanticCallFacts facts = analyze(List.of("""
         package demo;
         class SiblingHolder { }
