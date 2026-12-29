@@ -382,7 +382,7 @@ final class WildcardBindingUniverse {
    * absence: no missing declared root, no unparsed declared file,
    * and every EXISTING declared binary input readable and
    * enumerable (an absent input is declared-absent — §1a; an
-   * UNDETERMINABLE input fails the gate — the fresh-eyes the earlier
+   * UNDETERMINABLE input fails the gate — the fresh-eyes pass
    * MAJOR 2). The M-2 consultable rule: rung 3's SHADOWED degrade
    * (— its first production consumer) and T-6's rung-8 PROVEN
    * block wire against it; the import-based definite exits and the
@@ -599,7 +599,7 @@ final class WildcardBindingUniverse {
         resolved.declaredName(), resolved.declarationStart(), simpleName)
         .isEmpty();
     if (!declaredMember && deeperHierarchyAbstains(resolved)) {
-      // The D3-T8 comment-stripping sweep (the the review's
+      // The D3-T8 comment-stripping sweep (the review's
       // finding 1): an `/* extends X */` comment in the superclass
       // header must not fabricate a phantom deeper-hierarchy clause
       // (the reader's own receipt).
@@ -609,7 +609,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The deeper-hierarchy abstention's clause reader (the the earlier review
+   * The deeper-hierarchy abstention's clause reader (the earlier review
    * the, the PMD-forced extraction — behavior
    * identical): the superclass's further-hierarchy presence. The
    * parsed clause presence first — an ESCAPED keyword
@@ -805,7 +805,7 @@ final class WildcardBindingUniverse {
   private record TypeSlices(int extendsEnd, int implementsEnd) {}
 
   /**
-   * The TYPE-NAME slices of a stripped header (the the earlier review
+   * The TYPE-NAME slices of a stripped header (the earlier review
    * the, the PMD-forced extraction):
    * a {@code permits.X} occurrence INSIDE the extends slice
    * ([extendsIndex, clauseEnd) — the P17 receipt) or the implements
@@ -848,7 +848,7 @@ final class WildcardBindingUniverse {
    * clause keyword is a QUALIFIED ENTRY NAME (the probes24-t5
    * receipt: `permits permits.Usage` COMPILES when the entry is a
    * real direct subtype), never a keyword — the slice exists ONLY
-   * when {@code realPermitsIndex >= 0} (the the review's guard:
+   * when {@code realPermitsIndex >= 0} (the review's guard:
    * without it, every token would be exempted and the
    * keyword-position `permits.Base2` regression returns — cell 31
    * arm 4 / probes24-t5b pin it).
@@ -1096,7 +1096,7 @@ final class WildcardBindingUniverse {
       // is T-6's (the plan §2.3(i)); fail closed.
       return TypeResolution.abstainOf();
     }
-    // CR-1 (The earlier round on PR, the plan §8): the
+    // The plan §8 rule: the
     // level's OWN type-parameter clause is the INNERMOST name set in
     // scope at its extends clause (probed CR2: javac errors
     // "unexpected type" — a type variable is not a superclass, and
@@ -1171,7 +1171,7 @@ final class WildcardBindingUniverse {
   /**
    * True when a LOCAL class named the spelling shadows the candidates
    * BELOW the inner level at the occurrence's extends clause (the
-   * block-local shadow, the earlier review rounds 1+3 on): declared
+   * block-local shadow, prior reviews): declared
    * positionally before the occurrence (nothing can be declared
    * between a type's start and its extends clause), positioned in the
    * band between the outer and inner chain levels (the scope order
@@ -1348,7 +1348,7 @@ final class WildcardBindingUniverse {
    * placement documented per AGENTS): the generalized cyclic guard
    * (probes D/E/F — the level's own name binds ITSELF at its own
    * extends clause), the 8.1/14.3 positional clash guard (probes
-   * A/B/C, the the earlier/6 probes — a declared type inside a
+   * A/B/C, the earlier/6 probes — a declared type inside a
    * same-named declared type, any enclosure path), and the FIRST
    * block-local transition (the earlier review on — locals
    * between the occurrence level and its first enclosing level are
@@ -1880,7 +1880,7 @@ final class WildcardBindingUniverse {
       // unenumerable inherited set abstains (the RED receipt: the
       // literal read missed it and the outward rung selected the
       // same-package namesake — the false-DEFINITE direction); the
-      // D3-T8 comment-stripping sweep (the the review's finding
+      // D3-T8 comment-stripping sweep (the review's finding
       // 1: an `/* extends X */` comment never fabricates a phantom
       // clause) rides in the reader's textual arm.
       if (deeperHierarchyAbstains(resolved)) {
@@ -1991,7 +1991,7 @@ final class WildcardBindingUniverse {
         return TypeResolution.abstainOf();
       }
       // The carried declaration REPLACES the former
-      // staticImportMemberResolution lookup (the the perf
+      // staticImportMemberResolution lookup (the perf
       // finding: the kind decision already resolved the superclass
       // — the extends arm consumes it, never re-resolving).
       return TypeResolution.hitOf(decision.declaration());
@@ -2160,7 +2160,7 @@ final class WildcardBindingUniverse {
    * co-presence (7.6), the literal-$ binary-name collision (locals
    * skipped — javac renames their binary forms), the M-2 health gate
    * on the uniqueness-dependent hit (— the precedent;
-   * the import-based definite exits are untouched per the the plan
+   * the import-based definite exits are untouched per the plan
    * the), the KIND gate (— an extends clause
    * names a CLASS from a class level and an INTERFACE from an
    * interface level; every other pairing, and an unresolvable
@@ -2561,7 +2561,7 @@ final class WildcardBindingUniverse {
     // consult: an occurrence carrying
     // `non-sealed` is satisfied by a sealed direct supertype of ANY
     // clause — the EXTENDS target OR a kind-gated resolved
-    // implements superinterface (the the review's load-bearing
+    // implements superinterface (the review's load-bearing
     // disjunct). RESIDUAL (registered on, the T-4 qualified
     // family): an ABSTAINING implements name fails CLOSED — the
     // sealed-ness of that supertype is unestablishable; a

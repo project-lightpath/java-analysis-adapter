@@ -203,7 +203,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
   // L.start within [L.start,L.end)), and memberTypeShadowsImportFor
   // over a member of L with ownerTypeName "p.Top$1L" (a top-level
   // literal-$ type NOT in L's scope) reads TRUE — the false-shadow
-  // direction. The fix is's (the self-match exclusion);
+  // direction. The fix is the self-match exclusion;
   // behavior unchanged here per the owner disposition.
   // PERF RECEIPT (-family): the double typeDeclarations
   // materialization + the per-owner typeContaining recompute is

@@ -47,7 +47,7 @@ import javax.tools.ToolProvider;
  * right mechanism for gates and admission decisions; the mint channel
  * stays textual-authoritative and is untouched by this index.
  *
- * <p>ERROR ATTRIBUTION (the plan §4, the the): a type's
+ * <p>ERROR ATTRIBUTION (the plan's error-attribution rule): a type's
  * header window runs from the declaration start to the end of its
  * header (the {@code clauseEnd} discipline), NOT the
  * {@code SourcePositions} tree extent — for {@code class U extends B)
@@ -910,8 +910,8 @@ final class PermitsAstIndex {
    * item-5 boundary receipt): the header window ends AT the
    * body-opening brace, and a header that cannot terminate cleanly
    * (`class G extends Base< {`) has its recovery error reported
-   * exactly THERE one
-   * position. An error at the opening brace is always a
+   * exactly THERE — at one
+    * position. An error at the opening brace is always a
    * header-termination failure, never a body error (body errors sit
    * strictly after it).
    */

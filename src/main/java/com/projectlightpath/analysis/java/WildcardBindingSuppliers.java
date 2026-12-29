@@ -8,7 +8,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Issue — the T-5 tier of the from-scratch decomposition
+ * The T-5 tier of the from-scratch decomposition
  * (the plan): the single-static-import KIND GATE and rung 6's
  * static-on-demand supplier consult — split from
  * {@link WildcardBindingUniverse} at the PMD thresholds (the
@@ -162,7 +162,7 @@ final class WildcardBindingSuppliers {
                   ? StaticImportKind.NON_TYPE : StaticImportKind.UNKNOWN);
     }
     // No DIRECT member type: the prefix's own HIERARCHY first
-    // (R4-3 — never the lexical enclosing walk). The the earlier review
+    // (R4-3 — never the lexical enclosing walk). A prior review's
     // round on (P-k23): a field does NOT hide an inherited
     // member TYPE (separate namespaces) — `Parent { public
     // @interface Path }` + `Holder extends Parent { public static
@@ -1789,7 +1789,7 @@ final class WildcardBindingSuppliers {
     // The textual header reads run ONLY on the FALLBACK path
     // (facts == null); on the facts path the threaded header is NULL
     // and the consult builds its own when its textual gates need one
-    // (the the note — the consult's gate is belt-and-
+    // (the note — the consult's gate is belt-and-
     // braces there, the shape gate already ran). The presence check
     // consumes the
     // ALREADY-COMPUTED implements list (once-and-thread).
@@ -1811,11 +1811,12 @@ final class WildcardBindingSuppliers {
     if (shapeVerdict != null) {
       return shapeVerdict;
     }
-    //: the shared declaration-identity set across the extends
+    // The shared declaration-identity set across the extends
     // AND implements halves (keyed (path, declarationStart)); a
     // same-physical-file path alias is caught by the in-loop
     // samePhysicalFile checks within a clause — cross-clause path
-    // aliases are a.
+    // aliases are a REGISTERED RESIDUAL (the follow-up separates
+    // the lanes' identity scopes).
     Set<String> resolvedIdentities = new HashSet<>();
     if (!clause.hasExtends()) {
       // No extends clause: the R17-4 fallback applies (no sealed
