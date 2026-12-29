@@ -3530,16 +3530,13 @@ final class WildcardBindingUniverse {
    * The entry-annotation provability consult: TYPE_USE-proven iff the
    * spelling matches a scan-owned {@code @interface} whose {@code
    * @Target} includes TYPE_USE — QUALIFIED spellings exact-match the
-   * dotted name, or the RELATIVE spelling (an in-package nested
-   * {@code @Outer.NestMark} use) against facts declared in the
-   * ENTRY FILE'S OWN package only; a BARE spelling is RESOLVED, never
-   * blanket-matched (CR-2): the entry file's single-type import of
-   * the name decides (proven iff the imported FQN is a scan-owned
-   * TYPE_USE fact; DISTINCT competing imports are javac-rejected and
-   * retain), then the entry package's own top-level facts (a
-   * top-level fact's relativeDotted IS the bare spelling; a nested
-   * one never matches a bare use). Everything else is unprovable
-   * (retain).
+   * dotted name or the RELATIVE spelling against the ENTRY FILE'S OWN
+   * package only; a BARE spelling is RESOLVED, never blanket-matched
+   * (CR-2): the entry file's single-type import decides (proven iff
+   * the imported FQN is a scan-owned TYPE_USE fact; DISTINCT
+   * competing imports are javac-rejected and retain), then the entry
+   * package's own top-level facts (a nested one never matches a bare
+   * use). Everything else is unprovable (retain).
    */
   static boolean entryAnnotationsProven(
       SourceMetadataScanner scanner,
@@ -3565,14 +3562,13 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The CR-2 BARE-spelling resolution arm: the name resolves through
-   * the ENTRY FILE (its single-type imports first — JLS 6.4.1, an
-   * import outranks same-package types; then the same-package
-   * top-level set). The blanket bySimple map is GONE: it proved an
-   * unrelated package's TYPE_USE {@code @Mark} over a
-   * binary-imported same-named {@code @interface} lacking TYPE_USE
-   * (the false DEFINITE). RESIDUAL (safe direction): on-demand-import
-   * and java.lang resolutions stay unproven — retain.
+   * The CR-2 BARE-spelling resolution arm: the entry file's
+   * single-type imports first (JLS 6.4.1 — an import outranks
+   * same-package types), then the same-package top-level set. The
+   * blanket bySimple map is GONE — it minted a false DEFINITE over a
+   * binary-imported same-named {@code @interface} lacking TYPE_USE.
+   * RESIDUAL (safe direction): on-demand-import and java.lang
+   * resolutions stay unproven — retain.
    */
   private static boolean bareAnnotationProven(
       ProvabilityIndex index,
@@ -3751,13 +3747,12 @@ final class WildcardBindingUniverse {
 
   /**
    * JLS 6.6.2's subclass-scope access (the R15-3 companion): a
-   * PROTECTED member type of a holder is accessible inside the body
-   * of any subclass of that holder — the prefix's enclosing chain
-   * (itself included) is walked level by level, and a level whose
-   * first extends name RESOLVES to the holder declaration (same
-   * file, same declarationStart — never a name-only match) admits.
-   * RESIDUAL: transitive chains beyond the first extends name,
-   * qualified spellings (the consult abstains), and unresolvable
+   * PROTECTED member type of a holder is accessible inside any
+   * subclass body — the prefix's enclosing chain is walked level by
+   * level; a level whose first extends name RESOLVES to the holder
+   * declaration (same file, same declarationStart — never a
+   * name-only match) admits. RESIDUAL: transitive chains beyond the
+   * first extends name, qualified spellings, and unresolvable
    * holders keep the import discipline (retain).
    */
   // Package-private (S2a): WildcardBindingSuppliers'
@@ -5466,12 +5461,10 @@ final class WildcardBindingUniverse {
   /**
    * The QUALIFIED back-edge cycle: a same-file back edge spelled
    * package-qualified (`class B extends p.A` beside `class A extends
-   * B`) is the same direct cycle the simple spelling catches. A
-   * qualified name whose last segment equals the occurrence's
-   * simple name is resolved through the dotted-form consult: a hit
-   * on the occurrence's OWN declaration is CYCLIC (retain); an
-   * unresolvable spelling is UNESTABLISHED and retains
-   * (fail-closed); a hit elsewhere is javac-correctly not-cyclic.
+   * B`) is the same direct cycle the simple spelling catches — a hit
+   * on the occurrence's OWN declaration is CYCLIC (retain), an
+   * unresolvable spelling is UNESTABLISHED and retains (fail-closed),
+   * a hit elsewhere is javac-correctly not-cyclic.
    */
   private static boolean qualifiedBackEdgeCycleRetains(
       SourceMetadataScanner scanner, ResolvedType prefixType,
@@ -6320,9 +6313,7 @@ final class WildcardBindingUniverse {
     // CR-2: the implements lane joins the extends lane's
     // declaration-scope accessibility discipline (ONE shared
     // consult — superclassEdgeAccessible): an inaccessible target
-    // (a package-private interface from another package) is
-    // javac-rejected ("cannot be accessed from outside package"),
-    // REJECT before SKIP/ADMIT — never a clear over the illegal
+    // REJECTs before SKIP/ADMIT — never a clear over the illegal
     // hierarchy; a private interface inside the shared top-level
     // body stays accessible (JLS 6.6.1).
     if (!WildcardBindingSuppliers.superclassEdgeAccessible(
@@ -6456,11 +6447,11 @@ final class WildcardBindingUniverse {
   /**
    * The CR-2 facts-first PRESENCE read for the same-file permits
    * branch: the parsed permits list when the index owns the
-   * declaration (an escaped \u0070ermits is a keyword the textual
-   * scan cannot see; presence then selects NO inference, and the
-   * textual ENTRY slice finds no clause and rejects fail-closed —
-   * the false-UNPROVABLE direction only, the facts-first entry read
-   * is the follow-up), the textual index for fallback files.
+   * declaration (an escaped \u0070ermits is invisible to the textual
+   * scan; presence then selects NO inference, and the textual ENTRY
+   * slice finds no clause and rejects fail-closed — the
+   * false-UNPROVABLE direction only, the facts-first entry read is
+   * the follow-up), the textual index for fallback files.
    */
   private static boolean sameFilePermitsPresent(
       PermitsAstIndex.TypeFacts superFacts, int permitsIndex) {
@@ -6622,27 +6613,24 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The T4 pre-guard: whether an abstaining
-   * back-edge consult's abstention TRACES to the TYPE-PARAMETER guard —
-   * the head names a type-parameter clause the resolver walks: the
-   * level's OWN clause (probed r23t4-1/2) or an ENCLOSING
-   * declaration's clause (the CR-2 extension — the resolver's
-   * per-level interleave abstains at
-   * {@code spellingNamesLevelTypeParameter(file, enclosingDeclared)},
-   * so the pre-guard mirrors the walk: per enclosing level a DECLARED
-   * MEMBER hit returns false — the resolution binds there and there is
-   * no abstention — preserving the member-before-type-parameter
-   * precedence). The binary-FOUND carve-out's contract is a
-   * RESOLUTION-MISS abstention; a TYPE-PARAMETER abstention is an
-   * error-typed site the binary probe says nothing about — the
-   * abstention stands (fail-closed); the unestablishable-clause arm
-   * retains likewise. Fix-shape receipt: a reason/cause field on
-   * {@code TypeResolution} would touch all 60 {@code abstainOf()}
-   * call sites — a contract change deferred as a follow-up; this
-   * pre-guard narrows the KNOWN hole. RESIDUAL: the walk does not
-   * mirror the per-level inherited consult or the band guards — their
-   * abstentions can only make the pre-guard OVER-retain (never a
-   * false clear), and an ambiguous chain keeps the fallback arms.
+   * The T4 pre-guard: whether an abstaining back-edge consult's
+   * abstention TRACES to the TYPE-PARAMETER guard — the head names a
+   * type-parameter clause the resolver walks: the level's OWN clause
+   * (probed r23t4-1/2) or an ENCLOSING declaration's clause (the
+   * CR-2 extension — the pre-guard mirrors the resolver's per-level
+   * interleave: per enclosing level a DECLARED MEMBER hit returns
+   * false, preserving the member-before-type-parameter precedence).
+   * The binary-FOUND carve-out's contract is a RESOLUTION-MISS
+   * abstention; a TYPE-PARAMETER abstention is an error-typed site
+   * the binary probe says nothing about — the abstention stands
+   * (fail-closed); the unestablishable-clause arm retains likewise.
+   * Fix-shape receipt: a reason/cause field on {@code TypeResolution}
+   * would touch all 60 {@code abstainOf()} call sites — deferred as
+   * a follow-up; this pre-guard narrows the KNOWN hole. RESIDUAL:
+   * the walk does not mirror the per-level inherited consult or the
+   * band guards — their abstentions can only make the pre-guard
+   * OVER-retain (never a false clear), and an ambiguous chain keeps
+   * the fallback arms.
    */
   // Package-private: the A6
   // carve-out sites in WildcardBindingSuppliers share the predicate.
