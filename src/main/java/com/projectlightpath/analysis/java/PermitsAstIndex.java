@@ -167,13 +167,17 @@ final class PermitsAstIndex {
    * One {@code @interface} declaration's {@code @Target} provability:
    * the spellings the entry-annotation proof consults.
    * {@code openSimpleTarget} marks a BARE {@code Target}
-   * meta-annotation whose binding is neither same-unit-shadowed nor
-   * import-proven — the scan-wide same-package consult (the C7
-   * package Target set) decides it.
+   * meta-annotation no single-type Target import DECIDES — the
+   * scan-wide consult (the same-package any-kind Target set, the
+   * on-demand supply check) decides it. {@code
+   * importedTargetFqns} carries the unit's single-type Target
+   * imports (IDENTICAL re-imports collapse, JLS 7.5.1) — the
+   * binding decider for the non-open shapes.
    */
   record AnnotationTargetFact(
       String simpleName, String dottedName, String relativeDotted,
-      boolean typeUseTargeted, boolean openSimpleTarget) {}
+      boolean typeUseTargeted, boolean openSimpleTarget,
+      List<String> importedTargetFqns) {}
 
   /**
    * One import declaration, tree-extracted: staticImport from
@@ -307,11 +311,15 @@ final class PermitsAstIndex {
     for (CompilationUnitTree cut : parsed) {
       anyTree = true;
       collect(cut, trees, source, collector, types);
+      List<ImportFact> unitImports = new ArrayList<>();
       for (ImportTree imp : cut.getImports()) {
-        imports.add(importFact(imp, trees, cut, collector, source));
+        ImportFact fact =
+            importFact(imp, trees, cut, collector, source);
+        unitImports.add(fact);
+        imports.add(fact);
       }
       annotationTargets.addAll(
-          annotationTargetsOf(cut, trees, source));
+          annotationTargetsOf(cut, unitImports));
     }
     return new UnitFacts(List.copyOf(types), List.copyOf(imports),
         !anyTree, List.copyOf(annotationTargets));
@@ -322,7 +330,7 @@ final class PermitsAstIndex {
    * {@code @interface} declarations.
    */
   private static List<AnnotationTargetFact> annotationTargetsOf(
-      CompilationUnitTree cut, Trees trees, String source) {
+      CompilationUnitTree cut, List<ImportFact> unitImports) {
     List<AnnotationTargetFact> targets = new ArrayList<>();
     String pkg = cut.getPackageName() == null ? ""
         : cut.getPackageName().toString();
@@ -331,19 +339,23 @@ final class PermitsAstIndex {
     for (Tree member : cut.getTypeDecls()) {
       unitDeclaresTarget |= declaresAnnotationTarget(member);
     }
-    // CR-2 C7: a single-type import of java.lang.annotation.Target
-    // binds the simple spelling REGARDLESS of same-package
-    // declarations (JLS 6.4.1 — the import outranks them; the
-    // c7-import-wins probe).
-    boolean unitImportsJavaLangTarget = false;
-    for (ImportTree imp : cut.getImports()) {
-      unitImportsJavaLangTarget |= !imp.isStatic()
-          && qualifiedName(imp.getQualifiedIdentifier(), new boolean[1])
-              .equals("java.lang.annotation.Target");
+    // The unit's single-type Target imports DECIDE the bare binding
+    // (JLS 6.4.1) — read from the unit's ImportFacts so a SENTINEL
+    // or ONE-SEGMENT import establishes nothing (fail-closed), never
+    // from getImports() raw; IDENTICAL re-imports collapse (JLS
+    // 7.5.1), DISTINCT imports stay competing (javac-rejected).
+    java.util.Set<String> targetImports = new java.util.LinkedHashSet<>();
+    for (ImportFact fact : unitImports) {
+      if (!fact.staticImport() && !fact.onDemand()
+          && !fact.errorSentinel()
+          && fact.qualifiedName().endsWith(".Target")) {
+        targetImports.add(fact.qualifiedName());
+      }
     }
+    List<String> importedTargetFqns = List.copyOf(targetImports);
     for (Tree member : cut.getTypeDecls()) {
-      collectAnnotationTargets(member, trees, cut, prefix, pkg,
-          unitDeclaresTarget, unitImportsJavaLangTarget, targets);
+      collectAnnotationTargets(member, cut, prefix, pkg,
+          unitDeclaresTarget, importedTargetFqns, targets);
     }
     return targets;
   }
@@ -379,9 +391,9 @@ final class PermitsAstIndex {
    * site spells a nested annotation {@code @Outer.NestMark}).
    */
   private static void collectAnnotationTargets(
-      Tree tree, Trees trees, CompilationUnitTree cut,
+      Tree tree, CompilationUnitTree cut,
       String dottedPrefix, String pkg, boolean unitDeclaresTarget,
-      boolean unitImportsJavaLangTarget,
+      List<String> importedTargetFqns,
       List<AnnotationTargetFact> targets) {
     if (!(tree instanceof ClassTree declaration)) {
       return;
@@ -395,14 +407,14 @@ final class PermitsAstIndex {
       }
       boolean[] openSimpleTarget = { false };
       boolean typeUse = targetsTypeUse(declaration,
-          unitDeclaresTarget, unitImportsJavaLangTarget,
+          unitDeclaresTarget, importedTargetFqns,
           openSimpleTarget);
       targets.add(new AnnotationTargetFact(simple, dotted, relative,
-          typeUse, openSimpleTarget[0]));
+          typeUse, openSimpleTarget[0], importedTargetFqns));
     }
     for (Tree member : declaration.getMembers()) {
-      collectAnnotationTargets(member, trees, cut, dotted + ".", pkg,
-          unitDeclaresTarget, unitImportsJavaLangTarget, targets);
+      collectAnnotationTargets(member, cut, dotted + ".", pkg,
+          unitDeclaresTarget, importedTargetFqns, targets);
     }
   }
 
@@ -703,20 +715,20 @@ final class PermitsAstIndex {
    * qualified-chain, and static-imported-identifier shapes all read;
    * every other shape is UNPROVEN — the consult retains). The BARE
    * {@code Target} spelling is proven only when the binding is
-   * ESTABLISHED at the unit level: a same-CU annotation type
-   * outranks the implicit on-demand java.lang import (JLS 6.4.1)
-   * and the fact reads typeUseTargeted=false (the C2 pre-pass),
-   * while a single-type import of {@code java.lang.annotation.Target}
-   * establishes the java.lang binding outright. Every OTHER bare
-   * spelling leaves the binding OPEN ({@code openSimpleTarget}) —
-   * a same-package {@code @interface Target} in ANOTHER compilation
-   * unit outranks the on-demand java.lang.* the same way (JLS 6.5,
-   * CR-2 C7), and the scan-wide consult at the index build decides.
-   * QUALIFIED spellings are never open — a same-package Target
-   * cannot shadow them.
+   * DECIDED at the unit level: a same-CU annotation type outranks
+   * every import (JLS 6.4.1) and the fact reads typeUseTargeted=false
+   * (the C2 pre-pass), while a single-type Target import decides the
+   * binding (the fact carries the imported FQNs; the index consult
+   * resolves them). With NO Target import the binding is OPEN
+   * ({@code openSimpleTarget}) — a same-package top-level Target of
+   * ANY kind in ANOTHER compilation unit outranks every on-demand
+   * claimant (JLS 6.5, kind-agnostic), and the scan-wide consult at
+   * the index build decides. QUALIFIED spellings are never open — a
+   * same-package Target cannot shadow them.
    */
   private static boolean targetsTypeUse(ClassTree declaration,
-      boolean unitDeclaresTarget, boolean unitImportsJavaLangTarget,
+      boolean unitDeclaresTarget,
+      List<String> importedTargetFqns,
       boolean[] openSimpleTarget) {
     for (AnnotationTree annotation
         : declaration.getModifiers().getAnnotations()) {
@@ -728,7 +740,7 @@ final class PermitsAstIndex {
       if (type.equals("Target") && unitDeclaresTarget) {
         continue;
       }
-      if (type.equals("Target") && !unitImportsJavaLangTarget) {
+      if (type.equals("Target") && importedTargetFqns.isEmpty()) {
         openSimpleTarget[0] = true;
       }
       for (Tree argument : annotation.getArguments()) {

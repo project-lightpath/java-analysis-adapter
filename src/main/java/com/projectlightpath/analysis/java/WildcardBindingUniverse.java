@@ -3611,30 +3611,32 @@ final class WildcardBindingUniverse {
       List<String> packages = new ArrayList<>();
       for (SourceMetadataScannerState.SourceFile file
           : walkedSources(scanner)) {
+        // A same-package top-level Target of ANY kind shadows the
+        // bare meta-annotation (JLS 6.5 kind-agnostic — @interface,
+        // class, enum, record, interface alike; a nested or
+        // locally-enclosed one never matches the bare spelling).
+        for (SourceMetadataScannerState.TypeInfo type
+            : SourceMetadataScanner.typeDeclarations(file)) {
+          if ("Target".equals(type.name())
+              && !isNested(file, type)) {
+            index.packagesDeclaringAnyTarget.add(file.packageName());
+          }
+        }
         for (PermitsAstIndex.AnnotationTargetFact fact
             : SourceMetadataScannerFileExtracts.of(file)
                 .typeDeclarationAuthority().annotationTargets()) {
           packages.add(file.packageName());
           facts.add(fact);
-          // CR-2 C7: a TOP-LEVEL scan-owned @interface Target opens
-          // the simple Target binding for its whole package (JLS
-          // 6.5 — a same-package type declared in another
-          // compilation unit outranks the on-demand java.lang.*).
-          if ("Target".equals(fact.simpleName())
-              && "Target".equals(fact.relativeDotted())) {
-            index.packagesDeclaringTarget.add(file.packageName());
-          }
+          index.factByDottedName.put(fact.dottedName(), fact);
+          index.packageByDottedName.put(fact.dottedName(),
+              file.packageName());
         }
       }
       for (int i = 0; i < facts.size(); i++) {
         PermitsAstIndex.AnnotationTargetFact fact = facts.get(i);
-        // CR-2 C7: an OPEN simple-Target binding (neither same-unit
-        // shadowed nor single-type-imported) is proven only when the
-        // declaring package owns no Target — fail-closed otherwise.
         if (!fact.typeUseTargeted()
-            || fact.openSimpleTarget()
-                && index.packagesDeclaringTarget.contains(
-                    packages.get(i))) {
+            || !targetBindingProven(index, fact, packages.get(i),
+                new HashSet<>())) {
           continue;
         }
         index.dottedProven.add(fact.dottedName());
@@ -3650,13 +3652,58 @@ final class WildcardBindingUniverse {
     }
   }
 
-  /** The dotted-proven spellings, per-package relative sets, and
+  /**
+   * The bare-Target binding resolution (JLS 6.4.1): the unit's
+   * single-type Target imports DECIDE it — the {@code
+   * java.lang.annotation.Target} import establishes the real
+   * meta-annotation outright; any OTHER imported FQN is proven iff
+   * the scan proves THAT fact TYPE_USE (full resolution, resolved
+   * recursively so the walk order never decides); DISTINCT
+   * competing imports are javac-rejected and an import CYCLE
+   * retains (fail-closed). With NO Target import the binding is
+   * OPEN: a same-package top-level Target of ANY kind shadows it
+   * (JLS 6.5) — fail-closed otherwise.
+   */
+  private static boolean targetBindingProven(
+      ProvabilityIndex index,
+      PermitsAstIndex.AnnotationTargetFact fact,
+      String declaringPackage, Set<String> visited) {
+    List<String> imports = fact.importedTargetFqns();
+    if (imports.isEmpty()) {
+      // An OPEN binding shadows on a same-package Target; a QUALIFIED
+      // spelling never does (it is not open).
+      return !fact.openSimpleTarget()
+          || !index.packagesDeclaringAnyTarget
+              .contains(declaringPackage);
+    }
+    if (imports.size() > 1) {
+      return false;
+    }
+    String fqn = imports.get(0);
+    if (fqn.equals("java.lang.annotation.Target")) {
+      return true;
+    }
+    if (!visited.add(fqn)) {
+      return false;
+    }
+    PermitsAstIndex.AnnotationTargetFact imported =
+        index.factByDottedName.get(fqn);
+    return imported != null && imported.typeUseTargeted()
+        && targetBindingProven(index, imported,
+            index.packageByDottedName.get(fqn), visited);
+  }
+
+  /** The dotted-proven spellings, per-package relative sets,
    * Target-declaring packages of one scan. */
   private static final class ProvabilityIndex {
     final Set<String> dottedProven = new HashSet<>();
     final java.util.Map<String, Set<String>> relativeProvenByPackage =
         new java.util.HashMap<>();
-    final Set<String> packagesDeclaringTarget = new HashSet<>();
+    final Set<String> packagesDeclaringAnyTarget = new HashSet<>();
+    final java.util.Map<String, PermitsAstIndex.AnnotationTargetFact>
+        factByDottedName = new java.util.HashMap<>();
+    final java.util.Map<String, String> packageByDottedName =
+        new java.util.HashMap<>();
   }
 
   /** True when any entry's annotations are unproven (retain). */
