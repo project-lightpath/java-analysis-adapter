@@ -18,8 +18,8 @@
       },
       {
         "classification": "intentional",
-        "fingerprint": "0b92634eebb8ca4b34efb2c25adc6ada2afce1d49da9686aed9ee0fe39c77deb",
-        "rationale": "The round-2 fix batch re-derivation: the facts-first same-file permits presence read (its method-level crossing extracted at source, sameFilePermitsPresent, never baselined), the enclosing-chain type-parameter pre-guard, the implements-lane accessibility consult, and the bare-annotation identity resolution with the C7 package Target set moved the class aggregate to 941 (925 after round-1) \u2014 the one-consult-surface receipt stands. GodClass twin."
+        "fingerprint": "1a84cd71fb8991feefcf2aae4171bbe4ba1034e3c723d5b7d14195898b486171",
+        "rationale": "The pre-push fix batch re-derivation: the kind-agnostic same-package Target set, the single-type-import binding decider with the on-demand supply consult, the entry ladder's same-CU/sentinel layers, and the walk edge's accessibility consult moved the class aggregate to 977 (941 after round-2) — the one-consult-surface receipt stands. GodClass twin."
       },
       {
         "classification": "config-noise",
@@ -53,8 +53,8 @@
       },
       {
         "classification": "intentional",
-        "fingerprint": "3d074f5e096db6bf4da72b1b7df243c77d6dd7899c6b88e10f0afad16d7f75f0",
-        "rationale": "The round-2 fix batch re-derivation: the C7 openSimpleTarget flag and the per-unit java.lang.annotation.Target import read grew the all-static parse-only index further (WMC 152, ATFD 119; 149/116 after round-1) \u2014 the degenerate-TCC rationale stands. CC twin."
+        "fingerprint": "e6719ee15fda3db8b18d3ffc9e910872435a154cdca321267c7f8fa06bb0e3a7",
+        "rationale": "The pre-push fix batch re-derivation: the importedTargetFqns threading (the unit's single-type Target imports read from the unit's ImportFacts, never getImports() raw) grew the all-static parse-only index further (WMC 156, ATFD 117; 152/119 after round-2) — the degenerate-TCC rationale stands. CC twin."
       },
       {
         "classification": "maintainability",
@@ -78,8 +78,8 @@
       },
       {
         "classification": "intentional",
-        "fingerprint": "5369e7e65b9d3d9fbcdfa228a2e48956a6d2d510c37bc3bd3e4bfdbcc6cbf9fa",
-        "rationale": "The round-2 fix batch re-derivation: the C7 openSimpleTarget flag and the per-unit java.lang.annotation.Target import read grew the all-static parse-only index further (WMC 152, ATFD 119; 149/116 after round-1) \u2014 the degenerate-TCC rationale stands. GodClass twin."
+        "fingerprint": "bd5d0b7c1f02149b2df818665f712d521bf984ffb97666d9515ea22c91206cd8",
+        "rationale": "The pre-push fix batch re-derivation: the importedTargetFqns threading (the unit's single-type Target imports read from the unit's ImportFacts, never getImports() raw) grew the all-static parse-only index further (WMC 156, ATFD 117; 152/119 after round-2) — the degenerate-TCC rationale stands. GodClass twin."
       },
       {
         "classification": "maintainability",
@@ -183,8 +183,8 @@
       },
       {
         "classification": "intentional",
-        "fingerprint": "ad87ea29f7350b3e8d9a434b1fafbc63a21374852632eef39c1cfd85a9ead930",
-        "rationale": "The round-2 fix batch re-derivation: the facts-first same-file permits presence read (its method-level crossing extracted at source, sameFilePermitsPresent, never baselined), the enclosing-chain type-parameter pre-guard, the implements-lane accessibility consult, and the bare-annotation identity resolution with the C7 package Target set moved the class aggregate to 941 (925 after round-1) \u2014 the one-consult-surface receipt stands. CC twin."
+        "fingerprint": "87f5c64911f914298aed8d18f44615f9b570c691d3246096dc6a1e4bff8168e0",
+        "rationale": "The pre-push fix batch re-derivation: the kind-agnostic same-package Target set, the single-type-import binding decider with the on-demand supply consult, the entry ladder's same-CU/sentinel layers, and the walk edge's accessibility consult moved the class aggregate to 977 (941 after round-2) — the one-consult-surface receipt stands. CC twin."
       },
       {
         "classification": "maintainability",
