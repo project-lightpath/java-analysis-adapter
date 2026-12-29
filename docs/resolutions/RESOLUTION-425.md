@@ -215,3 +215,95 @@ cells + the born-green refutation pin; the probes of record:
 9. **The saga-detector**: zero over the cumulative diff at every
    recorded head (the round/tag narrative-comment sweep — the
    receipts live in commit messages and this register).
+
+## Round 20 (the CodeRabbit round: eight findings + the 5090007545 follow-up)
+
+Commit sequence: `62e3dcd6` RED_04, `8dd697e9` GREEN_04 (amended over the
+saga retag), `2e6c613a` FIX_22 + REFACTOR_04 (the review folds),
+`5d9c424a` REFACTOR_04 (the lint-forced extraction, amended over the
+saga retag).
+
+**The grouped RCA** (the owner's ruling: the RCA addresses all findings
+as groups, never per-comment patches):
+
+ROOT CAUSE: round 19 fixed flagged SITES without deriving the
+INVARIANTS each site violates. Two defect families follow:
+
+- Group 1 — unprobed claims over the residual surface (F1, F3, F4, F7):
+  a direction/boundary/binding claim written into a receipt, javadoc,
+  or cell without a probe establishing it. 4/4 probe-verified
+  instances (the owner-anchored "decline-miss" that was admit-
+  direction; the extraction-barrier receipt probed over one region;
+  the p2b cell's refuted JLS 6.3 shadow; the holder-file check whose
+  read set was never enumerated).
+- Group 2 — un-audited consumers on new guards (F5, F6): two
+  definitions of "occurrence" where one invariant governs; a boolean
+  veto carrying no decline class feeding a DEFINITE-minting consumer.
+  2/2 code-verified.
+- Group 3 — terminal (F2: the standing rounds-7/9 clamp dispositions,
+  cited; F8: mechanical guards).
+
+The four disciplines are amended into the coderabbit-review-loop skill
+(the methodology session's R29 adjudication, `77db1f6` — all four >90%,
+the retrodictive A/B validated against this round's findings). The
+meta-rule (the owner's): a fix batch's own new code is review surface
+OUR loops own before the push — CodeRabbit finding a gap in it is our
+review's miss.
+
+**The round-20 fixes** (each enforced at its invariant's decision
+point, the ADDITION BUDGET's option selection applied):
+
+1. F1 (5090007545): the owner-anchored ghost lane backs header
+   occurrences from the site owner's OWN type-level annotations,
+   COUNT-compared (the single-type anchor); the members loop deleted.
+   The round-18 "decline-miss" receipt corrected — the shape was
+   admit-direction.
+2. F2 (5091169473): TERMINATED by the standing owner-gated
+   dispositions (rounds 7/9 — names/annotations release-independent;
+   the k357s cells pin them green under the clamped harness). No code.
+3. F3 (5091169491): the FACT lane refuted (p8 born-green — the
+   mirror-first consult holds the injection, the C1 class); the SEAM
+   fixed: holderSuperclassEscapeBlind (the inherited arm's own
+   machinery, the RENDERING fed — the nested-holder fix) mapped FALSE
+   at the tri-state, the VETO at the on-demand lane (plus the
+   holder-OWN-file check), UNKNOWN at the kind gate (the isEmpty gate
+   dropped — the raw member view unprovable in general; the benign-
+   super over-abstention named and pinned); the superinterface
+   cross-file tail vetoed (decline-direction; the kind lane's
+   implements abstention pinned separately).
+4. F4 (5091169501): the member-anchored QUALIFIED ghost guard (full
+   canonical name, count-compared) + the OWNER-ANCHORED form for the
+   class-header lane; threaded at the minting method-block callers
+   (the walker overload via the OccurrenceQuery record, the registry
+   adapters, the injection method path, the route method lanes,
+   ladderTrustedArguments); the CONSTRUCTOR threading REVERTED (the
+   extraction regex cannot capture generic constructors — the barrier
+   is the receipt; the anchor wrongfully declined real injections).
+5. F5 (5091169505): the Query ghost-guard count includes qualified
+   canonical spellings.
+6. F6 (5091169519): the arm-parity abstENTION — recorded at the veto's
+   firing point (and at the ghost gate for the MIXED shape: a
+   parse-backed occurrence beside an unexplained raw one keeps the
+   abstention, never the plain-CRUD DEFINITE); the proven-class
+   discriminator; the identities reader in RepositoryEscapeResolution
+   (the lint-forced extraction; the layer's GodClass finding retired
+   by measurement — the round-18 retirement stands).
+7. F7 (5091169530): the owner-scoped fold's LOCAL/ANONYMOUS filter
+   (the $N artifact; the standing local-class-header-position-shadow
+   disposition cited); the cell flipped to the javac-correct admit
+   (the count=1 element-spelling premise, asserted).
+8. F8 (5091169536): the two mirror guards.
+
+**Owner-gated declines** (the decline-first default; pre-existing
+lanes outside the round's findings, next-slice sized — follow-up
+issues, the sweep tables in the round-20 plan):
+- The sibling/competitor raw reads on escape-free requesters (the
+  arbiter's (d)/(g) arms, the QCR lane, type-on-demand suppliers).
+- The owner-side EXTENDS read (the F3 invariant's largest single-level
+  gap — `InheritedMemberNames`'s level walk).
+
+**Gates**: adapter-test 3171/0 clean; java-lint PASS (the two WBS
+rows re-derived per their convention at CC=238/cyclomatic-19 over the
+superclass belt; the fingerprint form = the gate log's printed line);
+adapter-coverage (the EVIDENCE run); saga-detector zero at every
+recorded head.
