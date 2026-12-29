@@ -178,8 +178,7 @@ final class PermitsIndexSiblingMigrationTest {
             + " public String h(String r) { return r; }\n"
             + "  }\n"
             + "}\n"
-            + "@java.lang.annotation.Target("
-            + "java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)\n"
             + "@interface UseMarker {}\n"
             + "final class S extends @UseMarker Top.Base {}\n");
     Assertions.assertEquals(

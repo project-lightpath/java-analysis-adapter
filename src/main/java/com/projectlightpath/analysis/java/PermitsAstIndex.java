@@ -165,10 +165,7 @@ final class PermitsAstIndex {
 
   /**
    * One {@code @interface} declaration's {@code @Target} provability:
-   * the spellings the entry-annotation proof consults. A QUALIFIED
-   * entry annotation exact-matches the dotted name; a BARE one matches
-   * the simple name under the disagreeing-pair rule (two same-named
-   * declarations with disagreeing targets prove NEITHER).
+   * the spellings the entry-annotation proof consults.
    */
   record AnnotationTargetFact(
       String simpleName, String dottedName, boolean typeUseTargeted) {}
@@ -317,10 +314,7 @@ final class PermitsAstIndex {
 
   /**
    * The {@code @Target} provability facts of one unit's
-   * {@code @interface} declarations, tree-extracted: the dotted name
-   * from the compilation unit's package + the top-level or nested
-   * chain, the simple name verbatim, and the TYPE_USE read over the
-   * declaration's own {@code @Target} annotation.
+   * {@code @interface} declarations.
    */
   private static List<AnnotationTargetFact> annotationTargetsOf(
       CompilationUnitTree cut, Trees trees, String source) {
@@ -604,10 +598,8 @@ final class PermitsAstIndex {
 
   /**
    * The annotation spellings of every {@code AnnotatedTypeTree} node
-   * in the entry expression — the top-level wrapper AND the
-   * qualifier-embedded ones; the provability consult consumes them
-   * (the collection is shape-agnostic; unprovable annotations retain
-   * fail-closed downstream).
+   * in the entry (top-level and qualifier-embedded) — the provability
+   * consult consumes them; unprovable annotations retain fail-closed.
    */
   private static List<String> annotationSpellings(Tree t) {
     List<String> spellings = new ArrayList<>();
@@ -619,7 +611,7 @@ final class PermitsAstIndex {
       List<String> spellings) {
     if (t instanceof AnnotatedTypeTree annotated) {
       for (AnnotationTree annotation : annotated.getAnnotations()) {
-        String spelling = annotationSpelling(annotation);
+        String spelling = annotationTypeSpelling(annotation.getAnnotationType());
         if (!spelling.isEmpty()) {
           spellings.add(spelling);
         }
@@ -632,18 +624,14 @@ final class PermitsAstIndex {
 
   /**
    * True when the {@code @interface} declaration's {@code @Target}
-   * includes {@code TYPE_USE}: the bare member-select
-   * {@code ElementType.TYPE_USE}, the {@code value =} assignment's
-   * unwrapped member, any array member, the fully-qualified chain's
-   * TYPE_USE leaf, or a bare {@code TYPE_USE} identifier (a compiling
-   * bare TYPE_USE IS the static-imported member — javac requires an
-   * ElementType constant). Every other shape (constants,
-   * non-TYPE_USE targets) is UNPROVEN — the consult retains.
+   * includes TYPE_USE (the bare/member, assignment, array-member,
+   * qualified-chain, and static-imported-identifier shapes all read;
+   * every other shape is UNPROVEN — the consult retains).
    */
   private static boolean targetsTypeUse(ClassTree declaration) {
     for (AnnotationTree annotation
         : declaration.getModifiers().getAnnotations()) {
-      String type = annotationSpelling(annotation);
+      String type = annotationTypeSpelling(annotation.getAnnotationType());
       if (!type.equals("Target")
           && !type.equals("java.lang.annotation.Target")) {
         continue;
@@ -675,11 +663,6 @@ final class PermitsAstIndex {
     }
     return argument instanceof MemberSelectTree memberSelect
         && memberSelect.getIdentifier().contentEquals("TYPE_USE");
-  }
-
-  /** The dotted spelling of one annotation's type expression. */
-  private static String annotationSpelling(AnnotationTree annotation) {
-    return annotationTypeSpelling(annotation.getAnnotationType());
   }
 
   private static String annotationTypeSpelling(Tree t) {

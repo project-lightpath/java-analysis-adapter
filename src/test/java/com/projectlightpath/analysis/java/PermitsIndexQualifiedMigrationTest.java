@@ -89,8 +89,7 @@ final class PermitsIndexQualifiedMigrationTest {
         + "sealed class Base permits " + permitsClause + " {\n"
         + "  public @interface Path { String value() default \"\"; }\n"
         + "}\n"
-        + "@java.lang.annotation.Target("
-        + "java.lang.annotation.ElementType.TYPE_USE)\n"
+        + "@java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)\n"
         + "@interface UseMarker {}\n";
   }
 
@@ -301,8 +300,7 @@ final class PermitsIndexQualifiedMigrationTest {
             + "  public static class Top {\n"
             + "  }\n"
             + "}\n"
-            + "@java.lang.annotation.Target("
-            + "java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)\n"
             + "@interface UseMarker {}\n"
             + "class A$B {\n"
             + "  public final class Other extends"
@@ -352,8 +350,7 @@ final class PermitsIndexQualifiedMigrationTest {
             +    " class Top { }\n"
             + "  }\n"
             + "}\n"
-            + "@java.lang.annotation.Target("
-            + "java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)\n"
             + "@interface UseMarker {}\n");
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.SHADOWED,
@@ -537,8 +534,7 @@ final class PermitsIndexQualifiedMigrationTest {
             + "class Top {\n"
             + "  final class Other extends demo.@UseMarker Base { }\n"
             + "}\n"
-            + "@java.lang.annotation.Target("
-            + "java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)\n"
             + "@interface UseMarker {}\n"
             + "sealed class Base permits Usage, Top.Other {\n"
             + "  public @interface Path { String value() default \"\"; }\n"

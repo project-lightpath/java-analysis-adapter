@@ -2,10 +2,8 @@ package com.projectlightpath.analysis.java;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
 /**
@@ -3115,9 +3113,8 @@ final class WildcardBindingUniverse {
 
   /**
    * The sibling's kind-paired supertype entry list (the interface
-   * representation fact: an interface sibling's extends naming rides
-   * the implements entries; a class sibling naming an interface
-   * superclass reads its implements entries).
+   * representation fact: an interface sibling's extends naming
+   * rides the implements entries).
    */
   private static List<PermitsAstIndex.SupertypeEntry> siblingClauseEntries(
       SourceMetadataScannerState.SourceFile file,
@@ -3519,21 +3516,18 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The entry-annotation provability consult: an annotation is
-   * TYPE_USE-proven iff its spelling matches a scan-owned
-   * {@code @interface} declaration whose {@code @Target} includes
-   * TYPE_USE — a QUALIFIED spelling exact-matches the dotted name; a
-   * BARE spelling matches the simple name under the disagreeing-pair
-   * rule (two same-named declarations with disagreeing targets prove
-   * NEITHER). Binary and constant-shaped annotations are unprovable —
-   * the entry is present-but-never-admitted, fail-closed.
+   * The entry-annotation provability consult: TYPE_USE-proven iff the
+   * spelling matches a scan-owned {@code @interface} whose {@code
+   * @Target} includes TYPE_USE — QUALIFIED spellings exact-match the
+   * dotted name, BARE ones the simple name under the
+   * disagreeing-pair rule; everything else is unprovable (retain).
    */
   static boolean entryAnnotationsProven(
       SourceMetadataScanner scanner, List<String> annotations) {
     if (annotations.isEmpty()) {
       return true;
     }
-    java.util.Map<String, Boolean> bySimple = new HashMap<>();
+    java.util.Map<String, Boolean> bySimple = new java.util.HashMap<>();
     Set<String> dottedProven = new HashSet<>();
     for (SourceMetadataScannerState.SourceFile file
         : walkedSources(scanner)) {
@@ -3559,10 +3553,7 @@ final class WildcardBindingUniverse {
     return true;
   }
 
-  /**
-   * True when any entry's annotations are unproven — the entry is
-   * present-but-never-admitted (the clause retains, fail-closed).
-   */
+  /** True when any entry's annotations are unproven (retain). */
   static boolean entriesAnnotationSuspect(
       SourceMetadataScanner scanner,
       List<PermitsAstIndex.SupertypeEntry> entries) {
@@ -4664,12 +4655,8 @@ final class WildcardBindingUniverse {
           : "interface".equals(typeKind(resolved))
               ? superFacts.implementsEntries()
               : superFacts.extendsEntries()) {
-        //: a WILDCARD-, ARRAY-, or UNPROVEN-ANNOTATION-bearing
-        // back-edge entry can never be admitted by name (the clean
-        // spelling names the RAW type, not the javac-rejected
-        // shape) — the back-edge identity is UNESTABLISHABLE, so
-        // the read takes the malformed-header ABSTAIN (NULL,
-        // fail-closed) rather than a clean not-cyclic.
+        // A WILDCARD-, ARRAY-, or UNPROVEN-ANNOTATION entry can never
+        // be admitted by name — the ABSTAIN (NULL, fail-closed).
         if (entry.wildcardPresent() || entry.arrayPresent()
             || !entryAnnotationsProven(scanner, entry.annotations())) {
           return null;
@@ -5730,13 +5717,11 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The prefix's implements names, FACTS FIRST: the parsed
-   * kind-paired entries when the index owns the file (a type-use
-   * annotation is invisible to the AST spelling), the textual
-   * {@link #implementsNames} otherwise; interface prefixes keep
-   * their extends read. An UNPROVEN-ANNOTATION entry is dropped
-   * here — the upstream shape gates retain it (present-but-never-
-   * admitted).
+   * The prefix's implements names, FACTS FIRST: the parsed kind-paired
+   * entries when the index owns the file, the textual {@link
+   * #implementsNames} otherwise; interface prefixes keep their
+   * extends read; an UNPROVEN-ANNOTATION entry is dropped — the
+   * upstream shape gates retain it.
    */
   static List<String> implementsNamesFactsFirst(
       SourceMetadataScanner scanner,
@@ -5923,17 +5908,13 @@ final class WildcardBindingUniverse {
    * design until the follow-up separates the two lanes' identity
    * scopes.
    *
-   * <p> Entry gate: a never-admitted entry in the prefix's extends/implements
-   * clause retains — the consult's implements list is FACTS-FIRST
-   * (the wrapper), which drops the wildcard/array/unproven-annotation
-   * entries; the upstream shape gates retain on the same flags, so a
-   * dropped entry never reads as an absent clause here. The TEXTUAL
-   * fallback keeps the raw slice, whose tokens fail resolution — the
-   * same retain. REGISTERED RESIDUAL: on the fallback and interface
-   * arms the escaped implements keyword stays invisible, and the
-   * facts lane cannot see a unicode-escaped wildcard argument or an
-   * entry-array shape the textual slice would catch — both
-   * directions retain through their own gates.
+   * <p> Entry gate: a never-admitted entry in the prefix's
+   * extends/implements clause retains — the FACTS-FIRST list drops
+   * the wildcard/array/unproven entries and the upstream shape
+   * gates retain on the same flags; the TEXTUAL fallback's raw
+   * tokens fail resolution — the same retain. RESIDUAL: the
+   * escaped-implements and unicode-escaped shapes are each visible
+   * to only one lane; both retain through their own gates.
    *
    * <p>The HEADER-THREADED form: {@code preBuiltHeader} is the
    * caller's already-paid preparedHeaderOf chain — null means the
@@ -6027,11 +6008,9 @@ final class WildcardBindingUniverse {
    * type-parameter sibling gate and the any-source-declaration
    * criterion closing the two non-exempt abstention classes.
    * REGISTERED RESIDUAL (the safe-direction over-decline): a CLASS
-   * prefix's BINARY implements name (e.g. Serializable) abstains
-   * and retains the supplier — a correct DEFINITE over legal Java
-   * becomes POSSIBLE; the adapter cannot distinguish a dangling
-   * name from a binary one, so the abstention is the fail-closed
-   * answer; the pin cell is the residual's follow-up.
+   * prefix's BINARY implements name abstains and retains the supplier
+   * — a correct DEFINITE over legal Java becomes POSSIBLE; the pin
+   * cell is the follow-up.
    */
   private static boolean unresolvableImplementsRetains(
       SourceMetadataScanner scanner,
@@ -6201,13 +6180,11 @@ final class WildcardBindingUniverse {
    * resolved supertype against a prefix: same-file permits omitted
    * infers admission through the occurrence-and-sibling sweep; an
    * explicit clause must LIST one of the prefix's admissible
-   * spellings — SAME-PACKAGE entries only, matching the prefix's
-   * simple, dotted (nesting joins dotted, a literal {@code $}
-   * preserved), and package-relative spellings — AND every entry
-   * must resolve to a DISTINCT direct subtype in the sealed
-   * declaration's same-package universe first: an unresolvable,
-   * cross-package, or duplicate entry invalidates the whole clause
-   * (javac rejects the list), never a definite over it. The
+   * spellings — SAME-PACKAGE entries only — AND every entry must
+   * resolve to a DISTINCT direct subtype in the sealed declaration's
+   * same-package universe: an unresolvable, cross-package, or
+   * duplicate entry invalidates the whole clause (javac rejects the
+   * list), never a definite over it. The
    * $-render forms and pkg+simple recombinations are DROPPED
    * (D01's javac-exact probes). REGISTERED RESIDUAL: a QUALIFIED
    * cross-package entry is legal only in a named module; module
@@ -6321,10 +6298,7 @@ final class WildcardBindingUniverse {
         prefixType.file().packageName().equals(superPkg);
     final String prefixSimple = prefixSimpleName;
     // Every entry must resolve to a DISTINCT direct subtype in the
-    // sealed declaration's same-package universe before the prefix
-    // match — an unresolvable, cross-package, or duplicate entry
-    // invalidates the whole clause (javac rejects the list), never a
-    // definite over it.
+    // sealed declaration's universe — invalid entries reject the list.
     String packagePrefix = superPkg.isBlank() ? "" : superPkg + ".";
     List<String> enclosingRenders = enclosingRendersOf(supertype);
     Set<String> entryIdentities = new HashSet<>();
@@ -6339,9 +6313,7 @@ final class WildcardBindingUniverse {
       }
     }
     // Same-package only: an unnamed module rejects a cross-package
-    // permits entry — the qualified entry retains fail-closed
-    // until named-module status is modeled (the registered
-    // residual).
+    // permits entry — it retains fail-closed (the named-module residual).
     return permitted.stream().anyMatch(entry ->
         samePackage
             && (entry.equals(prefixSimple)

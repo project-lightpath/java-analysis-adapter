@@ -3462,7 +3462,7 @@ final class WildcardOnDemandSupplierRungTest {
             + " admits, never retained at the edge");
   }
 
-  /** Decision: an unresolvable permits entry beside a matching one retains — assertFalse (the whole clause is invalid, never a definite over it). */
+  /** Decision: an unresolvable entry beside a match retains — assertFalse (the whole clause is invalid). */
   @Test
   void unresolvableEntryBesideMatchRetains() throws IOException {
     Path sourceRoot = root("f5-unresolvable-entry");
@@ -3474,11 +3474,10 @@ final class WildcardOnDemandSupplierRungTest {
             + "public final class Holder extends Base {}\n");
     Assertions.assertFalse(
         hierarchyAdmits("f5-unresolvable-entry", sourceRoot, "p.Holder"),
-        "the unresolvable q.Missing invalidates the whole clause —"
-            + " the matched Holder must retain");
+        "the unresolvable entry invalidates the whole clause");
   }
 
-  /** Decision: a cross-package entry invalidates the whole list in an unnamed module — assertFalse (locality applies per entry). */
+  /** Decision: a cross-package entry invalidates the whole list — assertFalse (locality per entry). */
   @Test
   void crossPackageEntryInvalidatesWholeListRetains() throws IOException {
     Path sourceRoot = root("f6-cross-package-list");
@@ -3493,11 +3492,10 @@ final class WildcardOnDemandSupplierRungTest {
             + "public final class Other extends p.Base {}\n");
     Assertions.assertFalse(
         hierarchyAdmits("f6-cross-package-list", sourceRoot, "p.Child"),
-        "the cross-package entry is javac-rejected in an unnamed"
-            + " module — the whole list retains");
+        "a cross-package entry is javac-rejected — the list retains");
   }
 
-  /** Decision: two spellings resolving to ONE declaration retain — assertFalse (javac: "must not contain duplicates"). */
+  /** Decision: two spellings resolving to ONE declaration retain — assertFalse (javac rejects duplicates). */
   @Test
   void duplicateIdentityEntriesRetains() throws IOException {
     Path sourceRoot = root("f5-duplicate-identity");
@@ -3509,11 +3507,10 @@ final class WildcardOnDemandSupplierRungTest {
             + "public final class Holder extends Base {}\n");
     Assertions.assertFalse(
         hierarchyAdmits("f5-duplicate-identity", sourceRoot, "p.Holder"),
-        "the duplicate spellings resolve to one declaration — the"
-            + " list retains");
+        "the duplicate spellings resolve to one declaration");
   }
 
-  /** Decision: an implements entry annotated with a non-TYPE_USE annotation retains — assertFalse (javac rejects the type context; the proof is fail-closed). */
+  /** Decision: a non-TYPE_USE-annotated implements entry retains — assertFalse (javac rejects the type context). */
   @Test
   void nonTypeUseAnnotatedImplementsEntryRetains() throws IOException {
     Path sourceRoot = root("f7-non-type-use-implements");
@@ -3529,11 +3526,10 @@ final class WildcardOnDemandSupplierRungTest {
     Assertions.assertFalse(
         hierarchyAdmits("f7-non-type-use-implements", sourceRoot,
             "p.Child"),
-        "the non-TYPE_USE annotation is javac-rejected in the type"
-            + " context — the entry retains, fail-closed");
+        "the non-TYPE_USE annotation is javac-rejected in the type context");
   }
 
-  /** Decision: an extends entry annotated with a non-TYPE_USE annotation retains — assertFalse (the extends twin of the same class). */
+  /** Decision: a non-TYPE_USE-annotated extends entry retains — assertFalse (the extends twin). */
   @Test
   void nonTypeUseAnnotatedExtendsEntryRetains() throws IOException {
     Path sourceRoot = root("f7-non-type-use-extends");
@@ -3546,7 +3542,6 @@ final class WildcardOnDemandSupplierRungTest {
             + "public final class Child extends @NonTypeUse Base {}\n");
     Assertions.assertFalse(
         hierarchyAdmits("f7-non-type-use-extends", sourceRoot, "p.Child"),
-        "the non-TYPE_USE annotation is javac-rejected in the type"
-            + " context — the extends entry retains, fail-closed");
+        "the non-TYPE_USE annotation is javac-rejected in the type context");
   }
 }

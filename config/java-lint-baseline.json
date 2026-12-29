@@ -248,13 +248,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "94b68367eddf5a6b603f8e5fea4979306bdef6c7421aa356cf629dfac5bed0a3",
-        "rationale": "The S2a rework's second batch re-derivation (#368 item-5's receipt updated): the annotation-target facts (the entry spellings, the @Target dispositions, the per-unit collection) grew the all-static parse-only index \u2014 the degenerate-TCC rationale stands; WMC 133, ATFD 105. GodClass twin."
+        "fingerprint": "8ee16d7e971539ac3944c36b8da2913ef609fa5b69560232e0a1b34d17b3fca0",
+        "rationale": "The S2a rework's second batch re-derivation (#368 item-5's receipt updated): the annotation-target facts (the entry spellings, the @Target dispositions, the per-unit collection) grew the all-static parse-only index \u2014 the degenerate-TCC rationale stands; WMC 132, ATFD 106. GodClass twin."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "2598595e94c0da660b555faea230675a3bacb6cf96404cad4e46453e98309180",
-        "rationale": "The S2a rework's second batch re-derivation (#368 item-5's receipt updated): the annotation-target facts (the entry spellings, the @Target dispositions, the per-unit collection) grew the all-static parse-only index \u2014 the degenerate-TCC rationale stands; WMC 133, ATFD 105. CC twin."
+        "fingerprint": "d40d86461efbcf3bf2bdb006eb1b8c584d98a91c2bc99bf2ae82ae7220447fc2",
+        "rationale": "The S2a rework's second batch re-derivation (#368 item-5's receipt updated): the annotation-target facts (the entry spellings, the @Target dispositions, the per-unit collection) grew the all-static parse-only index \u2014 the degenerate-TCC rationale stands; WMC 132, ATFD 106. CC twin."
       }
     ],
     "includeTests": false,

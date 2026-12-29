@@ -2011,10 +2011,9 @@ final class WildcardBindingSuppliers {
     boolean neverAdmitted = false;
     List<String> names = new ArrayList<>();
     for (PermitsAstIndex.SupertypeEntry entry : entries) {
-      //: a WILDCARD-, ARRAY-, or UNPROVEN-ANNOTATION-bearing entry
-      // is present-but-never-admitted — the whole clause reads
-      // NON-PARSEABLE (retain), even beside a live sibling: the
-      // javac-rejected shape never silently drops behind one.
+      // A WILDCARD-, ARRAY-, or UNPROVEN-ANNOTATION entry is
+      // present-but-never-admitted: the whole clause reads
+      // NON-PARSEABLE (retain), never dropped behind a live sibling.
       if (entry.wildcardPresent() || entry.arrayPresent()
           || !WildcardBindingUniverse.entryAnnotationsProven(
               scanner, entry.annotations())) {
