@@ -3248,6 +3248,34 @@ final class WildcardOnDemandSupplierRungTest {
             + " binding unproven and the entry retains");
   }
 
+  /** Decision: a FULLY-QUALIFIED @java.lang.annotation.Target spelling is decided by the qualified name itself — assertTrue (JLS 6.5: imports never disturb a qualified spelling; the foreign Target import is irrelevant). */
+  @Test
+  void qualifiedTargetWithForeignImportAdmits() throws IOException {
+    Path sourceRoot = root("f9-qualified-target-foreign-import");
+    write(sourceRoot, "zzz/Target.java",
+        "package zzz;\n"
+            + "import java.lang.annotation.ElementType;\n"
+            + "@java.lang.annotation.Target(ElementType.TYPE_USE)\n"
+            + "public @interface Target { ElementType[] value(); }\n");
+    write(sourceRoot, "q/Base.java",
+        "package q;\n"
+            + "import zzz.Target;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "@java.lang.annotation.Target("
+            + "java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@interface Mark {}\n"
+            + "interface I {}\n");
+    write(sourceRoot, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends Base implements"
+            + " @Mark I {}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("f9-qualified-target-foreign-import", sourceRoot,
+            "q.Child"),
+        "the qualified spelling decides its own binding (probe exit 0)"
+            + " — the unit's foreign Target import does not reach it");
+  }
+
   /** Decision: a package-declared @interface Target loses to the unit's single-type import of java.lang.annotation.Target — assertTrue (JLS 6.4.1: the import outranks the same-package type; the meta-effect is present). */
   @Test
   void importBeatsPackageTargetAdmits() throws IOException {
