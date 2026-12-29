@@ -6783,16 +6783,8 @@ final class WildcardBindingUniverse {
     if (prefix == null) {
       return true;
     }
-    List<SourceMetadataScannerState.TypeInfo> members =
-        directMembersOf(prefix.file(), prefix.declaredName(),
-            prefix.declarationStart(), qualifier);
-    if (members.size() != 1) {
-      return members.size() > 1;
-    }
-    SourceMetadataScannerState.TypeInfo member = members.get(0);
-    return WildcardBindingSuppliers.staticEligible(prefix.file(), member)
-        && WildcardBindingSuppliers.prefixAccessibleToImporter(
-            prefix.file(), member.start(), importerPackage);
+    return onDemandMemberBinds(prefix, qualifier, importerPackage,
+        true);
   }
 
   /**
@@ -7019,8 +7011,8 @@ final class WildcardBindingUniverse {
       WildcardBindingUniverse.ResolvedType typePrefix =
           resolveDotted(scanner, onDemandName);
       if (typePrefix != null) {
-        if (typeOnDemandMemberBinds(typePrefix, qualifier,
-            file.packageName())) {
+        if (onDemandMemberBinds(typePrefix, qualifier,
+            file.packageName(), false)) {
           return true;
         }
         continue;
@@ -7034,23 +7026,30 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The type-import-on-demand member consult (JLS 7.5.2/6.5.2): the
-   * resolved type prefix's accessible MEMBER TYPES of the qualifier
-   * name. No member of the name: this import binds nothing for the
-   * qualifier. Multiple members: an ambiguous declaration (retain).
+   * The on-demand member consult SHARED by the static and the plain
+   * type-import forms (the REFACTOR dedup of the CR5/CR6 twin arms):
+   * the resolved prefix's direct TYPE members of the qualifier name.
+   * Multiple members are an ambiguous declaration (retain); a single
+   * member binds when it passes the importer accessibility conjunct
+   * and — the STATIC-on-demand form only — the P2c eligibility
+   * predicate (JLS 8.10/9.5; a plain type-import-on-demand brings in
+   * any accessible member type, static or not); no member binds
+   * nothing for the qualifier.
    */
-  private static boolean typeOnDemandMemberBinds(
-      WildcardBindingUniverse.ResolvedType typePrefix, String qualifier,
-      String importerPackage) {
+  private static boolean onDemandMemberBinds(
+      WildcardBindingUniverse.ResolvedType prefix, String qualifier,
+      String importerPackage, boolean requireStaticEligibility) {
     List<SourceMetadataScannerState.TypeInfo> members =
-        directMembersOf(typePrefix.file(), typePrefix.declaredName(),
-            typePrefix.declarationStart(), qualifier);
-    if (members.size() > 1) {
-      return true;
+        directMembersOf(prefix.file(), prefix.declaredName(),
+            prefix.declarationStart(), qualifier);
+    if (members.size() != 1) {
+      return members.size() > 1;
     }
-    return members.size() == 1
+    SourceMetadataScannerState.TypeInfo member = members.get(0);
+    return (!requireStaticEligibility
+            || WildcardBindingSuppliers.staticEligible(prefix.file(), member))
         && WildcardBindingSuppliers.prefixAccessibleToImporter(
-            typePrefix.file(), members.get(0).start(), importerPackage);
+            prefix.file(), member.start(), importerPackage);
   }
 
   /**
