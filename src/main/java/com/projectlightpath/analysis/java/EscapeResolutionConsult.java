@@ -84,6 +84,15 @@ final class EscapeResolutionConsult {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String ownerTypeName, String simpleName) {
+    return MintArbitrationImportGuards.fileScoped(
+        scanner, file, simpleName, "declineStands",
+        () -> declineStandsUncached(scanner, file, ownerTypeName, simpleName));
+  }
+
+  private static boolean declineStandsUncached(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, String simpleName) {
     if (!MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
       return false;
     }
@@ -217,10 +226,12 @@ final class EscapeResolutionConsult {
       // MEMBER-ONLY scope: a TOP-LEVEL type in the super's file is
       // NOT inherited into the requesting unit — only the
       // supertype's own member types (the chain check) shadow via
-      // inheritance (JLS 6.4.1/8.1.5).
+      // inheritance (JLS 6.4.1/8.1.5); the loop skips TOP_LEVEL
+      // entries so the claim holds by construction.
       for (JavacSourceSymbolIndex.TypeInfo superTypeEntry
           : mirrorTypes(scanner, superFile)) {
-        if (!simpleNameOf(superTypeEntry.binaryName()).equals(simpleName)) {
+        if (!superTypeEntry.nestingKind().equals("MEMBER")
+            || !simpleNameOf(superTypeEntry.binaryName()).equals(simpleName)) {
           continue;
         }
         if (inEnclosingChain(superTypeEntry, supertype)) {

@@ -504,14 +504,14 @@ static boolean hasModifier(String block, String modifier) {
                         .explicitCdiProducerImport(file)
                     // IMPORT PRECEDENCE at the wildcard-admit conjunct:
                     // a single-type import of a Produces-namesake
-                    // (foreign or canonical) OWNS the binding over the
-                    // on-demand supply (JLS 6.4.1) — the admit declines.
-                    // The canonical shape is already excluded above
-                    // (explicitCdiProducerImport ungates it); this
-                    // conjunct catches the FOREIGN import that arm
-                    // cannot see (the escaped-import shadow class).
-                    // Facts-first: escaped imports are seen.
-                    && scanner.importedTypes("Produces", file).isEmpty()));
+                    // (foreign) OWNS the binding over the on-demand
+                    // supply (JLS 6.4.1) — the admit declines. The
+                    // canonical shape never reaches here
+                    // (explicitCdiProducerImport ungates it above);
+                    // this conjunct catches the FOREIGN import that
+                    // arm cannot see. Facts-first: escaped imports
+                    // are seen.
+                    && !scanner.importedTypes("Produces", file).isEmpty()));
   }
 
 static String selectedValue(String args, String attribute) {

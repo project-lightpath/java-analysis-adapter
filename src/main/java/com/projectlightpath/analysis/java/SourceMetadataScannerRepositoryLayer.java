@@ -154,8 +154,8 @@ abstract class SourceMetadataScannerRepositoryLayer
     if (!queryAdmissionEscapeReach(file)) {
       return Set.of();
     }
-    boolean requestingEscape = MintArbitrationImportGuards
-        .unicodeEscapeOutsideImports((SourceMetadataScanner) this, file);
+    boolean requestingEscape = RepositoryEscapeResolution
+        .requestingEscapeBlind((SourceMetadataScanner) this, file);
     Set<String> guaranteedNames = springRepositoryMethods(file).stream()
         .filter(RepositoryMethod::guaranteed)
         .map(RepositoryMethod::name)
