@@ -1909,7 +1909,7 @@ final class WildcardOnDemandSupplierRungTest {
             + " error-typed header (D03)");
   }
 
-  /** Decision: a WILDCARD implements entry is present-but-never-admitted — assertFalse on hierarchyEdgesValid (the wildcard is the fixture's ONLY defect; the cell drives the PRODUCTION machinery end-to-end, never a hand-minted spelling, #399). */
+  /** Decision: a WILDCARD implements entry is present-but-never-admitted — assertFalse on hierarchyEdgesValid (the wildcard is the fixture's ONLY defect; the cell drives the PRODUCTION machinery end-to-end, never a hand-minted spelling). */
   @Test
   void wildcardArgumentImplementsEntryRetains() throws IOException {
     Path root = root("n399-wildcard-implements-entry");
@@ -1929,7 +1929,7 @@ final class WildcardOnDemandSupplierRungTest {
             + " wildcard shape (#399)");
   }
 
-  /** Decision: a NESTED wildcard (under an array type argument) is LEGAL Java — assertTrue on hierarchyEdgesValid (probe w4: G&lt;G&lt;?&gt;[]&gt; compiles clean; only a DIRECT type-argument wildcard is javac-rejected, w1/w3/w8, #399). */
+  /** Decision: a NESTED wildcard (under an array type argument) is LEGAL Java — assertTrue on hierarchyEdgesValid (probe w4: G&lt;G&lt;?&gt;[]&gt; compiles clean; only a DIRECT type-argument wildcard is javac-rejected, w1/w3/w8). */
   @Test
   void nestedWildcardUnderArrayAdmits() throws IOException {
     Path root = root("n399-array-type-arg-implements");
@@ -1953,7 +1953,7 @@ final class WildcardOnDemandSupplierRungTest {
             + " (#399 round-2)");
   }
 
-  /** Decision: a NESTED type-argument wildcard is LEGAL Java — assertTrue on hierarchyEdgesValid (probe w2: G&lt;L&lt;?&gt;&gt; compiles clean — the depth-1 design admits it, #399). */
+  /** Decision: a NESTED type-argument wildcard is LEGAL Java — assertTrue on hierarchyEdgesValid (probe w2: G&lt;L&lt;?&gt;&gt; compiles clean — the depth-1 design admits it). */
   @Test
   void nestedWildcardArgumentAdmits() throws IOException {
     Path root = root("n399-nested-wildcard-implements");
@@ -1976,7 +1976,7 @@ final class WildcardOnDemandSupplierRungTest {
             + " round-2)");
   }
 
-  /** Decision: a WILDCARD extends entry is present-but-never-admitted — assertFalse on hierarchyEdgesValid (the facts-first extends read retains the extends half, #399). */
+  /** Decision: a WILDCARD extends entry is present-but-never-admitted — assertFalse on hierarchyEdgesValid (the facts-first extends read retains the extends half). */
   @Test
   void wildcardArgumentExtendsEntryRetains() throws IOException {
     Path root = root("n399-wildcard-extends-entry");
@@ -1994,7 +1994,7 @@ final class WildcardOnDemandSupplierRungTest {
             + "admitted — the extends half retains (#399)");
   }
 
-  /** Decision: a SUPERCLASS whose implements entry carries a wildcard makes the edge validation RETAIN — assertFalse on supplierEdgeValid (the back-edge read is the FIRST gate over S's error-typed hierarchy; S and P share ONE file, #399). */
+  /** Decision: a SUPERCLASS whose implements entry carries a wildcard makes the edge validation RETAIN — assertFalse on supplierEdgeValid (the back-edge read is the FIRST gate over S's error-typed hierarchy; S and P share ONE file). */
   @Test
   void wildcardArgumentBackEdgeRetains() throws IOException {
     Path root = root("n399-wildcard-back-edge");
@@ -2020,7 +2020,7 @@ final class WildcardOnDemandSupplierRungTest {
             + " validation (#399)");
   }
 
-  /** Decision: a class extending and implementing the SAME resolution RETAINS — assertFalse on hierarchyEdgesValid (the cross-clause duplicate: the retain is COMPOSITE — a kind-legal cross-clause duplicate cannot exist, so the DEDUP's own discrimination lives in the multi-name extends cell below, #400). */
+  /** Decision: a class extending and implementing the SAME resolution RETAINS — assertFalse on hierarchyEdgesValid (the cross-clause duplicate: the retain is COMPOSITE — a kind-legal cross-clause duplicate cannot exist, so the DEDUP's own discrimination lives in the multi-name extends cell below). */
   @Test
   void crossClauseExtendsImplementsDuplicateRetains() throws IOException {
     Path root = root("n400-cross-clause-duplicate");
@@ -2039,7 +2039,7 @@ final class WildcardOnDemandSupplierRungTest {
             + " repeated supertype (#400)");
   }
 
-  /** Decision: an interface multi-name extends clause resolving ONE declaration twice RETAINS — assertFalse on hierarchyEdgesValid (the declaration-identity dedup rejects "repeated interface", #400). */
+  /** Decision: an interface multi-name extends clause resolving ONE declaration twice RETAINS — assertFalse on hierarchyEdgesValid (the declaration-identity dedup rejects "repeated interface"). */
   @Test
   void multiNameExtendsDuplicateResolutionRetains() throws IOException {
     Path root = root("n400-multiname-extends-duplicate");
@@ -2059,7 +2059,7 @@ final class WildcardOnDemandSupplierRungTest {
             + " edge retains (#400)");
   }
 
-  /** Decision: a permits clause on an ORDINARY (non-sealed) interface target RETAINS — assertFalse on sealedSuperinterfaceAdmits (the interface arm's implements loop rejects permits-without-sealed, #400 amendment). */
+  /** Decision: a permits clause on an ORDINARY (non-sealed) interface target RETAINS — assertFalse on sealedSuperinterfaceAdmits (the interface arm's implements loop rejects permits-without-sealed — the amendment). */
   @Test
   void permitsOnOrdinaryInterfaceOriginalShapeRetains()
       throws IOException {
@@ -2081,7 +2081,7 @@ final class WildcardOnDemandSupplierRungTest {
             + " target (#400 amendment)");
   }
 
-  /** Decision: the 5043574318 original shape RETAINS — assertFalse on sealedSuperinterfaceAdmits (a near-duplicate of the amendment cell by shape — kept SEPARATE because the defect IDs differ, #404). */
+  /** Decision: the 5043574318 original shape RETAINS — assertFalse on sealedSuperinterfaceAdmits (a near-duplicate of the amendment cell by shape — kept SEPARATE because the defect IDs differ). */
   @Test
   void permitsOnOrdinaryInterfaceRetains() throws IOException {
     Path root = root("n404-permits-ordinary-interface");
