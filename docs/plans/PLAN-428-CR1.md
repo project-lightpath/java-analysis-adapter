@@ -723,3 +723,81 @@ javac-rejected list.
 | R24 | a single valid matching entry stays admitted (F5 prompt) | the loop + anyMatch conjunction | cell 4 green through the identity lane | |
 | R25 | same-package single-entry clauses stay admitted (F6 prompt) | unchanged anyMatch arms | existing same-package cells green | |
 | R26 | the named-module admission stays the registered residual (F6 prompt's gate) | the fail-closed conjunct + the residual | P8; the F3 residual row | |
+| R27 | cell 8 pins the cross-package conjunct's mechanism, not the A6 abstention (risk-lens round-1 finding 3) | cell 8's fixture: `import p.Base;` + unqualified extends | the pre-fix fixture abstains at the T-4 qualified-head boundary; the fixed fixture forces the entry match | |
+| R28 | the sealedSuperinterfaceAdmits entry-gate javadoc states the post-F4 caller truth (risk-lens round-1 finding 1) | WBU:5830-5835 reworded | the escaped `\u003F`/array divergence registered as the residual (probe: parse-clean, attribution-rejected) | |
+| R29 | the class-prefix binary-implements over-decline is registered (risk-lens round-1 finding 2) | the unresolvableImplementsRetains javadoc note | probe: `implements Serializable` compiles clean; the retain is the fail-closed direction; the pin cell is the residual's follow-up | |
+
+### F7 — the fresh-eyes HIGH (fix-induced; owner ruling 2026-12-29: fix in-batch)
+
+Finding text (single field — a fresh-eyes charter finding):
+
+> A non-TYPE_USE-annotated implements entry now admits over
+> javac-rejected source. Fixture: `sealed class Base permits Child` +
+> `final class Child extends Base implements @NonTypeUse I` where
+> `@NonTypeUse` lacks `@Target(ElementType.TYPE_USE)` — javac rejects
+> ("annotation @NonTypeUse not applicable in this type context"),
+> parse-clean, so `parseErrorsInHeader` cannot see it.
+> `hierarchyEdgesValid(p.Child)` = false at 406df50b (the textual read
+> was the accidental belt) → true at HEAD. Cause:
+> `PermitsAstIndex.cleanNameTree` unconditionally unwraps
+> `AnnotatedTypeTree`, and `supertypeEntry` records no
+> annotation-target fact, so `implementsNamesFactsFirst` returns clean
+> `["I"]` for target-illegal annotations at all four converted sites.
+> No gate consults annotation targets. Sibling twin: the pre-existing
+> Suppliers-side facts read has the same blindness.
+
+Independently verified in-session: probe P15 (javac exit 1, the
+verbatim rejection; a bare `@interface` without `@Target` is equally
+rejected in a type context — JLS 9.6.4.1), and the
+`cleanNameTree` unwrap at PermitsAstIndex:590-591.
+
+### Fix design §7 (annotation-target provability; fail-closed)
+
+1. **The index records the facts**: `supertypeEntry` gains the entry's
+   annotation spellings (collected before the `cleanNameTree`
+   unwrap); the index builds a scan-wide set of `@interface` simple
+   names whose `@Target` includes `ElementType.TYPE_USE` (read from
+   the declaration's ModifiersTree annotations at parse time). A
+   same-named `@interface` pair with disagreeing targets proves
+   NEITHER (fail-closed).
+2. **The proof is a lookup**: an annotated entry is TYPE_USE-proven
+   iff EVERY annotation spelling's last segment is in the set; a
+   qualified spelling resolves against the set's simple names.
+   Unprovable — binary/external annotations, no-`@Target`, or
+   non-TYPE_USE targets — makes the entry present-but-never-admitted:
+   the name is dropped from the facts reads AND the never-admitted
+   gate family (the `implementsWildcardPresent` conjunct and the
+   extends half's shape gate) retains, fail-closed.
+3. **The class closes at every facts reader**: the implements names
+   reader, the extends-clause reader, and the never-admitted gates on
+   both halves — the sibling sweep (the Suppliers-side facts read
+   rides the same entry objects).
+4. **Registered residual (safe direction)**: a BINARY TYPE_USE
+   annotation (jakarta et al.) is unprovable → retain; the
+   named-module residual's sibling. Legal source-owned TYPE_USE
+   annotations admit (cell 10 stays green through the proof).
+
+### F7 probes
+
+| id | shape | observed |
+|----|-------|----------|
+| P15 | pkg p: `@interface NonTypeUse {}` (no @Target) + sealed Base permits Child + `final class Child extends Base implements @NonTypeUse I` | exit 1: "annotation @NonTypeUse not applicable in this type context" — the attribution-time rejection the parse lane cannot see |
+
+### F7 cells (14-15)
+
+14. `nonTypeUseAnnotatedImplementsEntryRetains` — RED (today's false
+    DEFINITE, post-F4). P15's shape; `hierarchyAdmits(p.Child)` false.
+15. `nonTypeUseAnnotatedExtendsEntryRetains` — RED (the extends twin
+    of the same class). `final class Child extends @NonTypeUse Base`
+    (Base sealed permitting Child); `hierarchyAdmits(p.Child)` false.
+    Cell 10 (the legal TYPE_USE case) is the pass-both control and
+    must stay green through the proof.
+
+### F7 coverage rows
+
+| req | requirement | code location | probe / evidence | observed |
+|-----|-------------|---------------|------------------|----------|
+| R30 | a non-TYPE_USE-annotated supertype entry retains, both clauses (F7) | the never-admitted gate family | P15; cells 14/15 | |
+| R31 | the provability is per-annotation and fail-closed (F7 fix design) | the index's TYPE_USE set + lookup | the disagreeing-pair rule; cell 14's no-@Target shape | |
+| R32 | legal TYPE_USE annotations keep admitting (F7's constraint) | the proof's pass arm | cell 10 green through the proof | |
+| R33 | binary TYPE_USE annotations register as the safe-direction residual (F7) | the residual row + javadoc | fact-cited: unresolvable spellings are unprovable by construction | |
