@@ -38,10 +38,10 @@ import org.junit.jupiter.api.parallel.Isolated;
  * keep the textual re-guess and are pinned green by the migration
  * suite; the conflict-conditioning is what keeps flag-off
  * byte-identical (PLAN-202 §2/§9).
- * The WHOLESALE-decline trigger (the
- * escape and unresolved-root arms) is flag-independent BY DESIGN —
- * the degradation lane's own mechanism, pinned by the flag-off
- * golden cell.
+ * The WHOLESALE-decline trigger RUNS on both lanes (the degradation
+ * lane's own mechanism — with the index off the mirror reads silent,
+ * so the per-row decline fires MORE easily, never less; the flag-off
+ * golden cells pin the lane).
  *
  * <p>Same-thread and {@link Isolated isolated}: the class writes the
  * {@code flpath.java.symbolindex} flag, which production scan code
@@ -1208,7 +1208,8 @@ class JavacValuesDeclineAuthorityTest {
         .fixtureId("unresolved-static-condition-quarkus")
         .javaRelease(17)
         .repositoryRoot(temp)
-        .applicationClasses(temp.resolve("classes"))
+        .applicationClasses(temp.resolve(
+            "unresolved-static-condition-quarkus/classes"))
         .selectedProfile("production")
         .analysisScope(AnalysisContext.Scope.PRODUCTION)
         .sourceRoot("src/main/java", sourceRoot,
