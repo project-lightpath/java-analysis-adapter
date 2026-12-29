@@ -21,9 +21,14 @@ final class EscapeDecodedNamesakes {
 
   /**
    * One decoded namesake probe: TRUE when the mirror declares a type
-   * named {@code simpleName} in the file, matched on BOTH owner
-   * spellings (the BINARY name against the {@code $}-built candidate,
-   * the CANONICAL name against the dot-joined candidate). Scope per
+   * named {@code simpleName} in the file, matched on the DECLARED
+   * simple name (the last canonical-name DOT segment — a literal
+   * {@code $} inside a type NAME stays in the segment, JLS 3.8: a
+   * top-level {@code Unrelated$Inject} is a DIFFERENT name from
+   * {@code Inject}, never its namesake; the binary-name {@code $}-cut
+   * would false-match it) and BOTH owner spellings (the BINARY name
+   * against the {@code $}-built candidate, the CANONICAL name against
+   * the dot-joined candidate). Scope per
    * path: an ANY-SCOPE fold when {@code ownerTypeName} is null
    * (top-level, member, LOCAL/ANONYMOUS alike — a same-named local
    * class in any method can own a body-position reference, JLS 6.3;

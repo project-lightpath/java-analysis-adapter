@@ -19267,6 +19267,7 @@ final class FrameworkEntrypointFactsTest {
         public class DollarHost {
           int \\u0061ux = 1;
           \u0040Inject WidgetDollar widget;
+          class Inj$ect { }
         }
         class Unrelated$Inject { }
         """);
@@ -19281,6 +19282,57 @@ final class FrameworkEntrypointFactsTest {
         "a member type whose DECLARED name carries a literal $ "
             + "(Unrelated$Inject) is a different name from Inject — "
             + "the wildcard admit stands; facts: " + injections);
+  }
+
+  /**
+   * The p2b LOCAL-class boundary pin: a same-named LOCAL class in an
+   * unrelated method still MATCHES post-switch (the any-scope fold's
+   * declared coverage — the local class named Inject owns the
+   * body-position reference, JLS 6.3) — the decline stands. The
+   * declared-name switch must not have narrowed the fold's local
+   * coverage.
+   */
+  @Test
+  void localClassNamedInjectStillShadowsTheWildcardAdmit()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = quarkusRoot("quarkus-local-namesake/src/main/java");
+    write(root, "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}\n");
+    write(root, "jakarta/enterprise/context/ApplicationScoped.java",
+        "package jakarta.enterprise.context;"
+            + " public @interface ApplicationScoped {}\n");
+    write(root, "demo/WidgetLocal.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class WidgetLocal { }
+        """);
+    write(root, "demo/LocalHost.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class LocalHost {
+          int \\u0061ux = 1;
+          void holder() {
+            class Inject { }
+          }
+          \u0040Inject WidgetLocal widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("LocalHost#"))
+            .count(),
+        "the LOCAL class named Inject still matches the any-scope "
+            + "fold post-switch — the decline stands (the javac "
+            + "binding owns the field position, JLS 6.3); facts: "
+            + injections);
   }
 
   /**

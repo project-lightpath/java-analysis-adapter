@@ -222,9 +222,8 @@ final class RepositoryEscapeResolution {
     // runs when the bare spelling is absent OR bound through an
     // explicit import — a foreign single-type import must not block
     // the mirror's view of an escape-spelled CANONICAL annotation on
-    // the same method (the ladder's importedTypes decline still
-    // governs the no-mirror-evidence case BELOW, unreachable when an
-    // import exists — the gate absorbs it).
+    // the same method (the mirror's absence declines below; the
+    // ladder's no-import arms govern the importedTypes-empty case).
     boolean explicitImportPresent =
         !scanner.importedTypes("Query", file).isEmpty();
     if (!bareQuerySpelling(method.annotationBlock())

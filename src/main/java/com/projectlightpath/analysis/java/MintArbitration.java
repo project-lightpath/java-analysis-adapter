@@ -66,8 +66,10 @@ final class MintArbitration {
    * consult a map hit). The scanner-keyed WeakHashMap dies with the
    * scanner instance (the InheritedMemberNames memo precedent; JUnit
    * parallel scheduling) — no cross-test state. The verdict depends
-   * ONLY on (scanner, file, owner, masked block, marker): the
-   * canonical FQN set derives deterministically from the marker.
+   * ONLY on (scanner, file, owner, member, masked block, marker):
+   * the canonical FQN set derives deterministically from the marker,
+   * and the member is the ghost guard's anchor (two sibling members
+   * can carry IDENTICAL masked blocks).
    */
   private static final Map<SourceMetadataScanner,
       Map<MemoKey, Boolean>> WILDCARD_ADMIT_MEMO =
@@ -316,10 +318,12 @@ final class MintArbitration {
    * ArcVetoScanning re-arms its vetoes through its own escape
    * fallback; (b) CROSS-FILE blindness: an
    * escape-spelled DECLARATION in a consulted sibling file (a
-   * same-package candidate, an inherited-member chain file, a
-   * single-static holder) is invisible to the tree's declared-type
-   * extraction — a PRE-EXISTING tree-wide blindness (no decoder in the
-   * scan pipeline, every name-resolution consumer shares it); the
+   * same-package candidate, an inherited-member chain file) is
+   * invisible to the tree's declared-type extraction — the consult's
+   * decoded views close the lifted lane for both; the SINGLE-STATIC
+   * HOLDER arm is closed by the holder-file fail-close (an
+   * escape-bearing holder maps the member-kind verdict to the
+   * AMBIGUOUS decline, never the field-form guess); the
    * tree-wide decoder decision belongs to the owner (candidate
    * follow-up under #302).
    *
