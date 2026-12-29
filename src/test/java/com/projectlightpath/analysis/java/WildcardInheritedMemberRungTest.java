@@ -1276,11 +1276,12 @@ final class WildcardInheritedMemberRungTest {
 
   /**
    * Cell — the cross-package PACKAGE-PRIVATE superclass edge: the
-   * walk retains (never a definite SHADOWED over the
-   * javac-rejected source) and the binding falls to the
-   * single-type import — the supplier lane's accessibility
-   * discipline joined at the walk edge (the declaration-scope
-   * private carve-outs carry over through the shared consult).
+   * walk edge retains (never a definite SHADOWED over the
+   * javac-rejected source); the rung-4 abstention then degrades the
+   * import arm's PROVEN through the established safe-direction
+   * channel — the supplier lane's accessibility discipline joined
+   * at the walk edge (the declaration-scope private carve-outs
+   * carry over through the shared consult).
    */
   @Test
   void crossPackagePrivateSuperclassWalkEdgeRetains() throws IOException {
@@ -1305,14 +1306,13 @@ final class WildcardInheritedMemberRungTest {
         seam("walk-inaccessible-superclass", root, "demo.Usage",
             false, "Path");
     Assertions.assertEquals(
-        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        WildcardBindingResolution.Verdict.UNPROVABLE,
         adjudication.verdict(),
         "the package-private cross-package superclass is"
             + " javac-rejected (\"Base is not public in other;"
-            + " cannot be accessed from outside package\") — the"
-            + " walk edge retains and the single-type import"
-            + " supplies, never a definite SHADOWED over the"
-            + " rejected source");
+            + " cannot be accessed from outside package\") — the walk"
+            + " edge retains and the abstention degrades the arm,"
+            + " never a definite SHADOWED over the rejected source");
   }
 
   /**

@@ -575,6 +575,26 @@ final class WildcardBindingUniverse {
         inProgress)) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
+    // The walk edge joins the supplier lane's accessibility
+    // discipline (ONE shared consult — superclassEdgeAccessible): an
+    // INACCESSIBLE superclass makes the edge javac-rejected, so the
+    // inherited-member verdict RETAINS, never a definite SHADOWED
+    // over the rejected source. The occurrence's own declaration
+    // scope carries the private carve-outs (the same-top-level-body
+    // and protected-through-subclass arms); an AMBIGUOUS occurrence
+    // chain retains (fail-closed). RESIDUAL: the deeper-chain
+    // exposure stays registered (the consult covers the first
+    // extends name's own declaration only).
+    List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
+        declarationChain(file, level);
+    if (occurrenceChain == null || occurrenceChain.isEmpty()
+        || !WildcardBindingSuppliers.superclassEdgeAccessible(
+            scanner, resolved,
+            new ResolvedType(file, level,
+                occurrenceChain.get(0).start()),
+            inProgress)) {
+      return WildcardBindingResolution.Verdict.UNPROVABLE;
+    }
     // The DUPLICATE-member count (the earlier review on): the
     // positional check proves ownership, not uniqueness — duplicate
     // direct members of the name are an ambiguous declaration
@@ -6807,20 +6827,27 @@ final class WildcardBindingUniverse {
    * abstention TRACES to the TYPE-PARAMETER guard — the head names a
    * type-parameter clause the resolver walks: the level's OWN clause
    * (probed r23t4-1/2) or an ENCLOSING declaration's clause (the
-   * CR-2 extension — the pre-guard mirrors the resolver's per-level
-   * interleave: per enclosing level a DECLARED MEMBER hit returns
-   * false, preserving the member-before-type-parameter precedence).
-   * The binary-FOUND carve-out's contract is a RESOLUTION-MISS
-   * abstention; a TYPE-PARAMETER abstention is an error-typed site
-   * the binary probe says nothing about — the abstention stands
-   * (fail-closed); the unestablishable-clause arm retains likewise.
-   * Fix-shape receipt: a reason/cause field on {@code TypeResolution}
-   * would touch all 60 {@code abstainOf()} call sites — deferred as
-   * a follow-up; this pre-guard narrows the KNOWN hole. RESIDUAL:
-   * the walk does not mirror the per-level inherited consult or the
-   * band guards — their abstentions can only make the pre-guard
-   * OVER-retain (never a false clear), and an ambiguous chain keeps
-   * the fallback arms.
+   * CR-2 extension — the resolver's per-level interleave abstains
+   * at {@code spellingNamesLevelTypeParameter(file,
+   * enclosingDeclared)}, so the pre-guard mirrors it: per enclosing
+   * level a DECLARED MEMBER hit returns false, preserving the
+   * member-before-type-parameter precedence, and the TRANSITION
+   * BAND's method type parameters are consulted between the levels
+   * — a method tp in scope at the occurrence retains, fail-closed).
+   * An AMBIGUOUS chain (the literal-$ collision that renders a
+   * nested and a top-level declaration one owner string) retains
+   * fail-closed — the head's non-tp identity is unprovable, so the
+   * A6 exemption must never clear over it. The binary-FOUND
+   * carve-out's contract is a RESOLUTION-MISS abstention; a
+   * TYPE-PARAMETER abstention is an error-typed site the binary
+   * probe says nothing about — the abstention stands (fail-closed);
+   * the unestablishable-clause arm retains likewise. Fix-shape
+   * receipt: a reason/cause field on {@code TypeResolution} would
+   * touch all 60 {@code abstainOf()} call sites — deferred as a
+   * follow-up; this pre-guard narrows the KNOWN hole. RESIDUAL: the
+   * walk does not mirror the per-level inherited consult — its
+   * abstentions can only make the pre-guard OVER-retain (never a
+   * false clear).
    */
   // Package-private: the A6
   // carve-out sites in WildcardBindingSuppliers share the predicate.
@@ -6836,13 +6863,22 @@ final class WildcardBindingUniverse {
     List<SourceMetadataScannerState.TypeInfo> chain =
         declarationChain(file, level);
     if (chain == null) {
-      return false;
+      // The ambiguous chain cannot prove the head's non-tp
+      // identity — fail closed (retain).
+      return true;
     }
     for (int index = 1; index < chain.size(); index++) {
       String enclosing = SourceMetadataScanner.typeContaining(file,
           chain.get(index).start());
       if (declaredMemberType(file, enclosing, head) != null) {
         return false;
+      }
+      // The transition band between this level and the one inside
+      // it: a method type parameter in scope at the occurrence
+      // retains — the resolver's innermost-band consult mirrored.
+      if (bandMethodParamsShadow(file, chain.get(index),
+          chain.get(index - 1), chain.get(0).start(), head)) {
+        return true;
       }
       if (spellingNamesLevelTypeParameter(file, enclosing, head)) {
         return true;
