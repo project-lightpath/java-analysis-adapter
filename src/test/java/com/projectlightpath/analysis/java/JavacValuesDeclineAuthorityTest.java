@@ -38,6 +38,10 @@ import org.junit.jupiter.api.parallel.Isolated;
  * keep the textual re-guess and are pinned green by the migration
  * suite; the conflict-conditioning is what keeps flag-off
  * byte-identical (PLAN-202 §2/§9).
+ * The WHOLESALE-decline trigger (the
+ * escape and unresolved-root arms) is flag-independent BY DESIGN —
+ * the degradation lane's own mechanism, pinned by the flag-off
+ * golden cell.
  *
  * <p>Same-thread and {@link Isolated isolated}: the class writes the
  * {@code flpath.java.symbolindex} flag, which production scan code
@@ -1029,6 +1033,53 @@ class JavacValuesDeclineAuthorityTest {
             .anyMatch(condition -> condition.contains("ConditionalOnProperty")),
         "the textually attributed condition is the QUALIFIED one (the "
             + "motivating spelling): " + controlBean.conditions());
+  }
+
+  @Test
+  void unresolvedStaticRootConditionAbstainsOnTheFlagOffLane()
+      throws IOException {
+    // The flag-off golden for the unresolved-root arm: the
+    // WHOLESALE-decline family is mirror-independent BY DESIGN (the
+    // pre-existing escape arm abstains the same way with the index
+    // off), unlike the CONFLICT lane's flag-off contract (which keeps
+    // the textual re-guess). The unresolved binding is unprovable
+    // regardless of the mirror's availability - the abstention is the
+    // safe direction on both lanes.
+    AnalysisContext context = springContext("unresolved-static-condition-flagoff", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/QualifiedCond.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import static lib.Constants.org;
+            @Component
+            @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "flag")
+            public class QualifiedCond {
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(QualifiedCond bean) { }
+            }
+            """),
+        List.of());
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.BeanCandidate bean = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.QualifiedCond"))
+        .findFirst().orElseThrow();
+    assertTrue(bean.conditionAbstention().present(),
+        "the flag-off lane abstains on the unresolved root - the "
+            + "wholesale-decline family is mirror-independent by design: "
+            + bean);
+    assertEquals("condition_mirror_unattributed",
+        bean.conditionAbstention().code());
   }
 
   @Test

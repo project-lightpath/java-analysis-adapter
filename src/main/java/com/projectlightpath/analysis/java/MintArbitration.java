@@ -500,7 +500,16 @@ final class MintArbitration {
   static boolean staticImportShadowsSimpleName(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String simpleName) {
-    return staticImportShadows(scanner, file, simpleName, true);
+    Boolean triState = staticImportTriState(scanner, file, simpleName);
+    if (triState == Boolean.TRUE || triState == Boolean.FALSE) {
+      return true;
+    }
+    // The BINDING lane's sentinel veto (a single-static-shaped parse
+    // sentinel types the whole compilation unit error-side, so the
+    // definite-mint seams decline file-wide); the deleted value-lane
+    // entry was the malformed-tolerant consumer - the qualified
+    // consult reads the tri-state directly and never passes here.
+    return staticImportSentinelPresent(file);
   }
 
   /**
@@ -556,7 +565,14 @@ final class MintArbitration {
       roots.add(canonical.substring(0, dot));
     }
     for (String root : roots) {
-      if (staticImportRootUnresolved(scanner, file, root)) {
+      // The per-file memo (the MintArbitrationImportGuards caching
+      // precedent): the fold sits on the route/condition hot paths
+      // where it runs per method, per annotation, and per bean block -
+      // ONE import-facts walk per file per distinct root, never one
+      // per call site.
+      if (MintArbitrationImportGuards.fileScoped(
+          scanner, file, root, "rootUnresolved",
+          () -> staticImportRootUnresolved(scanner, file, root))) {
         return true;
       }
     }
@@ -565,33 +581,22 @@ final class MintArbitration {
 
   /**
    * The rows-canonical fold for the condition/profile gate: ONE fold
-   * over the DECLINED rows' canonical-set union (each declined row's
-   * set collected here, the roots deduped by {@link
-   * #canonicalSetRootUnresolved}), so the open-world veto runs once
-   * per gate and is tied to the rows that actually occur and decline
-   * in the block - the sibling gates' pairing, never an absent row's
-   * roots.
+   * over the canonical sets of the rows it is GIVEN (the roots deduped
+   * by {@link #canonicalSetRootUnresolved}, so the open-world veto
+   * runs once per gate). PRECONDITION - the CALLER filters: the
+   * condition/profile gate passes only the DECLINED rows (the
+   * sibling gates' pairing, never an absent row's roots); a caller
+   * passing unfiltered rows re-arms the veto on absent rows.
    */
   static boolean rowsCanonicalRootUnresolved(
       SourceMetadataScanner scanner,
-      java.util.List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> rows,
-      SourceMetadataScannerState.SourceFile file) {
+      SourceMetadataScannerState.SourceFile file,
+      java.util.List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> rows) {
     java.util.Set<String> rowCanonicals = new java.util.LinkedHashSet<>();
     for (AnnotationSurfaceRegistry.AnnotationSurfaceRow row : rows) {
       rowCanonicals.addAll(AnnotationSurfaceRegistry.canonicalSet(row));
     }
     return canonicalSetRootUnresolved(scanner, file, rowCanonicals);
-  }
-
-  private static boolean staticImportShadows(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file, String simpleName,
-      boolean bindingLane) {
-    Boolean triState = staticImportTriState(scanner, file, simpleName);
-    if (triState == Boolean.TRUE || triState == Boolean.FALSE) {
-      return true;
-    }
-    return bindingLane && staticImportSentinelPresent(file);
   }
 
   /** TRUE when a single-static-shaped parse sentinel is present. */

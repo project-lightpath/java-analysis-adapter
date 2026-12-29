@@ -10,11 +10,22 @@ import java.util.Set;
  * placement, relocating both gates out of {@code FrameworkRouteScanning}
  * — the ArcVetoScanning/InjectionMemberScanning precedent). The Spring
  * CLASS-lane gate is a behavior-identical relocation; the METHOD-lane
- * gate carries the slice's unresolved-single-static-root OR term (the
- * relocation itself moved the already-termed code verbatim).
+ * gate adds the slice's unresolved-single-static-root OR term beside
+ * the escape trigger (the LIVE-lane term per the slice's plan).
  */
 final class FrameworkRoutePathDeclines {
   private FrameworkRoutePathDeclines() {}
+
+  /**
+   * The Quarkus method-path canonical set, cached static: the registry
+   * row for (ROUTE_METHOD_VALUE, "Path") is constant data, and the
+   * gate runs per route annotation per method - the per-call registry
+   * rebuild was a hot-path cost.
+   */
+  private static final Set<String> QUARKUS_PATH_CANONICAL =
+      AnnotationSurfaceRegistry.canonicalSet(
+          AnnotationSurfaceRegistry.row(
+              AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path"));
 
   /**
    * The wholesale escape decline at the Spring class lane: a
@@ -105,8 +116,7 @@ final class FrameworkRoutePathDeclines {
     // the empty-set shape is unreachable.
     Set<String> canonical =
         framework == AnalysisContext.Framework.QUARKUS
-            ? AnnotationSurfaceRegistry.canonicalSet(AnnotationSurfaceRegistry.row(
-                AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, probeName))
+            ? QUARKUS_PATH_CANONICAL
             : SourceMetadataScanner.canonicalSpringAnnotationTypes(probeName);
     // The consult-blindness classes, this arm's own views: the blanket
     // escape trigger (the by-design over-decline) OR the unresolved

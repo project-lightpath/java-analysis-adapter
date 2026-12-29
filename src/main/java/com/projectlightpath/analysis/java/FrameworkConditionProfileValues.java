@@ -90,25 +90,25 @@ final class FrameworkConditionProfileValues {
     // escape blindness OR the unresolved single-static root of a
     // DECLINED row's canonical set (the open-world class — the binding
     // is unprovable, so the block's condition or profile presence is
-    // unattributable). The fold scopes to the rows whose per-row
-    // decline fired - the sibling gates' pairing (the veto tied to the
-    // occurring canonical set, never an absent row's) - and the shared
-    // helper dedupes the root segments (the condition rows share
-    // 'org'), so the veto runs once per DISTINCT root. The cheap
-    // textual probe evaluates BEFORE the import-facts consult.
-    // Supply-independent by construction: the trigger fires BEFORE the
-    // framework supply consults, so the wrapper-admitted Spring
-    // textual supply cannot mint a conditioned/profiled DEFINITE over
-    // the unprovable binding.
+    // unattributable). The declined-rows build IS the trigger's
+    // anyDeclined conjunct (required in BOTH the escape and the fold
+    // arms, so it runs on every gate evaluation - the pre-extraction
+    // shape ran it too, after the costlier unscoped fold); the fold
+    // scopes to the rows that actually occur and decline - the
+    // sibling gates' pairing - and the shared helper dedupes the root
+    // segments and memoizes per file, so the veto runs once per
+    // DISTINCT root. Supply-independent by construction: the trigger
+    // fires BEFORE the framework supply consults, so the
+    // wrapper-admitted Spring textual supply cannot mint a
+    // conditioned/profiled DEFINITE over the unprovable binding.
     java.util.List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> declinedRows =
         escapeRows.stream()
             .filter(row -> rowEscapeDeclined(mirrors, site, row))
             .toList();
-    if (!escapeRows.isEmpty()
-        && !declinedRows.isEmpty()
+    if (!declinedRows.isEmpty()
         && (MintArbitrationImportGuards.unicodeEscapePresent(scanner, site.file())
             || MintArbitration.rowsCanonicalRootUnresolved(
-                scanner, declinedRows, site.file()))) {
+                scanner, site.file(), declinedRows))) {
       // The wholesale escape decline: the canonical consult drops
       // every qualified spelling on the degradation lane and for
       // escapes OUTSIDE import territory (an import-position escape
