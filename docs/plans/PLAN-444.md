@@ -641,3 +641,47 @@ misaligned cell [RED]; the Quarkus P1+$Other capture-decline cell
 [KEEPER]; the truncated twin [KEEPER]; plus the pre-existing suite.
 Coverage-map rows 16 (the composition cell) and 17 (the method-arm
 cell) added.
+
+### 9.8 The round-3 amendments (six findings folded; the final spec)
+
+1. **F1 (the overclaim)**: the composition cell does NOT pin the
+   Spring×truncated×misaligned matrix cell — under first-only
+   semantics raw0's escape conjunct shadows raw2's truncated decline.
+   That cross is RECEIPTED by composition (R11 extended): C11 pins the
+   aligned Spring truncated decline; the consult is lane-uniform (the
+   `guarded` flag gates only the escape conjunct,
+   qualifiedCaptureContinues runs before it); the Quarkus P1+$Other
+   cell pins the truncated decline on the misaligned lane. The pin
+   claim is withdrawn from §9.7.2's list.
+2. **F2 (the sketch)**: the composition fixture is
+   `int \u0061ux = 1;` +
+   `@jakarta.inject.Named("special") Greeter greeter, /* , */
+   @jakarta.inject.Named$Other Greeter other` with the DECLARED
+   `jakarta/inject/Named$Other.java` (compilable; the flag-on arm
+   exercises the present lookup); BOTH flags, fresh contexts per arm;
+   the family assertion (probed at RED and quoted): the guarded
+   Spring-bean check empties BOTH raws' textual families (the
+   truncated capture IS the canonical spelling), so
+   `qualifiers().isEmpty()` on both parameters beside the one voice.
+3. **F3 (the map rows)**: rows 16 and 17 written; row 15 repointed:
+   | 15 | The first-only rule's rationale | §9.6.5 + the composition cell | the composition cell's plain-member assertion | |
+   | 16 | The composition: two declines, one coarse signal | the composition cell | the plain `(2)` member + code assertions | |
+   | 17 | The method-arm merge flows the voice | the method-arm cell | `demo.X#setGreeter(2)` member assertion | |
+4. **F4 (the roster)**: NINE misaligned-slice cells — 5 RED (the
+   Spring P1 cell, the amended P2 cell, the composition cell, the
+   method-arm cell, the Quarkus P1+$Other cell) and 4 KEEPER (the
+   Spring escape-free twin, the Quarkus well-formed twin, the Quarkus
+   escape-class control, the truncated twin) — plus one scratch probe,
+   beside the pre-existing aligned-lane suite.
+5. **F5 (the twin exemptions, receipted)**: the composition cell's
+   clean counterfactual still voices via raw2's guard-independent
+   decline (a twin is vacuous — receipted); the amended P2 cell's
+   clean twin IS R9's no-decline remainder (pinned by the escape-free
+   P1 twin, durably); method×P2, method×truncated, and Quarkus×method
+   are composed through the shared `injectionParameters` seam + the
+   method-arm merge pin (R11).
+6. **F6 (the method member string)**: the method-arm cell asserts
+   `point.qualifierAbstention().member()` equals
+   `demo.MethodArmConsumer#setGreeter(2)` — the plain site-level
+   spelling, arity `textual.size()`, no `[i]` suffix — beside the
+   `p.member().equals("setGreeter")` filter (the C8 pattern).
