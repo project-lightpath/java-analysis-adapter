@@ -261,7 +261,7 @@ Prompt field:
    javac behavior — probe P7). The named-module cross-package admission
    becomes a REGISTERED RESIDUAL (probe P8 establishes the legal shape;
    entry point for the follow-up: module-info.java presence detection —
-   `SourceRootWalkSupport.java:60-63` and `JavacSourceSymbolIndex.java:453`
+   `SourceRootWalkSupport.java:60-63` and `JavacSourceSymbolIndex.java:454`
    both exclude it today). The javadoc at :6036-6043 is rewritten to the
    same-package-only contract + the residual.
 4. **F4**: in WBU, a package-private
@@ -301,8 +301,10 @@ Prompt field:
      literal-`$` simple names are rescued by the verbatim third arm at
      :196 (PLAN-318's per-site rationale, not a binary render).
    - InactiveWitnessTypes:120-121, QuartzJobRegistrationScanning:186-188,
-     AttestationReverseChain:222, ContainerSurface:87 — genuine
-     binary-name renders where `$`→`.` is the correct discipline.
+     AttestationReverseChainComposition:220-222 (`normalize`'s
+     `replace('$','.')` — the Composition class, per PLAN-318:529),
+     ContainerSurface:87 — genuine binary-name renders where `$`→`.`
+     is the correct discipline.
    - AdvisoryFactMentions:105 — a source dotted render with the same
      mangle exposure, OUTSIDE the sealed-admission lane (advisory
      mentions); registered as a sibling residual for the follow-up
@@ -431,7 +433,7 @@ Location/result filled after implementation, before the push.
 | R11 | named-module cross-package admission registered as residual (F3) | javadoc + PR residual register | P8 | |
 | R12 | javadoc at :6037-6039 corrected (F3 issue) | WBU:6036-6043 | stale-prose audit row | |
 | R13 | same-package checks unchanged (F3 prompt) | WBU:6163-6167 | NA-3; existing cells green | |
-| R14 | facts-derived kind-paired implements names at the four sites (F4) | WBU wrapper + 4 sites | P10; cell 10 (cross-file layout, the :5307 arm); the :5277/:5395 swaps verified in the plan-conformance review against the finding's four-site list | |
+| R14 | facts-derived kind-paired implements names at the four sites (F4) | WBU wrapper + 4 sites | P10; cell 10 (cross-file layout, the :5307 arm); the :5277/:5367/:5395 swaps verified in the plan-conformance review against the finding's four-site list (round-4 minor 2: all three named so the checklist cannot skip :5367; three of the four swaps carry no behavioral pin — existing cells exercise those arms only with unannotated entries — receipted under the line-economy fold) | |
 | R15 | interface prefixes keep the extends read (F4 both fields) | wrapper's interface branch | fact-cited NA: WBU:5596-5600 + the wrapper branch + the finding's own instruction; behavioral pin: the existing q17ba cell (ODSR:1303-1329) exercises the interface-prefix extends read and must stay green | |
 | R16 | textual fallback preserved for unowned files (F4 prompt) | wrapper's null-facts branch | NA-2 | |
 | R17 | admit the valid hierarchy, then exclude the private member (F4 expected) | the lane flow | cell 11 | |
@@ -523,7 +525,7 @@ args are `p.Outer.Child` / `p.Outer.Base` / `p.OtherTop.ChildX` —
 
 **F4 family — one builder writes the annotated-implements root
 (CROSS-FILE layout, round-3 major 2 — the firing arm is :5307, the
-cross-file `permitsEntryAdmitsSupertype` consult; :5367 is the
+implements half of the :5304 cross-file consult; :5367 is the
 same-file NON-SEALED branch and unreachable for this shape):**
 `p/Base.java` = `public sealed class Base permits Child {}` +
 `@Target(TYPE_USE) @interface TypeUseMarker {}` + `public interface I
