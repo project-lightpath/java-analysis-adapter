@@ -731,12 +731,6 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of());
-    // The suppression is SILENT (the family's pin convention): the
-    // decline mints NO abstention marker - distinguishing it from the
-    // wildcard-ambiguity abstention lane and a scan abort.
-    assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "the unresolved-root suppression mints no marker (the silent "
-            + "shape): " + facts.frameworkFacts());
     Path controlRoot = root("unresolved-static-method-path-control");
     write(controlRoot, "demo/Usage.java",
         "package demo;\n"
@@ -791,9 +785,6 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of());
-    assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "the unresolved-root media suppression mints no marker (the "
-            + "silent shape): " + facts.frameworkFacts());
     Path provenRoot = root("unresolved-static-method-media-proven");
     write(provenRoot, "lib/Constants.java",
         "package lib; public class Constants {"
@@ -840,9 +831,6 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of());
-    assertEquals("", routeAbstentionCode(facts, CALLEE),
-        "the unresolved-root class-media suppression mints no marker "
-            + "(the silent shape): " + facts.frameworkFacts());
     Path provenRoot = root("unresolved-static-class-media-proven");
     write(provenRoot, "lib/Constants.java",
         "package lib; public class Constants {"

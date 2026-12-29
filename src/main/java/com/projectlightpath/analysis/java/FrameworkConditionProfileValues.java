@@ -87,21 +87,28 @@ final class FrameworkConditionProfileValues {
     // abstains (the mixed-block shape: one answered row must never
     // mask another row's lost condition).
     // The consult-blindness trigger, this arm's own views: the blanket
-    // escape blindness OR the unresolved single-static root of some
-    // present row's canonical set (the open-world class — the
-    // binding is unprovable, so the block's condition or profile
-    // presence is unattributable). ONE fold over the rows' union (the
-    // shared helper dedupes the root segments - the condition rows
-    // share 'org'). Supply-independent by construction:
-    // the trigger fires BEFORE the framework supply consults, so the
-    // wrapper-admitted Spring textual supply cannot mint a
-    // conditioned/profiled DEFINITE over the unprovable binding.
+    // escape blindness OR the unresolved single-static root of a
+    // DECLINED row's canonical set (the open-world class — the binding
+    // is unprovable, so the block's condition or profile presence is
+    // unattributable). The fold scopes to the rows whose per-row
+    // decline fired - the sibling gates' pairing (the veto tied to the
+    // occurring canonical set, never an absent row's) - and the shared
+    // helper dedupes the root segments (the condition rows share
+    // 'org'), so the veto runs once per DISTINCT root. The cheap
+    // textual probe evaluates BEFORE the import-facts consult.
+    // Supply-independent by construction: the trigger fires BEFORE the
+    // framework supply consults, so the wrapper-admitted Spring
+    // textual supply cannot mint a conditioned/profiled DEFINITE over
+    // the unprovable binding.
+    java.util.List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> declinedRows =
+        escapeRows.stream()
+            .filter(row -> rowEscapeDeclined(mirrors, site, row))
+            .toList();
     if (!escapeRows.isEmpty()
+        && !declinedRows.isEmpty()
         && (MintArbitrationImportGuards.unicodeEscapePresent(scanner, site.file())
             || MintArbitration.rowsCanonicalRootUnresolved(
-                scanner, escapeRows, site.file()))
-        && escapeRows.stream().anyMatch(row ->
-            rowEscapeDeclined(mirrors, site, row))) {
+                scanner, declinedRows, site.file()))) {
       // The wholesale escape decline: the canonical consult drops
       // every qualified spelling on the degradation lane and for
       // escapes OUTSIDE import territory (an import-position escape
@@ -373,7 +380,8 @@ final class FrameworkConditionProfileValues {
    * consult dropped AND that row's own mirror stayed silent - one
    * answered row never masks another row's lost condition.
    */
-  private static boolean rowEscapeDeclined(      Optional<List<JavacSourceSymbolIndex.AnnotationInfo>> mirrors,
+  private static boolean rowEscapeDeclined(
+      Optional<List<JavacSourceSymbolIndex.AnnotationInfo>> mirrors,
       ValuesSite site,
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row) {
     return SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(

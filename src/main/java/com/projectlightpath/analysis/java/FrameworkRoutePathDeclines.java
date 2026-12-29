@@ -7,10 +7,11 @@ import java.util.Set;
 
 /**
  * The route-path lane's consult-blindness gates (the PMD-forced
- * placement, behavior-identical relocation out of
- * {@code FrameworkRouteScanning} — the ArcVetoScanning/
- * InjectionMemberScanning precedent): the Spring CLASS-lane gate and
- * the METHOD-lane gate.
+ * placement, relocating both gates out of {@code FrameworkRouteScanning}
+ * — the ArcVetoScanning/InjectionMemberScanning precedent). The Spring
+ * CLASS-lane gate is a behavior-identical relocation; the METHOD-lane
+ * gate carries the slice's unresolved-single-static-root OR term (the
+ * relocation itself moved the already-termed code verbatim).
  */
 final class FrameworkRoutePathDeclines {
   private FrameworkRoutePathDeclines() {}
@@ -39,7 +40,7 @@ final class FrameworkRoutePathDeclines {
    * exactly that reason; both premises hold because the chains
    * differ), and the Quarkus lane self-suppresses through the
    * quarkusClassPath requirement — a term would be unreachable dead
-   * code. The springUnresolvedRootRouteShapesSelfSuppresses cell is
+   * code. The springUnresolvedRootRouteShapesSelfSuppress cell is
    * the in-tree liveness receipt: when the enumeration's drop
    * behavior ever changes, that cell flips and this gate is
    * reassessed.
@@ -117,7 +118,7 @@ final class FrameworkRoutePathDeclines {
     // every Spring route shape self-suppresses on the unresolved class
     // (the scanner-backed annotation enumeration drops the qualified
     // mapping before this arm can matter; the
-    // springUnresolvedRootRouteShapesSelfSuppresses cell is the
+    // springUnresolvedRootRouteShapesSelfSuppress cell is the
     // in-tree receipt) — kept for the shared predicate's shape.
     if (!MintArbitrationImportGuards.unicodeEscapePresent(
             scanner, file)

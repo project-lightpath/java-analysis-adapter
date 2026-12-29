@@ -565,10 +565,12 @@ final class MintArbitration {
 
   /**
    * The rows-canonical fold for the condition/profile gate: ONE fold
-   * over the present rows' canonical-set union (each row's set
-   * collected here, the roots deduped by {@link
+   * over the DECLINED rows' canonical-set union (each declined row's
+   * set collected here, the roots deduped by {@link
    * #canonicalSetRootUnresolved}), so the open-world veto runs once
-   * per gate - the condition rows all share the root segment 'org'.
+   * per gate and is tied to the rows that actually occur and decline
+   * in the block - the sibling gates' pairing, never an absent row's
+   * roots.
    */
   static boolean rowsCanonicalRootUnresolved(
       SourceMetadataScanner scanner,
