@@ -960,6 +960,86 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
+   * The escaped-canonical-beside-foreign-bare pin: a bare
+   * {@code @Query} bound through a FOREIGN single-type import must not
+   * block the mirror's view of the escape-spelled CANONICAL
+   * {@code @org.springframework...Quer\u0079} on the same method — the
+   * decoded occurrence arm runs when an explicit import binds the bare
+   * spelling, and the mirror's parsed annotations admit the escaped
+   * canonical.
+   */
+  @Test
+  void escapedCanonicalBesideForeignBareQueryAdmits() throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    CleanAnalysis clean = analyzeClean("escaped-canonical-bare",
+        "demo/Query.java", """
+            package demo;
+            public @interface Query { String value(); }
+            """,
+        "demo/ForeignBareRepo.java", """
+            package demo;
+            import demo.Query;
+            import org.springframework.data.jpa.repository.*;
+            public interface ForeignBareRepo
+                extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+              int \\u0061ux = 1;
+              @org.springframework.data.jpa.repository.Quer\\u0079("canonical")
+              @Query("bare")
+              java.util.List<Account> findAll();
+            }
+            """);
+    SemanticCallFacts.Fact findAll =
+        delegationFact(clean.facts(), "demo.ForeignBareRepo#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        findAll.callee(),
+        "the escaped canonical annotation is mirror-visible beside the "
+            + "foreign-imported bare spelling — the decoded occurrence "
+            + "arm admits it");
+  }
+
+  /**
+   * The explicit-import-vs-same-package pin: a canonical single-type
+   * import binds the bare {@code @Query} (JLS 6.4.1 — the import
+   * outranks a same-package type in another compilation unit), so the
+   * decoded veto's same-package family terms must not fire: the admit
+   * stands even when the package holds a top-level {@code Query} type
+   * and an escape-bearing file.
+   */
+  @Test
+  void explicitQueryImportOutranksTheSamePackageNamesake() throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    CleanAnalysis clean = analyzeClean("explicit-import-same-package",
+        "demo/Query.java", """
+            package demo;
+            public @interface Query { String value(); }
+            """,
+        "demo/EscapeBearer.java", """
+            package demo;
+            class EscapeBearer { int \\u0061ux = 1; }
+            """,
+        "demo/ExplicitImportRepo.java", """
+            package demo;
+            import org.springframework.data.jpa.repository.Query;
+            import org.springframework.data.jpa.repository.*;
+            public interface ExplicitImportRepo
+                extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+              int \\u0061ux = 1;
+              @Query("select a from Account a")
+              java.util.List<Account> findAll();
+            }
+            """);
+    SemanticCallFacts.Fact findAll =
+        delegationFact(clean.facts(), "demo.ExplicitImportRepo#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        findAll.callee(),
+        "the single-type import owns the binding (JLS 6.4.1) — the "
+            + "same-package namesake never shadows it, decoded veto "
+            + "included");
+  }
+
+  /**
    * A declaration named Query followed by a literal identifier-ignorable
    * control still declares Query to javac (the ISO-CONTROL class folds
    * anywhere in a token, the compile battery): the wildcard @Query must
@@ -1275,6 +1355,7 @@ class SpringDataDelegationLadderTest {
   @Test
   void escapedSameCompilationUnitQueryTypeResolvesLikeTheVisibleNamesake()
       throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     CleanAnalysis analysis = analyzeClean("twin-same-cu",
         "demo/AccountRepository.java", """
             package demo;
@@ -1327,6 +1408,7 @@ class SpringDataDelegationLadderTest {
   @Test
   void escapedInheritedQueryMemberTypeResolvesLikeTheVisibleNamesake()
       throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     CleanAnalysis analysis = analyzeClean("twin-inherited",
         "repo/BaseRepository.java", """
             package repo;
@@ -1383,6 +1465,7 @@ class SpringDataDelegationLadderTest {
   @Test
   void escapedSamePackageQueryTypeResolvesLikeTheVisibleNamesake()
       throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     CleanAnalysis analysis = analyzeClean("twin-same-package",
         "demo/QueryNamesake.java", """
             package demo;

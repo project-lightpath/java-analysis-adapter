@@ -121,6 +121,7 @@ final class WildcardBindingSkeletonTest {
    * compilation unit.
    */
   private JavacSourceSymbolIndex seamMirror(Path fixtureRoot) {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     return JavacSourceSymbolIndex.of(seamContext(fixtureRoot)).orElseThrow();
   }
 

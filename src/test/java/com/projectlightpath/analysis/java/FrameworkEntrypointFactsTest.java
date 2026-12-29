@@ -19215,6 +19215,10 @@ final class FrameworkEntrypointFactsTest {
           void ghost(WidgetGhost w) { }
         }
         """);
+    // The mirror guard: the cell asserts the LIFT-dependent outcome
+    // (the live sibling's fact) — under the flag-off opt-out the
+    // consult keeps the decline and the assertion would fail.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")));
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
@@ -19229,6 +19233,164 @@ final class FrameworkEntrypointFactsTest {
     assertTrue(injections.stream()
             .anyMatch(item -> item.caller().contains("GhostMembersHost#live")),
         "the live member's fact stands");
+  }
+
+  /**
+   * The literal-dollar namesake pin: a TOP-LEVEL type whose NAME
+   * contains a literal {@code $} ({@code Unrelated$Inject} — legal
+   * Java, JLS 3.8) is a DIFFERENT name from {@code Inject} and never
+   * shadows the wildcard supply. The consult's declared-name matching
+   * (the last CANONICAL dot segment) must not cut at the {@code $} —
+   * the binary-name cut false-namesaked it and declined the admit.
+   */
+  @Test
+  void literalDollarTopLevelNameNeverShadowsTheWildcardAdmit()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = quarkusRoot("quarkus-dollar-namesake/src/main/java");
+    write(root, "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}\n");
+    write(root, "jakarta/enterprise/context/ApplicationScoped.java",
+        "package jakarta.enterprise.context;"
+            + " public @interface ApplicationScoped {}\n");
+    write(root, "demo/WidgetDollar.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class WidgetDollar { }
+        """);
+    write(root, "demo/DollarHost.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class DollarHost {
+          int \\u0061ux = 1;
+          \u0040Inject WidgetDollar widget;
+        }
+        class Unrelated$Inject { }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("DollarHost#"))
+            .count(),
+        "a member type whose DECLARED name carries a literal $ "
+            + "(Unrelated$Inject) is a different name from Inject — "
+            + "the wildcard admit stands; facts: " + injections);
+  }
+
+  /**
+   * The escape-spelled static-holder member pin (the FALSE-DEFINITE
+   * class): {@code import static other.Holder.Inject;} with the holder
+   * declaring the member type with an escape — javac decodes it
+   * (JLS 3.3) and binds the simple {@code @Inject} to the HOLDER's
+   * member type, never jakarta's. The raw holder-member consult reads
+   * the escaped declaration blind and misclassifies the import as the
+   * field form — no veto — and the plain @Inject fabricates a jakarta
+   * injection. The holder-conditioned fail-close (escapes outside
+   * import territory on the HOLDER file) must decline BOTH lanes: the
+   * lifted requesting file (this cell) and the escape-free requesting
+   * file (the p9b twin below).
+   */
+  @Test
+  void escapeSpelledStaticHolderMemberNeverAdmitsAsJakartaInject()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = quarkusRoot("quarkus-escaped-holder/src/main/java");
+    write(root, "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}\n");
+    write(root, "jakarta/enterprise/context/ApplicationScoped.java",
+        "package jakarta.enterprise.context;"
+            + " public @interface ApplicationScoped {}\n");
+    write(root, "other/Holder.java", """
+        package other;
+        public class Holder {
+          public @interface Inj\\u0065ct { }
+        }
+        """);
+    write(root, "demo/WidgetHolder.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class WidgetHolder { }
+        """);
+    write(root, "demo/HolderHost.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static other.Holder.Inject;
+        \u0040ApplicationScoped
+        public class HolderHost {
+          int \\u0061ux = 1;
+          \u0040Inject WidgetHolder widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("HolderHost#"))
+            .count(),
+        "the escape-spelled holder member owns the binding (javac "
+            + "decodes it; the raw member-kind consult is blind) — the "
+            + "admit declines on BOTH lanes; facts: " + injections);
+  }
+
+  /**
+   * The p9b twin: the same escaped-holder shape with an ESCAPE-FREE
+   * requesting file — the arm-(e) blindness admits there with or
+   * without the consult (declineStands is requesting-file-
+   * conditioned); the holder-conditioned fail-close covers both.
+   */
+  @Test
+  void escapeFreeRequestingFileStillDeclinesTheEscapedHolderImport()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = quarkusRoot("quarkus-escaped-holder-clean/src/main/java");
+    write(root, "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}\n");
+    write(root, "jakarta/enterprise/context/ApplicationScoped.java",
+        "package jakarta.enterprise.context;"
+            + " public @interface ApplicationScoped {}\n");
+    write(root, "other/Holder.java", """
+        package other;
+        public class Holder {
+          public @interface Inj\\u0065ct { }
+        }
+        """);
+    write(root, "demo/WidgetHolderClean.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class WidgetHolderClean { }
+        """);
+    write(root, "demo/HolderHostClean.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static other.Holder.Inject;
+        \u0040ApplicationScoped
+        public class HolderHostClean {
+          \u0040Inject WidgetHolderClean widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("HolderHostClean#"))
+            .count(),
+        "the holder-conditioned fail-close declines the escape-FREE "
+            + "requesting lane too (the both-lanes receipt); facts: "
+            + injections);
   }
 
   /**

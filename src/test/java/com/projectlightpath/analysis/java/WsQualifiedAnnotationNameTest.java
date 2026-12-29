@@ -9,6 +9,7 @@ import com.projectlightpath.analysis.java.JavacSourceSymbolIndex.AnnotationInfo;
 import com.projectlightpath.analysis.java.SourceMetadataScannerState.MethodInfo;
 import com.projectlightpath.analysis.java.SourceMetadataScannerState.SourceFile;
 import java.io.IOException;
+import org.junit.jupiter.api.Assumptions;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -2007,6 +2008,7 @@ final class WsQualifiedAnnotationNameTest {
   @Test
   void qualifiedCanonicalConsultResolvesEscapeBearingFilesUnderTheMirror()
       throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     AnalysisContext context = quarkusContext(
         "wsqant-escape-resolves",
         java.util.Map.of("demo/Synthetic.java", """

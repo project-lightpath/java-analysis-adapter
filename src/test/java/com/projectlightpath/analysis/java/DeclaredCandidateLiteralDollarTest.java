@@ -581,6 +581,46 @@ final class DeclaredCandidateLiteralDollarTest {
         "the offset-aware caller abstains identically: " + reference);
   }
 
+  /**
+   * The escaped-KEYWORD twin: the extends clause's KEYWORD spelled
+   * with an escape (backslash-u0065 for the 'e') defeats the raw
+   * parent extraction itself — the raw header parse finds no
+   * {@code extends} token, so the raw arms never resolve the parent
+   * and the decoded walk's escape-free skip is unsound. The
+   * header-backslash term must keep the owner decline (the C8 class,
+   * the keyword spelling).
+   */
+  @Test
+  void escapedExtendsKeywordKeepsTheOwnerDecline() throws IOException {
+    SourceMetadataScanner scanner = scanner("r13-escaped-extends-keyword",
+        "lib/Base.java", """
+            package lib;
+            public class Base {
+              public static class Token { }
+            }
+            """,
+        "other/Token.java", """
+            package other;
+            public class Token { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import lib.*;
+            import other.Token;
+            public class Usage ext\\u0065nds Base {
+              int \\u0061ux = 1;
+              public void h(Token t) { }
+            }
+            """);
+    SourceFile usage = fileNamed(scanner, "demo.Usage");
+    int siteOffset = usage.source().indexOf("Token t");
+    Optional<String> got = scanner.resolveOwnerType("Token", usage, siteOffset);
+    assertTrue(got.isEmpty(),
+        "the escaped extends KEYWORD defeats the raw parent extraction "
+            + "— the inherited member surface is raw-unprovable, never "
+            + "other.Token: " + got);
+  }
+
   // ------------------------------------------------------------------
   // C2: the inheritance-resolution surface
   // ------------------------------------------------------------------
