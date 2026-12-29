@@ -53,11 +53,26 @@ implementations rule.
    are NOT preservation pins — they are sanctioned re-derivations
    (§7), each divergence receipted in §8; no promised behavior drops.
 6. Sequencing (the #425 coordination exchange, superseding the
-   original landing-order assumption): #425 is at GREEN_01 and lands
+   original landing-order assumption): #425 is at PR #457 and lands
    FIRST; this slice rebases and re-derives its census cites and
    G-row placements against their merged head at RED_01. All seams
    #425 consumes stay signature-stable; their new cells join the
-   at-risk sweep.
+   at-risk sweep. BASE DRIFT (pre-ratification, 2026-12-29): main
+   advanced past the plan's derivation base (3f49b034) by three
+   merges — #444 row 1 (e75937f2), #454 (422301ae), #426 the QCR
+   tri-state consult (41e54a68) — touching eight of §12's files
+   (MintArbitration, QCR, ASW, the guards, TL12/16, State, plus two
+   test homes) but NONE of the extraction seam
+   (FileExtracts/PermitsAstIndex/TL05/TL06/MalformedImportScanning).
+   The #426 slice reshapes the G6 QCR row's consult arm
+   (qualifiedCanonicalRootShadows boolean → the
+   qualifiedCanonicalRootShadowVerdict tri-state, the
+   importedTypes(root).isEmpty() proof read intact at :140): the
+   guard CLASS survives; the row's cite and the guarded answer's
+   Verdict mapping re-derive at RED_01 against the then-current
+   head, alongside the #425 drift. No design change — the
+   mechanism, guard classes, retirements, and divergence ledger are
+   untouched by the drift.
 
 ## 2. Where main already is (the re-derived baseline)
 
