@@ -735,3 +735,34 @@ blank-parse, which fires the misaligned voice) bypasses the voice
 entirely and the arms' !parameters.isEmpty() guards drop the point —
 no fact, no channel. The row-6 problem class (no fact → no per-fact
 channel); named for the follow-up ledger, out of this slice's scope.
+
+### 9.10 The coverage map's observed-results closure (the push gate)
+
+Every row's Observed cell, filled at the push gate (the receipts quoted
+in EVIDENCE_02 4774b9c9 and the run-and-diff commit messages):
+
+| Row | Observed (the receipt) |
+|-----|------------------------|
+| 1 | The P2 + P1 cells green on both flags (25+9 over the class, zero failures) |
+| 2 | The split_misaligned code + member assertions green; the present-lookup arm pins the beside-lookup subcase |
+| 3 | parameterAnnotations(...).isPresent() asserted green on the flag-on arm |
+| 4 | Discipline row: the fresh-context loop verified by the synthesis re-pass (round 2) |
+| 5 | The Quarkus cell green: the voice + the standing Named: mint |
+| 6 | The truncated twin green: the well-formed control mints, no abstention |
+| 7 | Discipline row: the review rounds' verdicts (the round-10 classes absent from the final ensemble at >=2/4) |
+| 8 | The (2) member assertion green (== the true count; the HIGH's premise refuted) |
+| 9 | The escape-free twin green: the mint + present()-false |
+| 10 | The Quarkus well-formed twin green |
+| 11 | The P2 cell green on both flags (the degradation-lane flip) |
+| 12 | The escape-free twin's present()-false assertion green (R9's pin) |
+| 13 | The escape-class control green (the mint stands, no abstention) |
+| 14 | The P1 fact arm green: UNRESOLVED + javacQualifierAbstention + Member attributes |
+| 15 | The composition cell's plain-member assertion green (one coarse signal) |
+| 16 | The composition cell green: both flags, both family assertions, the present-lookup pin |
+| 17 | The method-arm cell green: demo.MethodArmConsumer#setGreeter(2) |
+
+The gates: adapter-test / java-lint (49 baseline unchanged, 0 new) /
+adapter-coverage (floor met) all exit 0 at d5f5d35e, uncontended. The
+OCR pass: 0 findings. The ensemble: 6 clusters all at 1/4 — zero new
+actionable at the corroboration bar; the HIGH refuted by rows 8/11's
+pinned observations. saga-detector: 0 hits.
