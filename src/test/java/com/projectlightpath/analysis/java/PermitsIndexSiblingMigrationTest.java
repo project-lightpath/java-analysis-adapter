@@ -18,6 +18,9 @@ import org.junit.jupiter.api.io.TempDir;
  * textual arms retained as the R3 fallback. Every DISCRIMINATING cell
  * pins a verdict the TEXT layer gets wrong — the divergence class the
  * javac-first ruling names — and that the facts-first read closes:
+ * The remaining @Deprecated supertype decorations are RETAIN-pinned
+ * and receipted, not swapped (the shape is javac-rejected in the
+ * type context; the retain is the fail-closed answer the pins assert).
  *
  * <ul>
  * <li>a TYPE-USE ANNOTATION on a supertype clause entry makes the name
