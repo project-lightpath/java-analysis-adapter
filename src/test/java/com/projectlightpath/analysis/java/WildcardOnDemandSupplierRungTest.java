@@ -3267,4 +3267,74 @@ final class WildcardOnDemandSupplierRungTest {
             + " outranks the same-package Target — the entry"
             + " admits");
   }
+
+  /** Decision: an on-demand import of a scan-owned package DECLARING Target withholds the bare binding — assertFalse (JLS 6.4.1: a type-import-on-demand never shadows, but it SUPPLIES the binding when nothing stronger claims it — zzz.Target binds and grants no TYPE_USE). */
+  @Test
+  void onDemandTargetSupplyingPackageRetains() throws IOException {
+    Path sourceRoot = root("f9-ondemand-target-supply");
+    write(sourceRoot, "zzz/Target.java",
+        "package zzz;\npublic @interface Target {}\n");
+    write(sourceRoot, "q/Base.java",
+        "package q;\n"
+            + "import zzz.*;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "@Target(java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@interface Mark {}\n"
+            + "interface I {}\n");
+    write(sourceRoot, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends Base implements"
+            + " @Mark I {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-ondemand-target-supply", sourceRoot,
+            "q.Child"),
+        "the on-demand zzz.Target supply decides the bare Target"
+            + " binding — Mark's TYPE_USE proof is unestablished"
+            + " and the entry retains");
+  }
+
+  /** Decision: a same-CU top-level namesake OUTRANKS the single-type import — assertFalse (JLS 6.4.1 strongest layer: the local @interface Mark decides; javac also rejects the co-declaration, "Mark is already defined in this compilation unit"). */
+  @Test
+  void sameCompilationUnitNamesakeBeatsImportRetains()
+      throws IOException {
+    Path sourceRoot = root("f9-same-cu-namesake-import");
+    write(sourceRoot, "zzz/Mark.java",
+        "package zzz;\n"
+            + "@java.lang.annotation"
+            + ".Target(java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "public @interface Mark {}\n");
+    write(sourceRoot, "q/Holder.java",
+        "package q;\n"
+            + "import zzz.Mark;\n"
+            + "@interface Mark {}\n"
+            + "interface I {}\n"
+            + "public class Holder implements @Mark I {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-same-cu-namesake-import", sourceRoot,
+            "q.Holder"),
+        "the same-CU namesake decides the bare spelling — the"
+            + " proven import never proves over it and the entry"
+            + " retains");
+  }
+
+  /** Decision: a SENTINEL or ONE-SEGMENT import shaped like the spelling retains — assertFalse (the parse-error unit is javac "'.' expected"; the blanked sentinel name's source slice is the only trace). */
+  @Test
+  void sentinelImportShapedEntryRetains() throws IOException {
+    Path sourceRoot = root("f9-sentinel-import-entry");
+    write(sourceRoot, "q/Mark.java",
+        "package q;\n"
+            + "@java.lang.annotation"
+            + ".Target(java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@interface Mark {}\n");
+    write(sourceRoot, "q/Holder.java",
+        "package q;\n"
+            + "import Mark;\n"
+            + "interface I {}\n"
+            + "public class Holder implements @Mark I {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-sentinel-import-entry", sourceRoot,
+            "q.Holder"),
+        "a sentinel or one-segment import shaped like the spelling"
+            + " makes the unit error-typed — the entry retains");
+  }
 }
