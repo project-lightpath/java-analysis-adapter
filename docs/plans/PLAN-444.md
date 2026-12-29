@@ -497,3 +497,88 @@ at the push gate; a cell without an observed result is blank)
 | 6 | The truncated twin (finding 2) | the control arm | the twin's assertions | |
 | 7 | No overclaiming prose | every javadoc the change touches | the round-10 finding classes' absence | |
 | 8 | The arity identity holds on P1 | the member assertion | the cell's (2) member | |
+
+### 9.6 The plan-review amendments (round 1, ten findings folded)
+
+1. **The twins (HIGH)**: every NEW decline cell carries its
+   counterfactual twin — the escape-free P1 twin (the same fixture,
+   clean file → `[Named:special]` mints, no abstention) for the Spring
+   misaligned cell; the well-formed-spelling twin for the Quarkus
+   capture-decline cell. Two coverage-map rows added.
+2. **The P2 flip pinned (MEDIUM-HIGH)**: the illegal-fixture cell is
+   RETAINED (not dropped) with the VOICED expectations — the escape
+   conjunct is file-based (unicodeEscapePresent(null, file)) and fires
+   on build-failed files, so the P2 degradation-lane outcome FLIPS
+   from silent to voiced under this design; the cell pins the flip on
+   both flags. No follow-up row needed.
+3. **R1 superseded (MEDIUM)**: §8 R1 is amended by this section — the
+   misaligned lane VOICES for every declining shape; the successor
+   residual is the NO-DECLINE remainder (all raws admit → the silent
+   textual outcome stands — benign, nothing was dropped; the corrupted
+   parameter's families parse empty on P1, traced at
+   SourceMetadataScannerTextLayer19:195-250). Receipted as R9 below.
+4. **The construction seam (MEDIUM)**: the site voice is minted by
+   DIRECT construction — `new JavacAbstentionEvidence(
+   "qualifier_split_misaligned", memberIdentity(...), List.of())` —
+   NOT the `qualifierAbstention` factory, which drops evidence beside
+   standing families (the factory's present()-gate returns NONE when
+   the consult did not decline; the Quarkus shape REQUIRES the voice
+   beside the standing `Named:` mint).
+5. **The first-only rule (MEDIUM)**: the site voice reports the FIRST
+   declining raw and stops — the per-index suffixes are unattributable
+   without alignment (the aggregation identity's requirement), so a
+   two-decline misaligned shape carries one coarse site signal, not a
+   `[0,1]` list. PROBED at RED (a two-decline P1 variant); the
+   information loss is receipted as the site-level form's design.
+6. **P2 is a FAMILY (LOW-MEDIUM)**: the wording — "the legal
+   comment-comma shape (P1) and the illegal blank-parse family (P2
+   exemplar: the trailing annotation-only raw; single-token raws,
+   modifier-only raws, and unterminated fragments reach the same
+   exit)". P1's sub-shapes (between-parameter, trailing, inside-one)
+   behave identically (the splitter has no comment handling;
+   generics/quotes/brackets are depth-guarded, JavaSourceText:485-543).
+7. **The Quarkus escape-class control (LOW-MEDIUM)**: a third Quarkus
+   misaligned cell — an ESCAPE-BEARING P1 shape with the WELL-FORMED
+   qualified canonical spelling → NO decline (the conjunct cannot arm
+   at guarded=false; a miswired guard escapes this cell). KEEPER.
+8. **The cost receipt (LOW)**: extended — the misaligned exit consults
+   up to `raws.size()` raws per site (both flag arms), each
+   qualified-canonical occurrence paying the uncached whole-file
+   escape scan (the §2.2 MAIG receipt); P4's timing probe covers the
+   per-RAW volume.
+9. **The precedence subsumption (LOW)**: a member-level decline
+   (plain identity, qualifier_mirror_unattributed) subsumes the
+   misaligned voice in the single slot — the R3 shape; verified benign
+   on P1 (the constructor member-block consult runs guarded=false and
+   admits). No identity collision: no production consumer
+   pattern-matches the qualifier family's code (verified — the only
+   `.code()` string-matches in main are other families).
+10. **The fact-level row (LOW)**: the Spring P1 cell gains a
+    fact-level arm (the C2 pattern): the misaligned fact's UNRESOLVED
+    certainty and the `javacQualifierAbstention` attribute rendering
+    (@Tag sootup — the analyze() scene).
+
+**The cell roster (RED unless noted)**: the Spring P1 cell (both
+flags, fresh contexts, the present-lookup pin, the fact-level arm);
+its escape-free twin (KEEPER); the retained P2 degradation-lane cell
+(both flags, the flip pinned); the Quarkus P1+$Other capture-decline
+cell; its well-formed twin (KEEPER); the Quarkus escape-class control
+(KEEPER); the truncated twin (KEEPER). RED receipts observed at the
+RED commit; KEEPERs verified passing pre-change per the TDD rule.
+
+**Coverage map additions**:
+
+| # | Requirement | Code location | Probe | Observed |
+|---|-------------|---------------|-------|----------|
+| 9 | The Spring twin (no escape → mint, no abstention) | the twin arm | the twin's assertions | |
+| 10 | The Quarkus well-formed twin | the twin arm | the twin's assertions | |
+| 11 | The P2 flip (degradation lane voices) | the P2 cell | both-flag assertions | |
+| 12 | The no-decline remainder stays silent (R9) | the remainder shape | the two-decline probe's control arm | |
+| 13 | The Quarkus escape-class non-firing | the escape control cell | the control's assertions | |
+| 14 | The fact-level cap + attributes | the P1 cell's fact arm | UNRESOLVED + attribute assertions | |
+| 15 | The first-only rule's rationale | §9.6.5 | the two-decline P1 probe | |
+
+**R9 (supersedes R1's remainder)**: a misaligned shape with NO
+declining raw keeps the silent textual outcome — benign (nothing was
+dropped); receipted here, pinned by the two-decline probe's control
+arm.
