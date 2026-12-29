@@ -3276,6 +3276,68 @@ final class WildcardOnDemandSupplierRungTest {
             + " — the unit's foreign Target import does not reach it");
   }
 
+  /** Decision: a malformed @Target array-creation argument is unproven while the unit's other facts survive — assertFalse + assertTrue (the null-initializer NewArrayTree never discards the unit). */
+  @Test
+  void malformedTargetArrayArgumentRetains() throws IOException {
+    Path sourceRoot = root("f9-malformed-target-array");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child, Good {}\n"
+            + "interface I {}\n"
+            + "@java.lang.annotation.Target("
+            + "new java.lang.annotation.ElementType[0])\n"
+            + "@interface Mark {}\n"
+            + "@java.lang.annotation.Target("
+            + "java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@interface GoodMark {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base implements"
+            + " @Mark I {}\n");
+    write(sourceRoot, "p/Good.java",
+        "package p;\n"
+            + "public final class Good extends Base implements"
+            + " @GoodMark I {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-malformed-target-array", sourceRoot,
+            "p.Child"),
+        "the malformed argument leaves Mark unproven — the entry"
+            + " retains");
+    Assertions.assertTrue(
+        hierarchyAdmits("f9-malformed-target-array", sourceRoot,
+            "p.Good"),
+        "the unit's other facts survive the malformed argument —"
+            + " GoodMark stays proven and the entry admits");
+  }
+
+  /** Decision: a PRIMITIVE supertype entry rejects the whole hierarchy — assertFalse ×2 (never dropped behind a live sibling; javac "unexpected type" at attribution). */
+  @Test
+  void primitiveSupertypeEntryRetains() throws IOException {
+    Path sourceRoot = root("f9-primitive-supertype");
+    write(sourceRoot, "p/J.java",
+        "package p;\n"
+            + "public sealed interface J permits Holder {}\n");
+    write(sourceRoot, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I permits IHolder {}\n");
+    write(sourceRoot, "p/Holder.java",
+        "package p;\n"
+            + "public final class Holder implements J, int {}\n");
+    write(sourceRoot, "p/IHolder.java",
+        "package p;\n"
+            + "public interface IHolder extends I, int {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-primitive-supertype", sourceRoot,
+            "p.Holder"),
+        "the primitive implements entry is never-admitted — the"
+            + " class hierarchy retains");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-primitive-supertype", sourceRoot,
+            "p.IHolder"),
+        "the primitive extends entry is never-admitted on the"
+            + " interface path — the hierarchy retains");
+  }
+
   /** Decision: a package-declared @interface Target loses to the unit's single-type import of java.lang.annotation.Target — assertTrue (JLS 6.4.1: the import outranks the same-package type; the meta-effect is present). */
   @Test
   void importBeatsPackageTargetAdmits() throws IOException {
