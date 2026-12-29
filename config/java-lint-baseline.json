@@ -48,13 +48,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "b2994746670d1b45419fe18d109d9005b170748850313e8cdceeab528ddc0fd4",
-        "rationale": "The S2a rework's second batch re-derivation: the scanner threading and the never-admitted conjuncts moved the class aggregate to 339 (340 after the round-1 fix batch, 342/ATFD 12 after the primitive never-admitted conjuncts at both facts-lane sites) \u2014 the #320 one-consult-surface split receipt stands; no method-level crossing was baselined. GodClass twin."
+        "fingerprint": "d6ea2c5edc5768c1df3fa97f8e5f60ec02ffe1446f309da92056d0fb47e10474",
+        "rationale": "The S2a rework's second batch re-derivation: the scanner threading and the never-admitted conjuncts moved the class aggregate to 339 (340 after the round-1 fix batch, 342/ATFD 12 after the primitive never-admitted conjuncts at both facts-lane sites; 350/ATFD 13 after the round-4 import-qualifier path arm (the importQualifierPathAdmits helper re-runs the kind consult on the would-retain path only)) \u2014 the #320 one-consult-surface split receipt stands; no method-level crossing was baselined. GodClass twin."
       },
       {
         "classification": "intentional",
-        "fingerprint": "c4827e102e3a55d3d1bfd487af1d3216db370575acc67dad6b7247afcdaed177",
-        "rationale": "The pre-push fix batch re-derivation: the importedTargetFqns threading (the unit's single-type Target imports read from the unit's ImportFacts, never getImports() raw) grew the all-static parse-only index further (WMC 157, ATFD 118 after the late3 null-guard and primitive bit; 156/117 at the FD batch) — the degenerate-TCC rationale stands. CC twin."
+        "fingerprint": "f299a1e97f222037cd53748cca53356c637bd79e370a98396c80a2d7f22bd40b",
+        "rationale": "The pre-push fix batch re-derivation: the importedTargetFqns threading (the unit's single-type Target imports read from the unit's ImportFacts, never getImports() raw) grew the all-static parse-only index further (WMC 157, ATFD 118 after the late3 null-guard and primitive bit; WMC 165 after the round-4 bare-TYPE_USE static-import evidence (the unitImportsElementTypeTypeUse helper extracts the derivation, annotationTargetsOf back under the method thresholds)) — the degenerate-TCC rationale stands. CC twin."
       },
       {
         "classification": "maintainability",
@@ -78,8 +78,8 @@
       },
       {
         "classification": "intentional",
-        "fingerprint": "80effd64c0acc3629aaa4fdaf4fa618cba1d7b1e56e1f26a2d1b63226868d5b3",
-        "rationale": "The pre-push fix batch re-derivation: the importedTargetFqns threading (the unit's single-type Target imports read from the unit's ImportFacts, never getImports() raw) grew the all-static parse-only index further (WMC 157, ATFD 118 after the late3 null-guard and primitive bit; 156/117 at the FD batch) — the degenerate-TCC rationale stands. GodClass twin."
+        "fingerprint": "82dc92a7be976aa5475bcbc078bdd533613192c335f587b0675cf5a747518bf0",
+        "rationale": "The pre-push fix batch re-derivation: the importedTargetFqns threading (the unit's single-type Target imports read from the unit's ImportFacts, never getImports() raw) grew the all-static parse-only index further (WMC 157, ATFD 118 after the late3 null-guard and primitive bit; WMC 165 after the round-4 bare-TYPE_USE static-import evidence (the unitImportsElementTypeTypeUse helper extracts the derivation, annotationTargetsOf back under the method thresholds)) — the degenerate-TCC rationale stands. GodClass twin."
       },
       {
         "classification": "maintainability",
@@ -143,8 +143,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "170fa52f6492a1ae8cd08d71a27401c016a9345983acfd90d21dbf67238b7140",
-        "rationale": "The S2a rework's second batch re-derivation: the scanner threading and the never-admitted conjuncts moved the class aggregate to 339 (340 after the round-1 fix batch, 342 after the primitive never-admitted conjuncts at both facts-lane sites) \u2014 the #320 one-consult-surface split receipt stands; no method-level crossing was baselined. CC twin."
+        "fingerprint": "137fc13a4088e3840869f96a2f40a77564922e3214555967fc46a7b21626224f",
+        "rationale": "The S2a rework's second batch re-derivation: the scanner threading and the never-admitted conjuncts moved the class aggregate to 339 (340 after the round-1 fix batch, 342 after the primitive never-admitted conjuncts at both facts-lane sites; 350 after the round-4 import-qualifier path arm (the importQualifierPathAdmits helper re-runs the kind consult on the would-retain path only)) \u2014 the #320 one-consult-surface split receipt stands; no method-level crossing was baselined. CC twin."
       },
       {
         "classification": "maintainability",

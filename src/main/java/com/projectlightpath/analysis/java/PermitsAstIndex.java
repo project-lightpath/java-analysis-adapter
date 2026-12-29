@@ -355,15 +355,28 @@ final class PermitsAstIndex {
       }
     }
     List<String> importedTargetFqns = List.copyOf(targetImports);
-    // The bare TYPE_USE binding evidence (JLS 6.4.1/7.5.4): the unit
-    // must single-static-import EXACTLY the enum constant — read
-    // from the unit's ImportFacts so a FIELD-alias import of the
-    // same simple name establishes nothing (javac rejects its use
-    // as an annotation value) and NO import (a wildcard static
-    // import, an inherited static field, a same-package supply)
-    // stays unproven, fail-closed. IDENTICAL re-imports collapse
-    // (JLS 7.5.4), DISTINCT same-named imports stay competing
-    // (javac-rejected).
+    boolean unitImportsElementTypeTypeUse =
+        unitImportsElementTypeTypeUse(unitImports);
+    for (Tree member : cut.getTypeDecls()) {
+      collectAnnotationTargets(member, cut, prefix, pkg,
+          unitDeclaresTarget, unitImportsElementTypeTypeUse,
+          importedTargetFqns, targets);
+    }
+    return targets;
+  }
+
+  /**
+   * The bare TYPE_USE binding evidence (JLS 6.4.1/7.5.4): the unit
+   * must single-static-import EXACTLY the enum constant — read from
+   * the unit's ImportFacts so a FIELD-alias import of the same
+   * simple name establishes nothing (javac rejects its use as an
+   * annotation value) and NO import (a wildcard static import, an
+   * inherited static field, a same-package supply) stays unproven,
+   * fail-closed. IDENTICAL re-imports collapse (JLS 7.5.4), DISTINCT
+   * same-named imports stay competing (javac-rejected).
+   */
+  private static boolean unitImportsElementTypeTypeUse(
+      List<ImportFact> unitImports) {
     java.util.Set<String> typeUseImports = new java.util.LinkedHashSet<>();
     for (ImportFact fact : unitImports) {
       if (fact.staticImport() && !fact.onDemand()
@@ -372,15 +385,9 @@ final class PermitsAstIndex {
         typeUseImports.add(fact.qualifiedName());
       }
     }
-    boolean unitImportsElementTypeTypeUse = typeUseImports.size() == 1
+    return typeUseImports.size() == 1
         && typeUseImports.contains(
             "java.lang.annotation.ElementType.TYPE_USE");
-    for (Tree member : cut.getTypeDecls()) {
-      collectAnnotationTargets(member, cut, prefix, pkg,
-          unitDeclaresTarget, unitImportsElementTypeTypeUse,
-          importedTargetFqns, targets);
-    }
-    return targets;
   }
 
   /**
