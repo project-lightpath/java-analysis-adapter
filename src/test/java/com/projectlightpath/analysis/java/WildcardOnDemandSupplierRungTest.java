@@ -3454,6 +3454,101 @@ final class WildcardOnDemandSupplierRungTest {
             + " clears over the javac-rejected unit");
   }
 
+  /** Decision: a bare TYPE_USE argument bound by a single-static FIELD-alias import RETAINS — assertFalse (javac: "an enum annotation value must be an enum constant"; only the DIRECT single-static import of ElementType.TYPE_USE proves the bare identifier). */
+  @Test
+  void fieldAliasTypeUseRetains() throws IOException {
+    Path sourceRoot = root("f9-field-alias-type-use");
+    write(sourceRoot, "p/Constants.java",
+        "package p;\n"
+            + "public class Constants {\n"
+            + "  public static final java.lang.annotation.ElementType"
+            + " TYPE_USE =\n"
+            + "      java.lang.annotation.ElementType.TYPE_USE;\n"
+            + "}\n");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "import static p.Constants.TYPE_USE;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "interface I {}\n"
+            + "@java.lang.annotation.Target(TYPE_USE)\n"
+            + "@interface Mark {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base implements"
+            + " @Mark I {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-field-alias-type-use", sourceRoot, "p.Child"),
+        "the field-alias import never proves the bare TYPE_USE"
+            + " identifier — Mark stays unproven and the entry"
+            + " retains");
+  }
+
+  /** Decision: the DIRECT single-static import of java.lang.annotation.ElementType.TYPE_USE proves the bare identifier — assertTrue (the bare argument IS the static-imported enum constant; javac compiles the unit clean). */
+  @Test
+  void directStaticImportElementTypeAdmits() throws IOException {
+    Path sourceRoot = root("f9-direct-elementtype-import");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "import static java.lang.annotation.ElementType.TYPE_USE;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "interface I {}\n"
+            + "@java.lang.annotation.Target(TYPE_USE)\n"
+            + "@interface Mark {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base implements"
+            + " @Mark I {}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("f9-direct-elementtype-import", sourceRoot,
+            "p.Child"),
+        "the direct ElementType.TYPE_USE static import proves the"
+            + " bare identifier — the entry admits");
+  }
+
+  /** Decision: a member type INHERITED through a PUBLIC subclass admits at the import qualifier's path — assertTrue (JLS 6.6.2: the public member is accessible through the accessible qualifier; the package-private declaring class never blocks the edge). */
+  @Test
+  void inheritedPublicMemberThroughPublicSubclassAdmits()
+      throws IOException {
+    Path sourceRoot = root("f9-inherited-member-public-subclass");
+    write(sourceRoot, "a/Public.java",
+        "package a;\n"
+            + "class Hidden {\n"
+            + "  public static class Base {}\n"
+            + "}\n"
+            + "public class Public extends Hidden {}\n");
+    write(sourceRoot, "b/Usage.java",
+        "package b;\n"
+            + "import static a.Public.Base;\n"
+            + "class Usage extends Base {}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("f9-inherited-member-public-subclass",
+            sourceRoot, "b.Usage"),
+        "the import qualifier's validated path carries the edge —"
+            + " the inherited public member admits through the"
+            + " public subclass");
+  }
+
+  /** Decision: a reference through an INACCESSIBLE (package-private) import qualifier RETAINS — assertFalse (javac: "Hidden2 is not public in a"; the qualifier-path arm never admits an inaccessible qualifier). */
+  @Test
+  void packagePrivateQualifierDirectReferenceRetains()
+      throws IOException {
+    Path sourceRoot = root("f9-package-private-qualifier");
+    write(sourceRoot, "a/H.java",
+        "package a;\n"
+            + "class Hidden2 {\n"
+            + "  public static class Base2 {}\n"
+            + "}\n");
+    write(sourceRoot, "b/Usage2.java",
+        "package b;\n"
+            + "import static a.Hidden2.Base2;\n"
+            + "class Usage2 extends Base2 {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-package-private-qualifier", sourceRoot,
+            "b.Usage2"),
+        "the package-private qualifier makes the import line"
+            + " javac-rejected — the edge retains");
+  }
+
   /** Decision: DISTINCT competing single-type imports of one simple name RETAIN — assertFalse (javac: "a type with the same simple name is already defined by the single-type-import" and "reference to Mark is ambiguous", even when one side is TYPE_USE-proven). */
   @Test
   void competingDistinctImportsRetain() throws IOException {
