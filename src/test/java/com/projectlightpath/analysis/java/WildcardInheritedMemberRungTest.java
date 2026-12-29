@@ -1275,6 +1275,47 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
+   * Cell — the cross-package PACKAGE-PRIVATE superclass edge: the
+   * walk retains (never a definite SHADOWED over the
+   * javac-rejected source) and the binding falls to the
+   * single-type import — the supplier lane's accessibility
+   * discipline joined at the walk edge (the declaration-scope
+   * private carve-outs carry over through the shared consult).
+   */
+  @Test
+  void crossPackagePrivateSuperclassWalkEdgeRetains() throws IOException {
+    Path root = root("walk-inaccessible-superclass");
+    write(root, "other/Base.java",
+        "package other;\n"
+            + "class Base {\n"
+            + "  public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import other.Base;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class"
+            + " Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication adjudication =
+        seam("walk-inaccessible-superclass", root, "demo.Usage",
+            false, "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        adjudication.verdict(),
+        "the package-private cross-package superclass is"
+            + " javac-rejected (\"Base is not public in other;"
+            + " cannot be accessed from outside package\") — the"
+            + " walk edge retains and the single-type import"
+            + " supplies, never a definite SHADOWED over the"
+            + " rejected source");
+  }
+
+  /**
    * Cell 27 (GREEN-GUARD divergence pin): the rung-4 collected
    * abstention does NOT block the later definite rungs — the
    * wildcard-only fixture (no single-type import: the arm never

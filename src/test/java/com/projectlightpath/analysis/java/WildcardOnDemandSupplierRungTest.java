@@ -3045,6 +3045,13 @@ final class WildcardOnDemandSupplierRungTest {
         "the escaped permits clause lists Good only — the facts-first"
             + " presence read never selects inference and Bad"
             + " retains");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-escaped-permits-same-file", sourceRoot,
+            "p.Good"),
+        "the PERMITTED subtype retains too — the presence read"
+            + " selects NO inference and the textual entry read"
+            + " rejects fail-closed (the false-UNPROVABLE direction"
+            + " of the escaped-entry residual)");
   }
 
   /** Decision: a type-variable superclass from an ENCLOSING clause retains — assertFalse on both consult arms (r2b probe: "unexpected type"). */
@@ -3336,5 +3343,47 @@ final class WildcardOnDemandSupplierRungTest {
             "q.Holder"),
         "a sentinel or one-segment import shaped like the spelling"
             + " makes the unit error-typed — the entry retains");
+  }
+
+  /** Decision: an AMBIGUOUS declaration chain (the literal-$ collision) with a type-parameter extends name RETAINS — assertFalse (the pre-guard fails closed on the ambiguous chain; javac rejects the unit twice over, "duplicate class: p.C.X" + "unexpected type"). */
+  @Test
+  void ambiguousChainTypeParameterEdgeRetains() throws IOException {
+    Path sourceRoot = root("f9-ambiguous-chain-tp");
+    write(sourceRoot, "p/Collide.java",
+        "package p;\n"
+            + "class C<T> {\n"
+            + "  class X extends T {}\n"
+            + "}\n"
+            + "class C$X {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-ambiguous-chain-tp", sourceRoot,
+            "p.C.X"),
+        "the ambiguous literal-$ chain keeps the type-parameter"
+            + " abstention fail-closed — the A6 exemption never"
+            + " clears over the javac-rejected unit");
+  }
+
+  /** Decision: DISTINCT competing single-type imports of one simple name RETAIN — assertFalse (javac: "a type with the same simple name is already defined by the single-type-import" and "reference to Mark is ambiguous", even when one side is TYPE_USE-proven). */
+  @Test
+  void competingDistinctImportsRetain() throws IOException {
+    Path sourceRoot = root("f9-competing-imports");
+    write(sourceRoot, "aaa/Mark.java",
+        "package aaa;\n"
+            + "@java.lang.annotation"
+            + ".Target(java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "public @interface Mark {}\n");
+    write(sourceRoot, "bbb/Mark.java",
+        "package bbb;\npublic @interface Mark {}\n");
+    write(sourceRoot, "q/Holder.java",
+        "package q;\n"
+            + "import aaa.Mark;\n"
+            + "import bbb.Mark;\n"
+            + "interface I {}\n"
+            + "public class Holder implements @Mark I {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-competing-imports", sourceRoot,
+            "q.Holder"),
+        "DISTINCT competing imports are javac-rejected — the entry"
+            + " retains");
   }
 }
