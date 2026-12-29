@@ -6921,12 +6921,8 @@ final class WildcardBindingUniverse {
       return true;
     }
     if (members.size() == 1) {
-      SourceMetadataScannerState.TypeInfo member = members.get(0);
-      return WildcardBindingSuppliers.staticEligible(prefix.file(), member)
-          && WildcardBindingSuppliers.importableToImporter(
-              prefix.file(), member, importerPackage)
-          && WildcardBindingSuppliers.prefixAccessibleToImporter(
-              prefix.file(), member.start(), importerPackage);
+      return onDemandMemberAdmits(prefix.file(), members.get(0),
+          importerPackage, true);
     }
     // NO direct member: the ONE-LEVEL inherited consult (JLS 7.5.4
     // includes inherited members; probed — the prefix's superclass's
@@ -6979,12 +6975,30 @@ final class WildcardBindingUniverse {
     }
     SourceMetadataScannerState.TypeInfo inherited =
         superMembers.get(0);
-    return WildcardBindingSuppliers.staticEligible(
-            superType.file(), inherited)
-        && WildcardBindingSuppliers.importableToImporter(
-            superType.file(), inherited, importerPackage)
+    return onDemandMemberAdmits(superType.file(), inherited,
+        importerPackage, true);
+  }
+
+  /**
+   * The on-demand member conjuncts SHARED by the static and the
+   * plain type-import forms (the REFACTOR dedup of the GREEN's
+   * three-site conjunct shape): the member must pass the
+   * member-level importability, the prefix-chain accessibility,
+   * and — the STATIC-on-demand form only — the P2c eligibility
+   * predicate (JLS 8.10/9.5; a plain type-import-on-demand brings
+   * in any accessible member type, static or not, per the
+   * 7.5.2-vs-7.5.4 asymmetry receipt).
+   */
+  private static boolean onDemandMemberAdmits(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo member,
+      String importerPackage, boolean requireStaticEligibility) {
+    return WildcardBindingSuppliers.importableToImporter(
+               file, member, importerPackage)
         && WildcardBindingSuppliers.prefixAccessibleToImporter(
-            superType.file(), inherited.start(), importerPackage);
+               file, member.start(), importerPackage)
+        && (!requireStaticEligibility
+            || WildcardBindingSuppliers.staticEligible(file, member));
   }
 
   /**
@@ -7252,11 +7266,8 @@ final class WildcardBindingUniverse {
     if (members.size() != 1) {
       return false;
     }
-    SourceMetadataScannerState.TypeInfo member = members.get(0);
-    return WildcardBindingSuppliers.importableToImporter(
-            typePrefix.file(), member, importerPackage)
-        && WildcardBindingSuppliers.prefixAccessibleToImporter(
-            typePrefix.file(), member.start(), importerPackage);
+    return onDemandMemberAdmits(typePrefix.file(), members.get(0),
+        importerPackage, false);
   }
 
   /**
