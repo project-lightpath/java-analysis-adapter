@@ -163,18 +163,34 @@ final class QualifiedCanonicalResolution {
       return Verdict.PROVEN_SHADOW;
     }
     if (scanner != null) {
-      if (ownerTypeName != null
-          && InheritedMemberNames.inheritedMemberTypeNames(
-              scanner, file, ownerTypeName, !headerScoped).contains(root)) {
-        return Verdict.PROVEN_SHADOW;
-      }
-      // 5068837802: the file-level walk rides the fileScoped memo -
-      // the qualified consult re-runs it per occurrence.
-      if (MintArbitrationImportGuards.fileScoped(
-          scanner, file, root, "samePackage",
-          () -> !scanner.samePackageTypeCandidates(root, file).isEmpty())) {
-        return Verdict.PROVEN_SHADOW;
-      }
+      return scannerArmedRootShadow(
+          scanner, file, ownerTypeName, headerScoped, root);
+    }
+    return Verdict.NONE;
+  }
+
+  /**
+   * The SCANNER-ARMED proven arms (the PMD-forced extraction,
+   * behavior-identical): the INHERITED member type (BODY→IncludingSelf
+   * per the consult's scope) and the CROSS-FILE same-package top-level
+   * namesake — both scanner-gated; the fall-through returns NONE (the
+   * null-scanner wrapper sites never reach here).
+   */
+  private static Verdict scannerArmedRootShadow(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String ownerTypeName,
+      boolean headerScoped, String root) {
+    if (ownerTypeName != null
+        && InheritedMemberNames.inheritedMemberTypeNames(
+            scanner, file, ownerTypeName, !headerScoped).contains(root)) {
+      return Verdict.PROVEN_SHADOW;
+    }
+    // 5068837802: the file-level walk rides the fileScoped memo -
+    // the qualified consult re-runs it per occurrence.
+    if (MintArbitrationImportGuards.fileScoped(
+        scanner, file, root, "samePackage",
+        () -> !scanner.samePackageTypeCandidates(root, file).isEmpty())) {
+      return Verdict.PROVEN_SHADOW;
     }
     return Verdict.NONE;
   }
