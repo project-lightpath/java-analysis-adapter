@@ -3559,27 +3559,29 @@ final class WildcardBindingUniverse {
 
   private static ProvabilityIndex provabilityIndexOf(
       SourceMetadataScanner scanner) {
-    ProvabilityIndex cached = PROVABILITY_INDEX.get(scanner);
-    if (cached != null) {
-      return cached;
-    }
-    ProvabilityIndex index = new ProvabilityIndex();
-    for (SourceMetadataScannerState.SourceFile file
-        : walkedSources(scanner)) {
-      for (PermitsAstIndex.AnnotationTargetFact fact
-          : SourceMetadataScannerFileExtracts.of(file)
-              .typeDeclarationAuthority().annotationTargets()) {
-        if (fact.typeUseTargeted()) {
-          index.dottedProven.add(fact.dottedName());
-        }
-        index.bySimple.merge(fact.simpleName(), fact.typeUseTargeted(),
-            (first, second) ->
-                first.booleanValue() == second.booleanValue()
-                    ? first : Boolean.FALSE);
+    synchronized (PROVABILITY_INDEX) {
+      ProvabilityIndex cached = PROVABILITY_INDEX.get(scanner);
+      if (cached != null) {
+        return cached;
       }
+      ProvabilityIndex index = new ProvabilityIndex();
+      for (SourceMetadataScannerState.SourceFile file
+          : walkedSources(scanner)) {
+        for (PermitsAstIndex.AnnotationTargetFact fact
+            : SourceMetadataScannerFileExtracts.of(file)
+                .typeDeclarationAuthority().annotationTargets()) {
+          if (fact.typeUseTargeted()) {
+            index.dottedProven.add(fact.dottedName());
+          }
+          index.bySimple.merge(fact.simpleName(), fact.typeUseTargeted(),
+              (first, second) ->
+                  first.booleanValue() == second.booleanValue()
+                      ? first : Boolean.FALSE);
+        }
+      }
+      PROVABILITY_INDEX.put(scanner, index);
+      return index;
     }
-    PROVABILITY_INDEX.put(scanner, index);
-    return index;
   }
 
   /** The by-simple and dotted-proven spellings of one scan. */

@@ -674,18 +674,27 @@ final class PermitsAstIndex {
         // an enum constant" — probe p19); the bare TYPE_USE identifier
         // stays proven (a compiling bare TYPE_USE IS the
         // static-imported member).
-        && qualifierEndsInElementType(memberSelect.getExpression());
+        && qualifierIsElementType(memberSelect.getExpression());
   }
 
-  /** True when the member-select chain's last qualifier segment is ElementType. */
-  private static boolean qualifierEndsInElementType(Tree qualifier) {
-    while (qualifier instanceof MemberSelectTree select) {
-      if (select.getIdentifier().contentEquals("ElementType")) {
-        return true;
-      }
-      qualifier = select.getExpression();
+  /**
+   * True when the qualifier is THE ElementType enum: the
+   * fully-qualified chain must end in
+   * {@code java.lang.annotation.ElementType}; a BARE
+   * {@code ElementType} identifier is the single-type-import form
+   * (accepted — no weaker than the qualified chain; REGISTERED
+   * RESIDUAL: a default-package user type named ElementType
+   * collides and reads proven). A user-qualified
+   * {@code p.ElementType} chain does NOT match (the constant-alias
+   * class is javac-rejected — the p19 receipt).
+   */
+  private static boolean qualifierIsElementType(Tree qualifier) {
+    if (qualifier instanceof IdentifierTree identifier) {
+      return identifier.getName().contentEquals("ElementType");
     }
-    return false;
+    return qualifier instanceof MemberSelectTree
+        && dottedQualifier(qualifier)
+            .equals("java.lang.annotation.ElementType");
   }
 
   private static String annotationTypeSpelling(Tree t) {
