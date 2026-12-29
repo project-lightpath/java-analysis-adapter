@@ -417,27 +417,27 @@ Location/result filled after implementation, before the push.
 
 | req | requirement (source) | code location | probe / evidence | observed |
 |-----|----------------------|---------------|------------------|----------|
-| R1 | private superclass in the same top-level body admits (F1 issue) | WBS superclassEdgeAccessible | P1, P3; cell 1 | |
-| R2 | imported-prefix gates keep prefixAccessibleToImporter (F1 prompt) | WBS:128, :1388 untouched | fact-cited: sites not edited | |
-| R3 | private `Path` member still excluded when the edge admits (F1 prompt) | WBS onDemandSupplierPresent flow | cell 3 | |
-| R4 | private superclass outside the top-level body still rejects (F1) | WBS superclassEdgeAccessible fallback | P2; cell 2 | |
-| R5 | literal-`$` identifier permits entry admits (F2 issue) | WBU:6153 via dottedFormOf | P4; cell 4 | |
-| R6 | the mangled conflation never admits (F2, both directions) | WBU:6163-6167 arms | P5a/P5b; cell 5 | |
-| R7a | the `$`-mangle sibling sites :2784/:2998 fixed, not just the flagged site (sweep) | WBU:2779-2798 via declarationInfoOf | P6b; cell 6 | |
-| R7b | the `$`-mangle identity site :3743 fixed (explicit-permits lane) | WBU:3738-3743 via declarationInfoOf | cell 7 | |
-| R19 | the naive `lastIndexOf('$')` simple-name splits fixed at source; the identity-compare defense receipted (round-1 Major 3) | WBU:2779-2783, :2995-2997, :3738-3742 | cell 6; receipt: `siblingResolvesTo` :3015-3017 | |
-| R20 | the implicit-class top-level body divergence receipted, fail-safe direction stated (round-1 Major 4) | WBS sameTopLevelBody fallback | fact-cited NA: TextLayer16:104-116 (ic3); retain, never false-admit; java25-lane residual | |
-| R8 | construction reuses the existing dottedFormOf (F2 prompt) | WBU dottedFormOf overload | fact-cited: reuse (NA-1) | |
-| R9 | canonical built without doubling the package (F3 issue) | WBU:6160-6161 deleted | P7 premise; cells 4/8/9 (cell 7 is the :3387 identity lane and does not pin the canonical arm) | |
-| R10 | cross-package entries keep rejecting in unnamed modules (F3 both fields) | WBU samePackage conjunction | P7; cell 8 | |
-| R11 | named-module cross-package admission registered as residual (F3) | javadoc + PR residual register | P8 | |
-| R12 | javadoc at :6037-6039 corrected (F3 issue) | WBU:6036-6043 | stale-prose audit row | |
-| R13 | same-package checks unchanged (F3 prompt) | WBU:6163-6167 | NA-3; existing cells green | |
-| R14 | facts-derived kind-paired implements names at the four sites (F4) | WBU wrapper + 4 sites | P10; cell 10 (cross-file layout, the :5307 arm); the :5277/:5367/:5395 swaps verified in the plan-conformance review against the finding's four-site list (round-4 minor 2: all three named so the checklist cannot skip :5367; three of the four swaps carry no behavioral pin — existing cells exercise those arms only with unannotated entries — receipted under the line-economy fold) | |
-| R15 | interface prefixes keep the extends read (F4 both fields) | wrapper's interface branch | fact-cited NA: WBU:5596-5600 + the wrapper branch + the finding's own instruction; behavioral pin: the existing q17ba cell (ODSR:1303-1329) exercises the interface-prefix extends read and must stay green | |
-| R16 | textual fallback preserved for unowned files (F4 prompt) | wrapper's null-facts branch | NA-2 | |
-| R17 | admit the valid hierarchy, then exclude the private member (F4 expected) | the lane flow | cell 11 | |
-| R18 | the #399 never-admitted family unregressed (producer audit) | upstream shape gates | existing wildcard/array cells green | |
+| R1 | private superclass in the same top-level body admits (F1 issue) | WBS superclassEdgeAccessible | P1, P3; cell 1 | RED at d9fee071 (retains), green at cd9e7080 |
+| R2 | imported-prefix gates keep prefixAccessibleToImporter (F1 prompt) | WBS:128, :1388 untouched | fact-cited: sites not edited | WBS:128/:1451 untouched in the bca1fce6..HEAD diff (the conformance charter) |
+| R3 | private `Path` member still excluded when the edge admits (F1 prompt) | WBS onDemandSupplierPresent flow | cell 3 | RED at d9fee071 (retains at the edge), excluded at cd9e7080 |
+| R4 | private superclass outside the top-level body still rejects (F1) | WBS superclassEdgeAccessible fallback | P2; cell 2 | guard green at base and HEAD (P2b's same-file receipt) |
+| R5 | literal-`$` identifier permits entry admits (F2 issue) | WBU:6153 via dottedFormOf | P4; cell 4 | RED at d9fee071, green at cd9e7080 (through the identity lane) |
+| R6 | the mangled conflation never admits (F2, both directions) | WBU:6163-6167 arms | P5a/P5b; cell 5 | RED at d9fee071 (false admit), retained at cd9e7080 |
+| R7a | the `$`-mangle sibling sites :2784/:2998 fixed, not just the flagged site (sweep) | WBU:2779-2798 via declarationInfoOf | P6b; cell 6 | RED at d9fee071 (vacuous admit), retained at cd9e7080 |
+| R7b | the `$`-mangle identity site :3743 fixed (explicit-permits lane) | WBU:3738-3743 via declarationInfoOf | cell 7 | RED at d9fee071 (identity-lane retain), green at cd9e7080 |
+| R19 | the naive `lastIndexOf('$')` simple-name splits fixed at source; the identity-compare defense receipted (round-1 Major 3) | WBU:2779-2783, :2995-2997, :3738-3742 | cell 6; receipt: `siblingResolvesTo` :3015-3017 | the splits replaced by declarationInfoOf at b1c05a6e; the defense receipted |
+| R20 | the implicit-class top-level body divergence receipted, fail-safe direction stated (round-1 Major 4) | WBS sameTopLevelBody fallback | fact-cited NA: TextLayer16:104-116 (ic3); retain, never false-admit; java25-lane residual | the fallback receipted (the conformance charter); the residual registered |
+| R8 | construction reuses the existing dottedFormOf (F2 prompt) | WBU dottedFormOf overload | fact-cited: reuse (NA-1) | dottedFormOf(file, info) at all four sites (the conformance charter) |
+| R9 | canonical built without doubling the package (F3 issue) | WBU:6160-6161 deleted | P7 premise; cells 4/8/9 (cell 7 is the :3387 identity lane and does not pin the canonical arm) | canonical arm deleted at b1c05a6e; cells 4/8/9 green at cd9e7080 |
+| R10 | cross-package entries keep rejecting in unnamed modules (F3 both fields) | WBU samePackage conjunction | P7; cell 8 | guard green pre/post repair; the repaired fixture pins the entry match (R27) |
+| R11 | named-module cross-package admission registered as residual (F3) | javadoc + PR residual register | P8 | the residual registered in the matcher javadoc + the PR body |
+| R12 | javadoc at :6037-6039 corrected (F3 issue) | WBU:6036-6043 | stale-prose audit row | rewritten at b1c05a6e (the conformance charter verified) |
+| R13 | same-package checks unchanged (F3 prompt) | WBU:6163-6167 | NA-3; existing cells green | the three anyMatch arms untouched; the suite green at cd9e7080 |
+| R14 | facts-derived kind-paired implements names at the four sites (F4) | WBU wrapper + 4 sites | P10; cell 10 (cross-file layout, the :5307 arm); the :5277/:5367/:5395 swaps verified in the plan-conformance review against the finding's four-site list (round-4 minor 2: all three named so the checklist cannot skip :5367; three of the four swaps carry no behavioral pin — existing cells exercise those arms only with unannotated entries — receipted under the line-economy fold) | RED at d9fee071, green at cd9e7080; all four sites swapped (no fifth caller) |
+| R15 | interface prefixes keep the extends read (F4 both fields) | wrapper's interface branch | fact-cited NA: WBU:5596-5600 + the wrapper branch + the finding's own instruction; behavioral pin: the existing q17ba cell (ODSR:1303-1329) exercises the interface-prefix extends read and must stay green | q17ba green at cd9e7080 (the suite) |
+| R16 | textual fallback preserved for unowned files (F4 prompt) | wrapper's null-facts branch | NA-2 | the wrapper's null-facts branch (the conformance charter) |
+| R17 | admit the valid hierarchy, then exclude the private member (F4 expected) | the lane flow | cell 11 | RED at d9fee071 (retains at the edge), excluded at cd9e7080 |
+| R18 | the #399 never-admitted family unregressed (producer audit) | upstream shape gates | existing wildcard/array cells green | ODSR:2561/:2658/:2689 green at cd9e7080 |
 
 ## Cells (11 + shared builders), `WildcardOnDemandSupplierRungTest`
 
@@ -750,19 +750,19 @@ javac-rejected list.
 
 | req | requirement | code location | probe / evidence | observed |
 |-----|-------------|---------------|------------------|----------|
-| R21 | every entry resolves to a direct subtype before the prefix match (F5 both fields) | the matcher's every-entry loop | P13; cell 12 | |
-| R22 | no two entries resolve to the same declaration (F5) | the loop's fresh matcher-lane identity dedup | cell 16 (behavioral pin; the :3433-3435 precedent is the occurrence lane's twin) | |
-| R23 | the locality rule applies to every resolved entry (F6 issue) | the every-entry loop + the permitsEntrySources same-package universe (WBU:4385) — the mechanism, not a conjunct (round-5 major 3) | P14; cell 13 | |
-| R24 | a single valid matching entry stays admitted (F5 prompt) | the loop + anyMatch conjunction | cell 4 green through the identity lane | |
-| R25 | same-package single-entry clauses stay admitted (F6 prompt) | unchanged anyMatch arms | existing same-package cells green | |
-| R26 | the named-module admission stays the registered residual (F6 prompt's gate) | the fail-closed loop + the residual | P8; the F3 residual row | |
-| R26b | the P9 class-p shape (a fully-valid nested p.p.Child beside a match) registers as the false-DEFINITE residual (round-5 blocker 1) | the entry matcher's missing scope-precedence model | P9/P13 receipts; routed to the FLPATH-5124 family | |
-| R26c | the loop's blank-package branch (the isBlank guard) is receipted untested (round-5 minor 5) | the copied :3410 shape | fact-cited: the guarded construction is fail-closed by construction (`.Child` never matches) — the P12-class receipt | |
-| R27 | cell 8 pins the cross-package conjunct's mechanism, not the A6 abstention (risk-lens round-1 finding 3) | cell 8's fixture: `import p.Base;` + unqualified extends | the pre-fix fixture abstains at the T-4 qualified-head boundary; the fixed fixture forces the entry match | |
-| R28 | the sealedSuperinterfaceAdmits entry-gate javadoc states the post-F4 caller truth (risk-lens round-1 finding 1) | WBU:5830-5835 reworded | the escaped `\u003F`/array divergence registered as the residual (probe: parse-clean, attribution-rejected) | |
-| R29 | the class-prefix binary-implements over-decline is registered (risk-lens round-1 finding 2) | the unresolvableImplementsRetains javadoc note | probe: `implements Serializable` compiles clean; the retain is the fail-closed direction; the pin cell is the residual's follow-up | |
-| R34 | the matcher's javadoc gains the every-entry validation contract (round-5 minor 6: "must LIST one of..." alone goes stale post-fix) | WBU:6090-6106 rewritten | the F5/F6 fold | |
-| R35 | the samePackage-conjunct residual comment gains the every-entry loop's terms (round-5 minor 6) | WBU:6210-6213 rewritten | the F5/F6 fold | |
+| R21 | every entry resolves to a direct subtype before the prefix match (F5 both fields) | the matcher's every-entry loop | P13; cell 12 | RED at c7742212 (admits), retained at cd9e7080 |
+| R22 | no two entries resolve to the same declaration (F5) | the loop's fresh matcher-lane identity dedup | cell 16 (behavioral pin; the :3433-3435 precedent is the occurrence lane's twin) | RED at c7742212, retained at cd9e7080 (cell 16) |
+| R23 | the locality rule applies to every resolved entry (F6 issue) | the every-entry loop + the permitsEntrySources same-package universe (WBU:4385) — the mechanism, not a conjunct (round-5 major 3) | P14; cell 13 | RED at c7742212 (admits), retained at cd9e7080 |
+| R24 | a single valid matching entry stays admitted (F5 prompt) | the loop + anyMatch conjunction | cell 4 green through the identity lane | green at cd9e7080 |
+| R25 | same-package single-entry clauses stay admitted (F6 prompt) | unchanged anyMatch arms | existing same-package cells green | the suite green at cd9e7080 |
+| R26 | the named-module admission stays the registered residual (F6 prompt's gate) | the fail-closed loop + the residual | P8; the F3 residual row | the residual registered (the javadoc + the PR body) |
+| R26b | the P9 class-p shape (a fully-valid nested p.p.Child beside a match) registers as the false-DEFINITE residual (round-5 blocker 1) | the entry matcher's missing scope-precedence model | P9/P13 receipts; routed to the FLPATH-5124 family | registered (the residual register) |
+| R26c | the loop's blank-package branch (the isBlank guard) is receipted untested (round-5 minor 5) | the copied :3410 shape | fact-cited: the guarded construction is fail-closed by construction (`.Child` never matches) — the P12-class receipt | receipted (the guarded construction copied verbatim) |
+| R27 | cell 8 pins the cross-package conjunct's mechanism, not the A6 abstention (risk-lens round-1 finding 3) | cell 8's fixture: `import p.Base;` + unqualified extends | the pre-fix fixture abstains at the T-4 qualified-head boundary; the fixed fixture forces the entry match | repaired at c7742212 (RED batch); green pre/post |
+| R28 | the sealedSuperinterfaceAdmits entry-gate javadoc states the post-F4 caller truth (risk-lens round-1 finding 1) | WBU:5830-5835 reworded | the escaped `\u003F`/array divergence registered as the residual (probe: parse-clean, attribution-rejected) | rewritten at fc76888e (the risk-lens charter verified) |
+| R29 | the class-prefix binary-implements over-decline is registered (risk-lens round-1 finding 2) | the unresolvableImplementsRetains javadoc note | probe: `implements Serializable` compiles clean; the retain is the fail-closed direction; the pin cell is the residual's follow-up | registered at fc76888e (unresolvableImplementsRetains javadoc) |
+| R34 | the matcher's javadoc gains the every-entry validation contract (round-5 minor 6: "must LIST one of..." alone goes stale post-fix) | WBU:6090-6106 rewritten | the F5/F6 fold | rewritten at fc76888e |
+| R35 | the samePackage-conjunct residual comment gains the every-entry loop's terms (round-5 minor 6) | WBU:6210-6213 rewritten | the F5/F6 fold | rewritten at fc76888e |
 
 Mechanical pre-push budget (owner-ruled 2026-12-29, the all-lanes
 ruling): the measured src-only gross at the 3f81fb6b head is 7,201;
@@ -881,9 +881,9 @@ rejected in a type context — JLS 9.6.4.1), and the
 
 | req | requirement | code location | probe / evidence | observed |
 |-----|-------------|---------------|------------------|----------|
-| R30 | a non-TYPE_USE-annotated supertype entry retains, both clauses (F7) | the never-admitted gate family | P15; cells 14/15 | |
-| R31 | the provability is per-annotation and fail-closed (F7 fix design) | the index's TYPE_USE set + lookup | the disagreeing-pair rule; cell 14's no-@Target shape | |
-| R32 | legal TYPE_USE annotations keep admitting (F7's constraint) | the proof's pass arm | cell 10 green through the proof | |
-| R33 | binary TYPE_USE annotations register as the safe-direction residual (F7) | the residual row + javadoc | fact-cited: unresolvable spellings are unprovable by construction | |
-| R33b | the two @Deprecated cells' fixtures get the owner-sanctioned TYPE_USE-marker swap (the ruling retires the lane-scoping residual; the false DEFINITEs are removed, not receipted) | the two fixtures' 2-line edits | P16 (pinned-JDK verbatim); the shadowing intent preserved | |
-| R33c | the supplier sites' empty-means-absent semantics carry present-but-never-admitted retains (design-review blocker 1) | the four F4 sites + the :5904/:5406 hazard receipts | cells 14/15 + cell 11's supplier-lane reachability | |
+| R30 | a non-TYPE_USE-annotated supertype entry retains, both clauses (F7) | the never-admitted gate family | P15; cells 14/15 | RED at c7742212 (both admit), retained at cd9e7080 |
+| R31 | the provability is per-annotation and fail-closed (F7 fix design) | the index's TYPE_USE set + lookup | the disagreeing-pair rule; cell 14's no-@Target shape | cell 14 retained at cd9e7080 (the shape dispositions landed) |
+| R32 | legal TYPE_USE annotations keep admitting (F7's constraint) | the proof's pass arm | cell 10 green through the proof | green at cd9e7080 (the proof's pass arm) |
+| R33 | binary TYPE_USE annotations register as the safe-direction residual (F7) | the residual row + javadoc | fact-cited: unresolvable spellings are unprovable by construction | registered (the wrapper javadoc + the PR body) |
+| R33b | the two @Deprecated cells' fixtures get the owner-sanctioned TYPE_USE-marker swap (the ruling retires the lane-scoping residual; the false DEFINITEs are removed, not receipted) | the two fixtures' 2-line edits | P16 (pinned-JDK verbatim); the shadowing intent preserved | swapped at c7742212 (all five fixtures green through cd9e7080) |
+| R33c | the supplier sites' empty-means-absent semantics carry present-but-never-admitted retains (design-review blocker 1) | the four F4 sites + the :5904/:5406 hazard receipts | cells 14/15 + cell 11's supplier-lane reachability | the shape-gate conjuncts landed at fc76888e; cells 14/15/11 retained through the supplier lane at cd9e7080 |
