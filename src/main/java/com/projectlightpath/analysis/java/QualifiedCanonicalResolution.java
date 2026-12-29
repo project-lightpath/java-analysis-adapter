@@ -135,14 +135,13 @@ final class QualifiedCanonicalResolution {
     String root = qualifiedName.substring(0, dot);
     // The facts-gated decline, closed by the consult: a file the
     // mirror provably compiled clean resolves through the decoded
-    // views (a decoded same-CU/enclosing member, inherited-member, or
-    // same-package namesake PROVES the shadow — UNRESOLVED); none —
-    // the qualified canonical resolves and the arms below run
-    // facts-first. The blanket escape view (the pre-#425 boolean's
-    // own gate) is the fold's first conjunct, so import-position
-    // escapes stay javac-grounded and never map UNRESOLVED here. The
-    // NULL-scanner lane keeps the decline (mirror-unavailable by
-    // construction — the TL16 capture's null-wrapper residual).
+    // views (a decoded namesake PROVES the shadow — UNRESOLVED);
+    // none — the qualified canonical resolves and the arms below run
+    // facts-first. The blanket escape view is the fold's first
+    // conjunct, so import-position escapes stay javac-grounded and
+    // never map UNRESOLVED here. The NULL-scanner lane keeps the
+    // decline (mirror-unavailable by construction — the TL16
+    // capture's null-wrapper residual).
     if (EscapeResolutionConsult.factsGatedDeclineStands(
             scanner, file, ownerTypeName, root)) {
       return Verdict.UNRESOLVED;
