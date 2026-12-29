@@ -1567,10 +1567,14 @@ final class WildcardBindingSuppliers {
     // The staticEligible gate mirrors the direct-member branch:
     // conditional on staticRequired. REGISTERED RESIDUAL: every
     // in-tree caller passes staticRequired=true (the two static
-    // on-demand consult lanes); the false arm — an inherited
-    // NON-STATIC member type recorded as a supplier through a
-    // type-import-on-demand — has no in-tree caller today and rides
-    // the S2b type-on-demand lane that will call it.
+    // on-demand consult lanes); the false arm has no in-tree caller
+    // and CAN have none — a plain type-import-on-demand imports
+    // DECLARED nested types only (JLS 7.5.2; javac-probed: the
+    // inherited-member shape compiles clean through a plain
+    // import), so no lane can legitimately reach an inherited
+    // member through this consult. The arm stays for the predicate's
+    // own symmetry; the guard's type-prefix path reads DIRECT
+    // members only (the 7.5.2-vs-7.5.4 asymmetry).
     return InheritedSuperclassResolution.isInheritedIntoPackage(scanner,
             resolved.file(), member, prefixType.file().packageName())
         && importableToImporter(resolved.file(), member, importerPackage)

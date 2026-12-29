@@ -1268,6 +1268,19 @@ final class WildcardOnDemandSupplierRungTest {
             + "}\n");
     write(root, "demo/Usage.java",
         usage("import p.GoodChild.*;\nimport jakarta.ws.rs.*;\n"));
+    // The implements READER pinned directly beside the composed call
+    // (the cell's requirement IS the textual slice boundary — the
+    // composed list is a value, never a read).
+    SourceMetadataScanner yScan =
+        scanner("q17y-implements-parse-boundary", root);
+    WildcardBindingUniverse.ResolvedType yChild =
+        WildcardBindingUniverse.resolveDotted(yScan, "p.GoodChild");
+    Assertions.assertNotNull(yChild,
+        "the fixture's prefix must resolve: p.GoodChild");
+    Assertions.assertEquals(List.of("I"),
+        WildcardBindingUniverse.implementsNames(yChild,
+            WildcardBindingUniverse.preparedHeaderOf(yChild)),
+        "the implements slice reads exactly [I]");
     Assertions.assertFalse(
         sealedSuperinterfaceAdmits("q17y-implements-parse-boundary",
             root, "p.GoodChild", List.of("I")),
@@ -1635,7 +1648,27 @@ final class WildcardOnDemandSupplierRungTest {
     // annotation carries @Target(ElementType.TYPE_USE)); the
     // facts-first entry strips the annotation by tree descent and
     // resolves, so the shape clears (the over-decline stays
-    // fallback-scoped).
+    // fallback-scoped). The FACTS entry pinned directly: the strip
+    // is the facts-lane behavior — the always-textual reader keeps
+    // the annotation, so the composed list is a value here and the
+    // parsed entry is the observable.
+    SourceMetadataScanner annotScan =
+        scanner("q17bh-annot-qualified-implements", annotRoot);
+    WildcardBindingUniverse.ResolvedType annotChild =
+        WildcardBindingUniverse.resolveDotted(annotScan, "p.Child");
+    Assertions.assertNotNull(annotChild,
+        "the fixture's prefix must resolve: p.Child");
+    PermitsAstIndex.TypeFacts annotFacts =
+        WildcardBindingUniverse.parsedFactsAt(annotChild.file(),
+            annotChild.declarationStart());
+    Assertions.assertNotNull(annotFacts,
+        "the fixture's prefix must be index-owned: p.Child");
+    Assertions.assertEquals(1, annotFacts.implementsEntries().size(),
+        "the facts entry carries exactly one implements target");
+    Assertions.assertEquals("I",
+        annotFacts.implementsEntries().get(0).spelling(),
+        "the facts-first entry STRIPS the type-use annotation —"
+            + " the spelling is exactly I");
     Assertions.assertTrue(
         sealedSuperinterfaceAdmits("q17bh-annot-qualified-implements",
             annotRoot, "p.Child", List.of("I")),
@@ -4833,6 +4866,15 @@ final class WildcardOnDemandSupplierRungTest {
             + " (probed; JLS 7.5.1/6.5.2) — the type-first "
             + " classification blocks the package reading and the "
             + " consult retains");
+    // The defense-in-depth unit probes (the production call path
+    // always passes a simple identifier): a DOTTED and an EMPTY
+    // qualifier return false without the JDK resolution call.
+    Assertions.assertFalse(
+        WildcardBindingUniverse.javaLangTypeBindsQualifier("a.b"),
+        "a dotted qualifier never names a java.lang type");
+    Assertions.assertFalse(
+        WildcardBindingUniverse.javaLangTypeBindsQualifier(""),
+        "an empty qualifier never names a java.lang type");
   }
 
   /**
@@ -5253,6 +5295,16 @@ final class WildcardOnDemandSupplierRungTest {
             "p.Child", "Path", true, null),
         "the three-hop cyclic hierarchy terminates with the bounded "
             + " retain — the seeded set breaks the re-entrant arc");
+    // The walk-lane gate and the enclosing gate run the same cyclic
+    // fixture — every consult the batch touched must terminate.
+    Assertions.assertNotNull(
+        WildcardBindingUniverse.levelInheritedVerdict(scan, childFile,
+            "p.Child", "Path"),
+        "the walk lane terminates over the cyclic hierarchy");
+    Assertions.assertNotNull(
+        WildcardBindingUniverse.enclosingInheritedScopeType(scan,
+            childFile, "p.Child", "Path", new HashSet<>()),
+        "the enclosing consult terminates over the cyclic hierarchy");
   }
 
   /**

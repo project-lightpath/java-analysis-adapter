@@ -659,6 +659,17 @@ final class WildcardBindingUniverse {
       SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType resolved,
       Set<String> guarded) {
+    // The parse-error conjunct (the suppliers twin's own discipline,
+    // hierarchyEdgesValid's header check): a parse-broken resolved
+    // header makes the whole compilation rejected — the gate
+    // rejects, keeping the two sibling consults in agreement on
+    // identical input. Missing facts proceed textually (a POSITIVE
+    // error fact fires).
+    PermitsAstIndex.TypeFacts resolvedFacts =
+        parsedFactsAt(resolved.file(), resolved.declarationStart());
+    if (resolvedFacts != null && resolvedFacts.parseErrorsInHeader() > 0) {
+      return true;
+    }
     SourceMetadataScannerState.TypeInfo info = null;
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(resolved.file())) {
@@ -6735,15 +6746,26 @@ final class WildcardBindingUniverse {
    * the qualifier resolves against in-scope names before the
    * package; the probed TYPE scope sources at the permits clause,
    * pinned 17.0.21.1+2): a SINGLE-TYPE import naming the qualifier
-   * (F1); a TOP-LEVEL type — same-CU (H7b), same-package (G2), or
-   * in an on-demand-imported package (G1, top-level only — an
-   * on-demand import brings in no nested types, probed H6); a
+   * (F1); a STATIC import — single-static of a TYPE member (the
+   * kind gate: a FIELD import never affects the classification,
+   * JLS 6.5.2; the unknown kind retains), static-on-demand of an
+   * accessible static member INCLUDING the one-level inherited set
+   * (JLS 7.5.4; the deeper chain retains per the family's
+   * unenumerable-set discipline); a TOP-LEVEL type — same-CU (H7b),
+   * same-package (G2), or in an on-demand-imported PACKAGE (G1,
+   * top-level only — an on-demand import brings in no nested types,
+   * probed H6); a TYPE-IMPORT-ON-DEMAND from a TYPE (JLS 7.5.2/6.5.2
+   * — the type prefix's accessible member types, DIRECT members
+   * only, the 7.5.2-vs-7.5.4 asymmetry); the IMPLICIT java.lang
+   * on-demand import (JLS 7.5.1, the JDK-resolution consult); a
    * MEMBER type of the sealed declaration's ENCLOSING CHAIN, same
    * physical file (H2b — including the implicit class of a compact
    * unit, probed C1); or a TYPE PARAMETER of the sealed declaration
    * or any enclosing level (Tp/Tp2 — JLS 6.3 spans a class's type
    * parameters over the whole declaration INCLUDING nested headers,
-   * unlike its members, probed H4/H5/Ff). NOT in scope at the
+   * unlike its members, probed H4/H5/Ff). A MALFORMED import
+   * (the errorSentinel) retains name-independently on both arms —
+   * the CU is error-typed. NOT in scope at the
    * clause: members of unrelated classes (H1), sibling branches
    * (H3b), the sealed type's own members (H4 — the header precedes
    * the body scope, the JDK-4901280 boundary), inherited members
@@ -6804,12 +6826,19 @@ final class WildcardBindingUniverse {
   /**
    * The STATIC-IMPORT scope source of the qualifier guard (probed
    * PG1/PG2 under the pinned 17.0.21.1+2): a SINGLE-STATIC import
-   * whose last segment names the qualifier (`import static
-   * p.Outer.q;`), or a STATIC-ON-DEMAND import whose prefix type
-   * declares a member named the qualifier (`import static
-   * p.Outer.*;` with `Outer.q`), brings the name into scope — the
-   * package reading is unavailable. NULL import facts retain
-   * (fail-closed, the guard's registered residual).
+   * whose last segment names the qualifier passes the member-KIND
+   * gate (a TYPE member binds — a FIELD import puts a variable in
+   * scope and never affects the package-or-type classification,
+   * JLS 6.5.2; an import naming NO member is error-typed; the
+   * UNKNOWN kind — a binary-only prefix, or a method member the
+   * field reader cannot see — retains, the finding's own
+   * fail-closed directive); a STATIC-ON-DEMAND import consults the
+   * prefix's accessible static member types, the one-level
+   * inherited set included (JLS 7.5.4). A MALFORMED import (the
+   * errorSentinel) retains name-independently — the CU is
+   * error-typed. NULL import facts retain only over import-bearing
+   * text (the narrowed residual: a source with no import text
+   * provably declares no imports).
    */
   private static boolean staticImportNamesQualifier(
       SourceMetadataScanner scanner,
@@ -6889,6 +6918,15 @@ final class WildcardBindingUniverse {
     WildcardBindingUniverse.ResolvedType prefix =
         resolveDotted(scanner, prefixFqn);
     if (prefix == null) {
+      return true;
+    }
+    // The error-typed-prefix conjunct: a prefix whose own header
+    // carries parse errors makes the whole compilation rejected —
+    // the arm retains. Missing facts proceed with the textual reads
+    // (the conjunct fires only on a POSITIVE error fact).
+    PermitsAstIndex.TypeFacts prefixFacts =
+        parsedFactsAt(prefix.file(), prefix.declarationStart());
+    if (prefixFacts != null && prefixFacts.parseErrorsInHeader() > 0) {
       return true;
     }
     if (!directMembersOf(prefix.file(), prefix.declaredName(),
@@ -7017,7 +7055,13 @@ final class WildcardBindingUniverse {
    * and — the STATIC-on-demand form only — the P2c eligibility
    * predicate (JLS 8.10/9.5; a plain type-import-on-demand brings
    * in any accessible member type, static or not, per the
-   * 7.5.2-vs-7.5.4 asymmetry receipt).
+   * 7.5.2-vs-7.5.4 asymmetry receipt — the two import forms
+   * GENUINELY differ on the inherited-member axis too: 7.5.4's
+   * imported-member set includes the inherited members (probed:
+   * the one-level shape rejects), 7.5.2 imports DECLARED nested
+   * types only (probed: the same shape through a plain import
+   * compiles clean) — a future round must not "fix" the plain
+   * form to match the static one).
    */
   private static boolean onDemandMemberAdmits(
       SourceMetadataScannerState.SourceFile file,
@@ -7215,6 +7259,22 @@ final class WildcardBindingUniverse {
         || masked.contains("\\u");
   }
 
+  /**
+   * The NON-STATIC on-demand scope source of the qualifier guard:
+   * the implicit java.lang consult runs FIRST (JLS 7.5.1 — the
+   * binding needs no import statement); a MALFORMED import (the
+   * errorSentinel) retains name-independently; then each explicit
+   * on-demand name takes the TYPE-PREFIX path when it resolves as a
+   * walked type (JLS 7.5.2/6.5.2 — the type name beats the package
+   * interpretation, so a resolved type prefix NEVER falls back to a
+   * package reading for that name; its DIRECT accessible member
+   * types bind, per the 7.5.2-vs-7.5.4 asymmetry — a plain
+   * type-import-on-demand imports declared nested types only, no
+   * inherited set) and the PACKAGE reading otherwise (the
+   * top-level-only rule, probed H6/G1 — an unresolvable prefix
+   * keeps the package fallback; the binary-type-holder residual is
+   * the guard's inherent walked-universe scope).
+   */
   private static boolean onDemandImportedQualifierExists(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
@@ -7281,6 +7341,16 @@ final class WildcardBindingUniverse {
   private static boolean typeOnDemandMemberBinds(
       WildcardBindingUniverse.ResolvedType typePrefix, String qualifier,
       String importerPackage) {
+    // The error-typed-prefix conjunct (the type-prefix arm's own
+    // form): a prefix whose own header carries parse errors makes
+    // the whole compilation rejected — the arm retains, never the
+    // package fallback. Missing facts proceed with the textual
+    // reads (a POSITIVE error fact fires).
+    PermitsAstIndex.TypeFacts prefixFacts =
+        parsedFactsAt(typePrefix.file(), typePrefix.declarationStart());
+    if (prefixFacts != null && prefixFacts.parseErrorsInHeader() > 0) {
+      return true;
+    }
     List<SourceMetadataScannerState.TypeInfo> members =
         directMembersOf(typePrefix.file(), typePrefix.declaredName(),
             typePrefix.declarationStart(), qualifier);
@@ -7325,7 +7395,30 @@ final class WildcardBindingUniverse {
    * same-file/on-demand arms before this consult runs — the arm
    * only ever sees qualifiers no walked-source declaration binds.
    */
-  private static boolean javaLangTypeBindsQualifier(String qualifier) {
+  // Package-private (the redo's unit-probe pair — visibility only,
+  // the declarationPrefixForModifiers precedent): the dotted and
+  // empty qualifier guards are defense-in-depth, unreachable from
+  // the production call path (the qualifier is always a simple
+  // identifier), and the cell pins them directly.
+  //
+  // CATCH POLICY: ClassNotFoundException is the miss case (no such
+  // java.lang type); LinkageError is the defensive lane — a failed
+  // linkage must not crash the scan, and the type is not resolvable
+  // in the runtime either way, so the miss direction is correct.
+  //
+  // JVM-SURFACE APPROXIMATION: the consult resolves java.lang against
+  // the RUNTIME platform classloader (pinned Temurin 17 in the
+  // default lane, 25 in the java25 lane) while the analyzed sources'
+  // compile target may differ — the approximation is safe in the
+  // over-fire direction (an over-fire retains, fail-closed). The
+  // under-fire case is a java.lang type ADDED after the adapter's
+  // JDK (e.g. ScopedValue, 21+) used as a permits qualifier beside a
+  // same-named walked package: the bind is missed and the package
+  // reading can admit over target-rejected source — low likelihood
+  // (the qualifier must collide with a walked package name), a
+  // registered residual of the runtime-JDK consult; no REMOVAL case
+  // exists in 17→25.
+  static boolean javaLangTypeBindsQualifier(String qualifier) {
     if (qualifier.isEmpty() || qualifier.indexOf('.') >= 0) {
       return false;
     }
