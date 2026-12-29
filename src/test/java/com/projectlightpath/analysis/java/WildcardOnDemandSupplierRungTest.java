@@ -3162,4 +3162,109 @@ final class WildcardOnDemandSupplierRungTest {
         "a package declaring no Target keeps the simple-spelling"
             + " meta-annotation — the entry admits");
   }
+
+  /** Decision: a same-package CLASS Target in ANOTHER unit shadows the bare Target meta-annotation too — assertFalse (JLS 6.5 is kind-agnostic: any same-package top-level type named Target outranks every on-demand claimant; the class binding is javac "incompatible types: Target cannot be converted to Annotation"). */
+  @Test
+  void samePackageClassTargetShadowsMetaAnnotationRetains()
+      throws IOException {
+    Path sourceRoot = root("f9-class-target-shadow");
+    write(sourceRoot, "p/Target.java",
+        "package p;\npublic class Target {}\n");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "@Target(java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@interface Mark {}\n"
+            + "interface I {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base implements"
+            + " @Mark I {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-class-target-shadow", sourceRoot,
+            "p.Child"),
+        "a same-package CLASS Target shadows the simple Target"
+            + " binding — Mark's TYPE_USE proof is unestablished"
+            + " and the entry retains");
+  }
+
+  /** Decision: a single-type import of a NON-TYPE_USE zzz.Target DECIDES the meta-binding — assertFalse (JLS 6.4.1: the import outranks every same-package and on-demand claimant; the bound zzz.Target grants no TYPE_USE). */
+  @Test
+  void foreignTargetImportWithoutTypeUseRetains() throws IOException {
+    Path sourceRoot = root("f9-foreign-target-import");
+    write(sourceRoot, "zzz/Target.java",
+        "package zzz;\npublic @interface Target {}\n");
+    write(sourceRoot, "q/Base.java",
+        "package q;\n"
+            + "import zzz.Target;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "@Target(java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@interface Mark {}\n"
+            + "interface I {}\n");
+    write(sourceRoot, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends Base implements"
+            + " @Mark I {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-foreign-target-import", sourceRoot,
+            "q.Child"),
+        "the imported zzz.Target decides the bare Target binding"
+            + " — a non-TYPE_USE import never proves Mark and the"
+            + " entry retains");
+  }
+
+  /** Decision: a single-type import of a scan-proven TYPE_USE zzz.Target resolves the meta-binding — assertTrue (full resolution: proven iff the imported FQN is scan-proven TYPE_USE). */
+  @Test
+  void foreignTargetImportScanProvenTypeUseAdmits() throws IOException {
+    Path sourceRoot = root("f9-foreign-target-typeuse");
+    write(sourceRoot, "zzz/Target.java",
+        "package zzz;\n"
+            + "import java.lang.annotation.ElementType;\n"
+            + "@java.lang.annotation.Target(ElementType.TYPE_USE)\n"
+            + "public @interface Target { ElementType[] value(); }\n");
+    write(sourceRoot, "q/Base.java",
+        "package q;\n"
+            + "import zzz.Target;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "@Target(java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@interface Mark {}\n"
+            + "interface I {}\n");
+    write(sourceRoot, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends Base implements"
+            + " @Mark I {}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("f9-foreign-target-typeuse", sourceRoot,
+            "q.Child"),
+        "the imported FQN is scan-proven TYPE_USE — the"
+            + " meta-binding resolves and the entry admits");
+  }
+
+  /** Decision: a package-declared @interface Target loses to the unit's single-type import of java.lang.annotation.Target — assertTrue (JLS 6.4.1: the import outranks the same-package type; the meta-effect is present). */
+  @Test
+  void importBeatsPackageTargetAdmits() throws IOException {
+    Path sourceRoot = root("f9-import-beats-package-target");
+    write(sourceRoot, "p/Target.java",
+        "package p;\n"
+            + "public @interface Target"
+            + " { java.lang.annotation.ElementType[] value(); }\n");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "import java.lang.annotation.ElementType;\n"
+            + "import java.lang.annotation.Target;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "@Target(ElementType.TYPE_USE)\n"
+            + "@interface Mark {}\n"
+            + "interface I {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base implements"
+            + " @Mark I {}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("f9-import-beats-package-target", sourceRoot,
+            "p.Child"),
+        "the single-type import of java.lang.annotation.Target"
+            + " outranks the same-package Target — the entry"
+            + " admits");
+  }
 }
