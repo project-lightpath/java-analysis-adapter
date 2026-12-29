@@ -2414,8 +2414,9 @@ class JavacQualifierDeclineAuthorityTest {
   @Test
   void importPositionEscapeOverDeclinesTheKind()
       throws IOException {
-    // The INHERITED blanket-detector over-decline, receipted not
-    // re-derived: the escape sits ONLY inside an import - the
+    // The blanket detector fires on the import-position escape too -
+    // an INHERITED over-decline, deliberately not re-derived: the
+    // escape sits ONLY inside an import - the
     // facts-gated consult ADMITS the qualified Service (kind Service,
     // the correct answer) - yet the blanket detector fires and the
     // candidate abstains. R2 pinned as designed.
