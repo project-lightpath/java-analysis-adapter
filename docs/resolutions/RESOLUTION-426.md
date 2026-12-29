@@ -68,4 +68,22 @@ direct responses, never this register).
 
 ## Gates
 
-(pending — the six-gate run at `bb038d86` on helios08)
+Six gates EXIT 0 at the terminal head (`93d6f2a1`), all on helios08
+(clean-build runs; the adapter-coverage recipe reaching the default,
+large-archive, AND sootup executions under the pinned JDKs):
+
+- `make adapter-test` EXIT 0 — the full suite green; the last execution
+  reports 337 tests zero-failure (the lane totals across the three
+  report directories sum with the coverage run's 6,928 executed).
+- `make java-lint` EXIT 0 — zero new findings, zero resolved (the
+  re-derived baseline: the FRS GodClass entry at WMC=48, the QCR CC
+  finding cleared by the REFACTOR extraction).
+- `make adapter-coverage` EXIT 0 — `jacoco:check (coverage-floor)`:
+  "All coverage checks have been met" (the 85% floor).
+- `make java25-e2e` EXIT 0.
+- `make supply-chain-scan` EXIT 0.
+- `make license-inventory` EXIT 0.
+
+(The bb038d86 chain's five green lanes + the java-lint failure that
+opened the R10 Form A restructuring are receipted in REFACTOR_01's
+commit message.)
