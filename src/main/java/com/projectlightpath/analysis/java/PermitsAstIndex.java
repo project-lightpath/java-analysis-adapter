@@ -355,9 +355,30 @@ final class PermitsAstIndex {
       }
     }
     List<String> importedTargetFqns = List.copyOf(targetImports);
+    // The bare TYPE_USE binding evidence (JLS 6.4.1/7.5.4): the unit
+    // must single-static-import EXACTLY the enum constant — read
+    // from the unit's ImportFacts so a FIELD-alias import of the
+    // same simple name establishes nothing (javac rejects its use
+    // as an annotation value) and NO import (a wildcard static
+    // import, an inherited static field, a same-package supply)
+    // stays unproven, fail-closed. IDENTICAL re-imports collapse
+    // (JLS 7.5.4), DISTINCT same-named imports stay competing
+    // (javac-rejected).
+    java.util.Set<String> typeUseImports = new java.util.LinkedHashSet<>();
+    for (ImportFact fact : unitImports) {
+      if (fact.staticImport() && !fact.onDemand()
+          && !fact.errorSentinel()
+          && fact.qualifiedName().endsWith(".TYPE_USE")) {
+        typeUseImports.add(fact.qualifiedName());
+      }
+    }
+    boolean unitImportsElementTypeTypeUse = typeUseImports.size() == 1
+        && typeUseImports.contains(
+            "java.lang.annotation.ElementType.TYPE_USE");
     for (Tree member : cut.getTypeDecls()) {
       collectAnnotationTargets(member, cut, prefix, pkg,
-          unitDeclaresTarget, importedTargetFqns, targets);
+          unitDeclaresTarget, unitImportsElementTypeTypeUse,
+          importedTargetFqns, targets);
     }
     return targets;
   }
@@ -395,6 +416,7 @@ final class PermitsAstIndex {
   private static void collectAnnotationTargets(
       Tree tree, CompilationUnitTree cut,
       String dottedPrefix, String pkg, boolean unitDeclaresTarget,
+      boolean unitImportsElementTypeTypeUse,
       List<String> importedTargetFqns,
       List<AnnotationTargetFact> targets) {
     if (!(tree instanceof ClassTree declaration)) {
@@ -410,7 +432,8 @@ final class PermitsAstIndex {
       boolean[] openSimpleTarget = { false };
       boolean[] simpleSpelling = { false };
       boolean typeUse = targetsTypeUse(declaration,
-          unitDeclaresTarget, importedTargetFqns,
+          unitDeclaresTarget, unitImportsElementTypeTypeUse,
+          importedTargetFqns,
           openSimpleTarget, simpleSpelling);
       targets.add(new AnnotationTargetFact(simple, dotted, relative,
           typeUse, openSimpleTarget[0], simpleSpelling[0],
@@ -418,7 +441,8 @@ final class PermitsAstIndex {
     }
     for (Tree member : declaration.getMembers()) {
       collectAnnotationTargets(member, cut, dotted + ".", pkg,
-          unitDeclaresTarget, importedTargetFqns, targets);
+          unitDeclaresTarget, unitImportsElementTypeTypeUse,
+          importedTargetFqns, targets);
     }
   }
 
@@ -720,23 +744,31 @@ final class PermitsAstIndex {
 
   /**
    * True when the {@code @interface} declaration's {@code @Target}
-   * includes TYPE_USE (the bare/member, assignment, array-member,
-   * qualified-chain, and static-imported-identifier shapes all read;
-   * every other shape is UNPROVEN — the consult retains). The BARE
-   * {@code Target} spelling is proven only when the binding is
-   * DECIDED at the unit level: a same-CU annotation type outranks
-   * every import (JLS 6.4.1) and the fact reads typeUseTargeted=false
-   * (the C2 pre-pass), while a single-type Target import decides the
-   * binding (the fact carries the imported FQNs; the index consult
-   * resolves them). With NO Target import the binding is OPEN
-   * ({@code openSimpleTarget}) — a same-package top-level Target of
-   * ANY kind in ANOTHER compilation unit outranks every on-demand
-   * claimant (JLS 6.5, kind-agnostic), and the scan-wide consult at
-   * the index build decides. QUALIFIED spellings are never open — a
-   * same-package Target cannot shadow them.
+   * includes TYPE_USE (the member, assignment, array-member,
+   * qualified-chain, and static-import-evidenced identifier shapes
+   * all read; every other shape is UNPROVEN — the consult retains).
+   * The BARE {@code TYPE_USE} identifier is proven only when the
+   * unit's single-static-import facts establish the
+   * {@code java.lang.annotation.ElementType.TYPE_USE} binding: a
+   * same-named FIELD-alias import is javac-rejected as an
+   * annotation value, and a WILDCARD static import of ElementType
+   * (a legal supplier of the constant) is REGISTERED RESIDUAL —
+   * unproven, fail-closed. The BARE {@code Target} spelling is
+   * proven only when the binding is DECIDED at the unit level: a
+   * same-CU annotation type outranks every import (JLS 6.4.1) and
+   * the fact reads typeUseTargeted=false (the C2 pre-pass), while a
+   * single-type Target import decides the binding (the fact carries
+   * the imported FQNs; the index consult resolves them). With NO
+   * Target import the binding is OPEN ({@code openSimpleTarget}) —
+   * a same-package top-level Target of ANY kind in ANOTHER
+   * compilation unit outranks every on-demand claimant (JLS 6.5,
+   * kind-agnostic), and the scan-wide consult at the index build
+   * decides. QUALIFIED spellings are never open — a same-package
+   * Target cannot shadow them.
    */
   private static boolean targetsTypeUse(ClassTree declaration,
       boolean unitDeclaresTarget,
+      boolean unitImportsElementTypeTypeUse,
       List<String> importedTargetFqns,
       boolean[] openSimpleTarget, boolean[] simpleSpelling) {
     for (AnnotationTree annotation
@@ -753,7 +785,7 @@ final class PermitsAstIndex {
         openSimpleTarget[0] = true;
       }
       for (Tree argument : annotation.getArguments()) {
-        if (readsTypeUse(argument)) {
+        if (readsTypeUse(argument, unitImportsElementTypeTypeUse)) {
           simpleSpelling[0] = type.equals("Target");
           return true;
         }
@@ -762,10 +794,19 @@ final class PermitsAstIndex {
     return false;
   }
 
-  /** The TYPE_USE read over one @Target argument tree shape. */
-  private static boolean readsTypeUse(Tree argument) {
+  /**
+   * The TYPE_USE read over one @Target argument tree shape. The
+   * BARE identifier is proven only by the unit-level
+   * {@code unitImportsElementTypeTypeUse} evidence — the DIRECT
+   * single-static import of the enum constant, never a same-named
+   * field alias (javac: "an enum annotation value must be an enum
+   * constant").
+   */
+  private static boolean readsTypeUse(Tree argument,
+      boolean unitImportsElementTypeTypeUse) {
     if (argument instanceof AssignmentTree assignment) {
-      return readsTypeUse(assignment.getExpression());
+      return readsTypeUse(assignment.getExpression(),
+          unitImportsElementTypeTypeUse);
     }
     if (argument instanceof NewArrayTree array) {
       // A DIMENSION-ONLY array creation (new ElementType[0]) carries a
@@ -774,23 +815,26 @@ final class PermitsAstIndex {
         return false;
       }
       for (Tree initializer : array.getInitializers()) {
-        if (readsTypeUse(initializer)) {
+        if (readsTypeUse(initializer, unitImportsElementTypeTypeUse)) {
           return true;
         }
       }
       return false;
     }
     if (argument instanceof IdentifierTree identifier) {
-      return identifier.getName().contentEquals("TYPE_USE");
+      return unitImportsElementTypeTypeUse
+          && identifier.getName().contentEquals("TYPE_USE");
     }
-    return argument instanceof MemberSelectTree memberSelect
-        && memberSelect.getIdentifier().contentEquals("TYPE_USE")
-        // The qualifier must be an ElementType (the constant-alias
-        // shape is javac-rejected: "an enum annotation value must be
-        // an enum constant" — probe p19); the bare TYPE_USE identifier
-        // stays proven (a compiling bare TYPE_USE IS the
-        // static-imported member).
-        && qualifierIsElementType(memberSelect.getExpression());
+    if (argument instanceof MemberSelectTree memberSelect
+        && memberSelect.getIdentifier().contentEquals("TYPE_USE")) {
+      // The qualifier must be an ElementType (the constant-alias
+      // shape is javac-rejected: "an enum annotation value must be
+      // an enum constant"); the QUALIFIED spelling carries its own
+      // qualifier discipline below and never needs the unit's
+      // static-import evidence.
+      return qualifierIsElementType(memberSelect.getExpression());
+    }
+    return false;
   }
 
   /**

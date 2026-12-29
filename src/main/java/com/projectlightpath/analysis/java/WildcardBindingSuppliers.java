@@ -431,8 +431,12 @@ final class WildcardBindingSuppliers {
    * The superclass AND implements-target edge's accessibility from the
    * PREFIX's DECLARATION scope: private access inside the shared
    * top-level body is legal (JLS 6.6.1); PROTECTED access through the
-   * prefix's subclass scope admits (JLS 6.6.2); every other shape
-   * falls to the import discipline against the prefix's package.
+   * prefix's subclass scope admits (JLS 6.6.2); the resolved
+   * declaration's own containment chain admits against the prefix's
+   * package; and an edge resolved through an IMPORT QUALIFIER admits
+   * on the validated qualifier path (the last arm — JLS 6.6.2: a
+   * public member is accessible through an accessible qualifier even
+   * when the member's own declaring class is not).
    */
   static boolean superclassEdgeAccessible(
       SourceMetadataScanner scanner,
@@ -450,9 +454,55 @@ final class WildcardBindingSuppliers {
             scanner, resolved, prefixType, inProgress)) {
       return true;
     }
-    return prefixAccessibleToImporter(resolved.file(),
+    if (prefixAccessibleToImporter(resolved.file(),
         resolved.declarationStart(),
-        prefixType.file().packageName());
+        prefixType.file().packageName())) {
+      return true;
+    }
+    return importQualifierPathAdmits(scanner, resolved, prefixType,
+        inProgress);
+  }
+
+  /**
+   * The IMPORT-QUALIFIER path arm (JLS 6.6.2): a member type the
+   * occurrence resolved through a single-static import is accessible
+   * when the PATH validates — the qualifier's whole containment
+   * chain is accessible from the importer, the member is accessible
+   * to the importer, and the qualifier supplies the member (its own
+   * body or its single-level superclass) — even when the member's
+   * DECLARING chain (a package-private enclosing class) would fail
+   * the plain positional walk. The path is validated by re-running
+   * the ONE kind consult: a TYPE decision carrying THIS resolved
+   * declaration was minted only through the validated path, and an
+   * UNKNOWN decision (an unresolvable or inaccessible qualifier, a
+   * competing import, an unenumerable hierarchy) admits nothing —
+   * fail-closed. The spelling is the resolved declaration's own last
+   * {@code $}-segment, so a literal-{@code $} identifier never
+   * matches an import and the arm retains.
+   */
+  private static boolean importQualifierPathAdmits(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType resolved,
+      WildcardBindingUniverse.ResolvedType prefixType,
+      Set<String> inProgress) {
+    String declared = resolved.declaredName();
+    int lastSegment = declared.lastIndexOf('$');
+    String spelling = lastSegment < 0 ? declared
+        : declared.substring(lastSegment + 1);
+    if (spelling.isEmpty()) {
+      return false;
+    }
+    for (String prefix : WildcardBindingResolution
+        .wellFormedSingleStaticPrefixes(prefixType.file(), spelling)) {
+      KindDecision decision = singleStaticImportKindDecisionResolving(
+          scanner, prefixType.file(), prefix, spelling, inProgress);
+      if (decision.kind() == StaticImportKind.TYPE
+          && decision.declaration() != null
+          && decision.declaration().equals(resolved)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
