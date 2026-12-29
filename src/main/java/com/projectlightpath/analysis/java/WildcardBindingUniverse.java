@@ -6485,8 +6485,22 @@ final class WildcardBindingUniverse {
     // entry RESOLVES to the prefix's own declaration: a
     // same-simple-name nested sibling matching `permits Child` is
     // the top-level Child, never the prefix (the identity decides).
-    String prefixIdentity =
-        prefixType.file().path() + "#" + prefixType.declarationStart();
+    return permittedEntryIsPrefix(permitted, entryIdentities,
+        prefixType.file().path() + "#" + prefixType.declarationStart(),
+        samePackage, prefixSimple, prefixDotted, prefixPackageRelative);
+  }
+
+  /**
+   * The identity-bound permits match: true when any permitted
+   * entry's spelling names the prefix AND its RESOLVED identity
+   * equals the prefix's own declaration (the
+   * {@code permitsEntryIdentity} form: path + "#" + start).
+   */
+  private static boolean permittedEntryIsPrefix(
+      List<String> permitted, List<String> entryIdentities,
+      String prefixIdentity, boolean samePackage,
+      String prefixSimple, String prefixDotted,
+      String prefixPackageRelative) {
     for (int i = 0; i < permitted.size(); i++) {
       String entry = permitted.get(i);
       if (samePackage
