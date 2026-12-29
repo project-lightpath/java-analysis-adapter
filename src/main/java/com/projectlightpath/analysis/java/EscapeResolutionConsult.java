@@ -82,20 +82,32 @@ final class EscapeResolutionConsult {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String ownerTypeName, String simpleName) {
-    // A QUALIFIED spelling is never shadowed by a simple name (JLS
-    // 6.5.5.1 — qualified references bypass simple-name scope), so
-    // the decoded simple-name probes do not apply; the arms' dotted
-    // paths are escape-insensitive and the lift proceeds.
-    if (simpleName != null && simpleName.indexOf('.') >= 0) {
-      return false;
-    }
     if (!MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
       return false;
+    }
+    // A QUALIFIED spelling's shadow surface is the QUALIFIER lane (a
+    // type owning the prefix) — outside this fold's simple-name
+    // probes; the blanket decline STANDS for dotted args (the
+    // pre-consult behavior — no resolved cell needs the dotted lift;
+    // decline-first).
+    if (simpleName == null || simpleName.indexOf('.') >= 0) {
+      return true;
+    }
+    // An ESCAPE-SPELLED argument (a raw backslash — an extends or
+    // parent spelling harvested from escape-bearing text) can never
+    // match the decoded mirror names; the decline stands.
+    if (simpleName.indexOf('\\') >= 0) {
+      return true;
     }
     if (!blindnessLifted(scanner, file)) {
       return true;
     }
     return decodedFileDeclaresTypeNamed(scanner, file, ownerTypeName, simpleName)
+        // An escape-bearing same-package sibling the mirror cannot
+        // decode has an unprovable namesake set — fail closed (this
+        // fold is entered only for an escape-bearing requesting
+        // file; a decline, never a mint).
+        || RepositoryEscapeResolution.unliftedEscapeSiblingPresent(scanner, file)
         || decodedSamePackageNamesake(scanner, file, simpleName);
   }
 

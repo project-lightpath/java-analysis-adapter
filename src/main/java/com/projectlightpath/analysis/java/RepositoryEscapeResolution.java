@@ -128,6 +128,21 @@ final class RepositoryEscapeResolution {
             && !EscapeResolutionConsult.blindnessLifted(scanner, candidate));
   }
 
+  /**
+   * TRUE when some same-package sibling carries a raw eligible
+   * escape (lifted or not — the VETO lane opens for lifted siblings
+   * too: their decoded views are exactly what the veto serves).
+   */
+  static boolean escapeSiblingPresent(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    return scanner.files().stream()
+        .filter(candidate -> candidate.packageName().equals(file.packageName()))
+        .filter(candidate -> !candidate.typeName().equals(file.typeName()))
+        .anyMatch(candidate -> MintArbitrationImportGuards
+            .unicodeEscapePresent(scanner, candidate));
+  }
+
   /** An UNLIFTED escape-bearing file keeps its reach term open. */
   static boolean unliftedEscapePresent(
       SourceMetadataScanner scanner,

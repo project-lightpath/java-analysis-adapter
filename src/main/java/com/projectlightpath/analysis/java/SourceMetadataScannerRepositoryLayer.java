@@ -330,13 +330,16 @@ abstract class SourceMetadataScannerRepositoryLayer
       // mirror's rendered annotation names (the :139-146 fabrication
       // shape) — the matched member's canonical Spring Query
       // annotation admits; a decoded LOCAL Query or none keeps the
-      // plain path. Ambiguity cannot mint: the reach's requesting
-      // term keeps its raw decline open whenever the correspondence
-      // fails (the closure rule), so the abstention carries.
-      return RepositoryEscapeResolution.decodedOccurrenceAnnotated(
-          (SourceMetadataScanner) this, file,
-          method.name(),
-          SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS);
+      // plain path. The SAME escape gate as the sibling veto arm: on
+      // an escape-free package the raw probes answer and the decoded
+      // admit stays inert; an overloaded member's ambiguous
+      // annotation assignment can never mint (the reach's
+      // correspondence conjunct carries the abstention).
+      return queryEscapePresentSomewhere(file)
+          && RepositoryEscapeResolution.decodedOccurrenceAnnotated(
+              (SourceMetadataScanner) this, file,
+              method.name(),
+              SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS);
     }
     if (!importedTypes("Query", file).isEmpty()) {
       return false;
