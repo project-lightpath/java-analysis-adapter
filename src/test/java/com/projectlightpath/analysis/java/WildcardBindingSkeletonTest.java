@@ -2010,4 +2010,76 @@ final class WildcardBindingSkeletonTest {
                 .isEmpty(),
         "compile-health premise: the resolved lane's unit is CLEAN");
   }
+
+  /**
+   * CR 5087524709 (PR #457 round 18): an escape-formed block comment
+   * (backslash-u002f backslash-u002a opening, backslash-u002a
+   * backslash-u002f closing — the fixture text block carries the
+   * literal escape sequences) hides the ghost occurrence from javac
+   * but not from the raw masker — the text is a COMMENT to javac
+   * (probed: the CU compiles CLEAN with only
+   * {@code @jakarta.ws.rs.GET} live) yet stays a raw simple
+   * occurrence. The head guard must not hand comment text the
+   * PROVEN_CANONICAL exit: the lift requires a parse-backed check
+   * that each raw occurrence corresponds to a javac-parsed
+   * annotation; the ghost has none.
+   */
+  @Test
+  void escapeFormedCommentGhostDoesNotReceiveProvenCanonical()
+      throws IOException {
+    Path root = root("escape-formed-comment-ghost");
+    write(root, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "jakarta/ws/rs/GET.java",
+        "package jakarta.ws.rs;\npublic @interface GET { }\n");
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
+        public class Usage {
+          int \\u0061ux = 1;
+          \\u002f\\u002a @Path("/ghost") \\u002a\\u002f
+          @jakarta.ws.rs.GET public String h(String r) { return r; }
+        }
+        """);
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "compile-health premise: the ghost @Path is javac comment "
+            + "text — only @jakarta.ws.rs.GET is live and the CU is "
+            + "CLEAN");
+    WildcardBindingResolution.Adjudication adjudication =
+        seamAdjudication(root);
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "comment text never receives PROVEN_CANONICAL — the raw "
+            + "occurrence has no javac-parsed backing; adjudication: "
+            + adjudication);
+    assertTrue(adjudication.reasons().contains("unicode_escape_present"),
+        "the decline is VISIBLE at the escape channel; reasons: "
+            + adjudication.reasons());
+    // The benign-escape control: a LIVE @Path occurrence on the same
+    // escaped shape is parse-backed and KEEPS the PROVEN exit — the
+    // correspondence check never over-declines benign escapes.
+    Path controlRoot = root("escape-formed-comment-ghost-control");
+    write(controlRoot, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(controlRoot, "jakarta/ws/rs/GET.java",
+        "package jakarta.ws.rs;\npublic @interface GET { }\n");
+    write(controlRoot, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
+        public class Usage {
+          int \\u0061ux = 1;
+          @Path("/real") @jakarta.ws.rs.GET public String h(String r) { return r; }
+        }
+        """);
+    assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        seamVerdict(controlRoot),
+        "the benign-escape control keeps the PROVEN exit — the live "
+            + "occurrence is parse-backed");
+  }
 }

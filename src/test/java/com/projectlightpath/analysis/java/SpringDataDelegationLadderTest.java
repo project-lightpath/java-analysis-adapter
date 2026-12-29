@@ -819,6 +819,143 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
+   * CR 5087524588 (PR #457 round 18): a bare local Query namesake
+   * must not veto an independently retained QUALIFIED canonical
+   * occurrence on the same method — the method legally carries both
+   * {@code @Query("local")} (bound to the member annotation, probed
+   * javac-legal) and
+   * {@code @org.springframework.data.jpa.repository.Query("canonical")}
+   * (the Spring annotation). The decoded namesake veto applies to the
+   * BARE occurrence only; the qualified occurrence keeps the query
+   * override.
+   */
+  @Test
+  void qualifiedCanonicalQueryBesideABareNamesakeStaysAdmitted()
+      throws IOException {
+    CleanAnalysis clean = analyzeClean("local-query-both-spellings",
+        "demo/LocalQueryRepo.java", """
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface LocalQueryRepo
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          int \\u0061ux = 1;
+          @interface Query { String value() default ""; }
+          @Query("local")
+          @org.springframework.data.jpa.repository.Query("canonical")
+          java.util.List<Account> findAll();
+        }
+        """);
+    SemanticCallFacts.Fact findAll =
+        delegationFact(clean.facts(), "demo.LocalQueryRepo#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.query.AbstractStringBasedJpaQuery#execute",
+        findAll.callee(),
+        "the qualified canonical occurrence survives the bare-namesake "
+            + "veto — the query override stands (never the plain-CRUD "
+            + "backing the whole-window veto minted)");
+  }
+
+  /**
+   * CR 5087524566 (PR #457 round 18): javac stops forwarding errors
+   * to the diagnostic collector at its default reporting limit — a
+   * unit whose own error falls past the limit reads
+   * errorCodesFor-empty and the consult treats it as compiled clean.
+   * The raised {@code -Xmaxerrs} records every error, so the
+   * post-limit unit keeps its decline. The error MASS file must
+   * precede the target in the discovery walk (the todo queue follows
+   * it; the mass exceeds the default 100-error limit on its own), and
+   * the premise assertion self-guards the ordering — under an adverse
+   * order the cell still pins the fixed behavior.
+   */
+  @Test
+  void errorsPastTheReportingLimitKeepTheEscapeDecline() throws IOException {
+    StringBuilder mass = new StringBuilder("""
+        package demo;
+        public class AaaaErrors {
+        """);
+    for (int index = 0; index < 150; index++) {
+      mass.append("  int f").append(index)
+          .append(" = undefinedThing").append(index).append(";\n");
+    }
+    mass.append("}\n");
+    CleanAnalysis clean = analyzeClean("maxerrs-truncation",
+        "demo/AaaaErrors.java", mass.toString(), "demo/ZTargetRepo.java", """
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface ZTargetRepo
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          int \\u0061ux = 1;
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+          default Object broken() { return undefinedTarget; }
+        }
+        """);
+    JavacSourceSymbolIndex mirror =
+        JavacSourceSymbolIndex.of(clean.context()).orElseThrow();
+    java.nio.file.Path target = clean.sourceRoot()
+        .resolve("demo/ZTargetRepo.java").toAbsolutePath().normalize();
+    assertFalse(mirror.errorCodesFor(target).isEmpty(),
+        "premise: the target unit's own error is RECORDED — the "
+            + "raised reporting limit collects every error, never the "
+            + "default truncation that read this unit as clean");
+    SemanticCallFacts.Fact findAll =
+        delegationFact(clean.facts(), "demo.ZTargetRepo#findAll");
+    assertFalse(findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse("").isEmpty(),
+        "the compile-dirty unit keeps its escape decline — the "
+            + "abstention marker rides the fact, never the clean-lane "
+            + "query-override mint");
+  }
+
+  /**
+   * CR 5087524566 companion (the flow-skip shape): javac skips flow
+   * analysis for every unit once any unit has an attribution error —
+   * a unit whose ONLY error is a flow error (definite assignment)
+   * records NOTHING and reads as compiled clean, so the consult lifts
+   * its decline. {@code -XDshould-stop.ifError=FLOW} forces flow for
+   * every unit, so the flow-error unit's own error is recorded and
+   * the decline stands (order-independent: flow never runs at all at
+   * HEAD, wherever the attribution error sits).
+   */
+  @Test
+  void flowErrorsBesideAttributionErrorsKeepTheEscapeDecline()
+      throws IOException {
+    CleanAnalysis clean = analyzeClean("flow-skip",
+        "demo/AaaaBroken.java", """
+        package demo;
+        public class AaaaBroken { int x = undefinedThing; }
+        """, "demo/ZFlowRepo.java", """
+        package demo;
+        import org.springframework.data.jpa.repository.*;
+        public interface ZFlowRepo
+            extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+          int \\u0061ux = 1;
+          @Query("select a from Account a")
+          java.util.List<Account> findAll();
+          default int flowBroken() { int i; return i; }
+        }
+        """);
+    JavacSourceSymbolIndex mirror =
+        JavacSourceSymbolIndex.of(clean.context()).orElseThrow();
+    java.nio.file.Path target = clean.sourceRoot()
+        .resolve("demo/ZFlowRepo.java").toAbsolutePath().normalize();
+    assertFalse(mirror.errorCodesFor(target).isEmpty(),
+        "premise: the flow-error unit's error is RECORDED — flow runs "
+            + "for every unit, never skipped by the attribution error "
+            + "beside it");
+    SemanticCallFacts.Fact findAll =
+        delegationFact(clean.facts(), "demo.ZFlowRepo#findAll");
+    assertFalse(findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse("").isEmpty(),
+        "the flow-error unit keeps its escape decline — the "
+            + "abstention marker rides the fact");
+  }
+
+  /**
    * A declaration named Query followed by a literal identifier-ignorable
    * control still declares Query to javac (the ISO-CONTROL class folds
    * anywhere in a token, the compile battery): the wildcard @Query must

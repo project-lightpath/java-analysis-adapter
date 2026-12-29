@@ -529,6 +529,58 @@ final class DeclaredCandidateLiteralDollarTest {
             + "is attributable to the escape");
   }
 
+  /**
+   * CR 5087524698 (PR #457 round 18): the extends clause spelled with
+   * a unicode escape (backslash-u0073 in the {@code extends Ba...}
+   * spelling — the fixture text block carries the literal escape
+   * sequence) defeats the raw parent lookup (the escape guard rejects
+   * the backslash-bearing spelling), while javac decodes it and binds
+   * the INHERITED member {@code lib.Base$Token} over the explicit
+   * single-type import (JLS 6.4.1 — probed: the assignment
+   * {@code other.Token x = t;} is an incompatible-types error under
+   * javac 17.0.21.1, proving the inherited binding). The decoded
+   * supertype walk skips the escape-free super file on the premise
+   * the raw arms resolved the parent — false here — so the ungated
+   * explicit-import arm would mint {@code other.Token}. The decline
+   * must stand: the owner lookup ABSTAINS (never
+   * {@code other.Token}).
+   */
+  @Test
+  void escapeSpelledExtendsKeepsTheOwnerDeclineOverTheExplicitImport()
+      throws IOException {
+    SourceMetadataScanner scanner = scanner("r12-escaped-extends",
+        "lib/Base.java", """
+            package lib;
+            public class Base {
+              public static class Token { }
+            }
+            """,
+        "other/Token.java", """
+            package other;
+            public class Token { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import lib.*;
+            import other.Token;
+            public class Usage extends Ba\\u0073e {
+              int \\u0061ux = 1;
+              public void h(Token t) { }
+            }
+            """);
+    SourceFile usage = fileNamed(scanner, "demo.Usage");
+    int siteOffset = usage.source().indexOf("Token t");
+    Optional<String> got = scanner.resolveOwnerType("Token", usage, siteOffset);
+    assertTrue(got.isEmpty(),
+        "the escape-spelled supertype keeps the owner decline — the "
+            + "inherited member surface is raw-unprovable, never "
+            + "other.Token: " + got);
+    Optional<String> reference = scanner.resolveReferenceType(
+        "Token", usage, siteOffset);
+    assertTrue(reference.isEmpty(),
+        "the offset-aware caller abstains identically: " + reference);
+  }
+
   // ------------------------------------------------------------------
   // C2: the inheritance-resolution surface
   // ------------------------------------------------------------------

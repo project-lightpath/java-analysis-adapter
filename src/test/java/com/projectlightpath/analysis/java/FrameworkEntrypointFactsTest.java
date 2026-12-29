@@ -19082,6 +19082,98 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * CR 5087524566's sibling thread (PR #457 round 18): the decoded
+   * inherited check reads only the OWNER's own supertypes — a nested
+   * owner ({@code Outer.Bean}) skips the supertypes of its ENCLOSING
+   * class in the consult's fold. BORN-GREEN (probed at HEAD, the
+   * refutation receipt): the finding's fabrication is UNREACHABLE —
+   * {@code SourceMetadataScanner.typeDeclarations} is
+   * {@code PermitsTypeDeclarations.Authority}-backed (javac-parse
+   * decode), so the inherited arm ahead of the fold
+   * ({@code InheritedMemberNames.inheritedMemberTypeNames}, the
+   * enclosing-chain levels) SEES the escape-spelled
+   * {@code Parent.\u0049nject} as {@code Inject} and declines the
+   * admit; probed {@code inheritedNames=[Inject]} on this exact
+   * fixture and the seam admit returns false at HEAD. The cell pins
+   * the decline against regressions of the parse-backed declaration
+   * authority (the fallback-to-raw lane would re-open the gap).
+   */
+  @Test
+  void enclosingSuperclassEscapeSpelledInjectNamesakeDeclinesTheAdmit()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-arming-enclosing/src/main/java");
+    write(root, "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}\n");
+    write(root, "jakarta/enterprise/context/ApplicationScoped.java",
+        "package jakarta.enterprise.context;"
+            + " public @interface ApplicationScoped {}\n");
+    write(root, "demo/WidgetArming.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class WidgetArming { }
+        """);
+    write(root, "demo/Parent.java", """
+        package demo;
+        public class Parent {
+          public @interface \\u0049nject { int count(); }
+        }
+        """);
+    write(root, "demo/Outer.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Outer extends Parent {
+          int \\u0061ux = 1;
+          public class Bean {
+            \u0040Inject(count = 1) WidgetArming widget;
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    SourceMetadataScanner premiseScanner = scannerFor(
+        root, "quarkus-arming-enclosing-pins", 21);
+    SourceMetadataScannerState.SourceFile outer = premiseScanner
+        .files().stream()
+        .filter(f -> f.path().getFileName().toString()
+            .equals("Outer.java"))
+        .findFirst().orElseThrow();
+    assertTrue(MintArbitrationImportGuards.unicodeEscapePresent(
+            premiseScanner, outer),
+        "escape-armed premise: the benign escape fires the guard "
+            + "family's detector");
+    // The SEAM driver (the finding's own anchor: the arbiter tail's
+    // declineStands call with the NESTED owner): the parse-backed
+    // inherited arm ahead of the fold sees the escape-spelled member
+    // and the admit declines — the pin against a raw-fallback
+    // regression of the declaration authority.
+    assertFalse(MintArbitration.wildcardSimpleNameAdmitted(
+            premiseScanner, outer, "demo.Outer$Bean",
+            SourceMetadataScannerFileExtracts.of(outer)
+                .literalMaskedSource(),
+            "Inject",
+            AnnotationSurfaceRegistry.canonicalSet(
+                AnnotationSurfaceRegistry.row(
+                    AnnotationSurfaceRegistry.Kind.INJECTION_MARKER,
+                    "Inject"))),
+        "the enclosing superclass's escape-spelled Inject member owns "
+            + "the nested owner's binding (JLS 6.3/6.4.1) — the "
+            + "parse-backed inherited arm sees it and the wildcard "
+            + "admit declines");
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Outer$Bean"))
+            .count(),
+        "the adapter lane stays clean too (the javac shape consult "
+            + "holds the fact back even before the seam fix); facts: "
+            + injections);
+  }
+
+  /**
    * The keyword-dot sentinel ({@code import
    * static.other.*;}) must never reach the single-static veto — a
    * sentinel is never a name, so the wildcard admit stands (k202b/k202
