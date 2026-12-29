@@ -89,30 +89,35 @@ final class FrameworkConditionProfileValues {
     // abstains (the mixed-block shape: one answered row must never
     // mask another row's lost condition).
     // The consult-blindness trigger, this arm's own views: the blanket
-    // escape blindness OR the unresolved single-static root of a
-    // DECLINED row's canonical set (the open-world class — the binding
-    // is unprovable, so the block's condition or profile presence is
-    // unattributable). The declined-rows build IS the trigger's
-    // anyDeclined conjunct (required in BOTH the escape and the fold
-    // arms) AND the fold's scoping input (the sibling gates' pairing -
-    // the veto tied to the rows that occur and decline, never an
-    // absent row's) - so it runs on every gate evaluation; the
-    // pre-extraction shape skipped it only on the (escape-false,
-    // fold-false) corner, by spending the costlier unscoped
-    // import-facts fold first. The shared helper dedupes the root
-    // segments and memoizes per file (once per DISTINCT root).
-    // Supply-independent by construction: the trigger
-    // fires BEFORE the framework supply consults, so the
-    // wrapper-admitted Spring textual supply cannot mint a
-    // conditioned/profiled DEFINITE over the unprovable binding.
+    // escape blindness OR the per-root occurrence tie — the unresolved
+    // single-static root of an OCCURRING root's FQN within a DECLINED
+    // row's own canonical set (the open-world class — the binding is
+    // unprovable, so the block's condition or profile presence is
+    // unattributable; the tie is per root, never per set — a foreign
+    // root's blindness never abstains a block whose occurrences are
+    // all proven-root spellings). The declined-rows build IS the
+    // trigger's anyDeclined conjunct (required in BOTH the escape and
+    // the tie arms) AND the tie's scoping input (the sibling gates'
+    // pairing - the veto tied to the rows that occur and decline,
+    // never an absent row's) - so it runs on every gate evaluation;
+    // the pre-extraction shape skipped it only on the
+    // (escape-false, fold-false) corner, by spending the costlier
+    // unscoped import-facts fold first. The tie rides the per-file
+    // memo (once per DISTINCT root). Supply-independent by
+    // construction: the trigger fires BEFORE the framework supply
+    // consults, so the wrapper-admitted Spring textual supply cannot
+    // mint a conditioned/profiled DEFINITE over the unprovable
+    // binding.
     List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> declinedRows =
         escapeRows.stream()
             .filter(row -> rowEscapeDeclined(mirrors, site, row))
             .toList();
     if (!declinedRows.isEmpty()
         && (MintArbitrationImportGuards.unicodeEscapePresent(scanner, site.file())
-            || MintArbitration.rowsCanonicalRootUnresolved(
-                scanner, site.file(), declinedRows))) {
+            || declinedRows.stream().anyMatch(row ->
+                MintArbitration.occurrenceRootUnresolved(
+                    scanner, site.file(), site.block(), row.simpleName(),
+                    AnnotationSurfaceRegistry.canonicalSet(row))))) {
       // The wholesale decline, EITHER consult-blindness class: the
       // blanket escape blindness (the canonical consult drops every
       // qualified spelling on the degradation lane and for escapes

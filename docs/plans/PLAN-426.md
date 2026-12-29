@@ -195,6 +195,14 @@ static boolean canonicalSetRootUnresolved(
   and family-scoping stay at the call site). The guard is probed (§5
   probe 3): the existing fold assumed dotted FQNs; the widened caller
   set makes the boundary explicit rather than exceptional.
+- **CR1 AMENDMENT (PR #458, comment 5088653093)**: the fold above is
+  the ANY-ROOT shape; the route/condition gates consume its successor
+  `occurrenceRootUnresolved(scanner, file, block, name, canonicalNames)`
+  — the per-root occurrence tie (group FQNs by root; per group:
+  unresolved root AND an occurrence of that root's FQNs; a javax
+  blindness never declines a jakarta-only block). The veto fallback
+  keeps the any-root fold (both its sets are SINGLE-FQN — trivially
+  root-matched). The FCPV trigger ties per DECLINED ROW's own set.
 - The MintArbitration tri-state entry for QCR is the EXPOSURE of the
   existing private `staticImportTriState` fold (:599-636, sentinels
   excluded at :610) as a package-private `Boolean`-returning entry — one
@@ -203,10 +211,12 @@ static boolean canonicalSetRootUnresolved(
 
 ### 2.3 The census arms' unresolved-class terms (liveness-receipted)
 
-Each LIVE arm's existing escape trigger gains `||
-MintArbitration.canonicalSetRootUnresolved(scanner, file, <the arm's
-canonical set>)` — the @Query reach's established pattern
-(RepositoryLayer:211), per-arm canonical set, per-arm escape view
+Each LIVE arm's existing escape trigger gains the per-root occurrence
+tie — `MintArbitration.occurrenceRootUnresolved(scanner, file, <the
+arm's block view>, <the arm's probe name>, <the arm's canonical set>)`
+(the @Query reach's established pattern at RepositoryLayer:211, made
+root-matched per the CR1 amendment) — per-arm canonical set, per-arm
+escape view
 PRESERVED (the blanket-vs-facts-gated views are receipted per arm; the
 term never narrows them). The arms do NOT consume the verdict: QCR's
 escape view is facts-gated while several arms deliberately run the
@@ -255,9 +265,12 @@ ArcVeto fallbacks (the drift rule).
   probed receipt.
 - **Condition/profile** (`beanValues:89-92`): the file-level trigger
   becomes `(unicodeEscapePresent(scanner, site.file()) ||
-  escapeRows.stream().anyMatch(row -> canonicalSetRootUnresolved(
-  scanner, site.file(), canonicalSet(row))))`; the per-row
-  `rowEscapeDeclined` probe and the mirror-answer rule are UNTOUCHED.
+  declinedRows.stream().anyMatch(row -> occurrenceRootUnresolved(
+  scanner, site.file(), site.block(), row.simpleName(),
+  canonicalSet(row))))`; the per-row
+  `rowEscapeDeclined` probe and the mirror-answer rule are UNTOUCHED
+  (the CR1 per-root tie: each declined ROW's own set, never the union
+  fold).
   LIVE on both frameworks — the trigger is supply-independent and fires
   BEFORE the supply consult, converting the UNRESOLVED-class HEAD shape
   (the wrapper-admitted CONDITIONED/PROFILED bean on Spring — the

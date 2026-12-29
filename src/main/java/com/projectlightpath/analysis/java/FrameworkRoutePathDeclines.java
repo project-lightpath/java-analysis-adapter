@@ -10,8 +10,8 @@ import java.util.Set;
  * placement, relocating both gates out of {@code FrameworkRouteScanning}
  * — the ArcVetoScanning/InjectionMemberScanning precedent). The Spring
  * CLASS-lane gate is a behavior-identical relocation; the METHOD-lane
- * gate adds the slice's unresolved-single-static-root OR term beside
- * the escape trigger (the LIVE-lane term per the slice's plan).
+ * gate adds the slice's per-root occurrence tie beside the escape
+ * trigger (the LIVE-lane term per the slice's plan).
  */
 final class FrameworkRoutePathDeclines {
   private FrameworkRoutePathDeclines() {}
@@ -133,24 +133,27 @@ final class FrameworkRoutePathDeclines {
             ? QUARKUS_PATH_CANONICAL
             : SourceMetadataScanner.canonicalSpringAnnotationTypes(probeName);
     // The consult-blindness classes, this arm's own views: the blanket
-    // escape trigger (the by-design over-decline) OR the unresolved
-    // single-static root of the probe's canonical set (the open-world
-    // class — a dependency-gap holder is textually indistinguishable
-    // from the type form, so the scanner-backed supply's drop leaves
-    // the method's true paths unprovable and the route must not mint
-    // degraded). The Spring branch of the unresolved term is inert —
+    // escape trigger (the by-design over-decline; the UNRESOLVED arm
+    // never runs beside it) OR the per-root occurrence tie — the
+    // unresolved single-static root of an OCCURRING root's FQN (the
+    // open-world class — a dependency-gap holder is textually
+    // indistinguishable from the type form, so the scanner-backed
+    // supply's drop leaves the method's true paths unprovable and the
+    // route must not mint degraded; a javax blindness never declines
+    // a jakarta-only block — the tie is per root, never per set). The
+    // Spring branch of the unresolved term is inert —
     // every Spring route shape self-suppresses on the unresolved class
     // (the scanner-backed annotation enumeration drops the qualified
     // mapping before this arm can matter; the
     // springUnresolvedRootRouteShapesSelfSuppress cell is the
     // in-tree receipt) — kept for the shared predicate's shape.
-    if (!MintArbitrationImportGuards.unicodeEscapePresent(
-            scanner, file)
-        && !MintArbitration.canonicalSetRootUnresolved(
-            scanner, file, canonical)) {
-      return false;
+    if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
+      return SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+          SourceMetadataScanner.maskAnnotationArguments(method.annotationBlock()),
+          probeName, canonical);
     }
-    return SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+    return MintArbitration.occurrenceRootUnresolved(
+        scanner, file,
         SourceMetadataScanner.maskAnnotationArguments(method.annotationBlock()),
         probeName, canonical);
   }

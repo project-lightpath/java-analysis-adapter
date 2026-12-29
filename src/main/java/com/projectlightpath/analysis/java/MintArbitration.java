@@ -542,7 +542,13 @@ final class MintArbitration {
    * type form, so the qualified spelling's canonicality is unprovable
    * either way). The per-canonical-set fold the veto fallback
    * (ArcVetoScanning.vetoDeclinedByUnresolvedRoot) delegates to (it
-   * formerly hand-inlined it); the @Query reach is the same consult
+   * formerly hand-inlined it); BOTH veto canonical families are
+   * SINGLE-FQN (jakarta.enterprise.inject.Vetoed,
+   * io.quarkus.arc.VetoedProducer), so the fold is trivially
+   * root-matched there — the per-root occurrence tie the route gates
+   * consume is unnecessary on this site, and the out-of-scan TYPE
+   * member re-arm stays the fail-armed decline-direction residual;
+   * the @Query reach is the same consult
    * family's SINGLE-NAME precedent (it probes the member name "Query"
    * guarding the BARE spelling, never a canonical set - it does NOT
    * delegate and stays no-diff). The {@code dot <= 0} guard is a
@@ -586,23 +592,42 @@ final class MintArbitration {
   }
 
   /**
-   * The rows-canonical fold for the condition/profile gate: ONE fold
-   * over the canonical sets of the rows it is GIVEN (the roots deduped
-   * by {@link #canonicalSetRootUnresolved}, so the open-world veto
-   * runs once per gate). PRECONDITION - the CALLER filters: the
-   * condition/profile gate passes only the DECLINED rows (the
-   * sibling gates' pairing, never an absent row's roots); a caller
-   * passing unfiltered rows re-arms the veto on absent rows.
+   * The per-root occurrence tie for the unresolved-root decline: TRUE
+   * when SOME canonical FQN's root is unresolved AND the block carries
+   * a qualified occurrence of that SAME root's FQN(s) — a javax
+   * blindness never declines a jakarta-only block (the cross-root
+   * mismatch the any-root fold allowed). The block/name parameters
+   * carry each caller's own view (masked or raw — the caller's
+   * mask-divergence residual governs); the roots dedupe before the
+   * probe and ride the same per-file memo as
+   * {@link #canonicalSetRootUnresolved}.
    */
-  static boolean rowsCanonicalRootUnresolved(
+  static boolean occurrenceRootUnresolved(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      java.util.List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> rows) {
-    java.util.Set<String> rowCanonicals = new java.util.LinkedHashSet<>();
-    for (AnnotationSurfaceRegistry.AnnotationSurfaceRow row : rows) {
-      rowCanonicals.addAll(AnnotationSurfaceRegistry.canonicalSet(row));
+      String block, String name,
+      java.util.Set<String> canonicalNames) {
+    java.util.Map<String, java.util.Set<String>> byRoot =
+        new java.util.LinkedHashMap<>();
+    for (String canonical : canonicalNames) {
+      int dot = canonical.indexOf('.');
+      if (dot <= 0) {
+        continue; // boundary: no-dot entries are never qualified spellings
+      }
+      byRoot.computeIfAbsent(canonical.substring(0, dot),
+          root -> new java.util.LinkedHashSet<>()).add(canonical);
     }
-    return canonicalSetRootUnresolved(scanner, file, rowCanonicals);
+    for (java.util.Map.Entry<String, java.util.Set<String>> group
+        : byRoot.entrySet()) {
+      if (MintArbitrationImportGuards.fileScoped(
+              scanner, file, group.getKey(), "rootUnresolved",
+              () -> staticImportRootUnresolved(scanner, file, group.getKey()))
+          && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+              block, name, group.getValue())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** TRUE when a single-static-shaped parse sentinel is present. */

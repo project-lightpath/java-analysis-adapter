@@ -9,7 +9,7 @@ import java.util.Set;
  * placement, relocating the three media-decline gates out of
  * {@code FrameworkRouteValues} — the FrameworkRoutePathDeclines
  * sibling's precedent; the relocations themselves are behavior-
- * identical, the unresolved-single-static-root OR terms are the
+ * identical, the per-root occurrence ties are the
  * slice's new behavior): the CLASS arm (suppression), the METHOD arm
  * (suppression), and the MARKER channel (the surviving
  * non-suppressing shapes).
@@ -40,9 +40,12 @@ final class FrameworkRouteMediaDeclines {
    * method arm's RAW view). The scan seam consumes this flag on both
    * frameworks. The escape trigger is the import-territory view
    * (unicodeEscapeOutsideImports — an import-position escape is
-   * javac-grounded and the consult admits) OR the unresolved
-   * single-static root of the probe's canonical set (the open-world
-   * class — same suppression on the scanner-backed lanes).
+   * javac-grounded and the consult admits) OR the per-root
+   * occurrence tie — the unresolved single-static root of an
+   * OCCURRING root's FQN (the open-world class — same suppression
+   * on the scanner-backed lanes; a foreign root's blindness never
+   * declines a block whose occurrences are all proven-root
+   * spellings).
    * RESIDUAL: a
    * genuinely-absent attribute beside a
    * qualified occurrence suppresses too - the owner-gated value-less
@@ -71,12 +74,14 @@ final class FrameworkRouteMediaDeclines {
       }
       Set<String> quarkusClassCanonical =
           AnnotationSurfaceRegistry.canonicalSet(classRow);
-      return (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-                  question.scanner(), question.file())
-              || MintArbitration.canonicalSetRootUnresolved(
-                  question.scanner(), question.file(), quarkusClassCanonical))
-          && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-              question.classBlock(), classAnnotation, quarkusClassCanonical);
+      if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+              question.scanner(), question.file())) {
+        return SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+            question.classBlock(), classAnnotation, quarkusClassCanonical);
+      }
+      return MintArbitration.occurrenceRootUnresolved(
+          question.scanner(), question.file(),
+          question.classBlock(), classAnnotation, quarkusClassCanonical);
     }
     // The method-supply conjunct: when the method block supplies its
     // own media, the effective media comes from the method (the slot
@@ -92,14 +97,16 @@ final class FrameworkRouteMediaDeclines {
         || classOutcome.value().isPresent()) {
       return false;
     }
-    return (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-                question.scanner(), question.file())
-            || MintArbitration.canonicalSetRootUnresolved(
-                question.scanner(), question.file(),
-                SPRING_REQUEST_MAPPING_CANONICAL))
-        && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-            question.classBlock(), "RequestMapping",
-            SPRING_REQUEST_MAPPING_CANONICAL);
+    if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            question.scanner(), question.file())) {
+      return SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+          question.classBlock(), "RequestMapping",
+          SPRING_REQUEST_MAPPING_CANONICAL);
+    }
+    return MintArbitration.occurrenceRootUnresolved(
+        question.scanner(), question.file(),
+        question.classBlock(), "RequestMapping",
+        SPRING_REQUEST_MAPPING_CANONICAL);
   }
 
   /**
@@ -131,27 +138,29 @@ final class FrameworkRouteMediaDeclines {
             ? AnnotationSurfaceRegistry.canonicalSet(methodRow)
             : SourceMetadataScanner.canonicalSpringAnnotationTypes(
                 question.annotationName());
-    // The blindness trigger is the import-territory escape view OR the
-    // unresolved single-static root of the probe's canonical set (the
-    // open-world class — the scanner-backed supply dropped the
-    // qualified spelling, so the method's true media are unprovable);
-    // an import-position escape is javac-grounded and the consult
-    // admits; the Spring branch of the unresolved term is inert (the
-    // Spring route lanes self-suppress on the unresolved class before
-    // the media arms run - the WildcardBindingSkeletonTest cell
+    String methodBlock = question.method().annotationBlock();
+    String probeName = question.framework() == AnalysisContext.Framework.QUARKUS
+        ? mediaAnnotation : question.annotationName();
+    // The blindness trigger is the import-territory escape view (the
+    // blanket arm; the tie never runs beside it) OR the per-root
+    // occurrence tie — the unresolved single-static root of an
+    // OCCURRING root's FQN (the open-world class — the scanner-backed
+    // supply dropped the qualified spelling, so the method's true
+    // media are unprovable; a javax blindness never declines a
+    // jakarta-only block); an import-position escape is javac-grounded
+    // and the consult admits; the Spring branch of the unresolved
+    // term is inert (the Spring route lanes self-suppress on the
+    // unresolved class before the media arms run - the
+    // WildcardBindingSkeletonTest cell
     // springUnresolvedRootRouteShapesSelfSuppress is the in-tree
     // receipt), kept for the shared predicate's shape.
-    if (!MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-            question.scanner(), question.file())
-        && !MintArbitration.canonicalSetRootUnresolved(
-            question.scanner(), question.file(), canonical)) {
-      return false;
+    if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            question.scanner(), question.file())) {
+      return SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+          methodBlock, probeName, canonical);
     }
-    String methodBlock = question.method().annotationBlock();
-    return SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-        methodBlock,
-        question.framework() == AnalysisContext.Framework.QUARKUS
-            ? mediaAnnotation : question.annotationName(),
+    return MintArbitration.occurrenceRootUnresolved(
+        question.scanner(), question.file(), methodBlock, probeName,
         canonical);
   }
 
@@ -173,10 +182,12 @@ final class FrameworkRouteMediaDeclines {
    * the RequestMapping attributes, classMediaEscapeDeclined's own
    * Spring probe).
    * The blindness trigger: the import-territory escape view OR the
-   * unresolved single-static root of the row's canonical set (the
-   * open-world class — the scanner-backed supply dropped the
-   * qualified spelling, so the class's true media are unattributable
-   * and the marker carries the abstention).
+   * per-root occurrence tie — the unresolved single-static root of
+   * an OCCURRING root's FQN (the open-world class — the
+   * scanner-backed supply dropped the qualified spelling, so the
+   * class's true media are unattributable and the marker carries the
+   * abstention; a foreign root's blindness never marks a
+   * proven-root block).
    * RESIDUAL: the masked probe is weaker than the raw consult on
    * value-nested class-block shapes — the marker evades and the
    * class's own partial media publish unmarked (miss-direction); the
@@ -195,13 +206,19 @@ final class FrameworkRouteMediaDeclines {
     }
     // The canonical set is hoisted: both the unresolved-root term and
     // the occurrence probe read one set - a future edit to one call
-    // site but not the other cannot desynchronize the two views.
+    // site but not the other cannot desynchronize the two views. The
+    // unresolved arm is the per-root occurrence tie (a javax blindness
+    // never marks a jakarta-only block); the escape arm keeps the
+    // full-set probe (the blanket over-decline).
     Set<String> canonical = AnnotationSurfaceRegistry.canonicalSet(row);
-    if ((!MintArbitrationImportGuards.unicodeEscapeOutsideImports(scanner, file)
-            && !MintArbitration.canonicalSetRootUnresolved(scanner, file, canonical))
-        || !SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-            SourceMetadataScanner.maskAnnotationArguments(block),
-            name, canonical)) {
+    String maskedBlock = SourceMetadataScanner.maskAnnotationArguments(block);
+    boolean declined = MintArbitrationImportGuards
+            .unicodeEscapeOutsideImports(scanner, file)
+        ? SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+            maskedBlock, name, canonical)
+        : MintArbitration.occurrenceRootUnresolved(
+            scanner, file, maskedBlock, name, canonical);
+    if (!declined) {
       return JavacAbstentionEvidence.NONE;
     }
     return FrameworkRouteValues.routeAbstention(member, true);

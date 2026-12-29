@@ -757,6 +757,11 @@ final class WildcardBindingSkeletonTest {
             + "import jakarta.ws.rs.Path;\n"
             + "import jakarta.ws.rs.GET;\n"
             + "import static lib.Constants.jakarta;\n"
+            // The FOREIGN-ROOT blindness pin: the javax holder is
+            // unresolved while the only occurrence is jakarta-qualified
+            // (whose root is PROVEN) — the per-root tie must keep the
+            // route; an any-root fold would drop it.
+            + "import static lib.Missing.javax;\n"
             + "@Path(\"/api\") public class Usage {\n"
             + "  @jakarta.ws.rs.Path(\"/items\") @GET"
             + " public String h(String r) { return r; }\n"
@@ -804,6 +809,9 @@ final class WildcardBindingSkeletonTest {
             + "import jakarta.ws.rs.Consumes;\n"
             + "import jakarta.ws.rs.GET;\n"
             + "import static lib.Constants.jakarta;\n"
+            // The FOREIGN-ROOT blindness pin (the path control's twin):
+            // the javax root is unresolved, the occurrence jakarta-only.
+            + "import static lib.Missing.javax;\n"
             + "@Path(\"/api\") @Consumes(\"text/plain\") public class Usage {\n"
             + "  @Path(\"/items\")"
             + " @jakarta.ws.rs.Consumes(\"application/json\") @GET"
@@ -852,6 +860,8 @@ final class WildcardBindingSkeletonTest {
             + "import jakarta.ws.rs.Path;\n"
             + "import jakarta.ws.rs.GET;\n"
             + "import static lib.Constants.jakarta;\n"
+            // The FOREIGN-ROOT blindness pin (the path control's twin).
+            + "import static lib.Missing.javax;\n"
             + "@Path(\"/api\") @jakarta.ws.rs.Consumes(\"text/plain\")"
             + " public class Usage {\n"
             + "  @Path(\"/items\") @GET"
