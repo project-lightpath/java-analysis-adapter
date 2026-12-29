@@ -25,7 +25,9 @@ inline comments). The coderabbit-review-loop skill governs end to end.
   ≤ **7,201** (6,801 + 400).
 - Projected fix batch after the round-2 fold: ~125-135 production +
   ~250 test (F2/F3 standalone cells run ~22-28 lines without a Usage
-  file — the r5 pattern; F1/F4 builders + assertion-only cells ≈ 80-90)
+  file — cells that pass importer context through the predicate's own
+  arguments need no Usage fixture; F1/F4 builders + assertion-only
+  cells ≈ 80-90)
   ⇒ **~385 gross**. The round-1 blocker fixes (cells 6/7) are
   review-directed requirements and are never silently dropped to fit;
   past 400 the escalation fires.
@@ -286,10 +288,14 @@ Prompt field:
    samePhysicalFile + declarationStart equality) already defends the
    false-attribution direction and is receipted as belt-and-braces —
    the fix removes the mangle at the source so the defense is never
-   load-bearing. Fail-closed on a lookup miss: the sites keep the
-   sibling EXCLUDED today's way for no sibling, but a miss means the
-   spellings are unprovable — the sites RETAIN (the :6144-6150
-   precedent), never vacuously admit.
+   load-bearing. Fail-closed on a lookup miss, PER SITE (round-3
+   major 3 — the polarity is explicit; a naive "exclude the sibling"
+   implementation vacuously admits, the primary bug class):
+   `everyNamingSiblingAdmits` → `return false` (retain);
+   `siblingResolvesTo` → `return true` (the existing
+   `matchedToken == null` fail-closed at :3001-3003);
+   `permitsEntryIdentity` → `return null` (the :3725-3728 contract);
+   `permitsEntryAdmitsSupertype` → the existing :6144-6150 retain.
    Out-of-scope receipts (corrected per review round 1, Major 6):
    - TextLayer18:187/:202 — a source `this`-qualifier tolerance whose
      literal-`$` simple names are rescued by the verbatim third arm at
@@ -367,10 +373,10 @@ All probes RUN under the pinned Temurin 17.0.21.1+2 (probe dir
 | P6b | one file: `sealed class S$up {}` + `final class Holder extends S$up {}` + a PLAIN `class Sib extends S$up {}` | exit 1: "sealed, non-sealed or final modifiers expected" on Sib — the cell-6 premise, verbatim |
 | P7 | unnamed module: pkg p `public sealed class Base permits q.Child {}` + pkg q `public final class Child extends p.Base {}` | exit 1: "class Base in unnamed module cannot extend a sealed class in a different package" — the F3 fail-closed premise, verbatim |
 | P8 | P7 + `module-info.java` (`exports p; exports q;`) | exit 0 (named module — the residual's legal shape) |
-| P9 | pkg p: `class p { static class Child {} }` + `public sealed class Base permits p.p.Child {}` + `public final class Child extends Base {}` | exit 1: "cannot find symbol: class p" + "invalid permits clause" — the top-level Child is not permitted; today's gate ADMITS it via the malformed canonical (`p.p.Child` == entry) — the collision false-DEFINITE, pinned by cell 8 |
+| P9 | pkg p: `class p { static class Child {} }` + `public sealed class Base permits p.p.Child {}` + `public final class Child extends Base {}` | exit 1: "cannot find symbol: class p" + "invalid permits clause" — the top-level Child is not permitted; today's gate ADMITS it via the malformed canonical (`p.p.Child` == entry) — the collision false-DEFINITE, pinned by cell 9 |
 | P10 | `@Target(TYPE_USE) @interface TypeUseMarker {}` + `class Child extends Base implements @TypeUseMarker I {}` | exit 0 — the annotation must carry `@Target(ElementType.TYPE_USE)` (a bare `@interface` is declaration-only and javac-rejects the type-use position); the cell fixtures carry the @Target form |
-| P12 | default package: `sealed class Base permits C$X {}` + `final class C$X extends Base {}` | exit 0 (the blank-package boundary after the canonical arm's deletion) |
 | P11 | F4's "the facts read yields I" | pinned by cell 10's RED→GREEN (adapter behavior, not a javac fact); the PRE-RED scratch check (fix design §4) observes the textual token first |
+| P12 | default package: `sealed class Base permits C$X {}` + `final class C$X extends Base {}` | exit 0 (the blank-package boundary after the canonical arm's deletion — probe-only receipt: the deletion moves the blank-package arm onto `samePackage && entry.equals(prefixDotted)`, behavior-identical since `"".equals("")` holds; no pinning cell, round-3 minor 7) |
 | NA-1 | F2's "use the existing dottedFormOf logic" | design constraint satisfied by reuse (fix design §2); no probe distinguishes reuse-vs-reimplementation |
 | NA-2 | F4's "keep the textual fallback for files the index does not own" | the wrapper's null-facts branch IS the fallback (`implementsNamesFactsFirst`); the registered textual-fallback residual class (escaped keywords, the mangled-annotation lane) is out of scope by the finding's own instruction |
 | NA-3 | F3's "keep same-package checks unchanged" | the samePackage conjunction and its three arms are untouched (fix design §3); existing same-package cells + cell 4's qualified-entry admit pin them |
@@ -425,7 +431,7 @@ Location/result filled after implementation, before the push.
 | R11 | named-module cross-package admission registered as residual (F3) | javadoc + PR residual register | P8 | |
 | R12 | javadoc at :6037-6039 corrected (F3 issue) | WBU:6036-6043 | stale-prose audit row | |
 | R13 | same-package checks unchanged (F3 prompt) | WBU:6163-6167 | NA-3; existing cells green | |
-| R14 | facts-derived kind-paired implements names at the four sites (F4) | WBU wrapper + 4 sites | P10; cell 10 (cross-file layout, the CR-cited :5367 arm); the :5277/:5394 swaps verified in the plan-conformance review against the finding's four-site list | |
+| R14 | facts-derived kind-paired implements names at the four sites (F4) | WBU wrapper + 4 sites | P10; cell 10 (cross-file layout, the :5307 arm); the :5277/:5395 swaps verified in the plan-conformance review against the finding's four-site list | |
 | R15 | interface prefixes keep the extends read (F4 both fields) | wrapper's interface branch | fact-cited NA: WBU:5596-5600 + the wrapper branch + the finding's own instruction; behavioral pin: the existing q17ba cell (ODSR:1303-1329) exercises the interface-prefix extends read and must stay green | |
 | R16 | textual fallback preserved for unowned files (F4 prompt) | wrapper's null-facts branch | NA-2 | |
 | R17 | admit the valid hierarchy, then exclude the private member (F4 expected) | the lane flow | cell 11 | |
@@ -457,7 +463,11 @@ args are `p.Outer.Child` / `p.Outer.Base` / `p.OtherTop.ChildX` —
    p.Outer.Base)` false (P2b's same-file receipt: "Base has private
    access in Holder").
 3. `privateSuperclassEdgeAdmitsPathMemberExcluded` — RED. Direct
-   `onDemandSupplierPresent` on Child with the private `Path` member →
+   `onDemandSupplierPresent` call (round-3 minor 5: the 6-arg form
+   takes the importer's SourceFile — pass the fixture's own file —
+   with `staticRequired=false`; the asserted return is `false` =
+   excluded, `true` = retain, polarity verified against the
+   :1388-1392 retain arms) on Child with the private `Path` member →
    excluded (the CR :1409-1410 flow; R3).
 
 **F2/F3 family — standalone fixtures (each isolates one site):**
@@ -475,7 +485,9 @@ args are `p.Outer.Child` / `p.Outer.Base` / `p.OtherTop.ChildX` —
    `hierarchyAdmits(p.C$X)` false over the duplicate-class error-typed
    source (the collision fires across files in one compilation).
 6. `plainSiblingOverLiteralDollarSealedSuperclassRetains` — RED (today's
-   false DEFINITE). The ROUND-1 REDESIGN (blocker 1): THREE declarations
+   false DEFINITE). The ROUND-1 REDESIGN (blocker 1), DEFAULT PACKAGE
+   pinned (round-3 minor 6 — the `up`/`S.up` spellings; the cell's
+   dotted arg is `Holder`): THREE declarations
    in one CU — `sealed class S$up {}` + `final class Holder extends S$up
    {}` + a PLAIN `class Sib extends S$up {}`. Today the naive
    `superSimpleName`=`up` and the mangled `superDotted`=`S.up` both miss
@@ -485,18 +497,24 @@ args are `p.Outer.Child` / `p.Outer.Base` / `p.OtherTop.ChildX` —
    sweep retains. `hierarchyAdmits(Holder)` false. P6b receipts javac's
    error.
 7. `literalDollarSealedSuperclassExplicitPermitsAdmits` — RED (today's
-   over-retention). ROUND-1 ADDITION (blocker 2), package p pinned
-   (round-2 minor 8): `p/B$ase.java` = `public sealed class B$ase
-   permits Holder {}`, `p/Holder.java` = `public final class Holder
-   extends B$ase {}` (Holder's extends clause uses the UNQUALIFIED
-   `B$ase` — a qualified `extends p.B$ase` would match the
+   over-retention). ROUND-1 ADDITION (blocker 2), ROUND-3 ROUTE FIX
+   (blocker 1: the identity lane is SAME-FILE only —
+   `sealedPermitsOccurrence` hard-returns true for cross-file at
+   WBU:2275-2277, and a cross-file fixture admits today through the
+   unmangled prefix-side matcher, making the cell vacuously green):
+   ONE compilation unit, `p/B$ase.java` = `public sealed class B$ase
+   permits Holder {}` + `final class Holder extends B$ase {}` (Holder
+   package-private — one public top-level per file; the extends clause
+   UNQUALIFIED — a qualified `extends p.B$ase` would match the
    already-`$`-preserving `declaredName` spelling today and not be
-   RED). The EXPLICIT-permits identity lane (`permitsListAdmits`
-   :3387 → `permitsEntryIdentity` :3741-3743 →
-   `permitsEntryValidatedIdentity`'s `entriesNameSpellings`) mangles
-   the SUPERCLASS's spellings today (`ase`/`p.B.ase`), missing Holder's
+   RED). The route :5386 → `sealedPermitsOccurrence` →
+   `permitsListAdmits` :2328 → `permitsEntryIdentity` :3741-3743 →
+   `permitsEntryValidatedIdentity`'s `entriesNameSpellings` mangles the
+   SUPERCLASS's spellings today (`ase`/`p.B.ase`), missing Holder's
    token `B$ase`; post-fix it admits. `hierarchyAdmits(p.Holder)` true.
-   This is the ONLY cell routing through :3743 (R7b).
+   This is the ONLY cell routing through :3743 (R7b), and the same-file
+   shape is also the budget-cheaper correction (the walk-lane
+   alternative needs a Usage-file harness, ~+30-50 lines).
 8. `crossPackagePermitsEntryRetainsUnnamedModule` — guard. P7's shape;
    `hierarchyAdmits(q.Child)` false (R10).
 9. `doubledPackageCollisionEntryRetains` — RED (today's false DEFINITE).
@@ -504,8 +522,9 @@ args are `p.Outer.Child` / `p.Outer.Base` / `p.OtherTop.ChildX` —
    invalid-permits source (R9's delete-must-not-admit edge).
 
 **F4 family — one builder writes the annotated-implements root
-(CROSS-FILE layout, round-2 minor 7 — the CR trace's own path through
-the :5367 arm):**
+(CROSS-FILE layout, round-3 major 2 — the firing arm is :5307, the
+cross-file `permitsEntryAdmitsSupertype` consult; :5367 is the
+same-file NON-SEALED branch and unreachable for this shape):**
 `p/Base.java` = `public sealed class Base permits Child {}` +
 `@Target(TYPE_USE) @interface TypeUseMarker {}` + `public interface I
 {}`; `p/Child.java` = `public final class Child extends Base
@@ -519,8 +538,9 @@ member to Child.
 10. `annotatedImplementsFactsAdmits` — RED. `hierarchyAdmits(Child)` true
     (the four WBU sites' facts-first swap; R14).
 11. `annotatedImplementsPrivateMemberStillExcluded` — RED. Direct
-    `onDemandSupplierPresent` → excluded (R17, the F4 lane mirror of
-    cell 3).
+    `onDemandSupplierPresent` (cell 3's call spec: the fixture's own
+    file as the importer, `staticRequired=false`, assert `false` =
+    excluded) → excluded (R17, the F4 lane mirror of cell 3).
 
 **Trimmed to a fact-cited NA (round-1 budget fold):** the
 interface-prefix guard (former cell 12) — R15 cites WBU:5596-5600 (the
