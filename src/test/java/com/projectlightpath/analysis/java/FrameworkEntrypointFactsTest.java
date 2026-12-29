@@ -19725,6 +19725,15 @@ final class FrameworkEntrypointFactsTest {
         .filter(f -> f.path().getFileName().toString()
             .equals("GbrHost.java"))
         .findFirst().orElseThrow();
+    JavacSourceSymbolIndex gbrMirror =
+        JavacSourceSymbolIndex.of(scanner.context).orElseThrow();
+    assertTrue(gbrMirror.compiledUnit(file.path())
+            && gbrMirror.errorCodesFor(
+                file.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the ghost is javac COMMENT text and "
+            + "the real qualified @Produces is live — the decline the "
+            + "cell pins is the count discipline's, not the "
+            + "degradation lane's");
     SourceMetadataScannerState.MethodInfo make =
         SourceMetadataScanner.methods(file).stream()
             .filter(m -> m.name().equals("make")).findFirst().orElseThrow();

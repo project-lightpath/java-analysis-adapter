@@ -250,7 +250,7 @@ meta-rule (the owner's): a fix batch's own new code is review surface
 OUR loops own before the push — CodeRabbit finding a gap in it is our
 review's miss.
 
-**The round-20 fixes** (each enforced at its invariant's decision
+**The fixes** (each enforced at its invariant's decision
 point, the ADDITION BUDGET's option selection applied):
 
 1. F1 (5090007545): the owner-anchored ghost lane backs header

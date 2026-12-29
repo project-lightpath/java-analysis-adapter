@@ -189,8 +189,9 @@ abstract class SourceMetadataScannerRepositoryLayer
   /**
    * The per-file record of bare {@code @Query} spellings the admission
    * declined through the veto's UNPROVABLE class — recorded AT the
-   * veto's firing point (RepositoryEscapeResolution's retained first
-   * arm), so this table never re-derives the firing conditions. The
+   * veto's firing point (and at the ghost gate for the MIXED shape,
+   * RepositoryEscapeResolution's retained first arm), so this table
+   * never re-derives the firing conditions. The
    * scanner-keyed map dies with the scanner instance (the
    * wildcardEntryGateAbstentionReasons precedent; JUnit parallel
    * scheduling).

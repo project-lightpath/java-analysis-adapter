@@ -261,7 +261,8 @@ final class AnnotationSurfaceRegistry {
    * The MEMBER-ANCHORED variant: threads the
    * qualified-canonical ghost guard (the type-param comment ghost)
    * into the walker; method-block callers hold the member, header
-   * callers keep the null lane (a residual).
+   * callers take the walker's OWNER-ANCHORED lane (the type's own
+   * annotations are the backing surface).
    */
   static boolean surfaceDeclared(
       SourceMetadataScanner scanner,

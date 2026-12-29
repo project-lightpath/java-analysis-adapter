@@ -204,15 +204,21 @@ final class MintArbitrationSuppliers {
    * outside imports — the raw own-member read is blind there. The
    * tri-state lane maps this to the AMBIGUOUS decline
    * (singleStaticImportVerdict); this boolean lane's consumers can
-   * only VETO, so the check ORs into the supply verdict.
+   * only VETO, so the check ORs into the supply verdict. A DUPLICATE
+   * declaring file (illegal input) fail-closes — the family standard
+   * (the declaringFilesOfType scan, never a first-match take that
+   * could miss an escape-bearing second file).
    */
   private static boolean holderOwnFileEscapeBlind(
       SourceMetadataScanner scanner, String holder) {
-    java.util.Optional<SourceMetadataScannerState.SourceFile> holderFile =
-        DeclaringFileResolution.selectedTypeFile(scanner, holder);
-    return holderFile.isPresent()
+    java.util.List<DeclaringFileResolution.DeclaringFileMatch> matches =
+        DeclaringFileResolution.declaringFilesOfType(scanner, holder);
+    if (matches.size() > 1) {
+      return true;
+    }
+    return matches.size() == 1
         && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-            scanner, holderFile.orElseThrow());
+            scanner, matches.get(0).file());
   }
 
   /**

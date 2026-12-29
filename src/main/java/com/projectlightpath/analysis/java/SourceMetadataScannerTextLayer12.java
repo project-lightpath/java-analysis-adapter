@@ -64,8 +64,10 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
    * inside a method's TYPE-PARAMETER list stays a raw qualified
    * occurrence while javac sees a comment; the parsed view must BACK
    * it (the FULL canonical name matched, count-compared).
-   * Member-less callers keep the null lane (the member-less
-   * residual).
+   * {@code memberName} null takes the OWNER-ANCHORED form when the
+   * block is a header block (headerScoped + owner — the type's own
+   * annotations are the backing surface); every other member-less
+   * caller keeps the null lane (the off-lane residual).
    */
   record OccurrenceQuery(
       InheritedShadowScope inheritedShadowScope,
@@ -73,7 +75,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
       String simpleName, Set<String> canonical, boolean headerScoped,
       String memberName) {
 
-    /** The member-less form (header blocks; the null lane). */
+    /** The member-less form (header blocks take the owner-anchored lane at the walker). */
     static OccurrenceQuery memberLess(
         InheritedShadowScope scope, SourceFile file, String owner,
         String block, String simpleName, Set<String> canonical,
