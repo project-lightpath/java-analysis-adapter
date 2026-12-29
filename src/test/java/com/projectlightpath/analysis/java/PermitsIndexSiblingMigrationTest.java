@@ -17,10 +17,10 @@ import org.junit.jupiter.api.io.TempDir;
  * everyNamingSiblingAdmits) to the parse-only index facts, with the
  * textual arms retained as the R3 fallback. Every DISCRIMINATING cell
  * pins a verdict the TEXT layer gets wrong — the divergence class the
- * javac-first ruling names — and that the facts-first read closes:
- * The remaining @Deprecated supertype decorations are RETAIN-pinned
- * and receipted, not swapped (the shape is javac-rejected in the
- * type context; the retain is the fail-closed answer the pins assert).
+ * javac-first ruling names — and that the facts-first read closes.
+ * The remaining @Deprecated supertype decorations pin the retain
+ * direction by design (javac rejects the shape in the type context;
+ * the fail-closed answer is the asserted verdict).
  *
  * <ul>
  * <li>a TYPE-USE ANNOTATION on a supertype clause entry makes the name

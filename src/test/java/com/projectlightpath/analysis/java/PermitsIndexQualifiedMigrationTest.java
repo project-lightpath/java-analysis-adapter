@@ -17,10 +17,9 @@ import org.junit.jupiter.api.io.TempDir;
  * permitsEntryExtendsSealedDeclaration / qualifiedSupertypeIdentity /
  * matchedClauseToken / dottedFormOf / dropPackagePrefix) to the
  * parse-only index facts, with the textual arms retained as the R3
- * fallback. The remaining @Deprecated supertype decorations are
- * RETAIN-pinned and receipted, not swapped (the shape is
- * javac-rejected in the type context; the retain is the fail-closed
- * answer the pins assert).
+ * fallback. The remaining @Deprecated supertype decorations pin
+ * the retain direction by design (javac rejects the shape in the
+ * type context; the fail-closed answer is the asserted verdict).
  *
  * <p>The DISCRIMINATING cells close the over-DECLINE direction the
  * item-4 cells closed the over-ACCEPT direction of: a CANDIDATE whose
