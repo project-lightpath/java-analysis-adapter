@@ -428,6 +428,72 @@ final class WildcardBindingSuppliers {
   }
 
   /**
+   * The superclass edge's accessibility from the PREFIX's
+   * DECLARATION scope: private access inside the shared top-level
+   * body is legal (JLS 6.6.1); every other shape falls to the
+   * import discipline wired against the prefix's package.
+   */
+  static boolean superclassEdgeAccessible(
+      WildcardBindingUniverse.ResolvedType resolved,
+      WildcardBindingUniverse.ResolvedType prefixType) {
+    if (WildcardBindingUniverse.samePhysicalFile(resolved.file(),
+            prefixType.file())
+        && sameTopLevelBody(resolved.file(),
+            resolved.declarationStart(),
+            prefixType.declarationStart())) {
+      return true;
+    }
+    return prefixAccessibleToImporter(resolved.file(),
+        resolved.declarationStart(),
+        prefixType.file().packageName());
+  }
+
+  /**
+   * True when two declarations of ONE file share the same
+   * top-level body: the (file, outermost-enclosing-start) pair is
+   * compared by identity, never by name — two files each declaring
+   * a same-named top-level class do not share a body.
+   */
+  private static boolean sameTopLevelBody(
+      SourceMetadataScannerState.SourceFile file,
+      int firstStart, int secondStart) {
+    SourceMetadataScannerState.TypeInfo first = null;
+    SourceMetadataScannerState.TypeInfo second = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (type.start() == firstStart) {
+        first = type;
+      }
+      if (type.start() == secondStart) {
+        second = type;
+      }
+    }
+    if (first == null || second == null) {
+      return false;
+    }
+    return topLevelBodyOf(file, first).start()
+        == topLevelBodyOf(file, second).start();
+  }
+
+  /**
+   * The outermost enclosing declaration of one type (the type
+   * itself at the top level) — the JLS 6.6.1 accessibility unit.
+   */
+  private static SourceMetadataScannerState.TypeInfo topLevelBodyOf(
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.TypeInfo type) {
+    SourceMetadataScannerState.TypeInfo current = type;
+    while (true) {
+      SourceMetadataScannerState.TypeInfo enclosing =
+          innermostEnclosing(file, current);
+      if (enclosing == null) {
+        return current;
+      }
+      current = enclosing;
+    }
+  }
+
+  /**
    * The INNERMOST declaration directly enclosing one type (the
    * declaringKind walk), or NULL at the top level.
    */
@@ -1980,7 +2046,7 @@ final class WildcardBindingSuppliers {
    * caller consults both (the two-helper split of the extends
    * half's inline fold).
    */
-  private static List<String> factsImplementsNames(
+  static List<String> factsImplementsNames(
       PermitsAstIndex.TypeFacts facts) {
     if (facts.kind() == com.sun.source.tree.Tree.Kind.INTERFACE) {
       return List.of();
@@ -2168,8 +2234,10 @@ final class WildcardBindingSuppliers {
    * sealed-permits consults via
    * {@link WildcardBindingUniverse#supplierEdgeValid}): the
    * inherited arm and the direct-member path run the SAME
-   * predicate, wired against the PREFIX's package for
-   * accessibility (the amendment-1 discipline — never the
+   * predicate, accessibility judged from the PREFIX's DECLARATION
+   * scope first (JLS 6.6.1: private access inside the shared
+   * top-level body is legal) and otherwise wired against the
+   * PREFIX's package (the amendment-1 discipline — never the
    * importer's), the comment-stripped declaration prefix for the
    * modifiers, and the SYMMETRIC kind pairing. Package-private for
    * the B' predicate cells.
@@ -2179,12 +2247,13 @@ final class WildcardBindingSuppliers {
       WildcardBindingUniverse.ResolvedType prefixType,
       WildcardBindingUniverse.ResolvedType resolved,
       Set<String> inProgress) {
-    // R15-3: the imported superclass's
-    // ACCESSIBILITY, wired against the PREFIX's package — javac's
-    // error is superclass-vs-PREFIX-package at the extends site.
-    if (!prefixAccessibleToImporter(
-            resolved.file(), resolved.declarationStart(),
-            prefixType.file().packageName())) {
+    // R15-3: the superclass's ACCESSIBILITY from the prefix's
+    // DECLARATION SCOPE — private access within the shared
+    // top-level body is legal (JLS 6.6.1); every other shape falls
+    // to the import discipline wired against the PREFIX's package
+    // (javac's error is superclass-vs-PREFIX-package at the extends
+    // site).
+    if (!superclassEdgeAccessible(resolved, prefixType)) {
       return false;
     }
     // R14-1: the FINAL-superclass gate —
