@@ -245,6 +245,38 @@ abstract class SourceMetadataScannerRepositoryLayer
   }
 
   /**
+   * TRUE when the decoded-veto's escape lane is open: the requesting
+   * file, or some same-package sibling or extended interface's file,
+   * carries a raw eligible escape — on an ESCAPE-FREE package the raw
+   * arms see every declaration and the decoded veto must stay inert
+   * (the ensemble finding: the ungated veto over-declined
+   * escape-free mirror-clean files whose decoded views see
+   * raw-unreachable namesakes, e.g. member types of local classes —
+   * an over-veto class the escape gate forecloses).
+   */
+  private boolean queryEscapePresentSomewhere(SourceFile file) {
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+            (SourceMetadataScanner) this, file)) {
+      return true;
+    }
+    if (RepositoryEscapeResolution.unliftedEscapeSiblingPresent(
+            (SourceMetadataScanner) this, file)) {
+      return true;
+    }
+    for (String superType : extendedFragmentInterfaces(file)) {
+      java.util.Optional<SourceFile> superFile = files().stream()
+          .filter(candidate -> candidate.typeName().equals(superType))
+          .findFirst();
+      if (superFile.isPresent()
+          && MintArbitrationImportGuards.unicodeEscapePresent(
+              (SourceMetadataScanner) this, superFile.get())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Whether the block carries a Spring Data {@code @Query} spelling —
    * bare or qualified canonical — the abstention set's occurrence
    * probe. The shared occurrence matcher masks string literals, so
@@ -277,7 +309,8 @@ abstract class SourceMetadataScannerRepositoryLayer
       // as a PROVEN namesake shadow (the visible-namesake path's own
       // downstream: the plain CRUD backing, no escape marker).
       // Inert on unlifted files (the decoded views are empty).
-      if (RepositoryEscapeResolution.decodedQueryNamesakeShadow(
+      if (queryEscapePresentSomewhere(file)
+          && RepositoryEscapeResolution.decodedQueryNamesakeShadow(
               (SourceMetadataScanner) this, file, owner, "Query",
               extendedFragmentInterfaces(file))) {
         return false;

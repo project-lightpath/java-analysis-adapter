@@ -1148,6 +1148,14 @@ class SpringDataDelegationLadderTest {
             + "and the stub package resolves — the file compiles CLEAN");
     SemanticCallFacts.Fact findAll =
         delegationFact(analysis.facts(), "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        findAll.callee(),
+        "post-#409: the decoded same-CU namesake proves the shadow — the "
+            + "visible-namesake parent's plain-CRUD callee (the callee pin "
+            + "the ensemble round-1 finding demanded: a wrong implementation "
+            + "minting the query delegation fails here, not just on "
+            + "certainty)");
     assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
         "post-#409: the decoded same-CU namesake proves the shadow "
             + "(JLS 6.4.1) — the visible-namesake parent's observable");
@@ -1195,6 +1203,12 @@ class SpringDataDelegationLadderTest {
         "compile-health premise: the super-file compiles CLEAN");
     SemanticCallFacts.Fact findAll =
         delegationFact(analysis.facts(), "demo.AccountRepository#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        findAll.callee(),
+        "post-#409: the decoded inherited member type proves the shadow — "
+            + "the visible inherited-namesake parent's plain-CRUD callee "
+            + "(the callee pin the ensemble round-1 finding demanded)");
     assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
         "post-#409: the decoded inherited member type proves the shadow "
             + "(JLS 6.4.1) — the visible inherited-namesake parent's "

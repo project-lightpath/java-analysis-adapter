@@ -231,16 +231,17 @@ final class EscapeResolutionConsult {
   /**
    * The decoded MEMBER-ANNOTATION probe (family 4): the mirror's
    * rendered annotations for the member matching the raw method.
-   * MATCHING KEY: NAME FIRST (the raw extractor's start offsets sit
-   * in the leading trivia outside javac's member spans — probed on
-   * the twin-3 fixture: raw starts land 2-4 chars before the mirror
-   * spans, so span containment alone matches NOTHING); an exactly-one
-   * name match resolves directly; MULTIPLE same-named members
-   * (overloads, same-named members of nested types) fall to span
-   * containment as the disambiguator. NO unambiguous match ⇒ empty
+   * MATCHING KEY: NAME ONLY, with an exactly-one requirement — the
+   * raw extractor's start offsets sit in the leading trivia outside
+   * javac's member spans (probed on the twin-3 fixture: raw starts
+   * land 2-4 chars before the mirror spans), so NO span
+   * correspondence exists and a span disambiguator would be a dead
+   * branch (the ensemble finding). MULTIPLE same-named
+   * members (overloads, same-named members of nested types) ⇒ empty
    * (ambiguity = unprovable surface = the abstention, never a
    * DEFINITE default backing — the RepositoryLayer :139-146 probed
-   * shape). Empty on any unlifted file.
+   * shape; the abstention carries through the reach's correspondence
+   * conjunct). Empty on any unlifted file.
    */
   static Optional<List<String>> decodedMemberAnnotationNames(
       SourceMetadataScanner scanner,
@@ -251,12 +252,10 @@ final class EscapeResolutionConsult {
     }
     List<JavacSourceSymbolIndex.MemberInfo> candidates =
         methodMembersNamed(scanner, file, memberName);
-    JavacSourceSymbolIndex.MemberInfo matched;
-    if (candidates.size() == 1) {
-      matched = candidates.get(0);
-    } else {
-      matched = uniqueSpanMatch(candidates, declarationStart);
+    if (candidates.size() != 1) {
+      return Optional.empty();
     }
+    JavacSourceSymbolIndex.MemberInfo matched = candidates.get(0);
     if (matched == null || matched.annotations().isEmpty()) {
       return Optional.of(List.of());
     }
@@ -283,29 +282,6 @@ final class EscapeResolutionConsult {
       }
     }
     return result;
-  }
-
-  /**
-   * The span disambiguator: the ONE candidate whose position span
-   * contains the offset, null on zero-or-many (ambiguity ⇒ the
-   * abstention).
-   */
-  private static JavacSourceSymbolIndex.MemberInfo uniqueSpanMatch(
-      List<JavacSourceSymbolIndex.MemberInfo> candidates,
-      long declarationStart) {
-    JavacSourceSymbolIndex.MemberInfo matched = null;
-    int spans = 0;
-    for (JavacSourceSymbolIndex.MemberInfo member : candidates) {
-      if (member.position() == null) {
-        continue;
-      }
-      if (member.position().startOffset() <= declarationStart
-          && declarationStart <= member.position().endOffset()) {
-        spans++;
-        matched = member;
-      }
-    }
-    return spans == 1 ? matched : null;
   }
 
   /**
@@ -367,8 +343,10 @@ final class EscapeResolutionConsult {
   /**
    * TRUE when the type is top-level in its compilation unit or a
    * member of the owner's {@code $}-enclosing chain (in scope at the
-   * owner's body, JLS 6.3) — the canonical and binary spellings both
-   * match (the owner identity carries either form).
+   * owner's body, JLS 6.3) — matched on the BINARY name only: the
+   * canonical spelling separates nesting with dots and never matches
+   * the {@code $}-built candidate (the ensemble finding; the
+   * binary conjunct alone carries the check).
    */
   private static boolean inEnclosingChain(
       JavacSourceSymbolIndex.TypeInfo type, String ownerTypeName) {
@@ -377,8 +355,8 @@ final class EscapeResolutionConsult {
     }
     String chain = ownerTypeName;
     while (chain != null && !chain.isBlank()) {
-      if (type.canonicalName().equals(chain + "$" + simpleNameOf(type.binaryName()))
-          || type.binaryName().equals(chain + "$" + simpleNameOf(type.binaryName()))) {
+      if (type.binaryName().equals(
+          chain + "$" + simpleNameOf(type.binaryName()))) {
         return true;
       }
       int cut = Math.max(chain.lastIndexOf('$'), chain.lastIndexOf('.'));

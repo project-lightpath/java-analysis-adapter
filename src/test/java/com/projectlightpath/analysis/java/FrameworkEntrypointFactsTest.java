@@ -19039,6 +19039,7 @@ final class FrameworkEntrypointFactsTest {
             + " public @interface ApplicationScoped {}\n");
     write(root, "demo/WidgetArming.java", """
         package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
         \u0040ApplicationScoped
         public class WidgetArming { }
         """);
