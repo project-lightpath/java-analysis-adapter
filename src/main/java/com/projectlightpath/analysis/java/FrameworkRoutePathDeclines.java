@@ -35,9 +35,11 @@ final class FrameworkRoutePathDeclines {
    * The Spring class-mapping canonical set, cached beside the Quarkus
    * constant: the class-lane gate probes the FIXED "RequestMapping"
    * name (constant registry data; the method lane's Spring set varies
-   * by annotation name and stays a per-call lookup).
+   * by annotation name and stays a per-call lookup). Package-private:
+   * the media sibling references the same constant - one copy, both
+   * gates.
    */
-  private static final Set<String> SPRING_REQUEST_MAPPING_CANONICAL =
+  static final Set<String> SPRING_REQUEST_MAPPING_CANONICAL =
       SourceMetadataScanner.canonicalSpringAnnotationTypes("RequestMapping");
 
   /**

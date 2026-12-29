@@ -18,14 +18,13 @@ final class FrameworkRouteMediaDeclines {
   private FrameworkRouteMediaDeclines() {}
 
   /**
-   * The Spring class-media canonical set, cached (constant registry
-   * data; the gate runs per values question - the per-call set
-   * construction was the same hot-path cost the path-lane sibling's
-   * caches closed). The method-media arm's Spring set varies by
-   * annotation name and stays a per-call lookup.
+   * The Spring class-media canonical set, shared with the path-lane
+   * sibling (FrameworkRoutePathDeclines owns the constant - one copy,
+   * both gates; the method-media arm's Spring set varies by annotation
+   * name and stays a per-call lookup).
    */
   private static final Set<String> SPRING_REQUEST_MAPPING_CANONICAL =
-      SourceMetadataScanner.canonicalSpringAnnotationTypes("RequestMapping");
+      FrameworkRoutePathDeclines.SPRING_REQUEST_MAPPING_CANONICAL;
 
   /**
    * The class-media escape decline (the out10 2/4 HIGH fix): fires
@@ -83,7 +82,12 @@ final class FrameworkRouteMediaDeclines {
     // own media, the effective media comes from the method (the slot
     // merge discards the class abstention) and the class-media escape
     // decline must not suppress the route; suppression stays for the
-    // method-supply-empty shapes.
+    // method-supply-empty shapes. The Spring branch of the
+    // unresolved-root term is inert for the same reason the method
+    // lane's is (the Spring route shapes self-suppress upstream - the
+    // WildcardBindingSkeletonTest cell
+    // springUnresolvedRootRouteShapesSelfSuppress is the in-tree
+    // receipt).
     if (!methodSupplyEmpty || !classValues.isEmpty()
         || classOutcome.value().isPresent()) {
       return false;

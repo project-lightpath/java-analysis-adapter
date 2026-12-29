@@ -1998,57 +1998,46 @@ final class WsQualifiedAnnotationNameTest {
    * map their own verdict — the distinction the single-boolean consult
    * could not carry. The scanner-gated shapes need a REAL scanner (a
    * null-scanner consult keeps the pre-round answer for a single-static
-   * root), so this cell carries its own scanner harness (FEFT's
-   * scannerFor builder shape).
+   * root); the fixtures ride the sibling quarkusContext builder -
+   * never a parallel harness.
    */
   @Test
   void qualifiedCanonicalRootShadowVerdictBattery() throws IOException {
-    Path unresolvedRoot =
-        temp.resolve("verdict-battery-unresolved/src/main/java");
-    write(unresolvedRoot, "demo/Host.java", """
+    String host = """
         package demo;
         import static lib.Constants.jakarta;
         class Host { }
-        """);
+        """;
     assertEquals(
         QualifiedCanonicalResolution.Verdict.UNRESOLVED,
-        rootShadowVerdict(unresolvedRoot, "verdict-battery-unresolved"),
+        rootShadowVerdict("verdict-battery-unresolved",
+            Map.of("demo/Host.java", host)),
         "the unresolved holder (the dependency-gap class) is the "
             + "open-world blindness, never a proven shadow");
-    Path provenRoot = temp.resolve("verdict-battery-proven/src/main/java");
-    write(provenRoot, "lib/Constants.java", """
+    String inScanHolder = """
         package lib;
         public class Constants { public static class jakarta { } }
-        """);
-    write(provenRoot, "demo/Host.java", """
-        package demo;
-        import static lib.Constants.jakarta;
-        class Host { }
-        """);
+        """;
     assertEquals(
         QualifiedCanonicalResolution.Verdict.PROVEN_SHADOW,
-        rootShadowVerdict(provenRoot, "verdict-battery-proven"),
+        rootShadowVerdict("verdict-battery-proven", Map.of(
+            "lib/Constants.java", inScanHolder,
+            "demo/Host.java", host)),
         "the in-scan member type is the javac-truth shadow");
-    Path fieldRoot = temp.resolve("verdict-battery-field/src/main/java");
-    write(fieldRoot, "lib/Constants.java", """
+    String fieldHolder = """
         package lib;
         public class Constants { public static String jakarta = ""; }
-        """);
-    write(fieldRoot, "demo/Host.java", """
-        package demo;
-        import static lib.Constants.jakarta;
-        class Host { }
-        """);
+        """;
     assertEquals(
         QualifiedCanonicalResolution.Verdict.NONE,
-        rootShadowVerdict(fieldRoot, "verdict-battery-field"),
+        rootShadowVerdict("verdict-battery-field", Map.of(
+            "lib/Constants.java", fieldHolder,
+            "demo/Host.java", host)),
         "the field form never binds the type context — no shadow");
-    Path noImportRoot =
-        temp.resolve("verdict-battery-no-import/src/main/java");
-    write(noImportRoot, "demo/Host.java", "package demo;\nclass Host { }\n");
     assertEquals(
         QualifiedCanonicalResolution.Verdict.NONE,
-        rootShadowVerdict(noImportRoot, "verdict-battery-no-import"),
+        rootShadowVerdict("verdict-battery-no-import",
+            Map.of("demo/Host.java", "package demo;\nclass Host { }\n")),
         "no arm fires — the qualified spelling is canonical");
     SourceFile escaped = syntheticSource("""
         package demo;
@@ -2067,41 +2056,14 @@ final class WsQualifiedAnnotationNameTest {
         "the escape decline rides the same UNRESOLVED verdict");
   }
 
-  /** Writes one fixture file under a source root, creating parents. */
-  private static void write(Path root, String relative, String source)
-      throws IOException {
-    Path file = root.resolve(relative);
-    Files.createDirectories(file.getParent());
-    Files.writeString(file, source);
-  }
-
   /**
-   * The root-shadow verdict for the root's Host.java over a real
-   * scanner. The builder knobs mirror the sibling quarkusContext helper
-   * exactly (repositoryRoot and applicationClasses INSIDE the fixture
-   * directory - the fixture-scoped isolation the sibling's shape
-   * carries, never the shared @TempDir).
+   * The root-shadow verdict for the fixture's Host.java over a real
+   * scanner, reusing the sibling quarkusContext builder verbatim.
    */
   private QualifiedCanonicalResolution.Verdict rootShadowVerdict(
-      Path root, String fixtureId) {
-    Path fixtureBase = root.getParent().getParent().getParent();
-    AnalysisContext.Builder builder = AnalysisContext.builder()
-        .framework(AnalysisContext.Framework.QUARKUS)
-        .frameworkVersion("3.40.1")
-        .id("quarkus-production")
-        .fixtureId(fixtureId)
-        .javaRelease(17)
-        .repositoryRoot(fixtureBase)
-        .applicationClasses(fixtureBase.resolve("classes"))
-        .selectedProfile("production")
-        .analysisScope(AnalysisContext.Scope.PRODUCTION)
-        .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)
-        .dependencyClasspathRequired(false)
-        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
-            "quarkus-cdi-annotations", "source_annotations",
-            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
-        .provenance(AnalysisContext.Provenance.forTesting());
-    SourceMetadataScanner scanner = new SourceMetadataScanner(builder.build());
+      String fixtureId, Map<String, String> files) throws IOException {
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(quarkusContext(fixtureId, files));
     SourceMetadataScannerState.SourceFile host = scanner.files().stream()
         .filter(file -> file.path().getFileName().toString().equals("Host.java"))
         .findFirst().orElseThrow();
