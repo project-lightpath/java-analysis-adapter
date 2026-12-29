@@ -312,8 +312,7 @@ abstract class SourceMetadataScannerRepositoryLayer
       if (queryEscapePresentSomewhere(file)
           && bareQuerySpelling(method.annotationBlock())
           && RepositoryEscapeResolution.decodedQueryNamesakeShadow(
-              (SourceMetadataScanner) this, file, owner, "Query",
-              extendedFragmentInterfaces(file))) {
+              (SourceMetadataScanner) this, file, owner, "Query")) {
         return false;
       }
       return true;

@@ -58,8 +58,7 @@ final class RepositoryEscapeResolution {
   static boolean decodedQueryNamesakeShadow(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String ownerTypeName, String simpleName,
-      List<String> superTypes) {
+      String ownerTypeName, String simpleName) {
     // IMPORT PRECEDENCE: an explicit single-type import of the name
     // outranks the same-package namesake (JLS 6.4.1) — the
     // same-package arm yields; the same-CU arm STANDS (a same-CU or
@@ -68,29 +67,14 @@ final class RepositoryEscapeResolution {
     boolean importWins =
         !scanner.importedTypes(simpleName, file).isEmpty();
     if (EscapeResolutionConsult.decodedFileDeclaresTypeNamed(
-            scanner, file, ownerTypeName, simpleName)) {
+            scanner, file, ownerTypeName, simpleName)
+        || EscapeResolutionConsult.decodedInheritedNamesake(
+               scanner, file, ownerTypeName, simpleName)) {
       return true;
     }
-    if (!importWins
+    return !importWins
         && EscapeResolutionConsult.decodedSamePackageNamesake(
-               scanner, file, simpleName)) {
-      return true;
-    }
-    for (String superType : superTypes) {
-      SourceMetadataScannerState.SourceFile superFile = sourceFileNamed(
-          scanner, superType);
-      if (superFile == null) {
-        continue;
-      }
-      if (unliftedEscapePresent(scanner, superFile)) {
-        return true;
-      }
-      if (EscapeResolutionConsult.decodedFileDeclaresTypeNamed(
-              scanner, superFile, superType, simpleName)) {
-        return true;
-      }
-    }
-    return false;
+               scanner, file, simpleName);
   }
 
   /**

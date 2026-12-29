@@ -135,7 +135,7 @@ final class EscapeResolutionConsult {
    * file is consulted for a decoded member type of the name in the
    * supertype's own scope. An unlifted supertype file fails closed.
    */
-  private static boolean decodedInheritedNamesake(
+  static boolean decodedInheritedNamesake(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String ownerTypeName, String simpleName) {
@@ -172,11 +172,16 @@ final class EscapeResolutionConsult {
     }
     for (JavacSourceSymbolIndex.TypeInfo entry :
         mirror.get().type(supertype)) {
+      java.nio.file.Path entryPath =
+          entry.file().toAbsolutePath().normalize();
       SourceMetadataScannerState.SourceFile superFile =
           scanner.files().stream()
-              .filter(candidate -> candidate.path().equals(entry.file()))
+              .filter(candidate -> candidate.path().toAbsolutePath()
+                  .normalize().equals(entryPath))
               .findFirst().orElse(null);
       if (superFile == null) {
+        // An out-of-scan declaring file is the pre-existing
+        // open-world residual (the raw arms share it).
         continue;
       }
       // The walk's REASON: the raw arms are blind only to
@@ -191,9 +196,18 @@ final class EscapeResolutionConsult {
       if (!blindnessLifted(scanner, superFile)) {
         return true;
       }
-      if (decodedFileDeclaresTypeNamed(
-              scanner, superFile, supertype, simpleName)) {
-        return true;
+      // MEMBER-ONLY scope: a TOP-LEVEL type in the super's file is
+      // NOT inherited into the requesting unit — only the
+      // supertype's own member types (the chain check) shadow via
+      // inheritance (JLS 6.4.1/8.1.5).
+      for (JavacSourceSymbolIndex.TypeInfo superTypeEntry
+          : mirrorTypes(scanner, superFile)) {
+        if (!simpleNameOf(superTypeEntry.binaryName()).equals(simpleName)) {
+          continue;
+        }
+        if (inEnclosingChain(superTypeEntry, supertype)) {
+          return true;
+        }
       }
     }
     return false;

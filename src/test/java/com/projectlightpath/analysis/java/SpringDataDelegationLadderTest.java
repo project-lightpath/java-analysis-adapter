@@ -1072,12 +1072,16 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * The post-consult resolution of the former DECLINE cell: the
+   * The post-consult resolution cell on the errors-lane harness: the
    * deciding SIBLING (`class SiblingHolder` + the escaped
-   * `@interface Query`, both package-private) compiles CLEAN, so its
-   * reach term closes and the admission's decoded same-package view
-   * PROVES the namesake shadow — the visible-namesake parent's
-   * observable (SimpleJpaRepository, DEFINITE, no escape marker).
+   * `@interface Query`, both package-private) lifts — its lift is
+   * PROVEN by this cell's own observable (the DEFINITE proven-shadow
+   * decline arises only through the lifted sibling's decoded view;
+   * the errors-lane REQUESTING file is inert to the sibling's
+   * lane), so its reach term closes and the admission's decoded
+   * same-package view PROVES the namesake shadow — the
+   * visible-namesake parent's observable (SimpleJpaRepository,
+   * DEFINITE, no escape marker).
    */
   @Test
   void escapedSamePackageQueryTypeResolvesOnTheLiftedSibling()
