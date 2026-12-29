@@ -308,7 +308,9 @@ abstract class SourceMetadataScannerRepositoryLayer
       // cannot see OWNS the visible spelling — the admission declines
       // as a PROVEN namesake shadow (the visible-namesake path's own
       // downstream: the plain CRUD backing, no escape marker).
-      // Inert on unlifted files (the decoded views are empty).
+      // FAIL-CLOSED on unlifted files (the shared fold's blind-
+      // sibling terms), never inert — an unprovable namesake set
+      // declines, and the reach's own terms carry the abstention.
       if (queryEscapePresentSomewhere(file)
           && bareQuerySpelling(method.annotationBlock())
           && RepositoryEscapeResolution.decodedQueryNamesakeShadow(
