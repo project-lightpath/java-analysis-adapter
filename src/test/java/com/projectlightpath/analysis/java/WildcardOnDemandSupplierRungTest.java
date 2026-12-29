@@ -4913,8 +4913,7 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: a MALFORMED single-static import RETAINS — assertTrue
    * at the guard (the errorSentinel leaves the member names
    * unenumerable; the T-5/R18-5 name-independent fail-closed
-   * mirror). RED at base: the sentinel fact is skipped and the
-   * guard falls through. The PRECONDITION assertion (the fact
+   * mirror; the PRECONDITION assertion (the fact
    * carries errorSentinel) keeps a silently-clean fixture from
    * inverting the discipline.
    */
@@ -4956,9 +4955,7 @@ final class WildcardOnDemandSupplierRungTest {
    * member type blocks the package reading — assertFalse composed
    * (JLS 7.5.4 includes inherited members; probed, the r1a fixture:
    * Holder extends Super, Super declares a public static q, beside
-   * a top-level q.Child — javac "cannot find symbol"). RED at base:
-   * the substring heuristic misses (no walked q-declaration whose
-   * render contains "Holder").
+   * a top-level q.Child — javac "cannot find symbol").
    */
   @Test
   void onDemandInheritedStaticMemberRetains() throws IOException {
@@ -5000,8 +4997,7 @@ final class WildcardOnDemandSupplierRungTest {
    * 7.5.4's imported-member set is transitively inherited — the
    * one-level consult cannot enumerate it, so the miss path takes
    * the deeper-hierarchy retain, mirroring deeperHierarchyAbstains
-   * and the supplier lane's B9 branch). RED at base: the heuristic
-   * misses and the composed path admits over the rejected shape.
+   * and the supplier lane's B9 branch).
    */
   @Test
   void onDemandDeeperHierarchyRetains() throws IOException {
@@ -5045,9 +5041,8 @@ final class WildcardOnDemandSupplierRungTest {
    * Decision: a static-on-demand import from a BINARY-ONLY prefix
    * RETAINS — assertFalse composed (the member set is
    * unenumerable; the fail-closed mirror of the supplier lane's
-   * unresolvable-prefix retain, with the over-retain cost
-   * receipted). RED at base: no walked declaration satisfies the
-   * heuristic and the composed path admits.
+   * unresolvable-prefix retain — the over-retain cost is the safe
+   * direction).
    */
   @Test
   void onDemandBinaryOnlyPrefixRetains() throws IOException {
@@ -5068,7 +5063,8 @@ final class WildcardOnDemandSupplierRungTest {
         inheritedGatesAdmit("cr7-binary-ondemand", root,
             "q.Child", "p.Base"),
         "a binary-only prefix leaves the member set unenumerable — "
-            + " the arm retains (the receipted over-retain cost)");
+            + " the arm retains (the over-retain cost is the safe"
+            + " direction)");
   }
 
   /**
@@ -5076,10 +5072,8 @@ final class WildcardOnDemandSupplierRungTest {
    * assertTrue at the guard (the same T-5/R18-5 mirror as the
    * static twin; the errorSentinel leaves the imported names
    * unenumerable and the guard must not fall through to the
-   * package reading). RED at base: the sentinel fact is excluded
-   * from the package set and the guard admits. The PRECONDITION
-   * assertion keeps a silently-clean fixture from inverting the
-   * discipline.
+   * package reading); the PRECONDITION assertion keeps a
+   * silently-clean fixture from inverting the discipline.
    */
   @Test
   void onDemandSentinelImportRetains() throws IOException {
@@ -5119,8 +5113,9 @@ final class WildcardOnDemandSupplierRungTest {
    * an invalid own edge — the resolved Mid's own `extends
    * FinalBase` (javac "cannot inherit from final"; probed, the h26
    * fixture) must flip the member hit to the abstention, never a
-   * resolution minted over rejected source. RED at base: the
-   * consult validates only the enclosingLevel→superclass edge. The
+   * resolution minted over rejected source — the consult validates
+   * only the enclosingLevel→superclass edge and the own-edges gate
+   * closes the gap. The
    * CLEAN twin keeps the hit (the gate never over-fires on legal
    * source).
    */
@@ -5178,7 +5173,7 @@ final class WildcardOnDemandSupplierRungTest {
    * mints the SHADOWED definite (the inherited-member hit fires
    * with no own-edge validation; deeperHierarchyAbstains covers
    * only the empty-member path) and must abstain — the same class
-   * the H23/18b cells established. RED at base. The CLEAN twin
+   * the H23/18b cells established. The CLEAN twin
    * keeps the SHADOWED (definite beats abstention over LEGAL
    * source).
    */
