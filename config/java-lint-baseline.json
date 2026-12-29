@@ -17,6 +17,11 @@
         "rationale": "#319/#349/#351: enclosingInheritedScopeType - the P8/P11b consult carrying the enclosing-edge kind and sealed-permits gates, the #351-PR3 cyclic-pair guard, and the deeper-hierarchy fallback; one cohesive resolution pass over one input shape. Re-derived at CC=17 after the #363 B3 cyclic guard + B9 positional retarget; re-derived at CC=16 after the #368 CodeRabbit round-2 fix (the shared deeperHierarchyAbstains reader replacing the inline literal-keyword fallback - a net simplification; the item-3 method-row convention: the row tracks the receipted measurement, not the mechanism)."
       },
       {
+        "classification": "intentional",
+        "fingerprint": "0b92634eebb8ca4b34efb2c25adc6ada2afce1d49da9686aed9ee0fe39c77deb",
+        "rationale": "The round-2 fix batch re-derivation: the facts-first same-file permits presence read (its method-level crossing extracted at source, sameFilePermitsPresent, never baselined), the enclosing-chain type-parameter pre-guard, the implements-lane accessibility consult, and the bare-annotation identity resolution with the C7 package Target set moved the class aggregate to 941 (925 after round-1) \u2014 the one-consult-surface receipt stands. GodClass twin."
+      },
+      {
         "classification": "config-noise",
         "fingerprint": "0d67f4b69e26f6450fd69c0124b8da61f210e9223ae2964f48998be86cb9e56a",
         "rationale": "#244 MavenEvidenceJson: the GodClass metric fires on this all-static JSON codec solely through its degenerate TCC term (static methods share no instance state, TCC 0.654%); the codec was split per REFACTOR_244 (Grammar/Fields extracted) and hardened by REVIEW_244_3 (the F4 surrogate guard lives in the grammar, string-token decoding behind two sentinel branches); the remaining parse+canonical-writer pair is the smallest cohesive unit - a JSON codec halved further would be artificial shards."
@@ -43,6 +48,16 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "3b543c4c07e9fdaa6174fb97ddcace070261a37dae0f30bf28649e93269d0f6d",
+        "rationale": "The S2a rework's second batch re-derivation: the scanner threading and the never-admitted conjuncts moved the class aggregate to 339 (340 after the round-1 fix batch's subclass-scope arm and entry-file threading) \u2014 the #320 one-consult-surface split receipt stands; no method-level crossing was baselined. GodClass twin."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "3d074f5e096db6bf4da72b1b7df243c77d6dd7899c6b88e10f0afad16d7f75f0",
+        "rationale": "The round-2 fix batch re-derivation: the C7 openSimpleTarget flag and the per-unit java.lang.annotation.Target import read grew the all-static parse-only index further (WMC 152, ATFD 119; 149/116 after round-1) \u2014 the degenerate-TCC rationale stands. CC twin."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "41e61aedc1b8f0f94f4fc1a939a01c54f025e19e5cefce67cf96c4de582a1f80",
         "rationale": "The JavacFrameworkQualifierFamilies GodClass metric (WMC=56): the six-family qualifier table's all-static walk seam at the identity-collapse metrics (degenerate TCC 0.000%, the WBR/WBU all-static precedents). First crossed after the CR-R11 per-occurrence escape-decline conjunct (the boolean addOccurrenceFamilies threading and the escapeDeclinedQualifiedQualifierName predicate, two decision points, no method-level finding)."
       },
@@ -60,6 +75,11 @@
         "classification": "maintainability",
         "fingerprint": "5266d659c1487f7a8d7ffbfd4cc96b7728554d0c34a338bc8e4cb46ab58c7fbf",
         "rationale": "#320 9h (4991316023): methodReferenceTypeArgumentsFollow's cognitive complexity \u2014 the forward :: lookahead over the paren-shielded, angle-depth-tracked scan with the statement-boundary stops; one bounded forward pass per expression-context angle bracket, every branch probe-pinned (the 21-shape reflection family, cells 16h/16l/16m)."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "5369e7e65b9d3d9fbcdfa228a2e48956a6d2d510c37bc3bd3e4bfdbcc6cbf9fa",
+        "rationale": "The round-2 fix batch re-derivation: the C7 openSimpleTarget flag and the per-unit java.lang.annotation.Target import read grew the all-static parse-only index further (WMC 152, ATFD 119; 149/116 after round-1) \u2014 the degenerate-TCC rationale stands. GodClass twin."
       },
       {
         "classification": "maintainability",
@@ -123,6 +143,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "84e8adf71acb0dc6d0fcb8fc847bb52686b8d724ee96e6b0569bace47fc186b1",
+        "rationale": "The S2a rework's second batch re-derivation: the scanner threading and the never-admitted conjuncts moved the class aggregate to 339 (340 after the round-1 fix batch's subclass-scope arm and entry-file threading) \u2014 the #320 one-consult-surface split receipt stands; no method-level crossing was baselined. CC twin."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "89fc8cf239022fc1ade6de3865c911e973116506dd673552e407a23fcc186d51",
         "rationale": "The WBR class-level cyclomatic entry (121) re-derived over the escape gate's swap - the same all-static ladder seam the GodClass row receipts; the method-level rows carry the per-method detail."
       },
@@ -155,6 +180,11 @@
         "classification": "maintainability",
         "fingerprint": "a4703233a2a8bfe533ccd4dab7d5a7545d728a12f5bcc7e9196dbbb2f31374e0",
         "rationale": "knownOwnerType's cyclomatic complexity (17): the implicit java.lang / java.lang.reflect on-demand admit ladder \u2014 one resolution pass per simple name, every boundary probe-pinned. Re-derived at 15 after the #418 escape fail-close on the Proxy arm, 16 after the implicit java.lang.Class arm's twin fail-close, and 17 after the java.lang.reflect switch's blanket fail-close (+1 decision point each, no other method-level finding)."
+      },
+      {
+        "classification": "intentional",
+        "fingerprint": "ad87ea29f7350b3e8d9a434b1fafbc63a21374852632eef39c1cfd85a9ead930",
+        "rationale": "The round-2 fix batch re-derivation: the facts-first same-file permits presence read (its method-level crossing extracted at source, sameFilePermitsPresent, never baselined), the enclosing-chain type-parameter pre-guard, the implements-lane accessibility consult, and the bare-annotation identity resolution with the C7 package Target set moved the class aggregate to 941 (925 after round-1) \u2014 the one-consult-surface receipt stands. CC twin."
       },
       {
         "classification": "maintainability",
@@ -225,36 +255,6 @@
         "classification": "maintainability",
         "fingerprint": "ff0d310eb329c3c0bdde6167a68d6d5f9aa90ebc3e40f79b0b94f43ccf0851d3",
         "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers' prefixHierarchyKindResolving \u2014 the prefix hierarchy kind consult (the single-static tri-state's resolution walk; the same one-consult-surface receipt as the class entry). CC 18, first baselined at the #439 CR1 round's re-derivation pass: the method is UNTOUCHED by the round (a pre-existing metric; the prior baseline carried only the class-level entry \u2014 this fills the gap the round's fingerprint recomputation exposed)."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "4af506760d7e17d6298ebc8fa8e8529f4bc1ded6200ec96f2fdc1f81623b261b",
-        "rationale": "The S2a rework's second batch re-derivation: the every-entry identity loop, the annotation-provability consult and its lane wiring moved the class aggregate to 894 (898 after the batch-6 relative-lookup; 925 after the round-1 fix batch: the package-keyed relative-lookup threading, the subclass-scope accessibility arm, the qualified back-edge cycle consult, and the identity-bound permits match \u2014 its method-level crossing extracted at source (permittedEntryIsPrefix), never baselined) \u2014 the #319/#349/#351 one-consult-surface receipt stands. GodClass twin."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "8e14e83df91583b2ec8a72f51d887547c891b6b77c51755f3f9dfca586b12fe5",
-        "rationale": "The S2a rework's second batch re-derivation: the every-entry identity loop, the annotation-provability consult and its lane wiring moved the class aggregate to 894 (898 after the batch-6 relative-lookup; 925 after the round-1 fix batch: the package-keyed relative-lookup threading, the subclass-scope accessibility arm, the qualified back-edge cycle consult, and the identity-bound permits match \u2014 its method-level crossing extracted at source (permittedEntryIsPrefix), never baselined) \u2014 the #319/#349/#351 one-consult-surface receipt stands. CC twin."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "3b543c4c07e9fdaa6174fb97ddcace070261a37dae0f30bf28649e93269d0f6d",
-        "rationale": "The S2a rework's second batch re-derivation: the scanner threading and the never-admitted conjuncts moved the class aggregate to 339 (340 after the round-1 fix batch's subclass-scope arm and entry-file threading) \u2014 the #320 one-consult-surface split receipt stands; no method-level crossing was baselined. GodClass twin."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "84e8adf71acb0dc6d0fcb8fc847bb52686b8d724ee96e6b0569bace47fc186b1",
-        "rationale": "The S2a rework's second batch re-derivation: the scanner threading and the never-admitted conjuncts moved the class aggregate to 339 (340 after the round-1 fix batch's subclass-scope arm and entry-file threading) \u2014 the #320 one-consult-surface split receipt stands; no method-level crossing was baselined. CC twin."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "f0a2f0931b02f42beadbe25537da411bd4555b03310ff6615aaabd34d9493d02",
-        "rationale": "The S2a rework's second batch re-derivation (#368 item-5's receipt updated): the annotation-target facts (the entry spellings, the @Target dispositions, the per-unit collection, the relative spellings) grew the all-static parse-only index \u2014 the round-1 array-component/wildcard-bound walk and the user-Target shadow guard grew it further \u2014 the degenerate-TCC rationale stands; WMC 149, ATFD 116. GodClass twin."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "3fd759ad34cf3b2041247d50f16c368ae789d4dc2f34ad262ffa203ea96ab728",
-        "rationale": "The S2a rework's second batch re-derivation (#368 item-5's receipt updated): the annotation-target facts (the entry spellings, the @Target dispositions, the per-unit collection, the relative spellings) grew the all-static parse-only index \u2014 the round-1 array-component/wildcard-bound walk and the user-Target shadow guard grew it further \u2014 the degenerate-TCC rationale stands; WMC 149, ATFD 116. CC twin."
       }
     ],
     "includeTests": false,
