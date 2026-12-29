@@ -513,6 +513,19 @@ static boolean hasModifier(String block, String modifier) {
                     // keeps the decline.
                     && (EscapeResolutionConsult.declineStands(
                             scanner, file, ownerTypeName, "Produces")
+                        // the lift is
+                        // EARNED — a raw @Produces occurrence with no
+                        // javac-parsed backing (escape-formed comment
+                        // text) declines beside the consult's shadow;
+                        // a live occurrence is parse-backed and the
+                        // admit stands.
+                        || (scanner != null
+                              && MintArbitrationImportGuards
+                                  .unicodeEscapeOutsideImports(scanner, file)
+                              && !EscapeResolutionConsult
+                                  .parsedAnnotationBacksOccurrenceMemoized(
+                                      scanner, file, ownerTypeName, null,
+                                      "Produces", 1))
                         || scanner == null
                         || !scanner.importedTypes("Produces", file)
                             .isEmpty())));

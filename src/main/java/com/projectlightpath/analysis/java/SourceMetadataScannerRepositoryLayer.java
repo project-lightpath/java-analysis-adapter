@@ -294,20 +294,33 @@ abstract class SourceMetadataScannerRepositoryLayer
   boolean queryAnnotated(SourceFile file, MethodInfo method) {
     String owner = typeContaining(
         file, declarationStart(file, method.start()));
-    if (!canonicalAnnotationOccurrences(
-        // #301 (PLAN-301 D5): a METHOD ANNOTATION BLOCK — BODY scope.
-        // The runtime instance is always the concrete scanner (the
-        // layer chain has no other instantiation) — the cast is safe.
-        (SourceMetadataScanner) this, InheritedShadowScope.BODY,
-        file, owner,
-        method.annotationBlock(), "Query",
-        SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS, false).isEmpty()) {
+    List<AnnotationOccurrence> retainedQueryOccurrences =
+        canonicalAnnotationOccurrences(
+            // A METHOD ANNOTATION BLOCK — BODY scope. The runtime
+            // instance is always the concrete scanner (the layer
+            // chain has no other instantiation) — the cast is safe.
+            (SourceMetadataScanner) this, InheritedShadowScope.BODY,
+            file, owner,
+            method.annotationBlock(), "Query",
+            SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS, false);
+    if (!retainedQueryOccurrences.isEmpty()) {
+      // the lift is EARNED — a raw
+      // @Query occurrence with no javac-parsed backing (escape-formed
+      // comment text) never admits; a live occurrence is
+      // parse-backed and stands.
+      if (queryOccurrenceUnbacked(file, method, owner)) {
+        return false;
+      }
       // The consult's decoded-shadow veto: an escape-spelled
       // same-CU/enclosing member, same-package top-level, or
       // inherited-member Query namesake the raw occurrence walk
       // cannot see OWNS the visible spelling — the admission declines
       // as a PROVEN namesake shadow (the visible-namesake path's own
       // downstream: the plain CRUD backing, no escape marker).
+      // the veto blanks ONLY the
+      // BARE occurrence — a retained QUALIFIED canonical occurrence
+      // stands on its own (the K196/K222 per-occurrence discipline:
+      // never a whole-window veto).
       // FAIL-CLOSED on unlifted files (the shared fold's blind-
       // sibling terms), never inert — an unprovable namesake set
       // declines, and the reach's own terms carry the abstention.
@@ -315,7 +328,9 @@ abstract class SourceMetadataScannerRepositoryLayer
           && bareQuerySpelling(method.annotationBlock())
           && RepositoryEscapeResolution.decodedQueryNamesakeShadow(
               (SourceMetadataScanner) this, file, owner, "Query")) {
-        return false;
+        return retainedQueryOccurrences.stream()
+            .anyMatch(occurrence -> !annotationType(occurrence.source())
+                .equals("Query"));
       }
       return true;
     }
@@ -423,10 +438,41 @@ abstract class SourceMetadataScannerRepositoryLayer
     for (String canonical : SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS) {
       String packageName = canonical.substring(0, canonical.lastIndexOf('.'));
       if (queryPackageImported(packageName, masked, file)) {
-        return true;
+        // the wildcard TAIL admit is
+        // EARNED too — a ghost bare @Query occurrence (escape-formed
+        // comment text with only the wildcard supply) never admits;
+        // the live occurrence is parse-backed and stands.
+        return !queryOccurrenceUnbacked(file, method, owner);
       }
     }
     return false;
+  }
+
+  /**
+   * TRUE when the requesting
+   * file's facts-gated escape lane is open and the method's raw
+   * @Query occurrence has no javac-parsed backing (escape-formed
+   * comment text) — the ghost guard, member-anchored (the
+   * exactly-one mirror member's parsed annotations must cover the
+   * raw simple-occurrence count; ambiguity or absence declines).
+   * Fires only on the escape lane; escape-free files (no ghosts
+   * possible) never consult it.
+   */
+  private boolean queryOccurrenceUnbacked(
+      SourceFile file, MethodInfo method, String owner) {
+    if (!MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            (SourceMetadataScanner) this, file)) {
+      return false;
+    }
+    int rawCount = (int) annotationOccurrences(
+            method.annotationBlock(), "Query").stream()
+        .filter(occurrence -> annotationType(occurrence.source())
+            .equals("Query"))
+        .count();
+    return !EscapeResolutionConsult
+        .parsedAnnotationBacksOccurrenceMemoized(
+            (SourceMetadataScanner) this, file, owner,
+            method.name(), "Query", rawCount);
   }
 
   /** A sentinel in the RAW index imports (the incomplete-coverage

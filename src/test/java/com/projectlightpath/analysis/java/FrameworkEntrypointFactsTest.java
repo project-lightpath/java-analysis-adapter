@@ -19054,6 +19054,10 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject void take(WidgetArming w) { }
         }
         """);
+    // the mirror-dependent cell
+    // skips when the symbol index is opted out (the sibling-cell
+    // guard form) — before the first mirror-dependent operation.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")));
     // The escape-armed premise: the fixture's escape must actually
@@ -19082,7 +19086,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * CR 5087524566's sibling thread (PR #457 round 18): the decoded
+   * the decoded
    * inherited check reads only the OWNER's own supertypes — a nested
    * owner ({@code Outer.Bean}) skips the supertypes of its ENCLOSING
    * class in the consult's fold. BORN-GREEN (probed at HEAD, the
@@ -25073,6 +25077,10 @@ final class FrameworkEntrypointFactsTest {
           @Produces WidgetArmingProduces make() { return null; }
         }
         """);
+    // the mirror-dependent cell
+    // skips when the symbol index is opted out (the sibling-cell
+    // guard form) — before the first mirror-dependent operation.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     SourceMetadataScanner scanner = scannerFor(
         root, "quarkus-arming-produces-pins", 21);
     SourceMetadataScannerState.SourceFile file = scanner.files().stream()

@@ -530,7 +530,7 @@ final class DeclaredCandidateLiteralDollarTest {
   }
 
   /**
-   * CR 5087524698 (PR #457 round 18): the extends clause spelled with
+   * the extends clause spelled with
    * a unicode escape (backslash-u0073 in the {@code extends Ba...}
    * spelling — the fixture text block carries the literal escape
    * sequence) defeats the raw parent lookup (the escape guard rejects

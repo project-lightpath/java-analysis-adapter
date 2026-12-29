@@ -15,6 +15,7 @@ import java.util.zip.ZipOutputStream;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
@@ -819,7 +820,7 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * CR 5087524588 (PR #457 round 18): a bare local Query namesake
+   * a bare local Query namesake
    * must not veto an independently retained QUALIFIED canonical
    * occurrence on the same method — the method legally carries both
    * {@code @Query("local")} (bound to the member annotation, probed
@@ -832,6 +833,7 @@ class SpringDataDelegationLadderTest {
   @Test
   void qualifiedCanonicalQueryBesideABareNamesakeStaysAdmitted()
       throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     CleanAnalysis clean = analyzeClean("local-query-both-spellings",
         "demo/LocalQueryRepo.java", """
         package demo;
@@ -839,7 +841,7 @@ class SpringDataDelegationLadderTest {
         public interface LocalQueryRepo
             extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
           int \\u0061ux = 1;
-          @interface Query { String value() default ""; }
+          @interface Query { String value(); }
           @Query("local")
           @org.springframework.data.jpa.repository.Query("canonical")
           java.util.List<Account> findAll();
@@ -856,7 +858,7 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * CR 5087524566 (PR #457 round 18): javac stops forwarding errors
+   * javac stops forwarding errors
    * to the diagnostic collector at its default reporting limit — a
    * unit whose own error falls past the limit reads
    * errorCodesFor-empty and the consult treats it as compiled clean.
@@ -869,6 +871,7 @@ class SpringDataDelegationLadderTest {
    */
   @Test
   void errorsPastTheReportingLimitKeepTheEscapeDecline() throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     StringBuilder mass = new StringBuilder("""
         package demo;
         public class AaaaErrors {
@@ -910,7 +913,7 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * CR 5087524566 companion (the flow-skip shape): javac skips flow
+   * javac skips flow
    * analysis for every unit once any unit has an attribution error —
    * a unit whose ONLY error is a flow error (definite assignment)
    * records NOTHING and reads as compiled clean, so the consult lifts
@@ -922,6 +925,7 @@ class SpringDataDelegationLadderTest {
   @Test
   void flowErrorsBesideAttributionErrorsKeepTheEscapeDecline()
       throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     CleanAnalysis clean = analyzeClean("flow-skip",
         "demo/AaaaBroken.java", """
         package demo;

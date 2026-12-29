@@ -320,12 +320,16 @@ final class MintArbitration {
    * <p>DECLINE CORRECTION, CLOSED BY THE CONSULT: the drop is
    * ALWAYS-RUN for the degradation lanes only — a file the javac
    * mirror cannot prove (mirror-unavailable, failed build, unseen
-   * unit, COMPILED_ERRORS, null facts, a null scanner) keeps the
-   * whole-wildcard decline; a file the mirror PROVABLY compiled
-   * clean resolves through the consult's DECODED views (a decoded
-   * same-CU/enclosing member, inherited-member, or same-package
-   * namesake still vetoes — the shadow is real; none — the admit
-   * proceeds). The consult never decodes the raw text itself (the
+   * unit, any recorded compile error — the capture is complete by
+   * the raised reporting bound and the forced flow stop — truncated
+   * diagnostics, null facts, a null scanner) keeps the
+   * whole-wildcard decline; a file the mirror PROVABLY
+   * compiled clean resolves through the consult's DECODED views (a
+   * decoded same-CU/enclosing member, inherited-member, or
+   * same-package namesake still vetoes — the shadow is real; none —
+   * the admit proceeds; and the lift is EARNED — a raw occurrence
+   * with no javac-parsed backing, escape-formed comment text, never
+   * admits). The consult never decodes the raw text itself (the
    * escape-formed-comment class stands); it consumes javac's own
    * two views — the parse facts (imports) and the compiled
    * elements (declarations, member annotations). The family's
@@ -442,9 +446,23 @@ final class MintArbitration {
     // views (a decoded same-CU/enclosing-chain member or same-package
     // namesake still vetoes — the declineStands fold); the
     // degradation lanes (mirror-unavailable, failed index, unseen
-    // file, null facts, COMPILED_ERRORS) keep the interim decline.
-    return !EscapeResolutionConsult.declineStands(
-        scanner, file, owner, simpleName);
+    // file, null facts, any recorded compile error — the capture is
+    // complete by the raised reporting bound and the forced flow
+    // stop) keep the interim decline.
+    if (EscapeResolutionConsult.declineStands(
+        scanner, file, owner, simpleName)) {
+      return false;
+    }
+    // the lift is EARNED — a raw
+    // occurrence with no javac-parsed backing (escape-formed comment
+    // text) never admits. Fires only on the facts-gated escape lane;
+    // a live occurrence is parse-backed and the admit stands.
+    if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(scanner, file)
+        && !EscapeResolutionConsult.parsedAnnotationBacksOccurrenceMemoized(
+            scanner, file, owner, null, simpleName, 1)) {
+      return false;
+    }
+    return true;
   }
 
   /**

@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -2012,7 +2013,7 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
-   * CR 5087524709 (PR #457 round 18): an escape-formed block comment
+   * an escape-formed block comment
    * (backslash-u002f backslash-u002a opening, backslash-u002a
    * backslash-u002f closing — the fixture text block carries the
    * literal escape sequences) hides the ghost occurrence from javac
@@ -2027,6 +2028,7 @@ final class WildcardBindingSkeletonTest {
   @Test
   void escapeFormedCommentGhostDoesNotReceiveProvenCanonical()
       throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = root("escape-formed-comment-ghost");
     write(root, "jakarta/ws/rs/Path.java",
         "package jakarta.ws.rs;\n"

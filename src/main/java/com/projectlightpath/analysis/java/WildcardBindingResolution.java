@@ -431,9 +431,27 @@ final class WildcardBindingResolution {
       // gated decline fold, one predicate shared with the QCR lane;
       // the unlifted-sibling fail-close degrades too — the
       // degradation lanes keep the whole decline).
+      // the lift is EARNED — the
+      // decline also stands when the raw occurrence has no
+      // javac-parsed backing (escape-formed comment text stays a raw
+      // occurrence; the masker does not decode its delimiters). A
+      // live occurrence is parse-backed and the PROVEN stands
+      // unchanged; a ghost never receives it.
       if (definite == Verdict.PROVEN_CANONICAL
           && EscapeResolutionConsult.factsGatedDeclineStands(
               scanner, file, site.owner(), simpleName)) {
+        addDeduplicated(scanner.wildcardEntryGateAbstentionReasons,
+            "unicode_escape_present");
+        return Verdict.UNPROVABLE;
+      }
+      if (definite == Verdict.PROVEN_CANONICAL
+          && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+              scanner, file)
+          && !EscapeResolutionConsult.parsedAnnotationBacksOccurrenceMemoized(
+              scanner, file, site.owner(),
+              site.method() == null ? null : site.method().name(),
+              simpleName,
+              simpleOccurrenceCount(rawBlock, simpleName))) {
         addDeduplicated(scanner.wildcardEntryGateAbstentionReasons,
             "unicode_escape_present");
         return Verdict.UNPROVABLE;
@@ -609,6 +627,19 @@ final class WildcardBindingResolution {
       return Verdict.NOT_WILDCARD_BOUND;
     }
     return null;
+  }
+
+  /**
+   * the raw SIMPLE occurrences of the name in the
+   * block — the ghost guard's coverage count (qualified spellings
+   * never take the wildcard-bound PROVEN exit and do not count).
+   */
+  private static int simpleOccurrenceCount(String block, String simpleName) {
+    return (int) SourceMetadataScanner
+        .annotationOccurrences(block, simpleName).stream()
+        .filter(occurrence -> SourceMetadataScanner
+            .annotationType(occurrence.source()).equals(simpleName))
+        .count();
   }
 
   /**

@@ -19,7 +19,11 @@ import java.util.Optional;
  *
  * <p>Every predicate is EMPTY/FALSE on an unlifted file, so wiring
  * them beside a raw guard never changes the degradation lanes'
- * behavior. All mirror lookups are map reads after the one per-context
+ * behavior. The degradation lanes are: mirror-unavailable, failed
+ * index, unseen file, null facts, COMPILED_ERRORS (any recorded
+ * error — the capture is complete by the raised reporting bound and
+ * the forced flow stop), truncated diagnostics (the belt), null
+ * scanner. All mirror lookups are map reads after the one per-context
  * build; the file-scoped verdicts memoize under the
  * {@link MintArbitrationImportGuards#fileScoped} pattern — use the
  * *Memoized wrappers (the lift gate, the same-package probe, the
@@ -37,8 +41,12 @@ final class EscapeResolutionConsult {
    * (flag-on); the index build did not fail (a failed build serves
    * present-with-empty-maps and would read as "clean"); the file IS
    * one of the mirror's compiled units (positive membership — an
-   * unseen file's errorCodesFor also reads empty); the unit compiled
-   * CLEAN; the parse facts are authoritative (non-null — the
+   * unseen file's errorCodesFor also reads empty); the compile's
+   * captured diagnostics did not reach the reporting bound (past it
+   * the per-file capture is truncated and emptiness proves nothing); the unit compiled CLEAN — every
+   * error recorded, flow included (the -Xmaxerrs /
+   * -XDshould-stop.ifError=FLOW options make the capture complete);
+   * the parse facts are authoritative (non-null — the
    * coverage-guarded parse, an index INDEPENDENT of the mirror).
    */
   static boolean blindnessLifted(
@@ -62,6 +70,13 @@ final class EscapeResolutionConsult {
     }
     JavacSourceSymbolIndex index = mirror.get();
     if (index.buildFailed() || !index.compiledUnit(file.path())) {
+      return false;
+    }
+    // the truncation belt — a
+    // compile whose captured errors reached the reporting bound has
+    // incomplete per-file diagnostics again; emptiness no longer
+    // proves the unit clean.
+    if (index.diagnosticsTruncated()) {
       return false;
     }
     if (!index.errorCodesFor(
@@ -120,6 +135,18 @@ final class EscapeResolutionConsult {
         || simpleName.indexOf('\\') >= 0 || simpleName.indexOf('$') >= 0) {
       return true;
     }
+    // an escape-spelled PARENT
+    // spelling defeats the raw parent lookup (the escape guard
+    // rejects backslash-bearing spellings), so the requesting type's
+    // inherited member surface is raw-unprovable — the decline stands
+    // even on a lifted file (the decoded supertype walk's escape-free
+    // skip presumes the raw arms resolved the parent). File-scoped
+    // granularity: any type declaration in the file with an escaped
+    // parent spelling fires; the implements-clause spellings fire too
+    // (decline-direction over-approximation).
+    if (escapeSpelledParentPresent(file)) {
+      return true;
+    }
     if (!blindnessLifted(scanner, file)) {
       return true;
     }
@@ -130,6 +157,39 @@ final class EscapeResolutionConsult {
     return RepositoryEscapeResolution.unliftedEscapeSiblingPresent(
                scanner, file)
         || decodedSamePackageNamesake(scanner, file, simpleName);
+  }
+
+  /**
+   * TRUE when some type declaration in the file
+   * carries a RAW parent spelling containing a backslash — the raw
+   * parent lookup's escape guard rejects it, so the requesting
+   * type's supertype never resolves raw-side. Reads the SAME
+   * literal-masked view and the SAME helpers the raw walk reads
+   * (parentSpellings over the masked header), so the two views
+   * cannot disagree about resolvability.
+   */
+  private static boolean escapeSpelledParentPresent(
+      SourceMetadataScannerState.SourceFile file) {
+    String masked =
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (type.start() < 0) {
+        continue;
+      }
+      int opening = JavaSourceText.typeBodyOpening(masked, type.start());
+      if (opening < 0 || type.start() >= masked.length()) {
+        continue;
+      }
+      String header = masked.substring(type.start(), opening);
+      for (String parent : SourceMetadataScannerTextLayer12.parentSpellings(
+          type, header)) {
+        if (parent != null && parent.indexOf('\\') >= 0) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /**
@@ -471,6 +531,111 @@ final class EscapeResolutionConsult {
     return MintArbitrationImportGuards.fileScoped(
         scanner, file, "", "consultCorrespondence",
         () -> memberCorrespondenceHolds(scanner, file));
+  }
+
+  /**
+   * The parse-backed occurrence
+   * correspondence (the comment-ghost guard): TRUE when the mirror's
+   * PARSED annotation view backs the raw occurrence. MEMBER-ANCHORED
+   * ({@code memberName} non-null): exactly-one mirror method member
+   * named {@code memberName} — its parsed annotations' simple-name
+   * matches must cover the raw occurrence count (ambiguity or
+   * absence = unbacked, fail-closed). OWNER-ANCHORED ({@code
+   * memberName} null): ANY parsed annotation of the simple name on
+   * the owner-chain types' own annotations or their direct members'
+   * annotations — nested types' members, second top-level types, and
+   * local-variable annotations are NOT under the anchor (false-decline
+   * residuals, decline-direction). Only meaningful on a file
+   * whose facts-gated escape lane is open AND lifted; escape-free
+   * files (no ghosts possible) never consult it.
+   */
+  static boolean parsedAnnotationBacksOccurrence(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, String memberName,
+      String simpleName, int rawOccurrenceCount) {
+    if (!blindnessLifted(scanner, file) || rawOccurrenceCount <= 0) {
+      return false;
+    }
+    if (memberName != null) {
+      List<JavacSourceSymbolIndex.MemberInfo> candidates =
+          methodMembersNamed(scanner, file, memberName);
+      if (candidates.size() != 1) {
+        return false;
+      }
+      long parsed = candidates.get(0).annotations().stream()
+          .filter(annotation -> simpleNameOf(annotation.canonicalName())
+              .equals(simpleName))
+          .count();
+      return parsed >= rawOccurrenceCount;
+    }
+    for (JavacSourceSymbolIndex.TypeInfo type : mirrorTypes(scanner, file)) {
+      if (!matchesOwnerChainLevel(type, ownerTypeName)) {
+        continue;
+      }
+      boolean backed = type.annotations().stream()
+          .anyMatch(annotation -> simpleNameOf(annotation.canonicalName())
+              .equals(simpleName));
+      if (backed) {
+        return true;
+      }
+      for (JavacSourceSymbolIndex.MemberInfo member : type.members()) {
+        if (member.annotations().stream()
+            .anyMatch(annotation -> simpleNameOf(annotation.canonicalName())
+                .equals(simpleName))) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The MEMOIZED backing (the fileScoped key — the mirror walk is
+   * O(file); the per-occurrence consumers pay one map lookup after
+   * the first).
+   */
+  static boolean parsedAnnotationBacksOccurrenceMemoized(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, String memberName,
+      String simpleName, int rawOccurrenceCount) {
+    return MintArbitrationImportGuards.fileScoped(
+        scanner, file,
+        simpleName + ":" + (memberName == null ? "" : memberName),
+        "consultOccurrenceBacking",
+        () -> parsedAnnotationBacksOccurrence(
+            scanner, file, ownerTypeName, memberName,
+            simpleName, rawOccurrenceCount));
+  }
+
+  /**
+   * TRUE when the type is the owner itself or a member of the
+   * owner's lexical enclosing chain — matched on BOTH spellings plus
+   * the dotted-canonical form (canonical names separate nesting with
+   * dots; the inEnclosingChain precedent). A null/blank owner
+   * matches every type (the any-scope fold, the
+   * decodedFileDeclaresTypeNamed precedent).
+   */
+  private static boolean matchesOwnerChainLevel(
+      JavacSourceSymbolIndex.TypeInfo type, String ownerTypeName) {
+    if (ownerTypeName == null || ownerTypeName.isBlank()) {
+      return true;
+    }
+    String chain = ownerTypeName;
+    while (!chain.isBlank()) {
+      if (type.binaryName().equals(chain)
+          || type.canonicalName().equals(chain)
+          || type.canonicalName().equals(chain.replace('$', '.'))) {
+        return true;
+      }
+      int cut = Math.max(chain.lastIndexOf('$'), chain.lastIndexOf('.'));
+      if (cut < 0) {
+        break;
+      }
+      chain = chain.substring(0, cut);
+    }
+    return false;
   }
 
   private static List<JavacSourceSymbolIndex.TypeInfo> mirrorTypes(
