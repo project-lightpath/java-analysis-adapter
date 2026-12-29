@@ -38,7 +38,10 @@ static String beanKind(
   /**
    * The kind precedence loop's Spring name set, shared by the consult
    * and its decline probe (one list - the probe can never consult a
-   * name the loop does not).
+   * name the loop does not). The SOURCE-annotation lists in
+   * {@code sourceAnnotations} keep their own inline copies - a
+   * different question (registration spellings, not kind precedence),
+   * unchanged by the kind channel.
    */
   static final List<String> SPRING_KIND_ANNOTATIONS = List.of(
       "Service", "Component", "Repository", "Configuration", "Controller", "RestController", "Named");
@@ -62,8 +65,14 @@ static String beanKind(
    * unicodeEscapePresent detector (it also fires on import-position
    * escapes where the consult admits - the inherited over-decline),
    * with the textual occurrence as the admitting answer (a kind has
-   * no value to consult). The candidate keeps its fallback kind and
-   * carries this evidence; the matched fact caps at UNRESOLVED.
+   * no value to consult). DELIBERATELY COARSER than a
+   * would-the-answer-differ probe: the decline fires even when the
+   * dropped spelling could not have changed the precedence answer
+   * (its simple spelling also admitted, or it ranks below the
+   * answering name) - the consult was blind, and the probe does not
+   * re-derive precedence from the same blind view it is declining.
+   * The candidate keeps its fallback kind and carries this evidence;
+   * the matched fact caps at UNRESOLVED.
    */
   static JavacAbstentionEvidence kindAbstention(
       SourceFile file, String block, AnalysisContext.Framework framework) {

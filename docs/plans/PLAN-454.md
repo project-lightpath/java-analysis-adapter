@@ -91,7 +91,13 @@ promised behavior. The owner authorized the ADDITION on this slice.
    candidate whose kind the Spring loop produced keeps the detection,
    the consult ran); the repository override (`repository_interface`)
    and the producer arm (hardcoded kind `"producer"`) never consult
-   beanKind → no detection.
+   beanKind → no detection. The Quarkus-unanswered arm (a QUARKUS
+   candidate whose kind the Spring loop produced) is UNCONSTRUCTIBLE
+   for type candidates: the Quarkus candidate gate
+   (`cdiBeanDeclared` → `cdiBean`) requires a CDI scope, `Stereotype`,
+   or `Named` in the class block — every one is a
+   `QUARKUS_KIND_ANNOTATIONS` name, so the Quarkus loop always
+   answers first; receipted, not cell'd.
 4. **Cap + attributes.** `BoundedFrameworkModel.certainty` :457-459:
    the symmetric candidate-side cap's anyMatch gains
    `candidate.kindAbstention().present()`. `candidateEvidence` :867
@@ -122,7 +128,8 @@ cell carries its counterfactual twin (PR #453's rule).
 | K5 | NEW foreign-qualified control | KEEPER | `@missing.Service` (DECLARED fixture stub — the positive-control discipline) beside simple `@Component` on the escape file: no `kindAbstention` (lookalike suppression — the capture fails the table) |
 | K6 | NEW truncated-capture control | KEEPER | `@org.springframework.stereotype.Service$Other` on the escape file: no `kindAbstention` (the occurrence NAME FILTER rejects the `$`-continuation at TL09:37-39 — `endsWith("." + name)` fails — so the consult itself never saw it; nothing it would admit was dropped) |
 | K7 | NEW repository-arm control | KEEPER | Repository-contract candidate, qualified dropped Service + escape: kind `repository_interface`, no `kindAbstention` (the override answered; the consult never ran) |
-| K8 | NEW import-position over-decline receipt | RED | Escape ONLY inside an import (`import ja\u0076a.util.List;`): the kind consult ADMITS (facts-gated QCR) → kind `Service`; the blanket detector still fires → `kindAbstention` present, fact capped UNRESOLVED — R2 pinned as designed |
+| K8 | NEW import-position over-decline receipt (@Tag sootup, fact-level) | RED | Escape ONLY inside an import (`import ja\u0076a.util.List;`): the kind consult ADMITS (facts-gated QCR) → kind `Service`; the blanket detector still fires → `kindAbstention` present, the matched fact capped UNRESOLVED with the `javacKindAbstention` attribute — R2 pinned as designed at BOTH levels |
+| K10 | NEW precedence-certain over-abstention pin | KEEPER | The dropped qualified spelling ranks BELOW the answering name (`@Component` simple + `@org…Repository` dropped): kind `Component` (certain), `kindAbstention` STILL present — R1 pinned as designed. The same-name shape is illegal Java (duplicate annotation type) — unconstructible, receipted here |
 | K9 | NEW Quarkus control | KEEPER | `@ApplicationScoped` bean with a qualified canonical Spring Service dropped on the escape file: kind `ApplicationScoped`, no `kindAbstention` (the Quarkus list answered) |
 
 ## 4. Probes (empirical; scratch probes live outside the tree)
@@ -161,10 +168,14 @@ read zero new actionable findings before push.
 
 - **R1** precedence-blind decline (§2.1): a dropped name ranking below
   the surviving kind still abstains — decline-direction, the JFQF
-  mirror semantics. Same class: a qualified canonical occurrence whose
+  mirror semantics, pinned by K10. Same class: a qualified canonical
+  occurrence whose
   root SHADOWS (QCR:123-133) was declined even on a clean file — the
   detection still fires there (occurrence-existence is the admitting
-  clause; there is no value to consult), decline-direction.
+  clause; there is no value to consult), decline-direction. The
+  same-name shape (a simple and a qualified spelling of one
+  annotation type) is UNCONSTRUCTIBLE — duplicate annotations are
+  compile errors under any spelling.
 - **R2** import-position-escape over-decline: INHERITED from the JFQF
   blanket detector (issue #454: "receipt it, do not re-derive") —
   pinned by K8; the closure is the #425 facts-gated consult family.

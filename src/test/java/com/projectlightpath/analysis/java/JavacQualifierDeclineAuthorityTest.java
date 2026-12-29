@@ -2055,11 +2055,10 @@ class JavacQualifierDeclineAuthorityTest {
   }
 
   // ------------------------------------------------------------------
-  // CR-R11 sibling pin: beanKind (the escape-filtered consult) — the
-  // qualified-only Service shape. The probe records what the kind
-  // consult answers on an escape file; the wrong-kind arm stays open
-  // in the follow-up family (no kind-decline channel exists on the
-  // candidate record).
+  // beanKind (the escape-filtered consult) - the qualified-only
+  // Service shape. The kind-decline channel below voices the
+  // escape-dropped spelling on the candidate and caps the matched
+  // fact; this cell pins the consult's own filtered answer.
   // ------------------------------------------------------------------
 
   @Test
@@ -2440,6 +2439,7 @@ class JavacQualifierDeclineAuthorityTest {
         "the kind consult never ran - no voice: " + bean);
   }
 
+  @Tag("sootup")
   @Test
   void importPositionEscapeOverDeclinesTheKind()
       throws IOException {
@@ -2448,13 +2448,17 @@ class JavacQualifierDeclineAuthorityTest {
     // escape sits ONLY inside an import - the
     // facts-gated consult ADMITS the qualified Service (kind Service,
     // the correct answer) - yet the blanket detector fires and the
-    // candidate abstains. R2 pinned as designed.
+    // candidate abstains, capping the matched fact. Pinned as
+    // designed, candidate AND fact level.
     AnalysisContext context = springContext("escape-kind-import-position", Map.of(
         "org/springframework/stereotype/Component.java",
         "package org.springframework.stereotype; public @interface Component {}",
         "org/springframework/stereotype/Service.java",
         "package org.springframework.stereotype;"
             + " public @interface Service { String value() default \"\"; }",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
         "demo/ImportEscapeKind.java", """
             package demo;
             import ja\\u0076a.util.List;
@@ -2463,6 +2467,14 @@ class JavacQualifierDeclineAuthorityTest {
             @org.springframework.stereotype.Service
             public class ImportEscapeKind {
               List<String> items;
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(ImportEscapeKind bean) { }
             }
             """));
     System.setProperty(FLAG, "false");
@@ -2476,6 +2488,51 @@ class JavacQualifierDeclineAuthorityTest {
     assertTrue(bean.kindAbstention().present(),
         "the blanket detector still fires - the inherited over-decline: "
             + bean);
+    SemanticCallFacts.Fact fact = injectionFact(context, "demo.Consumer");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(),
+        "the over-declined candidate still caps the fact: " + fact);
+    assertEquals("kind_mirror_unattributed",
+        attribute(fact, "javacKindAbstention"), fact.evidence().toString());
+  }
+
+  @Test
+  void precedenceCertainKindStillAbstains()
+      throws IOException {
+    // The probe is DELIBERATELY COARSER than a would-the-answer-differ
+    // predicate, pinned on the no-lost-information shape: the dropped
+    // spelling ranks BELOW the answering name, so the kind answer is
+    // certain - yet the consult was blind and the candidate abstains,
+    // never re-deriving precedence from the same blind view it is
+    // declining. (The same-name shape - a simple and a qualified
+    // spelling of ONE annotation type - is illegal Java: duplicate
+    // annotations are compile errors under any spelling; the shape is
+    // unconstructible, receipted in the plan.)
+    AnalysisContext context = springContext("escape-kind-precedence-certain", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/stereotype/Repository.java",
+        "package org.springframework.stereotype;"
+            + " public @interface Repository { String value() default \"\"; }",
+        "demo/LowerRank.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.stereotype.Repository
+            public class LowerRank {
+              int \\u0061ux = 1;
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.BeanCandidate lowerRank =
+        new SourceMetadataScanner(context)
+            .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(bean -> bean.candidateId().equals("demo.LowerRank"))
+        .findFirst().orElseThrow();
+    assertEquals("Component", lowerRank.kind(),
+        "the answering name outranks the dropped one - the kind is certain: "
+            + lowerRank);
+    assertTrue(lowerRank.kindAbstention().present(),
+        "the blind consult abstains anyway - no lost information: " + lowerRank);
   }
 
   @Test
