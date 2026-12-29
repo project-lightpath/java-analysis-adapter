@@ -6453,6 +6453,21 @@ final class WildcardBindingUniverse {
                 supertype.declarationStart())));
   }
 
+  /**
+   * The CR-2 facts-first PRESENCE read for the same-file permits
+   * branch: the parsed permits list when the index owns the
+   * declaration (an escaped \u0070ermits is a keyword the textual
+   * scan cannot see; presence then selects NO inference, and the
+   * textual ENTRY slice finds no clause and rejects fail-closed —
+   * the false-UNPROVABLE direction only, the facts-first entry read
+   * is the follow-up), the textual index for fallback files.
+   */
+  private static boolean sameFilePermitsPresent(
+      PermitsAstIndex.TypeFacts superFacts, int permitsIndex) {
+    return superFacts != null
+        ? !superFacts.permits().isEmpty() : permitsIndex >= 0;
+  }
+
   private static boolean permitsEntryAdmitsSupertype(
       SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType supertype,
@@ -6480,15 +6495,7 @@ final class WildcardBindingUniverse {
       // occurrence-and-sibling sweep (inferredPermitsAdmit — the
       // prefix is one of the siblings; a plain sibling flips the
       // whole CU); an explicit clause still must list the prefix.
-      // CR-2: the PRESENCE read is facts-first on the index-owned
-      // lane — an escaped \u0070ermits is a keyword the textual scan
-      // cannot see; presence then selects NO inference, and the
-      // textual ENTRY slice below finds no clause and rejects
-      // fail-closed (the false-UNPROVABLE direction only — the
-      // facts-first entry read is the follow-up).
-      boolean permitsPresent = superFacts != null
-          ? !superFacts.permits().isEmpty() : permitsIndex >= 0;
-      if (!permitsPresent) {
+      if (!sameFilePermitsPresent(superFacts, permitsIndex)) {
         return inferredPermitsAdmit(scanner, prefixType.file(),
             prefixType.declaredName(), supertype, inProgress);
       }
