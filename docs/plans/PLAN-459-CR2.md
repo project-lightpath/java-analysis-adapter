@@ -118,3 +118,11 @@ Measured at 12595971: 7,784 insertions + 593 deletions = **8,377 gross**
 headroom 23 lines. This batch cannot fit (six findings, five RED cells);
 the expected overshoot is recorded in the report for the owner's ruling,
 per the round-1 precedent (STOP-and-escalate, never silent).
+
+FINAL (measured at 7650356c, the batch complete): 8,055 insertions +
+602 deletions = **8,657 gross — +257 over the 8,400 ceiling**. The
+batch's own diff is 330 insertions / 68 deletions across five files
+(WBU, PAI, WBS, WBR, the rung test). The overshoot stands for the
+owner's ruling; the batch was implemented at maximum line economy
+(single-decision cells with in-fixture control arms, shared consults,
+the bySimple map deleted net of its consumer).
