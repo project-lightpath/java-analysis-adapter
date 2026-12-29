@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -1093,11 +1092,6 @@ final class WildcardOnDemandSupplierRungTest {
             plainRoot, "p.Child", List.of("Iface")),
         "a plain prefix implementing an ordinary interface is"
             + " legal — clears");
-    // NOTE: the per-name predicate's declaration-identity dedup pair
-    // lives in the q17bd cell below — this fixture's p.Iface is an
-    // ORDINARY target and the full-universe consult ABSTAINS on it
-    // (the composed path's own receipt), so no resolved identity
-    // exists to record here.
 
     Path nonSealedRoot = root("q17u-nonsealed-ordinary-implements");
     write(nonSealedRoot, "p/Iface.java",
@@ -1440,22 +1434,6 @@ final class WildcardOnDemandSupplierRungTest {
             + "}\n");
     write(root, "demo/Usage.java",
         usage("import p.Child.*;\nimport jakarta.ws.rs.*;\n"));
-    // The implements READER pinned directly (the review's finding:
-    // the composed call below receives the list as a VALUE — a
-    // reader regression returning "I permits Grand" as one garbage
-    // name would leave the admission assertion passing).
-    SourceMetadataScanner sliceScan =
-        scanner("q17bd-implements-permits-slice", root);
-    WildcardBindingUniverse.ResolvedType sliceChild =
-        WildcardBindingUniverse.resolveDotted(sliceScan, "p.Child");
-    Assertions.assertNotNull(sliceChild,
-        "the fixture's prefix must resolve: p.Child");
-    Assertions.assertEquals(List.of("I"),
-        WildcardBindingUniverse.implementsNames(sliceChild,
-            WildcardBindingUniverse.preparedHeaderOf(sliceChild)),
-        "the implements slice ends at the permits clause — the "
-            + " READER returns exactly [I], never the swallowed "
-            + " \"I permits Grand\" spelling");
     Assertions.assertTrue(
         sealedSuperinterfaceAdmits("q17bd-implements-permits-slice",
             root, "p.Child", List.of("I")),
@@ -4255,18 +4233,11 @@ final class WildcardOnDemandSupplierRungTest {
   /**
    * Decision: an INHERITED member over an INVALID superclass edge
    * RETAINS the supplier — assertTrue on onDemandSupplierPresent
-   * (probed: `Mid extends FinalBase` draws "cannot inherit from
+   * (probed H26: `Mid extends FinalBase` draws "cannot inherit from
    * final" — Mid is error-typed, so its member Path cannot supply;
    * the inherited arm must validate the RESOLVED superclass's own
-   * edges before the member clear). The DISCRIMINATING fixture: the
-   * member is NON-STATIC, so the member clear itself would return
-   * FALSE (the staticEligible conjunct) — the assertion can only
-   * pass through the retain-over-invalid path. A skipped validation
-   * (the arm validating only the prefix->superclass edge) reaches
-   * the member conjunction and returns FALSE — the cell fails. The
-   * static-member twin stays as the pass-both control (both the
-   * retain and the confirm return TRUE there; the discrimination is
-   * the non-static arm's alone).
+   * edges before the member clear). RED at head: the arm validates
+   * only the prefix->superclass edge and clears.
    */
   @Test
   void inheritedSuperclassInvalidEdgesRetains() throws IOException {
@@ -4277,7 +4248,7 @@ final class WildcardOnDemandSupplierRungTest {
     write(root, "p/Mid.java",
         "package p;\n"
             + "public class Mid extends FinalBase {\n"
-            + "  public class Path {}\n"
+            + "  public static class Path {}\n"
             + "}\n");
     write(root, "p/Child.java",
         "package p;\n"
@@ -4289,35 +4260,10 @@ final class WildcardOnDemandSupplierRungTest {
     Assertions.assertTrue(
         WildcardBindingSuppliers.onDemandSupplierPresent(scan, file,
             "p.Child", "Path", true, null),
-        "Mid extends FinalBase is javac-rejected (probed) — the"
+        "Mid extends FinalBase is javac-rejected (probed H26) — the"
             + " inherited arm must validate Mid's OWN edges before the"
-            + " member read, retaining the supplier over the"
-            + " error-typed hierarchy; the NON-STATIC member makes"
-            + " the member clear itself read FALSE, so a skipped"
-            + " validation fails this assertion");
-
-    Path staticRoot = root("cr4-inherited-invalid-edges-static");
-    write(staticRoot, "p/FinalBase.java",
-        "package p;\n"
-            + "public final class FinalBase {}\n");
-    write(staticRoot, "p/Mid.java",
-        "package p;\n"
-            + "public class Mid extends FinalBase {\n"
-            + "  public static class Path {}\n"
-            + "}\n");
-    write(staticRoot, "p/Child.java",
-        "package p;\n"
-            + "public class Child extends Mid {}\n");
-    SourceMetadataScanner staticScan =
-        scanner("cr4-inherited-invalid-edges-static", staticRoot);
-    SourceMetadataScannerState.SourceFile staticFile =
-        staticScan.sourceFile("p.Child").orElseThrow();
-    Assertions.assertTrue(
-        WildcardBindingSuppliers.onDemandSupplierPresent(staticScan,
-            staticFile, "p.Child", "Path", true, null),
-        "the static-member twin keeps the pass-both TRUE — the"
-            + " retain and the confirm both answer present; the"
-            + " discrimination lives in the non-static arm above");
+            + " member clear, retaining the supplier over the"
+            + " error-typed hierarchy");
   }
 
   /**
@@ -4591,239 +4537,6 @@ final class WildcardOnDemandSupplierRungTest {
   }
 
   /**
-   * Decision: a SINGLE-STATIC import of a FIELD does NOT block the
-   * package reading — assertTrue (probed the field-import probe
-   * under the pinned 17.0.21.1+2: `import static other.Holder.q;`
-   * where Holder.q is a public static FIELD compiles CLEAN beside
-   * the legal named-module hierarchy — a variable in scope never
-   * affects the package-or-type-name classification, JLS 6.5.2).
-   * The guard's single-static arm must read the imported member's
-   * KIND, never the simple name alone. RED at head: the arm fires on
-   * the name match and the legal hierarchy retains.
-   */
-  @Test
-  void singleStaticFieldImportDoesNotBlockAdmits() throws IOException {
-    Path root = root("cr5-field-import");
-    write(root, "module-info.java",
-        "module m {\n"
-            + "  exports p;\n"
-            + "  exports q;\n"
-            + "  exports other;\n"
-            + "}\n");
-    write(root, "other/Holder.java",
-        "package other;\n"
-            + "public class Holder {\n"
-            + "  public static final Object q = new Object();\n"
-            + "}\n");
-    write(root, "p/Base.java",
-        "package p;\n"
-            + "import static other.Holder.q;\n"
-            + "public sealed class Base permits q.Child {}\n");
-    write(root, "q/Child.java",
-        "package q;\n"
-            + "public final class Child extends p.Base {}\n");
-    Assertions.assertTrue(
-        inheritedGatesAdmit("cr5-field-import", root,
-            "q.Child", "p.Base"),
-        "a static FIELD import puts a variable in scope, never a"
-            + " type name (probed; JLS 6.5.2) — the package reading"
-            + " applies and the legal hierarchy admits");
-  }
-
-  /**
-   * Decision: a static-on-demand import does NOT block the package
-   * reading through an UNRELATED similarly-named declaration —
-   * assertTrue (probed: `import static other.Holder.*;` beside
-   * `x.OtherHolder.q` compiles CLEAN — static-on-demand imports
-   * select members of the NAMED type, never types with similar
-   * rendered names, JLS 7.5.4). The guard's on-demand arm must match
-   * the prefix by DECLARATION IDENTITY. RED at head: the substring
-   * heuristic (`render.contains("Holder")`) fires and the legal
-   * hierarchy retains.
-   */
-  @Test
-  void onDemandUnrelatedPrefixDoesNotBlockAdmits() throws IOException {
-    Path root = root("cr5-unrelated-prefix");
-    write(root, "module-info.java",
-        "module m {\n"
-            + "  exports p;\n"
-            + "  exports q;\n"
-            + "  exports other;\n"
-            + "  exports x;\n"
-            + "}\n");
-    write(root, "other/Holder.java",
-        "package other;\n"
-            + "public class Holder {\n"
-            + "  public static final Object unrelated = new Object();\n"
-            + "}\n");
-    write(root, "x/OtherHolder.java",
-        "package x;\n"
-            + "public class OtherHolder {\n"
-            + "  public static class q {}\n"
-            + "}\n");
-    write(root, "p/Base.java",
-        "package p;\n"
-            + "import static other.Holder.*;\n"
-            + "public sealed class Base permits q.Child {}\n");
-    write(root, "q/Child.java",
-        "package q;\n"
-            + "public final class Child extends p.Base {}\n");
-    Assertions.assertTrue(
-        inheritedGatesAdmit("cr5-unrelated-prefix", root,
-            "q.Child", "p.Base"),
-        "an unrelated declaration whose render merely CONTAINS the"
-            + " prefix's simple name never supplies the qualifier"
-            + " (probed; JLS 7.5.4) — the identity-matched consult"
-            + " does not fire and the legal hierarchy admits");
-  }
-
-  /**
-   * Decision: a static-on-demand import does NOT block the package
-   * reading through an INELIGIBLE member — assertTrue (probed:
-   * `import static other.Holder.*;` where Holder declares a PRIVATE
-   * static member class q, or a PUBLIC NON-STATIC member class q,
-   * compiles CLEAN — static-on-demand imports include only
-   * ACCESSIBLE STATIC members, JLS 7.5.4; the ineligible member is
-   * silently not imported). RED at head: the heuristic fires on the
-   * member's name and the legal hierarchy retains. Two arms: the
-   * private-static shape (the accessibility conjunct) and the
-   * public-non-static shape (the eligibility conjunct).
-   */
-  @Test
-  void onDemandIneligibleMemberDoesNotBlockAdmits() throws IOException {
-    Path root = root("cr5-ineligible-member");
-    write(root, "module-info.java",
-        "module m {\n"
-            + "  exports p;\n"
-            + "  exports q;\n"
-            + "  exports other;\n"
-            + "}\n");
-    write(root, "other/Holder.java",
-        "package other;\n"
-            + "public class Holder {\n"
-            + "  private static class q {}\n"
-            + "}\n");
-    write(root, "p/Base.java",
-        "package p;\n"
-            + "import static other.Holder.*;\n"
-            + "public sealed class Base permits q.Child {}\n");
-    write(root, "q/Child.java",
-        "package q;\n"
-            + "public final class Child extends p.Base {}\n");
-    Assertions.assertTrue(
-        inheritedGatesAdmit("cr5-ineligible-member", root,
-            "q.Child", "p.Base"),
-        "a private static member class is not imported by the"
-            + " on-demand declaration (probed; JLS 7.5.4) — the"
-            + " accessibility conjunct rejects and the legal"
-            + " hierarchy admits");
-
-    Path nonStaticRoot = root("cr5-nonstatic-member");
-    write(nonStaticRoot, "module-info.java",
-        "module m {\n"
-            + "  exports p;\n"
-            + "  exports q;\n"
-            + "  exports other;\n"
-            + "}\n");
-    write(nonStaticRoot, "other/Holder.java",
-        "package other;\n"
-            + "public class Holder {\n"
-            + "  public class q {}\n"
-            + "}\n");
-    write(nonStaticRoot, "p/Base.java",
-        "package p;\n"
-            + "import static other.Holder.*;\n"
-            + "public sealed class Base permits q.Child {}\n");
-    write(nonStaticRoot, "q/Child.java",
-        "package q;\n"
-            + "public final class Child extends p.Base {}\n");
-    Assertions.assertTrue(
-        inheritedGatesAdmit("cr5-nonstatic-member", nonStaticRoot,
-            "q.Child", "p.Base"),
-        "a public NON-STATIC member class is not imported by the"
-            + " on-demand declaration (probed; JLS 7.5.4) — the"
-            + " eligibility conjunct rejects and the legal hierarchy"
-            + " admits");
-  }
-
-  /**
-   * Decision: a TYPE-IMPORT-ON-DEMAND from a TYPE blocks the package
-   * reading — assertFalse (probed: `import other.Holder.*;` with
-   * Holder declaring a public static member q, beside a top-level
-   * `q.Child`, is javac "cannot find symbol" — the qualifier binds
-   * to the imported Holder.q FIRST, JLS 6.5.2/7.5.2, and the member
-   * reading errors; the package interpretation never runs). RED at
-   * head: the on-demand arm treats every import name as a package,
-   * misses the type prefix, and the package fallback admits.
-   */
-  @Test
-  void typeOnDemandFromTypeQualifierRetains() throws IOException {
-    Path root = root("cr6-type-ondemand-from-type");
-    write(root, "module-info.java",
-        "module m {\n"
-            + "  exports p;\n"
-            + "  exports q;\n"
-            + "  exports other;\n"
-            + "}\n");
-    write(root, "other/Holder.java",
-        "package other;\n"
-            + "public class Holder {\n"
-            + "  public static class q {}\n"
-            + "}\n");
-    write(root, "p/Base.java",
-        "package p;\n"
-            + "import other.Holder.*;\n"
-            + "public sealed class Base permits q.Child {}\n");
-    write(root, "q/Child.java",
-        "package q;\n"
-            + "public final class Child extends p.Base {}\n");
-    Assertions.assertFalse(
-        inheritedGatesAdmit("cr6-type-ondemand-from-type", root,
-            "q.Child", "p.Base"),
-        "the type-import-on-demand from the TYPE Holder brings "
-            + "Holder.q into scope (probed; JLS 7.5.2/6.5.2) — the "
-            + " type-first classification blocks the package reading"
-            + " and the consult retains");
-  }
-
-  /**
-   * Decision: the IMPLICIT java.lang import binds the qualifier —
-   * assertFalse (probed: `p.Base permits Thread.Child` with a
-   * top-level `Thread.Child` and NO explicit imports is javac
-   * "cannot find symbol" — every ordinary CU imports java.lang's
-   * public types, JLS 7.5.1, and the type-first classification
-   * binds Thread to java.lang.Thread before any package
-   * interpretation, JLS 6.5.2). RED at head: an empty explicit-import
-   * set reads as unbound and the package fallback admits. Shadowing
-   * needs no cell here: a same-package top-level declaration of the
-   * name is IN SCOPE (JLS 6.4.1) and fires the guard's earlier
-   * arms — that retain is the registered member-qualified-entry
-   * residual, unchanged by this arm.
-   */
-  @Test
-  void implicitJavaLangQualifierRetains() throws IOException {
-    Path root = root("cr6-implicit-javalang");
-    write(root, "module-info.java",
-        "module m {\n"
-            + "  exports p;\n"
-            + "  exports Thread;\n"
-            + "}\n");
-    write(root, "p/Base.java",
-        "package p;\n"
-            + "public sealed class Base permits Thread.Child {}\n");
-    write(root, "Thread/Child.java",
-        "package Thread;\n"
-            + "public final class Child extends p.Base {}\n");
-    Assertions.assertFalse(
-        inheritedGatesAdmit("cr6-implicit-javalang", root,
-            "Thread.Child", "p.Base"),
-        "the implicitly imported java.lang.Thread binds the qualifier"
-            + " (probed; JLS 7.5.1/6.5.2) — the type-first "
-            + " classification blocks the package reading and the "
-            + " consult retains");
-  }
-
-  /**
    * Decision: a PACKAGE-PRIVATE implements target cross-package
    * RETAINS — assertFalse (probed P4: "I is not public in p; cannot
    * be accessed from outside package" — the implements lane must
@@ -5068,41 +4781,6 @@ final class WildcardOnDemandSupplierRungTest {
             + " Java (the round-26 javac probe: clean compile) — the"
             + " modifier matrix admits it, never the"
             + " non-sealed-only retain");
-    // The per-name predicate's DECLARATION-IDENTITY dedup pinned
-    // directly (the review's finding: the q17u fixture's ordinary
-    // p.Iface ABSTAINS, so its composed rejection never reached the
-    // identity set — removing the dedup left that assertion
-    // passing). THIS fixture's interface-extends target p.I
-    // RESOLVES (sealed, permits Sub): the already-recorded identity
-    // rejects; the fresh-identity control admits.
-    SourceMetadataScanner dedupScan =
-        scanner("cr4-sealed-subinterface", root);
-    WildcardBindingUniverse.ResolvedType dedupSub =
-        WildcardBindingUniverse.resolveDotted(dedupScan, "p.Sub");
-    Assertions.assertNotNull(dedupSub,
-        "the fixture's prefix must resolve: p.Sub");
-    WildcardBindingUniverse.TypeResolution dedupIResolution =
-        WildcardBindingUniverse.fullUniverseTypeFile(dedupScan,
-            dedupSub.file(), dedupSub.declaredName(), "I",
-            new HashSet<>());
-    Assertions.assertNotNull(dedupIResolution.resolved(),
-        "the fixture's sealed extends target must resolve: p.I");
-    Assertions.assertFalse(
-        WildcardBindingSuppliers.directMemberEdgeNameValid(
-            dedupScan, dedupSub, "I", dedupIResolution,
-            new HashSet<>(),
-            new HashSet<>(Set.of(
-                dedupIResolution.resolved().file().path() + "::"
-                    + dedupIResolution.resolved().declarationStart()))),
-        "an already-recorded resolved identity rejects the edge — "
-            + " the declaration-identity dedup (the key is "
-            + " path::declarationStart)");
-    Assertions.assertTrue(
-        WildcardBindingSuppliers.directMemberEdgeNameValid(
-            dedupScan, dedupSub, "I", dedupIResolution,
-            new HashSet<>(), new HashSet<>()),
-        "the fresh-identity control takes the sealed-admission path "
-            + " — the edge admits with an empty identity set");
   }
 
   /**

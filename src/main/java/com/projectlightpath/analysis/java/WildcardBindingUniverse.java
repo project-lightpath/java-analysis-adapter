@@ -6711,12 +6711,11 @@ final class WildcardBindingUniverse {
         String simple = lastDot < 0 ? qualified
             : qualified.substring(lastDot + 1);
         if (qualifier.equals(simple)) {
-          return singleStaticImportNamesType(scanner, qualified,
-              qualifier, file.packageName());
+          return true;
         }
       } else {
         if (staticOnDemandPrefixDeclaresMember(scanner, qualified,
-            qualifier, file.packageName())) {
+            qualifier)) {
           return true;
         }
       }
@@ -6725,66 +6724,37 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The single-static-import arm's member-KIND gate (javac-probed
-   * clean beside a legal named-module hierarchy): a static import of
-   * a TYPE member puts the type name in scope and blocks the package
-   * reading; a static FIELD import puts a VARIABLE in scope — fields
-   * never affect the package-or-type-name classification (JLS 6.5.2)
-   * and the legal package reading must proceed. An import naming NO
-   * member makes the CU error-typed (retain); a BINARY-ONLY prefix
-   * leaves the member kind unknown (retain — fail-closed). METHOD
-   * members ride the same unknown-kind residual (the field reader
-   * cannot see them; the over-retain is the safe direction).
-   */
-  private static boolean singleStaticImportNamesType(
-      SourceMetadataScanner scanner, String qualified, String qualifier,
-      String importerPackage) {
-    int lastDot = qualified.lastIndexOf('.');
-    String prefixFqn = lastDot <= 0 ? ""
-        : qualified.substring(0, lastDot);
-    WildcardBindingUniverse.ResolvedType prefix =
-        resolveDotted(scanner, prefixFqn);
-    if (prefix == null) {
-      return true;
-    }
-    if (!directMembersOf(prefix.file(), prefix.declaredName(),
-            prefix.declarationStart(), qualifier).isEmpty()) {
-      return true;
-    }
-    return !WildcardBindingSuppliers.accessibleStaticFieldOnPrefix(
-        scanner, prefix.file(), prefix.declaredName(), qualifier,
-        importerPackage);
-  }
-
-  /**
-   * True when the static-on-demand prefix type supplies a TYPE
-   * member named the qualifier (javac-probed clean beside a legal
-   * named-module hierarchy for every REJECT arm): the prefix is
-   * resolved by DECLARATION IDENTITY — an unrelated similarly-named
-   * declaration never passes a render-substring match (JLS 7.5.4:
-   * the import selects members of the NAMED type); the member must
-   * be DIRECTLY declared in the prefix, STATIC-IMPORT ELIGIBLE (the
-   * P2c predicate — an explicitly static member, an
-   * interface/enum/record member, or a member enclosed by an
-   * interface; JLS 8.10/9.5), and ACCESSIBLE from the importer
-   * (static-on-demand imports include only accessible static
-   * members — a private or non-static member class is silently not
-   * imported and the legal package reading stays). NO type member:
-   * the import silently imports nothing for the name (a field of
-   * the name never affects the classification) — FALSE. MULTIPLE
-   * type members: an ambiguous declaration — retain. A BINARY-ONLY
-   * prefix retains (fail-closed, the existing binary-lane receipt).
+   * True when the static-on-demand prefix type declares a MEMBER
+   * named the qualifier — the prefix type is found in the WALKED
+   * sources by its dotted form, and its member declarations are
+   * checked positionally (the member's enclosing render contains the
+   * prefix's last segment).
    */
   private static boolean staticOnDemandPrefixDeclaresMember(
-      SourceMetadataScanner scanner, String prefixQualified,
-      String qualifier, String importerPackage) {
-    WildcardBindingUniverse.ResolvedType prefix =
-        resolveDotted(scanner, prefixQualified);
-    if (prefix == null) {
-      return true;
+      SourceMetadataScanner scanner,
+      String prefixQualified, String qualifier) {
+    String lastSegment =
+        prefixQualified.substring(prefixQualified.lastIndexOf('.') + 1);
+    for (SourceMetadataScannerState.SourceFile walked
+        : walkedSources(scanner)) {
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(walked)) {
+        if (!qualifier.equals(type.name())) {
+          continue;
+        }
+        String render = SourceMetadataScanner.typeContaining(
+            walked, type.start());
+        // The member's render ends with $qualifier and its
+        // enclosing chain contains the prefix's last segment as a
+        // level — the simple positional check: the render contains
+        // the prefix type's simple name as the immediate encloser.
+        if (render.endsWith("$" + qualifier)
+            && render.contains(lastSegment)) {
+          return true;
+        }
+      }
     }
-    return onDemandMemberBinds(prefix, qualifier, importerPackage,
-        true);
+    return false;
   }
 
   /**
@@ -6975,14 +6945,6 @@ final class WildcardBindingUniverse {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String qualifier) {
-    // The IMPLICIT java.lang on-demand import (JLS 7.5.1) runs FIRST:
-    // the binding needs NO import statement, so neither the facts
-    // enumeration nor the null-facts fail-closed can gate it. The
-    // type-first classification (JLS 6.5.2) binds the qualifier to a
-    // java.lang type before any package interpretation.
-    if (javaLangTypeBindsQualifier(qualifier)) {
-      return true;
-    }
     List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (facts == null) {
@@ -6993,107 +6955,24 @@ final class WildcardBindingUniverse {
       // on-demand package.
       return importBearingTextPresent(file);
     }
-    Set<String> onDemandNames = new HashSet<>();
+    Set<String> onDemandPackages = new HashSet<>();
     for (PermitsAstIndex.ImportFact fact : facts) {
       if (!fact.staticImport() && fact.onDemand()
           && !fact.errorSentinel()) {
-        onDemandNames.add(fact.qualifiedName());
+        onDemandPackages.add(fact.qualifiedName());
       }
     }
-    if (onDemandNames.isEmpty()) {
+    if (onDemandPackages.isEmpty()) {
       return false;
     }
-    for (String onDemandName : onDemandNames) {
-      // TYPE-PREFIX first (JLS 7.5.2/6.5.2): a type-import-on-demand
-      // from a TYPE brings in its ACCESSIBLE member types — the type
-      // name beats the package interpretation, so a resolved type
-      // prefix NEVER falls back to a package reading for that name.
-      WildcardBindingUniverse.ResolvedType typePrefix =
-          resolveDotted(scanner, onDemandName);
-      if (typePrefix != null) {
-        if (onDemandMemberBinds(typePrefix, qualifier,
-            file.packageName(), false)) {
-          return true;
-        }
-        continue;
-      }
-      // The PACKAGE reading (the top-level-only rule, unchanged).
-      if (packageOnDemandBinds(scanner, onDemandName, qualifier)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /**
-   * The on-demand member consult SHARED by the static and the plain
-   * type-import forms (the REFACTOR dedup of the CR5/CR6 twin arms):
-   * the resolved prefix's direct TYPE members of the qualifier name.
-   * Multiple members are an ambiguous declaration (retain); a single
-   * member binds when it passes the importer accessibility conjunct
-   * and — the STATIC-on-demand form only — the P2c eligibility
-   * predicate (JLS 8.10/9.5; a plain type-import-on-demand brings in
-   * any accessible member type, static or not); no member binds
-   * nothing for the qualifier.
-   */
-  private static boolean onDemandMemberBinds(
-      WildcardBindingUniverse.ResolvedType prefix, String qualifier,
-      String importerPackage, boolean requireStaticEligibility) {
-    List<SourceMetadataScannerState.TypeInfo> members =
-        directMembersOf(prefix.file(), prefix.declaredName(),
-            prefix.declarationStart(), qualifier);
-    if (members.size() != 1) {
-      return members.size() > 1;
-    }
-    SourceMetadataScannerState.TypeInfo member = members.get(0);
-    return (!requireStaticEligibility
-            || WildcardBindingSuppliers.staticEligible(prefix.file(), member))
-        && WildcardBindingSuppliers.prefixAccessibleToImporter(
-            prefix.file(), member.start(), importerPackage);
-  }
-
-  /**
-   * The package-reading consult (the top-level-only rule, unchanged
-   * from the pre-CR6 shape): an on-demand import naming a PACKAGE
-   * brings in its top-level types only (probed H6/G1 — a nested
-   * member renders Owner$name and never matches).
-   */
-  private static boolean packageOnDemandBinds(
-      SourceMetadataScanner scanner, String onDemandName,
-      String qualifier) {
     for (SourceMetadataScannerState.SourceFile walked
         : walkedSources(scanner)) {
-      if (onDemandName.equals(walked.packageName())
+      if (onDemandPackages.contains(walked.packageName())
           && declaresTopLevelNamed(walked, qualifier)) {
         return true;
       }
     }
     return false;
-  }
-
-  /**
-   * The IMPLICIT java.lang on-demand import (JLS 7.5.1) consulted
-   * through JDK type resolution (javac-probed: `p.Base permits
-   * Thread.Child` with a top-level `Thread.Child` and no explicit
-   * imports is "cannot find symbol" — the qualifier binds to
- * java.lang.Thread first, JLS 6.5.2, and the member reading
-   * errors before any package interpretation). Shadowing needs no
-   * exclusion here: a same-package top-level declaration of the
-   * name is IN SCOPE (JLS 6.4.1) and fires the guard's earlier
-   * same-file/on-demand arms before this consult runs — the arm
-   * only ever sees qualifiers no walked-source declaration binds.
-   */
-  private static boolean javaLangTypeBindsQualifier(String qualifier) {
-    if (qualifier.isEmpty() || qualifier.indexOf('.') >= 0) {
-      return false;
-    }
-    try {
-      Class.forName("java.lang." + qualifier, false,
-          ClassLoader.getPlatformClassLoader());
-    } catch (ClassNotFoundException | LinkageError unavailable) {
-      return false;
-    }
-    return true;
   }
 
   /**

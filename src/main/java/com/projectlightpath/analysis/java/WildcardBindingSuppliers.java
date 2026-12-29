@@ -490,11 +490,7 @@ final class WildcardBindingSuppliers {
    * and confined to {@code static} statements ending at a
    * semicolon.
    */
-  // Package-private (the CR5 qualifier-guard consult — visibility
-  // only, the declarationPrefixForModifiers precedent): the
-  // single-static arm reads the prefix's field members to classify
-  // the imported member's kind.
-  static boolean accessibleStaticFieldOnPrefix(
+  private static boolean accessibleStaticFieldOnPrefix(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile typeFile,
       String declared,
@@ -1542,24 +1538,6 @@ final class WildcardBindingSuppliers {
       return true;
     }
     SourceMetadataScannerState.TypeInfo member = inheritedTypes.get(0);
-    // The resolved superclass's OWN edges validated before the member
-    // clear (javac-probed: `Mid extends FinalBase` draws "cannot
-    // inherit from final" — Mid is error-typed, so its member cannot
-    // supply; a skipped validation would reach the member
-    // conjunction and mint the confirm over rejected source). The
-    // shared hierarchyEdgesValid walk; the consult is bounded by a
-    // DEFENSIVE COPY of the threaded set seeded with the resolved
-    // identity — the mutual-recursion arc (this consult ->
-    // hierarchyEdgesValid -> the resolution consults -> the supplier
-    // lane -> this consult) terminates at the re-entrant edge
-    // (fail-closed abstain, the deeper-hierarchy rule).
-    Set<String> guarded = new HashSet<>(
-        inProgress == null ? java.util.Set.of() : inProgress);
-    guarded.add(resolved.file().path() + "#"
-        + resolved.declarationStart());
-    if (!hierarchyEdgesValid(scanner, resolved, guarded)) {
-      return true;
-    }
     // The staticEligible gate mirrors the direct-member branch:
     // conditional on staticRequired. REGISTERED RESIDUAL: every
     // in-tree caller passes staticRequired=true (the two static
@@ -2117,11 +2095,7 @@ final class WildcardBindingSuppliers {
    * already-resolved supertype of this prefix rejects). Shared by
    * the single-name and the interface multi-name paths.
    */
-  // Package-private (the CR6 test-hardening pair — visibility only,
-  // the declarationPrefixForModifiers precedent): the q17u cell pins
-  // the declaration-identity dedup directly with an already-recorded
-  // identity and a fresh-identity control.
-  static boolean directMemberEdgeNameValid(
+  private static boolean directMemberEdgeNameValid(
       SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType prefixType,
       String name,
