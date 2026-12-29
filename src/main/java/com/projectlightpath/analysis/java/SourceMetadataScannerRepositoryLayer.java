@@ -310,6 +310,7 @@ abstract class SourceMetadataScannerRepositoryLayer
       // downstream: the plain CRUD backing, no escape marker).
       // Inert on unlifted files (the decoded views are empty).
       if (queryEscapePresentSomewhere(file)
+          && bareQuerySpelling(method.annotationBlock())
           && RepositoryEscapeResolution.decodedQueryNamesakeShadow(
               (SourceMetadataScanner) this, file, owner, "Query",
               extendedFragmentInterfaces(file))) {

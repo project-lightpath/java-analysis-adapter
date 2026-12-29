@@ -787,7 +787,7 @@ class SpringDataDelegationLadderTest {
    * abstention — the flag-off slice's cells pin those.
    */
   @Test
-  void escapeDeclinedQueryAbstainsInsteadOfDefiniteCrudBacking()
+  void benignEscapeSiblingAdmitsTheQueryDelegation()
       throws IOException {
     SemanticCallFacts facts = analyze(List.of("""
         package demo;
@@ -1082,7 +1082,7 @@ class SpringDataDelegationLadderTest {
    * observable (SimpleJpaRepository, DEFINITE, no escape marker).
    */
   @Test
-  void escapedSamePackageQueryTypeDeclinesTheWildcardImport()
+  void escapedSamePackageQueryTypeResolvesOnTheLiftedSibling()
       throws IOException {
     SemanticCallFacts facts = analyze(List.of("""
         package demo;
@@ -1221,7 +1221,7 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
-   * The RESOLUTION twin of {@code escapedSamePackageQueryTypeDeclines
+   * The RESOLUTION twin of {@code escapedSamePackageQueryType
    * TheWildcardImport} : the escape-bearing
    * same-package SIBLING compiles CLEAN (the §4.0 delta), so the
    * consult lifts the sibling decline and the decoded same-package

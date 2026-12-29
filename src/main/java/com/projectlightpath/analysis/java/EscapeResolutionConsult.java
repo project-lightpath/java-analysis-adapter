@@ -15,7 +15,7 @@ import java.util.Optional;
  * facts-first arms) and the compiled elements (declarations, member
  * annotations) — are the consult's only inputs; a textual JLS 3.3
  * decode would reintroduce escape-formed comments (the
- * {@link MintArbitration} javadoc's own receipt).
+ * {@link MintArbitration} javadoc's own record).
  *
  * <p>Every predicate is EMPTY/FALSE on an unlifted file, so wiring
  * them beside a raw guard never changes the degradation lanes'
@@ -127,6 +127,20 @@ final class EscapeResolutionConsult {
    * survive the exclusion — over-veto, decline-direction, the §8
    * residual.
    */
+  /**
+   * TRUE when the type is top-level in its compilation unit or a
+   * member of the owner's {@code $}-enclosing chain (in scope at the
+   * owner's body, JLS 6.3) — matched on BOTH spellings: the BINARY
+   * name against the {@code $}-built candidate (binary-form owners)
+   * and the CANONICAL name against the dot-joined candidate
+   * (canonical-form owners; canonical names separate nesting with
+   * dots). LOCAL/ANONYMOUS types are INCLUDED: a same-named local
+   * class in ANY method of the file can own a body-position
+   * reference (JLS 6.3) — the exclusion would fabricate on exactly
+   * that shape (the ensemble finding); the over-veto (a local
+   * namesake in an unrelated method) is decline-direction, the
+   * accepted decline-direction residual.
+   */
   static boolean decodedFileDeclaresTypeNamed(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
@@ -135,12 +149,11 @@ final class EscapeResolutionConsult {
       return false;
     }
     for (JavacSourceSymbolIndex.TypeInfo type : mirrorTypes(scanner, file)) {
-      if (type.nestingKind().equals("LOCAL")
-          || type.nestingKind().equals("ANONYMOUS")) {
-        continue;
-      }
       if (!simpleNameOf(type.binaryName()).equals(simpleName)) {
         continue;
+      }
+      if (type.nestingKind().equals("TOP_LEVEL")) {
+        return true;
       }
       if (ownerTypeName == null || inEnclosingChain(type, ownerTypeName)) {
         return true;
@@ -341,22 +354,21 @@ final class EscapeResolutionConsult {
   }
 
   /**
-   * TRUE when the type is top-level in its compilation unit or a
-   * member of the owner's {@code $}-enclosing chain (in scope at the
-   * owner's body, JLS 6.3) — matched on the BINARY name only: the
-   * canonical spelling separates nesting with dots and never matches
-   * the {@code $}-built candidate (the ensemble finding; the
-   * binary conjunct alone carries the check).
+   * TRUE when the type is a member of the owner's enclosing chain (in
+   * scope at the owner's body, JLS 6.3) — matched on BOTH spellings:
+   * the BINARY name against the {@code $}-built candidate (binary-form
+   * owners) and the CANONICAL name against the dot-joined candidate
+   * (canonical-form owners; canonical names separate nesting with
+   * dots). Top-level types are handled by the caller.
    */
   private static boolean inEnclosingChain(
       JavacSourceSymbolIndex.TypeInfo type, String ownerTypeName) {
-    if (type.nestingKind().equals("TOP_LEVEL")) {
-      return true;
-    }
     String chain = ownerTypeName;
     while (chain != null && !chain.isBlank()) {
       if (type.binaryName().equals(
-          chain + "$" + simpleNameOf(type.binaryName()))) {
+              chain + "$" + simpleNameOf(type.binaryName()))
+          || type.canonicalName().equals(
+              chain.replace('$', '.') + "." + simpleNameOf(type.binaryName()))) {
         return true;
       }
       int cut = Math.max(chain.lastIndexOf('$'), chain.lastIndexOf('.'));

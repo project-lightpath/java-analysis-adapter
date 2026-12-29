@@ -48,7 +48,12 @@ final class RepositoryEscapeResolution {
    * The occurrence veto's decoded Query-namesake fold: a decoded
    * same-CU/enclosing member, same-package top-level, or
    * inherited-member namesake (through the extended interfaces) owns
-   * the visible occurrence. Inert on unlifted files.
+   * the visible occurrence. The supers loop FAILS CLOSED on unlifted
+   * escape-bearing super files — the sibling folds' own discipline
+   * (an unlifted super's declarations are invisible to every view;
+   * the reach's super term carries the abstention either way, this
+   * is the defense-in-depth consistency fold). Inert on unlifted
+   * files.
    */
   static boolean decodedQueryNamesakeShadow(
       SourceMetadataScanner scanner,
@@ -62,8 +67,13 @@ final class RepositoryEscapeResolution {
     for (String superType : superTypes) {
       SourceMetadataScannerState.SourceFile superFile = sourceFileNamed(
           scanner, superType);
-      if (superFile != null
-          && EscapeResolutionConsult.decodedFileDeclaresTypeNamed(
+      if (superFile == null) {
+        continue;
+      }
+      if (unliftedEscapePresent(scanner, superFile)) {
+        return true;
+      }
+      if (EscapeResolutionConsult.decodedFileDeclaresTypeNamed(
               scanner, superFile, superType, simpleName)) {
         return true;
       }
