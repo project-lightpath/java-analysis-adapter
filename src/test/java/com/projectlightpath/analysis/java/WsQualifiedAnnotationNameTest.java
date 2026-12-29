@@ -2084,7 +2084,7 @@ final class WsQualifiedAnnotationNameTest {
    */
   private QualifiedCanonicalResolution.Verdict rootShadowVerdict(
       Path root, String fixtureId) {
-    Path fixtureBase = root.getParent().getParent();
+    Path fixtureBase = root.getParent().getParent().getParent();
     AnalysisContext.Builder builder = AnalysisContext.builder()
         .framework(AnalysisContext.Framework.QUARKUS)
         .frameworkVersion("3.40.1")

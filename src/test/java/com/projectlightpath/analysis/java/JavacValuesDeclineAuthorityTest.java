@@ -1084,6 +1084,51 @@ class JavacValuesDeclineAuthorityTest {
             .anyMatch(condition -> condition.contains("ConditionalOnProperty")),
         "the negative side on the flag-off lane (matching the profile "
             + "twin): " + bean);
+    // The ESCAPE-ARM twin on the same lane, pinning the javadoc claim
+    // the pre-existing flag-off golden never covered (Cell 2's shape
+    // escapes INSIDE the annotation name - invisible to the trigger's
+    // probe, so it never exercised the wholesale arm): a VISIBLE
+    // qualified @Profile on an escape-bearing file abstains with the
+    // index off - the trigger is flag-independent by construction.
+    AnalysisContext escapeContext = springContext("escape-visible-profile-off", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/EscapedVisibleOff.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.context.annotation.Profile("prod")
+            public class EscapedVisibleOff {
+              int \\u0061ux = 1;
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(EscapedVisibleOff bean) { }
+            }
+            """),
+        List.of());
+    SourceMetadataScannerState.BeanCandidate escapeBean =
+        new SourceMetadataScanner(escapeContext)
+            .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+            .filter(candidate -> candidate.candidateId().equals("demo.EscapedVisibleOff"))
+            .findFirst().orElseThrow();
+    assertTrue(escapeBean.profileAbstention().present(),
+        "the pre-existing escape arm abstains with the index off - the "
+            + "wholesale family's flag-independence, now pinned: "
+            + escapeBean);
+    assertEquals("profile_mirror_unattributed",
+        escapeBean.profileAbstention().code());
+    assertFalse(escapeBean.profiles().stream()
+            .anyMatch(profile -> profile.contains("prod")),
+        "the negative side on the escape arm's flag-off lane: "
+            + escapeBean);
     // The PROFILE twin on the same lane: the family's second abstention
     // code is flag-independent too, completing the javadoc receipt.
     AnalysisContext profileContext = springContext("unresolved-static-profile-flagoff", Map.of(
@@ -1140,6 +1185,8 @@ class JavacValuesDeclineAuthorityTest {
     java.nio.file.Files.createDirectories(sourceRoot.resolve("demo"));
     java.nio.file.Files.createDirectories(
         sourceRoot.resolve("jakarta/enterprise/context"));
+    java.nio.file.Files.createDirectories(temp.resolve(
+        "unresolved-static-condition-quarkus/classes"));
     java.nio.file.Files.writeString(
         sourceRoot.resolve("jakarta/enterprise/context/ApplicationScoped.java"), """
             package jakarta.enterprise.context;

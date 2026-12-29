@@ -32,6 +32,15 @@ final class FrameworkRoutePathDeclines {
               AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path"));
 
   /**
+   * The Spring class-mapping canonical set, cached beside the Quarkus
+   * constant: the class-lane gate probes the FIXED "RequestMapping"
+   * name (constant registry data; the method lane's Spring set varies
+   * by annotation name and stays a per-call lookup).
+   */
+  private static final Set<String> SPRING_REQUEST_MAPPING_CANONICAL =
+      SourceMetadataScanner.canonicalSpringAnnotationTypes("RequestMapping");
+
+  /**
    * The wholesale escape decline at the Spring class lane: a
    * qualified canonical class-level mapping the canonical consult
    * dropped (certain on the degradation lane and for escapes OUTSIDE
@@ -73,8 +82,7 @@ final class FrameworkRoutePathDeclines {
     return MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
         && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
             SourceMetadataScanner.maskAnnotationArguments(classBlock),
-            "RequestMapping",
-            SourceMetadataScanner.canonicalSpringAnnotationTypes("RequestMapping"));
+            "RequestMapping", SPRING_REQUEST_MAPPING_CANONICAL);
   }
 
   /**

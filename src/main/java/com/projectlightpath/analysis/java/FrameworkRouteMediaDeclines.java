@@ -18,6 +18,16 @@ final class FrameworkRouteMediaDeclines {
   private FrameworkRouteMediaDeclines() {}
 
   /**
+   * The Spring class-media canonical set, cached (constant registry
+   * data; the gate runs per values question - the per-call set
+   * construction was the same hot-path cost the path-lane sibling's
+   * caches closed). The method-media arm's Spring set varies by
+   * annotation name and stays a per-call lookup.
+   */
+  private static final Set<String> SPRING_REQUEST_MAPPING_CANONICAL =
+      SourceMetadataScanner.canonicalSpringAnnotationTypes("RequestMapping");
+
+  /**
    * The class-media escape decline (the out10 2/4 HIGH fix): fires
    * when the class mirror stayed silent, the class's OWN media supply
    * is empty (NOT the method-merged list), and the file is
@@ -78,14 +88,14 @@ final class FrameworkRouteMediaDeclines {
         || classOutcome.value().isPresent()) {
       return false;
     }
-    Set<String> springClassCanonical =
-        SourceMetadataScanner.canonicalSpringAnnotationTypes("RequestMapping");
     return (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
                 question.scanner(), question.file())
             || MintArbitration.canonicalSetRootUnresolved(
-                question.scanner(), question.file(), springClassCanonical))
+                question.scanner(), question.file(),
+                SPRING_REQUEST_MAPPING_CANONICAL))
         && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-            question.classBlock(), "RequestMapping", springClassCanonical);
+            question.classBlock(), "RequestMapping",
+            SPRING_REQUEST_MAPPING_CANONICAL);
   }
 
   /**
