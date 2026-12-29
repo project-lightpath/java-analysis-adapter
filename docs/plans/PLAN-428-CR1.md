@@ -283,19 +283,24 @@ Probe dir: `/private/var/folders/r7/gktmmltd1zq7wqhsjjslwsm80000gn/T/opencode/s2
 Every use case / hypothetical / "should" in either field maps to a probe
 row or a fact-cited NA:
 
-| id | shape | expected |
+All probes RUN under the pinned Temurin 17.0.21.1+2 (probe dir
+`.../T/opencode/s2a-rework-probes/`, receipts in the commit message).
+
+| id | shape | observed |
 |----|-------|----------|
 | P1 | `class Outer { private static class Base {} public static class Child extends Base {} }` | exit 0 (JLS 6.6.1) |
-| P2 | `public class Holder { private static class Base {} }` + other top-level/file `class Child extends Holder.Base {}` | javac error (private not visible) |
+| P2 | `public class Holder { private static class Base {} }` + other top-level/file `class Child extends Holder.Base {}` | exit 1: "Base has private access in Holder" |
 | P3 | `class Outer { static class Mid { private static class Base {} } static class Child extends Mid.Base {} }` | exit 0 (whole top-level body) |
-| P4 | pkg p: `sealed class Base permits p.C$X {}` + `final class C$X extends Base {}` | exit 0 (F2's own example) |
-| P5a | pkg p: `sealed class Base permits p.C.X {}` + `class C { static class X {} }` + `final class X-in-C extends Base` shape | exit 0 (the nested spelling is legal) |
-| P5b | pkg p: `sealed class Base permits p.C.X {}` (C.X extends Base) + `final class C$X extends Base {}` | javac error (C$X not permitted — the conflation false-admit premise) |
+| P4 | pkg p: `sealed class Base permits p.C$X {}` + `final class C$X extends Base {}` | exit 0 (F2's own example; the literal-$ qualified entry is legal) |
+| P5a | pkg p: `sealed class Base permits p.C.X {}` + nested `C.X extends Base` | exit 0 (the nested dotted spelling is legal) |
+| P5b | pkg p: `sealed class Base permits p.C.X {}` (C.X extends Base) + `final class C$X extends Base {}` | exit 1: "duplicate class: p.C.X" — the top-level `C$X` and nested `C.X` collide on binary names; the fixture is error-typed, and today's gate ADMITS it (the mangled `p.C.X` matches the entry) — the conflation false-DEFINITE, pinned by cell 5 |
+| P5c | pkg p: `sealed class Base permits p.C$X {}` + nested `C.X extends Base` | exit 1: "cannot find symbol: class C$X" — the $-render names only literal-$ classes; nested classes' qualified spelling is dotted-ONLY, so the fix's arm set (dotted, no binary render) is complete and today's no-match for this shape is correct |
 | P6 | one file: `sealed class S$up {}` + `final class Holder extends S$up {}` (permits omitted, inferred) | exit 0 (the sibling-sweep arm's legal shape) |
-| P7 | unnamed module: pkg p `public sealed class Base permits q.Child {}` + pkg q `public final class Child extends p.Base {}` | javac error (cross-package permits rejected) |
+| P7 | unnamed module: pkg p `public sealed class Base permits q.Child {}` + pkg q `public final class Child extends p.Base {}` | exit 1: "class Base in unnamed module cannot extend a sealed class in a different package" — the F3 fail-closed premise, verbatim |
 | P8 | P7 + `module-info.java` (`exports p; exports q;`) | exit 0 (named module — the residual's legal shape) |
-| P9 | pkg p: `class p { static class Child {} }` + `public sealed class Base permits p.p.Child {}` + `public final class Child extends Base {}` | javac error (the prefix Child is not permitted — the collision false-admit premise) |
-| P10 | `class Child extends Base implements @TypeUseMarker I {}` with the annotation + interface declared | exit 0 (type-use annotations on implements entries are legal) |
+| P9 | pkg p: `class p { static class Child {} }` + `public sealed class Base permits p.p.Child {}` + `public final class Child extends Base {}` | exit 1: "cannot find symbol: class p" + "invalid permits clause" — the top-level Child is not permitted; today's gate ADMITS it via the malformed canonical (`p.p.Child` == entry) — the collision false-DEFINITE, pinned by cell 8 |
+| P10 | `@Target(TYPE_USE) @interface TypeUseMarker {}` + `class Child extends Base implements @TypeUseMarker I {}` | exit 0 — the annotation must carry `@Target(ElementType.TYPE_USE)` (a bare `@interface` is declaration-only and javac-rejects the type-use position); the cell fixtures carry the @Target form |
+| P12 | default package: `sealed class Base permits C$X {}` + `final class C$X extends Base {}` | exit 0 (the blank-package boundary after the canonical arm's deletion) |
 | P11 | F4's "the facts read yields I" | pinned by cell 9's RED→GREEN (adapter behavior, not a javac fact) |
 | NA-1 | F2's "use the existing dottedFormOf logic" | design constraint satisfied by reuse (fix design §2); no probe distinguishes reuse-vs-reimplementation |
 | NA-2 | F4's "keep the textual fallback for files the index does not own" | the wrapper's null-facts branch IS the fallback (`implementsNamesFactsFirst`); the registered textual-fallback residual class (escaped keywords, the mangled-annotation lane) is out of scope by the finding's own instruction |
