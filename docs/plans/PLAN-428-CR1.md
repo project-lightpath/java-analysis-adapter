@@ -544,7 +544,7 @@ member to Child.
     file as the importer, `staticRequired=false`, assert `false` =
     excluded) → excluded (R17, the F4 lane mirror of cell 3).
 
-**Trimmed to a fact-cited NA (round-1 budget fold):** the
+**Trimmed to a fact-cited NA (the budget fold):** the
 interface-prefix guard (former cell 12) — R15 cites WBU:5596-5600 (the
 extends-clause switch `implementsNames` performs for interface prefixes)
 + the wrapper's interface branch (which routes interface prefixes to
