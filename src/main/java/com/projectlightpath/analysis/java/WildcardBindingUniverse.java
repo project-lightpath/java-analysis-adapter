@@ -704,7 +704,11 @@ final class WildcardBindingUniverse {
    * hit (the cross-file qualified-head residual); a SIMPLE name
    * whose same-package source declaration is FINAL rejects — the
    * resolution layer's final gate is what abstained, and the edge
-   * is javac-rejected.
+   * is javac-rejected. OVER-REJECT RESIDUAL: a same-package FINAL
+   * namesake the javac resolution does not SELECT (a single-type
+   * import shadows it, JLS 6.4.1 — the import target is legal) still
+   * rejects; the over-reject direction is false-ABSTAIN (the
+   * fail-closed side), never a false DEFINITE.
    */
   private static boolean simpleNameAbstentionIsFinal(
       SourceMetadataScanner scanner,
