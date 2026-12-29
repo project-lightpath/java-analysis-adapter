@@ -798,37 +798,69 @@ verbatim rejection; a bare `@interface` without `@Target` is equally
 rejected in a type context — JLS 9.6.4.1), and the
 `cleanNameTree` unwrap at PermitsAstIndex:590-591.
 
-### Fix design §7 (annotation-target provability; fail-closed)
+### Fix design §7 (annotation-target provability; fail-closed; design-review reworked)
 
-1. **The index records the facts**: `supertypeEntry` gains the entry's
-   annotation spellings (collected before the `cleanNameTree`
-   unwrap); the index builds a scan-wide set of `@interface` simple
-   names whose `@Target` includes `ElementType.TYPE_USE` (read from
-   the declaration's ModifiersTree annotations at parse time). A
-   same-named `@interface` pair with disagreeing targets proves
-   NEITHER (fail-closed).
-2. **The proof is a lookup**: an annotated entry is TYPE_USE-proven
-   iff EVERY annotation spelling's last segment is in the set; a
-   qualified spelling resolves against the set's simple names.
-   Unprovable — binary/external annotations, no-`@Target`, or
-   non-TYPE_USE targets — makes the entry present-but-never-admitted:
-   the name is dropped from the facts reads AND the never-admitted
-   gate family (the `implementsWildcardPresent` conjunct and the
-   extends half's shape gate) retains, fail-closed.
-3. **The class closes at every facts reader**: the implements names
-   reader, the extends-clause reader, and the never-admitted gates on
-   both halves — the sibling sweep (the Suppliers-side facts read
-   rides the same entry objects).
-4. **Registered residual (safe direction)**: a BINARY TYPE_USE
-   annotation (jakarta et al.) is unprovable → retain; the
-   named-module residual's sibling. Legal source-owned TYPE_USE
-   annotations admit (cell 10 stays green through the proof).
+1. **The set's home and timing (design-review major 4)**: the index is
+   a per-unit parser — the TYPE_USE set lives in a SCAN-LEVEL memoized
+   helper that iterates the scanner's files and forces each file's
+   authority ONCE, built EAGERLY before the first consult (an
+   incrementally-built set is unsound: a consult landing between file
+   parses could admit over a pair the full scan would disagree on).
+   `supertypeEntry` records the annotation SPELLINGS at construction
+   (before the `cleanNameTree` unwrap); provability is decided at
+   CONSULT time.
+2. **The @Target read dispositions (design-review major 5)**: bare
+   `MemberSelectTree` `ElementType.TYPE_USE` → proven; `value =`
+   `AssignmentTree` → unwrap to the value; `NewArrayTree` → proven iff
+   any member reads TYPE_USE; fully-qualified chains
+   (`java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)`
+   — cell 10's own spelling) → the chain's last two segments read
+   `ElementType.TYPE_USE`; a bare `IdentifierTree` spelled exactly
+   `TYPE_USE` → proven (javac requires an ElementType constant — a
+   compiling bare `TYPE_USE` IS the static-imported member); every
+   other shape (constants like `Const.TU`) → unprovable → retain (the
+   over-abstention residual). `TypeFacts` gains a NEW annotation
+   fact (it drops annotations today).
+3. **The lookup (design-review major 3)**: qualified entry spellings
+   EXACT-MATCH against the set's DOTTED names (`TypeFacts.dottedName`
+   exists); nested/other-qualifier forms → conservative retain; bare
+   spellings keep the simple-name + disagreeing-pair rule (a
+   same-named pair with disagreeing targets proves NEITHER).
+   Registered residual: a BINARY annotation sharing a scan-owned
+   TYPE_USE annotation's simple name — the bare-simple collision is
+   unprovable → retain (safe direction); qualified spellings cannot
+   collide (exact-match).
+4. **The wiring (design-review blocker 1)**: the never-admitted
+   family is enumerated, not assumed — the WBS:1909 conjunct, the
+   WBS:2013 fold, WBU:2887 `anyEntryNeverAdmitted`, the WBU:2629-2631
+   occurrence gate, WBU:4591 `backEdgeNames`, WBU:6069
+   `implementsTargetPreGateRejects` — PLUS present-but-never-admitted
+   retains at the four supplier sites, whose EMPTY-MEANS-ABSENT
+   semantics (:5904-5908's `sealedSuperclassPresent` subsumption, the
+   :5406-5421 non-sealed fall-through) make drop-alone VACUOUSLY
+   ADMIT (the plan's own :292-298 receipt class). One flag on
+   `SupertypeEntry`; the consumer checks are ≥6 existing + the
+   supplier-site retains.
+5. **Lane scoping (design-review blocker 2 — OWNER RULED, see the
+   escalation receipt)**: F7 closes the SEALED-ADMISSION lane only;
+   the sibling/candidate naming lanes' identical blindness (two
+   existing cells pin SHADOWED over `extends @Deprecated Base` —
+   javac-rejected, probe-verified under the pinned JDK at the
+   escalation) registers as the false-DEFINITE residual, keeping the
+   zero-edits rule intact.
+6. **Registered residual (safe direction)**: BINARY TYPE_USE
+   annotations (jakarta et al.) are unprovable → retain; the
+   sibling/candidate-lane annotation blindness (item 5); the
+   constant-shaped @Target arguments (item 2). Legal source-owned
+   TYPE_USE annotations admit (cell 10 stays green through the
+   proof).
 
 ### F7 probes
 
 | id | shape | observed |
 |----|-------|----------|
 | P15 | pkg p: `@interface NonTypeUse {}` (no @Target) + sealed Base permits Child + `final class Child extends Base implements @NonTypeUse I` | exit 1: "annotation @NonTypeUse not applicable in this type context" — the attribution-time rejection the parse lane cannot see |
+| P16 | `class Base {}` + `final class A extends @Deprecated Base {}` | exit 1 under the pinned 17.0.21.1+2: "annotation @Deprecated not applicable in this type context" — @Deprecated's @Target lacks TYPE_USE; the two existing sibling/candidate-lane cells pin SHADOWED over this javac-rejected shape (the lane-scoping residual's receipt) |
 
 ### F7 cells (14-15)
 
@@ -848,3 +880,5 @@ rejected in a type context — JLS 9.6.4.1), and the
 | R31 | the provability is per-annotation and fail-closed (F7 fix design) | the index's TYPE_USE set + lookup | the disagreeing-pair rule; cell 14's no-@Target shape | |
 | R32 | legal TYPE_USE annotations keep admitting (F7's constraint) | the proof's pass arm | cell 10 green through the proof | |
 | R33 | binary TYPE_USE annotations register as the safe-direction residual (F7) | the residual row + javadoc | fact-cited: unresolvable spellings are unprovable by construction | |
+| R33b | the sibling/candidate-lane annotation blindness registers as the false-DEFINITE residual (design-review blocker 2, lane scoping) | the residual row | P16 (pinned-JDK verbatim); the two SHADOWED-pinned cells stay green under the sealed-lane scoping | |
+| R33c | the supplier sites' empty-means-absent semantics carry present-but-never-admitted retains (design-review blocker 1) | the four F4 sites + the :5904/:5406 hazard receipts | cells 14/15 + cell 11's supplier-lane reachability | |
