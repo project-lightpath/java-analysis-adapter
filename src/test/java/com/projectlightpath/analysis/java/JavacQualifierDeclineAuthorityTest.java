@@ -1065,17 +1065,18 @@ class JavacQualifierDeclineAuthorityTest {
   }
 
   @Test
-  void misalignedParameterTextKeepsTheTextualOutcome() throws IOException {
-    // KEEPER (pre-fix passing), the misalignment boundary pin: a raw that
-    // parses to zero parameters (the trailing annotation-only raw — a
-    // parse-shape NEGATIVE control, illegal Java by construction: the
-    // parse skips blank raws and no legal-Java parameter list produces
-    // one, the splitter being generic-aware) misaligns raws from
-    // textual, and the aggregation identity requires alignment — the
-    // textual outcome stands, no abstention. Safe on BOTH lanes
-    // (probed): with the index lane on, the javac build of the illegal
-    // fixture fails gracefully — the degradation lane — and the scan
-    // completes with the identical outcome; both flags are asserted.
+  void misalignedParameterTextVoicesTheDegradationLane() throws IOException {
+    // The misalignment boundary's DEGRADATION-LANE pin (amended from the
+    // silent-drop cell per PLAN-444 §9.6.2/§9.7.1): the trailing
+    // annotation-only raw is a parse-shape NEGATIVE control (illegal
+    // Java — the illegal blank-parse family's P2 exemplar), so the
+    // javac build fails and the scan completes through the degradation
+    // lane on BOTH flags. The site voice fires there: the escape
+    // conjunct is file-based (unicodeEscapePresent(null, file) needs
+    // no index) and the fixture carries the body escape beside the
+    // qualified-canonical raw. The textual families stand (the guarded
+    // consult empties the canonical on the escape file) and the fact
+    // caps — never a silent drop.
     for (String flag : new String[] {"false", "true"}) {
       // A FRESH context per arm: the scanner's memos and the index
       // build must not carry the first arm's state into the second —
@@ -1118,15 +1119,285 @@ class JavacQualifierDeclineAuthorityTest {
           "flag=" + flag + ": the annotation-only raw parses to zero parameters: "
               + point.parameters());
       assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
-          "flag=" + flag + ": the misaligned exit keeps the textual answer "
-              + "— the misalignment residual's quiet drop persists on this "
-              + "lane, not a voiced decline: " + point.parameters());
-      assertFalse(point.qualifierAbstention().present(),
+          "flag=" + flag + ": the misaligned exit keeps the textual families "
+              + "(the guarded consult's quiet drop), never a re-guess: "
+              + point.parameters());
+      assertTrue(point.qualifierAbstention().present(),
           "flag=" + flag + " (the illegal fixture's javac build fails and "
-              + "the degradation lane completes the scan): the misaligned "
-              + "family attaches no abstention: " + point);
+              + "the degradation lane completes the scan): the declining "
+              + "raw voices the SITE-level abstention: " + point);
+      assertEquals("qualifier_split_misaligned",
+          point.qualifierAbstention().code(), "flag=" + flag);
+      assertEquals("demo.MisalignedConsumer#MisalignedConsumer(1)",
+          point.qualifierAbstention().member(),
+          "flag=" + flag + ": the plain member spelling — the aggregation "
+              + "identity requires index alignment, so no [i] suffix: "
+              + point.qualifierAbstention());
     }
     System.clearProperty(FLAG);
+  }
+
+  @Tag("sootup")
+  @Test
+  void misalignedParameterTextVoicesTheSiteDecline() throws IOException {
+    // The LEGAL discriminator shape (the P1 primary): a comma inside a
+    // comment BETWEEN two parameters is legal Java — javac sees two
+    // parameters and the arity -1 wildcard lookup SUCCEEDS (flag on) —
+    // while the comment-blind splitter mis-splits into three raws, one
+    // blank-parsing. The misaligned exit fires BESIDE the present
+    // lookup and voices the site-level decline; the corrupted second
+    // parameter (the orphan close-comment prefix) is the pre-existing
+    // comment-blind parse family.
+    for (String flag : new String[] {"true", "false"}) {
+      // A FRESH context per arm: the scanner's memos and the index
+      // build must not carry the first arm's state into the second.
+      System.setProperty(FLAG, flag);
+      AnalysisContext context =
+          springContext("escape-legal-comment-split-" + flag, Map.of(
+              "org/springframework/stereotype/Component.java",
+              "package org.springframework.stereotype;"
+                  + " public @interface Component {}",
+              "org/springframework/beans/factory/annotation/Autowired.java",
+              "package org.springframework.beans.factory.annotation;"
+                  + " public @interface Autowired {}",
+              "jakarta/inject/Named.java",
+              "package jakarta.inject;"
+                  + " public @interface Named { String value() default \"\"; }",
+              "demo/Greeter.java", """
+                  package demo;
+                  import org.springframework.stereotype.Component;
+                  @Component public class Greeter { }
+                  """,
+              "demo/LegalCommentSplitConsumer.java", """
+                  package demo;
+                  import org.springframework.stereotype.Component;
+                  import org.springframework.beans.factory.annotation.Autowired;
+                  @Component public class LegalCommentSplitConsumer {
+                    int \\u0061ux = 1;
+                    @Autowired public LegalCommentSplitConsumer(
+                        @jakarta.inject.Named("special") Greeter greeter, /* , */ Greeter other) { }
+                  }
+                  """));
+      SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+      SourceMetadataScannerState.InjectionPoint point = scanner
+          .injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+          .filter(p -> p.ownerType().equals("demo.LegalCommentSplitConsumer"))
+          .findFirst().orElseThrow();
+      assertEquals(2, point.parameters().size(),
+          "flag=" + flag + ": the comment-only raw blank-parses (the "
+              + "pre-existing comment-blind split family): "
+              + point.parameters());
+      if (flag.equals("true")) {
+        // The PRESENT-LOOKUP pin: the fixture compiles and the arity -1
+        // wildcard lookup succeeds — the misaligned exit fires beside a
+        // present lookup (the mirrors are deliberately bypassed, the
+        // designed information loss of the site-level form).
+        assertTrue(JavacFrameworkAnnotations.of(scanner).parameterAnnotations(
+                "demo.LegalCommentSplitConsumer", "LegalCommentSplitConsumer",
+                "constructor", -1, 2).isPresent(),
+            "flag=" + flag + ": the wildcard lookup succeeds beside the "
+                + "misaligned split");
+      }
+      assertTrue(point.qualifierAbstention().present(),
+          "flag=" + flag + ": the misaligned exit voices the site-level "
+              + "decline beside the present lookup: " + point);
+      assertEquals("qualifier_split_misaligned",
+          point.qualifierAbstention().code(), "flag=" + flag);
+      assertEquals("demo.LegalCommentSplitConsumer#LegalCommentSplitConsumer(2)",
+          point.qualifierAbstention().member(),
+          "flag=" + flag + ": the parsed count equals the true parameter "
+              + "count here (the arity -1 wildcard matched): "
+              + point.qualifierAbstention());
+      assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
+          "flag=" + flag + ": the guarded consult empties the qualified "
+              + "canonical on the escape file — the textual family stands "
+              + "as parsed: " + point.parameters());
+    }
+    // The FACT-LEVEL closure (the C2 pattern): the misaligned fact caps
+    // at UNRESOLVED with the split code's evidence attributes.
+    System.setProperty(FLAG, "false");
+    AnalysisContext factContext =
+        springContext("escape-legal-comment-split-fact", Map.of(
+            "org/springframework/stereotype/Component.java",
+            "package org.springframework.stereotype; public @interface Component {}",
+            "org/springframework/beans/factory/annotation/Autowired.java",
+            "package org.springframework.beans.factory.annotation;"
+                + " public @interface Autowired {}",
+            "jakarta/inject/Named.java",
+            "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+            "demo/Greeter.java", """
+                package demo;
+                import org.springframework.stereotype.Component;
+                @Component public class Greeter { }
+                """,
+            "demo/LegalCommentSplitConsumer.java", """
+                package demo;
+                import org.springframework.stereotype.Component;
+                import org.springframework.beans.factory.annotation.Autowired;
+                @Component public class LegalCommentSplitConsumer {
+                  int \\u0061ux = 1;
+                  @Autowired public LegalCommentSplitConsumer(
+                      @jakarta.inject.Named("special") Greeter greeter, /* , */ Greeter other) { }
+                }
+                """));
+    SemanticCallFacts.Fact fact = injectionFact(factContext, "demo.LegalCommentSplitConsumer");
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(),
+        fact.toString());
+    assertEquals("qualifier_split_misaligned",
+        attribute(fact, "javacQualifierAbstention"), fact.evidence().toString());
+    assertEquals("demo.LegalCommentSplitConsumer#LegalCommentSplitConsumer(2)",
+        attribute(fact, "javacQualifierAbstentionMember"),
+        fact.evidence().toString());
+    System.clearProperty(FLAG);
+  }
+
+  @Test
+  void misalignedEscapeFreeTwinMintsTheFamily() throws IOException {
+    // KEEPER (pre-change passing): the counterfactual twin — the SAME
+    // legal comment-comma shape on a CLEAN file. No escape -> the
+    // conjunct cannot arm; no declining raw -> R9's no-decline
+    // remainder: the family mints and no abstention attaches. An
+    // implementation that over-declines every misaligned site fails
+    // this twin.
+    AnalysisContext context = springContext("legal-comment-split-clean", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/LegalCommentSplitConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class LegalCommentSplitConsumer {
+              @Autowired public LegalCommentSplitConsumer(
+                  @jakarta.inject.Named("special") Greeter greeter, /* , */ Greeter other) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> p.ownerType().equals("demo.LegalCommentSplitConsumer"))
+        .findFirst().orElseThrow();
+    assertEquals(2, point.parameters().size(), point.parameters().toString());
+    assertTrue(point.parameters().get(0).qualifiers()
+            .stream().anyMatch(q -> q.equals("Named:special")),
+        "the escape-free twin mints the qualified canonical family: "
+            + point.parameters());
+    assertFalse(point.qualifierAbstention().present(),
+        "the no-decline remainder attaches no abstention: " + point);
+  }
+
+  @Test
+  void misalignedCompositionVoicesOneCoarseSiteSignal() throws IOException {
+    // The composition: TWO declining raws on the Spring misaligned
+    // lane — parameter 0's qualified canonical beside the body escape
+    // (the conjunct) and the mis-split parameter 1's truncated
+    // Named$Other capture (guard-independent). The site voice is ONE
+    // coarse signal: the FIRST declining raw attaches it and the loop
+    // stops — the plain (2) member, never a [0,1] list (the per-index
+    // suffixes are unattributable without alignment). The truncated
+    // leg on the Spring MISALIGNED lane is receipted by composition
+    // (C11 pins it aligned; the consult is lane-uniform; the Quarkus
+    // cell pins it misaligned).
+    AnalysisContext context = springContext("escape-composition-split", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "jakarta/inject/Named$Other.java",
+        "package jakarta.inject; public @interface Named$Other { }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/CompositionConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class CompositionConsumer {
+              int \\u0061ux = 1;
+              @Autowired public CompositionConsumer(
+                  @jakarta.inject.Named("special") Greeter greeter, /* , */
+                  @jakarta.inject.Named$Other Greeter other) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> p.ownerType().equals("demo.CompositionConsumer"))
+        .findFirst().orElseThrow();
+    assertEquals(2, point.parameters().size(), point.parameters().toString());
+    assertTrue(point.qualifierAbstention().present(),
+        "the first declining raw voices the site-level abstention: " + point);
+    assertEquals("qualifier_split_misaligned",
+        point.qualifierAbstention().code());
+    assertEquals("demo.CompositionConsumer#CompositionConsumer(2)",
+        point.qualifierAbstention().member(),
+        "ONE coarse site signal — the plain member spelling, never an "
+            + "indexed list: " + point.qualifierAbstention());
+    assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
+        "the guarded consult empties both raws' textual families (the "
+            + "truncated capture IS the canonical spelling): "
+            + point.parameters());
+  }
+
+  @Test
+  void methodArmMisalignedVoicesTheSiteDecline() throws IOException {
+    // The METHOD arm's misaligned lane: the voice must flow the arm's
+    // own merge (InjectionMemberScanning:318-319, member-first) — the
+    // C8 precedent's reason: the arm's guard and precedence differ.
+    // The member identity pins the arm: the plain setGreeter(2)
+    // spelling, arity textual.size(), no [i] suffix.
+    AnalysisContext context = springContext("escape-method-misaligned", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/MethodArmConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class MethodArmConsumer {
+              int \\u0061ux = 1;
+              @Autowired public void setGreeter(
+                  @jakarta.inject.Named("special") Greeter greeter, /* , */ Greeter other) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> p.member().equals("setGreeter"))
+        .findFirst().orElseThrow();
+    assertEquals(2, point.parameters().size(), point.parameters().toString());
+    assertTrue(point.qualifierAbstention().present(),
+        "the method arm's misaligned exit voices the site-level "
+            + "abstention: " + point);
+    assertEquals("qualifier_split_misaligned",
+        point.qualifierAbstention().code());
+    assertEquals("demo.MethodArmConsumer#setGreeter(2)",
+        point.qualifierAbstention().member(),
+        "the METHOD arm's own merge flows the voice (the plain "
+            + "setGreeter(2) spelling): " + point.qualifierAbstention());
   }
 
   @Test
@@ -1218,6 +1489,152 @@ class JavacQualifierDeclineAuthorityTest {
             + point.parameters());
     assertFalse(point.qualifierAbstention().present(),
         "no abstention on the unguarded Quarkus arm: " + point);
+  }
+
+  @Test
+  void quarkusMisalignedLaneVoicesTheGuardIndependentDecline() throws IOException {
+    // The QUARKUS MISALIGNED lane (the legal P1 shape): the escape
+    // conjunct cannot arm (guarded=false), but the GUARD-INDEPENDENT
+    // truncated capture declines fire on every lane — the misaligned
+    // Quarkus site voices the site-level split abstention where the
+    // pre-change code was silent. Lane-consistent with the aligned
+    // Quarkus lane (which declines the same capture per-parameter).
+    // The textual families stand — the wrong Named: mint persists on
+    // that lane, recorded — and the fact caps.
+    AnalysisContext context = context("quarkus-misaligned-param",
+        AnalysisContext.Framework.QUARKUS, Map.of(
+            "jakarta/enterprise/context/ApplicationScoped.java",
+            "package jakarta.enterprise.context;"
+                + " public @interface ApplicationScoped {}",
+            "jakarta/inject/Inject.java",
+            "package jakarta.inject; public @interface Inject {}",
+            "jakarta/inject/Named.java",
+            "package jakarta.inject;"
+                + " public @interface Named { String value() default \"\"; }",
+            "jakarta/inject/Named$Other.java",
+            "package jakarta.inject; public @interface Named$Other { }",
+            "demo/Greeter.java", """
+                package demo;
+                import jakarta.enterprise.context.ApplicationScoped;
+                @ApplicationScoped public class Greeter { }
+                """,
+            "demo/QuarkusMisalignedConsumer.java", """
+                package demo;
+                import jakarta.enterprise.context.ApplicationScoped;
+                import jakarta.inject.Inject;
+                @ApplicationScoped public class QuarkusMisalignedConsumer {
+                  int \\u0061ux = 1;
+                  @Inject public QuarkusMisalignedConsumer(
+                      @jakarta.inject.Named$Other Greeter greeter, /* , */ Greeter other) { }
+                }
+                """), List.of());
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.QUARKUS).stream()
+        .filter(p -> p.ownerType().equals("demo.QuarkusMisalignedConsumer"))
+        .findFirst().orElseThrow();
+    assertEquals(2, point.parameters().size(),
+        "the comment-only raw blank-parses: " + point.parameters());
+    assertTrue(point.parameters().get(0).qualifiers().contains("Named:"),
+        "the misaligned lane keeps its textual families (the wrong mint "
+            + "stands, recorded — no re-guess): " + point.parameters());
+    assertTrue(point.qualifierAbstention().present(),
+        "the guard-independent capture decline voices the site-level "
+            + "abstention on the Quarkus misaligned lane: " + point);
+    assertEquals("qualifier_split_misaligned",
+        point.qualifierAbstention().code());
+    assertEquals("demo.QuarkusMisalignedConsumer#QuarkusMisalignedConsumer(2)",
+        point.qualifierAbstention().member());
+  }
+
+  @Test
+  void quarkusMisalignedWellFormedTwinMintsTheFamily() throws IOException {
+    // KEEPER (pre-change passing): the Quarkus misaligned cell's
+    // counterfactual twin — the same legal shape with the WELL-FORMED
+    // qualified canonical spelling (no $-continuation). No decline
+    // fires (the conjunct cannot arm at guarded=false; the capture is
+    // well-formed) — the family mints, no abstention attaches.
+    AnalysisContext context = context("quarkus-misaligned-param-clean",
+        AnalysisContext.Framework.QUARKUS, Map.of(
+            "jakarta/enterprise/context/ApplicationScoped.java",
+            "package jakarta.enterprise.context;"
+                + " public @interface ApplicationScoped {}",
+            "jakarta/inject/Inject.java",
+            "package jakarta.inject; public @interface Inject {}",
+            "jakarta/inject/Named.java",
+            "package jakarta.inject;"
+                + " public @interface Named { String value() default \"\"; }",
+            "demo/Greeter.java", """
+                package demo;
+                import jakarta.enterprise.context.ApplicationScoped;
+                @ApplicationScoped public class Greeter { }
+                """,
+            "demo/QuarkusMisalignedConsumer.java", """
+                package demo;
+                import jakarta.enterprise.context.ApplicationScoped;
+                import jakarta.inject.Inject;
+                @ApplicationScoped public class QuarkusMisalignedConsumer {
+                  @Inject public QuarkusMisalignedConsumer(
+                      @jakarta.inject.Named("special") Greeter greeter, /* , */ Greeter other) { }
+                }
+                """), List.of());
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.QUARKUS).stream()
+        .filter(p -> p.ownerType().equals("demo.QuarkusMisalignedConsumer"))
+        .findFirst().orElseThrow();
+    assertEquals(2, point.parameters().size(), point.parameters().toString());
+    assertTrue(point.parameters().get(0).qualifiers()
+            .stream().anyMatch(q -> q.equals("Named:special")),
+        "the well-formed twin mints the family: " + point.parameters());
+    assertFalse(point.qualifierAbstention().present(),
+        "no decline on the well-formed misaligned twin: " + point);
+  }
+
+  @Test
+  void quarkusMisalignedEscapeControlStaysSilent() throws IOException {
+    // KEEPER (pre-change passing): the escape-class control — an
+    // ESCAPE-BEARING P1 shape with the WELL-FORMED spelling on Quarkus.
+    // The conjunct requires guarded and cannot arm on the unguarded
+    // lane: no decline, the mint stands. A miswired guard (guarded=true
+    // reaching this lane) fails this control.
+    AnalysisContext context = context("quarkus-misaligned-param-escape",
+        AnalysisContext.Framework.QUARKUS, Map.of(
+            "jakarta/enterprise/context/ApplicationScoped.java",
+            "package jakarta.enterprise.context;"
+                + " public @interface ApplicationScoped {}",
+            "jakarta/inject/Inject.java",
+            "package jakarta.inject; public @interface Inject {}",
+            "jakarta/inject/Named.java",
+            "package jakarta.inject;"
+                + " public @interface Named { String value() default \"\"; }",
+            "demo/Greeter.java", """
+                package demo;
+                import jakarta.enterprise.context.ApplicationScoped;
+                @ApplicationScoped public class Greeter { }
+                """,
+            "demo/QuarkusMisalignedConsumer.java", """
+                package demo;
+                import jakarta.enterprise.context.ApplicationScoped;
+                import jakarta.inject.Inject;
+                @ApplicationScoped public class QuarkusMisalignedConsumer {
+                  int \\u0061ux = 1;
+                  @Inject public QuarkusMisalignedConsumer(
+                      @jakarta.inject.Named("special") Greeter greeter, /* , */ Greeter other) { }
+                }
+                """), List.of());
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
+        context).injectionPoints(AnalysisContext.Framework.QUARKUS).stream()
+        .filter(p -> p.ownerType().equals("demo.QuarkusMisalignedConsumer"))
+        .findFirst().orElseThrow();
+    assertEquals(2, point.parameters().size(), point.parameters().toString());
+    assertTrue(point.parameters().get(0).qualifiers()
+            .stream().anyMatch(q -> q.equals("Named:special")),
+        "the escape-class control keeps the unguarded mint: "
+            + point.parameters());
+    assertFalse(point.qualifierAbstention().present(),
+        "the conjunct cannot arm at guarded=false — no abstention: " + point);
   }
 
   @Test
@@ -1363,6 +1780,43 @@ class JavacQualifierDeclineAuthorityTest {
         point.qualifierAbstention().code());
     assertEquals("demo.DollarConsumer#DollarConsumer(1)[0]",
         point.qualifierAbstention().member());
+    // The counterfactual twin (the finding of record's own rule): the
+    // SAME clean file with the WELL-FORMED qualified canonical spelling
+    // (no $-continuation) mints the family — the decline above is the
+    // truncation's alone. KEEPER (pre-change passing).
+    AnalysisContext control = springContext("dollar-continuation-param-control", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/DollarConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class DollarConsumer {
+              @Autowired public DollarConsumer(
+                  @jakarta.inject.Named("special") Greeter greeter) { }
+            }
+            """));
+    SourceMetadataScannerState.InjectionPoint controlPoint =
+        new SourceMetadataScanner(control)
+            .injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> p.ownerType().equals("demo.DollarConsumer"))
+        .findFirst().orElseThrow();
+    assertTrue(controlPoint.parameters().get(0).qualifiers()
+            .stream().anyMatch(q -> q.equals("Named:special")),
+        "the well-formed twin mints the family: "
+            + controlPoint.parameters());
+    assertFalse(controlPoint.qualifierAbstention().present(),
+        "the well-formed twin carries no abstention: " + controlPoint);
   }
 
   @Test
