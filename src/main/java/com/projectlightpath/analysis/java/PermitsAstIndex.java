@@ -168,7 +168,8 @@ final class PermitsAstIndex {
    * the spellings the entry-annotation proof consults.
    */
   record AnnotationTargetFact(
-      String simpleName, String dottedName, boolean typeUseTargeted) {}
+      String simpleName, String dottedName, String relativeDotted,
+      boolean typeUseTargeted) {}
 
   /**
    * One import declaration, tree-extracted: staticImport from
@@ -321,27 +322,41 @@ final class PermitsAstIndex {
     List<AnnotationTargetFact> targets = new ArrayList<>();
     String pkg = cut.getPackageName() == null ? ""
         : cut.getPackageName().toString();
+    String prefix = pkg.isBlank() ? "" : pkg + ".";
     for (Tree member : cut.getTypeDecls()) {
-      collectAnnotationTargets(member, trees, cut, pkg, "", targets);
+      collectAnnotationTargets(member, trees, cut, prefix, pkg, targets);
     }
     return targets;
   }
 
+  /**
+   * The per-declaration walk: {@code dottedPrefix} is "" or ends in
+   * "." — the package + enclosing chain WITHOUT re-prefixing (the
+   * member recursion passes the parent's full dotted name + ".", so a
+   * nested {@code @interface} renders pkg.Outer.Inner exactly once).
+   * The package-RELATIVE form strips the declaring file's package —
+   * the qualified-annotation lookup's second key (an in-package use
+   * site spells a nested annotation {@code @Outer.NestMark}).
+   */
   private static void collectAnnotationTargets(
-      Tree tree, Trees trees, CompilationUnitTree cut, String pkg,
-      String enclosing, List<AnnotationTargetFact> targets) {
+      Tree tree, Trees trees, CompilationUnitTree cut,
+      String dottedPrefix, String pkg, List<AnnotationTargetFact> targets) {
     if (!(tree instanceof ClassTree declaration)) {
       return;
     }
     String simple = declaration.getSimpleName().toString();
-    String dotted = (pkg.isBlank() ? "" : pkg + ".")
-        + (enclosing.isBlank() ? "" : enclosing + ".") + simple;
+    String dotted = dottedPrefix + simple;
     if (declaration.getKind() == Tree.Kind.ANNOTATION_TYPE) {
-      targets.add(new AnnotationTargetFact(simple, dotted,
+      String relative = dotted;
+      if (!pkg.isBlank() && dotted.startsWith(pkg + ".")) {
+        relative = dotted.substring(pkg.length() + 1);
+      }
+      targets.add(new AnnotationTargetFact(simple, dotted, relative,
           targetsTypeUse(declaration)));
     }
     for (Tree member : declaration.getMembers()) {
-      collectAnnotationTargets(member, trees, cut, pkg, dotted, targets);
+      collectAnnotationTargets(member, trees, cut, dotted + ".", pkg,
+          targets);
     }
   }
 

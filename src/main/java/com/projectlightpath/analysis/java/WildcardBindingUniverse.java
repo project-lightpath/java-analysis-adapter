@@ -3537,6 +3537,7 @@ final class WildcardBindingUniverse {
     for (String annotation : annotations) {
       boolean proven = annotation.indexOf('.') >= 0
           ? index.dottedProven.contains(annotation)
+              || index.relativeProven.contains(annotation)
           : Boolean.TRUE.equals(index.bySimple.get(annotation));
       if (!proven) {
         return false;
@@ -3572,6 +3573,7 @@ final class WildcardBindingUniverse {
                 .typeDeclarationAuthority().annotationTargets()) {
           if (fact.typeUseTargeted()) {
             index.dottedProven.add(fact.dottedName());
+            index.relativeProven.add(fact.relativeDotted());
           }
           index.bySimple.merge(fact.simpleName(), fact.typeUseTargeted(),
               (first, second) ->
@@ -3589,6 +3591,7 @@ final class WildcardBindingUniverse {
     final java.util.Map<String, Boolean> bySimple =
         new java.util.HashMap<>();
     final Set<String> dottedProven = new HashSet<>();
+    final Set<String> relativeProven = new HashSet<>();
   }
 
   /** True when any entry's annotations are unproven (retain). */

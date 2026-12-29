@@ -3565,7 +3565,7 @@ final class WildcardOnDemandSupplierRungTest {
             + " context — the entry retains");
   }
 
-  /** Decision: the extends twin (a sealed INTERFACE base) — an annotation inside the type argument retains the entry. */
+  /** Decision: an annotation inside an EXTENDS type argument is collected — assertFalse (the extends twin). */
   @Test
   void typeArgumentAnnotatedExtendsEntryRetains() throws IOException {
     Path sourceRoot = root("f7-type-argument-extends");
@@ -3573,11 +3573,11 @@ final class WildcardOnDemandSupplierRungTest {
         "package p;\n"
             + "public sealed interface Base permits Child {}\n"
             + "@interface NonTypeUse {}\n"
-            + "public abstract class Mid<T> implements Base {}\n");
+            + "public abstract class Mid<T> {}\n");
     write(sourceRoot, "p/Child.java",
         "package p;\n"
             + "public final class Child extends"
-            + " Mid<@NonTypeUse String> {}\n");
+            + " Mid<@NonTypeUse String> implements Base {}\n");
     Assertions.assertFalse(
         hierarchyAdmits("f7-type-argument-extends", sourceRoot,
             "p.Child"),
@@ -3674,6 +3674,28 @@ final class WildcardOnDemandSupplierRungTest {
             "p.Child"),
         "a PROVEN type-argument annotation is legal — the entry"
             + " admits");
+  }
+
+  /** Decision: a NESTED TYPE_USE annotation admits through its correct dotted name — assertTrue (the P21 pin). */
+  @Test
+  void nestedTypeUseAnnotationAdmits() throws IOException {
+    Path sourceRoot = root("f7-nested-type-use");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "class Outer {\n"
+            + "  @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "  @interface NestMark {}\n"
+            + "}\n"
+            + "public sealed class Base permits Child {}\n"
+            + "interface I {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base implements"
+            + " @Outer.NestMark I {}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("f7-nested-type-use", sourceRoot, "p.Child"),
+        "the nested TYPE_USE annotation's dotted name is built"
+            + " without doubling the package — the entry admits");
   }
 
   /** Decision: a single-type-imported ElementType qualifier reads PROVEN — assertTrue (the canonical spelling). */
