@@ -60,7 +60,8 @@ final class PermitsTypeDeclarations {
       List<SourceMetadataScannerState.TypeInfo> declarations,
       boolean indexUsed,
       java.util.Map<Integer, PermitsAstIndex.TypeFacts> factsByStart,
-      List<PermitsAstIndex.ImportFact> imports) {
+      List<PermitsAstIndex.ImportFact> imports,
+      List<PermitsAstIndex.AnnotationTargetFact> annotationTargets) {
   }
 
   private PermitsTypeDeclarations() {}
@@ -93,7 +94,7 @@ final class PermitsTypeDeclarations {
             maskedSource);
     if (implicitClass || facts.parseFailed()) {
       return new Authority(textList, false, java.util.Map.of(),
-          List.of());
+          List.of(), facts.annotationTargets());
     }
     java.util.Map<Integer, PermitsAstIndex.TypeFacts> factsByStart =
         new java.util.HashMap<>();
@@ -101,10 +102,11 @@ final class PermitsTypeDeclarations {
         mapped(facts, maskedSource, factsByStart);
     if (covers(indexList, textList)) {
       return new Authority(indexList, true,
-          java.util.Map.copyOf(factsByStart), facts.imports());
+          java.util.Map.copyOf(factsByStart), facts.imports(),
+          facts.annotationTargets());
     }
     return new Authority(textList, false, java.util.Map.of(),
-        List.of());
+        List.of(), facts.annotationTargets());
   }
 
   /**

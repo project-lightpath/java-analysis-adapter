@@ -478,7 +478,8 @@ final class WildcardBindingSuppliers {
    * The outermost enclosing declaration of one type (the type
    * itself at the top level) — the JLS 6.6.1 accessibility unit.
    */
-  private static SourceMetadataScannerState.TypeInfo topLevelBodyOf(      SourceMetadataScannerState.SourceFile file,
+  private static SourceMetadataScannerState.TypeInfo topLevelBodyOf(
+      SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo type) {
     SourceMetadataScannerState.TypeInfo current = type;
     while (true) {
@@ -1484,7 +1485,8 @@ final class WildcardBindingSuppliers {
     // The clause read is FACTS-FIRST — an escaped \u0065xtends spelling reads
     // clause-less to the textual scan; the textual read stays as
     // the facts == null fallback.
-    ExtendsClauseParse clause = clauseOfFactsOrTextual(prefixType);
+    ExtendsClauseParse clause =
+        clauseOfFactsOrTextual(scanner, prefixType);
     if (!clause.hasExtends()) {
       // R17-4 as amended by R18-2: non-sealed with no extends fails
       // closed; the direct-vs-inherited implements asymmetry is a
@@ -1665,6 +1667,7 @@ final class WildcardBindingSuppliers {
    * the facts == null fallback (the R3 discipline).
    */
   static ExtendsClauseParse clauseOfFactsOrTextual(
+      SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType prefixType) {
     PermitsAstIndex.TypeFacts prefixFacts =
         WildcardBindingUniverse.parsedFactsAt(
@@ -1675,7 +1678,7 @@ final class WildcardBindingSuppliers {
     if (prefixFacts.parseErrorsInHeader() > 0) {
       return new ExtendsClauseParse(true, false, false, List.of());
     }
-    return factsExtendsClause(prefixFacts);
+    return factsExtendsClause(scanner, prefixFacts);
   }
 
   /** The comment-stripped, literal-masked header — the shared read
@@ -1794,16 +1797,16 @@ final class WildcardBindingSuppliers {
         ? preparedHeader(prefixType)
         : null;
     ExtendsClauseParse clause = prefixFacts != null
-        ? factsExtendsClause(prefixFacts)
+        ? factsExtendsClause(scanner, prefixFacts)
         : parseExtendsClause(prefixType, preparedHeader);
     List<String> implementsList = prefixFacts != null
-        ? factsImplementsNames(prefixFacts)
+        ? factsImplementsNames(scanner, prefixFacts)
         : WildcardBindingUniverse.implementsNames(prefixType,
             preparedHeader);
     // The sequential clause-shape verdicts run in their historical
     // order — a non-null verdict IS the predicate's answer.
     Boolean shapeVerdict = prefixClauseShapeRejects(
-        prefixFacts, prefixType, preparedHeader, clause,
+        scanner, prefixFacts, prefixType, preparedHeader, clause,
         implementsList);
     if (shapeVerdict != null) {
       return shapeVerdict;
@@ -1886,6 +1889,7 @@ final class WildcardBindingSuppliers {
    * the @interface arm's own conjunction otherwise).
    */
   private static Boolean prefixClauseShapeRejects(
+      SourceMetadataScanner scanner,
       PermitsAstIndex.TypeFacts prefixFacts,
       WildcardBindingUniverse.ResolvedType prefixType,
       String preparedHeader,
@@ -1907,7 +1911,7 @@ final class WildcardBindingSuppliers {
     // (`I<?>` reads the clean "I"), so a `?` in the masked/stripped
     // implements slice is the wildcard's only textual trace.
     if (prefixFacts != null
-        ? implementsWildcardPresent(prefixFacts)
+        ? implementsWildcardPresent(scanner, prefixFacts)
         : WildcardBindingUniverse.textualWildcardInClauses(
             preparedHeader)) {
       return Boolean.FALSE;
@@ -1996,6 +2000,7 @@ final class WildcardBindingSuppliers {
    * rejects.
    */
   private static ExtendsClauseParse factsExtendsClause(
+      SourceMetadataScanner scanner,
       PermitsAstIndex.TypeFacts facts) {
     List<PermitsAstIndex.SupertypeEntry> entries =
         facts.kind() == com.sun.source.tree.Tree.Kind.INTERFACE
@@ -2003,15 +2008,17 @@ final class WildcardBindingSuppliers {
             : facts.extendsEntries();
     boolean implementsClause = !facts.implementsEntries().isEmpty()
         && facts.kind() != com.sun.source.tree.Tree.Kind.INTERFACE;
-    boolean wildcardPresent = false;
+    boolean neverAdmitted = false;
     List<String> names = new ArrayList<>();
     for (PermitsAstIndex.SupertypeEntry entry : entries) {
-      //: a WILDCARD- or ARRAY-bearing entry is
-      // present-but-never-admitted — the whole clause reads
+      //: a WILDCARD-, ARRAY-, or UNPROVEN-ANNOTATION-bearing entry
+      // is present-but-never-admitted — the whole clause reads
       // NON-PARSEABLE (retain), even beside a live sibling: the
       // javac-rejected shape never silently drops behind one.
-      if (entry.wildcardPresent() || entry.arrayPresent()) {
-        wildcardPresent = true;
+      if (entry.wildcardPresent() || entry.arrayPresent()
+          || !WildcardBindingUniverse.entryAnnotationsProven(
+              scanner, entry.annotations())) {
+        neverAdmitted = true;
         continue;
       }
       if (entry.extractable()) {
@@ -2021,7 +2028,7 @@ final class WildcardBindingSuppliers {
         names.add(entry.spelling());
       }
     }
-    if (wildcardPresent) {
+    if (neverAdmitted) {
       return new ExtendsClauseParse(true, implementsClause, false,
           List.of());
     }
@@ -2045,6 +2052,7 @@ final class WildcardBindingSuppliers {
    * half's inline fold).
    */
   static List<String> factsImplementsNames(
+      SourceMetadataScanner scanner,
       PermitsAstIndex.TypeFacts facts) {
     if (facts.kind() == com.sun.source.tree.Tree.Kind.INTERFACE) {
       return List.of();
@@ -2052,7 +2060,9 @@ final class WildcardBindingSuppliers {
     List<String> names = new ArrayList<>();
     for (PermitsAstIndex.SupertypeEntry entry
         : facts.implementsEntries()) {
-      if (entry.extractable()) {
+      if (entry.extractable()
+          && WildcardBindingUniverse.entryAnnotationsProven(
+              scanner, entry.annotations())) {
         // spelling(), never dottedForm() — the factsExtendsClause
         // accessor discipline.
         names.add(entry.spelling());
@@ -2072,13 +2082,16 @@ final class WildcardBindingSuppliers {
    * non-extractable entry escapes it.
    */
   private static boolean implementsWildcardPresent(
+      SourceMetadataScanner scanner,
       PermitsAstIndex.TypeFacts facts) {
     if (facts.kind() == com.sun.source.tree.Tree.Kind.INTERFACE) {
       return false;
     }
     for (PermitsAstIndex.SupertypeEntry entry
         : facts.implementsEntries()) {
-      if (entry.wildcardPresent() || entry.arrayPresent()) {
+      if (entry.wildcardPresent() || entry.arrayPresent()
+          || !WildcardBindingUniverse.entryAnnotationsProven(
+              scanner, entry.annotations())) {
         return true;
       }
     }

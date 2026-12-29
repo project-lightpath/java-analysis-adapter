@@ -301,9 +301,12 @@ final class PermitsIndexQualifiedMigrationTest {
             + "  public static class Top {\n"
             + "  }\n"
             + "}\n"
+            + "@java.lang.annotation.Target("
+            + "java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@interface UseMarker {}\n"
             + "class A$B {\n"
             + "  public final class Other extends"
-            + " Top.@Deprecated Base { }\n"
+            + " Top.@UseMarker Base { }\n"
             + "}\n");
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.SHADOWED,
@@ -345,10 +348,13 @@ final class PermitsIndexQualifiedMigrationTest {
             + "}\n"
             + "class Mid {\n"
             + "  public static final class Other extends"
-            + " Top.@Deprecated Base {\n"
+            + " Top.@UseMarker Base {\n"
             +    " class Top { }\n"
             + "  }\n"
-            + "}\n");
+            + "}\n"
+            + "@java.lang.annotation.Target("
+            + "java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@interface UseMarker {}\n");
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.SHADOWED,
         seam("qualified-own-member-header", root, "demo.Top$Usage",
@@ -529,8 +535,11 @@ final class PermitsIndexQualifiedMigrationTest {
             + " public String h(String r) { return r; }\n"
             + "}\n"
             + "class Top {\n"
-            + "  final class Other extends demo.@Deprecated Base { }\n"
+            + "  final class Other extends demo.@UseMarker Base { }\n"
             + "}\n"
+            + "@java.lang.annotation.Target("
+            + "java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@interface UseMarker {}\n"
             + "sealed class Base permits Usage, Top.Other {\n"
             + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");

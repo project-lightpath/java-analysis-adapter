@@ -1,7 +1,9 @@
 package com.projectlightpath.analysis.java;
 
 import com.sun.source.tree.AnnotatedTypeTree;
+import com.sun.source.tree.AnnotationTree;
 import com.sun.source.tree.ArrayTypeTree;
+import com.sun.source.tree.AssignmentTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.ErroneousTree;
@@ -9,6 +11,7 @@ import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.ImportTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.ModifiersTree;
+import com.sun.source.tree.NewArrayTree;
 import com.sun.source.tree.ParameterizedTypeTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.WildcardTree;
@@ -117,7 +120,7 @@ final class PermitsAstIndex {
   record SupertypeEntry(
       boolean simple, String spelling, String dottedForm, long start,
       long end, boolean extractable, boolean wildcardPresent,
-      boolean arrayPresent) {}
+      boolean arrayPresent, List<String> annotations) {}
 
   /**
    * The parsed facts of one class-like declaration, in document order.
@@ -146,12 +149,29 @@ final class PermitsAstIndex {
 
   /** The parsed facts of one compilation unit. */
   record UnitFacts(
-      List<TypeFacts> types, List<ImportFact> imports, boolean parseFailed) {
+      List<TypeFacts> types, List<ImportFact> imports, boolean parseFailed,
+      List<AnnotationTargetFact> annotationTargets) {
+    /** The three-arg shape (the test seams). */
+    UnitFacts(List<TypeFacts> types, List<ImportFact> imports,
+        boolean parseFailed) {
+      this(types, imports, parseFailed, List.of());
+    }
+
     /** The two-arg shape (the test seams). */
     UnitFacts(List<TypeFacts> types, boolean parseFailed) {
       this(types, List.of(), parseFailed);
     }
   }
+
+  /**
+   * One {@code @interface} declaration's {@code @Target} provability:
+   * the spellings the entry-annotation proof consults. A QUALIFIED
+   * entry annotation exact-matches the dotted name; a BARE one matches
+   * the simple name under the disagreeing-pair rule (two same-named
+   * declarations with disagreeing targets prove NEITHER).
+   */
+  record AnnotationTargetFact(
+      String simpleName, String dottedName, boolean typeUseTargeted) {}
 
   /**
    * One import declaration, tree-extracted: staticImport from
@@ -280,6 +300,7 @@ final class PermitsAstIndex {
     Trees trees = Trees.instance(task);
     List<TypeFacts> types = new ArrayList<>();
     List<ImportFact> imports = new ArrayList<>();
+    List<AnnotationTargetFact> annotationTargets = new ArrayList<>();
     boolean anyTree = false;
     for (CompilationUnitTree cut : parsed) {
       anyTree = true;
@@ -287,8 +308,47 @@ final class PermitsAstIndex {
       for (ImportTree imp : cut.getImports()) {
         imports.add(importFact(imp, trees, cut, collector, source));
       }
+      annotationTargets.addAll(
+          annotationTargetsOf(cut, trees, source));
     }
-    return new UnitFacts(List.copyOf(types), List.copyOf(imports), !anyTree);
+    return new UnitFacts(List.copyOf(types), List.copyOf(imports),
+        !anyTree, List.copyOf(annotationTargets));
+  }
+
+  /**
+   * The {@code @Target} provability facts of one unit's
+   * {@code @interface} declarations, tree-extracted: the dotted name
+   * from the compilation unit's package + the top-level or nested
+   * chain, the simple name verbatim, and the TYPE_USE read over the
+   * declaration's own {@code @Target} annotation.
+   */
+  private static List<AnnotationTargetFact> annotationTargetsOf(
+      CompilationUnitTree cut, Trees trees, String source) {
+    List<AnnotationTargetFact> targets = new ArrayList<>();
+    String pkg = cut.getPackageName() == null ? ""
+        : cut.getPackageName().toString();
+    for (Tree member : cut.getTypeDecls()) {
+      collectAnnotationTargets(member, trees, cut, pkg, "", targets);
+    }
+    return targets;
+  }
+
+  private static void collectAnnotationTargets(
+      Tree tree, Trees trees, CompilationUnitTree cut, String pkg,
+      String enclosing, List<AnnotationTargetFact> targets) {
+    if (!(tree instanceof ClassTree declaration)) {
+      return;
+    }
+    String simple = declaration.getSimpleName().toString();
+    String dotted = (pkg.isBlank() ? "" : pkg + ".")
+        + (enclosing.isBlank() ? "" : enclosing + ".") + simple;
+    if (declaration.getKind() == Tree.Kind.ANNOTATION_TYPE) {
+      targets.add(new AnnotationTargetFact(simple, dotted,
+          targetsTypeUse(declaration)));
+    }
+    for (Tree member : declaration.getMembers()) {
+      collectAnnotationTargets(member, trees, cut, pkg, dotted, targets);
+    }
   }
 
   /**
@@ -520,12 +580,13 @@ final class PermitsAstIndex {
     // entry is never-admitted by its shape alone; the recovery
     // shapes (ErroneousTree, primitives) remain the classpath class.
     boolean arrayPresent = topLevelArray(t);
+    List<String> annotations = annotationSpellings(t);
     Tree name = cleanNameTree(t);
     if (name instanceof IdentifierTree id && !id.getName().isEmpty()) {
       String spelling = id.getName().toString();
       return new SupertypeEntry(true, spelling, spelling,
           spans.start(t), spans.end(t), true, wildcardPresent,
-          arrayPresent);
+          arrayPresent, annotations);
     }
     if (name instanceof MemberSelectTree memberSelect) {
       String qualifier = dottedQualifier(memberSelect.getExpression());
@@ -533,12 +594,104 @@ final class PermitsAstIndex {
         String spelling = qualifier + "." + memberSelect.getIdentifier();
         return new SupertypeEntry(false, spelling, spelling,
             spans.start(t), spans.end(t), true, wildcardPresent,
-            arrayPresent);
+            arrayPresent, annotations);
       }
     }
     return new SupertypeEntry(false, "", "",
         spans.start(t), spans.end(t), false, wildcardPresent,
-        arrayPresent);
+        arrayPresent, annotations);
+  }
+
+  /**
+   * The annotation spellings of every {@code AnnotatedTypeTree} node
+   * in the entry expression — the top-level wrapper AND the
+   * qualifier-embedded ones; the provability consult consumes them
+   * (the collection is shape-agnostic; unprovable annotations retain
+   * fail-closed downstream).
+   */
+  private static List<String> annotationSpellings(Tree t) {
+    List<String> spellings = new ArrayList<>();
+    collectAnnotationSpellings(t, spellings);
+    return spellings;
+  }
+
+  private static void collectAnnotationSpellings(Tree t,
+      List<String> spellings) {
+    if (t instanceof AnnotatedTypeTree annotated) {
+      for (AnnotationTree annotation : annotated.getAnnotations()) {
+        String spelling = annotationSpelling(annotation);
+        if (!spelling.isEmpty()) {
+          spellings.add(spelling);
+        }
+      }
+      collectAnnotationSpellings(annotated.getUnderlyingType(), spellings);
+    } else if (t instanceof MemberSelectTree memberSelect) {
+      collectAnnotationSpellings(memberSelect.getExpression(), spellings);
+    }
+  }
+
+  /**
+   * True when the {@code @interface} declaration's {@code @Target}
+   * includes {@code TYPE_USE}: the bare member-select
+   * {@code ElementType.TYPE_USE}, the {@code value =} assignment's
+   * unwrapped member, any array member, the fully-qualified chain's
+   * TYPE_USE leaf, or a bare {@code TYPE_USE} identifier (a compiling
+   * bare TYPE_USE IS the static-imported member — javac requires an
+   * ElementType constant). Every other shape (constants,
+   * non-TYPE_USE targets) is UNPROVEN — the consult retains.
+   */
+  private static boolean targetsTypeUse(ClassTree declaration) {
+    for (AnnotationTree annotation
+        : declaration.getModifiers().getAnnotations()) {
+      String type = annotationSpelling(annotation);
+      if (!type.equals("Target")
+          && !type.equals("java.lang.annotation.Target")) {
+        continue;
+      }
+      for (Tree argument : annotation.getArguments()) {
+        if (readsTypeUse(argument)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /** The TYPE_USE read over one @Target argument tree shape. */
+  private static boolean readsTypeUse(Tree argument) {
+    if (argument instanceof AssignmentTree assignment) {
+      return readsTypeUse(assignment.getExpression());
+    }
+    if (argument instanceof NewArrayTree array) {
+      for (Tree initializer : array.getInitializers()) {
+        if (readsTypeUse(initializer)) {
+          return true;
+        }
+      }
+      return false;
+    }
+    if (argument instanceof IdentifierTree identifier) {
+      return identifier.getName().contentEquals("TYPE_USE");
+    }
+    return argument instanceof MemberSelectTree memberSelect
+        && memberSelect.getIdentifier().contentEquals("TYPE_USE");
+  }
+
+  /** The dotted spelling of one annotation's type expression. */
+  private static String annotationSpelling(AnnotationTree annotation) {
+    return annotationTypeSpelling(annotation.getAnnotationType());
+  }
+
+  private static String annotationTypeSpelling(Tree t) {
+    if (t instanceof IdentifierTree identifier) {
+      return identifier.getName().toString();
+    }
+    if (t instanceof MemberSelectTree memberSelect) {
+      String qualifier = dottedQualifier(memberSelect.getExpression());
+      return qualifier == null ? ""
+          : qualifier + "." + memberSelect.getIdentifier();
+    }
+    return "";
   }
 
   /** True when the entry's own type is an array (annotations unwrapped). */
