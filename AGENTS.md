@@ -57,11 +57,14 @@ GitHub comments carry one line per requirement — requirement ->
 code location -> pushed hash — nothing else (Hard rule 4; receipts
 and ledgers live in commit messages and docs/, never on the PR).
 
-Two repo constants the skill does not carry: the mandatory gates are
-`make adapter-test` (zero failures), `make java-lint` (zero
-findings), `make adapter-coverage` (85% floor met) — and every probe
-the plan promised runs before the push, never dispositioned by
-inspection.
+Two repo constants the skill does not carry: the gates `make
+adapter-test` (zero failures), `make java-lint` (zero findings),
+`make adapter-coverage` (85% floor met) — and every probe the plan
+promised runs before the push, never dispositioned by inspection.
+These three gates carry the same OWNER-WAIVABLE ONLY rule as the
+skill's gates above: only an explicit owner ruling waives one, and
+a waiver is per-run — the gate's threshold (zero failures, zero
+findings, the 85% floor) stands for every non-waived run.
 
 ## Parser selection: never hand-roll regex for Java syntax (owner ruling, 2026-12-18)
 When any analysis needs to understand Java SYNTAX (declarations, signatures,
