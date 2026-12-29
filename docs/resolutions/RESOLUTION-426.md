@@ -112,22 +112,30 @@ full stops (each owner-arbitrated), zero unresolved findings.
 
 ## Gates
 
-Six gates EXIT 0 at the terminal head (`93d6f2a1`), all on helios08
-(clean-build runs; the adapter-coverage recipe reaching the default,
-large-archive, AND sootup executions under the pinned JDKs):
+Six gates EXIT 0 at the terminal head (the OCR-loop-terminal tree),
+all on helios08 (clean-build runs):
 
-- `make adapter-test` EXIT 0 — the full suite green; the last execution
-  reports 337 tests zero-failure (the lane totals across the three
-  report directories sum with the coverage run's 6,928 executed).
-- `make java-lint` EXIT 0 — zero new findings, zero resolved (the
-  re-derived baseline: the FRS GodClass entry at WMC=48, the QCR CC
-  finding cleared by the REFACTOR extraction).
-- `make adapter-coverage` EXIT 0 — `jacoco:check (coverage-floor)`:
-  "All coverage checks have been met" (the 85% floor).
+- `make adapter-test` EXIT 0 - the full suite green. ONE transient
+  EXIT 2 in the first terminal-chain run: the RCA is the
+  STALE-CLASS receipt (the round-12 sabotage probe compiled the
+  sabotaged FCPV into target/classes; the subsequent rsync restored
+  the source with an OLDER mtime; Maven's incremental compiler saw
+  source-older-than-class and skipped the recompile - the run
+  executed the sabotaged trigger, exactly the 12 failures' shape:
+  every trigger-dependent cell failing, including pre-existing ones).
+  The clean-build run on the identical tree: EXIT 0, zero failures -
+  the receipt. The discipline: every gate observation after any probe
+  that touches target state is clean-build-verified.
+- `make java-lint` EXIT 0 - zero new findings, zero resolved (the
+  re-derived baseline; the QCR CC finding cleared by REFACTOR_01).
+- `make adapter-coverage` EXIT 0 - the 85% floor met (the coverage
+  run recompiled under the JaCoCo agent and passed - further
+  confirming the stale-class window was only the first run).
 - `make java25-e2e` EXIT 0.
 - `make supply-chain-scan` EXIT 0.
 - `make license-inventory` EXIT 0.
 
-(The bb038d86 chain's five green lanes + the java-lint failure that
-opened the R10 Form A restructuring are receipted in REFACTOR_01's
-commit message.)
+The earlier six-gate run at the pre-loop head (93d6f2a1) is receipted
+in EVIDENCE_01; the OCR-loop-era adapter-test+lint verifications are
+receipted in the FIX commit messages (each batch verified both gates
+on helios08 before its commit).
