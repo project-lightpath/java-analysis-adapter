@@ -112,15 +112,91 @@ final class EscapeResolutionConsult {
     }
     // IMPORT PRECEDENCE: an explicit single-type import of the name
     // outranks same-package namesakes (JLS 6.4.1) — the same-package
-    // and sibling arms yield; the same-CU arm stands (a same-CU or
-    // inherited type outranks the import).
+    // and sibling arms yield; the same-CU and inherited arms stand
+    // (they outrank the import).
     boolean importWins =
         !scanner.importedTypes(simpleName, file).isEmpty();
-    return decodedFileDeclaresTypeNamed(scanner, file, ownerTypeName, simpleName)
-        || (!importWins
-            && (RepositoryEscapeResolution.unliftedEscapeSiblingPresent(
-                    scanner, file)
-                || decodedSamePackageNamesake(scanner, file, simpleName)));
+    if (decodedFileDeclaresTypeNamed(scanner, file, ownerTypeName, simpleName)
+        || decodedInheritedNamesake(scanner, file, ownerTypeName, simpleName)) {
+      return true;
+    }
+    return !importWins
+        && (RepositoryEscapeResolution.unliftedEscapeSiblingPresent(
+                scanner, file)
+            || decodedSamePackageNamesake(scanner, file, simpleName));
+  }
+
+  /**
+   * The decoded INHERITED-member namesake (the owner chain's direct
+   * supertypes, single level per the AGENTS site-filter rule): the
+   * mirror records each type's DIRECT SUPERTYPES javac-truth — the
+   * walk sees through escape-spelled extends clauses and escape-
+   * spelled member declarations alike; each supertype's declaring
+   * file is consulted for a decoded member type of the name in the
+   * supertype's own scope. An unlifted supertype file fails closed.
+   */
+  private static boolean decodedInheritedNamesake(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, String simpleName) {
+    for (JavacSourceSymbolIndex.TypeInfo type : mirrorTypes(scanner, file)) {
+      if (ownerTypeName != null
+          && !type.binaryName().equals(ownerTypeName)
+          && !type.canonicalName().equals(ownerTypeName)) {
+        continue;
+      }
+      for (String supertype : type.supertypes()) {
+        if (supertype == null || supertype.isBlank()
+            || JavacSourceSymbolIndex.isImplicitSupertype(supertype)) {
+          continue;
+        }
+        if (supertypesDeclareDecoded(scanner, supertype, simpleName)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * One supertype's decoded member namesake: the mirror entry for the
+   * supertype's binary/canonical name, its declaring file's decoded
+   * view (fail-closed when that file is unlifted escape-bearing).
+   */
+  private static boolean supertypesDeclareDecoded(
+      SourceMetadataScanner scanner, String supertype, String simpleName) {
+    java.util.Optional<JavacSourceSymbolIndex> mirror =
+        JavacSourceSymbolIndex.of(scanner.context);
+    if (mirror.isEmpty()) {
+      return true;
+    }
+    for (JavacSourceSymbolIndex.TypeInfo entry :
+        mirror.get().type(supertype)) {
+      SourceMetadataScannerState.SourceFile superFile =
+          scanner.files().stream()
+              .filter(candidate -> candidate.path().equals(entry.file()))
+              .findFirst().orElse(null);
+      if (superFile == null) {
+        continue;
+      }
+      // The walk's REASON: the raw arms are blind only to
+      // ESCAPE-BEARING supertype files — an escape-free super's
+      // members are raw-visible and the arms resolve them (the
+      // inherited binding BINDS, never abstains; consulting here
+      // would preempt the arms' own resolution with an abstention).
+      if (!MintArbitrationImportGuards.unicodeEscapePresent(
+              scanner, superFile)) {
+        continue;
+      }
+      if (!blindnessLifted(scanner, superFile)) {
+        return true;
+      }
+      if (decodedFileDeclaresTypeNamed(
+              scanner, superFile, supertype, simpleName)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

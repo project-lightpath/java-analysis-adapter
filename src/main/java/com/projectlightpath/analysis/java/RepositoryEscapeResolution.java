@@ -105,11 +105,21 @@ final class RepositoryEscapeResolution {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String simpleName) {
-    return scanner.files().stream()
-        .filter(candidate -> candidate.packageName().equals(file.packageName()))
-        .filter(candidate -> !candidate.typeName().equals(file.typeName()))
-        .anyMatch(candidate -> candidate.simpleTypeName().equals(simpleName)
-            || siblingEscapeDecidesShadow(scanner, candidate, simpleName));
+    // The per-sibling fold hoisted: the package-wide decoded probe
+    // (decodedSamePackageNamesake) does not depend on WHICH sibling
+    // invokes it — one call under the requesting file's memo key
+    // (the per-sibling invocation was O(n^2) in package size; the
+    // per-sibling terms left in the stream are the cheap raw ones).
+    boolean decodedNamesake =
+        EscapeResolutionConsult.decodedSamePackageNamesake(
+            scanner, file, simpleName);
+    return decodedNamesake
+        || scanner.files().stream()
+            .filter(c -> c.packageName().equals(file.packageName()))
+            .filter(c -> !c.typeName().equals(file.typeName()))
+            .anyMatch(c -> c.simpleTypeName().equals(simpleName)
+                || (MintArbitrationImportGuards.unicodeEscapePresent(scanner, c)
+                    && !EscapeResolutionConsult.blindnessLifted(scanner, c)));
   }
 
   /** One same-package sibling's escape-shadow decision (see above). */
