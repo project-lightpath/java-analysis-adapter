@@ -1836,7 +1836,10 @@ final class WildcardBindingUniverse {
    * name abstains — the deliberate divergence from the reference's
    * noneOf-continue).
    */
-  private static TypeResolution enclosingInheritedScopeType(
+  // Package-private (the redo's direct-cell pair — visibility only,
+  // the declarationPrefixForModifiers precedent): the enclosing
+  // consult's own-edges gate is pinned at the predicate itself.
+  static TypeResolution enclosingInheritedScopeType(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String enclosingDeclared,

@@ -2095,7 +2095,11 @@ final class WildcardBindingSuppliers {
    * already-resolved supertype of this prefix rejects). Shared by
    * the single-name and the interface multi-name paths.
    */
-  private static boolean directMemberEdgeNameValid(
+  // Package-private (the redo's dedup-pair cell — visibility only,
+  // the declarationPrefixForModifiers precedent): the pair pins the
+  // declaration-identity dedup directly with an already-recorded
+  // identity and a fresh-identity control.
+  static boolean directMemberEdgeNameValid(
       SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType prefixType,
       String name,
