@@ -32,10 +32,17 @@ final class FrameworkRoutePathDeclines {
    * quarkusClassPath requirement in methodPathsAllowed's tail.
    * The unresolved single-static root class carries NO term here
    * (unlike the method lane below): the Spring shapes never reach
-   * this trigger (the wrapper-admitted tail guard at classIsRouteable
-   * returns not-routeable for the pathless shapes), and the Quarkus
-   * lane self-suppresses identically — a term would be unreachable
-   * dead code (the liveness receipt in the slice's plan).
+   * this trigger — the scanner-backed route-annotation ENUMERATION
+   * drops the qualified mapping upstream of the value chains (a
+   * DIFFERENT consult from the null-scanner condition-VALUES chain,
+   * which admits — the FCPV trigger fires before that supply for
+   * exactly that reason; both premises hold because the chains
+   * differ), and the Quarkus lane self-suppresses through the
+   * quarkusClassPath requirement — a term would be unreachable dead
+   * code. The springUnresolvedRootRouteShapesSelfSuppresses cell is
+   * the in-tree liveness receipt: when the enumeration's drop
+   * behavior ever changes, that cell flips and this gate is
+   * reassessed.
    */
   static boolean classPathEscapeDeclined(
       SourceMetadataScanner scanner,
@@ -109,8 +116,9 @@ final class FrameworkRoutePathDeclines {
     // degraded). The Spring branch of the unresolved term is inert —
     // every Spring route shape self-suppresses on the unresolved class
     // (the scanner-backed annotation enumeration drops the qualified
-    // mapping before this arm can matter) — kept for the shared
-    // predicate's shape, per the probed liveness receipt.
+    // mapping before this arm can matter; the
+    // springUnresolvedRootRouteShapesSelfSuppresses cell is the
+    // in-tree receipt) — kept for the shared predicate's shape.
     if (!MintArbitrationImportGuards.unicodeEscapePresent(
             scanner, file)
         && !MintArbitration.canonicalSetRootUnresolved(

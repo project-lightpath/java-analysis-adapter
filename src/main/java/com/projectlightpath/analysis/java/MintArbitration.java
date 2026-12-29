@@ -539,23 +539,46 @@ final class MintArbitration {
    * boundary probe: no-dot
    * entries are never qualified spellings, and both veto canonical
    * families are dotted FQNs (behavior-identical for the delegating
-   * fallback).
+   * fallback). ROOTS ARE DEDUPED before the probe: the condition rows'
+   * FQNs all share the root segment 'org', so the open-world veto runs
+   * once per DISTINCT root, never once per canonical entry.
    */
   static boolean canonicalSetRootUnresolved(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       java.util.Set<String> canonicalNames) {
+    java.util.Set<String> roots = new java.util.LinkedHashSet<>();
     for (String canonical : canonicalNames) {
       int dot = canonical.indexOf('.');
       if (dot <= 0) {
         continue;
       }
-      if (staticImportRootUnresolved(
-          scanner, file, canonical.substring(0, dot))) {
+      roots.add(canonical.substring(0, dot));
+    }
+    for (String root : roots) {
+      if (staticImportRootUnresolved(scanner, file, root)) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * The rows-canonical fold for the condition/profile gate: ONE fold
+   * over the present rows' canonical-set union (each row's set
+   * collected here, the roots deduped by {@link
+   * #canonicalSetRootUnresolved}), so the open-world veto runs once
+   * per gate - the condition rows all share the root segment 'org'.
+   */
+  static boolean rowsCanonicalRootUnresolved(
+      SourceMetadataScanner scanner,
+      java.util.List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> rows,
+      SourceMetadataScannerState.SourceFile file) {
+    java.util.Set<String> rowCanonicals = new java.util.LinkedHashSet<>();
+    for (AnnotationSurfaceRegistry.AnnotationSurfaceRow row : rows) {
+      rowCanonicals.addAll(AnnotationSurfaceRegistry.canonicalSet(row));
+    }
+    return canonicalSetRootUnresolved(scanner, file, rowCanonicals);
   }
 
   private static boolean staticImportShadows(

@@ -90,16 +90,16 @@ final class FrameworkConditionProfileValues {
     // escape blindness OR the unresolved single-static root of some
     // present row's canonical set (the open-world class — the
     // binding is unprovable, so the block's condition or profile
-    // presence is unattributable). Supply-independent by construction:
+    // presence is unattributable). ONE fold over the rows' union (the
+    // shared helper dedupes the root segments - the condition rows
+    // share 'org'). Supply-independent by construction:
     // the trigger fires BEFORE the framework supply consults, so the
     // wrapper-admitted Spring textual supply cannot mint a
     // conditioned/profiled DEFINITE over the unprovable binding.
     if (!escapeRows.isEmpty()
         && (MintArbitrationImportGuards.unicodeEscapePresent(scanner, site.file())
-            || escapeRows.stream().anyMatch(row ->
-                MintArbitration.canonicalSetRootUnresolved(
-                    scanner, site.file(),
-                    AnnotationSurfaceRegistry.canonicalSet(row))))
+            || MintArbitration.rowsCanonicalRootUnresolved(
+                scanner, escapeRows, site.file()))
         && escapeRows.stream().anyMatch(row ->
             rowEscapeDeclined(mirrors, site, row))) {
       // The wholesale escape decline: the canonical consult drops
@@ -373,8 +373,7 @@ final class FrameworkConditionProfileValues {
    * consult dropped AND that row's own mirror stayed silent - one
    * answered row never masks another row's lost condition.
    */
-  private static boolean rowEscapeDeclined(
-      Optional<List<JavacSourceSymbolIndex.AnnotationInfo>> mirrors,
+  private static boolean rowEscapeDeclined(      Optional<List<JavacSourceSymbolIndex.AnnotationInfo>> mirrors,
       ValuesSite site,
       AnnotationSurfaceRegistry.AnnotationSurfaceRow row) {
     return SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(

@@ -2,6 +2,7 @@ package com.projectlightpath.analysis.java;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The route-values questions and their unprovable-conflict evidence
@@ -462,19 +463,17 @@ final class FrameworkRouteValues {
     // merge discards the class abstention) and the class-media escape
     // decline must not suppress the route; suppression stays for the
     // method-supply-empty shapes.
+    Set<String> springClassCanonical =
+        SourceMetadataScanner.canonicalSpringAnnotationTypes("RequestMapping");
     return methodSupplyEmpty
         && classValues.isEmpty()
         && !classOutcome.value().isPresent()
         && (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
                 question.scanner(), question.file())
             || MintArbitration.canonicalSetRootUnresolved(
-                question.scanner(), question.file(),
-                SourceMetadataScanner.canonicalSpringAnnotationTypes(
-                    "RequestMapping")))
+                question.scanner(), question.file(), springClassCanonical))
         && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-            question.classBlock(), "RequestMapping",
-            SourceMetadataScanner.canonicalSpringAnnotationTypes(
-                "RequestMapping"));
+            question.classBlock(), "RequestMapping", springClassCanonical);
   }
 
   /**
@@ -498,6 +497,14 @@ final class FrameworkRouteValues {
       AnnotationSurfaceRegistry.AnnotationSurfaceRow methodRow,
       boolean mirrorAnswered,
       boolean methodSupplyEmpty) {
+    if (mirrorAnswered || !methodSupplyEmpty) {
+      return false;
+    }
+    Set<String> canonical =
+        question.framework() == AnalysisContext.Framework.QUARKUS
+            ? AnnotationSurfaceRegistry.canonicalSet(methodRow)
+            : SourceMetadataScanner.canonicalSpringAnnotationTypes(
+                question.annotationName());
     // The blindness trigger is the import-territory escape view OR the
     // unresolved single-static root of the probe's canonical set (the
     // open-world class — the scanner-backed supply dropped the
@@ -505,18 +512,13 @@ final class FrameworkRouteValues {
     // an import-position escape is javac-grounded and the consult
     // admits; the Spring branch of the unresolved term is inert (the
     // Spring route lanes self-suppress on the unresolved class before
-    // the media arms run), kept for the shared predicate's shape per
-    // the probed liveness receipt.
-    java.util.Set<String> canonical =
-        question.framework() == AnalysisContext.Framework.QUARKUS
-            ? AnnotationSurfaceRegistry.canonicalSet(methodRow)
-            : SourceMetadataScanner.canonicalSpringAnnotationTypes(
-                question.annotationName());
-    if (mirrorAnswered || !methodSupplyEmpty
-        || (!MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-                question.scanner(), question.file())
-            && !MintArbitration.canonicalSetRootUnresolved(
-                question.scanner(), question.file(), canonical))) {
+    // the media arms run - the springUnresolvedRootRouteShapesSelf
+    //Suppresses cell is the in-tree receipt), kept for the shared
+    // predicate's shape.
+    if (!MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            question.scanner(), question.file())
+        && !MintArbitration.canonicalSetRootUnresolved(
+            question.scanner(), question.file(), canonical)) {
       return false;
     }
     String methodBlock = question.method().annotationBlock();

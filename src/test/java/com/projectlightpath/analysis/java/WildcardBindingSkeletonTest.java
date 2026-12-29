@@ -731,6 +731,12 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of());
+    // The suppression is SILENT (the family's pin convention): the
+    // decline mints NO abstention marker - distinguishing it from the
+    // wildcard-ambiguity abstention lane and a scan abort.
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the unresolved-root suppression mints no marker (the silent "
+            + "shape): " + facts.frameworkFacts());
     Path controlRoot = root("unresolved-static-method-path-control");
     write(controlRoot, "demo/Usage.java",
         "package demo;\n"
@@ -785,6 +791,9 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of());
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the unresolved-root media suppression mints no marker (the "
+            + "silent shape): " + facts.frameworkFacts());
     Path provenRoot = root("unresolved-static-method-media-proven");
     write(provenRoot, "lib/Constants.java",
         "package lib; public class Constants {"
@@ -831,6 +840,9 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of());
+    assertEquals("", routeAbstentionCode(facts, CALLEE),
+        "the unresolved-root class-media suppression mints no marker "
+            + "(the silent shape): " + facts.frameworkFacts());
     Path provenRoot = root("unresolved-static-class-media-proven");
     write(provenRoot, "lib/Constants.java",
         "package lib; public class Constants {"
@@ -848,6 +860,71 @@ final class WildcardBindingSkeletonTest {
     SemanticCallFacts proven = quarkusRoutes(temp, provenRoot);
     assertRoutePaths(proven, CALLEE, List.of("/api/items"));
     assertRouteConsumes(proven, CALLEE, List.of());
+  }
+
+  /**
+   * The SPRING route lanes' self-suppression pin (the in-tree liveness
+   * receipt for the no-term Spring class lane and the inert Spring
+   * branches of the route-path and media gates): every Spring route
+   * shape on the unresolved single-static root mints NOTHING — the
+   * scanner-backed route-annotation ENUMERATION drops the qualified
+   * mapping upstream of the value chains (a DIFFERENT consult from
+   * the null-scanner condition-VALUES chain, which admits — the FCPV
+   * trigger fires before that supply for exactly that reason). The
+   * fully-simple control proves the scan is alive: the import's mere
+   * presence never suppresses — only the qualified spellings' drop
+   * does. When the enumeration's drop behavior ever changes, this
+   * cell flips and the no-term gates are reassessed.
+   */
+  @Test
+  void springUnresolvedRootRouteShapesSelfSuppress() throws IOException {
+    Path bothRoot = root("spring-unresolved-both-qualified");
+    write(bothRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "import static lib.Constants.org;\n"
+            + "@RestController\n"
+            + "@org.springframework.web.bind.annotation.RequestMapping(\"/api\")\n"
+            + "public class Usage {\n"
+            + "  @org.springframework.web.bind.annotation.GetMapping(\"/items\")"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts both = springRoutes(temp, bothRoot);
+    assertRoutePaths(both, CALLEE, List.of());
+
+    Path qualifiedClassRoot = root("spring-unresolved-qualified-class");
+    write(qualifiedClassRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "import static lib.Constants.org;\n"
+            + "@RestController\n"
+            + "@org.springframework.web.bind.annotation.RequestMapping(\"/api\")\n"
+            + "public class Usage {\n"
+            + "  @GetMapping(\"/items\")"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts qualifiedClass = springRoutes(temp, qualifiedClassRoot);
+    assertRoutePaths(qualifiedClass, CALLEE, List.of());
+
+    Path simpleRoot = root("spring-unresolved-simple-control");
+    write(simpleRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "import static lib.Constants.org;\n"
+            + "@RestController\n"
+            + "@RequestMapping(\"/api\")\n"
+            + "public class Usage {\n"
+            + "  @GetMapping(\"/items\")"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts simple = springRoutes(temp, simpleRoot);
+    assertRoutePaths(simple, CALLEE, List.of("/api/items"));
   }
 
   /**
