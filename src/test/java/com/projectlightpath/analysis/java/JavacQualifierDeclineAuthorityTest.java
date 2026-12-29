@@ -932,6 +932,50 @@ class JavacQualifierDeclineAuthorityTest {
         point.parameters().get(1).qualifiers(),
         "the clean neighbor parameter keeps its consult families: "
             + point.parameters());
+    // The counterfactual twin (the finding of record's own rule): the
+    // same mixed-supply shape on a CLEAN file — the qualified canonical
+    // ADMITS beside the simple qualifier; no decline, no abstention. An
+    // implementation that unconditionally empties a parameter carrying
+    // a qualified canonical fails this twin. KEEPER (pre-change passing).
+    AnalysisContext twinContext = springContext("mixed-supply-param-clean", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "org/springframework/beans/factory/annotation/Qualifier.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Qualifier { String value() default \"\"; }",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/MixedConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            import org.springframework.beans.factory.annotation.Qualifier;
+            @Component public class MixedConsumer {
+              @Autowired public MixedConsumer(
+                  @jakarta.inject.Named("special") @Qualifier("q") Greeter one,
+                  @Qualifier("other") Greeter two) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint twinPoint =
+        new SourceMetadataScanner(twinContext)
+            .injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> p.ownerType().equals("demo.MixedConsumer"))
+        .findFirst().orElseThrow();
+    assertTrue(twinPoint.parameters().get(0).qualifiers()
+            .stream().anyMatch(q -> q.equals("Named:special")),
+        "the clean twin mints the qualified canonical beside the simple: "
+            + twinPoint.parameters());
+    assertFalse(twinPoint.qualifierAbstention().present(),
+        "the clean twin attaches no abstention: " + twinPoint);
   }
 
   @Test
@@ -977,6 +1021,42 @@ class JavacQualifierDeclineAuthorityTest {
         point.qualifierAbstention().member());
     assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
         "the declined parameter mints no family: " + point.parameters());
+    // The counterfactual twin: the same argument-less qualified
+    // canonical on a CLEAN file mints the empty-valued family — the
+    // decline is the escape's alone. KEEPER.
+    AnalysisContext twinContext = springContext("bare-qualified-param-clean", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/BareConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class BareConsumer {
+              @Autowired public BareConsumer(
+                  @jakarta.inject.Named Greeter greeter) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint twinPoint =
+        new SourceMetadataScanner(twinContext)
+            .injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> p.ownerType().equals("demo.BareConsumer"))
+        .findFirst().orElseThrow();
+    assertTrue(twinPoint.parameters().get(0).qualifiers().contains("Named:"),
+        "the clean twin mints the empty-valued family: "
+            + twinPoint.parameters());
+    assertFalse(twinPoint.qualifierAbstention().present(),
+        "the clean twin attaches no abstention: " + twinPoint);
   }
 
   @Test
@@ -1308,51 +1388,77 @@ class JavacQualifierDeclineAuthorityTest {
     // suffixes are unattributable without alignment). The truncated
     // leg on the Spring MISALIGNED lane is covered by composition
     // (C11 pins it aligned; the consult is lane-uniform; the Quarkus
-    // cell pins it misaligned).
-    AnalysisContext context = springContext("escape-composition-split", Map.of(
-        "org/springframework/stereotype/Component.java",
-        "package org.springframework.stereotype; public @interface Component {}",
-        "org/springframework/beans/factory/annotation/Autowired.java",
-        "package org.springframework.beans.factory.annotation;"
-            + " public @interface Autowired {}",
-        "jakarta/inject/Named.java",
-        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
-        "jakarta/inject/Named$Other.java",
-        "package jakarta.inject; public @interface Named$Other { }",
-        "demo/Greeter.java", """
-            package demo;
-            import org.springframework.stereotype.Component;
-            @Component public class Greeter { }
-            """,
-        "demo/CompositionConsumer.java", """
-            package demo;
-            import org.springframework.stereotype.Component;
-            import org.springframework.beans.factory.annotation.Autowired;
-            @Component public class CompositionConsumer {
-              int \\u0061ux = 1;
-              @Autowired public CompositionConsumer(
-                  @jakarta.inject.Named("special") Greeter greeter, /* , */
-                  @jakarta.inject.Named$Other Greeter other) { }
-            }
-            """));
-    System.setProperty(FLAG, "false");
-    SourceMetadataScannerState.InjectionPoint point = new SourceMetadataScanner(
-        context).injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
-        .filter(p -> p.ownerType().equals("demo.CompositionConsumer"))
-        .findFirst().orElseThrow();
-    assertEquals(2, point.parameters().size(), point.parameters().toString());
-    assertTrue(point.qualifierAbstention().present(),
-        "the first declining raw voices the site-level abstention: " + point);
-    assertEquals("qualifier_split_misaligned",
-        point.qualifierAbstention().code());
-    assertEquals("demo.CompositionConsumer#CompositionConsumer(2)",
-        point.qualifierAbstention().member(),
-        "ONE coarse site signal — the plain member spelling, never an "
-            + "indexed list: " + point.qualifierAbstention());
-    assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
-        "the guarded consult empties both raws' textual families (the "
-            + "truncated capture IS the canonical spelling): "
-            + point.parameters());
+    // cell pins it misaligned). Both flags: the declared Named$Other
+    // makes the fixture compilable, so the flag-on arm exercises the
+    // present lookup beside the split (the arity -1 wildcard).
+    for (String flag : new String[] {"false", "true"}) {
+      // A FRESH context per arm: the scanner's memos and the index
+      // build must not carry the first arm's state into the second.
+      System.setProperty(FLAG, flag);
+      AnalysisContext context =
+          springContext("escape-composition-split-" + flag, Map.of(
+              "org/springframework/stereotype/Component.java",
+              "package org.springframework.stereotype;"
+                  + " public @interface Component {}",
+              "org/springframework/beans/factory/annotation/Autowired.java",
+              "package org.springframework.beans.factory.annotation;"
+                  + " public @interface Autowired {}",
+              "jakarta/inject/Named.java",
+              "package jakarta.inject;"
+                  + " public @interface Named { String value() default \"\"; }",
+              "jakarta/inject/Named$Other.java",
+              "package jakarta.inject; public @interface Named$Other { }",
+              "demo/Greeter.java", """
+                  package demo;
+                  import org.springframework.stereotype.Component;
+                  @Component public class Greeter { }
+                  """,
+              "demo/CompositionConsumer.java", """
+                  package demo;
+                  import org.springframework.stereotype.Component;
+                  import org.springframework.beans.factory.annotation.Autowired;
+                  @Component public class CompositionConsumer {
+                    int \\u0061ux = 1;
+                    @Autowired public CompositionConsumer(
+                        @jakarta.inject.Named("special") Greeter greeter, /* , */
+                        @jakarta.inject.Named$Other Greeter other) { }
+                  }
+                  """));
+      SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+      SourceMetadataScannerState.InjectionPoint point = scanner
+          .injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+          .filter(p -> p.ownerType().equals("demo.CompositionConsumer"))
+          .findFirst().orElseThrow();
+      assertEquals(2, point.parameters().size(),
+          "flag=" + flag + ": " + point.parameters());
+      if (flag.equals("true")) {
+        assertTrue(JavacFrameworkAnnotations.of(scanner).parameterAnnotations(
+                "demo.CompositionConsumer", "CompositionConsumer",
+                "constructor", -1, 2).isPresent(),
+            "flag=" + flag + ": the wildcard lookup succeeds beside the "
+                + "misaligned split");
+      }
+      assertTrue(point.qualifierAbstention().present(),
+          "flag=" + flag + ": the first declining raw voices the "
+              + "site-level abstention: " + point);
+      assertEquals("qualifier_split_misaligned",
+          point.qualifierAbstention().code(), "flag=" + flag);
+      assertEquals("demo.CompositionConsumer#CompositionConsumer(2)",
+          point.qualifierAbstention().member(),
+          "flag=" + flag + ": ONE coarse site signal — the plain member "
+              + "spelling, never an indexed list: "
+              + point.qualifierAbstention());
+      assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
+          "flag=" + flag + ": the guarded consult empties raw 0's "
+              + "textual family (the canonical spelling on the escape "
+              + "file): " + point.parameters());
+      assertTrue(point.parameters().get(1).qualifiers().isEmpty(),
+          "flag=" + flag + ": raw 1's textual family is empty — the "
+              + "guarded consult drops the truncated capture's canonical "
+              + "spelling and the corrupted parse carries no other "
+              + "annotation: " + point.parameters());
+    }
+    System.clearProperty(FLAG);
   }
 
   @Test
@@ -1447,6 +1553,41 @@ class JavacQualifierDeclineAuthorityTest {
         point.qualifierAbstention().member());
     assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
         "the declined setter parameter mints no family: " + point.parameters());
+    // The counterfactual twin: the same setter on a CLEAN file mints
+    // the family — the decline is the escape's alone. KEEPER.
+    AnalysisContext twinContext = springContext("qualified-setter-clean", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/SetterConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class SetterConsumer {
+              @Autowired public void setGreeter(
+                  @jakarta.inject.Named("special") Greeter greeter) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.InjectionPoint twinPoint =
+        new SourceMetadataScanner(twinContext)
+            .injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> p.member().equals("setGreeter"))
+        .findFirst().orElseThrow();
+    assertTrue(twinPoint.parameters().get(0).qualifiers()
+            .stream().anyMatch(q -> q.equals("Named:special")),
+        "the clean twin mints the family: " + twinPoint.parameters());
+    assertFalse(twinPoint.qualifierAbstention().present(),
+        "the clean twin attaches no abstention: " + twinPoint);
   }
 
   @Test
@@ -1686,6 +1827,46 @@ class JavacQualifierDeclineAuthorityTest {
         point.qualifierAbstention().member());
     assertTrue(point.parameters().get(0).qualifiers().isEmpty(),
         "the declined parameter mints no family: " + point.parameters());
+    // The counterfactual twin: the same overload pair on a CLEAN file
+    // (flag on) — the ambiguous lookup still empties parameterAnnotations
+    // and the synthesis runs, but the conjunct cannot arm without the
+    // escape: the family mints, no abstention. KEEPER.
+    AnalysisContext twinContext = springContext("overload-param-clean", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "jakarta/inject/Named.java",
+        "package jakarta.inject; public @interface Named { String value() default \"\"; }",
+        "demo/Greeter.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component public class Greeter { }
+            """,
+        "demo/OverloadConsumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class OverloadConsumer {
+              public OverloadConsumer(int count) { }
+              @Autowired public OverloadConsumer(
+                  @jakarta.inject.Named("special") Greeter greeter) { }
+            }
+            """));
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.InjectionPoint twinPoint =
+        new SourceMetadataScanner(twinContext)
+            .injectionPoints(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(p -> !p.parameters().isEmpty()
+            && p.parameters().get(0).type().equals("Greeter"))
+        .findFirst().orElseThrow();
+    assertTrue(twinPoint.parameters().get(0).qualifiers()
+            .stream().anyMatch(q -> q.equals("Named:special")),
+        "the clean twin mints the family beside the ambiguous lookup: "
+            + twinPoint.parameters());
+    assertFalse(twinPoint.qualifierAbstention().present(),
+        "the clean twin attaches no abstention: " + twinPoint);
   }
 
   @Test

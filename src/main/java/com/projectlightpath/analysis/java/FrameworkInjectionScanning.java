@@ -364,8 +364,10 @@ final class FrameworkInjectionScanning {
      * aggregated {@code qualifier_mirror_unattributed} evidence instead
      * of silently dropping (the arm-parity drift rule: the fallback
      * lane's families were the laxer textual walk's). A misaligned raw
-     * split (the {@code (*)} arity family) keeps the textual families
-     * but voices the decline at the SITE level under
+     * split — the raw splitter and the parameter parse disagreeing on
+     * the count (the legal comment-comma shape; the illegal blank-parse
+     * family) — keeps the textual families but voices the decline at
+     * the SITE level under
      * {@code qualifier_split_misaligned} — the per-parameter
      * aggregation identity requires index alignment, so no
      * {@code [i]} suffix attaches; the fact caps, never a silent drop.

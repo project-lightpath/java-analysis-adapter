@@ -685,3 +685,38 @@ cell) added.
    `demo.MethodArmConsumer#setGreeter(2)` — the plain site-level
    spelling, arity `textual.size()`, no `[i]` suffix — beside the
    `p.member().equals("setGreeter")` filter (the C8 pattern).
+
+### 9.9 The pre-push synthesis fold (fan-out union) and the stale-site
+annotations
+
+The fan-out's union (conformance 90%, fresh-eyes 88%) folded:
+the composition cell gained the both-flags loop with fresh contexts,
+the flag-on present-lookup pin, and the parameter-1 family assertion
+(the corrupted parse carries no other annotation — the guarded consult
+drops the truncated capture's canonical spelling and the corrupted
+prefix admits nothing else); the FOUR aligned-lane decline cells from
+the earlier batch gained their counterfactual twins (mixedSupply,
+argumentLess, methodArm, flagOnMemberAmbiguous — each KEEPER: the
+clean shape mints, no abstention; finding 2's rule now binds every
+decline cell in the suite); the misaligned-split javadoc no longer
+conflates the misalignment family with the −1-arity family (two
+overlapping, non-nesting families); the fresh-eyes' spurious-@Tag
+finding was REFUTED (the degradation cell carries no tag — the pattern
+search shows plain @Test at the site).
+
+**Stale-site annotations (§9.7.4 applied)**: §2.2's misaligned bullet,
+§3's C7 entry and its "no existing cell is edited except C1" sentence,
+§8 R1, and §9.3's "P2 is DROPPED" sentence are SUPERSEDED by §9.6/§9.7/
+§9.8; §9.7.2's Spring×truncated pin claim is withdrawn by §9.8 F1.
+
+**R12**: the countsMatch=false phantom arm of the "every uncorrelated
+Spring lane" claim is probe-receipted only (the scratch axis probe at
+the reverted head; the synthesis fires, decline (1)[0]) — a phantom-
+shape cell is a follow-up.
+
+**R13**: the zero-parse early return (FrameworkInjectionScanning's
+textual.isEmpty() exit): a shape whose raws are non-empty but ALL
+blank-parse bypasses the misaligned voice entirely and the arms'
+!parameters.isEmpty() guards drop the point — no fact, no channel.
+The row-6 problem class (no fact → no per-fact channel); named for the
+follow-up ledger, out of this slice's scope.
