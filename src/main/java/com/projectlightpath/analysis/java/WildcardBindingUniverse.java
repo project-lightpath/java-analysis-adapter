@@ -3732,17 +3732,13 @@ final class WildcardBindingUniverse {
           packages.add(file.packageName());
           files.add(file);
           facts.add(fact);
-          index.factByDottedName.put(fact.dottedName(), fact);
-          index.packageByDottedName.put(fact.dottedName(),
-              file.packageName());
-          index.fileByDottedName.put(fact.dottedName(), file);
         }
       }
       for (int i = 0; i < facts.size(); i++) {
         PermitsAstIndex.AnnotationTargetFact fact = facts.get(i);
         if (!fact.typeUseTargeted()
             || !targetBindingProven(index, fact, files.get(i),
-                packages.get(i), new HashSet<>())) {
+                packages.get(i))) {
           continue;
         }
         index.dottedProven.add(fact.dottedName());
@@ -3767,9 +3763,7 @@ final class WildcardBindingUniverse {
    * The bare-Target binding resolution (JLS 6.4.1): the unit's
    * single-type Target imports DECIDE it — the {@code
    * java.lang.annotation.Target} import establishes the real
-   * meta-annotation outright; any OTHER imported FQN is proven iff
-   * the scan proves THAT fact TYPE_USE (full resolution, resolved
-   * recursively so the walk order never decides); DISTINCT
+   * meta-annotation outright (P2b's receipt: javac honors no other\n   * spelling — a foreign Target import never yields a legal admit\n   * shape, so it is UNPROVEN, fail-closed); DISTINCT
    * competing imports are javac-rejected and an import CYCLE
    * retains (fail-closed). With NO Target import the binding is
    * OPEN: a same-package top-level Target of ANY kind shadows it
@@ -3780,7 +3774,7 @@ final class WildcardBindingUniverse {
       ProvabilityIndex index,
       PermitsAstIndex.AnnotationTargetFact fact,
       SourceMetadataScannerState.SourceFile declaringFile,
-      String declaringPackage, Set<String> visited) {
+      String declaringPackage) {
     List<String> imports = fact.importedTargetFqns();
     if (imports.isEmpty()) {
       // An OPEN binding shadows on a same-package Target; a QUALIFIED
@@ -3793,19 +3787,7 @@ final class WildcardBindingUniverse {
     if (imports.size() > 1) {
       return false;
     }
-    String fqn = imports.get(0);
-    if (fqn.equals("java.lang.annotation.Target")) {
-      return true;
-    }
-    if (!visited.add(fqn)) {
-      return false;
-    }
-    PermitsAstIndex.AnnotationTargetFact imported =
-        index.factByDottedName.get(fqn);
-    return imported != null && imported.typeUseTargeted()
-        && targetBindingProven(index, imported,
-            index.fileByDottedName.get(fqn),
-            index.packageByDottedName.get(fqn), visited);
+    return imports.get(0).equals("java.lang.annotation.Target");
   }
 
   /**
@@ -3861,12 +3843,6 @@ final class WildcardBindingUniverse {
         new java.util.HashMap<>();
     final Set<String> packagesDeclaringAnyTarget = new HashSet<>();
     final Set<String> walkedPackages = new HashSet<>();
-    final java.util.Map<String, PermitsAstIndex.AnnotationTargetFact>
-        factByDottedName = new java.util.HashMap<>();
-    final java.util.Map<String, String> packageByDottedName =
-        new java.util.HashMap<>();
-    final java.util.Map<String, SourceMetadataScannerState.SourceFile>
-        fileByDottedName = new java.util.HashMap<>();
   }
 
   /** True when any entry's annotations are unproven (retain). */

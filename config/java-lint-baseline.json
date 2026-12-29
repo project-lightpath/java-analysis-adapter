@@ -18,8 +18,8 @@
       },
       {
         "classification": "intentional",
-        "fingerprint": "1a84cd71fb8991feefcf2aae4171bbe4ba1034e3c723d5b7d14195898b486171",
-        "rationale": "The pre-push fix batch re-derivation: the kind-agnostic same-package Target set, the single-type-import binding decider with the on-demand supply consult, the entry ladder's same-CU/sentinel layers, and the walk edge's accessibility consult moved the class aggregate to 977 (941 after round-2) — the one-consult-surface receipt stands. GodClass twin."
+        "fingerprint": "53300728d5d5e3413008c4bd77af87f078b77254bc843698331a3b0b2a063c44",
+        "rationale": "The pre-push fix batch re-derivation: the kind-agnostic same-package Target set, the single-type-import binding decider with the on-demand supply consult, the entry ladder's same-CU/sentinel layers, and the walk edge's accessibility consult moved the class aggregate to 975/ATFD 80 (977 before the FD-2 withhold-only flip removed the full-resolution recursion and its three index maps) — the one-consult-surface receipt stands. GodClass twin."
       },
       {
         "classification": "config-noise",
@@ -183,8 +183,8 @@
       },
       {
         "classification": "intentional",
-        "fingerprint": "87f5c64911f914298aed8d18f44615f9b570c691d3246096dc6a1e4bff8168e0",
-        "rationale": "The pre-push fix batch re-derivation: the kind-agnostic same-package Target set, the single-type-import binding decider with the on-demand supply consult, the entry ladder's same-CU/sentinel layers, and the walk edge's accessibility consult moved the class aggregate to 977 (941 after round-2) — the one-consult-surface receipt stands. CC twin."
+        "fingerprint": "ff7b1844ef9a24e0decbcbe9c07eb027b93ff4e9ff61f0657b003688ff2001aa",
+        "rationale": "The pre-push fix batch re-derivation: the kind-agnostic same-package Target set, the single-type-import binding decider with the on-demand supply consult, the entry ladder's same-CU/sentinel layers, and the walk edge's accessibility consult moved the class aggregate to 975 (977 before the FD-2 withhold-only flip removed the full-resolution recursion and its three index maps) — the one-consult-surface receipt stands. CC twin."
       },
       {
         "classification": "maintainability",

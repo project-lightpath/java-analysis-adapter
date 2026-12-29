@@ -3220,9 +3220,9 @@ final class WildcardOnDemandSupplierRungTest {
             + " entry retains");
   }
 
-  /** Decision: a single-type import of a scan-proven TYPE_USE zzz.Target resolves the meta-binding — assertTrue (full resolution: proven iff the imported FQN is scan-proven TYPE_USE). */
+  /** Decision: a single-type import of a scan-proven TYPE_USE zzz.Target is UNPROVEN — assertFalse (P2b: javac honors only java.lang.annotation.Target as the meta-annotation; a foreign Target import never admits). */
   @Test
-  void foreignTargetImportScanProvenTypeUseAdmits() throws IOException {
+  void foreignTargetImportScanProvenTypeUseRetains() throws IOException {
     Path sourceRoot = root("f9-foreign-target-typeuse");
     write(sourceRoot, "zzz/Target.java",
         "package zzz;\n"
@@ -3240,11 +3240,12 @@ final class WildcardOnDemandSupplierRungTest {
         "package q;\n"
             + "public final class Child extends Base implements"
             + " @Mark I {}\n");
-    Assertions.assertTrue(
+    Assertions.assertFalse(
         hierarchyAdmits("f9-foreign-target-typeuse", sourceRoot,
             "q.Child"),
-        "the imported FQN is scan-proven TYPE_USE — the"
-            + " meta-binding resolves and the entry admits");
+        "javac honors only java.lang.annotation.Target as the"
+            + " meta-annotation — the foreign import leaves the"
+            + " binding unproven and the entry retains");
   }
 
   /** Decision: a package-declared @interface Target loses to the unit's single-type import of java.lang.annotation.Target — assertTrue (JLS 6.4.1: the import outranks the same-package type; the meta-effect is present). */
