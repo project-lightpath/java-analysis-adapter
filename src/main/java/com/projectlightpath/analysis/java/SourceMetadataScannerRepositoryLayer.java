@@ -259,7 +259,7 @@ abstract class SourceMetadataScannerRepositoryLayer
             (SourceMetadataScanner) this, file)) {
       return true;
     }
-    if (RepositoryEscapeResolution.unliftedEscapeSiblingPresent(
+    if (RepositoryEscapeResolution.escapeSiblingPresent(
             (SourceMetadataScanner) this, file)) {
       return true;
     }

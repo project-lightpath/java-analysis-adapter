@@ -85,30 +85,42 @@ final class EscapeResolutionConsult {
     if (!MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)) {
       return false;
     }
-    // A QUALIFIED spelling's shadow surface is the QUALIFIER lane (a
-    // type owning the prefix) — outside this fold's simple-name
-    // probes; the blanket decline STANDS for dotted args (the
-    // pre-consult behavior — no resolved cell needs the dotted lift;
-    // decline-first).
-    if (simpleName == null || simpleName.indexOf('.') >= 0) {
-      return true;
-    }
-    // An ESCAPE-SPELLED argument (a raw backslash — an extends or
-    // parent spelling harvested from escape-bearing text) can never
-    // match the decoded mirror names; the decline stands.
-    if (simpleName.indexOf('\\') >= 0) {
+    return decodedShadowOrBlindSibling(scanner, file, ownerTypeName, simpleName);
+  }
+
+  /**
+   * The SHARED decoded-shadow fold both consults ride after their
+   * own escape/lift gating: unmatchable argument spellings (a
+   * QUALIFIED name's shadow surface is the QUALIFIER lane, outside
+   * the simple-name probes; an ESCAPE-SPELLED argument — a raw
+   * backslash — or a {@code $}-bearing binary spelling can never
+   * match the decoded mirror names) keep the decline; an unlifted
+   * escape-bearing same-package sibling has an unprovable namesake
+   * set and fails closed; otherwise the decoded same-CU/enclosing
+   * and same-package probes decide.
+   */
+  private static boolean decodedShadowOrBlindSibling(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, String simpleName) {
+    if (simpleName == null || simpleName.indexOf('.') >= 0
+        || simpleName.indexOf('\\') >= 0 || simpleName.indexOf('$') >= 0) {
       return true;
     }
     if (!blindnessLifted(scanner, file)) {
       return true;
     }
+    // IMPORT PRECEDENCE: an explicit single-type import of the name
+    // outranks same-package namesakes (JLS 6.4.1) — the same-package
+    // and sibling arms yield; the same-CU arm stands (a same-CU or
+    // inherited type outranks the import).
+    boolean importWins =
+        !scanner.importedTypes(simpleName, file).isEmpty();
     return decodedFileDeclaresTypeNamed(scanner, file, ownerTypeName, simpleName)
-        // An escape-bearing same-package sibling the mirror cannot
-        // decode has an unprovable namesake set — fail closed (this
-        // fold is entered only for an escape-bearing requesting
-        // file; a decline, never a mint).
-        || RepositoryEscapeResolution.unliftedEscapeSiblingPresent(scanner, file)
-        || decodedSamePackageNamesake(scanner, file, simpleName);
+        || (!importWins
+            && (RepositoryEscapeResolution.unliftedEscapeSiblingPresent(
+                    scanner, file)
+                || decodedSamePackageNamesake(scanner, file, simpleName)));
   }
 
   /**
@@ -231,11 +243,10 @@ final class EscapeResolutionConsult {
             scanner, file)) {
       return false;
     }
-    if (scanner == null || !blindnessLifted(scanner, file)) {
+    if (scanner == null) {
       return true;
     }
-    return decodedFileDeclaresTypeNamed(scanner, file, ownerTypeName, simpleName)
-        || decodedSamePackageNamesake(scanner, file, simpleName);
+    return decodedShadowOrBlindSibling(scanner, file, ownerTypeName, simpleName);
   }
 
   /**
