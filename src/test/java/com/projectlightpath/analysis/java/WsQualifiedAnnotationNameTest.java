@@ -1994,7 +1994,7 @@ final class WsQualifiedAnnotationNameTest {
   }
 
   /**
-   * The RESOLUTION twin of {@code qualifiedCanonicalConsultDeclinesEscapeBearingFiles} : the same benign-escape
+   * The RESOLUTION twin of {@code qualifiedCanonicalConsultDeclinesEscapeBearingFiles}: the same benign-escape
    * file on a SCANNER-BEARING surface — the consult lifts the
    * facts-gated decline on a mirror-clean file and the qualified
    * canonical RESOLVES (not shadowed), never the fail-closed

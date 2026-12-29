@@ -319,6 +319,10 @@ abstract class SourceMetadataScannerRepositoryLayer
       }
       return true;
     }
+    // (The decoded probe above is memoized per (scanner, file,
+    // name) under the fileScoped key — the per-method cost is one
+    // map lookup after the first; the raw arms in the folds are the
+    // per-method scans the memo exists to bound.)
     // A bare @Query spelling can also be canonically supplied by an
     // on-demand import of the annotation's package — the weakest
     // declaration form (JLS 6.4.1). Every stronger declaration of a Query
@@ -333,9 +337,10 @@ abstract class SourceMetadataScannerRepositoryLayer
       // annotation admits; a decoded LOCAL Query or none keeps the
       // plain path. The SAME escape gate as the sibling veto arm: on
       // an escape-free package the raw probes answer and the decoded
-      // admit stays inert; an overloaded member's ambiguous
-      // annotation assignment can never mint (the reach's
-      // correspondence conjunct carries the abstention).
+      // admit stays inert. An overloaded member's ambiguous
+      // annotation assignment FAILS the reach's correspondence —
+      // the abstention carries (the plain path never mints over an
+      // unassignable annotation).
       return queryEscapePresentSomewhere(file)
           && RepositoryEscapeResolution.decodedOccurrenceAnnotated(
               (SourceMetadataScanner) this, file,
@@ -391,11 +396,12 @@ abstract class SourceMetadataScannerRepositoryLayer
     // a declined spelling would lose its abstention and mint a
     // DEFINITE default); annotation-position escapes keep the
     // blanket blindness. Runtime-redundant with the same-package arm
-    // above — both ride the same predicate and that arm returns false
-    // first here — kept as a DELIBERATE independent guard: the
-    // sibling arm's reach can change without disarming this
-    // fail-close. The runtime
-    // instance is always the concrete scanner, so the cast is safe.
+    // above when the requesting file's own escape opened the gate —
+    // NOT redundant when only a sibling's escape did (the arm's
+    // per-deciding-file terms then skip the requesting file, and
+    // this own-requesting fail-close is the only guard on it): kept
+    // as a DELIBERATE independent guard. The runtime instance is
+    // always the concrete scanner, so the cast is safe.
     if (RepositoryEscapeResolution.ownRequestingDecline(
         (SourceMetadataScanner) this, file, "Query")) {
       return false;

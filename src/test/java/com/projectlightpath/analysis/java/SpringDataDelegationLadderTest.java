@@ -1015,7 +1015,7 @@ class SpringDataDelegationLadderTest {
             + "tree's fabricated fact)");
     assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
         "the decline SURVIVES the #425 consult — the requesting file is "
-            + "kept COMPILED_ERRORS by the errors-lane harness (the decline "
+            + "kept COMPILED_ERRORS by the errors-lane harness's filename "
             + "mismatch (public interface in demo/SourceN.java; the degradation "
             + "lane; the clean-lane twin carries the resolution)");
     assertEquals("spring_data_query_admission_declined",
@@ -1064,7 +1064,7 @@ class SpringDataDelegationLadderTest {
             + "over it");
     assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
         "the decline SURVIVES the #425 consult — the SUPER-FILE is "
-            + "kept COMPILED_ERRORS by the errors-lane harness (the decline "
+            + "kept COMPILED_ERRORS by the errors-lane harness's filename "
             + "mismatch (public interface in demo/SourceN.java; the degradation "
             + "lane; the clean-lane twin carries the resolution)");
     assertEquals("spring_data_query_admission_declined",

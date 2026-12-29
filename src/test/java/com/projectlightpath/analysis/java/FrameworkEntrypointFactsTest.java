@@ -19056,6 +19056,20 @@ final class FrameworkEntrypointFactsTest {
         """);
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")));
+    // The escape-armed premise: the fixture's escape must actually
+    // fire the guard family's detector (a wrong fixture whose escape
+    // is ineligible would pass the cell vacuously).
+    SourceMetadataScanner premiseScanner = scannerFor(
+        root, "quarkus-arming-escape-pins", 21);
+    SourceMetadataScannerState.SourceFile armingHost = premiseScanner
+        .files().stream()
+        .filter(f -> f.path().getFileName().toString()
+            .equals("InjectHostArming.java"))
+        .findFirst().orElseThrow();
+    assertTrue(MintArbitrationImportGuards.unicodeEscapePresent(
+            premiseScanner, armingHost),
+        "escape-armed premise: the fixture's benign escape fires the "
+            + "guard family's detector");
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();
@@ -24980,6 +24994,9 @@ final class FrameworkEntrypointFactsTest {
         "compile-health premise: the benign escape DECODES and the "
             + "jakarta stub resolves through the wildcard — the file "
             + "compiles CLEAN");
+    assertTrue(MintArbitrationImportGuards.unicodeEscapePresent(scanner, file),
+        "escape-armed premise: the fixture's benign escape fires the "
+            + "guard family's detector");
     SourceMetadataScannerState.MethodInfo make =
         SourceMetadataScanner.methods(file).stream()
             .filter(m -> m.name().equals("make")).findFirst().orElseThrow();

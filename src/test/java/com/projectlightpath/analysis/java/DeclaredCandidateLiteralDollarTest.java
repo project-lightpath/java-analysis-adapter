@@ -259,7 +259,7 @@ final class DeclaredCandidateLiteralDollarTest {
             + "above pins the other direction");
   }
 
-  
+
   /**
    * The post-consult resolution of the former DECLINE cell: a benign
    * eligible escape (a local-variable spelling) on a mirror-CLEAN
@@ -355,7 +355,7 @@ final class DeclaredCandidateLiteralDollarTest {
             + "pins the other direction");
   }
 
-  
+
   /**
    * The family-5 arming cell : a benign escape on a
    * mirror-CLEAN file must not cost the java.lang on-demand owner

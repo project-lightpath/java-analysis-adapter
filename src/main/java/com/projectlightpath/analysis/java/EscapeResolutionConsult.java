@@ -165,13 +165,11 @@ final class EscapeResolutionConsult {
    */
   private static boolean supertypesDeclareDecoded(
       SourceMetadataScanner scanner, String supertype, String simpleName) {
-    java.util.Optional<JavacSourceSymbolIndex> mirror =
-        JavacSourceSymbolIndex.of(scanner.context);
-    if (mirror.isEmpty()) {
-      return true;
-    }
+    // No mirror-empty fail-close here: every caller sits behind
+    // blindnessLifted (mirror present) — the walk is unreachable
+    // without one.
     for (JavacSourceSymbolIndex.TypeInfo entry :
-        mirror.get().type(supertype)) {
+        mirrorTypesNamed(scanner, supertype)) {
       java.nio.file.Path entryPath =
           entry.file().toAbsolutePath().normalize();
       SourceMetadataScannerState.SourceFile superFile =
@@ -422,6 +420,19 @@ final class EscapeResolutionConsult {
    * keeps its raw decline and the abstention carries. FALSE on any
    * unlifted file.
    */
+  /**
+   * The MEMOIZED correspondence (the fileScoped key — the raw-method
+   * walk is O(file); the per-occurrence consumers pay one map lookup
+   * after the first).
+   */
+  static boolean memberCorrespondenceHoldsMemoized(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    return MintArbitrationImportGuards.fileScoped(
+        scanner, file, "", "consultCorrespondence",
+        () -> memberCorrespondenceHolds(scanner, file));
+  }
+
   static boolean memberCorrespondenceHolds(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file) {
@@ -443,7 +454,16 @@ final class EscapeResolutionConsult {
     }
     java.util.Collections.sort(rawNames);
     java.util.Collections.sort(mirrorNames);
-    return rawNames.equals(mirrorNames);
+    // OVERLOAD AMBIGUITY: duplicate names (an overloaded pair) have
+    // no reliable raw-offset-to-member correspondence (the raw
+    // starts sit outside the mirror spans — probed), so the decoded
+    // member-annotation probe cannot unambiguously assign either
+    // overload's annotations; the correspondence FAILS and the
+    // reach keeps its raw decline (the abstention, never a DEFINITE
+    // default backing over an ambiguous assignment).
+    boolean uniqueNames =
+        new java.util.HashSet<>(rawNames).size() == rawNames.size();
+    return rawNames.equals(mirrorNames) && uniqueNames;
   }
 
   private static List<JavacSourceSymbolIndex.TypeInfo> mirrorTypes(
@@ -455,6 +475,17 @@ final class EscapeResolutionConsult {
       return List.of();
     }
     return mirror.get().typesIn(file.path());
+  }
+
+  /** The mirror's entries for a type's binary or canonical name. */
+  private static List<JavacSourceSymbolIndex.TypeInfo> mirrorTypesNamed(
+      SourceMetadataScanner scanner, String typeName) {
+    Optional<JavacSourceSymbolIndex> mirror =
+        JavacSourceSymbolIndex.of(scanner.context);
+    if (mirror.isEmpty()) {
+      return List.of();
+    }
+    return mirror.get().type(typeName);
   }
 
   /** The binary name's simple segment (after the last {@code $} or dot). */

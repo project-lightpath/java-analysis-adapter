@@ -25,7 +25,8 @@ final class RepositoryEscapeResolution {
       SourceMetadataScannerState.SourceFile file) {
     return MintArbitrationImportGuards.unicodeEscapeOutsideImports(scanner, file)
         && !(EscapeResolutionConsult.blindnessLifted(scanner, file)
-            && EscapeResolutionConsult.memberCorrespondenceHolds(scanner, file));
+            && EscapeResolutionConsult.memberCorrespondenceHoldsMemoized(
+                scanner, file));
   }
 
   /**
@@ -77,16 +78,21 @@ final class RepositoryEscapeResolution {
     // invokes it — one call under the requesting file's memo key
     // (the per-sibling invocation was O(n^2) in package size; the
     // per-sibling terms left in the stream are the cheap raw ones).
-    boolean decodedNamesake =
-        EscapeResolutionConsult.decodedSamePackageNamesake(
-            scanner, file, simpleName);
-    return decodedNamesake
-        || scanner.files().stream()
+    // The CHEAP raw stream runs FIRST — the package-wide decoded
+    // probe (memoized per (scanner, file, name) under the fileScoped
+    // key) computes only when the raw terms all miss.
+    boolean rawShadow =
+        scanner.files().stream()
             .filter(c -> c.packageName().equals(file.packageName()))
             .filter(c -> !c.typeName().equals(file.typeName()))
             .anyMatch(c -> c.simpleTypeName().equals(simpleName)
                 || (MintArbitrationImportGuards.unicodeEscapePresent(scanner, c)
                     && !EscapeResolutionConsult.blindnessLifted(scanner, c)));
+    if (rawShadow) {
+      return true;
+    }
+    return EscapeResolutionConsult.decodedSamePackageNamesake(
+        scanner, file, simpleName);
   }
 
   /**
