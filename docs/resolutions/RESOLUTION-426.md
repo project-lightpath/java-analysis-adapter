@@ -12,24 +12,30 @@ direct responses, never this register).
 | Round | Head | Union | >=2/4 | Post-disposition | Shape |
 |-------|------|-------|-------|------------------|-------|
 | 1 | 16dad305 | 9 | 0 | 0 (all fixed, FIX_02) | 1 HIGH premise-coupling + 3 MEDIUM test-hygiene + 5 LOW doc/perf/style; runs 3-4 clean |
-| 2 | 302d942e | 16 | 3 | 16 OPEN - MONOTONICITY FULL STOP | 0 HIGH + 2 MEDIUM doc-drift + 14 LOW (prose/perf/style/test); all four runs finding |
+| 2 | 302d942e | 16 | 3 | 16 OPEN - MONOTONICITY FULL STOP #1 (owner acked continue) | 0 HIGH + 2 MEDIUM doc-drift + 14 LOW (prose/perf/style/test); all four runs finding |
+| 3 | f8879b39 | 10 | 1 | 0 (all fixed/dispositioned, FIX_04) | 0 HIGH + 4 MEDIUM perf/bug (one root) + 6 LOW; the count FELL |
+| 4 | 2593bbf7 | 10 | 1 | 0 (all fixed/dispositioned, FIX_05) | 0 HIGH + 2 MEDIUM (test/maint) + 8 LOW; flat; classes all prose/hygiene/test |
+| 5 | 2593bbf7 (pre-batch) | 18 | 2 | 18 OPEN - MONOTONICITY FULL STOP #2 | 0 HIGH + 7 MEDIUM (6 the suppression-cell silence family, 1 the Quarkus twin) + 11 LOW |
 
-**TERMINAL STATE (round 2): the monotonicity guard FIRED** —
-findings_new rose 0 → 16 post-disposition. The blame-based
-classification: ~11/16 FIX-INDUCED (FIX_02's own 143 lines: the
-4/4-corroborated mangled signature at FCPV:376 - the rule-11
-edit-discipline class; the misnomer citations
-"SelfSuppresses" vs the cell's actual name "SelfSuppress"; the
-vacuous routeAbstentionCode assertions - the pin returns ""
-vacuously with zero facts, the escape family's own receipt; the
-rowsCanonicalRootUnresolved javadoc drift; the Spring/Quarkus
-asymmetry left by the site-scoped perf fix), ~5 re-derived siblings
-(the canonicalSet double-computation family across the media arms,
-the evaluation-order class). Escalated to the owner with the
-three-question interrogation; the loop is PAUSED pending
-arbitration. Severity FELL (1 HIGH → 0 HIGH; classes all
-prose/perf/hygiene - zero architecture/grammar), but the guard
-governs regardless of severity trend.
+**TERMINAL STATE (round 5): the monotonicity guard FIRED a second
+time** — findings_new rose 10 → 18 post-disposition. The blame-based
+classification: the majority FIX-INDUCED on FIX_04/FIX_05's own ~190
+lines (the flag-off cell's asymmetric condition half; the battery's
+duplicate escape arm; the baseline JSON's broken fingerprint ordering;
+the helper's repositoryRoot/applicationClasses divergences; the
+comment's false parity claim) plus RE-DERIVED standing-receipt classes
+(the declinedRows eagerness x3 — the round-3 refutation; the
+mirror-named codes x1 — the FIX_05 channel receipt; the
+fixture-duplication ask x1 — the scannerFor convention) plus one
+CONTRADICTORY-ASK family (the suppression cells' bare-[] assertions:
+round 2 demanded their removal as vacuous, round 5 demands the
+artifact pin back — resolved by the family's ACTUAL convention,
+facts.diagnostics().isEmpty(), which neither round's ask named) and
+one legitimate gap (the Quarkus unconditioned twin — the plan's own
+both-frameworks claim has no Quarkus cell). Severity: zero HIGHs for
+three consecutive rounds; classes all prose/hygiene/test — zero
+architecture/grammar. Escalated to the owner; the loop is PAUSED
+pending arbitration.
 
 ## Fix commits
 
