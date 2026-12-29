@@ -764,11 +764,12 @@ javac-rejected list.
 | R34 | the matcher's javadoc gains the every-entry validation contract (round-5 minor 6: "must LIST one of..." alone goes stale post-fix) | WBU:6090-6106 rewritten | the F5/F6 fold | |
 | R35 | the samePackage-conjunct residual comment gains the every-entry loop's terms (round-5 minor 6) | WBU:6210-6213 rewritten | the F5/F6 fold | |
 
-Mechanical pre-push budget (round-5 minor 7): the measured src-only gross at
-the 3f81fb6b head is 7,201; the batch adds cell 8's repair (~2), the F5/F6
-loop (~22, the dead conjunct dropped), F7 (~135), cells 12/13/16 (~84), and
-the prose rewrites (~8) — the pre-push ceiling is pinned at
-**≤ 7,452 gross AND ≤ +651 net-new** over the ratified baseline, measured as
+Mechanical pre-push budget (owner-ruled 2026-12-29, the all-lanes
+ruling): the measured src-only gross at the 3f81fb6b head is 7,201;
+the combined batch (F5/F6 loop ~22, F7 all-lanes ~90-120, cells
+12/13/16 ~84, cells 14/15 ~56, cell 8's repair ~2, the two sanctioned
+fixture edits ~14, prose ~10) projects **~7,465-7,595** — the
+pre-push ceiling is pinned at **≤ 7,600 gross** measured as
 `git diff --stat 3f49b034..HEAD -- src/main src/test`; past it is a
 STOP-and-escalate. The trim contingency: prose-only compression first
 (the 11 first-batch cells' single-line Decision contracts are the
@@ -841,13 +842,17 @@ rejected in a type context — JLS 9.6.4.1), and the
    ADMIT (the plan's own :292-298 receipt class). One flag on
    `SupertypeEntry`; the consumer checks are ≥6 existing + the
    supplier-site retains.
-5. **Lane scoping (design-review blocker 2 — OWNER RULED, see the
-   escalation receipt)**: F7 closes the SEALED-ADMISSION lane only;
-   the sibling/candidate naming lanes' identical blindness (two
-   existing cells pin SHADOWED over `extends @Deprecated Base` —
-   javac-rejected, probe-verified under the pinned JDK at the
-   escalation) registers as the false-DEFINITE residual, keeping the
-   zero-edits rule intact.
+5. **Lane scoping (design-review blocker 2 — OWNER RULED 2026-12-29:
+   close EVERY lane; the ~7,600 ceiling accepted)**: F7's fail-closed
+   policy applies to the sibling/candidate naming lanes as well. The
+   two cells that pinned SHADOWED over `extends @Deprecated Base`
+   (PermitsIndexSiblingMigrationTest:166, PermitsIndexQualifiedMigration-
+   Test:94 — javac-rejected shapes, P16's pinned-JDK receipt) get
+   OWNER-SANCTIONED fixture edits: the incidental `@Deprecated`
+   decoration swaps for a legal TYPE_USE marker declared in the
+   fixture, preserving each cell's shadowing intent while removing
+   the enshrined false DEFINITE. The zero-edits rule is waived for
+   exactly these two fixtures by this ruling.
 6. **Registered residual (safe direction)**: BINARY TYPE_USE
    annotations (jakarta et al.) are unprovable → retain; the
    sibling/candidate-lane annotation blindness (item 5); the
@@ -880,5 +885,5 @@ rejected in a type context — JLS 9.6.4.1), and the
 | R31 | the provability is per-annotation and fail-closed (F7 fix design) | the index's TYPE_USE set + lookup | the disagreeing-pair rule; cell 14's no-@Target shape | |
 | R32 | legal TYPE_USE annotations keep admitting (F7's constraint) | the proof's pass arm | cell 10 green through the proof | |
 | R33 | binary TYPE_USE annotations register as the safe-direction residual (F7) | the residual row + javadoc | fact-cited: unresolvable spellings are unprovable by construction | |
-| R33b | the sibling/candidate-lane annotation blindness registers as the false-DEFINITE residual (design-review blocker 2, lane scoping) | the residual row | P16 (pinned-JDK verbatim); the two SHADOWED-pinned cells stay green under the sealed-lane scoping | |
+| R33b | the two @Deprecated cells' fixtures get the owner-sanctioned TYPE_USE-marker swap (the ruling retires the lane-scoping residual; the false DEFINITEs are removed, not receipted) | the two fixtures' 2-line edits | P16 (pinned-JDK verbatim); the shadowing intent preserved | |
 | R33c | the supplier sites' empty-means-absent semantics carry present-but-never-admitted retains (design-review blocker 1) | the four F4 sites + the :5904/:5406 hazard receipts | cells 14/15 + cell 11's supplier-lane reachability | |
