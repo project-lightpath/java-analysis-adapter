@@ -317,29 +317,32 @@ final class MintArbitration {
    * tree-wide decoder decision belongs to the owner (candidate
    * follow-up under #302).
    *
-   * <p>DECLINE CORRECTION: the drop is ALWAYS-RUN by
-   * construction on this tree — the raw import scans are blind to
-   * escape-folded spellings and no verdict about the file's decoded
-   * semantics can restore their sight, so the guard never conditions
-   * on one. The same principle extends to the family's other
-   * escape-sensitive consult sites, each under its own view: the
-   * producer admit's wildcard-dependent arm
-   * ({@code cdiProducerAnnotation}) and the on-demand admits
-   * (TextLayer09/14/21) decline on the BLANKET view — any eligible
-   * raw escape; the qualified-canonical root-shadow consult
-   * (QualifiedCanonicalResolution) and the repository layer's
-   * wildcard {@code @Query} admission decline on the FACTS-GATED
-   * view for the REQUESTING file — an escape outside import
-   * territory (an import-position escape is javac-grounded and
-   * admits there; on a null-facts file the degradation lane keeps
-   * the whole file blind) — and on the BLANKET view for the
-   * admission's cross-file reach (a same-package sibling or an
-   * extended interface's file). An escape-bearing requesting file
-   * declines the wildcard-dependent admit at each, under its own
-   * view. The mirror-member table's
-   * wholesale escape decline will join the family (3a's slice — not
-   * yet in this tree).
-   */
+    * <p>DECLINE CORRECTION, CLOSED BY THE CONSULT: the drop is
+    * ALWAYS-RUN for the degradation lanes only — a file the javac
+    * mirror cannot prove (mirror-unavailable, failed build, unseen
+    * unit, COMPILED_ERRORS, null facts, a null scanner) keeps the
+    * whole-wildcard decline; a file the mirror PROVABLY compiled
+    * clean resolves through the consult's DECODED views (a decoded
+    * same-CU/enclosing member, inherited-member, or same-package
+    * namesake still vetoes — the shadow is real; none — the admit
+    * proceeds). The consult never decodes the raw text itself (the
+    * escape-formed-comment class stands); it consumes javac's own
+    * two views — the parse facts (imports) and the compiled
+    * elements (declarations, member annotations). The family's
+    * other escape-sensitive consult sites ride the consult's SHARED
+    * fold under their own entries: the producer admit's
+    * wildcard-dependent arm ({@code cdiProducerAnnotation}) and the
+    * on-demand admits (TextLayer09/14/21) on the blanket entry;
+    * the qualified-canonical root-shadow consult
+    * (QualifiedCanonicalResolution) and the repository layer's
+    * wildcard {@code @Query} admission on the facts-gated entry
+    * (an import-position escape is javac-grounded and admits
+    * there) with the cross-file reach under the closure-rule
+    * gates. An escape-bearing requesting file resolves or declines
+    * by the decoded evidence at each, under its own entry. The
+    * mirror-member table's wholesale escape decline will join the
+    * family (3a's slice — not yet in this tree).
+    */
   static boolean wildcardSimpleNameAdmitted(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,

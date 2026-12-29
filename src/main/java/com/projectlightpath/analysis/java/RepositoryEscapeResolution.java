@@ -140,9 +140,34 @@ final class RepositoryEscapeResolution {
       SourceMetadataScannerState.SourceFile superFile,
       String superType, boolean rawShadow) {
     if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, superFile)) {
-      return !EscapeResolutionConsult.blindnessLifted(scanner, superFile)
-          || EscapeResolutionConsult.decodedFileDeclaresTypeNamed(
-              scanner, superFile, superType, "Query");
+      if (!EscapeResolutionConsult.blindnessLifted(scanner, superFile)) {
+        return true;
+      }
+      // MEMBER-ONLY scope: a TOP-LEVEL type named Query in the
+      // super's file is NOT inherited into the requesting unit —
+      // only the supertype's own member types shadow via
+      // inheritance (JLS 6.4.1/8.1.5); the same-package arm covers
+      // top-level namesakes separately.
+      java.util.Optional<JavacSourceSymbolIndex> mirror =
+          JavacSourceSymbolIndex.of(scanner.context);
+      if (mirror.isPresent()) {
+        for (JavacSourceSymbolIndex.TypeInfo entry :
+            mirror.get().typesIn(superFile.path())) {
+          if (!entry.nestingKind().equals("MEMBER")) {
+            continue;
+          }
+          String simple = entry.binaryName().substring(
+              Math.max(entry.binaryName().lastIndexOf('$'),
+                  entry.binaryName().lastIndexOf('.')) + 1);
+          if (simple.equals("Query")
+              && (entry.binaryName().equals(superType + "$Query")
+                  || entry.canonicalName().equals(
+                      superType.replace('$', '.') + ".Query"))) {
+            return true;
+          }
+        }
+      }
+      return false;
     }
     return rawShadow;
   }
