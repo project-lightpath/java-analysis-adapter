@@ -316,6 +316,31 @@ final class WildcardOnDemandSupplierRungTest {
             + " invalid hierarchy");
   }
 
+  /**
+   * Decision: a protected superclass reached through the prefix
+   * chain's subclass scope ADMITS — assertTrue (JLS 6.6.2).
+   */
+  @Test
+  void protectedSuperclassThroughSubclassAdmits() throws IOException {
+    Path root = root("q15-protected-subclass-scope");
+    write(root, "a/Parent.java",
+        "package a;\n"
+            + "public class Parent {\n"
+            + "  protected static class Base {}\n"
+            + "}\n");
+    write(root, "b/Outer.java",
+        "package b;\n"
+            + "import a.Parent;\n"
+            + "public class Outer extends Parent {\n"
+            + "  public static class Child extends Parent.Base {}\n"
+            + "}\n");
+    Assertions.assertTrue(
+        inheritedGatesAdmit("q15-protected-subclass-scope", root,
+            "b.Outer.Child", "a.Parent.Base"),
+        "JLS 6.6.2: the protected member type is accessible inside"
+            + " the subclass body — the edge admits");
+  }
+
   // ------------------------------------------------------------------
   // The :1894-:2019 direct-member family (hierarchyEdgesValid —
   // the shared immediate-edge validator ahead of the clear).
@@ -445,6 +470,24 @@ final class WildcardOnDemandSupplierRungTest {
         "R17-2/A3(iii): the newly-earlier superclass resolution on"
             + " the direct-member path abstains on the cyclic"
             + " hierarchy — never a PROVEN over it");
+  }
+
+  /**
+   * Decision: a QUALIFIED same-file back edge is the same direct
+   * cycle — assertFalse on supplierEdgeValid.
+   */
+  @Test
+  void qualifiedBackEdgeSameFileCycleRetains() throws IOException {
+    Path root = root("q17-qualified-back-edge");
+    write(root, "p/Cycle.java",
+        "package p;\n"
+            + "class A extends B {}\n"
+            + "class B extends p.A {}\n");
+    Assertions.assertFalse(
+        supplierEdgeAdmits("q17-qualified-back-edge", root, "p.A",
+            "B"),
+        "the package-qualified back edge names the same-file"
+            + " occurrence — the pair is cyclic and retains");
   }
 
   // ------------------------------------------------------------------
@@ -3510,6 +3553,31 @@ final class WildcardOnDemandSupplierRungTest {
         "the duplicate spellings resolve to one declaration");
   }
 
+  /**
+   * Decision: a permits entry matching only by simple name is NOT
+   * the prefix — assertFalse (the resolved identity decides).
+   */
+  @Test
+  void nestedSameSimpleNameNotPermittedRetains() throws IOException {
+    Path sourceRoot = root("f5-nested-same-simple-name");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed interface Base permits Child {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child implements Base {}\n");
+    write(sourceRoot, "p/Holder.java",
+        "package p;\n"
+            + "public class Holder {\n"
+            + "  public non-sealed class Child implements Base {}\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f5-nested-same-simple-name", sourceRoot,
+            "p.Holder.Child"),
+        "the permits entry resolves to the top-level Child — the"
+            + " same-simple-name nested sibling is not permitted");
+  }
+
   /** Decision: a non-TYPE_USE-annotated implements entry retains — assertFalse (javac rejects the type context). */
   @Test
   void nonTypeUseAnnotatedImplementsEntryRetains() throws IOException {
@@ -3585,6 +3653,47 @@ final class WildcardOnDemandSupplierRungTest {
             + " context — the extends entry retains");
   }
 
+  /** Decision: an annotation inside an ARRAY COMPONENT is collected — assertFalse. */
+  @Test
+  void arrayComponentAnnotatedEntryRetains() throws IOException {
+    Path sourceRoot = root("f7-array-component-annotated");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "@interface NonTypeUse {}\n"
+            + "public interface Holder<T> {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base implements"
+            + " Holder<@NonTypeUse String[]> {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f7-array-component-annotated", sourceRoot,
+            "p.Child"),
+        "the array-component annotation is javac-rejected in its"
+            + " context — the entry retains");
+  }
+
+  /** Decision: an annotation inside a nested WILDCARD BOUND is collected — assertFalse. */
+  @Test
+  void wildcardBoundAnnotatedEntryRetains() throws IOException {
+    Path sourceRoot = root("f7-wildcard-bound-annotated");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "@interface NonTypeUse {}\n"
+            + "public interface Nest<T> {}\n"
+            + "public interface Holder<T> {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base implements"
+            + " Holder<Nest<? extends @NonTypeUse String>> {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f7-wildcard-bound-annotated", sourceRoot,
+            "p.Child"),
+        "the wildcard-bound annotation is javac-rejected in its"
+            + " context — the entry retains");
+  }
+
   /** Decision: a permits entry with TYPE ARGUMENTS retains — assertFalse (javac: a parse error at the `<`). */
   @Test
   void permitsTypeArgumentsEntryRetains() throws IOException {
@@ -3653,6 +3762,59 @@ final class WildcardOnDemandSupplierRungTest {
         "the constant-aliased @Target is javac-rejected — the"
             + " tightened read retains, never a proof over rejected"
             + " source");
+  }
+
+  /** Decision: a user @interface Target shadows the meta-annotation — assertFalse. */
+  @Test
+  void userTargetShadowsMetaAnnotationRetains() throws IOException {
+    Path sourceRoot = root("f7-user-target-shadows");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "interface I {}\n"
+            + "@interface Target {"
+            + " java.lang.annotation.ElementType[] value(); }\n"
+            + "@Target(java.lang.annotation.ElementType.TYPE_USE)"
+            + " @interface Mark {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base implements"
+            + " @Mark I {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f7-user-target-shadows", sourceRoot,
+            "p.Child"),
+        "the unit's own @interface Target shadows the"
+            + " meta-annotation — Mark's TYPE_USE proof is"
+            + " unestablished and the entry retains");
+  }
+
+  /** Decision: a relative spelling proven in ANOTHER package never admits — assertFalse. */
+  @Test
+  void crossPackageRelativeAnnotationCollisionRetains()
+      throws IOException {
+    Path sourceRoot = root("f7-cross-package-relative");
+    write(sourceRoot, "good/Outer.java",
+        "package good;\n"
+            + "class Outer {\n"
+            + "  @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "  @interface Mark {}\n"
+            + "}\n");
+    write(sourceRoot, "bad/Base.java",
+        "package bad;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "interface I {}\n"
+            + "class Outer {\n"
+            + "  @interface Mark {}\n"
+            + "}\n");
+    write(sourceRoot, "bad/Child.java",
+        "package bad;\n"
+            + "public final class Child extends Base implements"
+            + " @Outer.Mark I {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f7-cross-package-relative", sourceRoot,
+            "bad.Child"),
+        "the entry's own package declares Outer.Mark unproven —"
+            + " the good package's namesake never proves it");
   }
 
   /** Decision: a PROVEN annotation inside a type argument still admits — assertTrue (the over-tightening guard). */
