@@ -183,24 +183,46 @@ abstract class SourceMetadataScannerRepositoryLayer
   }
 
   /**
-   * The arm-parity abstention: a LIFTED, correspondence-
-   * matched file whose reach is CLOSED still keeps the abstention for
-   * a bare {@code @Query} spelling the admission declined through the
-   * veto's UNPROVABLE class — the file-scoped parent-spelling term
-   * fires on UNRELATED escaped headers, and a DEFINITE plain-CRUD
-   * default over the declined binding fabricates. The discrimination:
-   * a DECODED PROVEN namesake decline is NOT here (its plain-CRUD
-   * DEFINITE is the javac-truth downstream — the visible-namesake
-   * parents' observable); a GHOST-guard decline is NOT here either
-   * (the ghost is javac comment text — no real annotation — the
-   * plain-CRUD backing is correct). Only the unprovable veto class
-   * arms the abstention.
+   * The per-file record of bare {@code @Query} spellings the admission
+   * declined through the veto's UNPROVABLE class — recorded AT the
+   * veto's firing point (RepositoryEscapeResolution's retained first
+   * arm), so this table never re-derives the firing conditions. The
+   * scanner-keyed map dies with the scanner instance (the
+   * wildcardEntryGateAbstentionReasons precedent; JUnit parallel
+   * scheduling).
+   */
+  private final Map<java.nio.file.Path, Set<String>> unprovablyDeclinedQueryMethods =
+      new java.util.concurrent.ConcurrentHashMap<>();
+
+  /** Records one method's unprovably-declined bare spelling (idempotent). */
+  void recordUnprovablyDeclinedQuery(SourceFile file, String methodName) {
+    unprovablyDeclinedQueryMethods
+        .computeIfAbsent(
+            file.path().toAbsolutePath().normalize(),
+            ignored -> java.util.concurrent.ConcurrentHashMap.newKeySet())
+        .add(methodName);
+  }
+
+  /**
+   * The arm-parity abstention: a LIFTED, correspondence-matched file
+   * whose reach is CLOSED still keeps the abstention for a bare
+   * {@code @Query} spelling the admission declined through the veto's
+   * UNPROVABLE class — a DEFINITE plain-CRUD default over the declined
+   * binding fabricates. The recorded names carry the firing
+   * conditions by construction (the recording sits at the veto's own
+   * gate, and at the ghost gate for the MIXED shape — a parse-backed
+   * occurrence beside an unexplained raw one); PROVEN namesake
+   * declines never record (their plain-CRUD DEFINITE is the
+   * javac-truth downstream), and pure-ghost declines never record
+   * (javac sees no annotation — the plain-CRUD backing is correct).
    */
   private Set<String> unprovablyDeclinedQueryIdentities(
       SourceFile file, boolean requestingEscape) {
-    if (requestingEscape) {
-      // Unreachable (the reach would be open) — the guard for the
-      // invariant, never a behavior lane.
+    Set<String> recorded = unprovablyDeclinedQueryMethods.get(
+        file.path().toAbsolutePath().normalize());
+    if (requestingEscape || recorded == null || recorded.isEmpty()) {
+      // The requestingEscape guard is unreachable (the reach would be
+      // open) — the invariant's belt, never a behavior lane.
       return Set.of();
     }
     Set<String> guaranteedNames = springRepositoryMethods(file).stream()
@@ -210,41 +232,8 @@ abstract class SourceMetadataScannerRepositoryLayer
     Set<String> result = new LinkedHashSet<>();
     for (MethodInfo method : methods(file)) {
       if (!typeContaining(file, declarationStart(file, method.start())).equals(file.typeName())
-          || !abstractInstanceRepositoryMethod(method)) {
-        continue;
-      }
-      String owner = typeContaining(file, declarationStart(file, method.start()));
-      // The escape-lane gate mirrors the real veto's own (the admission
-      // consults the veto only when the lane is open) — without it the
-      // recomputation would abstain escape-free visible-namesake
-      // declines whose plain-CRUD DEFINITE is javac-truth. The
-      // RETAINED-SET gate mirrors it too: the veto fires only inside
-      // the retained first arm — a sentinel-declined or unsupplied
-      // bare spelling never reaches it (the plain path owns those
-      // declines; their plain-CRUD DEFINITE is the pinned behavior).
-      boolean escapeLaneOpen = queryEscapePresentSomewhere(file);
-      boolean retainedNonEmpty = !canonicalAnnotationOccurrences(
-          (SourceMetadataScanner) this, InheritedShadowScope.BODY, file,
-          owner, method.annotationBlock(), "Query",
-          SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS, false)
-          .isEmpty();
-      boolean ghostDeclined = !escapeLaneOpen
-          || RepositoryEscapeResolution
-              .queryOccurrenceUnbacked((SourceMetadataScanner) this, file, method, owner);
-      boolean unprovablyDeclined = escapeLaneOpen
-          && retainedNonEmpty
-          && !ghostDeclined
-          && RepositoryEscapeResolution.bareQuerySpelling(method.annotationBlock())
-          && !queryAnnotated(file, method)
-          && RepositoryEscapeResolution.decodedQueryNamesakeShadow(
-              (SourceMetadataScanner) this, file, owner, "Query",
-              RepositoryEscapeResolution.canonicalQueryImportBound(
-                  (SourceMetadataScanner) this, file))
-          && !RepositoryEscapeResolution.decodedProvenQueryNamesakeShadow(
-              (SourceMetadataScanner) this, file, owner,
-              RepositoryEscapeResolution.canonicalQueryImportBound(
-                  (SourceMetadataScanner) this, file));
-      if (!unprovablyDeclined) {
+          || !abstractInstanceRepositoryMethod(method)
+          || !recorded.contains(method.name())) {
         continue;
       }
       int parameterCount = parameters(method.parameters()).size();

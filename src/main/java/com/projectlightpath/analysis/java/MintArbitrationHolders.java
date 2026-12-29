@@ -93,18 +93,25 @@ final class MintArbitrationHolders {
    */
   static boolean holderSuperclassEscapeBlind(
       SourceMetadataScanner scanner, String holder) {
-    java.util.Optional<SourceMetadataScannerState.SourceFile> holderFile =
-        DeclaringFileResolution.selectedTypeFile(scanner, holder);
-    if (holderFile.isEmpty()) {
-      return false;
+    // The RENDERING (the $-built declaring-file identity) feeds the
+    // header machinery — the contextually resolved spelling is
+    // DOT-qualified for nested holders and matches nothing there (the
+    // oneSuperinterfaceSpellingBinds receipt, MintArbitrationInterfaces).
+    java.util.List<DeclaringFileResolution.DeclaringFileMatch> matches =
+        DeclaringFileResolution.declaringFilesOfType(scanner, holder);
+    if (matches.size() != 1) {
+      // A duplicate declaring file is illegal input — fail-closed
+      // (the family standard); an unresolvable holder keeps the
+      // callers' own fail-closes.
+      return matches.size() > 1;
     }
-    SourceMetadataScannerState.SourceFile file = holderFile.orElseThrow();
+    DeclaringFileResolution.DeclaringFileMatch match = matches.get(0);
     if (InheritedSuperclassResolution
-            .firstSuperclassSpelling(file, holder) == null) {
+            .firstSuperclassSpelling(match.file(), match.rendering()) == null) {
       return false;
     }
     java.util.Optional<String> resolved = InheritedSuperclassResolution
-        .extendedSuperclass(scanner, file, holder);
+        .extendedSuperclass(scanner, match.file(), match.rendering());
     if (resolved.isEmpty()) {
       return false;
     }

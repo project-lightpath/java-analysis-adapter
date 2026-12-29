@@ -56,13 +56,12 @@ final class FrameworkInjectionScanning {
       boolean explicit = constructors.stream()
           .anyMatch(item -> AnnotationSurfaceRegistry.injectionAnnotationDeclared(
               scanner, file, scanner.typeContaining(file, item.start()),
-              item.annotations(), file.simpleTypeName()));
+              item.annotations()));
       List<InjectionPoint> result = new ArrayList<>();
       for (ConstructorInfo constructorInfo : constructors) {
         String owner = scanner.typeContaining(file, constructorInfo.start());
         boolean annotated = AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-            scanner, file, owner, constructorInfo.annotations(),
-            file.simpleTypeName());
+            scanner, file, owner, constructorInfo.annotations());
         boolean selected = framework == AnalysisContext.Framework.QUARKUS
             ? annotated
             : componentOrPath(scanner, framework, file)

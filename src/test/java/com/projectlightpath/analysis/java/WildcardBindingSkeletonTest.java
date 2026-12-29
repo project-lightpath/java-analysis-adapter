@@ -2554,6 +2554,14 @@ final class WildcardBindingSkeletonTest {
           @jakarta.ws.rs.GET public String h(String r) { return r; }
         }
         """);
+    assertTrue(seamMirror(root).compiledUnit(
+            root.resolve("demo/Usage.java"))
+            && seamMirror(root).errorCodesFor(
+                root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+                .isEmpty(),
+        "compile-health premise: the real @Path(\"/api\") is live and "
+            + "parsed — the count discipline's decline is the ghost's, "
+            + "not a broken fixture's");
     WildcardBindingResolution.Adjudication adjudication =
         classHeaderAdjudication(root);
     assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
@@ -2593,7 +2601,50 @@ final class WildcardBindingSkeletonTest {
         public class Holder extends SuperHolder {
         }
         """);
-    write(root, "other/IfaceHolder.java", """
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.inject.*;
+        import static other.Holder.Inject;
+        public class Usage {
+          int \\u0061ux = 1;
+          @Inject String f;
+        }
+        """);
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(seamContext(root));
+    SourceMetadataScannerState.SourceFile usage =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "compile-health premise: the escaped superclass member DECODES "
+            + "and the single static import resolves — the UNKNOWN the "
+            + "cell pins is the fail-close's, not the degradation "
+            + "lane's");
+    assertEquals(WildcardBindingSuppliers.StaticImportKind.UNKNOWN,
+        WildcardBindingSuppliers.singleStaticImportKindDecisionResolving(
+            scanner, usage, "other.Holder", "Inject",
+            new java.util.HashSet<>()).kind(),
+        "the escape-blind superclass member view ABSTAINS — never the "
+            + "field-form classification over an unprovable view "
+            + "(probed NON_TYPE at HEAD)");
+  }
+
+  /**
+   * The implements-clause pin (the interface-file tail's kind-lane
+   * sibling): an interface-implementing holder whose DIRECT interface
+   * file is escape-bearing keeps the implements-clause UNKNOWN
+   * abstention — the pin against a regression of the clause rule that
+   * the superclass belt rides.
+   */
+  @Test
+  void escapedInterfaceHolderKindKeepsTheImplementsAbstention()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = root("iface-holder-kind-seam");
+    write(root, "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}\n");
+    write(root, "other/EscapedIface.java", """
         package other;
         public interface EscapedIface {
           public @interface Inj\\u0065ct { }
@@ -2607,7 +2658,6 @@ final class WildcardBindingSkeletonTest {
     write(root, "demo/Usage.java", """
         package demo;
         import jakarta.inject.*;
-        import static other.Holder.Inject;
         import static other.ImplHolder.Inject;
         public class Usage {
           int \\u0061ux = 1;
@@ -2618,15 +2668,11 @@ final class WildcardBindingSkeletonTest {
         new SourceMetadataScanner(seamContext(root));
     SourceMetadataScannerState.SourceFile usage =
         scanner.sourceFile("demo.Usage").orElseThrow();
-    assertEquals(WildcardBindingSuppliers.StaticImportKind.UNKNOWN,
-        WildcardBindingSuppliers.singleStaticImportKindDecisionResolving(
-            scanner, usage, "other.Holder", "Inject",
-            new java.util.HashSet<>()).kind(),
-        "the escape-blind superclass member view ABSTAINS — never the "
-            + "field-form classification over an unprovable view "
-            + "(probed NON_TYPE at HEAD)");
-    // The interface-implementing holder already abstains (the
-    // implements-clause rule) — the pin against a regression of it.
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "compile-health premise: the single static import resolves "
+            + "through the inherited interface member");
     assertEquals(WildcardBindingSuppliers.StaticImportKind.UNKNOWN,
         WildcardBindingSuppliers.singleStaticImportKindDecisionResolving(
             scanner, usage, "other.ImplHolder", "Inject",
@@ -2672,12 +2718,73 @@ final class WildcardBindingSkeletonTest {
         new SourceMetadataScanner(seamContext(root));
     SourceMetadataScannerState.SourceFile usage =
         scanner.sourceFile("demo.Usage").orElseThrow();
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "compile-health premise: the single static import of the "
+            + "inherited member type resolves — the FALSE the cell "
+            + "pins is the fail-close's, not the degradation lane's");
     assertEquals(java.lang.Boolean.FALSE,
         MintArbitrationHolders.singleStaticImportVerdict(
             scanner, usage, "other.Holder.Inject", "Inject"),
         "the escape-blind superclass member view maps to the AMBIGUOUS "
             + "decline — never the field-form null (probed null at "
             + "HEAD)");
+  }
+
+  /**
+   * The benign-super control: an escape-bearing superclass file with
+   * NO member of the name — the holder is genuinely FIELD-form and
+   * javac binds the wildcard. The belt fires UNKNOWN anyway (the raw
+   * member view is unprovable in general — an escape anywhere in the
+   * super file can corrupt any declaration), the receipted
+   * over-abstention; the pin keeps it HONEST and decline-direction,
+   * never a silent field-form classification.
+   */
+  @Test
+  void benignEscapeSuperHolderStillAbstainsAtTheKindGate()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = root("benign-super-kind-seam");
+    write(root, "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}\n");
+    write(root, "other/SuperHolder.java", """
+        package other;
+        public class SuperHolder {
+          int \\u0061ux = 1;
+        }
+        """);
+    write(root, "other/Holder.java", """
+        package other;
+        public class Holder extends SuperHolder {
+          public static int Inject = 1;
+        }
+        """);
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.inject.*;
+        import static other.Holder.Inject;
+        public class Usage {
+          int \\u0061ux = 1;
+          @Inject String f;
+        }
+        """);
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(seamContext(root));
+    SourceMetadataScannerState.SourceFile usage =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "compile-health premise: the FIELD-form import resolves "
+            + "against the holder's static field");
+    assertEquals(WildcardBindingSuppliers.StaticImportKind.UNKNOWN,
+        WildcardBindingSuppliers.singleStaticImportKindDecisionResolving(
+            scanner, usage, "other.Holder", "Inject",
+            new java.util.HashSet<>()).kind(),
+        "the benign-escape super file still abstains — the raw member "
+            + "view is unprovable in general; the receipted "
+            + "over-abstention, decline-direction");
   }
 
   /**

@@ -103,13 +103,18 @@ final class AnnotationSurfaceWildcard {
       return null;
     }
     List<String> result = new ArrayList<>();
-    // The qualified GHOST guard's lane: escape-free files
-    // keep the pre-guard behavior exactly; the member is the METHOD
-    // this ladder consults (the type-param comment ghost's only
-    // reachable home).
-    boolean qualifiedGhostLane = scanner != null && method != null
+    // The qualified GHOST guard's lane: the member-anchored form for
+    // method rows, the OWNER-ANCHORED form for class-header rows
+    // (method null — the type's own annotations are the header
+    // occurrence's backing surface). Escape-free files keep the
+    // pre-guard behavior exactly; the name list materializes only on
+    // the lane.
+    boolean qualifiedGhostLane = scanner != null
         && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-            scanner, file);
+            scanner, file)
+        && (method != null
+            || (row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER
+                && owner != null));
     java.util.List<String> occurrenceNames = null;
     if (qualifiedGhostLane) {
       occurrenceNames = SourceMetadataScanner
@@ -149,7 +154,8 @@ final class AnnotationSurfaceWildcard {
               && (!qualifiedGhostLane
                   || EscapeMemberCorrespondence
                       .parsedQualifiedAnnotationBacksOccurrenceMemoized(
-                          scanner, file, owner, method.name(), type,
+                          scanner, file, owner,
+                          method == null ? null : method.name(), type,
                           (int) occurrenceNames.stream()
                               .filter(name -> name.equals(type))
                               .count())))) {

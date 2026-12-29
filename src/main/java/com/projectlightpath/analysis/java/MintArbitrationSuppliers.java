@@ -187,15 +187,32 @@ final class MintArbitrationSuppliers {
         scanner.resolveReferenceType(holder, file);
     String matchName = resolvedHolder.isEmpty()
         ? holder : resolvedHolder.orElseThrow();
-    // The superclass fail-close: an escape-bearing
-    // single-level super file blinds the raw inherited walk — this
-    // boolean lane's only safe direction is the VETO (a false veto
-    // costs a missed admit, decline-direction; the unfixed lane
-    // false-admits over the escaped inherited member).
+    // The fail-closes (the boolean lane's only safe direction is the
+    // VETO — a false veto costs a missed admit, decline-direction):
+    // the holder's OWN file (an escape-bearing holder file blinds the
+    // raw own-member read — the tri-state lane's check, mapped here)
+    // and the single-level SUPERCLASS (the raw inherited walk).
     return MintArbitrationHolders.holderMemberTypeCanBind(
                scanner, file, matchName, simpleName)
         || MintArbitrationHolders.holderSuperclassEscapeBlind(
-               scanner, matchName);
+               scanner, matchName)
+        || holderOwnFileEscapeBlind(scanner, matchName);
+  }
+
+  /**
+   * TRUE when the holder's own declaring file is escape-bearing
+   * outside imports — the raw own-member read is blind there. The
+   * tri-state lane maps this to the AMBIGUOUS decline
+   * (singleStaticImportVerdict); this boolean lane's consumers can
+   * only VETO, so the check ORs into the supply verdict.
+   */
+  private static boolean holderOwnFileEscapeBlind(
+      SourceMetadataScanner scanner, String holder) {
+    java.util.Optional<SourceMetadataScannerState.SourceFile> holderFile =
+        DeclaringFileResolution.selectedTypeFile(scanner, holder);
+    return holderFile.isPresent()
+        && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            scanner, holderFile.orElseThrow());
   }
 
   /**

@@ -1138,6 +1138,60 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
+   * The MIXED-shape arm-parity pin: a method carrying a REAL bare
+   * {@code @Query} beside a GHOST qualified occurrence in its
+   * type-parameter list. The ghost guard's widened count reads 2 raw
+   * vs 1 parsed and declines the whole method — but javac binds the
+   * REAL annotation, so a plain-CRUD DEFINITE default would
+   * fabricate. The ghost-gated decline with a parse-backed
+   * occurrence present keeps the ABSTENTION (recorded at the ghost
+   * gate), never the DEFINITE default.
+   */
+  @Test
+  void ghostBesideRealQueryKeepsTheAbstention() throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    CleanAnalysis clean = analyzeClean("ghost-beside-real-query",
+        "demo/MixedRepo.java", """
+            package demo;
+            import org.springframework.data.jpa.repository.*;
+            public interface MixedRepo
+                extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+              int \\u0061ux = 1;
+              @Query("select a from Account a")
+              <T extends \\u002f\\u002a @org.springframework.data.jpa.repository.Query("ghost") \\u002a\\u002f Object> java.util.List<Account> findAll();
+            }
+            """);
+    JavacSourceSymbolIndex mirror =
+        JavacSourceSymbolIndex.of(clean.context()).orElseThrow();
+    assertTrue(mirror.compiledUnit(
+            clean.sourceRoot().resolve("demo/MixedRepo.java"))
+            && mirror.errorCodesFor(
+                clean.sourceRoot().resolve("demo/MixedRepo.java")
+                    .toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the ghost is javac COMMENT text and "
+            + "the real @Query is live — the abstention the cell pins "
+            + "is the mixed-shape recording's, not the degradation "
+            + "lane's");
+    SemanticCallFacts.Fact findAll =
+        delegationFact(clean.facts(), "demo.MixedRepo#findAll");
+    assertEquals(
+        "spring-data-proxy:demo.MixedRepo#findAll",
+        findAll.callee(),
+        "the ghost-gated decline coexists with a parse-backed "
+            + "occurrence — the real annotation binds in javac, so the "
+            + "ABSTENTION stands, never the plain-CRUD DEFINITE; fact: "
+            + findAll);
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
+        "the abstention's certainty");
+    assertEquals("spring_data_query_admission_declined",
+        findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse(""),
+        "the mixed-shape decline's marker rides the fact");
+  }
+
+  /**
    * A declaration named Query followed by a literal identifier-ignorable
    * control still declares Query to javac (the ISO-CONTROL class folds
    * anywhere in a token, the compile battery): the wildcard @Query must

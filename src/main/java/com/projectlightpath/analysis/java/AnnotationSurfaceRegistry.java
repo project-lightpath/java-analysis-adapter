@@ -269,9 +269,10 @@ final class AnnotationSurfaceRegistry {
       String owner, String rawBlock, String memberName) {
     String masked = SourceMetadataScanner.maskAnnotationArguments(rawBlock);
     return !SourceMetadataScanner.canonicalAnnotationOccurrences(
-        scanner, inheritedScope(row),
-        file, owner, masked, row.simpleName(), canonicalSet(row),
-        row.scope() == Scope.CLASS_HEADER, memberName).isEmpty();
+        scanner, new SourceMetadataScannerTextLayer12.OccurrenceQuery(
+            inheritedScope(row), file, owner, masked, row.simpleName(),
+            canonicalSet(row), row.scope() == Scope.CLASS_HEADER,
+            memberName)).isEmpty();
   }
 
   /** The injection-marker consult: any of the three marker rows declaring canonically. */
@@ -351,9 +352,10 @@ final class AnnotationSurfaceRegistry {
       AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
       String owner, String rawBlock, String memberName) {
     return SourceMetadataScanner.canonicalAnnotationOccurrences(
-            scanner, inheritedScope(row),
-            file, owner, rawBlock, row.simpleName(), canonicalSet(row),
-            row.scope() == Scope.CLASS_HEADER, memberName)
+            scanner, new SourceMetadataScannerTextLayer12.OccurrenceQuery(
+                inheritedScope(row), file, owner, rawBlock,
+                row.simpleName(), canonicalSet(row),
+                row.scope() == Scope.CLASS_HEADER, memberName))
         .stream()
         .map(SourceMetadataScannerState.AnnotationOccurrence::arguments)
         .toList();
@@ -374,9 +376,10 @@ final class AnnotationSurfaceRegistry {
       AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
       String owner, String rawBlock, String memberName) {
     return SourceMetadataScanner.canonicalAnnotationOccurrences(
-            scanner, inheritedScope(row),
-            file, owner, rawBlock, row.simpleName(), canonicalSet(row),
-            row.scope() == Scope.CLASS_HEADER, memberName)
+            scanner, new SourceMetadataScannerTextLayer12.OccurrenceQuery(
+                inheritedScope(row), file, owner, rawBlock,
+                row.simpleName(), canonicalSet(row),
+                row.scope() == Scope.CLASS_HEADER, memberName))
         .stream()
         .map(SourceMetadataScannerState.AnnotationOccurrence::source)
         .toList();

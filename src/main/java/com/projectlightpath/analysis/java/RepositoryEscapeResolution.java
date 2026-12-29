@@ -279,7 +279,18 @@ final class RepositoryEscapeResolution {
     // @Query occurrence with no javac-parsed backing (escape-formed
     // comment text) never admits; a live occurrence is
     // parse-backed and stands.
+    // The mixed shape's arm-parity record: a ghost-gated decline that
+    // coexists with a PARSE-BACKED occurrence (a real @Query beside an
+    // unexplained raw one) is NOT javac-non-annotated — the real
+    // annotation binds, so a plain-CRUD DEFINITE default would
+    // fabricate; the abstention arms. Pure-ghost declines (parsed
+    // count zero) keep the plain-CRUD downstream — javac sees no
+    // annotation there.
     if (queryOccurrenceUnbacked(scanner, file, method, owner)) {
+      if (EscapeMemberCorrespondence.parsedAnnotationCountOnMember(
+              scanner, file, method.name(), "Query") >= 1) {
+        scanner.recordUnprovablyDeclinedQuery(file, method.name());
+      }
       return false;
     }
     // The consult's decoded-shadow veto: an escape-spelled
@@ -302,9 +313,25 @@ final class RepositoryEscapeResolution {
         && decodedQueryNamesakeShadow(
               scanner, file, owner, "Query",
               canonicalQueryImportBound(scanner, file))) {
-      return retained.stream()
+      boolean qualifiedSurvivor = retained.stream()
           .anyMatch(occurrence -> !SourceMetadataScanner
               .annotationType(occurrence.source()).equals("Query"));
+      // The arm-parity record: a bare spelling declined by the veto's
+      // UNPROVABLE class (no decoded PROVEN namesake — the raw
+      // fail-closes, e.g. the file-scoped parent term) keeps its
+      // ABSTENTION downstream; recording at the firing point means the
+      // abstention set never re-derives this method's firing
+      // conditions. A PROVEN namesake decline is NOT recorded (its
+      // plain-CRUD DEFINITE is javac-truth); a surviving qualified
+      // occurrence is not declined at all.
+      if (!qualifiedSurvivor
+          && !decodedProvenQueryNamesakeShadow(
+              scanner, file, owner,
+              canonicalQueryImportBound(scanner, file))) {
+        ((SourceMetadataScanner) scanner)
+            .recordUnprovablyDeclinedQuery(file, method.name());
+      }
+      return qualifiedSurvivor;
     }
     return true;
   }

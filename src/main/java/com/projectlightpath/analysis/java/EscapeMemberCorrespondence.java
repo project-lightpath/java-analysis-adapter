@@ -160,6 +160,33 @@ final class EscapeMemberCorrespondence {
   }
 
   /**
+   * The MEMBER's parsed annotations of the simple name — the
+   * member-anchored guard's own count, shared with the mixed-shape
+   * discriminator (a ghost-gated decline that coexists with a
+   * parse-backed occurrence). Zero on ambiguity, absence, or any
+   * unlifted file.
+   */
+  static long parsedAnnotationCountOnMember(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String memberName, String simpleName) {
+    if (!EscapeResolutionConsult.blindnessLifted(scanner, file)
+        || memberName == null) {
+      return 0;
+    }
+    List<JavacSourceSymbolIndex.MemberInfo> candidates =
+        uniqueMemberNamed(scanner, file, memberName);
+    if (candidates.size() != 1) {
+      return 0;
+    }
+    return candidates.get(0).annotations().stream()
+        .filter(annotation -> EscapeDecodedNamesakes
+            .canonicalSimpleNameOf(annotation.canonicalName())
+            .equals(simpleName))
+        .count();
+  }
+
+  /**
    * The parse-backed occurrence
    * correspondence (the comment-ghost guard): TRUE when the mirror's
    * PARSED annotation view backs the raw occurrence. MEMBER-ANCHORED
@@ -189,22 +216,14 @@ final class EscapeMemberCorrespondence {
       return false;
     }
     if (memberName != null) {
-      List<JavacSourceSymbolIndex.MemberInfo> candidates =
-          uniqueMemberNamed(scanner, file, memberName);
-      if (candidates.size() != 1) {
-        return false;
-      }
-      long parsed = candidates.get(0).annotations().stream()
-          .filter(annotation -> EscapeDecodedNamesakes
-              .canonicalSimpleNameOf(annotation.canonicalName())
-              .equals(simpleName))
-          .count();
-      return parsed >= rawOccurrenceCount;
+      return parsedAnnotationCountOnMember(
+              scanner, file, memberName, simpleName)
+          >= rawOccurrenceCount;
     }
     long typeLevelParsed = 0;
     for (JavacSourceSymbolIndex.TypeInfo type
         : EscapeDecodedNamesakes.mirrorTypes(scanner, file)) {
-      if (!matchesOwnerChainLevel(type, ownerTypeName)) {
+      if (!matchesOwnerExactly(type, ownerTypeName)) {
         continue;
       }
       typeLevelParsed += type.annotations().stream()
@@ -246,13 +265,15 @@ final class EscapeMemberCorrespondence {
    * view backs the raw qualified occurrence — the parsed annotation's
    * FULL canonical name must EQUAL the qualified occurrence's name (a
    * simple-name match is not enough: a local same-named annotation is
-   * a different annotation), MEMBER-ANCHORED (exactly-one member named
-   * {@code memberName}; the count must cover the raw qualified
-   * occurrence count — a ghost beside a real qualified occurrence has
-   * no counterpart). FALSE on unlifted files. The ghost's only
-   * reachable home is a method's TYPE-PARAMETER list (comments above
-   * the method hit the extraction barrier; parameter lists are
-   * argument-masked) — the member anchor reads the site's own member.
+   * a different annotation), count-compared (a ghost beside a real
+   * qualified occurrence has no counterpart). MEMBER-ANCHORED
+   * ({@code memberName} non-null): exactly-one member named
+   * {@code memberName} — its parsed annotations. OWNER-ANCHORED
+   * ({@code memberName} null, the class-header lane): the owner
+   * TYPE's OWN type-level annotations — the header occurrence's
+   * backing surface is its type's annotations, never a member's and
+   * never an enclosing level's (the single-type anchor). FALSE on
+   * unlifted files.
    */
   static boolean parsedQualifiedAnnotationBacksOccurrence(
       SourceMetadataScanner scanner,
@@ -260,17 +281,32 @@ final class EscapeMemberCorrespondence {
       String ownerTypeName, String memberName,
       String qualifiedName, int rawQualifiedCount) {
     if (!EscapeResolutionConsult.blindnessLifted(scanner, file)
-        || rawQualifiedCount <= 0 || memberName == null) {
+        || rawQualifiedCount <= 0) {
       return false;
     }
-    List<JavacSourceSymbolIndex.MemberInfo> candidates =
-        uniqueMemberNamed(scanner, file, memberName);
-    if (candidates.size() != 1) {
+    if (memberName != null) {
+      List<JavacSourceSymbolIndex.MemberInfo> candidates =
+          uniqueMemberNamed(scanner, file, memberName);
+      if (candidates.size() != 1) {
+        return false;
+      }
+      long parsed = candidates.get(0).annotations().stream()
+          .filter(annotation -> annotation.canonicalName().equals(qualifiedName))
+          .count();
+      return parsed >= rawQualifiedCount;
+    }
+    if (ownerTypeName == null) {
       return false;
     }
-    long parsed = candidates.get(0).annotations().stream()
-        .filter(annotation -> annotation.canonicalName().equals(qualifiedName))
-        .count();
+    long parsed = 0;
+    for (JavacSourceSymbolIndex.TypeInfo type
+        : EscapeDecodedNamesakes.mirrorTypes(scanner, file)) {
+      if (matchesOwnerExactly(type, ownerTypeName)) {
+        parsed += type.annotations().stream()
+            .filter(annotation -> annotation.canonicalName().equals(qualifiedName))
+            .count();
+      }
+    }
     return parsed >= rawQualifiedCount;
   }
 
@@ -292,6 +328,21 @@ final class EscapeMemberCorrespondence {
         () -> parsedQualifiedAnnotationBacksOccurrence(
             scanner, file, ownerTypeName, memberName,
             qualifiedName, rawQualifiedCount));
+  }
+
+  /**
+   * TRUE when the type IS the site's owner — the EXACT identity (all
+   * three spellings), never the enclosing chain. The owner-anchored
+   * lanes' backing surface is the site owner's OWN annotations: a
+   * header occurrence's backing can never come from an enclosing
+   * level (JLS 6.3 — the enclosing type's annotations are not the
+   * nested header's) or from a member.
+   */
+  private static boolean matchesOwnerExactly(
+      JavacSourceSymbolIndex.TypeInfo type, String ownerTypeName) {
+    return type.binaryName().equals(ownerTypeName)
+        || type.canonicalName().equals(ownerTypeName)
+        || type.canonicalName().equals(ownerTypeName.replace('$', '.'));
   }
 
   /**

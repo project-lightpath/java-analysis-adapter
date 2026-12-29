@@ -323,7 +323,11 @@ final class MintArbitration {
    * decoded views close the lifted lane for both; the SINGLE-STATIC
    * HOLDER arm is closed by the holder-file fail-close (an
    * escape-bearing holder maps the member-kind verdict to the
-   * AMBIGUOUS decline, never the field-form guess); the
+   * AMBIGUOUS decline, never the field-form guess), and the holder's
+   * SINGLE-LEVEL SUPERCLASS and DIRECT-SUPERINTERFACE arms carry the
+   * same fail-close at their own declaring files (FALSE at the
+   * tri-state; the VETO at the boolean on-demand lane; UNKNOWN at the
+   * kind gate; the interface arm's cross-file tail); the
    * tree-wide decoder decision belongs to the owner (candidate
    * follow-up under #302).
    *

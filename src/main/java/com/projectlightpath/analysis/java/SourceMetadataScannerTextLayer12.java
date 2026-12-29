@@ -51,37 +51,71 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
       InheritedShadowScope inheritedShadowScope,
       SourceFile file, String ownerTypeName, String block,
       String simpleName, Set<String> canonical, boolean headerScoped) {
-    return canonicalAnnotationOccurrences(scanner, inheritedShadowScope,
-        file, ownerTypeName, block, simpleName, canonical, headerScoped,
-        null);
+    return canonicalAnnotationOccurrences(scanner, OccurrenceQuery.memberLess(
+        inheritedShadowScope, file, ownerTypeName, block, simpleName,
+        canonical, headerScoped));
   }
 
   /**
-   * The MEMBER-ANCHORED variant: {@code memberName} threads
-   * the qualified-canonical GHOST guard into the walker's qualified
-   * arm — an escape-formed comment inside a method's TYPE-PARAMETER
-   * list stays a raw qualified occurrence while javac sees a comment;
-   * the parsed view must BACK it (the FULL canonical name matched,
-   * count-compared). Member-less callers keep the null lane (the
-   * member-less residual).
+   * The walker's inputs (the parameter-record form — one object where
+   * the parameter list would otherwise grow per new consult input).
+   * {@code memberName} non-null threads the qualified-canonical GHOST
+   * guard into the walker's qualified arm — an escape-formed comment
+   * inside a method's TYPE-PARAMETER list stays a raw qualified
+   * occurrence while javac sees a comment; the parsed view must BACK
+   * it (the FULL canonical name matched, count-compared).
+   * Member-less callers keep the null lane (the member-less
+   * residual).
    */
-  static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
-      SourceMetadataScanner scanner,
+  record OccurrenceQuery(
       InheritedShadowScope inheritedShadowScope,
       SourceFile file, String ownerTypeName, String block,
       String simpleName, Set<String> canonical, boolean headerScoped,
       String memberName) {
+
+    /** The member-less form (header blocks; the receipted null lane). */
+    static OccurrenceQuery memberLess(
+        InheritedShadowScope scope, SourceFile file, String owner,
+        String block, String simpleName, Set<String> canonical,
+        boolean headerScoped) {
+      return new OccurrenceQuery(
+          scope, file, owner, block, simpleName, canonical, headerScoped,
+          null);
+    }
+  }
+
+  static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
+      SourceMetadataScanner scanner, OccurrenceQuery query) {
+    InheritedShadowScope inheritedShadowScope = query.inheritedShadowScope();
+    SourceFile file = query.file();
+    String ownerTypeName = query.ownerTypeName();
+    String block = query.block();
+    String simpleName = query.simpleName();
+    Set<String> canonical = query.canonical();
+    boolean headerScoped = query.headerScoped();
+    String memberName = query.memberName();
     List<AnnotationOccurrence> occurrences = annotationOccurrences(block, simpleName);
     if (occurrences.isEmpty()) {
       return List.of();
     }
     boolean canonicalImport = importedTypes(simpleName, file).stream().anyMatch(canonical::contains);
-    boolean qualifiedGhostLane = memberName != null && scanner != null
+    // The qualified ghost guard's lane: the MEMBER-ANCHORED form for
+    // method/constructor blocks (memberName non-null), the
+    // OWNER-ANCHORED form for HEADER blocks (headerScoped + owner —
+    // the type's own annotations are the header occurrence's backing
+    // surface). Escape-free files and null-scanner callers keep the
+    // pre-guard behavior exactly. The name list materializes only on
+    // the lane (the hot path — every escape-free call — never pays).
+    boolean qualifiedGhostLane = scanner != null
         && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-            scanner, file);
-    java.util.List<String> occurrenceNames = occurrences.stream()
-        .map(occurrence -> annotationType(occurrence.source()))
-        .toList();
+            scanner, file)
+        && (memberName != null
+            || (headerScoped && ownerTypeName != null));
+    java.util.List<String> occurrenceNames = qualifiedGhostLane
+        ? occurrences.stream()
+            .map(occurrence -> annotationType(occurrence.source()))
+            .toList()
+        : null;
     // #246 item B (the memberTypeShadowsImport pattern, JLS 6.4.1/6.3):
     // a simple spelling admits only when the name BINDS to the import
     // at the occurrence's scope. A MEMBER type with the annotation's
@@ -137,8 +171,10 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
                 // The qualified GHOST guard: the parsed
                 // view must BACK the raw qualified occurrence on the
                 // escape lane — the FULL canonical name matched,
-                // count-compared; the null-member lane keeps the
-                // pre-guard behavior.
+                // count-compared; the member-anchored form for
+                // method blocks, the owner-anchored form for header
+                // blocks; off-lane callers keep the pre-guard
+                // behavior (the receipted residual).
                 && (!qualifiedGhostLane
                     || EscapeMemberCorrespondence
                         .parsedQualifiedAnnotationBacksOccurrenceMemoized(
