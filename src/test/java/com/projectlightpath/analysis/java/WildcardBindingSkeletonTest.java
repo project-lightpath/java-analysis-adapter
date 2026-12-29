@@ -865,13 +865,13 @@ final class WildcardBindingSkeletonTest {
   /**
    * The SPRING route lanes' self-suppression pin (the in-tree liveness
    * receipt for the no-term Spring class lane and the inert Spring
-   * branches of the route-path and media gates): each of the three
-   * enumerated Spring route shapes on the unresolved single-static
-   * root mints NOTHING — the scanner-backed route-annotation
-   * ENUMERATION drops the qualified mapping upstream of the value
-   * chains (a DIFFERENT consult from the null-scanner
-   * condition-VALUES chain, which admits — the FCPV trigger fires
-   * before that supply for exactly that reason). The
+   * branches of the route-path and media gates): all four qualified
+   * Spring route shapes on the unresolved single-static root mint
+   * NOTHING — the scanner-backed route-annotation ENUMERATION drops
+   * the qualified mapping upstream of the value chains (a DIFFERENT
+   * consult from the null-scanner condition-VALUES chain, which
+   * admits — the FCPV trigger fires before that supply for exactly
+   * that reason). The
    * fully-simple control proves the scan is alive: the import's mere
    * presence never suppresses — only the qualified spellings' drop
    * does. When the enumeration's drop behavior ever changes, this
@@ -932,6 +932,29 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts simple = springRoutes(temp, simpleRoot);
     assertRoutePaths(simple, CALLEE, List.of("/api/items"));
+
+    // The METHOD-qualified-only shape - the receipt the media and path
+    // gates' Spring-branch inertness citations name: with only the
+    // method mapping qualified, the enumeration drops it upstream and
+    // the method lane's gates never see a live Spring shape.
+    Path qualifiedMethodRoot = root("spring-unresolved-qualified-method");
+    write(qualifiedMethodRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "import static lib.Constants.org;\n"
+            + "@RestController\n"
+            + "@RequestMapping(\"/api\")\n"
+            + "public class Usage {\n"
+            + "  @org.springframework.web.bind.annotation.GetMapping(\"/items\")"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts qualifiedMethod = springRoutes(temp, qualifiedMethodRoot);
+    assertRoutePaths(qualifiedMethod, CALLEE, List.of());
+    assertTrue(qualifiedMethod.diagnostics().isEmpty(),
+        "the method-qualified-only self-suppression is silent (the "
+            + "scan-channel receipt): " + qualifiedMethod.diagnostics());
   }
 
   /**
