@@ -972,7 +972,11 @@ class JavacQualifierDeclineAuthorityTest {
         .findFirst().orElseThrow();
     assertTrue(twinPoint.parameters().get(0).qualifiers()
             .stream().anyMatch(q -> q.equals("Named:special")),
-        "the clean twin mints the qualified canonical beside the simple: "
+        "the clean twin mints the qualified canonical: "
+            + twinPoint.parameters());
+    assertTrue(twinPoint.parameters().get(0).qualifiers()
+            .stream().anyMatch(q -> q.equals("Qualifier:q")),
+        "the clean twin keeps the simple qualifier beside it: "
             + twinPoint.parameters());
     assertFalse(twinPoint.qualifierAbstention().present(),
         "the clean twin attaches no abstention: " + twinPoint);

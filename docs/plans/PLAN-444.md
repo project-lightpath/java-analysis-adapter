@@ -99,6 +99,8 @@ fallback lane's families were the laxer walk's):
 - `raws.size() != textual.size()` (misaligned malformed-parameter text,
   the `(*)` arity family): keeps `ParametersOutcome.textual` — RECEIPTED
   RESIDUAL R1 (§8): the aggregation identity requires index alignment.
+  [SUPERSEDED by §9.6/§9.7/§9.8 — see §9.9: the implemented design
+  voices the site-level decline; R1's remainder is R9.]
 - Quarkus (`guarded=false`): the consult's unguarded arm keeps the
   receipted null-file mint on the parameter lane — pinned by C9 (the
   existing `quarkusArmKeepsTheQualifiedNamedMintOnEscapeFiles`, JQDAT:596,
@@ -154,6 +156,8 @@ qualifier family's :152-158, keeps it out of every other family).
 Home: `JavacQualifierDeclineAuthorityTest` (the issue-named pin's home;
 @Isolated @SAME_THREAD; the qualifier-decline authority lane). No
 existing cell is edited except C1 (the issue-named pin; plan-sanctioned).
+[SUPERSEDED by §9.7.1 — see §9.9: the misaligned cell is also amended
+in place under the retry.]
 
 - **C1 RED — AMEND `parameterPathPinsTheSilentQualifiedDrop`**: keep the
   fail-closed family assertion and the twin control; ADD the signal:
@@ -199,7 +203,9 @@ existing cell is edited except C1 (the issue-named pin; plan-sanctioned).
   synthesis never runs beside an authoritative mirror answer.
 - **C7 KEEPER — NEW misalignment residual**: a raw that parses to zero
   parameters (a trailing `@Deprecated` raw) keeps the textual outcome
-  (no abstention) — R1's boundary pin.
+  (no abstention) — R1's boundary pin. [SUPERSEDED by §9.7.1 — see
+  §9.9: the cell is amended to the VOICED expectations under the
+  retry; R1's remainder is R9.]
 - **C8 RED — NEW method arm**: `@Autowired` setter with the qualified
   canonical parameter on the escape file, flag off — the method arm
   hardcodes `allowIndex=true` (InjectionMemberScanning:279-280), so
@@ -361,6 +367,8 @@ REFACTOR/EVIDENCE commits per AGENTS TDD.
 
 - **R1** misaligned raws (C7): the aggregation identity requires index
   alignment; the malformed-parameter family keeps the textual answer.
+  [SUPERSEDED — see §9.9: the implemented design voices the site-level
+  decline for every declining shape; the no-decline remainder is R9.]
 - **R2** import-position-escape over-decline: inherited from the JFQF
   blanket detector (JFQF:202-205), now also on the parameter fallback
   lane. CONFIRMED by a two-sided probe: a file whose ONLY escape sits
@@ -465,7 +473,9 @@ is the corrected delivery under the full resolution-loop discipline.
   API) and asserts the site voice beside it; the flag-off arm asserts
   the fallback-lane voice. The illegal P2 shape is DROPPED (the legal
   shape covers both lanes; the uncompilable-source degradation path is
-  a follow-up row).
+  a follow-up row). [SUPERSEDED by §9.6.2/§9.7.1 — see §9.9: the P2
+  cell is RETAINED and amended in place; the degradation-lane flip is
+  pinned, not dropped.]
 - `quarkusMisalignedLaneVoicesTheGuardIndependentDecline`: the LEGAL P1
   shape with the declared `Named$Other` (the guard-independent
   truncated capture) — the site voice on the unguarded lane, the
@@ -573,15 +583,17 @@ RED commit; KEEPERs verified passing pre-change per the TDD rule.
 | 9 | The Spring twin (no escape → mint, no abstention) | the twin arm | the twin's assertions | |
 | 10 | The Quarkus well-formed twin | the twin arm | the twin's assertions | |
 | 11 | The P2 flip (degradation lane voices) | the P2 cell | both-flag assertions | |
-| 12 | The no-decline remainder stays silent (R9) | the remainder shape | the two-decline probe's control arm | |
+| 12 | The no-decline remainder stays silent (R9) | the remainder shape | the escape-free twin's present()-false assertion | |
 | 13 | The Quarkus escape-class non-firing | the escape control cell | the control's assertions | |
 | 14 | The fact-level cap + attributes | the P1 cell's fact arm | UNRESOLVED + attribute assertions | |
-| 15 | The first-only rule's rationale | §9.6.5 | the two-decline P1 probe | |
+| 15 | The first-only rule's rationale | §9.6.5 + the composition cell | the composition cell's plain-member assertion | |
+| 16 | The composition: two declines, one coarse signal | the composition cell | the plain (2) member + code assertions | |
+| 17 | The method-arm merge flows the voice | the method-arm cell | `demo.MethodArmConsumer#setGreeter(2)` member assertion | |
 
 **R9 (supersedes R1's remainder)**: a misaligned shape with NO
 declining raw keeps the silent textual outcome — benign (nothing was
-dropped); receipted here, pinned by the two-decline probe's control
-arm.
+dropped); receipted here, pinned by the escape-free twin's
+present()-false assertion.
 
 ### 9.7 The plan-review round-2 amendments (seven findings folded)
 
@@ -639,8 +651,10 @@ its escape-free twin [KEEPER]; the retained P2 degradation-lane cell
 misaligned cell [RED]; the Quarkus P1+$Other capture-decline cell
 [RED]; its well-formed twin [KEEPER]; the Quarkus escape-class control
 [KEEPER]; the truncated twin [KEEPER]; plus the pre-existing suite.
+[The roster arithmetic is corrected by §9.8 F4: NINE misaligned-slice
+cells — 5 RED, 4 KEEPER — plus one scratch probe.]
 Coverage-map rows 16 (the composition cell) and 17 (the method-arm
-cell) added.
+cell) added — written into the §9.8 table below per F3.
 
 ### 9.8 The round-3 amendments (six findings folded; the final spec)
 
@@ -716,7 +730,8 @@ shape cell is a follow-up.
 
 **R13**: the zero-parse early return (FrameworkInjectionScanning's
 textual.isEmpty() exit): a shape whose raws are non-empty but ALL
-blank-parse bypasses the misaligned voice entirely and the arms'
-!parameters.isEmpty() guards drop the point — no fact, no channel.
-The row-6 problem class (no fact → no per-fact channel); named for the
-follow-up ledger, out of this slice's scope.
+blank-parse (the ZERO-PARSE family — distinct from P2's some-raws
+blank-parse, which fires the misaligned voice) bypasses the voice
+entirely and the arms' !parameters.isEmpty() guards drop the point —
+no fact, no channel. The row-6 problem class (no fact → no per-fact
+channel); named for the follow-up ledger, out of this slice's scope.

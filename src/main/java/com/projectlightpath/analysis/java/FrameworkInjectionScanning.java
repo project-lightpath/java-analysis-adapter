@@ -397,8 +397,10 @@ final class FrameworkInjectionScanning {
             textual.size(), List.<JavacSourceSymbolIndex.AnnotationInfo>of()));
       }
       // At this point perParameter is empty ONLY when the raw split
-      // misaligns (the (*) arity family): the synthesis above filled
-      // every aligned-empty case, so the alignment test alone decides.
+      // misaligns (the misalignment family — the raw splitter and the
+      // parse disagreeing on the count; a different, overlapping
+      // family from the -1 arity): the synthesis above filled every
+      // aligned-empty case, so the alignment test alone decides.
       if (raws.size() != textual.size()) {
         return misalignedOutcome(site, raws, textual, spring);
       }
