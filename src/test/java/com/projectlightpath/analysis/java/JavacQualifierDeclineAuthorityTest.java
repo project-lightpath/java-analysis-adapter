@@ -2120,12 +2120,11 @@ class JavacQualifierDeclineAuthorityTest {
   }
 
   // ------------------------------------------------------------------
-  // Issue #454 (row 2 of #444): the beanKind kind-decline channel. The
-  // kind consult's escape blindness is fail-closed on the candidate:
-  // the wrong-kind candidate keeps its fallback kind, carries
+  // The beanKind kind-decline channel. The kind consult's escape
+  // blindness is fail-closed on the candidate: the wrong-kind
+  // candidate keeps its fallback kind, carries
   // kind_mirror_unattributed evidence, and the matched fact caps at
-  // UNRESOLVED. PLAN-454's roster K2-K9; the counterfactual twin rides
-  // every decline cell.
+  // UNRESOLVED. Every decline cell carries its counterfactual twin.
   // ------------------------------------------------------------------
 
   @Tag("sootup")
@@ -2415,8 +2414,8 @@ class JavacQualifierDeclineAuthorityTest {
   @Test
   void importPositionEscapeOverDeclinesTheKind()
       throws IOException {
-    // The INHERITED blanket-detector receipt (issue #454: receipt it,
-    // do not re-derive): the escape sits ONLY inside an import - the
+    // The INHERITED blanket-detector over-decline, receipted not
+    // re-derived: the escape sits ONLY inside an import - the
     // facts-gated consult ADMITS the qualified Service (kind Service,
     // the correct answer) - yet the blanket detector fires and the
     // candidate abstains. R2 pinned as designed.

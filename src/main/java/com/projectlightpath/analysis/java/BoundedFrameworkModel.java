@@ -456,8 +456,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // visible, never DEFINITE.
       if (request.matches().stream()
           .anyMatch(candidate -> candidate.qualifierAbstention().present()
-              // Issue #454: the kind-blind candidate's fallback kind is
-              // unproven - the same fail-closed cap, one slot over.
+              // The kind-blind candidate's fallback kind is unproven -
+              // the same fail-closed cap, one slot over.
               || candidate.kindAbstention().present())) {
         return SemanticCallFacts.Certainty.UNRESOLVED;
       }
@@ -868,8 +868,8 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // class-level candidates are not producers, so this sits outside
       // the producer gate.
       attributes.putAll(candidate.qualifierAbstention().qualifierAttributes());
-      // Issue #454: the kind decline rides its own keys - the kind
-      // lookup is a different question from the qualifier families.
+      // The kind decline rides its own keys: the kind lookup is a
+      // different question from the qualifier families.
       attributes.putAll(candidate.kindAbstention().kindAttributes());
       // Issue #202 slice 2: the values declines are fail-closed (empty
       // values) and visible under their own per-kind keys.

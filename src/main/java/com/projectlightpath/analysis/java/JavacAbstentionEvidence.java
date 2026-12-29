@@ -39,9 +39,9 @@ import java.util.Map;
  * {@code qualifier_split_misaligned} is the site-level form — the
  * raw split cannot be index-aligned, the textual families STAND, and
  * the decline caps the fact without emptying anything;
- * {@code kind_mirror_unattributed} (issue #454) keeps the FALLBACK
- * KIND standing — the precedence answer was escape-dropped, the kind
- * value is never re-guessed, and the cap carries the decline. The
+ * {@code kind_mirror_unattributed} keeps the FALLBACK KIND standing
+ * — the precedence answer was escape-dropped, the kind value is never
+ * re-guessed, and the cap carries the decline. The
  * {@code route_*} family
  * ({@code route_values_mirror_unattributed}, issue #209 slice 3) is
  * visibility-only like the pre-existing families: it marks a route
@@ -282,9 +282,9 @@ record JavacAbstentionEvidence(
    * ({@code javacKindAbstention} family): the beanKind consult's
    * escape decline, distinct from the qualifier family because it
    * describes a different lookup (the candidate's kind precedence
-   * consult, not its qualifier families). Fail-closed by contract
-   * (issue #454): the candidate keeps its fallback kind and the
-   * matched fact caps at UNRESOLVED.
+   * consult, not its qualifier families). Fail-closed by contract:
+   * the candidate keeps its fallback kind and the matched fact caps
+   * at UNRESOLVED.
    */
   Map<String, String> kindAttributes() {
     return keyedAttributes("javacKindAbstention");
