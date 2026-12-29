@@ -591,6 +591,22 @@ final class WildcardBindingUniverse {
     if (inheritedMemberHit(scanner, resolved.file(), resolved.declaredName(),
             simpleName, file.packageName(),
             resolved.declarationStart())) {
+      // The own-edges gate (probed: `Ord extends FinalBase` draws
+      // "cannot inherit from final" — the resolved superclass is
+      // error-typed and its inherited member cannot mint a DEFINITE
+      // over rejected source; the H23/18b class). The gate is the
+      // IMMEDIATE-EDGE form: the resolved's own single extends name
+      // resolved and gated (final, kind pairing, cyclic, sealed
+      // consults); an ABSTAINING resolution keeps the walk's
+      // historical discipline (the qualified-head residual — the
+      // member hit stands, never the abstention-reject). Runs on
+      // the HIT PATH ONLY; the null-guarded copy of the threaded
+      // set bounds the arc.
+      Set<String> guarded = new HashSet<>(
+          inProgress == null ? java.util.Set.of() : inProgress);
+      if (resolvedOwnEdgeProvenInvalid(scanner, resolved, guarded)) {
+        return WildcardBindingResolution.Verdict.UNPROVABLE;
+      }
       return WildcardBindingResolution.Verdict.SHADOWED;
     }
     if (names.size() > 1 || implementsClause) {
@@ -607,6 +623,83 @@ final class WildcardBindingUniverse {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
     return null;
+  }
+
+  /**
+   * The walk lane's immediate own-edges gate (probed: `Ord extends
+   * FinalBase` is javac-rejected — the resolved superclass is
+   * error-typed and its inherited member cannot mint a DEFINITE).
+   * The resolved's own extends clause parsed (facts-first, the
+   * shared reader); a parseable SINGLE name resolved and gated
+   * through the shared immediate-edge gates. The ABSTAINING
+   * resolution splits by the name's shape: a DOTTED head keeps the
+   * member hit (the cross-file qualified-head residual, the P17
+   * control's pin); a SIMPLE name whose same-package source
+   * declaration is FINAL rejects (the resolution layer's own final
+   * gate caused the abstention — the javac-rejected edge class).
+   * An implements-bearing or multi-name clause keeps the hit (the
+   * walk's own 4-before-4b ordering governs those shapes).
+   */
+  private static boolean resolvedOwnEdgeProvenInvalid(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType resolved,
+      Set<String> guarded) {
+    SourceMetadataScannerState.TypeInfo info = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(resolved.file())) {
+      if (type.start() == resolved.declarationStart()) {
+        info = type;
+        break;
+      }
+    }
+    if (info == null) {
+      return false;
+    }
+    ExtendsClause clause =
+        extendsClauseOfDeclaration(resolved.file(), info);
+    if (!clause.present() || clause.implementsClause()
+        || clause.names().size() != 1) {
+      return false;
+    }
+    String superName = clause.names().get(0);
+    WildcardBindingUniverse.TypeResolution superResolution =
+        fullUniverseTypeFile(scanner, resolved.file(),
+            resolved.declaredName(), superName, guarded);
+    if (superResolution.abstain()
+        || superResolution.resolved() == null) {
+      return simpleNameAbstentionIsFinal(scanner, resolved, superName);
+    }
+    return !WildcardBindingSuppliers.inheritedEdgeGatesValid(
+        scanner, resolved, superResolution.resolved(), guarded);
+  }
+
+  /**
+   * The abstaining-arm discriminator: a DOTTED name keeps the member
+   * hit (the cross-file qualified-head residual); a SIMPLE name
+   * whose same-package source declaration is FINAL rejects — the
+   * resolution layer's final gate is what abstained, and the edge
+   * is javac-rejected.
+   */
+  private static boolean simpleNameAbstentionIsFinal(
+      SourceMetadataScanner scanner,
+      WildcardBindingUniverse.ResolvedType resolved, String name) {
+    if (name.indexOf('.') >= 0) {
+      return false;
+    }
+    for (SourceMetadataScannerState.SourceFile walked
+        : walkedSources(scanner)) {
+      if (!walked.packageName().equals(resolved.file().packageName())) {
+        continue;
+      }
+      for (SourceMetadataScannerState.TypeInfo type
+          : SourceMetadataScanner.typeDeclarations(walked)) {
+        if (name.equals(type.name())
+            && superclassIsFinal(walked, type.start())) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   /**
@@ -1903,6 +1996,21 @@ final class WildcardBindingUniverse {
     // behavior identical, shared with the walk edge).
     if (!edgeKindPermitsAdmit(scanner, file, enclosingDeclared,
         resolved, inProgress)) {
+      return TypeResolution.abstainOf();
+    }
+    // The own-edges gate (probed: Mid extends FinalBase — the
+    // resolved superclass is error-typed and its member cannot mint
+    // a hit over rejected source; the H26 class). The IMMEDIATE-EDGE
+    // form, shared with the walk lane's hit-path gate: the
+    // resolved's own single extends name resolved and gated; an
+    // ABSTAINING resolution keeps the historical discipline (the
+    // qualified-head residual — never the abstention-reject). Runs
+    // unconditionally before the member read; the null-guarded copy
+    // of the threaded set bounds the arc.
+    Set<String> ownEdgesGuarded = new HashSet<>(
+        inProgress == null ? java.util.Set.of() : inProgress);
+    if (resolvedOwnEdgeProvenInvalid(scanner, resolved,
+        ownEdgesGuarded)) {
       return TypeResolution.abstainOf();
     }
     List<SourceMetadataScannerState.TypeInfo> members =
@@ -6705,6 +6813,17 @@ final class WildcardBindingUniverse {
       return importBearingTextPresent(file);
     }
     for (PermitsAstIndex.ImportFact fact : facts) {
+      if (fact.errorSentinel()) {
+        // The T-5/R18-5 mirror: a MALFORMED import leaves the member
+        // names unenumerable — the arm retains name-independently
+        // (the CU is error-typed; the shape is the
+        // escapedKeywordImportYieldsErrorSentinel receipt; the
+        // sentinel's own form flags are an error state, so the scan
+        // does not trust them).
+        return true;
+      }
+    }
+    for (PermitsAstIndex.ImportFact fact : facts) {
       if (!fact.staticImport() || fact.errorSentinel()) {
         continue;
       }
@@ -6714,11 +6833,12 @@ final class WildcardBindingUniverse {
         String simple = lastDot < 0 ? qualified
             : qualified.substring(lastDot + 1);
         if (qualifier.equals(simple)) {
-          return true;
+          return singleStaticImportNamesType(scanner, qualified,
+              qualifier, file.packageName());
         }
       } else {
         if (staticOnDemandPrefixDeclaresMember(scanner, qualified,
-            qualifier)) {
+            qualifier, file.packageName())) {
           return true;
         }
       }
@@ -6727,37 +6847,144 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * True when the static-on-demand prefix type declares a MEMBER
-   * named the qualifier — the prefix type is found in the WALKED
-   * sources by its dotted form, and its member declarations are
-   * checked positionally (the member's enclosing render contains the
-   * prefix's last segment).
+   * The single-static-import arm's member-KIND gate (javac-probed
+   * clean beside a legal named-module hierarchy): a static import of
+   * a TYPE member puts the type name in scope and blocks the package
+   * reading; a static FIELD import puts a VARIABLE in scope — fields
+   * never affect the package-or-type-name classification (JLS 6.5.2)
+   * and the legal package reading must proceed. An import naming NO
+   * member makes the CU error-typed (retain); a BINARY-ONLY prefix
+   * leaves the member kind unknown (retain — fail-closed). METHOD
+   * members ride the same unknown-kind residual (the field reader
+   * cannot see them; the over-retain is the safe direction).
+   */
+  private static boolean singleStaticImportNamesType(
+      SourceMetadataScanner scanner, String qualified, String qualifier,
+      String importerPackage) {
+    int lastDot = qualified.lastIndexOf('.');
+    String prefixFqn = lastDot <= 0 ? ""
+        : qualified.substring(0, lastDot);
+    WildcardBindingUniverse.ResolvedType prefix =
+        resolveDotted(scanner, prefixFqn);
+    if (prefix == null) {
+      return true;
+    }
+    if (!directMembersOf(prefix.file(), prefix.declaredName(),
+            prefix.declarationStart(), qualifier).isEmpty()) {
+      return true;
+    }
+    return !WildcardBindingSuppliers.accessibleStaticFieldOnPrefix(
+        scanner, prefix.file(), prefix.declaredName(), qualifier,
+        importerPackage);
+  }
+
+  /**
+   * True when the static-on-demand prefix type supplies a TYPE
+   * member named the qualifier (javac-probed clean beside a legal
+   * named-module hierarchy for every REJECT arm): the prefix is
+   * resolved by DECLARATION IDENTITY — an unrelated similarly-named
+   * declaration never passes a render-substring match (JLS 7.5.4:
+   * the import selects members of the NAMED type); the member must
+   * be DIRECTLY declared in the prefix, STATIC-IMPORT ELIGIBLE (the
+   * P2c predicate — an explicitly static member, an
+   * interface/enum/record member, or a member enclosed by an
+   * interface; JLS 8.10/9.5), and ACCESSIBLE from the importer
+   * (static-on-demand imports include only accessible static
+   * members — a private or non-static member class is silently not
+   * imported and the legal package reading stays). NO type member:
+   * the import silently imports nothing for the name (a field of
+   * the name never affects the classification) — FALSE. MULTIPLE
+   * type members: an ambiguous declaration — retain. A BINARY-ONLY
+   * prefix retains (fail-closed, the existing binary-lane receipt).
    */
   private static boolean staticOnDemandPrefixDeclaresMember(
-      SourceMetadataScanner scanner,
-      String prefixQualified, String qualifier) {
-    String lastSegment =
-        prefixQualified.substring(prefixQualified.lastIndexOf('.') + 1);
-    for (SourceMetadataScannerState.SourceFile walked
-        : walkedSources(scanner)) {
-      for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(walked)) {
-        if (!qualifier.equals(type.name())) {
-          continue;
-        }
-        String render = SourceMetadataScanner.typeContaining(
-            walked, type.start());
-        // The member's render ends with $qualifier and its
-        // enclosing chain contains the prefix's last segment as a
-        // level — the simple positional check: the render contains
-        // the prefix type's simple name as the immediate encloser.
-        if (render.endsWith("$" + qualifier)
-            && render.contains(lastSegment)) {
-          return true;
-        }
+      SourceMetadataScanner scanner, String prefixQualified,
+      String qualifier, String importerPackage) {
+    WildcardBindingUniverse.ResolvedType prefix =
+        resolveDotted(scanner, prefixQualified);
+    if (prefix == null) {
+      return true;
+    }
+    // The error-typed-prefix conjunct: a prefix whose own header
+    // carries parse errors makes the whole compilation rejected —
+    // the arm retains. Missing facts proceed with the textual reads
+    // (the conjunct fires only on a POSITIVE error fact).
+    PermitsAstIndex.TypeFacts prefixFacts =
+        parsedFactsAt(prefix.file(), prefix.declarationStart());
+    if (prefixFacts != null && prefixFacts.parseErrorsInHeader() > 0) {
+      return true;
+    }
+    List<SourceMetadataScannerState.TypeInfo> members =
+        directMembersOf(prefix.file(), prefix.declaredName(),
+            prefix.declarationStart(), qualifier);
+    if (members.size() > 1) {
+      return true;
+    }
+    if (members.size() == 1) {
+      SourceMetadataScannerState.TypeInfo member = members.get(0);
+      return WildcardBindingSuppliers.staticEligible(prefix.file(), member)
+          && WildcardBindingSuppliers.importableToImporter(
+              prefix.file(), member, importerPackage)
+          && WildcardBindingSuppliers.prefixAccessibleToImporter(
+              prefix.file(), member.start(), importerPackage);
+    }
+    // NO direct member: the ONE-LEVEL inherited consult (JLS 7.5.4
+    // includes inherited members; probed — the prefix's superclass's
+    // member of the name binds and javac rejects the entry). The
+    // prefix's clause must be a parseable SINGLE extends name.
+    SourceMetadataScannerState.TypeInfo prefixInfo = null;
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(prefix.file())) {
+      if (type.start() == prefix.declarationStart()) {
+        prefixInfo = type;
+        break;
       }
     }
-    return false;
+    if (prefixInfo == null) {
+      return true;
+    }
+    ExtendsClause clause =
+        extendsClauseOfDeclaration(prefix.file(), prefixInfo);
+    if (!clause.present() || clause.implementsClause()
+        || clause.names().size() != 1) {
+      // A present-but-unenumerable clause (multi-name, implements,
+      // or the empty slice) retains; a genuinely clauseless prefix
+      // provably declares no further hierarchy — the miss admits.
+      return clause.present() || clause.implementsClause();
+    }
+    WildcardBindingUniverse.TypeResolution superResolution =
+        fullUniverseTypeFile(scanner, prefix.file(),
+            prefix.declaredName(), clause.names().get(0), null);
+    if (superResolution.abstain()
+        || superResolution.resolved() == null) {
+      // The one-level superclass unresolvable or ambiguous — the
+      // member set is unenumerable; retain.
+      return true;
+    }
+    WildcardBindingUniverse.ResolvedType superType =
+        superResolution.resolved();
+    List<SourceMetadataScannerState.TypeInfo> superMembers =
+        directMembersOf(superType.file(), superType.declaredName(),
+            superType.declarationStart(), qualifier);
+    if (superMembers.isEmpty()) {
+      // The S3 miss-path partition: a further hierarchy makes the
+      // inherited set unenumerable (the transitively inherited
+      // member is beyond the one-level rule; probed — javac rejects
+      // the shape) — retain; a clauseless superclass provably
+      // declares no type member of the name — the miss admits.
+      return deeperHierarchyAbstains(superType);
+    }
+    if (superMembers.size() > 1) {
+      return true;
+    }
+    SourceMetadataScannerState.TypeInfo inherited =
+        superMembers.get(0);
+    return WildcardBindingSuppliers.staticEligible(
+            superType.file(), inherited)
+        && WildcardBindingSuppliers.importableToImporter(
+            superType.file(), inherited, importerPackage)
+        && WildcardBindingSuppliers.prefixAccessibleToImporter(
+            superType.file(), inherited.start(), importerPackage);
   }
 
   /**
@@ -6948,6 +7175,14 @@ final class WildcardBindingUniverse {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String qualifier) {
+    // The IMPLICIT java.lang on-demand import (JLS 7.5.1) runs FIRST:
+    // the binding needs NO import statement, so neither the facts
+    // enumeration nor the null-facts fail-closed can gate it. The
+    // type-first classification (JLS 6.5.2) binds the qualifier to a
+    // java.lang type before any package interpretation.
+    if (javaLangTypeBindsQualifier(qualifier)) {
+      return true;
+    }
     List<PermitsAstIndex.ImportFact> facts =
         SourceMetadataScannerFileExtracts.importFacts(file);
     if (facts == null) {
@@ -6958,24 +7193,109 @@ final class WildcardBindingUniverse {
       // on-demand package.
       return importBearingTextPresent(file);
     }
-    Set<String> onDemandPackages = new HashSet<>();
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      if (fact.errorSentinel()) {
+        // The non-static sentinel twin: a MALFORMED import leaves
+        // the imported names unenumerable — the arm retains
+        // name-independently (the CU is error-typed; the sentinel's
+        // form flags are an error state, untrusted).
+        return true;
+      }
+    }
+    Set<String> onDemandNames = new HashSet<>();
     for (PermitsAstIndex.ImportFact fact : facts) {
       if (!fact.staticImport() && fact.onDemand()
           && !fact.errorSentinel()) {
-        onDemandPackages.add(fact.qualifiedName());
+        onDemandNames.add(fact.qualifiedName());
       }
     }
-    if (onDemandPackages.isEmpty()) {
+    if (onDemandNames.isEmpty()) {
       return false;
     }
+    for (String onDemandName : onDemandNames) {
+      // TYPE-PREFIX first (JLS 7.5.2/6.5.2): a type-import-on-demand
+      // from a TYPE brings in its ACCESSIBLE member types — the type
+      // name beats the package interpretation, so a resolved type
+      // prefix NEVER falls back to a package reading for that name.
+      WildcardBindingUniverse.ResolvedType typePrefix =
+          resolveDotted(scanner, onDemandName);
+      if (typePrefix != null) {
+        if (typeOnDemandMemberBinds(typePrefix, qualifier,
+            file.packageName())) {
+          return true;
+        }
+        continue;
+      }
+      // The PACKAGE reading (the top-level-only rule, unchanged).
+      if (packageOnDemandBinds(scanner, onDemandName, qualifier)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The type-import-on-demand member consult (JLS 7.5.2/6.5.2): the
+   * resolved type prefix's accessible MEMBER TYPES of the qualifier
+   * name. No member of the name: this import binds nothing for the
+   * qualifier. Multiple members: an ambiguous declaration (retain).
+   */
+  private static boolean typeOnDemandMemberBinds(
+      WildcardBindingUniverse.ResolvedType typePrefix, String qualifier,
+      String importerPackage) {
+    List<SourceMetadataScannerState.TypeInfo> members =
+        directMembersOf(typePrefix.file(), typePrefix.declaredName(),
+            typePrefix.declarationStart(), qualifier);
+    if (members.size() > 1) {
+      return true;
+    }
+    return members.size() == 1
+        && WildcardBindingSuppliers.prefixAccessibleToImporter(
+            typePrefix.file(), members.get(0).start(), importerPackage);
+  }
+
+  /**
+   * The package-reading consult (the top-level-only rule, unchanged
+   * from the pre-CR6 shape): an on-demand import naming a PACKAGE
+   * brings in its top-level types only (probed H6/G1 — a nested
+   * member renders Owner$name and never matches).
+   */
+  private static boolean packageOnDemandBinds(
+      SourceMetadataScanner scanner, String onDemandName,
+      String qualifier) {
     for (SourceMetadataScannerState.SourceFile walked
         : walkedSources(scanner)) {
-      if (onDemandPackages.contains(walked.packageName())
+      if (onDemandName.equals(walked.packageName())
           && declaresTopLevelNamed(walked, qualifier)) {
         return true;
       }
     }
     return false;
+  }
+
+  /**
+   * The IMPLICIT java.lang on-demand import (JLS 7.5.1) consulted
+   * through JDK type resolution (javac-probed: `p.Base permits
+   * Thread.Child` with a top-level `Thread.Child` and no explicit
+   * imports is "cannot find symbol" — the qualifier binds to
+ * java.lang.Thread first, JLS 6.5.2, and the member reading
+   * errors before any package interpretation). Shadowing needs no
+   * exclusion here: a same-package top-level declaration of the
+   * name is IN SCOPE (JLS 6.4.1) and fires the guard's earlier
+   * same-file/on-demand arms before this consult runs — the arm
+   * only ever sees qualifiers no walked-source declaration binds.
+   */
+  private static boolean javaLangTypeBindsQualifier(String qualifier) {
+    if (qualifier.isEmpty() || qualifier.indexOf('.') >= 0) {
+      return false;
+    }
+    try {
+      Class.forName("java.lang." + qualifier, false,
+          ClassLoader.getPlatformClassLoader());
+    } catch (ClassNotFoundException | LinkageError unavailable) {
+      return false;
+    }
+    return true;
   }
 
   /**
