@@ -189,3 +189,13 @@ read zero new actionable findings before push.
   ledger).
 - **R5** `sourceAnnotations`'s designed miss (PLAN-444 §5 row 4)
   keeps its census receipt — unchanged by this slice.
+- **R6** no CR-1 analogue for the kind family (ensemble probe, the
+  1/4 HIGH refuted): a kind-declined competitor removed by the
+  qualifier filter is removed on TRUE MERITS — its qualifier set is
+  known (kind empties nothing), so its ineligibility is proven and
+  the clean winner's fact is truthfully DEFINITE (probed: qualifier-
+  requested injection, kind-blind competitor with a known mismatched
+  qualifier, binding rows present → `demo.CleanBean` at DEFINITE). The
+  CR-1 capture at `BoundedFrameworkModel:243-244` stays
+  qualifier-only by design; adding kind there would downgrade provable
+  facts.
