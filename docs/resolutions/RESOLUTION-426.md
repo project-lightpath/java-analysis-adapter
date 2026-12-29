@@ -15,27 +15,20 @@ direct responses, never this register).
 | 2 | 302d942e | 16 | 3 | 16 OPEN - MONOTONICITY FULL STOP #1 (owner acked continue) | 0 HIGH + 2 MEDIUM doc-drift + 14 LOW (prose/perf/style/test); all four runs finding |
 | 3 | f8879b39 | 10 | 1 | 0 (all fixed/dispositioned, FIX_04) | 0 HIGH + 4 MEDIUM perf/bug (one root) + 6 LOW; the count FELL |
 | 4 | 2593bbf7 | 10 | 1 | 0 (all fixed/dispositioned, FIX_05) | 0 HIGH + 2 MEDIUM (test/maint) + 8 LOW; flat; classes all prose/hygiene/test |
-| 5 | 2593bbf7 (pre-batch) | 18 | 2 | 18 OPEN - MONOTONICITY FULL STOP #2 | 0 HIGH + 7 MEDIUM (6 the suppression-cell silence family, 1 the Quarkus twin) + 11 LOW |
+| 5 | 2593bbf7 (pre-batch) | 18 | 2 | 18 OPEN - MONOTONICITY FULL STOP #2 (owner acked continue) | 0 HIGH + 7 MEDIUM (6 the suppression-cell silence family, 1 the Quarkus twin) + 11 LOW |
+| 6 | b5106ba1 | 7 | 0 | 0 (FIX_07) | 0 HIGH + 3 MEDIUM (the flag-off escape-arm pin, the Quarkus twin's dir, the FCPV re-derivation) + 4 LOW; the count FELL |
+| 7 | 3f3ef076 | 12 | 1 | 12 raw / 8 post-absorption - MONOTONICITY FULL STOP #3 | 1 HIGH (my own FIX_07 applicationClasses path mismatch) + 4 MEDIUM + 7 LOW; 4 standing re-derivations absorbed (declinedRows x1, mirror-named x1, consumed-canonical x2); MAJORITY FIX-INDUCED - the past-the-fixed-point signal |
 
-**TERMINAL STATE (round 5): the monotonicity guard FIRED a second
-time** — findings_new rose 10 → 18 post-disposition. The blame-based
-classification: the majority FIX-INDUCED on FIX_04/FIX_05's own ~190
-lines (the flag-off cell's asymmetric condition half; the battery's
-duplicate escape arm; the baseline JSON's broken fingerprint ordering;
-the helper's repositoryRoot/applicationClasses divergences; the
-comment's false parity claim) plus RE-DERIVED standing-receipt classes
-(the declinedRows eagerness x3 — the round-3 refutation; the
-mirror-named codes x1 — the FIX_05 channel receipt; the
-fixture-duplication ask x1 — the scannerFor convention) plus one
-CONTRADICTORY-ASK family (the suppression cells' bare-[] assertions:
-round 2 demanded their removal as vacuous, round 5 demands the
-artifact pin back — resolved by the family's ACTUAL convention,
-facts.diagnostics().isEmpty(), which neither round's ask named) and
-one legitimate gap (the Quarkus unconditioned twin — the plan's own
-both-frameworks claim has no Quarkus cell). Severity: zero HIGHs for
-three consecutive rounds; classes all prose/hygiene/test — zero
-architecture/grammar. Escalated to the owner; the loop is PAUSED
-pending arbitration.
+**TERMINAL STATE (round 7): the monotonicity guard FIRED a third
+time** (post-absorption 7 -> 8, rising) AND the fixed-point signal
+fired (the majority of round 7's findings are fix-induced on the
+FIX_06/07 surface: the HIGH is my own path mismatch; the rest are the
+missing inertness receipt comment, the duplicated constant x2, two
+javadoc precision claims, the bundled flag-off cell). Four standing
+re-derivations absorbed (the declinedRows eagerness - 5th; the
+mirror-named codes - 5th, now 2/4; the consumed-canonical class -
+3rd/4th). Escalated to the owner with the fixed-point trend; the loop
+is PAUSED pending arbitration. Round budget: 7 of 12 recorded.
 
 ## Fix commits
 
