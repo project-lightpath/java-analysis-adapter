@@ -3763,7 +3763,9 @@ final class WildcardBindingUniverse {
    * The bare-Target binding resolution (JLS 6.4.1): the unit's
    * single-type Target imports DECIDE it — the {@code
    * java.lang.annotation.Target} import establishes the real
-   * meta-annotation outright (P2b's receipt: javac honors no other\n   * spelling — a foreign Target import never yields a legal admit\n   * shape, so it is UNPROVEN, fail-closed); DISTINCT
+   * meta-annotation outright (P2b's receipt: javac honors no other
+   * spelling — a foreign Target import never yields a legal admit
+   * shape, so it is UNPROVEN, fail-closed); DISTINCT
    * competing imports are javac-rejected and an import CYCLE
    * retains (fail-closed). With NO Target import the binding is
    * OPEN: a same-package top-level Target of ANY kind shadows it
@@ -3783,6 +3785,11 @@ final class WildcardBindingUniverse {
           || !index.packagesDeclaringAnyTarget
               .contains(declaringPackage)
               && onDemandTargetSupplyEstablished(index, declaringFile);
+    }
+    if (!fact.simpleTargetSpelling()) {
+      // A QUALIFIED spelling decides its own binding (JLS 6.5) — the
+      // unit's Target imports never reach it.
+      return true;
     }
     if (imports.size() > 1) {
       return false;

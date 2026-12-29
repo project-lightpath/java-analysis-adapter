@@ -177,7 +177,7 @@ final class PermitsAstIndex {
   record AnnotationTargetFact(
       String simpleName, String dottedName, String relativeDotted,
       boolean typeUseTargeted, boolean openSimpleTarget,
-      List<String> importedTargetFqns) {}
+      boolean simpleTargetSpelling, List<String> importedTargetFqns) {}
 
   /**
    * One import declaration, tree-extracted: staticImport from
@@ -406,11 +406,13 @@ final class PermitsAstIndex {
         relative = dotted.substring(pkg.length() + 1);
       }
       boolean[] openSimpleTarget = { false };
+      boolean[] simpleSpelling = { false };
       boolean typeUse = targetsTypeUse(declaration,
           unitDeclaresTarget, importedTargetFqns,
-          openSimpleTarget);
+          openSimpleTarget, simpleSpelling);
       targets.add(new AnnotationTargetFact(simple, dotted, relative,
-          typeUse, openSimpleTarget[0], importedTargetFqns));
+          typeUse, openSimpleTarget[0], simpleSpelling[0],
+          importedTargetFqns));
     }
     for (Tree member : declaration.getMembers()) {
       collectAnnotationTargets(member, cut, dotted + ".", pkg,
@@ -729,7 +731,7 @@ final class PermitsAstIndex {
   private static boolean targetsTypeUse(ClassTree declaration,
       boolean unitDeclaresTarget,
       List<String> importedTargetFqns,
-      boolean[] openSimpleTarget) {
+      boolean[] openSimpleTarget, boolean[] simpleSpelling) {
     for (AnnotationTree annotation
         : declaration.getModifiers().getAnnotations()) {
       String type = annotationTypeSpelling(annotation.getAnnotationType());
@@ -745,6 +747,7 @@ final class PermitsAstIndex {
       }
       for (Tree argument : annotation.getArguments()) {
         if (readsTypeUse(argument)) {
+          simpleSpelling[0] = type.equals("Target");
           return true;
         }
       }
