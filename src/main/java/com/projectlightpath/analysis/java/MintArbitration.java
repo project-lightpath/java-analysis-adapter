@@ -458,7 +458,7 @@ final class MintArbitration {
     // text) never admits. Fires only on the facts-gated escape lane;
     // a live occurrence is parse-backed and the admit stands.
     if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(scanner, file)
-        && !EscapeResolutionConsult.parsedAnnotationBacksOccurrenceMemoized(
+        && !EscapeMemberCorrespondence.parsedAnnotationBacksOccurrenceMemoized(
             scanner, file, owner, null, simpleName, 1)) {
       return false;
     }

@@ -447,7 +447,7 @@ final class WildcardBindingResolution {
       if (definite == Verdict.PROVEN_CANONICAL
           && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
               scanner, file)
-          && !EscapeResolutionConsult.parsedAnnotationBacksOccurrenceMemoized(
+          && !EscapeMemberCorrespondence.parsedAnnotationBacksOccurrenceMemoized(
               scanner, file, site.owner(),
               site.method() == null ? null : site.method().name(),
               simpleName,
