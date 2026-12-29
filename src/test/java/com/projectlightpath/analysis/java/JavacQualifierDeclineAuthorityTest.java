@@ -2505,8 +2505,8 @@ class JavacQualifierDeclineAuthorityTest {
     // never re-deriving precedence from the same blind view it is
     // declining. (The same-name shape - a simple and a qualified
     // spelling of ONE annotation type - is illegal Java: duplicate
-    // annotations are compile errors under any spelling; the shape is
-    // unconstructible, receipted in the plan.)
+    // annotations are compile errors under any spelling, so that
+    // shape cannot occur.)
     AnalysisContext context = springContext("escape-kind-precedence-certain", Map.of(
         "org/springframework/stereotype/Component.java",
         "package org.springframework.stereotype; public @interface Component {}",
