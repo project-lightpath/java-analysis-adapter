@@ -18,8 +18,8 @@
       },
       {
         "classification": "intentional",
-        "fingerprint": "6a43924782bc8bc7b80a6eb694d6989c95f42cf3db00652a04348d1b56f10026",
-        "rationale": "The pre-push fix batch re-derivation: the kind-agnostic same-package Target set, the single-type-import binding decider with the on-demand supply consult, the entry ladder's same-CU/sentinel layers, and the walk edge's accessibility consult moved the class aggregate to 976/ATFD 80 (975 after the FD-2 withhold-only flip, +1 for the qualified-spelling gate) — the one-consult-surface receipt stands. GodClass twin."
+        "fingerprint": "a91bd4a98468581fb911aff0633146df827b91dc926acee886da1eaaf7600675",
+        "rationale": "The pre-push fix batch re-derivation: the kind-agnostic same-package Target set, the single-type-import binding decider with the on-demand supply consult, the entry ladder's same-CU/sentinel layers, and the walk edge's accessibility consult moved the class aggregate to 980/ATFD 80 (976 after the qualified-spelling gate, +4 for the primitive never-admitted conjuncts across the five entry-flag sites) — the one-consult-surface receipt stands. GodClass twin."
       },
       {
         "classification": "config-noise",
@@ -48,13 +48,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "3b543c4c07e9fdaa6174fb97ddcace070261a37dae0f30bf28649e93269d0f6d",
-        "rationale": "The S2a rework's second batch re-derivation: the scanner threading and the never-admitted conjuncts moved the class aggregate to 339 (340 after the round-1 fix batch's subclass-scope arm and entry-file threading) \u2014 the #320 one-consult-surface split receipt stands; no method-level crossing was baselined. GodClass twin."
+        "fingerprint": "b2994746670d1b45419fe18d109d9005b170748850313e8cdceeab528ddc0fd4",
+        "rationale": "The S2a rework's second batch re-derivation: the scanner threading and the never-admitted conjuncts moved the class aggregate to 339 (340 after the round-1 fix batch, 342/ATFD 12 after the primitive never-admitted conjuncts at both facts-lane sites) \u2014 the #320 one-consult-surface split receipt stands; no method-level crossing was baselined. GodClass twin."
       },
       {
         "classification": "intentional",
-        "fingerprint": "e6719ee15fda3db8b18d3ffc9e910872435a154cdca321267c7f8fa06bb0e3a7",
-        "rationale": "The pre-push fix batch re-derivation: the importedTargetFqns threading (the unit's single-type Target imports read from the unit's ImportFacts, never getImports() raw) grew the all-static parse-only index further (WMC 156, ATFD 117; 152/119 after round-2) — the degenerate-TCC rationale stands. CC twin."
+        "fingerprint": "c4827e102e3a55d3d1bfd487af1d3216db370575acc67dad6b7247afcdaed177",
+        "rationale": "The pre-push fix batch re-derivation: the importedTargetFqns threading (the unit's single-type Target imports read from the unit's ImportFacts, never getImports() raw) grew the all-static parse-only index further (WMC 157, ATFD 118 after the late3 null-guard and primitive bit; 156/117 at the FD batch) — the degenerate-TCC rationale stands. CC twin."
       },
       {
         "classification": "maintainability",
@@ -78,8 +78,8 @@
       },
       {
         "classification": "intentional",
-        "fingerprint": "bd5d0b7c1f02149b2df818665f712d521bf984ffb97666d9515ea22c91206cd8",
-        "rationale": "The pre-push fix batch re-derivation: the importedTargetFqns threading (the unit's single-type Target imports read from the unit's ImportFacts, never getImports() raw) grew the all-static parse-only index further (WMC 156, ATFD 117; 152/119 after round-2) — the degenerate-TCC rationale stands. GodClass twin."
+        "fingerprint": "80effd64c0acc3629aaa4fdaf4fa618cba1d7b1e56e1f26a2d1b63226868d5b3",
+        "rationale": "The pre-push fix batch re-derivation: the importedTargetFqns threading (the unit's single-type Target imports read from the unit's ImportFacts, never getImports() raw) grew the all-static parse-only index further (WMC 157, ATFD 118 after the late3 null-guard and primitive bit; 156/117 at the FD batch) — the degenerate-TCC rationale stands. GodClass twin."
       },
       {
         "classification": "maintainability",
@@ -143,8 +143,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "84e8adf71acb0dc6d0fcb8fc847bb52686b8d724ee96e6b0569bace47fc186b1",
-        "rationale": "The S2a rework's second batch re-derivation: the scanner threading and the never-admitted conjuncts moved the class aggregate to 339 (340 after the round-1 fix batch's subclass-scope arm and entry-file threading) \u2014 the #320 one-consult-surface split receipt stands; no method-level crossing was baselined. CC twin."
+        "fingerprint": "170fa52f6492a1ae8cd08d71a27401c016a9345983acfd90d21dbf67238b7140",
+        "rationale": "The S2a rework's second batch re-derivation: the scanner threading and the never-admitted conjuncts moved the class aggregate to 339 (340 after the round-1 fix batch, 342 after the primitive never-admitted conjuncts at both facts-lane sites) \u2014 the #320 one-consult-surface split receipt stands; no method-level crossing was baselined. CC twin."
       },
       {
         "classification": "maintainability",
@@ -183,8 +183,8 @@
       },
       {
         "classification": "intentional",
-        "fingerprint": "36cd6c7cef2a352a62f3a25d73c949fb37522dd82303da72a0f9bc4915f8a4eb",
-        "rationale": "The pre-push fix batch re-derivation: the kind-agnostic same-package Target set, the single-type-import binding decider with the on-demand supply consult, the entry ladder's same-CU/sentinel layers, and the walk edge's accessibility consult moved the class aggregate to 976 (975 after the FD-2 withhold-only flip, +1 for the qualified-spelling gate) — the one-consult-surface receipt stands. CC twin."
+        "fingerprint": "f90f62bb7ae457ac15eb2305c221148ecc6754eb6b41beeeb88ca2271c1fb6cd",
+        "rationale": "The pre-push fix batch re-derivation: the kind-agnostic same-package Target set, the single-type-import binding decider with the on-demand supply consult, the entry ladder's same-CU/sentinel layers, and the walk edge's accessibility consult moved the class aggregate to 980 (976 after the qualified-spelling gate, +4 for the primitive never-admitted conjuncts across the five entry-flag sites) — the one-consult-surface receipt stands. CC twin."
       },
       {
         "classification": "maintainability",

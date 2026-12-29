@@ -13,6 +13,7 @@ import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.ModifiersTree;
 import com.sun.source.tree.NewArrayTree;
 import com.sun.source.tree.ParameterizedTypeTree;
+import com.sun.source.tree.PrimitiveTypeTree;
 import com.sun.source.tree.Tree;
 import com.sun.source.tree.WildcardTree;
 import com.sun.source.util.JavacTask;
@@ -120,7 +121,8 @@ final class PermitsAstIndex {
   record SupertypeEntry(
       boolean simple, String spelling, String dottedForm, long start,
       long end, boolean extractable, boolean wildcardPresent,
-      boolean arrayPresent, List<String> annotations) {}
+      boolean arrayPresent, boolean primitivePresent,
+      List<String> annotations) {}
 
   /**
    * The parsed facts of one class-like declaration, in document order.
@@ -646,16 +648,21 @@ final class PermitsAstIndex {
     boolean wildcardPresent = containsWildcard(t);
     //: an ARRAY entry is javac-rejected in every
     // supertype position at ATTRIBUTION time (parse-clean) — the
-    // entry is never-admitted by its shape alone; the recovery
-    // shapes (ErroneousTree, primitives) remain the classpath class.
+    // entry is never-admitted by its shape alone; a PRIMITIVE is
+    // the same rejection class ("unexpected type") and carries its
+    // own marker (never the classpath class — a primitive can never
+    // resolve binary); the recovery shapes (ErroneousTree, empty)
+    // remain the classpath class.
     boolean arrayPresent = topLevelArray(t);
+    boolean primitivePresent =
+        cleanNameTree(t) instanceof PrimitiveTypeTree;
     List<String> annotations = annotationSpellings(t);
     Tree name = cleanNameTree(t);
     if (name instanceof IdentifierTree id && !id.getName().isEmpty()) {
       String spelling = id.getName().toString();
       return new SupertypeEntry(true, spelling, spelling,
           spans.start(t), spans.end(t), true, wildcardPresent,
-          arrayPresent, annotations);
+          arrayPresent, primitivePresent, annotations);
     }
     if (name instanceof MemberSelectTree memberSelect) {
       String qualifier = dottedQualifier(memberSelect.getExpression());
@@ -663,12 +670,12 @@ final class PermitsAstIndex {
         String spelling = qualifier + "." + memberSelect.getIdentifier();
         return new SupertypeEntry(false, spelling, spelling,
             spans.start(t), spans.end(t), true, wildcardPresent,
-            arrayPresent, annotations);
+            arrayPresent, primitivePresent, annotations);
       }
     }
     return new SupertypeEntry(false, "", "",
         spans.start(t), spans.end(t), false, wildcardPresent,
-        arrayPresent, annotations);
+        arrayPresent, primitivePresent, annotations);
   }
 
   /**
@@ -761,6 +768,11 @@ final class PermitsAstIndex {
       return readsTypeUse(assignment.getExpression());
     }
     if (argument instanceof NewArrayTree array) {
+      // A DIMENSION-ONLY array creation (new ElementType[0]) carries a
+      // NULL initializer list — unproven, never a unit-killing NPE.
+      if (array.getInitializers() == null) {
+        return false;
+      }
       for (Tree initializer : array.getInitializers()) {
         if (readsTypeUse(initializer)) {
           return true;

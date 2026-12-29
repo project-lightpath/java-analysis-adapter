@@ -1798,6 +1798,7 @@ final class WildcardBindingUniverse {
       // behind one. Both consumers abstain — the error-typed CU
       // never flows a hierarchy clear.
       if (entry.wildcardPresent() || entry.arrayPresent()
+          || entry.primitivePresent()
           || !entryAnnotationsProven(scanner, file,
               entry.annotations())) {
         return new ExtendsClause(true, true, List.of());
@@ -2653,6 +2654,7 @@ final class WildcardBindingUniverse {
       if (!"interface".equals(occurrence.kind())
           && facts.implementsEntries().stream().anyMatch(
               entry -> entry.wildcardPresent() || entry.arrayPresent()
+                  || entry.primitivePresent()
                   || !entryAnnotationsProven(scanner, file,
                       entry.annotations()))) {
         return false;
@@ -2916,6 +2918,7 @@ final class WildcardBindingUniverse {
       List<PermitsAstIndex.SupertypeEntry> entries) {
     for (PermitsAstIndex.SupertypeEntry entry : entries) {
       if (entry.wildcardPresent() || entry.arrayPresent()
+          || entry.primitivePresent()
           || !entryAnnotationsProven(scanner, file,
               entry.annotations())) {
         return true;
@@ -5011,6 +5014,7 @@ final class WildcardBindingUniverse {
         // A WILDCARD-, ARRAY-, or UNPROVEN-ANNOTATION entry can never
         // be admitted by name — the ABSTAIN (NULL, fail-closed).
         if (entry.wildcardPresent() || entry.arrayPresent()
+            || entry.primitivePresent()
             || !entryAnnotationsProven(scanner, resolved.file(),
                 entry.annotations())) {
           return null;
@@ -6568,6 +6572,7 @@ final class WildcardBindingUniverse {
               ? targetFacts.implementsEntries()
               : targetFacts.extendsEntries()) {
         if (entry.wildcardPresent() || entry.arrayPresent()
+            || entry.primitivePresent()
             || !entryAnnotationsProven(scanner, supertype.file(),
                 entry.annotations())) {
           return true;

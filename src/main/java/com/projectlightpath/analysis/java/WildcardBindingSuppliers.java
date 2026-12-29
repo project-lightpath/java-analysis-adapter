@@ -2021,10 +2021,11 @@ final class WildcardBindingSuppliers {
     boolean neverAdmitted = false;
     List<String> names = new ArrayList<>();
     for (PermitsAstIndex.SupertypeEntry entry : entries) {
-      // A WILDCARD-, ARRAY-, or UNPROVEN-ANNOTATION entry is
+      // A WILDCARD-, ARRAY-, PRIMITIVE-, or UNPROVEN-ANNOTATION entry is
       // present-but-never-admitted: the whole clause reads
       // NON-PARSEABLE (retain), never dropped behind a live sibling.
       if (entry.wildcardPresent() || entry.arrayPresent()
+          || entry.primitivePresent()
           || !WildcardBindingUniverse.entryAnnotationsProven(
               scanner, prefixFile, entry.annotations())) {
         neverAdmitted = true;
@@ -2102,6 +2103,7 @@ final class WildcardBindingSuppliers {
     for (PermitsAstIndex.SupertypeEntry entry
         : facts.implementsEntries()) {
       if (entry.wildcardPresent() || entry.arrayPresent()
+          || entry.primitivePresent()
           || !WildcardBindingUniverse.entryAnnotationsProven(
               scanner, prefixFile, entry.annotations())) {
         return true;
