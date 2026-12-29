@@ -582,3 +582,62 @@ RED commit; KEEPERs verified passing pre-change per the TDD rule.
 declining raw keeps the silent textual outcome — benign (nothing was
 dropped); receipted here, pinned by the two-decline probe's control
 arm.
+
+### 9.7 The plan-review round-2 amendments (seven findings folded)
+
+1. **The P2 cell's fixture spec (MEDIUM)**: the retained cell AMENDS
+   `misalignedParameterTextKeepsTheTextualOutcome` IN PLACE — new name
+   (`misalignedParameterTextVoicesTheDegradationLane`), new comment;
+   the fixture STAYS escape-bearing (`\u0061ux`) with the
+   qualified-canonical raw beside the trailing `@Deprecated)` (a bare
+   P2 fixture has no declining raw — that is R9's shape, not the
+   flip); the family assertion STAYS `qualifiers().isEmpty()` (the
+   guarded textual consult empties it, §2.1's mechanism) with the
+   voice asserted beside it. §3's "no existing cell is edited except
+   C1" is superseded for this cell (and §9.3's roster's amendments).
+2. **The composition cell (MEDIUM)**: ONE new cell covers three gaps —
+   `misalignedCompositionVoicesOneCoarseSiteSignal`: the P1 shape with
+   the qualified canonical + escape on parameter 0 AND the truncated
+   `Named$Other` capture on the mis-split parameter 1
+   (`@jakarta.inject.Named("special") Greeter greeter, /* , */
+   @jakarta.inject.Named$Other Greeter other`) — TWO declining raws on
+   the Spring misaligned lane. Pins: the FIRST-ONLY rule (one site
+   voice, the plain `(2)` member, never a `[0,1]` list — the durable
+   pin, replacing the scratch probe), the Spring×truncated×misaligned
+   matrix cell, and the two-decline behavior. The scratch probe
+   remains the RED-time receipt only.
+3. **Quarkus×P2 receipted (MEDIUM)**: the composition is the Quarkus
+   P1 capture-decline mechanism (pinned) + the P2 degradation path
+   (pinned by the Spring P2 cell); the lanes' mechanics are
+   individually pinned and the composition adds no new mechanism —
+   receipted as R11 rather than cell'd.
+4. **Stale-in-place annotations**: §2.2's misaligned bullet, §3's C7
+   entry, §8 R1, and §9.3's "P2 is DROPPED" sentence are SUPERSEDED by
+   §9.6/§9.7 (annotated at each site at implementation time, not
+   rewritten here — the git history carries the layering); P4's
+   per-parameter volume unit reads per-RAW (§9.6.8).
+5. **The method-arm misaligned cell (LOW-MEDIUM)**:
+   `methodArmMisalignedVoicesTheSiteDecline` — a setter with the P1
+   comment-comma shape; the voice must flow the method arm's own merge
+   (InjectionMemberScanning:318-319, member-first), the C8 precedent's
+   reason.
+6. **R10**: flag-on misaligned sites BYPASS the available mirrors (the
+   lookup succeeds; the site-level form declines where the aligned
+   lane repairs) — the designed information loss of the site-level
+   form, decline-direction, pinned as expected by the P1 cell's
+   present-lookup arm.
+7. **Discipline rows and the contract javadoc**: coverage-map rows 4
+   and 7 are DISCIPLINE rows (their receipts are the review-round
+   verdicts, not quoted probe output — marked as such); §9.4's audit
+   list includes JavacAbstentionEvidence's contract javadoc (:24-46),
+   whose qualifier_* enumeration gains qualifier_split_misaligned.
+
+**The final roster (11 cells + 1 scratch probe)**: the Spring P1 cell
+(both flags, fresh contexts, present-lookup pin, fact-level arm) [RED];
+its escape-free twin [KEEPER]; the retained P2 degradation-lane cell
+(amended in place) [RED]; the composition cell [RED]; the method-arm
+misaligned cell [RED]; the Quarkus P1+$Other capture-decline cell
+[RED]; its well-formed twin [KEEPER]; the Quarkus escape-class control
+[KEEPER]; the truncated twin [KEEPER]; plus the pre-existing suite.
+Coverage-map rows 16 (the composition cell) and 17 (the method-arm
+cell) added.
