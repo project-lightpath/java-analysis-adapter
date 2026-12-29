@@ -228,33 +228,33 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "720f309f1f42371c7cf25fffa4f645433a4b477152ec343a2a7512a9315a040b",
-        "rationale": "The S2a rework's second batch re-derivation: the every-entry identity loop, the annotation-provability consult and its lane wiring moved the class aggregate to 894 (898 after the batch-6 relative-lookup) \u2014 the #319/#349/#351 one-consult-surface receipt stands; the batch's method-level threshold crossing (matchedClauseToken) was extracted at source (siblingClauseEntries), never baselined. GodClass twin."
+        "fingerprint": "4af506760d7e17d6298ebc8fa8e8529f4bc1ded6200ec96f2fdc1f81623b261b",
+        "rationale": "The S2a rework's second batch re-derivation: the every-entry identity loop, the annotation-provability consult and its lane wiring moved the class aggregate to 894 (898 after the batch-6 relative-lookup; 925 after the round-1 fix batch: the package-keyed relative-lookup threading, the subclass-scope accessibility arm, the qualified back-edge cycle consult, and the identity-bound permits match \u2014 its method-level crossing extracted at source (permittedEntryIsPrefix), never baselined) \u2014 the #319/#349/#351 one-consult-surface receipt stands. GodClass twin."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "f482b370f786603ae5eef4c10ff14aa6684fa70be29ee21d866119c8e0a62f9a",
-        "rationale": "The S2a rework's second batch re-derivation: the every-entry identity loop, the annotation-provability consult and its lane wiring moved the class aggregate to 894 (898 after the batch-6 relative-lookup) \u2014 the #319/#349/#351 one-consult-surface receipt stands; the batch's method-level threshold crossing (matchedClauseToken) was extracted at source (siblingClauseEntries), never baselined. CC twin."
+        "fingerprint": "8e14e83df91583b2ec8a72f51d887547c891b6b77c51755f3f9dfca586b12fe5",
+        "rationale": "The S2a rework's second batch re-derivation: the every-entry identity loop, the annotation-provability consult and its lane wiring moved the class aggregate to 894 (898 after the batch-6 relative-lookup; 925 after the round-1 fix batch: the package-keyed relative-lookup threading, the subclass-scope accessibility arm, the qualified back-edge cycle consult, and the identity-bound permits match \u2014 its method-level crossing extracted at source (permittedEntryIsPrefix), never baselined) \u2014 the #319/#349/#351 one-consult-surface receipt stands. CC twin."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "ca9ad17e3084a8820d88b4610bbf152c64bed4527700bf03426a094d42ef8322",
-        "rationale": "The S2a rework's second batch re-derivation: the scanner threading and the never-admitted conjuncts moved the class aggregate to 339 \u2014 the #320 one-consult-surface split receipt stands; no method-level crossing was baselined. GodClass twin."
+        "fingerprint": "3b543c4c07e9fdaa6174fb97ddcace070261a37dae0f30bf28649e93269d0f6d",
+        "rationale": "The S2a rework's second batch re-derivation: the scanner threading and the never-admitted conjuncts moved the class aggregate to 339 (340 after the round-1 fix batch's subclass-scope arm and entry-file threading) \u2014 the #320 one-consult-surface split receipt stands; no method-level crossing was baselined. GodClass twin."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "4c59413f055773c9109156a4b4270209c44cd24b89fca4e470a437c30897db59",
-        "rationale": "The S2a rework's second batch re-derivation: the scanner threading and the never-admitted conjuncts moved the class aggregate to 339 \u2014 the #320 one-consult-surface split receipt stands; no method-level crossing was baselined. CC twin."
+        "fingerprint": "84e8adf71acb0dc6d0fcb8fc847bb52686b8d724ee96e6b0569bace47fc186b1",
+        "rationale": "The S2a rework's second batch re-derivation: the scanner threading and the never-admitted conjuncts moved the class aggregate to 339 (340 after the round-1 fix batch's subclass-scope arm and entry-file threading) \u2014 the #320 one-consult-surface split receipt stands; no method-level crossing was baselined. CC twin."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "5cb5b51be55f728f957396515deda5e9cd2d30f823d087f85c06cfcd51abc7e4",
-        "rationale": "The S2a rework's second batch re-derivation (#368 item-5's receipt updated): the annotation-target facts (the entry spellings, the @Target dispositions, the per-unit collection, the relative spellings) grew the all-static parse-only index \u2014 the degenerate-TCC rationale stands; WMC 137, ATFD 109. GodClass twin."
+        "fingerprint": "f0a2f0931b02f42beadbe25537da411bd4555b03310ff6615aaabd34d9493d02",
+        "rationale": "The S2a rework's second batch re-derivation (#368 item-5's receipt updated): the annotation-target facts (the entry spellings, the @Target dispositions, the per-unit collection, the relative spellings) grew the all-static parse-only index \u2014 the round-1 array-component/wildcard-bound walk and the user-Target shadow guard grew it further \u2014 the degenerate-TCC rationale stands; WMC 149, ATFD 116. GodClass twin."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "c76ab859a3e0bde55b28d2b88d120f80c846f17956591843065e8919ff705c07",
-        "rationale": "The S2a rework's second batch re-derivation (#368 item-5's receipt updated): the annotation-target facts (the entry spellings, the @Target dispositions, the per-unit collection, the relative spellings) grew the all-static parse-only index \u2014 the degenerate-TCC rationale stands; WMC 137, ATFD 109. CC twin."
+        "fingerprint": "3fd759ad34cf3b2041247d50f16c368ae789d4dc2f34ad262ffa203ea96ab728",
+        "rationale": "The S2a rework's second batch re-derivation (#368 item-5's receipt updated): the annotation-target facts (the entry spellings, the @Target dispositions, the per-unit collection, the relative spellings) grew the all-static parse-only index \u2014 the round-1 array-component/wildcard-bound walk and the user-Target shadow guard grew it further \u2014 the degenerate-TCC rationale stands; WMC 149, ATFD 116. CC twin."
       }
     ],
     "includeTests": false,
