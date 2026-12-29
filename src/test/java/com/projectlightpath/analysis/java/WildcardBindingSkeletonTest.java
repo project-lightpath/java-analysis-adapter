@@ -731,6 +731,12 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of());
+    // The scan-channel silence pin (the family's convention): the
+    // suppression mints no scan diagnostic - a crash or abort shape
+    // would surface here.
+    assertTrue(facts.diagnostics().isEmpty(),
+        "the unresolved-root suppression is silent (the scan-channel "
+            + "receipt): " + facts.diagnostics());
     Path controlRoot = root("unresolved-static-method-path-control");
     write(controlRoot, "demo/Usage.java",
         "package demo;\n"
@@ -785,6 +791,9 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of());
+    assertTrue(facts.diagnostics().isEmpty(),
+        "the unresolved-root media suppression is silent (the "
+            + "scan-channel receipt): " + facts.diagnostics());
     Path provenRoot = root("unresolved-static-method-media-proven");
     write(provenRoot, "lib/Constants.java",
         "package lib; public class Constants {"
@@ -831,6 +840,9 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts facts = quarkusRoutes(temp, root);
     assertRoutePaths(facts, CALLEE, List.of());
+    assertTrue(facts.diagnostics().isEmpty(),
+        "the unresolved-root class-media suppression is silent (the "
+            + "scan-channel receipt): " + facts.diagnostics());
     Path provenRoot = root("unresolved-static-class-media-proven");
     write(provenRoot, "lib/Constants.java",
         "package lib; public class Constants {"
@@ -881,6 +893,9 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts both = springRoutes(temp, bothRoot);
     assertRoutePaths(both, CALLEE, List.of());
+    assertTrue(both.diagnostics().isEmpty(),
+        "the both-qualified self-suppression is silent (the "
+            + "scan-channel receipt): " + both.diagnostics());
 
     Path qualifiedClassRoot = root("spring-unresolved-qualified-class");
     write(qualifiedClassRoot, "demo/Usage.java",
@@ -897,6 +912,9 @@ final class WildcardBindingSkeletonTest {
             + "}\n");
     SemanticCallFacts qualifiedClass = springRoutes(temp, qualifiedClassRoot);
     assertRoutePaths(qualifiedClass, CALLEE, List.of());
+    assertTrue(qualifiedClass.diagnostics().isEmpty(),
+        "the qualified-class self-suppression is silent (the "
+            + "scan-channel receipt): " + qualifiedClass.diagnostics());
 
     Path simpleRoot = root("spring-unresolved-simple-control");
     write(simpleRoot, "demo/Usage.java",

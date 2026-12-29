@@ -1967,11 +1967,11 @@ final class WsQualifiedAnnotationNameTest {
           void m() {}
         }
         """);
-    assertTrue(
+    assertEquals(
+        QualifiedCanonicalResolution.Verdict.UNRESOLVED,
         QualifiedCanonicalResolution
             .qualifiedCanonicalRootShadowVerdict(
-                null, escaped, null, false, "jakarta.enterprise.inject.Vetoed")
-            == QualifiedCanonicalResolution.Verdict.UNRESOLVED,
+                null, escaped, null, false, "jakarta.enterprise.inject.Vetoed"),
         "the DECLINE pin at the predicate surface: an escape-bearing "
             + "requesting file maps the UNRESOLVED verdict (fail closed)");
     List<String> escapedFamilies = SourceMetadataScannerTextLayer18
@@ -2057,6 +2057,9 @@ final class WsQualifiedAnnotationNameTest {
           void m() {}
         }
         """);
+    // The same shape qualifiedCanonicalConsultDeclinesEscapeBearingFiles
+    // pins above (the four-shape matrix keeps it for self-containment;
+    // the sibling cell is the tier-3-flow pin, this the verdict pin).
     assertEquals(
         QualifiedCanonicalResolution.Verdict.UNRESOLVED,
         QualifiedCanonicalResolution.qualifiedCanonicalRootShadowVerdict(
@@ -2072,17 +2075,24 @@ final class WsQualifiedAnnotationNameTest {
     Files.writeString(file, source);
   }
 
-  /** The root-shadow verdict for the root's Host.java over a real scanner. */
+  /**
+   * The root-shadow verdict for the root's Host.java over a real
+   * scanner. The builder knobs mirror the sibling quarkusContext helper
+   * exactly (repositoryRoot and applicationClasses INSIDE the fixture
+   * directory - the fixture-scoped isolation the sibling's shape
+   * carries, never the shared @TempDir).
+   */
   private QualifiedCanonicalResolution.Verdict rootShadowVerdict(
       Path root, String fixtureId) {
+    Path fixtureBase = root.getParent().getParent();
     AnalysisContext.Builder builder = AnalysisContext.builder()
         .framework(AnalysisContext.Framework.QUARKUS)
         .frameworkVersion("3.40.1")
         .id("quarkus-production")
         .fixtureId(fixtureId)
         .javaRelease(17)
-        .repositoryRoot(temp)
-        .applicationClasses(temp.resolve("classes"))
+        .repositoryRoot(fixtureBase)
+        .applicationClasses(fixtureBase.resolve("classes"))
         .selectedProfile("production")
         .analysisScope(AnalysisContext.Scope.PRODUCTION)
         .sourceRoot("src/main/java", root, AnalysisContext.Scope.PRODUCTION, true)

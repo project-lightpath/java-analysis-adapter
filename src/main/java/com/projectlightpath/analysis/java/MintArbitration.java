@@ -520,8 +520,9 @@ final class MintArbitration {
    * is unprovable). FALSE for the PROVEN type form (the holder
    * resolves and declares the member - javac-truth shadow, never
    * re-armed by the veto fallbacks) and the field form. The fold is
-   * the VALUE lane's (parse sentinels excluded - the declined
-   * consult is the value-lane one). TRUE PRIORITY: a PROVEN shadow of
+   * sentinel-excluding (the value-lane contract; the binding lane's
+   * sentinel veto lives in staticImportShadowsSimpleName's tail). TRUE
+   * PRIORITY: a PROVEN shadow of
    * the same name wins regardless of import order (the boolean
    * mapping's original priority), so a proven-and-unresolved pair -
    * an illegal file shape; two imports ending .simpleName cannot

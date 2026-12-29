@@ -1080,6 +1080,10 @@ class JavacValuesDeclineAuthorityTest {
             + bean);
     assertEquals("condition_mirror_unattributed",
         bean.conditionAbstention().code());
+    assertFalse(bean.conditions().stream()
+            .anyMatch(condition -> condition.contains("ConditionalOnProperty")),
+        "the negative side on the flag-off lane (matching the profile "
+            + "twin): " + bean);
     // The PROFILE twin on the same lane: the family's second abstention
     // code is flag-independent too, completing the javadoc receipt.
     AnalysisContext profileContext = springContext("unresolved-static-profile-flagoff", Map.of(
@@ -1119,6 +1123,68 @@ class JavacValuesDeclineAuthorityTest {
     assertFalse(profileBean.profiles().stream()
             .anyMatch(profile -> profile.contains("prod")),
         "the negative side on the flag-off lane: " + profileBean);
+  }
+
+  @Test
+  void unresolvedStaticRootConditionAbstainsOnTheQuarkusLane()
+      throws IOException {
+    // The QUARKUS twin: the wholesale trigger is supply-independent
+    // and sits BEFORE the framework dispatch - the scanner-backed
+    // Quarkus supply would mint the UNCONDITIONED bean; the abstention
+    // wins on both frameworks (the plan's both-frameworks LIVE
+    // receipt). The jakarta stereotype forms the bean candidate; the
+    // Spring-named condition annotation is deliberately UNSTUBBED (the
+    // mirror-independence convention).
+    Path sourceRoot =
+        temp.resolve("unresolved-static-condition-quarkus/src/main/java");
+    java.nio.file.Files.createDirectories(sourceRoot.resolve("demo"));
+    java.nio.file.Files.createDirectories(
+        sourceRoot.resolve("jakarta/enterprise/context"));
+    java.nio.file.Files.writeString(
+        sourceRoot.resolve("jakarta/enterprise/context/ApplicationScoped.java"), """
+            package jakarta.enterprise.context;
+            public @interface ApplicationScoped { }
+            """);
+    java.nio.file.Files.writeString(sourceRoot.resolve("demo/QualifiedCond.java"), """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import static lib.Constants.org;
+        @ApplicationScoped
+        @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "flag")
+        public class QualifiedCond {
+        }
+        """);
+    AnalysisContext context = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("unresolved-static-condition-quarkus")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-cdi-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate bean = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.QUARKUS).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.QualifiedCond"))
+        .findFirst().orElseThrow();
+    assertTrue(bean.conditionAbstention().present(),
+        "the Quarkus lane abstains on the unresolved root - the "
+            + "trigger is supply-independent: " + bean);
+    assertEquals("condition_mirror_unattributed",
+        bean.conditionAbstention().code());
+    assertFalse(bean.conditions().stream()
+            .anyMatch(condition -> condition.contains("ConditionalOnProperty")),
+        "the negative side on the Quarkus lane: " + bean);
   }
 
   @Test

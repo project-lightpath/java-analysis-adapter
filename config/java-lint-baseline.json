@@ -58,6 +58,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "42133199d70f38de2a809ceb1c4f207846e9a7869e7211e28562892621c201a5",
+        "rationale": "The FrameworkRouteScanning GodClass metric re-derived at WMC=48 over the route-path decline extraction (the Spring class-lane and method-lane consult-blindness gates relocated to FrameworkRoutePathDeclines - a net -8 WMC debt reduction from the WMC=56 row, PMD-forced placement per the ArcVetoScanning precedent). Supersedes the WMC=56 row."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "4e8870acbc894afaf1d162da472e513e5da4083d05d82f5e20cb3bf87ecb1918",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -105,11 +110,6 @@
         "classification": "maintainability",
         "fingerprint": "648f4d6c22b77e44c2fc5afe93b990cc2408993dd56ba07da6a220d6ba6b0661",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "42133199d70f38de2a809ceb1c4f207846e9a7869e7211e28562892621c201a5",
-        "rationale": "The FrameworkRouteScanning GodClass metric re-derived at WMC=48 over the route-path decline extraction (the Spring class-lane and method-lane consult-blindness gates relocated to FrameworkRoutePathDeclines - a net -8 WMC debt reduction from the WMC=56 row, PMD-forced placement per the ArcVetoScanning precedent). Supersedes the WMC=56 row."
       },
       {
         "classification": "maintainability",

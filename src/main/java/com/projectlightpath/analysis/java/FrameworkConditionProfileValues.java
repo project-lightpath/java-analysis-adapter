@@ -92,12 +92,14 @@ final class FrameworkConditionProfileValues {
     // is unprovable, so the block's condition or profile presence is
     // unattributable). The declined-rows build IS the trigger's
     // anyDeclined conjunct (required in BOTH the escape and the fold
-    // arms, so it runs on every gate evaluation - the pre-extraction
-    // shape ran it too, after the costlier unscoped fold); the fold
-    // scopes to the rows that actually occur and decline - the
-    // sibling gates' pairing - and the shared helper dedupes the root
-    // segments and memoizes per file, so the veto runs once per
-    // DISTINCT root. Supply-independent by construction: the trigger
+    // arms) AND the fold's scoping input (the sibling gates' pairing -
+    // the veto tied to the rows that occur and decline, never an
+    // absent row's) - so it runs on every gate evaluation; the
+    // pre-extraction shape skipped it only on the (escape-false,
+    // fold-false) corner, by spending the costlier unscoped
+    // import-facts fold first. The shared helper dedupes the root
+    // segments and memoizes per file (once per DISTINCT root).
+    // Supply-independent by construction: the trigger
     // fires BEFORE the framework supply consults, so the
     // wrapper-admitted Spring textual supply cannot mint a
     // conditioned/profiled DEFINITE over the unprovable binding.
