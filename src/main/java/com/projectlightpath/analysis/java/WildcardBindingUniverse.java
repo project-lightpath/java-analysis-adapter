@@ -2781,8 +2781,7 @@ final class WildcardBindingUniverse {
     SourceMetadataScannerState.TypeInfo superInfo =
         declarationInfoOf(resolved);
     if (superInfo == null) {
-      // Unprovable spellings fail closed: the sweep RETAINS, never a
-      // vacuous admit over an unestablished identity.
+      // Unprovable spellings fail closed: the sweep retains.
       return false;
     }
     String superSimpleName = superInfo.name();
@@ -2839,12 +2838,10 @@ final class WildcardBindingUniverse {
   /**
    * True when the sibling is locally enclosed, anonymously
    * contained, or kind-ILLEGAL in its naming of the sealed
-   * superclass — every such shape REJECTS the sweep, never a
-   * silent exclusion (the item-4 facts-first local read: the
-   * parsed locallyEnclosed fact replaces the textual containment
-   * walk; the anonymous containment keeps its textual reader —
+   * superclass — every such shape REJECTS the sweep, never a silent
+   * exclusion (the anonymous containment keeps its textual reader:
    * javac records anonymous classes as name-empty trees the index
-   * skips, so no parsed counterpart exists).
+   * skips).
    */
   private static boolean siblingRejectsEnclosure(
       SourceMetadataScannerState.SourceFile file,
@@ -3011,8 +3008,8 @@ final class WildcardBindingUniverse {
     SourceMetadataScannerState.TypeInfo superInfo =
         declarationInfoOf(resolved);
     if (superInfo == null) {
-      // Unprovable spellings fail closed: the sibling STAYS in the
-      // sweep (the caller's predicate retains).
+      // Unprovable spellings fail closed: the sibling stays in the
+      // sweep.
       return true;
     }
     String superSimpleName = superInfo.name();
@@ -3760,7 +3757,7 @@ final class WildcardBindingUniverse {
         declarationInfoOf(resolved);
     if (superInfo == null) {
       // Unprovable spellings: no entry identity can be established
-      // (the null contract rejects the list — fail-closed).
+      // (the null contract rejects the list).
       return null;
     }
     String superSimpleName = superInfo.name();
@@ -5087,11 +5084,9 @@ final class WildcardBindingUniverse {
 
   /**
    * The declaration-identity lookup: the TypeInfo at the resolved
-   * declaration's start. NULL means the declaration is absent from
-   * the file's declaration list — the callers' fail-closed arms
-   * govern; a literal-{@code $} identifier must never fall back to
-   * a {@code $}-split render, which mangles it into a different
-   * name.
+   * declaration's start, or NULL — the callers' fail-closed arms
+   * govern; a literal-{@code $} identifier never falls back to a
+   * {@code $}-split render, which mangles it.
    */
   static SourceMetadataScannerState.TypeInfo declarationInfoOf(
       ResolvedType type) {
@@ -5590,10 +5585,9 @@ final class WildcardBindingUniverse {
    */
   // REGISTERED RESIDUAL: the FALLBACK and INTERFACE arms stay
   // TEXTUAL — an escaped \u0069mplements keyword is invisible to
-  // topLevelKeywordIndex (Q17bs/Q17bu hazard class) on files the
-  // index does not own, and interface prefixes keep their extends
-  // read; the class-family facts-first arm is the four sealed-edge
-  // call sites' wrapper (implementsNamesFactsFirst).
+  // topLevelKeywordIndex on files the index does not own; the
+  // class-family facts-first arm is the sealed-edge wrapper
+  // (implementsNamesFactsFirst).
   static List<String> implementsNames(
       WildcardBindingUniverse.ResolvedType prefixType,
       String preparedHeader) {
@@ -5653,11 +5647,9 @@ final class WildcardBindingUniverse {
   /**
    * The prefix's implements names, FACTS FIRST: the parsed
    * kind-paired entries when the index owns the file (a type-use
-   * annotation on an entry is invisible to the AST-level spelling),
-   * the textual {@link #implementsNames} otherwise. Interface
-   * prefixes keep their extends read — the facts reader is
-   * class-family only and implementsNames switches the clause for
-   * them.
+   * annotation is invisible to the AST spelling), the textual
+   * {@link #implementsNames} otherwise; interface prefixes keep
+   * their extends read.
    */
   static List<String> implementsNamesFactsFirst(
       WildcardBindingUniverse.ResolvedType prefixType,
@@ -6097,21 +6089,16 @@ final class WildcardBindingUniverse {
 
   /**
    * The shared cross-file/same-file permits admission for one SEALED
-   * resolved supertype against a prefix (D01/D02,): same-file
-   * permits omitted infers admission through the
-   * occurrence-and-sibling sweep (the prefix is one of the siblings
-   * — a plain sibling makes the whole CU error-typed); an explicit
-   * clause must LIST one of the prefix's admissible spellings —
-   * SAME-PACKAGE entries only, matching the prefix's simple, dotted
-   * (nesting joins rendered to dots, a literal {@code $} inside an
-   * identifier preserved), and package-relative spellings. The
-   * $-render forms and the pkg+simple recombinations are DROPPED
-   * (D01's javac-exact probes: a cross-package simple entry is
-   * "cannot extend a sealed class in a different package"; a
-   * $-render entry is "cannot find symbol"). REGISTERED RESIDUAL: a
-   * QUALIFIED cross-package entry is legal only in a named module
-   * (JLS 8.1.4 / 9.1.4); module status is not modeled, so the
-   * cross-package entry retains fail-closed until it is.
+   * resolved supertype against a prefix: same-file permits omitted
+   * infers admission through the occurrence-and-sibling sweep; an
+   * explicit clause must LIST one of the prefix's admissible
+   * spellings — SAME-PACKAGE entries only, matching the prefix's
+   * simple, dotted (nesting joins dotted, a literal {@code $}
+   * preserved), and package-relative spellings. The $-render forms
+   * and pkg+simple recombinations are DROPPED (D01's javac-exact
+   * probes). REGISTERED RESIDUAL: a QUALIFIED cross-package entry
+   * is legal only in a named module; module status is not modeled,
+   * so it retains fail-closed.
    */
   // REGISTERED RESIDUAL: this read is still TEXTUAL — an escaped
   // \u0070ermits keyword parses clean (JLS 3.3) and is invisible to
@@ -6199,25 +6186,19 @@ final class WildcardBindingUniverse {
     }
     List<String> permitted = SourceMetadataScanner.typeNames(
         superHeader.substring(permitsIndex + "permits".length(), close));
-    // D01: prefixSimpleName is the declaration's OWN identifier
-    // (TypeInfo.name() at the positional identity — the
-    // declaresRecordOrEnum scan pattern); a missing declaration
-    // retains (fail-closed), never a split render.
+    // D01: prefixSimpleName is the declaration's OWN identifier; a
+    // missing declaration retains (fail-closed), never a split.
     SourceMetadataScannerState.TypeInfo prefixInfo =
         declarationInfoOf(prefixType);
     if (prefixInfo == null) {
-      // Fail-closed: the fallback is dead for every
-      // in-tree caller (both callers pass typeDeclarations-backed
-      // ResolvedTypes), and a naive split would reintroduce the D01
+      // Fail-closed: a naive split would reintroduce the D01
       // mis-split — retain, never the split.
       return false;
     }
     String prefixSimpleName = prefixInfo.name();
-    // D01: the dotted form from the declaration identity —
-    // nesting joins render as dots and a literal {@code $} inside
-    // an identifier is preserved (dottedFormOf); the
-    // package-relative reading runs against the SUPERCLASS's
-    // package.
+    // D01: the dotted form from the declaration identity (a literal
+    // $ inside an identifier preserved), read package-relative
+    // against the SUPERCLASS's package.
     String prefixDotted =
         dottedFormOf(prefixType.file(), prefixInfo);
     String superPkg = supertype.file().packageName();
@@ -6226,11 +6207,10 @@ final class WildcardBindingUniverse {
     boolean samePackage =
         prefixType.file().packageName().equals(superPkg);
     final String prefixSimple = prefixSimpleName;
-    // Same-package entries only: an unnamed module rejects a
-    // cross-package permits entry (javac's "cannot extend a sealed
-    // class in a different package"), so the qualified entry
-    // retains fail-closed until named-module status is modeled (the
-    // registered residual).
+    // Same-package only: an unnamed module rejects a cross-package
+    // permits entry — the qualified entry retains fail-closed
+    // until named-module status is modeled (the registered
+    // residual).
     return permitted.stream().anyMatch(entry ->
         samePackage
             && (entry.equals(prefixSimple)

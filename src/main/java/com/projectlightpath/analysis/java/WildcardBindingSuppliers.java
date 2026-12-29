@@ -431,7 +431,7 @@ final class WildcardBindingSuppliers {
    * The superclass edge's accessibility from the PREFIX's
    * DECLARATION scope: private access inside the shared top-level
    * body is legal (JLS 6.6.1); every other shape falls to the
-   * import discipline wired against the prefix's package.
+   * import discipline against the prefix's package.
    */
   static boolean superclassEdgeAccessible(
       WildcardBindingUniverse.ResolvedType resolved,
@@ -449,10 +449,9 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * True when two declarations of ONE file share the same
-   * top-level body: the (file, outermost-enclosing-start) pair is
-   * compared by identity, never by name — two files each declaring
-   * a same-named top-level class do not share a body.
+   * True when two declarations of ONE file share the same top-level
+   * body — the (file, outermost-start) identity pair, never a name
+   * equality.
    */
   private static boolean sameTopLevelBody(
       SourceMetadataScannerState.SourceFile file,
@@ -479,8 +478,7 @@ final class WildcardBindingSuppliers {
    * The outermost enclosing declaration of one type (the type
    * itself at the top level) — the JLS 6.6.1 accessibility unit.
    */
-  private static SourceMetadataScannerState.TypeInfo topLevelBodyOf(
-      SourceMetadataScannerState.SourceFile file,
+  private static SourceMetadataScannerState.TypeInfo topLevelBodyOf(      SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo type) {
     SourceMetadataScannerState.TypeInfo current = type;
     while (true) {
@@ -2235,10 +2233,8 @@ final class WildcardBindingSuppliers {
    * {@link WildcardBindingUniverse#supplierEdgeValid}): the
    * inherited arm and the direct-member path run the SAME
    * predicate, accessibility judged from the PREFIX's DECLARATION
-   * scope first (JLS 6.6.1: private access inside the shared
-   * top-level body is legal) and otherwise wired against the
-   * PREFIX's package (the amendment-1 discipline — never the
-   * importer's), the comment-stripped declaration prefix for the
+   * scope first (JLS 6.6.1) and otherwise against the PREFIX's
+   * package, the comment-stripped declaration prefix for the
    * modifiers, and the SYMMETRIC kind pairing. Package-private for
    * the B' predicate cells.
    */
@@ -2247,12 +2243,10 @@ final class WildcardBindingSuppliers {
       WildcardBindingUniverse.ResolvedType prefixType,
       WildcardBindingUniverse.ResolvedType resolved,
       Set<String> inProgress) {
-    // R15-3: the superclass's ACCESSIBILITY from the prefix's
-    // DECLARATION SCOPE — private access within the shared
-    // top-level body is legal (JLS 6.6.1); every other shape falls
-    // to the import discipline wired against the PREFIX's package
-    // (javac's error is superclass-vs-PREFIX-package at the extends
-    // site).
+    // R15-3: the superclass's accessibility from the prefix's
+    // DECLARATION SCOPE — private access inside the shared
+    // top-level body is legal; every other shape falls to the
+    // import discipline against the PREFIX's package.
     if (!superclassEdgeAccessible(resolved, prefixType)) {
       return false;
     }

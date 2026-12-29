@@ -3234,17 +3234,13 @@ final class WildcardOnDemandSupplierRungTest {
             + " sibling");
   }
 
-  // ------------------------------------------------------------------
-  // The first-review fix family: declaration-scope superclass
-  // accessibility, literal-$ permits spellings, the cross-package
-  // fail-closed rule, and the facts-first implements read.
-  // ------------------------------------------------------------------
+  // The first-review fix family: declaration-scope accessibility,
+  // literal-$ spellings, cross-package fail-closure, facts-first
+  // implements reads.
 
-  /**
-   * The shared F1 fixture: a private superclass inside Outer's
-   * top-level body, a same-file sibling top-level reaching for it,
-   * and a private Path member on the prefix.
-   */
+  /** The F1 fixture: a private superclass inside Outer's top-level
+   *  body, a same-file sibling top-level reaching for it, and a
+   *  private Path member on the prefix. */
   private Path privateSuperclassFixture(String id) throws IOException {
     Path sourceRoot = root(id);
     write(sourceRoot, "p/Outer.java",
@@ -3261,12 +3257,7 @@ final class WildcardOnDemandSupplierRungTest {
     return sourceRoot;
   }
 
-  /**
-   * Decision: a private superclass accessible within the prefix's
-   * enclosing top-level body ADMITS (JLS 6.6.1) — assertTrue on
-   * inheritedEdgeGatesValid; the import-scope discipline alone
-   * rejects this legal shape.
-   */
+  /** Decision: a private superclass inside the prefix's top-level body admits (JLS 6.6.1) — assertTrue on inheritedEdgeGatesValid. */
   @Test
   void privateSuperclassSameTopLevelBodyAdmits() throws IOException {
     Path sourceRoot =
@@ -3274,17 +3265,11 @@ final class WildcardOnDemandSupplierRungTest {
     Assertions.assertTrue(
         inheritedGatesAdmit("f1-private-superclass", sourceRoot,
             "p.Outer.Child", "p.Outer.Base"),
-        "the superclass edge is judged from the DECLARATION scope —"
-            + " a private supertype in the same top-level body is"
-            + " legal Java");
+        "a private supertype in the same top-level body is legal"
+            + " Java — the declaration scope admits");
   }
 
-  /**
-   * Decision: a private superclass OUTSIDE the prefix's top-level
-   * body stays inaccessible even in the same FILE — assertFalse on
-   * inheritedEdgeGatesValid (the top-level BODY is the accessibility
-   * unit, not the file).
-   */
+  /** Decision: a private superclass outside the prefix's top-level body retains even in the same FILE — assertFalse (the body is the unit). */
   @Test
   void privateSuperclassSameFileSiblingTopLevelBodyRetains()
       throws IOException {
@@ -3293,17 +3278,11 @@ final class WildcardOnDemandSupplierRungTest {
     Assertions.assertFalse(
         inheritedGatesAdmit("f1-sibling-top-level", sourceRoot,
             "p.OtherTop.ChildX", "p.Outer.Base"),
-        "a sibling top-level class in the same file cannot reach the"
-            + " private supertype — the import discipline governs"
-            + " outside the top-level body");
+        "a sibling top-level in the same file cannot reach the"
+            + " private supertype");
   }
 
-  /**
-   * Decision: a valid private-superclass edge must not retain the
-   * supplier before the member exclusion — assertFalse on
-   * onDemandSupplierPresent (the private Path member is EXCLUDED
-   * once the hierarchy admits; false = excluded, true = retained).
-   */
+  /** Decision: the admitted private-superclass edge flows to the member gate — assertFalse on onDemandSupplierPresent (false = excluded). */
   @Test
   void privateSuperclassEdgeAdmitsPathMemberExcluded()
       throws IOException {
@@ -3316,17 +3295,11 @@ final class WildcardOnDemandSupplierRungTest {
     Assertions.assertFalse(
         WildcardBindingSuppliers.onDemandSupplierPresent(scan,
             importer, "p.Outer.Child", "Path", false, null),
-        "the admitted hierarchy flows to the member gate — the"
-            + " private Path member is excluded, never a retain at"
-            + " the edge");
+        "the private Path member is excluded once the hierarchy"
+            + " admits, never retained at the edge");
   }
 
-  /**
-   * Decision: a permits entry spelled with a literal {@code $}
-   * identifier in its qualified form ADMITS the prefix — assertTrue
-   * on hierarchyEdgesValid (the dotted spelling preserves the
-   * identifier's own {@code $}; only nesting joins become dots).
-   */
+  /** Decision: a qualified permits entry naming a literal-$ identifier admits — assertTrue (the identifier's own $ survives the dotted form). */
   @Test
   void literalDollarPermitsEntryAdmits() throws IOException {
     Path sourceRoot = root("f2-literal-dollar-entry");
@@ -3339,18 +3312,11 @@ final class WildcardOnDemandSupplierRungTest {
     Assertions.assertTrue(
         hierarchyAdmits("f2-literal-dollar-entry", sourceRoot,
             "p.C$X"),
-        "a qualified permits entry naming a literal-$ identifier"
-            + " matches its own spelling — the permitted edge"
-            + " admits");
+        "the permitted edge admits — the qualified entry matches the"
+            + " prefix's own $-bearing spelling");
   }
 
-  /**
-   * Decision: a permits entry naming a NESTED type never admits a
-   * literal-$ prefix whose mangled dotted form collides with it —
-   * assertFalse on hierarchyEdgesValid over the duplicate-class
-   * error-typed source (the identifier's {@code $} is not a nesting
-   * join).
-   */
+  /** Decision: a permits entry naming a NESTED type never admits a literal-$ prefix — assertFalse over the duplicate-class error-typed source. */
   @Test
   void nestedDottedEntryNeverAdmitsLiteralDollarPrefix()
       throws IOException {
@@ -3369,18 +3335,11 @@ final class WildcardOnDemandSupplierRungTest {
     Assertions.assertFalse(
         hierarchyAdmits("f2-nested-dotted-conflation", sourceRoot,
             "p.C$X"),
-        "the entry p.C.X names the nested X — the literal-$ prefix"
-            + " C$X is a different class and must retain over the"
-            + " javac-rejected source");
+        "the entry names the nested X — the literal-$ prefix must"
+            + " retain over the javac-rejected source");
   }
 
-  /**
-   * Decision: a PLAIN sibling extending a literal-$ sealed
-   * superclass makes the whole compilation unit error-typed —
-   * assertFalse on hierarchyEdgesValid (the permits-omitted sweep
-   * must MATCH the sibling through the identifier's own spelling
-   * and reject, never exclude it and admit).
-   */
+  /** Decision: a PLAIN sibling over a literal-$ sealed superclass retains — assertFalse (the sweep matches the sibling's own spelling and rejects). */
   @Test
   void plainSiblingOverLiteralDollarSealedSuperclassRetains()
       throws IOException {
@@ -3392,19 +3351,11 @@ final class WildcardOnDemandSupplierRungTest {
     Assertions.assertFalse(
         hierarchyAdmits("f2-plain-sibling-sweep", sourceRoot,
             "Holder"),
-        "the unmodified sibling Sib is javac-rejected over the"
-            + " sealed S$up — the sweep retains the whole"
-            + " hierarchy, never a clear over the error-typed"
-            + " unit");
+        "the unmodified sibling makes the CU error-typed — the sweep"
+            + " retains, never a clear over it");
   }
 
-  /**
-   * Decision: a sealed superclass whose own identifier carries a
-   * literal {@code $} ADMITS its permitted same-file subtype —
-   * assertTrue on hierarchyEdgesValid (the explicit-permits identity
-   * lane reads the superclass's declaration-identity spellings, not
-   * the {@code $}-to-dot mangle).
-   */
+  /** Decision: a literal-$ sealed superclass admits its permitted same-file subtype — assertTrue (the identity lane reads the declaration's spellings). */
   @Test
   void literalDollarSealedSuperclassExplicitPermitsAdmits()
       throws IOException {
@@ -3416,17 +3367,11 @@ final class WildcardOnDemandSupplierRungTest {
     Assertions.assertTrue(
         hierarchyAdmits("f2-literal-dollar-superclass", sourceRoot,
             "p.Holder"),
-        "the subtype's unqualified extends token B$ase matches the"
-            + " superclass's own spelling — the permitted edge"
-            + " admits");
+        "the unqualified extends token matches the superclass's own"
+            + " spelling — the permitted edge admits");
   }
 
-  /**
-   * Decision: a cross-package permits entry RETAINS in an unnamed
-   * module — assertFalse on hierarchyEdgesValid (javac rejects the
-   * shape; only a named module legalizes it, and module status is
-   * not modeled).
-   */
+  /** Decision: a cross-package permits entry retains in an unnamed module — assertFalse (fail-closed until module status is modeled). */
   @Test
   void crossPackagePermitsEntryRetainsUnnamedModule()
       throws IOException {
@@ -3440,17 +3385,10 @@ final class WildcardOnDemandSupplierRungTest {
     Assertions.assertFalse(
         hierarchyAdmits("f3-cross-package", sourceRoot, "q.Child"),
         "a cross-package permits entry is javac-rejected in an"
-            + " unnamed module — the qualified entry retains,"
-            + " fail-closed");
+            + " unnamed module — the entry retains, fail-closed");
   }
 
-  /**
-   * Decision: a permits entry whose qualified spelling collides with
-   * a DIFFERENT nested type never admits the top-level namesake —
-   * assertFalse on hierarchyEdgesValid over the invalid-permits
-   * source (the package is never doubled onto the declaration's
-   * dotted name).
-   */
+  /** Decision: a permits entry colliding with a DIFFERENT nested type never admits the top-level namesake — assertFalse over the invalid-permits source. */
   @Test
   void doubledPackageCollisionEntryRetains() throws IOException {
     Path sourceRoot = root("f3-doubled-package-collision");
@@ -3468,18 +3406,13 @@ final class WildcardOnDemandSupplierRungTest {
     Assertions.assertFalse(
         hierarchyAdmits("f3-doubled-package-collision", sourceRoot,
             "p.Child"),
-        "the entry p.p.Child names the NESTED Child — the top-level"
-            + " namesake is not permitted and must retain over the"
-            + " javac-rejected source");
+        "the entry names the NESTED Child — the top-level namesake"
+            + " must retain over the javac-rejected source");
   }
 
-  /**
-   * The shared F4 fixture: a sealed superclass in its own file, the
-   * subtype in another file of the same package, and a TYPE_USE
-   * annotation on the implements entry (the annotation must carry
-   * {@code @Target(ElementType.TYPE_USE)} — a bare declaration-only
-   * {@code @interface} makes the source javac-invalid).
-   */
+  /** The F4 fixture: a TYPE_USE-annotated implements entry (the
+   *  @Target makes the source legal; the defect is the adapter's
+   *  textual read). */
   private Path annotatedImplementsFixture(String id,
       boolean withPathMember) throws IOException {
     Path sourceRoot = root(id);
@@ -3499,13 +3432,7 @@ final class WildcardOnDemandSupplierRungTest {
     return sourceRoot;
   }
 
-  /**
-   * Decision: a TYPE_USE annotation on an implements entry does not
-   * change the entry's name — assertTrue on hierarchyEdgesValid (the
-   * sealed-edge consult reads the facts-derived implements names when
-   * the parse index owns the file; the annotation is invisible to the
-   * AST-level spelling).
-   */
+  /** Decision: a TYPE_USE annotation on an implements entry does not change its name — assertTrue (the facts lane reads the entry as I). */
   @Test
   void annotatedImplementsFactsAdmits() throws IOException {
     Path sourceRoot =
@@ -3513,16 +3440,11 @@ final class WildcardOnDemandSupplierRungTest {
     Assertions.assertTrue(
         hierarchyAdmits("f4-annotated-implements", sourceRoot,
             "p.Child"),
-        "the annotated implements entry resolves to I on the facts"
-            + " lane — the legal hierarchy admits");
+        "the annotated entry resolves to I on the facts lane — the"
+            + " legal hierarchy admits");
   }
 
-  /**
-   * Decision: an admitted annotated-implements hierarchy must not
-   * retain the supplier before the member exclusion — assertFalse on
-   * onDemandSupplierPresent (the private Path member is EXCLUDED
-   * once the hierarchy admits; false = excluded, true = retained).
-   */
+  /** Decision: the admitted annotated-implements hierarchy flows to the member gate — assertFalse on onDemandSupplierPresent (false = excluded). */
   @Test
   void annotatedImplementsPrivateMemberStillExcluded()
       throws IOException {
@@ -3535,8 +3457,7 @@ final class WildcardOnDemandSupplierRungTest {
     Assertions.assertFalse(
         WildcardBindingSuppliers.onDemandSupplierPresent(scan,
             importer, "p.Child", "Path", false, null),
-        "the admitted hierarchy flows to the member gate — the"
-            + " private Path member is excluded, never a retain at"
-            + " the edge");
+        "the private Path member is excluded once the hierarchy"
+            + " admits, never retained at the edge");
   }
 }
