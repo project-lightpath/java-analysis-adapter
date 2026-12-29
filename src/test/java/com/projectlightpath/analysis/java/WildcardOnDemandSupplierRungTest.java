@@ -316,10 +316,7 @@ final class WildcardOnDemandSupplierRungTest {
             + " invalid hierarchy");
   }
 
-  /**
-   * Decision: a protected superclass reached through the prefix
-   * chain's subclass scope ADMITS — assertTrue (JLS 6.6.2).
-   */
+  /** Decision: a protected superclass reached through the prefix chain's subclass scope ADMITS — assertTrue (JLS 6.6.2). */
   @Test
   void protectedSuperclassThroughSubclassAdmits() throws IOException {
     Path root = root("q15-protected-subclass-scope");
@@ -472,10 +469,7 @@ final class WildcardOnDemandSupplierRungTest {
             + " hierarchy — never a PROVEN over it");
   }
 
-  /**
-   * Decision: a QUALIFIED same-file back edge is the same direct
-   * cycle — assertFalse on supplierEdgeValid.
-   */
+  /** Decision: a QUALIFIED same-file back edge is the same direct cycle — assertFalse on supplierEdgeValid. */
   @Test
   void qualifiedBackEdgeSameFileCycleRetains() throws IOException {
     Path root = root("q17-qualified-back-edge");
@@ -3553,10 +3547,7 @@ final class WildcardOnDemandSupplierRungTest {
         "the duplicate spellings resolve to one declaration");
   }
 
-  /**
-   * Decision: a permits entry matching only by simple name is NOT
-   * the prefix — assertFalse (the resolved identity decides).
-   */
+  /** Decision: a permits entry matching only by simple name is NOT the prefix — assertFalse (the resolved identity decides). */
   @Test
   void nestedSameSimpleNameNotPermittedRetains() throws IOException {
     Path sourceRoot = root("f5-nested-same-simple-name");

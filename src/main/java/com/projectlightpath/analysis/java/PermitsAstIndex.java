@@ -323,10 +323,36 @@ final class PermitsAstIndex {
     String pkg = cut.getPackageName() == null ? ""
         : cut.getPackageName().toString();
     String prefix = pkg.isBlank() ? "" : pkg + ".";
+    boolean unitDeclaresTarget = false;
     for (Tree member : cut.getTypeDecls()) {
-      collectAnnotationTargets(member, trees, cut, prefix, pkg, targets);
+      unitDeclaresTarget |= declaresAnnotationTarget(member);
+    }
+    for (Tree member : cut.getTypeDecls()) {
+      collectAnnotationTargets(member, trees, cut, prefix, pkg,
+          unitDeclaresTarget, targets);
     }
     return targets;
+  }
+
+  /**
+   * True when the unit declares its own {@code @interface Target}
+   * (any nesting depth — conservative: the simple-Target binding
+   * turns unproven for the whole unit).
+   */
+  private static boolean declaresAnnotationTarget(Tree tree) {
+    if (!(tree instanceof ClassTree declaration)) {
+      return false;
+    }
+    if (declaration.getKind() == Tree.Kind.ANNOTATION_TYPE
+        && declaration.getSimpleName().contentEquals("Target")) {
+      return true;
+    }
+    for (Tree member : declaration.getMembers()) {
+      if (declaresAnnotationTarget(member)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -340,7 +366,8 @@ final class PermitsAstIndex {
    */
   private static void collectAnnotationTargets(
       Tree tree, Trees trees, CompilationUnitTree cut,
-      String dottedPrefix, String pkg, List<AnnotationTargetFact> targets) {
+      String dottedPrefix, String pkg, boolean unitDeclaresTarget,
+      List<AnnotationTargetFact> targets) {
     if (!(tree instanceof ClassTree declaration)) {
       return;
     }
@@ -352,11 +379,11 @@ final class PermitsAstIndex {
         relative = dotted.substring(pkg.length() + 1);
       }
       targets.add(new AnnotationTargetFact(simple, dotted, relative,
-          targetsTypeUse(declaration)));
+          targetsTypeUse(declaration, unitDeclaresTarget)));
     }
     for (Tree member : declaration.getMembers()) {
       collectAnnotationTargets(member, trees, cut, dotted + ".", pkg,
-          targets);
+          unitDeclaresTarget, targets);
     }
   }
 
@@ -640,6 +667,14 @@ final class PermitsAstIndex {
       for (Tree argument : parameterized.getTypeArguments()) {
         collectAnnotationSpellings(argument, spellings);
       }
+    } else if (t instanceof ArrayTypeTree array) {
+      // `@A String[]` parses with the annotation on the ELEMENT
+      // inside the array node (the probe receipt) — the component
+      // is walked or the spelling is never collected.
+      collectAnnotationSpellings(array.getType(), spellings);
+    } else if (t instanceof WildcardTree wildcard
+        && wildcard.getBound() != null) {
+      collectAnnotationSpellings(wildcard.getBound(), spellings);
     }
   }
 
@@ -647,14 +682,25 @@ final class PermitsAstIndex {
    * True when the {@code @interface} declaration's {@code @Target}
    * includes TYPE_USE (the bare/member, assignment, array-member,
    * qualified-chain, and static-imported-identifier shapes all read;
-   * every other shape is UNPROVEN — the consult retains).
+   * every other shape is UNPROVEN — the consult retains). The BARE
+   * {@code Target} spelling is proven only when the unit does not
+   * declare its own {@code @interface Target} — a same-CU annotation
+   * type outranks the implicit on-demand java.lang import (JLS
+   * 6.4.1) and the binding is unproven (the fact reads
+   * typeUseTargeted=false). RESIDUAL: a same-package
+   * {@code @interface Target} declared in ANOTHER compilation unit
+   * shadows the meta-annotation the same way but stays unread here.
    */
-  private static boolean targetsTypeUse(ClassTree declaration) {
+  private static boolean targetsTypeUse(ClassTree declaration,
+      boolean unitDeclaresTarget) {
     for (AnnotationTree annotation
         : declaration.getModifiers().getAnnotations()) {
       String type = annotationTypeSpelling(annotation.getAnnotationType());
       if (!type.equals("Target")
           && !type.equals("java.lang.annotation.Target")) {
+        continue;
+      }
+      if (type.equals("Target") && unitDeclaresTarget) {
         continue;
       }
       for (Tree argument : annotation.getArguments()) {

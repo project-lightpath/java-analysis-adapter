@@ -1733,7 +1733,7 @@ final class WildcardBindingUniverse {
     PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
         declaration.start());
     if (facts != null) {
-      return extendsClauseOfFacts(scanner, facts, declaration.kind());
+      return extendsClauseOfFacts(scanner, file, facts, declaration.kind());
     }
     String header = SourceMetadataScanner.maskStringLiterals(
         headerAtDeclaration(file, declaration.start()));
@@ -1755,6 +1755,7 @@ final class WildcardBindingUniverse {
    */
   private static ExtendsClause extendsClauseOfFacts(
       SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
       PermitsAstIndex.TypeFacts facts, String kind) {
     if (facts.parseErrorsInHeader() > 0) {
       // The empty-slice rule: both consumers abstain on present-with-
@@ -1778,7 +1779,8 @@ final class WildcardBindingUniverse {
       // behind one. Both consumers abstain — the error-typed CU
       // never flows a hierarchy clear.
       if (entry.wildcardPresent() || entry.arrayPresent()
-          || !entryAnnotationsProven(scanner, entry.annotations())) {
+          || !entryAnnotationsProven(scanner, file,
+              entry.annotations())) {
         return new ExtendsClause(true, true, List.of());
       }
       if (entry.extractable()) {
@@ -2632,7 +2634,7 @@ final class WildcardBindingUniverse {
       if (!"interface".equals(occurrence.kind())
           && facts.implementsEntries().stream().anyMatch(
               entry -> entry.wildcardPresent() || entry.arrayPresent()
-                  || !entryAnnotationsProven(scanner,
+                  || !entryAnnotationsProven(scanner, file,
                       entry.annotations()))) {
         return false;
       }
@@ -2883,17 +2885,20 @@ final class WildcardBindingUniverse {
     if (facts == null) {
       return false;
     }
-    return anyEntryNeverAdmitted(scanner, facts.implementsEntries())
-        || anyEntryNeverAdmitted(scanner, facts.extendsEntries());
+    return anyEntryNeverAdmitted(scanner, file,
+            facts.implementsEntries())
+        || anyEntryNeverAdmitted(scanner, file, facts.extendsEntries());
   }
 
   /** Any entry of the list is present-but-never-admitted. */
   private static boolean anyEntryNeverAdmitted(
       SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
       List<PermitsAstIndex.SupertypeEntry> entries) {
     for (PermitsAstIndex.SupertypeEntry entry : entries) {
       if (entry.wildcardPresent() || entry.arrayPresent()
-          || !entryAnnotationsProven(scanner, entry.annotations())) {
+          || !entryAnnotationsProven(scanner, file,
+              entry.annotations())) {
         return true;
       }
     }
@@ -3081,7 +3086,8 @@ final class WildcardBindingUniverse {
     if (facts != null) {
       List<PermitsAstIndex.SupertypeEntry> entries =
           siblingClauseEntries(file, sibling, facts);
-      if (entries == null || anyEntryNeverAdmitted(scanner, entries)) {
+      if (entries == null
+          || anyEntryNeverAdmitted(scanner, file, entries)) {
         return null;
       }
       String packageRelative = dropPackagePrefix(superDotted,
@@ -3525,19 +3531,27 @@ final class WildcardBindingUniverse {
    * The entry-annotation provability consult: TYPE_USE-proven iff the
    * spelling matches a scan-owned {@code @interface} whose {@code
    * @Target} includes TYPE_USE — QUALIFIED spellings exact-match the
-   * dotted name, BARE ones the simple name under the
-   * disagreeing-pair rule; everything else is unprovable (retain).
+   * dotted name, or the RELATIVE spelling (an in-package nested
+   * {@code @Outer.NestMark} use) against facts declared in the
+   * ENTRY FILE'S OWN package only; BARE ones match the simple name
+   * under the disagreeing-pair rule; everything else is unprovable
+   * (retain).
    */
   static boolean entryAnnotationsProven(
-      SourceMetadataScanner scanner, List<String> annotations) {
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile entryFile,
+      List<String> annotations) {
     if (annotations.isEmpty()) {
       return true;
     }
     ProvabilityIndex index = provabilityIndexOf(scanner);
+    String entryPackage = entryFile.packageName();
     for (String annotation : annotations) {
       boolean proven = annotation.indexOf('.') >= 0
           ? index.dottedProven.contains(annotation)
-              || index.relativeProven.contains(annotation)
+              || index.relativeProvenByPackage
+                  .getOrDefault(entryPackage, Set.of())
+                  .contains(annotation)
           : Boolean.TRUE.equals(index.bySimple.get(annotation));
       if (!proven) {
         return false;
@@ -3573,7 +3587,12 @@ final class WildcardBindingUniverse {
                 .typeDeclarationAuthority().annotationTargets()) {
           if (fact.typeUseTargeted()) {
             index.dottedProven.add(fact.dottedName());
-            index.relativeProven.add(fact.relativeDotted());
+            // The relative spelling is stored WITH its declaring
+            // package — the lookup admits it only for entries in
+            // the SAME package (never a namesake package's fact).
+            index.relativeProvenByPackage.computeIfAbsent(
+                file.packageName(), k -> new HashSet<>())
+                .add(fact.relativeDotted());
           }
           index.bySimple.merge(fact.simpleName(), fact.typeUseTargeted(),
               (first, second) ->
@@ -3591,15 +3610,18 @@ final class WildcardBindingUniverse {
     final java.util.Map<String, Boolean> bySimple =
         new java.util.HashMap<>();
     final Set<String> dottedProven = new HashSet<>();
-    final Set<String> relativeProven = new HashSet<>();
+    final java.util.Map<String, Set<String>> relativeProvenByPackage =
+        new java.util.HashMap<>();
   }
 
   /** True when any entry's annotations are unproven (retain). */
   static boolean entriesAnnotationSuspect(
       SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile candidate,
       List<PermitsAstIndex.SupertypeEntry> entries) {
     for (PermitsAstIndex.SupertypeEntry entry : entries) {
-      if (!entryAnnotationsProven(scanner, entry.annotations())) {
+      if (!entryAnnotationsProven(scanner, candidate,
+          entry.annotations())) {
         return true;
       }
     }
@@ -3676,6 +3698,58 @@ final class WildcardBindingUniverse {
                 + "(?![\\p{javaJavaIdentifierPart}])");
     return word.matcher(commentStrippedPrefix(file, declarationStart))
         .find();
+  }
+
+  /**
+   * JLS 6.6.2's subclass-scope access (the R15-3 companion): a
+   * PROTECTED member type of a holder is accessible inside the body
+   * of any subclass of that holder — the prefix's enclosing chain
+   * (itself included) is walked level by level, and a level whose
+   * first extends name RESOLVES to the holder declaration (same
+   * file, same declarationStart — never a name-only match) admits.
+   * RESIDUAL: transitive chains beyond the first extends name,
+   * qualified spellings (the consult abstains), and unresolvable
+   * holders keep the import discipline (retain).
+   */
+  // Package-private (S2a): WildcardBindingSuppliers'
+  // superclassEdgeAccessible calls this cross-class.
+  static boolean protectedAccessThroughSubclass(
+      SourceMetadataScanner scanner, ResolvedType resolved,
+      ResolvedType prefixType, Set<String> inProgress) {
+    String annotations = SourceMetadataScanner.typeAnnotationBlock(
+        resolved.file(), resolved.declarationStart());
+    if (!SourceMetadataScanner.hasModifier(annotations, "protected")) {
+      return false;
+    }
+    SourceMetadataScannerState.TypeInfo base =
+        declarationInfoOf(resolved);
+    SourceMetadataScannerState.TypeInfo holder =
+        base == null ? null
+            : innermostEnclosingDeclaration(resolved.file(), base);
+    if (holder == null) {
+      return false;
+    }
+    SourceMetadataScannerState.TypeInfo current =
+        declarationInfoOf(prefixType);
+    while (current != null) {
+      ExtendsClause clause = extendsClauseOfDeclaration(scanner,
+          prefixType.file(), current);
+      if (clause.present() && !clause.names().isEmpty()) {
+        TypeResolution hit = fullUniverseTypeFile(scanner,
+            prefixType.file(),
+            SourceMetadataScanner.typeContaining(prefixType.file(),
+                current.start()),
+            clause.names().get(0), inProgress);
+        if (hit.resolved() != null
+            && samePhysicalFile(hit.resolved().file(), resolved.file())
+            && hit.resolved().declarationStart() == holder.start()) {
+          return true;
+        }
+      }
+      current = innermostEnclosingDeclaration(prefixType.file(),
+          current);
+    }
+    return false;
   }
 
   /**
@@ -3979,7 +4053,7 @@ final class WildcardBindingUniverse {
       List<PermitsAstIndex.SupertypeEntry> entries =
           kindPairedEntries(facts, type.kind(), typeKind(resolved));
       if (entries == null
-          || entriesAnnotationSuspect(scanner, entries)
+          || entriesAnnotationSuspect(scanner, candidate, entries)
           || !entriesNameSpellings(entries, superSimpleName, superDotted,
               superPackageRelative, declaredName)) {
         return null;
@@ -4699,7 +4773,8 @@ final class WildcardBindingUniverse {
         // A WILDCARD-, ARRAY-, or UNPROVEN-ANNOTATION entry can never
         // be admitted by name — the ABSTAIN (NULL, fail-closed).
         if (entry.wildcardPresent() || entry.arrayPresent()
-            || !entryAnnotationsProven(scanner, entry.annotations())) {
+            || !entryAnnotationsProven(scanner, resolved.file(),
+                entry.annotations())) {
           return null;
         }
         if (entry.extractable()) {
@@ -5332,8 +5407,53 @@ final class WildcardBindingUniverse {
         prefixType.declaredName(), resolved, inProgress)) {
       return false;
     }
+    if (qualifiedBackEdgeCycleRetains(scanner, prefixType, resolved)) {
+      return false;
+    }
     return supplierSealedEdgeAdmits(scanner, prefixType, resolved,
         inProgress);
+  }
+
+  /**
+   * The QUALIFIED back-edge cycle: a same-file back edge spelled
+   * package-qualified (`class B extends p.A` beside `class A extends
+   * B`) is the same direct cycle the simple spelling catches. A
+   * qualified name whose last segment equals the occurrence's
+   * simple name is resolved through the dotted-form consult: a hit
+   * on the occurrence's OWN declaration is CYCLIC (retain); an
+   * unresolvable spelling is UNESTABLISHED and retains
+   * (fail-closed); a hit elsewhere is javac-correctly not-cyclic.
+   */
+  private static boolean qualifiedBackEdgeCycleRetains(
+      SourceMetadataScanner scanner, ResolvedType prefixType,
+      ResolvedType resolved) {
+    if (!samePhysicalFile(resolved.file(), prefixType.file())) {
+      return false;
+    }
+    List<String> names = backEdgeNames(scanner, resolved);
+    if (names == null) {
+      return true;
+    }
+    int lastDelimiter = Math.max(prefixType.declaredName().lastIndexOf('$'),
+        prefixType.declaredName().lastIndexOf('.'));
+    String occurrenceSimpleName =
+        prefixType.declaredName().substring(lastDelimiter + 1);
+    for (String name : names) {
+      if (name.indexOf('.') < 0
+          || !name.substring(name.lastIndexOf('.') + 1)
+              .equals(occurrenceSimpleName)) {
+        continue;
+      }
+      ResolvedType hit = resolveDotted(scanner, name);
+      if (hit == null) {
+        return true;
+      }
+      if (samePhysicalFile(hit.file(), prefixType.file())
+          && hit.declarationStart() == prefixType.declarationStart()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -5780,7 +5900,8 @@ final class WildcardBindingUniverse {
       for (PermitsAstIndex.SupertypeEntry entry
           : facts.implementsEntries()) {
         if (entry.extractable()
-            && entryAnnotationsProven(scanner, entry.annotations())) {
+            && entryAnnotationsProven(scanner, prefixType.file(),
+                entry.annotations())) {
           names.add(entry.spelling());
         }
       }
@@ -6198,7 +6319,8 @@ final class WildcardBindingUniverse {
               ? targetFacts.implementsEntries()
               : targetFacts.extendsEntries()) {
         if (entry.wildcardPresent() || entry.arrayPresent()
-            || !entryAnnotationsProven(scanner, entry.annotations())) {
+            || !entryAnnotationsProven(scanner, supertype.file(),
+                entry.annotations())) {
           return true;
         }
       }
@@ -6345,24 +6467,37 @@ final class WildcardBindingUniverse {
     // sealed declaration's universe — invalid entries reject the list.
     String packagePrefix = superPkg.isBlank() ? "" : superPkg + ".";
     List<String> enclosingRenders = enclosingRendersOf(supertype);
-    Set<String> entryIdentities = new HashSet<>();
+    List<String> entryIdentities = new ArrayList<>();
     for (String entry : permitted) {
       String topLevel = entry.indexOf('.') >= 0
           ? entry : packagePrefix + entry;
       String identity = permitsEntryIdentity(scanner,
           supertype.file(), supertype, topLevel, enclosingRenders,
           entry, inProgress);
-      if (identity == null || !entryIdentities.add(identity)) {
+      if (identity == null || entryIdentities.contains(identity)) {
         return false;
       }
+      entryIdentities.add(identity);
     }
     // Same-package only: an unnamed module rejects a cross-package
-    // permits entry — it retains fail-closed (the named-module residual).
-    return permitted.stream().anyMatch(entry ->
-        samePackage
-            && (entry.equals(prefixSimple)
-                || entry.equals(prefixDotted)
-                || entry.equals(prefixPackageRelative)));
+    // permits entry — it retains fail-closed (the named-module
+    // residual). The spelling arms admit ONLY when the matching
+    // entry RESOLVES to the prefix's own declaration: a
+    // same-simple-name nested sibling matching `permits Child` is
+    // the top-level Child, never the prefix (the identity decides).
+    String prefixIdentity =
+        prefixType.file().path() + "#" + prefixType.declarationStart();
+    for (int i = 0; i < permitted.size(); i++) {
+      String entry = permitted.get(i);
+      if (samePackage
+          && entryIdentities.get(i).equals(prefixIdentity)
+          && (entry.equals(prefixSimple)
+              || entry.equals(prefixDotted)
+              || entry.equals(prefixPackageRelative))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

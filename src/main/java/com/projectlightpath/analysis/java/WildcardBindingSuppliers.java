@@ -430,17 +430,24 @@ final class WildcardBindingSuppliers {
   /**
    * The superclass edge's accessibility from the PREFIX's
    * DECLARATION scope: private access inside the shared top-level
-   * body is legal (JLS 6.6.1); every other shape falls to the
-   * import discipline against the prefix's package.
+   * body is legal (JLS 6.6.1); PROTECTED access through the
+   * prefix's subclass scope admits (JLS 6.6.2); every other shape
+   * falls to the import discipline against the prefix's package.
    */
   static boolean superclassEdgeAccessible(
+      SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType resolved,
-      WildcardBindingUniverse.ResolvedType prefixType) {
+      WildcardBindingUniverse.ResolvedType prefixType,
+      Set<String> inProgress) {
     if (WildcardBindingUniverse.samePhysicalFile(resolved.file(),
             prefixType.file())
         && sameTopLevelBody(resolved.file(),
             resolved.declarationStart(),
             prefixType.declarationStart())) {
+      return true;
+    }
+    if (WildcardBindingUniverse.protectedAccessThroughSubclass(
+            scanner, resolved, prefixType, inProgress)) {
       return true;
     }
     return prefixAccessibleToImporter(resolved.file(),
@@ -1678,7 +1685,7 @@ final class WildcardBindingSuppliers {
     if (prefixFacts.parseErrorsInHeader() > 0) {
       return new ExtendsClauseParse(true, false, false, List.of());
     }
-    return factsExtendsClause(scanner, prefixFacts);
+    return factsExtendsClause(scanner, prefixType.file(), prefixFacts);
   }
 
   /** The comment-stripped, literal-masked header — the shared read
@@ -1797,10 +1804,10 @@ final class WildcardBindingSuppliers {
         ? preparedHeader(prefixType)
         : null;
     ExtendsClauseParse clause = prefixFacts != null
-        ? factsExtendsClause(scanner, prefixFacts)
+        ? factsExtendsClause(scanner, prefixType.file(), prefixFacts)
         : parseExtendsClause(prefixType, preparedHeader);
     List<String> implementsList = prefixFacts != null
-        ? factsImplementsNames(scanner, prefixFacts)
+        ? factsImplementsNames(scanner, prefixType.file(), prefixFacts)
         : WildcardBindingUniverse.implementsNames(prefixType,
             preparedHeader);
     // The sequential clause-shape verdicts run in their historical
@@ -1912,7 +1919,8 @@ final class WildcardBindingSuppliers {
     // (`I<?>` reads the clean "I"), so a `?` in the masked/stripped
     // implements slice is the wildcard's only textual trace.
     if (prefixFacts != null
-        ? implementsWildcardPresent(scanner, prefixFacts)
+        ? implementsWildcardPresent(scanner, prefixType.file(),
+            prefixFacts)
         : WildcardBindingUniverse.textualWildcardInClauses(
             preparedHeader)) {
       return Boolean.FALSE;
@@ -2002,6 +2010,7 @@ final class WildcardBindingSuppliers {
    */
   private static ExtendsClauseParse factsExtendsClause(
       SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile prefixFile,
       PermitsAstIndex.TypeFacts facts) {
     List<PermitsAstIndex.SupertypeEntry> entries =
         facts.kind() == com.sun.source.tree.Tree.Kind.INTERFACE
@@ -2017,7 +2026,7 @@ final class WildcardBindingSuppliers {
       // NON-PARSEABLE (retain), never dropped behind a live sibling.
       if (entry.wildcardPresent() || entry.arrayPresent()
           || !WildcardBindingUniverse.entryAnnotationsProven(
-              scanner, entry.annotations())) {
+              scanner, prefixFile, entry.annotations())) {
         neverAdmitted = true;
         continue;
       }
@@ -2053,6 +2062,7 @@ final class WildcardBindingSuppliers {
    */
   static List<String> factsImplementsNames(
       SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile prefixFile,
       PermitsAstIndex.TypeFacts facts) {
     if (facts.kind() == com.sun.source.tree.Tree.Kind.INTERFACE) {
       return List.of();
@@ -2062,7 +2072,7 @@ final class WildcardBindingSuppliers {
         : facts.implementsEntries()) {
       if (entry.extractable()
           && WildcardBindingUniverse.entryAnnotationsProven(
-              scanner, entry.annotations())) {
+              scanner, prefixFile, entry.annotations())) {
         // spelling(), never dottedForm() — the factsExtendsClause
         // accessor discipline.
         names.add(entry.spelling());
@@ -2084,6 +2094,7 @@ final class WildcardBindingSuppliers {
    */
   private static boolean implementsWildcardPresent(
       SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile prefixFile,
       PermitsAstIndex.TypeFacts facts) {
     if (facts.kind() == com.sun.source.tree.Tree.Kind.INTERFACE) {
       return false;
@@ -2092,7 +2103,7 @@ final class WildcardBindingSuppliers {
         : facts.implementsEntries()) {
       if (entry.wildcardPresent() || entry.arrayPresent()
           || !WildcardBindingUniverse.entryAnnotationsProven(
-              scanner, entry.annotations())) {
+              scanner, prefixFile, entry.annotations())) {
         return true;
       }
     }
@@ -2261,7 +2272,8 @@ final class WildcardBindingSuppliers {
     // DECLARATION SCOPE — private access inside the shared
     // top-level body is legal; every other shape falls to the
     // import discipline against the PREFIX's package.
-    if (!superclassEdgeAccessible(resolved, prefixType)) {
+    if (!superclassEdgeAccessible(scanner, resolved, prefixType,
+        inProgress)) {
       return false;
     }
     // R14-1: the FINAL-superclass gate —
