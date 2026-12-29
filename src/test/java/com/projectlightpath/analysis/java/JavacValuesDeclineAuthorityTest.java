@@ -1080,6 +1080,45 @@ class JavacValuesDeclineAuthorityTest {
             + bean);
     assertEquals("condition_mirror_unattributed",
         bean.conditionAbstention().code());
+    // The PROFILE twin on the same lane: the family's second abstention
+    // code is flag-independent too, completing the javadoc receipt.
+    AnalysisContext profileContext = springContext("unresolved-static-profile-flagoff", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/ProfiledCond.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import static lib.Constants.org;
+            @Component
+            @org.springframework.context.annotation.Profile("prod")
+            public class ProfiledCond {
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(ProfiledCond bean) { }
+            }
+            """),
+        List.of());
+    SourceMetadataScannerState.BeanCandidate profileBean =
+        new SourceMetadataScanner(profileContext)
+            .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+            .filter(candidate -> candidate.candidateId().equals("demo.ProfiledCond"))
+            .findFirst().orElseThrow();
+    assertTrue(profileBean.profileAbstention().present(),
+        "the flag-off lane abstains on the unresolved root - the "
+            + "profile twin: " + profileBean);
+    assertEquals("profile_mirror_unattributed",
+        profileBean.profileAbstention().code());
+    assertFalse(profileBean.profiles().stream()
+            .anyMatch(profile -> profile.contains("prod")),
+        "the negative side on the flag-off lane: " + profileBean);
   }
 
   @Test
@@ -1129,6 +1168,11 @@ class JavacValuesDeclineAuthorityTest {
             + "conditioned DEFINITE: " + bean);
     assertEquals("condition_mirror_unattributed",
         bean.conditionAbstention().code());
+    assertFalse(bean.conditions().stream()
+            .anyMatch(condition -> condition.contains("ConditionalOnProperty")),
+        "the negative side of the contract: the abstention is not "
+            + "accompanied by a minted condition (a decline-plus-mint "
+            + "would violate the never-conditioned contract): " + bean);
     // The PROVEN control: the in-scan holder declares the member
     // type, so the term stays silent (no abstention) while the
     // wrapper-admitted supply carries the condition — the
@@ -1223,6 +1267,10 @@ class JavacValuesDeclineAuthorityTest {
             + "DEFINITE: " + bean);
     assertEquals("profile_mirror_unattributed",
         bean.profileAbstention().code());
+    assertFalse(bean.profiles().stream()
+            .anyMatch(profile -> profile.contains("prod")),
+        "the negative side of the contract: the abstention is not "
+            + "accompanied by a minted profile: " + bean);
     // The PROVEN control: the term stays silent (no abstention) while
     // the wrapper-admitted supply carries the profile — the
     // missed-shadow residual, twin of the condition control above.

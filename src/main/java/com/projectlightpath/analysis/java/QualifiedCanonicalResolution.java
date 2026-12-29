@@ -82,9 +82,10 @@ final class QualifiedCanonicalResolution {
    * UNRESOLVED holder {@link Verdict#UNRESOLVED} — textually
    * indistinguishable from the type form, proof impossible either way
    * (the open-world family); a MALFORMED single-static
-   * import never arms the arm — the consult is the value-lane entry,
-   * and the binding seam's whole-unit abstention carries the
-   * malformed shapes;
+   * import never produces a shadow verdict — the consult reads
+   * MintArbitration.staticImportTriState, whose sentinel exclusion
+   * carries the value-lane contract, and the binding seam's
+   * whole-unit abstention carries the malformed shapes;
    * this arm is SCANNER-GATED — a null-scanner site (the TextLayer16
    * capture, the TextLayer13 wrappers) keeps the pre-round answer for
    * a single-static root;

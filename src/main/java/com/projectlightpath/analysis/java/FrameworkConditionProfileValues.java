@@ -101,7 +101,7 @@ final class FrameworkConditionProfileValues {
     // fires BEFORE the framework supply consults, so the
     // wrapper-admitted Spring textual supply cannot mint a
     // conditioned/profiled DEFINITE over the unprovable binding.
-    java.util.List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> declinedRows =
+    List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> declinedRows =
         escapeRows.stream()
             .filter(row -> rowEscapeDeclined(mirrors, site, row))
             .toList();
@@ -109,15 +109,21 @@ final class FrameworkConditionProfileValues {
         && (MintArbitrationImportGuards.unicodeEscapePresent(scanner, site.file())
             || MintArbitration.rowsCanonicalRootUnresolved(
                 scanner, site.file(), declinedRows))) {
-      // The wholesale escape decline: the canonical consult drops
-      // every qualified spelling on the degradation lane and for
-      // escapes OUTSIDE import territory (an import-position escape
-      // is javac-grounded and the consult admits — the LOCAL trigger
-      // is the blanket approximation, over-declining there: the
-      // threading-family residual), so the
-      // block's condition or profile presence is unattributable —
-      // abstain through the existing unattributed channel, never an
-      // unconditioned or unprofiled bean. The RAW-block
+      // The wholesale decline, EITHER consult-blindness class: the
+      // blanket escape blindness (the canonical consult drops every
+      // qualified spelling on the degradation lane and for escapes
+      // OUTSIDE import territory; an import-position escape is
+      // javac-grounded and the consult admits — the LOCAL trigger is
+      // the blanket approximation, over-declining there: the
+      // threading-family residual) OR the unresolved single-static
+      // root of a declined row's canonical set (fires on files with
+      // NO escape at all - the mirror-independent open-world class).
+      // Either way the block's condition or profile presence is
+      // unattributable — abstain through the existing unattributed
+      // channel (the code names the pre-existing CHANNEL, never the
+      // trigger; the escape arm minted it mirror-independently since
+      // the wholesale decline landed), never an unconditioned or
+      // unprofiled bean. The RAW-block
       // probe is deliberate and asymmetric with the route seam's
       // argument-masked one: BOTH value consults count value-nested
       // occurrences (TextLayer09 masks only comments and string

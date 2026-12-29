@@ -20,7 +20,11 @@ final class FrameworkRoutePathDeclines {
    * The Quarkus method-path canonical set, cached static: the registry
    * row for (ROUTE_METHOD_VALUE, "Path") is constant data, and the
    * gate runs per route annotation per method - the per-call registry
-   * rebuild was a hot-path cost.
+   * rebuild was a hot-path cost. The eager build is the deliberate
+   * fail-fast direction: the row is pinned by the registry's own
+   * construction, and a registry regression fails at class load
+   * (visible in every gate test) rather than deferring to the Quarkus
+   * arm at runtime.
    */
   private static final Set<String> QUARKUS_PATH_CANONICAL =
       AnnotationSurfaceRegistry.canonicalSet(

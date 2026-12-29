@@ -569,7 +569,11 @@ final class MintArbitration {
       // precedent): the fold sits on the route/condition hot paths
       // where it runs per method, per annotation, and per bean block -
       // ONE import-facts walk per file per distinct root, never one
-      // per call site.
+      // per call site. The verdict consults scanner-wide state (the
+      // holder's declaring file), same as the memo's samePackage
+      // consumers - deterministic because the scanner's file set is
+      // fixed at construction; no file registers into the scan
+      // mid-pass, so no stale verdict is reachable.
       if (MintArbitrationImportGuards.fileScoped(
           scanner, file, root, "rootUnresolved",
           () -> staticImportRootUnresolved(scanner, file, root))) {
@@ -624,10 +628,10 @@ final class MintArbitration {
    * qualified-canonical ROOT consult's own): parse sentinels are
    * excluded — a single-static-shaped sentinel types the whole
    * compilation unit error-side, but a malformed import's member name
-   * is unprovable, never a PROVEN shadow; the BINDING lane's boolean
-   * mapping (staticImportShadows) keeps the sentinel veto, and the
-   * binding seam's own abstention ({@code malformed_static_import})
-   * degrades the affected binding. RESIDUAL, decline-direction: the
+   * is unprovable, never a PROVEN shadow; the BINDING lane's entry
+   * (staticImportShadowsSimpleName's sentinel tail) keeps the
+   * sentinel veto, and the binding seam's own abstention
+   * ({@code malformed_static_import}) degrades the affected binding. RESIDUAL, decline-direction: the
    * degradation lane's textual arm can still capture a KEYWORD-LED
    * body ({@code import static static.a.B;} — the identifier classes
    * do not exclude keywords) and veto through the unresolved holder;
