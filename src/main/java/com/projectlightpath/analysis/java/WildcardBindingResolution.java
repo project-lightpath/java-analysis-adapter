@@ -1167,7 +1167,7 @@ final class WildcardBindingResolution {
       return new InterleavedState(false, true, false, false);
     }
     List<SourceMetadataScannerState.TypeInfo> chain =
-        WildcardBindingUniverse.declarationChain(scanner, file, owner);
+        WildcardBindingUniverse.declarationChain(file, owner);
     if (chain == null) {
       // Ambiguous declaration (multiple matches — a literal-$ render
       // collision) — fail closed: the abstention collects AND the

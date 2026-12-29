@@ -428,9 +428,9 @@ final class WildcardBindingSuppliers {
   }
 
   /**
-   * The superclass edge's accessibility from the PREFIX's
-   * DECLARATION scope: private access inside the shared top-level
-   * body is legal (JLS 6.6.1); PROTECTED access through the
+   * The superclass AND implements-target edge's accessibility from the
+   * PREFIX's DECLARATION scope: private access inside the shared
+   * top-level body is legal (JLS 6.6.1); PROTECTED access through the
    * prefix's subclass scope admits (JLS 6.6.2); every other shape
    * falls to the import discipline against the prefix's package.
    */

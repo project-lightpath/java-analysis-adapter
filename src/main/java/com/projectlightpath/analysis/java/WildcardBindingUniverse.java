@@ -421,7 +421,6 @@ final class WildcardBindingUniverse {
     * other empty-chain owners remain the registered residual).
    */
   static List<SourceMetadataScannerState.TypeInfo> declarationChain(
-      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String owner) {
     List<SourceMetadataScannerState.TypeInfo> matches = new ArrayList<>();
@@ -498,7 +497,7 @@ final class WildcardBindingUniverse {
     // on (a `/* extends X */` comment fabricates a clause
     // pre-existing at the name-based sites).
     List<SourceMetadataScannerState.TypeInfo> chain =
-        declarationChain(scanner, file, level);
+        declarationChain(file, level);
     if (chain == null || chain.isEmpty()) {
       return WildcardBindingResolution.Verdict.UNPROVABLE;
     }
@@ -1571,7 +1570,7 @@ final class WildcardBindingUniverse {
       String spelling,
       Set<String> inProgress) {
     List<SourceMetadataScannerState.TypeInfo> chain =
-        declarationChain(scanner, file, level);
+        declarationChain(file, level);
     if (chain == null) {
       return TypeResolution.abstainOf();
     }
@@ -1815,7 +1814,7 @@ final class WildcardBindingUniverse {
     // maskStringLiterals wrapper is preserved; the comment-stripping
     // divergence is.
     List<SourceMetadataScannerState.TypeInfo> enclosingChain =
-        declarationChain(scanner, file, enclosingDeclared);
+        declarationChain(file, enclosingDeclared);
     if (enclosingChain == null || enclosingChain.isEmpty()) {
       return TypeResolution.abstainOf();
     }
@@ -2222,7 +2221,7 @@ final class WildcardBindingUniverse {
       return true;
     }
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
-        declarationChain(scanner, file, level);
+        declarationChain(file, level);
     // The item-19 / B8 compact-unit block-local shadow: with a
     // SIZE-ONE chain (the implicit-class file's local occurrence —
     // the implicit class has no declaration) the band guards never
@@ -2532,7 +2531,7 @@ final class WildcardBindingUniverse {
       ResolvedType resolved,
       Set<String> inProgress) {
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
-        declarationChain(scanner, file, level);
+        declarationChain(file, level);
     // NULL on an ambiguous render (the literal-$ collision family)
     // fails CLOSED — never a dereference (the implementation round's
     // HIGH-2: the extraction replaced declarationKind's never-null
@@ -3533,8 +3532,13 @@ final class WildcardBindingUniverse {
    * @Target} includes TYPE_USE — QUALIFIED spellings exact-match the
    * dotted name, or the RELATIVE spelling (an in-package nested
    * {@code @Outer.NestMark} use) against facts declared in the
-   * ENTRY FILE'S OWN package only; BARE ones match the simple name
-   * under the disagreeing-pair rule; everything else is unprovable
+   * ENTRY FILE'S OWN package only; a BARE spelling is RESOLVED, never
+   * blanket-matched (CR-2): the entry file's single-type import of
+   * the name decides (proven iff the imported FQN is a scan-owned
+   * TYPE_USE fact; DISTINCT competing imports are javac-rejected and
+   * retain), then the entry package's own top-level facts (a
+   * top-level fact's relativeDotted IS the bare spelling; a nested
+   * one never matches a bare use). Everything else is unprovable
    * (retain).
    */
   static boolean entryAnnotationsProven(
@@ -3552,12 +3556,39 @@ final class WildcardBindingUniverse {
               || index.relativeProvenByPackage
                   .getOrDefault(entryPackage, Set.of())
                   .contains(annotation)
-          : Boolean.TRUE.equals(index.bySimple.get(annotation));
+          : bareAnnotationProven(index, entryFile, annotation);
       if (!proven) {
         return false;
       }
     }
     return true;
+  }
+
+  /**
+   * The CR-2 BARE-spelling resolution arm: the name resolves through
+   * the ENTRY FILE (its single-type imports first — JLS 6.4.1, an
+   * import outranks same-package types; then the same-package
+   * top-level set). The blanket bySimple map is GONE: it proved an
+   * unrelated package's TYPE_USE {@code @Mark} over a
+   * binary-imported same-named {@code @interface} lacking TYPE_USE
+   * (the false DEFINITE). RESIDUAL (safe direction): on-demand-import
+   * and java.lang resolutions stay unproven — retain.
+   */
+  private static boolean bareAnnotationProven(
+      ProvabilityIndex index,
+      SourceMetadataScannerState.SourceFile entryFile,
+      String spelling) {
+    List<String> imports = WildcardBindingResolution
+        .singleTypeImportFqns(entryFile, spelling);
+    if (imports.size() > 1) {
+      return false;
+    }
+    if (imports.size() == 1) {
+      return index.dottedProven.contains(imports.get(0));
+    }
+    return index.relativeProvenByPackage
+        .getOrDefault(entryFile.packageName(), Set.of())
+        .contains(spelling);
   }
 
   /**
@@ -3580,38 +3611,56 @@ final class WildcardBindingUniverse {
         return cached;
       }
       ProvabilityIndex index = new ProvabilityIndex();
+      List<PermitsAstIndex.AnnotationTargetFact> facts = new ArrayList<>();
+      List<String> packages = new ArrayList<>();
       for (SourceMetadataScannerState.SourceFile file
           : walkedSources(scanner)) {
         for (PermitsAstIndex.AnnotationTargetFact fact
             : SourceMetadataScannerFileExtracts.of(file)
                 .typeDeclarationAuthority().annotationTargets()) {
-          if (fact.typeUseTargeted()) {
-            index.dottedProven.add(fact.dottedName());
-            // The relative spelling is stored WITH its declaring
-            // package — the lookup admits it only for entries in
-            // the SAME package (never a namesake package's fact).
-            index.relativeProvenByPackage.computeIfAbsent(
-                file.packageName(), k -> new HashSet<>())
-                .add(fact.relativeDotted());
+          packages.add(file.packageName());
+          facts.add(fact);
+          // CR-2 C7: a TOP-LEVEL scan-owned @interface Target opens
+          // the simple Target binding for its whole package (JLS
+          // 6.5 — a same-package type declared in another
+          // compilation unit outranks the on-demand java.lang.*).
+          if ("Target".equals(fact.simpleName())
+              && "Target".equals(fact.relativeDotted())) {
+            index.packagesDeclaringTarget.add(file.packageName());
           }
-          index.bySimple.merge(fact.simpleName(), fact.typeUseTargeted(),
-              (first, second) ->
-                  first.booleanValue() == second.booleanValue()
-                      ? first : Boolean.FALSE);
         }
+      }
+      for (int i = 0; i < facts.size(); i++) {
+        PermitsAstIndex.AnnotationTargetFact fact = facts.get(i);
+        // CR-2 C7: an OPEN simple-Target binding (neither same-unit
+        // shadowed nor single-type-imported) is proven only when the
+        // declaring package owns no Target — fail-closed otherwise.
+        if (!fact.typeUseTargeted()
+            || fact.openSimpleTarget()
+                && index.packagesDeclaringTarget.contains(
+                    packages.get(i))) {
+          continue;
+        }
+        index.dottedProven.add(fact.dottedName());
+        // The relative spelling is stored WITH its declaring
+        // package — the lookup admits it only for entries in
+        // the SAME package (never a namesake package's fact).
+        index.relativeProvenByPackage.computeIfAbsent(
+            packages.get(i), k -> new HashSet<>())
+            .add(fact.relativeDotted());
       }
       PROVABILITY_INDEX.put(scanner, index);
       return index;
     }
   }
 
-  /** The by-simple and dotted-proven spellings of one scan. */
+  /** The dotted-proven spellings, per-package relative sets, and
+   * Target-declaring packages of one scan. */
   private static final class ProvabilityIndex {
-    final java.util.Map<String, Boolean> bySimple =
-        new java.util.HashMap<>();
     final Set<String> dottedProven = new HashSet<>();
     final java.util.Map<String, Set<String>> relativeProvenByPackage =
         new java.util.HashMap<>();
+    final Set<String> packagesDeclaringTarget = new HashSet<>();
   }
 
   /** True when any entry's annotations are unproven (retain). */
@@ -4868,7 +4917,7 @@ final class WildcardBindingUniverse {
       return false;
     }
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
-        declarationChain(scanner, file, level);
+        declarationChain(file, level);
     if (occurrenceChain == null || occurrenceChain.isEmpty()) {
       // The occurrence declaration cannot be located — the identity
       // is unestablishable; fail closed (the pre-fix answer).
@@ -5098,7 +5147,7 @@ final class WildcardBindingUniverse {
     // occurrence level still abstains. The FINAL gate (item 10)
     // shares the skip.
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
-        declarationChain(scanner, file, level);
+        declarationChain(file, level);
     if (occurrenceChain.isEmpty()
         || (!implementsContext
             && (!compatibleSuperclassKind(occurrenceChain.get(0).kind(),
@@ -6213,6 +6262,7 @@ final class WildcardBindingUniverse {
    * The per-target implements gate for one RESOLVED supertype: the
    * shared-identity reject, the E2 same-file dedup, the
    * permits-without-sealed reject, the interface-kind check, the
+   * declaration-scope accessibility check (CR-2), the
    * sealed-modifier requirement, and the permits admission —
    * SKIP for an ordinary non-sealed target, ADMIT for an admitted
    * sealed one, REJECT for any failed gate.
@@ -6265,6 +6315,18 @@ final class WildcardBindingUniverse {
     // resolved implements target must be INTERFACE-kind — a class
     // target rejects the whole hierarchy.
     if (!"interface".equals(typeKind(supertype))) {
+      return ImplementsTargetVerdict.REJECT;
+    }
+    // CR-2: the implements lane joins the extends lane's
+    // declaration-scope accessibility discipline (ONE shared
+    // consult — superclassEdgeAccessible): an inaccessible target
+    // (a package-private interface from another package) is
+    // javac-rejected ("cannot be accessed from outside package"),
+    // REJECT before SKIP/ADMIT — never a clear over the illegal
+    // hierarchy; a private interface inside the shared top-level
+    // body stays accessible (JLS 6.6.1).
+    if (!WildcardBindingSuppliers.superclassEdgeAccessible(
+            scanner, supertype, prefixType, inProgress)) {
       return ImplementsTargetVerdict.REJECT;
     }
     // An ANNOTATION
@@ -6356,10 +6418,12 @@ final class WildcardBindingUniverse {
    * cross-package entry is legal only in a named module; module
    * status is not modeled, so it retains fail-closed.
    */
-  // REGISTERED RESIDUAL: this read is still TEXTUAL — an escaped
-  // \u0070ermits keyword parses clean (JLS 3.3) and is invisible to
-  // the textual scan (both false-DEFINITE and false-UNPROVABLE
-  // directions). The facts-first arm is the follow-up PR's first item.
+  // REGISTERED RESIDUAL: the ENTRY read below is still TEXTUAL — an
+  // escaped \u0070ermits keyword parses clean (JLS 3.3) and is
+  // invisible to the textual slice; the CR-2 facts-first PRESENCE
+  // read above selects no inference over it, so the miss can only
+  // REJECT (false-UNPROVABLE, the safe direction). The facts-first
+  // entry read is the follow-up.
   private static boolean permitsEntryAdmitsSupertype(
       SourceMetadataScanner scanner,
       WildcardBindingUniverse.ResolvedType supertype,
@@ -6403,12 +6467,10 @@ final class WildcardBindingUniverse {
     // no upstream parse-error gate); on facts-owned files the
     // malformed gate is skipped (the G2 fold) — a malformed clause
     // there recovers WITH parse errors, retained upstream by the
-    // callers' gates; the PERMITS-PRESENCE read below stays textual
-    // on both lanes (the facts-first permits-presence arm is the
-    // follow-up's scope, the R18-2 residual).
-    boolean supertypeFactsOwned =
-        parsedFactsAt(supertype.file(), supertype.declarationStart()) != null;
-    if (!supertypeFactsOwned
+    // callers' gates.
+    PermitsAstIndex.TypeFacts superFacts = parsedFactsAt(
+        supertype.file(), supertype.declarationStart());
+    if (superFacts == null
         && malformedPermitsIndex(superHeader, 0) >= 0) {
       return false;
     }
@@ -6418,7 +6480,15 @@ final class WildcardBindingUniverse {
       // occurrence-and-sibling sweep (inferredPermitsAdmit — the
       // prefix is one of the siblings; a plain sibling flips the
       // whole CU); an explicit clause still must list the prefix.
-      if (permitsIndex < 0) {
+      // CR-2: the PRESENCE read is facts-first on the index-owned
+      // lane — an escaped \u0070ermits is a keyword the textual scan
+      // cannot see; presence then selects NO inference, and the
+      // textual ENTRY slice below finds no clause and rejects
+      // fail-closed (the false-UNPROVABLE direction only — the
+      // facts-first entry read is the follow-up).
+      boolean permitsPresent = superFacts != null
+          ? !superFacts.permits().isEmpty() : permitsIndex >= 0;
+      if (!permitsPresent) {
         return inferredPermitsAdmit(scanner, prefixType.file(),
             prefixType.declaredName(), supertype, inProgress);
       }
@@ -6547,18 +6617,25 @@ final class WildcardBindingUniverse {
   /**
    * The T4 pre-guard: whether an abstaining
    * back-edge consult's abstention TRACES to the TYPE-PARAMETER guard —
-   * the head names the level's own type-parameter clause (probed
-   * r23t4-1/2; the same
-   * {@link #spellingNamesLevelTypeParameter} predicate the guard
-   * uses). The binary-FOUND carve-out's contract is a RESOLUTION-MISS
-   * abstention; a TYPE-PARAMETER abstention is an error-typed site the
-   * binary probe says nothing about — the abstention stands
-   * (fail-closed); the unestablishable-clause arm retains likewise.
-   * Fix-shape receipt: a reason/cause field on {@code TypeResolution}
-   * would touch all 60 {@code abstainOf()} call sites — a contract
-   * change deferred as a follow-up; this pre-guard
-   * narrows the KNOWN hole. RESIDUAL: other scoped abstention reasons
-   * keep the existing binary-FOUND discipline.
+   * the head names a type-parameter clause the resolver walks: the
+   * level's OWN clause (probed r23t4-1/2) or an ENCLOSING
+   * declaration's clause (the CR-2 extension — the resolver's
+   * per-level interleave abstains at
+   * {@code spellingNamesLevelTypeParameter(file, enclosingDeclared)},
+   * so the pre-guard mirrors the walk: per enclosing level a DECLARED
+   * MEMBER hit returns false — the resolution binds there and there is
+   * no abstention — preserving the member-before-type-parameter
+   * precedence). The binary-FOUND carve-out's contract is a
+   * RESOLUTION-MISS abstention; a TYPE-PARAMETER abstention is an
+   * error-typed site the binary probe says nothing about — the
+   * abstention stands (fail-closed); the unestablishable-clause arm
+   * retains likewise. Fix-shape receipt: a reason/cause field on
+   * {@code TypeResolution} would touch all 60 {@code abstainOf()}
+   * call sites — a contract change deferred as a follow-up; this
+   * pre-guard narrows the KNOWN hole. RESIDUAL: the walk does not
+   * mirror the per-level inherited consult or the band guards — their
+   * abstentions can only make the pre-guard OVER-retain (never a
+   * false clear), and an ambiguous chain keeps the fallback arms.
    */
   // Package-private: the A6
   // carve-out sites in WildcardBindingSuppliers share the predicate.
@@ -6567,8 +6644,26 @@ final class WildcardBindingUniverse {
       String level,
       String spelling) {
     int firstDot = spelling.indexOf('.');
-    return spellingNamesLevelTypeParameter(file, level,
-        firstDot < 0 ? spelling : spelling.substring(0, firstDot));
+    String head = firstDot < 0 ? spelling : spelling.substring(0, firstDot);
+    if (spellingNamesLevelTypeParameter(file, level, head)) {
+      return true;
+    }
+    List<SourceMetadataScannerState.TypeInfo> chain =
+        declarationChain(file, level);
+    if (chain == null) {
+      return false;
+    }
+    for (int index = 1; index < chain.size(); index++) {
+      String enclosing = SourceMetadataScanner.typeContaining(file,
+          chain.get(index).start());
+      if (declaredMemberType(file, enclosing, head) != null) {
+        return false;
+      }
+      if (spellingNamesLevelTypeParameter(file, enclosing, head)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private WildcardBindingUniverse() {}

@@ -2473,7 +2473,7 @@ final class WildcardOnDemandSupplierRungTest {
             + "}\n"
             + "final class Usage extends Top {\n"
             + "}\n"
-            + "class Top$Usage extends Top {\n"
+            + "final class Top$Usage extends Top {\n"
             + "}\n");
     Assertions.assertFalse(
         supplierEdgeAdmits("d01-literal-dollar-permits", root,
