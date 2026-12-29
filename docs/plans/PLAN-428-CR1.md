@@ -764,16 +764,13 @@ javac-rejected list.
 | R34 | the matcher's javadoc gains the every-entry validation contract (round-5 minor 6: "must LIST one of..." alone goes stale post-fix) | WBU:6090-6106 rewritten | the F5/F6 fold | rewritten at fc76888e |
 | R35 | the samePackage-conjunct residual comment gains the every-entry loop's terms (round-5 minor 6) | WBU:6210-6213 rewritten | the F5/F6 fold | rewritten at fc76888e |
 
-Mechanical pre-push budget (owner-ruled 2026-12-29, the all-lanes
-ruling): the measured src-only gross at the 3f81fb6b head is 7,201;
-the combined batch (F5/F6 loop ~22, F7 all-lanes ~90-120, cells
-12/13/16 ~84, cells 14/15 ~56, cell 8's repair ~2, the two sanctioned
-fixture edits ~14, prose ~10) projects **~7,465-7,595** — the
-pre-push ceiling is pinned at **≤ 7,600 gross** measured as
+Mechanical pre-push budget (owner-ruled 2026-12-29, the full-list
+ruling): the ceiling moved 7,600 → **≤ 8,100 gross** for the
+synthesis fix list (batches 3A-3D). Measured at the batch-3 head:
+7,872 gross (7,288 insertions + 584 deletions), measured as
 `git diff --stat 3f49b034..HEAD -- src/main src/test`; past it is a
-STOP-and-escalate. The trim contingency: prose-only compression first
-(the 11 first-batch cells' single-line Decision contracts are the
-template).
+STOP-and-escalate. Future receipts cite SYMBOLS, not line numbers
+(the batch-3 lesson: the lines drifted three times).
 
 ### F7 — the fresh-eyes HIGH (fix-induced; owner ruling 2026-12-29: fix in-batch)
 
@@ -835,13 +832,15 @@ rejected in a type context — JLS 9.6.4.1), and the
    family is enumerated, not assumed — the WBS:1909 conjunct, the
    WBS:2013 fold, WBU:2887 `anyEntryNeverAdmitted`, the WBU:2629-2631
    occurrence gate, WBU:4591 `backEdgeNames`, WBU:6069
-   `implementsTargetPreGateRejects` — PLUS present-but-never-admitted
-   retains at the four supplier sites, whose EMPTY-MEANS-ABSENT
-   semantics (:5904-5908's `sealedSuperclassPresent` subsumption, the
-   :5406-5421 non-sealed fall-through) make drop-alone VACUOUSLY
-   ADMIT (the plan's own :292-298 receipt class). One flag on
-   `SupertypeEntry`; the consumer checks are ≥6 existing + the
-   supplier-site retains.
+   `implementsTargetPreGateRejects` — the supplier sites' closure is
+   AS-BUILT by the flag plumbing (the direct arm's shape gates at
+   prefixClauseShapeRejects; the inherited arm's implementsClause
+   retain), superseding the literal per-site retains: the
+   empty-means-absent hazard is unreachable on both arms (the
+   conformance charter's traced closure). One flag on
+   `SupertypeEntry`; the consumer checks are the enumerated gates
+   plus the walk-entry extends reader and the occurrence gate (both
+   wired in batch 3).
 5. **Lane scoping (design-review blocker 2 — OWNER RULED 2026-12-29:
    close EVERY lane; the ~7,600 ceiling accepted)**: F7's fail-closed
    policy applies to the sibling/candidate naming lanes as well. The
@@ -885,5 +884,5 @@ rejected in a type context — JLS 9.6.4.1), and the
 | R31 | the provability is per-annotation and fail-closed (F7 fix design) | the index's TYPE_USE set + lookup | the disagreeing-pair rule; cell 14's no-@Target shape | cell 14 retained at cd9e7080 (the shape dispositions landed) |
 | R32 | legal TYPE_USE annotations keep admitting (F7's constraint) | the proof's pass arm | cell 10 green through the proof | green at cd9e7080 (the proof's pass arm) |
 | R33 | binary TYPE_USE annotations register as the safe-direction residual (F7) | the residual row + javadoc | fact-cited: unresolvable spellings are unprovable by construction | registered (the wrapper javadoc + the PR body) |
-| R33b | the two @Deprecated cells' fixtures get the owner-sanctioned TYPE_USE-marker swap (the ruling retires the lane-scoping residual; the false DEFINITEs are removed, not receipted) | the two fixtures' 2-line edits | P16 (pinned-JDK verbatim); the shadowing intent preserved | swapped at c7742212 (all five fixtures green through cd9e7080) |
+| R33b | the @Deprecated cells' fixtures get the owner-sanctioned TYPE_USE-marker swap, EXTENDED from the two ruled cells to the five same-class shapes the wiring exposed (the false DEFINITEs are removed, not receipted) | five fixture swaps across PermitsIndexSiblingMigrationTest and PermitsIndexQualifiedMigrationTest (plus annotatedSealedSuperinterfaceSatisfiesNonSealed in batch 3 — six total) | P16/P17 (pinned-JDK verbatim); every shadowing pin preserved over legal source | swapped at c7742212 and f4533b4a |
 | R33c | the supplier sites' empty-means-absent semantics carry present-but-never-admitted retains (design-review blocker 1) | the four F4 sites + the :5904/:5406 hazard receipts | cells 14/15 + cell 11's supplier-lane reachability | the shape-gate conjuncts landed at fc76888e; cells 14/15/11 retained through the supplier lane at cd9e7080 |
