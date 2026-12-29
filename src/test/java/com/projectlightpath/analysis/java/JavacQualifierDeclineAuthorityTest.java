@@ -2210,8 +2210,12 @@ class JavacQualifierDeclineAuthorityTest {
         "the clean twin restores the Service-first precedence: " + twinBean);
     assertFalse(twinBean.kindAbstention().present(),
         "no kind evidence on the clean file: " + twinBean);
-    assertNull(attribute(injectionFact(twin, "demo.Consumer"),
-        "javacKindAbstention"),
+    SemanticCallFacts.Fact twinFact = injectionFact(twin, "demo.Consumer");
+    assertEquals(SemanticCallFacts.Certainty.POSSIBLE, twinFact.certainty(),
+        "the twin's ladder answer without binding-metadata rows - the "
+            + "escape arm's UNRESOLVED is the kind cap's alone: "
+            + twinFact);
+    assertNull(attribute(twinFact, "javacKindAbstention"),
         "the twin's fact carries no kind evidence");
   }
 
@@ -2247,6 +2251,29 @@ class JavacQualifierDeclineAuthorityTest {
       assertTrue(bean.kindAbstention().present(),
           "flag=" + flag + " - the kind decline voices: " + bean);
       assertEquals("kind_mirror_unattributed", bean.kindAbstention().code());
+
+      // The clean-file negative on the SAME flag: the detection is
+      // flag-independent in BOTH directions - no escape, no voice.
+      AnalysisContext clean = springContext("escape-kind-flags-clean-" + flag, Map.of(
+          "org/springframework/stereotype/Component.java",
+          "package org.springframework.stereotype; public @interface Component {}",
+          "org/springframework/stereotype/Service.java",
+          "package org.springframework.stereotype;"
+              + " public @interface Service { String value() default \"\"; }",
+          "demo/BothKinds.java", """
+              package demo;
+              import org.springframework.stereotype.Component;
+              @Component
+              @org.springframework.stereotype.Service
+              public class BothKinds { }
+              """));
+      SourceMetadataScannerState.BeanCandidate cleanBean =
+          new SourceMetadataScanner(clean)
+              .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+          .filter(candidate -> candidate.candidateId().equals("demo.BothKinds"))
+          .findFirst().orElseThrow();
+      assertFalse(cleanBean.kindAbstention().present(),
+          "flag=" + flag + " - the clean file stays silent: " + cleanBean);
     }
   }
 
@@ -2320,6 +2347,8 @@ class JavacQualifierDeclineAuthorityTest {
     AnalysisContext context = springContext("escape-kind-foreign", Map.of(
         "org/springframework/stereotype/Component.java",
         "package org.springframework.stereotype; public @interface Component {}",
+        "missing/Service.java",
+        "package missing; public @interface Service { String value() default \"\"; }",
         "demo/ForeignKind.java", """
             package demo;
             import org.springframework.stereotype.Component;
