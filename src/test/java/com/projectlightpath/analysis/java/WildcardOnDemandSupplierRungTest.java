@@ -3682,9 +3682,9 @@ final class WildcardOnDemandSupplierRungTest {
     Path sourceRoot = root("f7-single-import-element-type");
     write(sourceRoot, "p/Base.java",
         "package p;\n"
+            + "import java.lang.annotation.ElementType;\n"
             + "public sealed class Base permits Child {}\n"
             + "public interface I {}\n"
-            + "import java.lang.annotation.ElementType;\n"
             + "@java.lang.annotation.Target(ElementType.TYPE_USE)\n"
             + "@interface Mark {}\n");
     write(sourceRoot, "p/Child.java",

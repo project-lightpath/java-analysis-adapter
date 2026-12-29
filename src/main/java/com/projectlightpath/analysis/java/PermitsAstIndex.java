@@ -692,9 +692,14 @@ final class PermitsAstIndex {
     if (qualifier instanceof IdentifierTree identifier) {
       return identifier.getName().contentEquals("ElementType");
     }
-    return qualifier instanceof MemberSelectTree
-        && dottedQualifier(qualifier)
-            .equals("java.lang.annotation.ElementType");
+    if (!(qualifier instanceof MemberSelectTree)) {
+      return false;
+    }
+    String dotted = dottedQualifier(qualifier);
+    // dottedQualifier returns NULL for any non-clean expression chain
+    // (an ErroneousTree recovery shape) — unproven, never an NPE.
+    return dotted != null
+        && dotted.equals("java.lang.annotation.ElementType");
   }
 
   private static String annotationTypeSpelling(Tree t) {

@@ -112,13 +112,10 @@ final class PermitsIndexSiblingMigrationTest {
   @Test
   void annotatedExtendsClauseNamesSibling() throws IOException {
     // The type-use-annotation closure: `extends @Deprecated Base` is
-    // REAL Java — javac's tree carries the clean supertype name — but
-    // the text tokenizer keeps the whole "@Deprecated Base" slice, so
-    // the sibling is INVISIBLE to the sweep (naming NONE ⇒ skipped) and
-    // the missing required modifier mints a false SHADOWED over the
-    // javac-errored CU ("sealed, non-sealed or final modifiers
-    // expected"). The facts-first naming sees the entry and the sweep
-    // rejects — UNPROVABLE.
+    // javac-REJECTED on two counts (the missing modifier AND the
+    // type-context violation — P16's receipt) — the facts-first
+    // naming sees the entry and the sweep rejects — UNPROVABLE, the
+    // fail-closed answer over the rejected CU.
     Path root = root("sibling-annotated-extends");
     write(root, "demo/Usage.java",
         inferredOver("sealed class Base",
