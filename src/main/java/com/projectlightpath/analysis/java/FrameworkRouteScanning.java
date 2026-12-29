@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 /** Responsibility layer for bounded framework source scanning. */
 final class FrameworkRouteScanning {
@@ -158,29 +157,13 @@ final class FrameworkRouteScanning {
           && quarkusClassPath && classPaths.isEmpty()) {
         return false;
       }
-      // The wholesale escape decline at the Spring class lane: a
-      // qualified canonical class-level mapping the canonical consult
-      // dropped (certain on the degradation lane and for escapes
-      // OUTSIDE import territory; an import-position escape is
-      // javac-grounded and the consult admits — the LOCAL trigger is
-      // the blanket approximation, over-declining there: the
-      // threading-family residual) would emit the
-      // method routes WITHOUT the class prefix — the class's routes
-      // suppress instead (a missed route, never a wrong prefix). The
-      // probe masks annotation arguments while the consult's parity
-      // set counts value-nested occurrences (TextLayer09 masks only
-      // comments and string literals) — a value-nested dropped shape
-      // evades the probe: miss-direction, the standing mask-
-      // divergence residual. The Quarkus lane
-      // self-suppresses through the quarkusClassPath requirement in
+      // The Spring class-lane decline gate lives in
+      // FrameworkRoutePathDeclines beside its method-lane sibling (the
+      // PMD-forced placement); the Quarkus lane self-suppresses
+      // through the quarkusClassPath requirement in
       // methodPathsAllowed's tail.
-      if (framework == AnalysisContext.Framework.SPRING_BOOT
-          && classPaths.isEmpty()
-          && MintArbitrationImportGuards.unicodeEscapePresent(scanner, file)
-          && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-              SourceMetadataScanner.maskAnnotationArguments(classBlock),
-              "RequestMapping",
-              SourceMetadataScanner.canonicalSpringAnnotationTypes("RequestMapping"))) {
+      if (FrameworkRoutePathDeclines.classPathEscapeDeclined(
+              scanner, framework, file, classBlock, classPaths)) {
         return false;
       }
       return framework != AnalysisContext.Framework.SPRING_BOOT
@@ -485,62 +468,12 @@ final class FrameworkRouteScanning {
                   request.file(), method.annotationBlock(), annotationName))) {
         return false;
       }
-      if (escapeDeclinedMethodPath(request, methodPaths, annotationName)) {
+      if (FrameworkRoutePathDeclines.methodPathEscapeDeclined(
+              request.scanner(), request.framework(), request.file(),
+              request.method(), methodPaths, annotationName)) {
         return false;
       }
       return framework != AnalysisContext.Framework.QUARKUS || request.quarkusClassPath();
-    }
-
-    /**
-     * The wholesale escape decline at the route seam: the canonical
-     * consult drops every qualified spelling on the degradation lane
-     * and for escapes OUTSIDE import territory (an import-position
-     * escape is javac-grounded and the consult admits — the LOCAL
-     * trigger is the blanket approximation, over-declining there:
-     * the threading-family residual), so a
-     * qualified canonical occurrence with an empty
-     * method-path supply is a DROPPED path, never an absent one —
-     * the route suppresses (a missed route, never the degraded
-     * class-prefix-only one). RESIDUAL: the probe tests
-     * occurrence PRESENCE, so a VALUE-LESS marker spelling (a
-     * qualified @GetMapping or @Path carrying no path argument)
-     * legitimately supplies nothing, yet its class-path-supplied
-     * route is suppressed too — the accepted over-decline direction
-     * (restricting the probe to value-bearing occurrences is the
-     * owner-gated follow-up). The Quarkus probe
-     * always reads the PATH-SUPPLYING row (the verb annotations
-     * iterate the gate with the same empty supply); the probe masks
-     * annotation arguments while the consult's parity set counts
-     * value-nested occurrences - a value-nested dropped shape evades
-     * the probe: miss-direction, the standing mask-divergence
-     * residual.
-     */
-    private static boolean escapeDeclinedMethodPath(
-        RouteAnnotationRequest request, List<String> methodPaths, String annotationName) {
-      if (!methodPaths.isEmpty()
-          || !MintArbitrationImportGuards.unicodeEscapePresent(
-              request.scanner(), request.file())) {
-        return false;
-      }
-      String probeName = request.framework() == AnalysisContext.Framework.QUARKUS
-          ? "Path" : annotationName;
-      // The canonical-set authorities differ by arm BY DESIGN: the
-      // Quarkus arm always reads the path-supplying row through
-      // probeName ("Path" — annotationName itself iterates the verb
-      // names here, and the verb iterations share this gate with the
-      // same empty supply); the Spring arm reads the same
-      // route-annotation registry families
-      // (SPRING_*_ANNOTATION_TYPES) that routeAnnotations itself
-      // enumerates from, so an unknown name cannot reach this call
-      // and the empty-set shape is unreachable.
-      Set<String> canonical =
-          request.framework() == AnalysisContext.Framework.QUARKUS
-              ? AnnotationSurfaceRegistry.canonicalSet(AnnotationSurfaceRegistry.row(
-                  AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, probeName))
-              : SourceMetadataScanner.canonicalSpringAnnotationTypes(probeName);
-      return SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
-          SourceMetadataScanner.maskAnnotationArguments(request.method().annotationBlock()),
-          probeName, canonical);
     }
 
     private static List<Route> routeVariants(RouteVariantsRequest request) {

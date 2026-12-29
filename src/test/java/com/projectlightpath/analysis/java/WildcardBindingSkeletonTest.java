@@ -704,6 +704,271 @@ final class WildcardBindingSkeletonTest {
   }
 
   /**
+   * An UNRESOLVED single-static root (the dependency-gap class:
+   * {@code import static lib.Constants.jakarta;} with the holder out of
+   * scan) cannot be proven NOT to supply a type member named like the
+   * qualified method path's root: the scanner-backed supply drops the
+   * qualified {@code @jakarta.ws.rs.Path} occurrence (the consult's
+   * open-world veto), so the method's true path is unprovable — the
+   * class-prefix-only route would mint a WRONG path; the route
+   * suppresses instead (a missed route, never a wrong one — the escape
+   * lane's mirror policy, extended to the unresolved class). The
+   * import-free control keeps {@code /api/items}; the PROVEN control
+   * keeps the javac-truth {@code /api} route (the mapping binds through
+   * the in-scan member type, so the method is addressable at the class
+   * prefix alone).
+   */
+  @Test
+  void unresolvedStaticRootMethodPathSuppressesTheRoute() throws IOException {
+    Path root = root("unresolved-static-method-path");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "import static lib.Constants.jakarta;\n"
+            + "@Path(\"/api\") public class Usage {\n"
+            + "  @jakarta.ws.rs.Path(\"/items\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of());
+    // The scan-channel silence pin (the family's convention): the
+    // suppression mints no scan diagnostic - a crash or abort shape
+    // would surface here.
+    assertTrue(facts.diagnostics().isEmpty(),
+        "the unresolved-root suppression is silent (the scan-channel "
+            + "receipt): " + facts.diagnostics());
+    Path controlRoot = root("unresolved-static-method-path-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "@Path(\"/api\") public class Usage {\n"
+            + "  @jakarta.ws.rs.Path(\"/items\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts control = quarkusRoutes(temp, controlRoot);
+    assertRoutePaths(control, CALLEE, List.of("/api/items"));
+    Path provenRoot = root("unresolved-static-method-path-proven");
+    write(provenRoot, "lib/Constants.java",
+        "package lib; public class Constants {"
+            + " public static class jakarta { } }\n");
+    write(provenRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "import static lib.Constants.jakarta;\n"
+            // The FOREIGN-ROOT blindness pin: the javax holder is
+            // unresolved while the only occurrence is jakarta-qualified
+            // (whose root is PROVEN) — the per-root tie must keep the
+            // route; an any-root fold would drop it.
+            + "import static lib.Missing.javax;\n"
+            + "@Path(\"/api\") public class Usage {\n"
+            + "  @jakarta.ws.rs.Path(\"/items\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts proven = quarkusRoutes(temp, provenRoot);
+    assertRoutePaths(proven, CALLEE, List.of("/api"));
+  }
+
+  /**
+   * The method-MEDIA twin of the unresolved-root suppression: the
+   * qualified {@code @jakarta.ws.rs.Consumes} occurrence drops on the
+   * unresolved class, so the method's true media are unattributable —
+   * the route must never emit carrying the INHERITED class media (a
+   * wrong-media attribute riding the selection criteria); the route
+   * suppresses instead. The PROVEN control keeps the javac-truth
+   * inherited-media route (the qualified Consumes binds through the
+   * member type, not the annotation).
+   */
+  @Test
+  void unresolvedStaticRootMethodMediaSuppressesTheRoute() throws IOException {
+    Path root = root("unresolved-static-method-media");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.Consumes;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "import static lib.Constants.jakarta;\n"
+            + "@Path(\"/api\") @Consumes(\"text/plain\") public class Usage {\n"
+            + "  @Path(\"/items\")"
+            + " @jakarta.ws.rs.Consumes(\"application/json\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of());
+    assertTrue(facts.diagnostics().isEmpty(),
+        "the unresolved-root media suppression is silent (the "
+            + "scan-channel receipt): " + facts.diagnostics());
+    Path provenRoot = root("unresolved-static-method-media-proven");
+    write(provenRoot, "lib/Constants.java",
+        "package lib; public class Constants {"
+            + " public static class jakarta { } }\n");
+    write(provenRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.Consumes;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "import static lib.Constants.jakarta;\n"
+            // The FOREIGN-ROOT blindness pin (the path control's twin):
+            // the javax root is unresolved, the occurrence jakarta-only.
+            + "import static lib.Missing.javax;\n"
+            + "@Path(\"/api\") @Consumes(\"text/plain\") public class Usage {\n"
+            + "  @Path(\"/items\")"
+            + " @jakarta.ws.rs.Consumes(\"application/json\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts proven = quarkusRoutes(temp, provenRoot);
+    assertRoutePaths(proven, CALLEE, List.of("/api/items"));
+    assertRouteConsumes(proven, CALLEE, List.of("text/plain"));
+  }
+
+  /**
+   * The CLASS-media twin: the qualified class-level
+   * {@code @jakarta.ws.rs.Consumes} occurrence drops on the unresolved
+   * class while the method supplies nothing — the class's true media
+   * are unattributable, so the route must never emit as a
+   * silently-unconstrained fact; the route suppresses instead (the
+   * class-media arm's suppression, not the marker channel — the
+   * method-supply-empty shape). The PROVEN control keeps the
+   * javac-truth no-media route (the qualified Consumes binds through
+   * the member type; the class carries no media).
+   */
+  @Test
+  void unresolvedStaticRootClassMediaSuppressesTheRoute() throws IOException {
+    Path root = root("unresolved-static-class-media");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "import static lib.Constants.jakarta;\n"
+            + "@Path(\"/api\") @jakarta.ws.rs.Consumes(\"text/plain\")"
+            + " public class Usage {\n"
+            + "  @Path(\"/items\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    assertRoutePaths(facts, CALLEE, List.of());
+    assertTrue(facts.diagnostics().isEmpty(),
+        "the unresolved-root class-media suppression is silent (the "
+            + "scan-channel receipt): " + facts.diagnostics());
+    Path provenRoot = root("unresolved-static-class-media-proven");
+    write(provenRoot, "lib/Constants.java",
+        "package lib; public class Constants {"
+            + " public static class jakarta { } }\n");
+    write(provenRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.GET;\n"
+            + "import static lib.Constants.jakarta;\n"
+            // The FOREIGN-ROOT blindness pin (the path control's twin).
+            + "import static lib.Missing.javax;\n"
+            + "@Path(\"/api\") @jakarta.ws.rs.Consumes(\"text/plain\")"
+            + " public class Usage {\n"
+            + "  @Path(\"/items\") @GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts proven = quarkusRoutes(temp, provenRoot);
+    assertRoutePaths(proven, CALLEE, List.of("/api/items"));
+    assertRouteConsumes(proven, CALLEE, List.of());
+  }
+
+  /**
+   * The SPRING route lanes' self-suppression pin (the in-tree liveness
+   * receipt for the no-term Spring class lane and the inert Spring
+   * branches of the route-path and media gates): all three qualified
+   * Spring route shapes on the unresolved single-static root mint
+   * NOTHING — the scanner-backed route-annotation ENUMERATION drops
+   * the qualified mapping upstream of the value chains (a DIFFERENT
+   * consult from the null-scanner condition-VALUES chain, which
+   * admits — the FCPV trigger fires before that supply for exactly
+   * that reason). The
+   * fully-simple control proves the scan is alive: the import's mere
+   * presence never suppresses — only the qualified spellings' drop
+   * does. When the enumeration's drop behavior ever changes, this
+   * cell flips and the no-term gates are reassessed.
+   */
+  @Test
+  void springUnresolvedRootRouteShapesSelfSuppress() throws IOException {
+    Path bothRoot = root("spring-unresolved-both-qualified");
+    write(bothRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "import static lib.Constants.org;\n"
+            + "@RestController\n"
+            + "@org.springframework.web.bind.annotation.RequestMapping(\"/api\")\n"
+            + "public class Usage {\n"
+            + "  @org.springframework.web.bind.annotation.GetMapping(\"/items\")"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts both = springRoutes(temp, bothRoot);
+    assertRoutePaths(both, CALLEE, List.of());
+    assertTrue(both.diagnostics().isEmpty(),
+        "the both-qualified self-suppression is silent (the "
+            + "scan-channel receipt): " + both.diagnostics());
+
+    Path qualifiedClassRoot = root("spring-unresolved-qualified-class");
+    write(qualifiedClassRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "import static lib.Constants.org;\n"
+            + "@RestController\n"
+            + "@org.springframework.web.bind.annotation.RequestMapping(\"/api\")\n"
+            + "public class Usage {\n"
+            + "  @GetMapping(\"/items\")"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts qualifiedClass = springRoutes(temp, qualifiedClassRoot);
+    assertRoutePaths(qualifiedClass, CALLEE, List.of());
+    assertTrue(qualifiedClass.diagnostics().isEmpty(),
+        "the qualified-class self-suppression is silent (the "
+            + "scan-channel receipt): " + qualifiedClass.diagnostics());
+
+    Path simpleRoot = root("spring-unresolved-simple-control");
+    write(simpleRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "import static lib.Constants.org;\n"
+            + "@RestController\n"
+            + "@RequestMapping(\"/api\")\n"
+            + "public class Usage {\n"
+            + "  @GetMapping(\"/items\")"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts simple = springRoutes(temp, simpleRoot);
+    assertRoutePaths(simple, CALLEE, List.of("/api/items"));
+
+    // The METHOD-qualified-only shape - the receipt the media and path
+    // gates' Spring-branch inertness citations name: with only the
+    // method mapping qualified, the enumeration drops it upstream and
+    // the method lane's gates never see a live Spring shape.
+    Path qualifiedMethodRoot = root("spring-unresolved-qualified-method");
+    write(qualifiedMethodRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import org.springframework.web.bind.annotation.RestController;\n"
+            + "import org.springframework.web.bind.annotation.RequestMapping;\n"
+            + "import org.springframework.web.bind.annotation.GetMapping;\n"
+            + "import static lib.Constants.org;\n"
+            + "@RestController\n"
+            + "@RequestMapping(\"/api\")\n"
+            + "public class Usage {\n"
+            + "  @org.springframework.web.bind.annotation.GetMapping(\"/items\")"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    SemanticCallFacts qualifiedMethod = springRoutes(temp, qualifiedMethodRoot);
+    assertRoutePaths(qualifiedMethod, CALLEE, List.of());
+    assertTrue(qualifiedMethod.diagnostics().isEmpty(),
+        "the method-qualified-only self-suppression is silent (the "
+            + "scan-channel receipt): " + qualifiedMethod.diagnostics());
+  }
+
+  /**
    * An escape-bearing Spring file's QUALIFIED method mapping must
    * never degrade into a class-prefix-only route: the dropped
    * occurrence also carried the method's media/attribute values, so

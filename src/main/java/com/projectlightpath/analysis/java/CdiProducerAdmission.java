@@ -105,8 +105,10 @@ final class CdiProducerAdmission {
             // through itself; the method is NOT a CDI producer).
             // A simple-name Produces shadow does NOT reach this
             // arm: the qualified spelling stays canonical.
-            && !QualifiedCanonicalResolution.qualifiedCanonicalRootShadows(
-                scanner, file, ownerTypeName, false, annotation))
+            && QualifiedCanonicalResolution
+                .qualifiedCanonicalRootShadowVerdict(
+                    scanner, file, ownerTypeName, false, annotation)
+                == QualifiedCanonicalResolution.Verdict.NONE)
             || annotation.equals("Produces")
                 && SourceMetadataScannerTextLayer05.importsCdiProducer(file)
                 && !shadowed

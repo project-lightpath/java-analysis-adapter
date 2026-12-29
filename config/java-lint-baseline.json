@@ -58,6 +58,11 @@
       },
       {
         "classification": "maintainability",
+        "fingerprint": "42133199d70f38de2a809ceb1c4f207846e9a7869e7211e28562892621c201a5",
+        "rationale": "The FrameworkRouteScanning GodClass metric re-derived at WMC=48 over the route-path decline extraction (the Spring class-lane and method-lane consult-blindness gates relocated to FrameworkRoutePathDeclines — a net —8 WMC debt reduction from the WMC=56 row, PMD-forced placement per the ArcVetoScanning precedent). Supersedes the WMC=56 row."
+      },
+      {
+        "classification": "maintainability",
         "fingerprint": "4e8870acbc894afaf1d162da472e513e5da4083d05d82f5e20cb3bf87ecb1918",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -100,11 +105,6 @@
         "classification": "maintainability",
         "fingerprint": "648f4d6c22b77e44c2fc5afe93b990cc2408993dd56ba07da6a220d6ba6b0661",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "649655f2d17c38b72af3f2cae107627f0b436e6ebb015a73c1f363f8048f2f36",
-        "rationale": "The FrameworkRouteScanning GodClass metric re-derived at WMC=56 over the round-14 class-media gate drop (the SPRING_BOOT conjunct removed from the suppression - a net simplification offset by the Quarkus arm's predicate growth at the FRV seam) - the route-variant construction seam at the identity-collapse metrics. Supersedes the WMC=54 row."
       },
       {
         "classification": "maintainability",

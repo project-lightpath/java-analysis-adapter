@@ -552,41 +552,16 @@ final class MintArbitration {
   static boolean staticImportShadowsSimpleName(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String simpleName) {
-    return staticImportShadows(scanner, file, simpleName, true);
-  }
-
-  /**
-   * The VALUE-LANE entry of conjunct (e): the qualified-canonical
-   * ROOT guard's arm — and any other canonicalSimple-admit consumer
-   * — must NOT consume the shape-scoped SENTINEL veto below. The
-   * BINDING entry keeps it (a single-static-shaped parse sentinel
-   * types the whole compilation unit error-side, so the
-   * definite-mint seams decline file-wide); the value lane is
-   * malformed-tolerant instead: a malformed import's member name is
-   * unprovable — never a PROVEN shadow of the consulted name — and
-   * the binding seam's own abstention (the widened scan's
-   * {@code malformed_static_import} reason beside it) already
-   * degrades the affected binding, while the VALUE keeps the
-   * canonical policy's canonicalSimple admission over the
-   * error-typed unit (the route-value pins on main). PARITY: the
-   * facts arm skips sentinels by construction (the loop's
-   * errorSentinel skip), so every malformed single-static import the
-   * facts lane classifies answers vacuous there. The textual arm
-   * (the degradation lane) is vacuous on the shapes the route-value
-   * pins cover: the keyword-dot forms fail the matcher's
-   * {@code import\s+static\s+} prefix plus identifier-start grammar
-   * (a dot cannot follow the keyword), and the ONE-SEGMENT capture
-   * carries no dot and is vacuous by the endsWith name check.
-   * RESIDUAL, decline-direction: the degradation lane's textual arm
-   * can still capture a KEYWORD-LED body ({@code import static
-   * static.a.B;} — the identifier classes do not exclude keywords)
-   * and veto through the unresolved holder — the pre-facts behavior,
-   * a decline-direction residual; the facts lane never does.
-   */
-  static boolean staticImportShadowsSimpleNameValueLane(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file, String simpleName) {
-    return staticImportShadows(scanner, file, simpleName, false);
+    Boolean triState = staticImportTriState(scanner, file, simpleName);
+    if (triState == Boolean.TRUE || triState == Boolean.FALSE) {
+      return true;
+    }
+    // The BINDING lane's sentinel veto (a single-static-shaped parse
+    // sentinel types the whole compilation unit error-side, so the
+    // definite-mint seams decline file-wide); the deleted value-lane
+    // entry was the malformed-tolerant consumer - the qualified
+    // consult reads the tri-state directly and never passes here.
+    return staticImportSentinelPresent(file);
   }
 
   /**
@@ -597,8 +572,9 @@ final class MintArbitration {
    * is unprovable). FALSE for the PROVEN type form (the holder
    * resolves and declares the member - javac-truth shadow, never
    * re-armed by the veto fallbacks) and the field form. The fold is
-   * the VALUE lane's (parse sentinels excluded - the declined
-   * consult is the value-lane one). TRUE PRIORITY: a PROVEN shadow of
+   * sentinel-excluding (the value-lane contract; the binding lane's
+   * sentinel veto lives in staticImportShadowsSimpleName's tail). TRUE
+   * PRIORITY: a PROVEN shadow of
    * the same name wins regardless of import order (the boolean
    * mapping's original priority), so a proven-and-unresolved pair -
    * an illegal file shape; two imports ending .simpleName cannot
@@ -611,15 +587,99 @@ final class MintArbitration {
     return staticImportTriState(scanner, file, simpleName) == Boolean.FALSE;
   }
 
-  private static boolean staticImportShadows(
+  /**
+   * TRUE when some canonical FQN's ROOT segment has a single-static
+   * import with an UNRESOLVED holder (the open-world blindness: a
+   * dependency-gap holder is textually indistinguishable from the
+   * type form, so the qualified spelling's canonicality is unprovable
+   * either way). The per-canonical-set fold the veto fallback
+   * (ArcVetoScanning.vetoDeclinedByUnresolvedRoot) delegates to (it
+   * formerly hand-inlined it); BOTH veto canonical families are
+   * SINGLE-FQN (jakarta.enterprise.inject.Vetoed,
+   * io.quarkus.arc.VetoedProducer), so the fold is trivially
+   * root-matched there — the per-root occurrence tie the route gates
+   * consume is unnecessary on this site, and the out-of-scan TYPE
+   * member re-arm stays the fail-armed decline-direction residual;
+   * the @Query reach is the same consult
+   * family's SINGLE-NAME precedent (it probes the member name "Query"
+   * guarding the BARE spelling, never a canonical set - it does NOT
+   * delegate and stays no-diff). The {@code dot <= 0} guard is a
+   * defensive behavior CHANGE: the replaced ArcVetoScanning inline
+   * THREW on a no-dot entry (substring(0, -1)); both veto canonical
+   * families are dotted FQNs, so the guard is unreachable on the
+   * current domain - it exists for the widened caller set, never for
+   * the delegating fallback. ROOTS ARE DEDUPED before the probe: the condition rows'
+   * FQNs all share the root segment 'org', so the open-world veto runs
+   * once per DISTINCT root, never once per canonical entry.
+   */
+  static boolean canonicalSetRootUnresolved(
       SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file, String simpleName,
-      boolean bindingLane) {
-    Boolean triState = staticImportTriState(scanner, file, simpleName);
-    if (triState == Boolean.TRUE || triState == Boolean.FALSE) {
-      return true;
+      SourceMetadataScannerState.SourceFile file,
+      java.util.Set<String> canonicalNames) {
+    java.util.Set<String> roots = new java.util.LinkedHashSet<>();
+    for (String canonical : canonicalNames) {
+      int dot = canonical.indexOf('.');
+      if (dot <= 0) {
+        continue;
+      }
+      roots.add(canonical.substring(0, dot));
     }
-    return bindingLane && staticImportSentinelPresent(file);
+    for (String root : roots) {
+      // The per-file memo (the MintArbitrationImportGuards caching
+      // precedent): the fold sits on the route/condition hot paths
+      // where it runs per method, per annotation, and per bean block -
+      // ONE import-facts walk per file per distinct root, never one
+      // per call site. The verdict consults scanner-wide state (the
+      // holder's declaring file), same as the memo's samePackage
+      // consumers - deterministic because the scanner's file set is
+      // fixed at construction; no file registers into the scan
+      // mid-pass, so no stale verdict is reachable.
+      if (MintArbitrationImportGuards.fileScoped(
+          scanner, file, root, "rootUnresolved",
+          () -> staticImportRootUnresolved(scanner, file, root))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The per-root occurrence tie for the unresolved-root decline: TRUE
+   * when SOME canonical FQN's root is unresolved AND the block carries
+   * a qualified occurrence of that SAME root's FQN(s) — a javax
+   * blindness never declines a jakarta-only block (the cross-root
+   * mismatch the any-root fold allowed). The block/name parameters
+   * carry each caller's own view (masked or raw — the caller's
+   * mask-divergence residual governs); the roots dedupe before the
+   * probe and ride the same per-file memo as
+   * {@link #canonicalSetRootUnresolved}.
+   */
+  static boolean occurrenceRootUnresolved(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String block, String name,
+      java.util.Set<String> canonicalNames) {
+    java.util.Map<String, java.util.Set<String>> byRoot =
+        new java.util.LinkedHashMap<>();
+    for (String canonical : canonicalNames) {
+      int dot = canonical.indexOf('.');
+      if (dot <= 0) {
+        continue; // boundary: no-dot entries are never qualified spellings
+      }
+      byRoot.computeIfAbsent(canonical.substring(0, dot),
+          root -> new java.util.LinkedHashSet<>()).add(canonical);
+    }
+    for (java.util.Map.Entry<String, java.util.Set<String>> group
+        : byRoot.entrySet()) {
+      if (MintArbitrationImportGuards.fileScoped(
+              scanner, file, group.getKey(), "rootUnresolved",
+              () -> staticImportRootUnresolved(scanner, file, group.getKey()))
+          && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+              block, name, group.getValue())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** TRUE when a single-static-shaped parse sentinel is present. */
@@ -643,12 +703,24 @@ final class MintArbitration {
    * Facts-first (folded spellings exact; the tail shapes excluded
    * like the capture's); the verdict is shared with the textual arm
    * below (parity is the contract). TRUE-priority: a PROVEN shadow
-   * returns regardless of import order. Parse sentinels are excluded
-   * here - the sentinel veto lives in the BINDING lane's boolean
-   * mapping (staticImportShadows), the value lane's malformed
-   * tolerance the ValueLane entry's contract.
+   * returns regardless of import order. VALUE-LANE CONTRACT (the
+   * qualified-canonical ROOT consult's own): parse sentinels are
+   * excluded — a single-static-shaped sentinel types the whole
+   * compilation unit error-side, but a malformed import's member name
+   * is unprovable, never a PROVEN shadow; the BINDING lane's entry
+   * (staticImportShadowsSimpleName's sentinel tail) keeps the
+   * sentinel veto, and the binding seam's own abstention
+   * ({@code malformed_static_import}) degrades the affected binding. RESIDUAL, decline-direction: the
+   * degradation lane's textual arm can still capture a KEYWORD-LED
+   * body ({@code import static static.a.B;} — the identifier classes
+   * do not exclude keywords) and veto through the unresolved holder;
+   * the facts lane never does. Package-private for the
+   * qualified-canonical root consult (the UNRESOLVED-holder class maps
+   * its Verdict.UNRESOLVED; the PROVEN type form its PROVEN_SHADOW) -
+   * the SAME fold the value-lane semantics always ran, never a copy
+   * (the drift rule).
    */
-  private static Boolean staticImportTriState(
+  static Boolean staticImportTriState(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String simpleName) {
     java.util.List<PermitsAstIndex.ImportFact> facts =
