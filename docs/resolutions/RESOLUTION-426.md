@@ -24,7 +24,7 @@ direct responses, never this register).
 | 11 | 8134d8ee | 7 | 1 | 7 -> the one-word count repair (FIX_12) + standing | 0 HIGH; the declinedRows at 2/4 (9th); all residue in the standing classes |
 | 12 | 8134d8ee | 7 | 0 | 7 OPEN - ALL DISPOSITIONED; the 12-round checkpoint | 4 HIGHs (the pins-nothing family) + 3 MEDIUM/LOW - the HIGHs PROBE-REFUTED (the discriminating probe: all four cells FAIL with the trigger disabled), the rest standing/declined |
 
-**TERMINAL STATE (round 12, the budget's last recorded round): the
+**TERMINAL STATE (the budget's last recorded pass): the
 corroboration-scoped exit HOLDS.** Zero NEW findings at >=2/4 ✓
 (all 7 at 1/4). Every HIGH probe-verified ✓ - the four pins-nothing
 HIGHs REFUTED by the discriminating probe (the trigger's blindness
@@ -44,17 +44,18 @@ The loop's shape, receipted: the first four rounds consumed the real
 defects (the liveness falsification, the premise contradictions, the
 perf hot paths); rounds 5-12 were the loop-authored artifact tail
 (prose precision, coverage asks, reviewer misreadings, my own
-edit-discipline defects) - the fixed-point signal fired at round 7
+edit-discipline defects) - the fixed-point signal fired in the
+second half of the loop
 and the owner directed the reuse-first REFACTOR_02 (-134 lines)
 which collapsed the tail's surface. Twelve recorded rounds, four
 full stops (each owner-arbitrated), zero unresolved findings.
 
 ## Fix commits
 
-- **FIX_02 (302d942e)**: the round-1 nine - the liveness cell
+- **FIX_02 (302d942e)**: the ensemble's first nine - the liveness cell
   graduation (springUnresolvedRootRouteShapesSelfSuppress), the
   chain-distinction javadoc, the three silent-channel pins (later
-  found vacuous - see round 2), the root-dedup fold, the FRV
+  found vacuous - the second pass's receipt), the root-dedup fold, the FRV
   early-out reorder + the Spring hoist, the Set import. Two
   PMD-forced placements (the rows fold moved to MintArbitration
   after the same-class extraction RAISED FCPV's GodClass WMC).
