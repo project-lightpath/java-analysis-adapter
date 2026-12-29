@@ -455,7 +455,10 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // so a matched declined candidate abstains on certainty too —
       // visible, never DEFINITE.
       if (request.matches().stream()
-          .anyMatch(candidate -> candidate.qualifierAbstention().present())) {
+          .anyMatch(candidate -> candidate.qualifierAbstention().present()
+              // Issue #454: the kind-blind candidate's fallback kind is
+              // unproven - the same fail-closed cap, one slot over.
+              || candidate.kindAbstention().present())) {
         return SemanticCallFacts.Certainty.UNRESOLVED;
       }
       // Issue #202 slice 2: the values-seam decline is authoritative —
@@ -865,6 +868,9 @@ abstract class BoundedFrameworkModel extends BoundedFrameworkModelEntrypointFact
       // class-level candidates are not producers, so this sits outside
       // the producer gate.
       attributes.putAll(candidate.qualifierAbstention().qualifierAttributes());
+      // Issue #454: the kind decline rides its own keys - the kind
+      // lookup is a different question from the qualifier families.
+      attributes.putAll(candidate.kindAbstention().kindAttributes());
       // Issue #202 slice 2: the values declines are fail-closed (empty
       // values) and visible under their own per-kind keys.
       attributes.putAll(candidate.profileAbstention().profileAttributes());
