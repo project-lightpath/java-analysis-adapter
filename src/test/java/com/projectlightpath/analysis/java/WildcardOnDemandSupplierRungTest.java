@@ -3654,4 +3654,72 @@ final class WildcardOnDemandSupplierRungTest {
             + " tightened read retains, never a proof over rejected"
             + " source");
   }
+
+  /** Decision: a PROVEN annotation inside a type argument still admits — assertTrue (the over-tightening guard). */
+  @Test
+  void typeArgumentAnnotatedTypeUseEntryAdmits() throws IOException {
+    Path sourceRoot = root("f7-type-argument-type-use");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "public interface Holder<T> {}\n"
+            + "@java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@interface UseMarker {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base implements"
+            + " Holder<@UseMarker String> {}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("f7-type-argument-type-use", sourceRoot,
+            "p.Child"),
+        "a PROVEN type-argument annotation is legal — the entry"
+            + " admits");
+  }
+
+  /** Decision: a single-type-imported ElementType qualifier reads PROVEN — assertTrue (the canonical spelling). */
+  @Test
+  void singleImportElementTypeTargetAdmits() throws IOException {
+    Path sourceRoot = root("f7-single-import-element-type");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "public interface I {}\n"
+            + "import java.lang.annotation.ElementType;\n"
+            + "@java.lang.annotation.Target(ElementType.TYPE_USE)\n"
+            + "@interface Mark {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base implements"
+            + " @Mark I {}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("f7-single-import-element-type", sourceRoot,
+            "p.Child"),
+        "the single-type-imported ElementType qualifier is the"
+            + " canonical spelling — the entry admits");
+  }
+
+  /** Decision: a user-qualified ElementType chain reads UNPROVEN — assertFalse (the constant-alias class, javac-rejected). */
+  @Test
+  void userQualifiedElementTypeRetains() throws IOException {
+    Path sourceRoot = root("f7-user-qualified-element-type");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "public interface I {}\n"
+            + "class ElementType {\n"
+            + "  static final java.lang.annotation.ElementType TYPE_USE\n"
+            + "      = java.lang.annotation.ElementType.TYPE_USE;\n"
+            + "}\n"
+            + "@java.lang.annotation.Target(p.ElementType.TYPE_USE)\n"
+            + "@interface Mark {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base implements"
+            + " @Mark I {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f7-user-qualified-element-type", sourceRoot,
+            "p.Child"),
+        "the user-qualified ElementType chain is not the enum — the"
+            + " entry retains");
+  }
 }
