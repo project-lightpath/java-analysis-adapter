@@ -3530,13 +3530,19 @@ final class WildcardBindingUniverse {
    * The entry-annotation provability consult: TYPE_USE-proven iff the
    * spelling matches a scan-owned {@code @interface} whose {@code
    * @Target} includes TYPE_USE — QUALIFIED spellings exact-match the
-   * dotted name or the RELATIVE spelling against the ENTRY FILE'S OWN
-   * package only; a BARE spelling is RESOLVED, never blanket-matched
-   * (CR-2): the entry file's single-type import decides (proven iff
-   * the imported FQN is a scan-owned TYPE_USE fact; DISTINCT
-   * competing imports are javac-rejected and retain), then the entry
-   * package's own top-level facts (a nested one never matches a bare
-   * use). Everything else is unprovable (retain).
+   * dotted name or the RELATIVE spelling (an in-package nested
+   * {@code @Outer.NestMark} use) against facts declared in the
+   * ENTRY FILE'S OWN package only; a BARE spelling is RESOLVED,
+   * never blanket-matched (CR-2): a sentinel or one-segment import
+   * shaped like the spelling retains (the unit is javac-rejected),
+   * then the entry file's SAME-CU top-level namesake decides (JLS
+   * 6.4.1 strongest — proven iff ITSELF is proven), then the entry
+   * file's single-type import decides (proven iff the imported FQN
+   * is a scan-owned TYPE_USE fact; DISTINCT competing imports are
+   * javac-rejected and retain), then the entry package's own
+   * top-level facts (a top-level fact's relativeDotted IS the bare
+   * spelling; a nested one never matches a bare use). Everything
+   * else is unprovable (retain).
    */
   static boolean entryAnnotationsProven(
       SourceMetadataScanner scanner,
@@ -3562,18 +3568,35 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The CR-2 BARE-spelling resolution arm: the entry file's
-   * single-type imports first (JLS 6.4.1 — an import outranks
-   * same-package types), then the same-package top-level set. The
-   * blanket bySimple map is GONE — it minted a false DEFINITE over a
-   * binary-imported same-named {@code @interface} lacking TYPE_USE.
-   * RESIDUAL (safe direction): on-demand-import and java.lang
-   * resolutions stay unproven — retain.
+   * The CR-2 BARE-spelling resolution ladder (JLS 6.4.1, strongest
+   * first): a SENTINEL or ONE-SEGMENT import shaped like the
+   * spelling retains (the unit is javac-rejected — the sentinel
+   * name is blanked at the fact, the source slice is the only
+   * trace); then the entry file's SAME-CU top-level namesake
+   * decides (proven iff ITSELF is proven — a class, enum, record,
+   * or interface namesake never proves; the per-file proven set
+   * reuses the per-fact decision, never re-implemented here); then
+   * the single-type imports (proven iff the imported FQN is a
+   * scan-owned TYPE_USE fact); then the same-package top-level set.
+   * The blanket bySimple map is GONE — it minted a false DEFINITE
+   * over a binary-imported same-named {@code @interface} lacking
+   * TYPE_USE. RESIDUAL (safe direction): on-demand-import and
+   * java.lang resolutions stay unproven — retain; a single-STATIC
+   * import never supplies a type here (JLS 7.5.4 imports members;
+   * the nested-type supply stays unconsulted).
    */
   private static boolean bareAnnotationProven(
       ProvabilityIndex index,
       SourceMetadataScannerState.SourceFile entryFile,
       String spelling) {
+    if (sentinelOrOneSegmentImportShaped(entryFile, spelling)) {
+      return false;
+    }
+    if (declaresTopLevelName(entryFile, spelling)) {
+      return index.provenByFile
+          .getOrDefault(entryFile.path(), Set.of())
+          .contains(spelling);
+    }
     List<String> imports = WildcardBindingResolution
         .singleTypeImportFqns(entryFile, spelling);
     if (imports.size() > 1) {
@@ -3585,6 +3608,64 @@ final class WildcardBindingUniverse {
     return index.relativeProvenByPackage
         .getOrDefault(entryFile.packageName(), Set.of())
         .contains(spelling);
+  }
+
+  /**
+   * True when the entry file carries a sentinel or one-segment
+   * import whose last segment matches the spelling — the unit is
+   * javac-rejected whatever the name resolves to. The sentinel's
+   * qualified name is blanked at the fact, so the SOURCE SLICE is
+   * the only trace; a non-authoritative facts lane (the degradation
+   * signal) keeps the regex fallback's own keyword-blind handling.
+   */
+  private static boolean sentinelOrOneSegmentImportShaped(
+      SourceMetadataScannerState.SourceFile entryFile, String spelling) {
+    List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(entryFile);
+    if (facts == null) {
+      return false;
+    }
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      if (fact.errorSentinel()) {
+        String slice = entryFile.source().substring(
+            (int) fact.start(), (int) fact.end());
+        int end = slice.length();
+        while (end > 0
+            && !Character.isJavaIdentifierPart(slice.charAt(end - 1))) {
+          end--;
+        }
+        int start = end;
+        while (start > 0
+            && Character.isJavaIdentifierPart(slice.charAt(start - 1))) {
+          start--;
+        }
+        if (start < end
+            && slice.substring(start, end).equals(spelling)) {
+          return true;
+        }
+      } else if (!fact.staticImport() && !fact.onDemand()
+          && fact.qualifiedName().equals(spelling)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * True when the file declares a TOP-LEVEL type of the name — the
+   * same-CU layer's presence read (positional {@code !isNested},
+   * never a {@code $}-render split; a nested or locally-enclosed
+   * one never matches a bare use).
+   */
+  private static boolean declaresTopLevelName(
+      SourceMetadataScannerState.SourceFile file, String name) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : SourceMetadataScanner.typeDeclarations(file)) {
+      if (name.equals(type.name()) && !isNested(file, type)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -3609,8 +3690,11 @@ final class WildcardBindingUniverse {
       ProvabilityIndex index = new ProvabilityIndex();
       List<PermitsAstIndex.AnnotationTargetFact> facts = new ArrayList<>();
       List<String> packages = new ArrayList<>();
+      List<SourceMetadataScannerState.SourceFile> files =
+          new ArrayList<>();
       for (SourceMetadataScannerState.SourceFile file
           : walkedSources(scanner)) {
+        index.walkedPackages.add(file.packageName());
         // A same-package top-level Target of ANY kind shadows the
         // bare meta-annotation (JLS 6.5 kind-agnostic — @interface,
         // class, enum, record, interface alike; a nested or
@@ -3626,25 +3710,32 @@ final class WildcardBindingUniverse {
             : SourceMetadataScannerFileExtracts.of(file)
                 .typeDeclarationAuthority().annotationTargets()) {
           packages.add(file.packageName());
+          files.add(file);
           facts.add(fact);
           index.factByDottedName.put(fact.dottedName(), fact);
           index.packageByDottedName.put(fact.dottedName(),
               file.packageName());
+          index.fileByDottedName.put(fact.dottedName(), file);
         }
       }
       for (int i = 0; i < facts.size(); i++) {
         PermitsAstIndex.AnnotationTargetFact fact = facts.get(i);
         if (!fact.typeUseTargeted()
-            || !targetBindingProven(index, fact, packages.get(i),
-                new HashSet<>())) {
+            || !targetBindingProven(index, fact, files.get(i),
+                packages.get(i), new HashSet<>())) {
           continue;
         }
         index.dottedProven.add(fact.dottedName());
         // The relative spelling is stored WITH its declaring
         // package — the lookup admits it only for entries in
-        // the SAME package (never a namesake package's fact).
+        // the SAME package (never a namesake package's fact) — and
+        // per FILE for the same-CU layer, reusing this per-fact
+        // decision (never re-implemented at the entry site).
         index.relativeProvenByPackage.computeIfAbsent(
             packages.get(i), k -> new HashSet<>())
+            .add(fact.relativeDotted());
+        index.provenByFile.computeIfAbsent(
+            files.get(i).path(), k -> new HashSet<>())
             .add(fact.relativeDotted());
       }
       PROVABILITY_INDEX.put(scanner, index);
@@ -3662,11 +3753,13 @@ final class WildcardBindingUniverse {
    * competing imports are javac-rejected and an import CYCLE
    * retains (fail-closed). With NO Target import the binding is
    * OPEN: a same-package top-level Target of ANY kind shadows it
-   * (JLS 6.5) — fail-closed otherwise.
+   * (JLS 6.5) and the on-demand consult must verifiably supply the
+   * real Target — fail-closed otherwise.
    */
   private static boolean targetBindingProven(
       ProvabilityIndex index,
       PermitsAstIndex.AnnotationTargetFact fact,
+      SourceMetadataScannerState.SourceFile declaringFile,
       String declaringPackage, Set<String> visited) {
     List<String> imports = fact.importedTargetFqns();
     if (imports.isEmpty()) {
@@ -3674,7 +3767,8 @@ final class WildcardBindingUniverse {
       // spelling never does (it is not open).
       return !fact.openSimpleTarget()
           || !index.packagesDeclaringAnyTarget
-              .contains(declaringPackage);
+              .contains(declaringPackage)
+              && onDemandTargetSupplyEstablished(index, declaringFile);
     }
     if (imports.size() > 1) {
       return false;
@@ -3690,20 +3784,69 @@ final class WildcardBindingUniverse {
         index.factByDottedName.get(fqn);
     return imported != null && imported.typeUseTargeted()
         && targetBindingProven(index, imported,
+            index.fileByDottedName.get(fqn),
             index.packageByDottedName.get(fqn), visited);
   }
 
-  /** The dotted-proven spellings, per-package relative sets,
-   * Target-declaring packages of one scan. */
+  /**
+   * The OPEN binding's on-demand consult (JLS 6.5/7.5.2): proven
+   * only when the declaring unit's on-demand imports verifiably
+   * supply {@code java.lang.annotation.Target} and nothing else
+   * disturbs the binding — {@code java.lang} and {@code
+   * java.lang.annotation} are checked directly (the known
+   * packages: Target-free, and the one true Target), a
+   * scan-owned package is checked against the any-kind Target
+   * set, and an EXTERNAL on-demand package WITHHOLDS (its
+   * contents are unestablishable — fail-closed, mirroring the
+   * entry side's ruling). A unit whose import facts are not
+   * authoritative (the degradation lane) withholds.
+   */
+  private static boolean onDemandTargetSupplyEstablished(
+      ProvabilityIndex index,
+      SourceMetadataScannerState.SourceFile declaringFile) {
+    List<PermitsAstIndex.ImportFact> facts =
+        SourceMetadataScannerFileExtracts.importFacts(declaringFile);
+    if (facts == null) {
+      return false;
+    }
+    boolean supply = false;
+    for (PermitsAstIndex.ImportFact fact : facts) {
+      if (!fact.typeOnDemandPackageFact()) {
+        continue;
+      }
+      String pkg = fact.qualifiedName();
+      if ("java.lang".equals(pkg)) {
+        continue;
+      }
+      if ("java.lang.annotation".equals(pkg)) {
+        supply = true;
+        continue;
+      }
+      if (index.packagesDeclaringAnyTarget.contains(pkg)
+          || !index.walkedPackages.contains(pkg)) {
+        return false;
+      }
+    }
+    return supply;
+  }
+
+  /** The dotted-proven spellings, per-package and per-file relative
+   * sets, Target-declaring packages, and the walked packages of one
+   * scan. */
   private static final class ProvabilityIndex {
     final Set<String> dottedProven = new HashSet<>();
     final java.util.Map<String, Set<String>> relativeProvenByPackage =
         new java.util.HashMap<>();
+    final java.util.Map<java.nio.file.Path, Set<String>> provenByFile =
+        new java.util.HashMap<>();
     final Set<String> packagesDeclaringAnyTarget = new HashSet<>();
+    final Set<String> walkedPackages = new HashSet<>();
     final java.util.Map<String, PermitsAstIndex.AnnotationTargetFact>
         factByDottedName = new java.util.HashMap<>();
     final java.util.Map<String, String> packageByDottedName =
         new java.util.HashMap<>();
+    final java.util.Map<String, SourceMetadataScannerState.SourceFile>
+        fileByDottedName = new java.util.HashMap<>();
   }
 
   /** True when any entry's annotations are unproven (retain). */
