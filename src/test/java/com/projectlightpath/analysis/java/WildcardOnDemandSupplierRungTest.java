@@ -3544,4 +3544,114 @@ final class WildcardOnDemandSupplierRungTest {
         hierarchyAdmits("f7-non-type-use-extends", sourceRoot, "p.Child"),
         "the non-TYPE_USE annotation is javac-rejected in the type context");
   }
+
+  /** Decision: an annotation inside a type ARGUMENT is collected — assertFalse (the entry is never-admitted). */
+  @Test
+  void typeArgumentAnnotatedImplementsEntryRetains() throws IOException {
+    Path sourceRoot = root("f7-type-argument-implements");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "@interface NonTypeUse {}\n"
+            + "public interface Holder<T> {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base implements"
+            + " Holder<@NonTypeUse String> {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f7-type-argument-implements", sourceRoot,
+            "p.Child"),
+        "the type-argument annotation is javac-rejected in its"
+            + " context — the entry retains");
+  }
+
+  /** Decision: the extends twin (a sealed INTERFACE base) — an annotation inside the type argument retains the entry. */
+  @Test
+  void typeArgumentAnnotatedExtendsEntryRetains() throws IOException {
+    Path sourceRoot = root("f7-type-argument-extends");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed interface Base permits Child {}\n"
+            + "@interface NonTypeUse {}\n"
+            + "public abstract class Mid<T> implements Base {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends"
+            + " Mid<@NonTypeUse String> {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f7-type-argument-extends", sourceRoot,
+            "p.Child"),
+        "the type-argument annotation is javac-rejected in its"
+            + " context — the extends entry retains");
+  }
+
+  /** Decision: a permits entry with TYPE ARGUMENTS retains — assertFalse (javac: a parse error at the `<`). */
+  @Test
+  void permitsTypeArgumentsEntryRetains() throws IOException {
+    Path sourceRoot = root("f5-permits-type-arguments");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits p.Child<String> {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f5-permits-type-arguments", sourceRoot,
+            "p.Child"),
+        "a permits entry admits no type arguments — the clause is"
+            + " parse-rejected and the entry retains");
+  }
+
+  /** Decision: an annotated extends token on a TEXTUAL-lane prefix retains the supplier — assertTrue (the registered residual's direction guard: the binary exemption must never clear over a non-name token). */
+  @Test
+  void textualAnnotatedExtendsRetainsSupplier() throws IOException {
+    Path sourceRoot = root("f7-textual-annotated-extends");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public class Base {}\n"
+            + "@interface NonTypeUse {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public class Child extends @NonTypeUse Base {\n"
+            + "  this is not java so the index declines the file\n"
+            + "  private @interface Path { String value()"
+            + " default \"\"; }\n"
+            + "}\n");
+    SourceMetadataScanner scan =
+        scanner("f7-textual-annotated-extends", sourceRoot);
+    SourceMetadataScannerState.SourceFile importer =
+        scan.sourceFile("p.Base").orElseThrow();
+    Assertions.assertTrue(
+        WildcardBindingSuppliers.onDemandSupplierPresent(scan,
+            importer, "p.Child", "Path", true, null),
+        "the annotated extends token on a textual-lane prefix"
+            + " retains the supplier — the binary exemption never"
+            + " clears over a non-name token");
+  }
+
+  /** Decision: a constant-aliased @Target(TYPE_USE) reads UNPROVEN — assertFalse (javac rejects the shape: an enum annotation value must be an enum constant). */
+  @Test
+  void constantAliasTargetUnprovenRetains() throws IOException {
+    Path sourceRoot = root("f7-constant-alias-target");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "interface I {}\n"
+            + "class Const {\n"
+            + "  static final java.lang.annotation.ElementType"
+            + " TYPE_USE = java.lang.annotation.ElementType.TYPE_USE;\n"
+            + "}\n"
+            + "@java.lang.annotation.Target(Const.TYPE_USE)\n"
+            + "@interface Mark {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base implements"
+            + " @Mark I {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f7-constant-alias-target", sourceRoot,
+            "p.Child"),
+        "the constant-aliased @Target is javac-rejected — the"
+            + " tightened read retains, never a proof over rejected"
+            + " source");
+  }
 }

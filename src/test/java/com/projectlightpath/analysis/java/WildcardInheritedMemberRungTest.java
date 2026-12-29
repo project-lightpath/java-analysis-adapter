@@ -259,6 +259,82 @@ final class WildcardInheritedMemberRungTest {
   }
 
   /**
+   * Cell — the annotation twin: an implements entry annotated with a
+   * non-TYPE_USE annotation (javac attribution-rejected, parse-clean)
+   * is never-admitted — the sealed-superinterface consult fails
+   * closed, never a fabricated fact over the clean spelling.
+   */
+  @Test
+  void occurrenceSealedSuperinterfaceAnnotatedEntryDeclines()
+      throws IOException {
+    Path root = root("occurrence-sealed-annotated");
+    write(root, "demo/Ord.java",
+        "package demo;\n"
+            + "public class Ord {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/SealedJ.java",
+        "package demo;\n"
+            + "public sealed interface SealedJ permits Usage {\n"
+            + "}\n"
+            + "@interface NonTypeUse {}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public non-sealed class"
+            + " Usage extends Ord implements @NonTypeUse SealedJ {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication seam =
+        seam("occurrence-sealed-annotated", root, "demo.Usage", false,
+            "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam.verdict(),
+        "the annotated implements entry is javac-rejected — the"
+            + " consult fails closed, never a definite over the"
+            + " rejected source");
+  }
+
+  /**
+   * Cell — the walk-entry extends twin: an extends entry annotated
+   * with a non-TYPE_USE annotation is never-admitted — the walk's
+   * extends read yields NO names (present-but-empty), the superclass
+   * resolution abstains, and the walk retains over the rejected
+   * source, never a fabricated inherited member.
+   */
+  @Test
+  void walkEntryAnnotatedExtendsDeclines() throws IOException {
+    Path root = root("walk-entry-annotated-extends");
+    write(root, "demo/Ord.java",
+        "package demo;\n"
+            + "public class Ord {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "@interface NonTypeUse {}\n");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public class"
+            + " Usage extends @NonTypeUse Ord {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n");
+    WildcardBindingResolution.Adjudication seam =
+        seam("walk-entry-annotated-extends", root, "demo.Usage", false,
+            "Path");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam.verdict(),
+        "the annotated extends entry is javac-rejected — the walk's"
+            + " extends read abstains, never a fabricated inherited"
+            + " member over the rejected source");
+  }
+
+  /**
    * Cell 14 (CR-…108): the nested owner sees the ENCLOSING level's
    * inherited members — a member on Outer's superclass is in scope
    * inside Inner's body.
