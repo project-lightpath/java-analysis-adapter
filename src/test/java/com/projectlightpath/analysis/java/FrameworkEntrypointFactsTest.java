@@ -19381,6 +19381,26 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject WidgetHolder widget;
         }
         """);
+    // The compile-health premise: the HOLDER file must be mirror-CLEAN
+    // (an anti-vacuity guard — a fixture regression that broke the
+    // compile would keep the degradation-lane decline and pass the
+    // 0-fact assertion vacuously).
+    SourceMetadataScanner premiseScanner = scannerFor(
+        root, "quarkus-escaped-holder-pins", 21);
+    SourceMetadataScannerState.SourceFile holderFile = premiseScanner
+        .files().stream()
+        .filter(f -> f.path().getFileName().toString()
+            .equals("Holder.java"))
+        .findFirst().orElseThrow();
+    JavacSourceSymbolIndex premiseMirror =
+        JavacSourceSymbolIndex.of(premiseScanner.context).orElseThrow();
+    assertTrue(premiseMirror.compiledUnit(holderFile.path())
+            && premiseMirror.errorCodesFor(
+                holderFile.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the escape-spelled holder member "
+            + "DECODES and the holder unit is CLEAN — the decline the "
+            + "cell pins is the fail-close's, not the degradation "
+            + "lane's");
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")));
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
@@ -19432,6 +19452,22 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject WidgetHolderClean widget;
         }
         """);
+    SourceMetadataScanner premiseScanner2 = scannerFor(
+        root, "quarkus-escaped-holder-clean-pins", 21);
+    SourceMetadataScannerState.SourceFile holderFile2 = premiseScanner2
+        .files().stream()
+        .filter(f -> f.path().getFileName().toString()
+            .equals("Holder.java"))
+        .findFirst().orElseThrow();
+    JavacSourceSymbolIndex premiseMirror2 =
+        JavacSourceSymbolIndex.of(premiseScanner2.context).orElseThrow();
+    assertTrue(premiseMirror2.compiledUnit(holderFile2.path())
+            && premiseMirror2.errorCodesFor(
+                holderFile2.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the holder unit is CLEAN (the "
+            + "anti-vacuity guard; the escape-FREE requesting file is "
+            + "the lane pin, the holder premise is shared with the "
+            + "lifted twin)");
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")));
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()

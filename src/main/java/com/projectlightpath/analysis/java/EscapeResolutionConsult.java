@@ -185,18 +185,20 @@ final class EscapeResolutionConsult {
 
   /**
    * TRUE when some type declaration in the file
-   * carries a backslash in its HEADER — any escape in the header
-   * defeats the raw parent extraction (the escaped KEYWORD
-   * {@code ext\u0065nds}, escaped generics in the extends clause, and
-   * the escaped parent NAME alike: the keyword index and the spelling
-   * walk read the same un-decoded header). Reads the SAME
-   * literal-masked view and the SAME helpers the raw walk reads
-   * (parentSpellings over the masked header), so the two views
-   * cannot disagree about extractability. The type-start begins at
-   * the modifiers (PermitsTypeDeclarations.mapped) — annotations
-   * above the class sit OUTSIDE the header and never fire. The
-   * over-approximation: escaped names or bounds in a NESTED type's
-   * header fire the fold file-wide — decline-direction (the
+   * carries a backslash in its HEADER — the escaped KEYWORD
+   * ({@code ext\u0065nds}), escaped generics in the extends clause,
+   * and the escaped parent NAME defeat the raw parent extraction
+   * (the keyword index and the spelling walk read the same
+   * un-decoded header). Reads the SAME literal-masked view and the
+   * SAME span the raw walk reads, so the two views cannot disagree
+   * about extractability. The type-start begins at the KIND KEYWORD
+   * (both lanes: the parse authority's modifiersEnd skip and the
+   * text lane's regex) — annotations AND modifiers above the class
+   * sit OUTSIDE the header and never fire (an escaped modifier is
+   * harmless: modifiers never feed the parent walk). The
+   * over-approximation: escaped TYPE NAMES or bounds — where the
+   * parent extraction is NOT defeated — also fire, and a NESTED
+   * type's header fires the fold file-wide — decline-direction (the
    * twin-same-cu and enclosing-superclass cells pin declines for
    * those shapes).
    */
@@ -214,14 +216,11 @@ final class EscapeResolutionConsult {
         continue;
       }
       String header = masked.substring(type.start(), opening);
+      // The parent-spelling walk is subsumed: every parent spelling is
+      // a substring of the same header, so a backslash-bearing parent
+      // implies the header term above already fired.
       if (header.indexOf('\\') >= 0) {
         return true;
-      }
-      for (String parent : SourceMetadataScannerTextLayer12.parentSpellings(
-          type, header)) {
-        if (parent != null && parent.indexOf('\\') >= 0) {
-          return true;
-        }
       }
     }
     return false;

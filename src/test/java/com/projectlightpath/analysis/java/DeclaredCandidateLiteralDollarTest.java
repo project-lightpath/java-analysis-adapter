@@ -613,6 +613,18 @@ final class DeclaredCandidateLiteralDollarTest {
             }
             """);
     SourceFile usage = fileNamed(scanner, "demo.Usage");
+    // The compile-health premise: the escaped-keyword fixture must be
+    // mirror-CLEAN (an anti-vacuity guard — a broken compile would keep
+    // the degradation-lane abstention and pass the empty-Optional
+    // assertion vacuously).
+    JavacSourceSymbolIndex premiseMirror =
+        JavacSourceSymbolIndex.of(scanner.context).orElseThrow();
+    assertTrue(premiseMirror.compiledUnit(usage.path())
+            && premiseMirror.errorCodesFor(
+                usage.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: ext\\u0065nds DECODES (JLS 3.3) and "
+            + "the unit is CLEAN — the abstention the cell pins is the "
+            + "header term's, not the degradation lane's");
     int siteOffset = usage.source().indexOf("Token t");
     Optional<String> got = scanner.resolveOwnerType("Token", usage, siteOffset);
     assertTrue(got.isEmpty(),

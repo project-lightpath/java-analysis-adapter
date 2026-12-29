@@ -983,6 +983,11 @@ class SpringDataDelegationLadderTest {
             public interface ForeignBareRepo
                 extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
               int \\u0061ux = 1;
+              // ORDER IS LOAD-BEARING: the escaped canonical line must
+              // sit ABOVE the bare — the escaped line adjacent to the
+              // method trips the raw extraction barrier (the block
+              // capture breaks at the backslash), and the bare adjacent
+              // keeps it in the block (probed both orders).
               @org.springframework.data.jpa.repository.Quer\\u0079("canonical")
               @Query("bare")
               java.util.List<Account> findAll();
