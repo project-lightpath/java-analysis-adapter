@@ -344,33 +344,4 @@ final class EscapeMemberCorrespondence {
         || type.canonicalName().equals(ownerTypeName)
         || type.canonicalName().equals(ownerTypeName.replace('$', '.'));
   }
-
-  /**
-   * TRUE when the type is the owner itself or a member of the
-   * owner's lexical enclosing chain — matched on BOTH spellings plus
-   * the dotted-canonical form (canonical names separate nesting with
-   * dots; the inEnclosingChain precedent). A null/blank owner
-   * matches every type (the any-scope fold, the
-   * decodedFileDeclaresTypeNamed precedent).
-   */
-  private static boolean matchesOwnerChainLevel(
-      JavacSourceSymbolIndex.TypeInfo type, String ownerTypeName) {
-    if (ownerTypeName == null || ownerTypeName.isBlank()) {
-      return true;
-    }
-    String chain = ownerTypeName;
-    while (!chain.isBlank()) {
-      if (type.binaryName().equals(chain)
-          || type.canonicalName().equals(chain)
-          || type.canonicalName().equals(chain.replace('$', '.'))) {
-        return true;
-      }
-      int cut = Math.max(chain.lastIndexOf('$'), chain.lastIndexOf('.'));
-      if (cut < 0) {
-        break;
-      }
-      chain = chain.substring(0, cut);
-    }
-    return false;
-  }
 }

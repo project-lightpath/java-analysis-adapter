@@ -264,6 +264,59 @@ final class RepositoryEscapeResolution {
   }
 
   /**
+   * The arm-parity abstention identities: a LIFTED,
+   * correspondence-matched file whose reach is CLOSED still keeps the
+   * abstention for a bare {@code @Query} spelling the admission
+   * declined through the veto's UNPROVABLE class — a DEFINITE
+   * plain-CRUD default over the declined binding fabricates. The
+   * recorded names carry the firing conditions by construction (the
+   * recording sits at the veto's own gate, and at the ghost gate for
+   * the MIXED shape — a parse-backed occurrence beside an unexplained
+   * raw one); PROVEN namesake declines never record (their plain-CRUD
+   * DEFINITE is the javac-truth downstream), and pure-ghost declines
+   * never record (javac sees no annotation — the plain-CRUD backing
+   * is correct).
+   */
+  static java.util.Set<String> unprovablyDeclinedQueryIdentities(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    java.util.Set<String> recorded =
+        scanner.unprovablyDeclinedQueryMethodNames(file);
+    if (recorded.isEmpty()) {
+      return java.util.Set.of();
+    }
+    java.util.Set<String> guaranteedNames =
+        scanner.springRepositoryMethods(file).stream()
+            .filter(method -> method.guaranteed())
+            .map(method -> method.name())
+            .collect(java.util.stream.Collectors.toCollection(
+                java.util.LinkedHashSet::new));
+    java.util.Set<String> result = new java.util.LinkedHashSet<>();
+    for (SourceMetadataScannerState.MethodInfo method
+        : SourceMetadataScannerTextLayer13.methods(file)) {
+      if (!SourceMetadataScannerTextLayer16.typeContaining(
+              file, SourceMetadataScannerTextLayer02
+                  .declarationStart(file, method.start()))
+              .equals(file.typeName())
+          || !SourceMetadataScannerFrameworkLayer00
+              .abstractInstanceRepositoryMethod(method)
+          || !recorded.contains(method.name())) {
+        continue;
+      }
+      int parameterCount = SourceMetadataScannerTextLayer20
+          .parameters(method.parameters()).size();
+      result.add(scanner.repositoryMethodSignature(file, method));
+      if (guaranteedNames.contains(method.name())
+          && SourceMetadataScannerState
+              .springDataContractMethodArities(method.name())
+              .contains(parameterCount)) {
+        result.add(method.name());
+      }
+    }
+    return result;
+  }
+
+  /**
    * The retained-set first arm: the ghost guard (an unbacked raw
    * occurrence never admits) then the decoded bare-namesake veto —
    * TRUE iff a retained occurrence survives (a QUALIFIED canonical

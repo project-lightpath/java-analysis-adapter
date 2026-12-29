@@ -19691,7 +19691,7 @@ final class FrameworkEntrypointFactsTest {
 
   /**
    * The ghost-beside-real-qualified pin (the count discipline's
-   * receipted over-decline): a type-param ghost qualified
+   * named over-decline): a type-param ghost qualified
    * {@code @jakarta…Produces} beside a REAL qualified one on the same
    * method — rawQualified=2 vs parsedQualified=1, the single parsed
    * annotation cannot back both, and the whole contains arm declines

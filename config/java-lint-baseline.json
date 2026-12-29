@@ -23,8 +23,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "d208f9bb34bb7d8060c7547a4e54e129dbed37799a908232685b597de3d15365",
-        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers is the PMD-forced split of the kind gate from WildcardBindingUniverse (the reference ISR split precedent) - the single-static-import tri-state, the prefix/hierarchy/inherited consults, and the field-declarator grammar are one consult surface over one input shape; the metrics are the class's creation measurements. Re-derived at total CC=233 after the #439 CR1 round (the textual-retain arm's addTextualSupplierReasones extraction). Re-derived at total CC=242 after the CR2 retry (the shared sentinelSupplies extraction; the class entry carries the total-CC identity, the method entry the prefixHierarchy finding). Re-derived at total CC=235 after the CR2b single-owner refactor (the predicate moved to the ImportFact record). Re-derived at total CC=237 over the round-19 holder-file fail-close (the escape-blind member-kind abstain, one decision point beside the memberTypes emptiness arm). Supersedes the CC=235 row."
+        "fingerprint": "d7bafbd8354eaa88bc59fe7a1bcc4a2a0fbfdcec694881044e127e282de97976",
+        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers is the PMD-forced split of the kind gate from WildcardBindingUniverse (the reference ISR split precedent) - the single-static-import tri-state, the prefix/hierarchy/inherited consults, and the field-declarator grammar are one consult surface over one input shape; the metrics are the class's creation measurements. Re-derived at total CC=233 after the #439 CR1 round (the textual-retain arm's addTextualSupplierReasones extraction). Re-derived at total CC=242 after the CR2 retry (the shared sentinelSupplies extraction; the class entry carries the total-CC identity, the method entry the prefixHierarchy finding). Re-derived at total CC=235 after the CR2b single-owner refactor (the predicate moved to the ImportFact record). Re-derived at total CC=237 over the round-19 holder-file fail-close (the escape-blind member-kind abstain, one decision point beside the memberTypes emptiness arm). Re-derived at total CC=238 over the round-20 superclass belt (the isEmpty gate dropped — the raw member view is unprovable in general; decline-direction). Supersedes the CC=235 row."
       },
       {
         "classification": "maintainability",
@@ -243,8 +243,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "ff0d310eb329c3c0bdde6167a68d6d5f9aa90ebc3e40f79b0b94f43ccf0851d3",
-        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers' prefixHierarchyKindResolving - the prefix hierarchy kind consult (the single-static tri-state's resolution walk; the same one-consult-surface receipt as the class entry). CC 18, first baselined at the #439 CR1 round's re-derivation pass: the method is UNTOUCHED by the round (a pre-existing metric; the prior baseline carried only the class-level entry - this fills the gap the round's fingerprint recomputation exposed)."
+        "fingerprint": "89b597f79f56e0343d774a8253053d26d597e713120365c29a974745ed9d0e89",
+        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers' prefixHierarchyKindResolving - the prefix hierarchy kind consult (the single-static tri-state's resolution walk; the same one-consult-surface receipt as the class entry). CC 18, first baselined at the #439 CR1 round's re-derivation pass: the method is UNTOUCHED by the round (a pre-existing metric; the prior baseline carried only the class-level entry - this fills the gap the round's fingerprint recomputation exposed). Re-derived at cyclomatic 19 over the round-20 superclass belt (the isEmpty gate dropped; the cognitive-20 finding retired by the same change). Supersedes the pre-belt row."
       }
     ],
     "includeTests": false,

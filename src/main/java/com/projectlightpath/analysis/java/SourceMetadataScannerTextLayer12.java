@@ -73,7 +73,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
       String simpleName, Set<String> canonical, boolean headerScoped,
       String memberName) {
 
-    /** The member-less form (header blocks; the receipted null lane). */
+    /** The member-less form (header blocks; the null lane). */
     static OccurrenceQuery memberLess(
         InheritedShadowScope scope, SourceFile file, String owner,
         String block, String simpleName, Set<String> canonical,
@@ -174,7 +174,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
                 // count-compared; the member-anchored form for
                 // method blocks, the owner-anchored form for header
                 // blocks; off-lane callers keep the pre-guard
-                // behavior (the receipted residual).
+                // behavior (the off-lane residual).
                 && (!qualifiedGhostLane
                     || EscapeMemberCorrespondence
                         .parsedQualifiedAnnotationBacksOccurrenceMemoized(

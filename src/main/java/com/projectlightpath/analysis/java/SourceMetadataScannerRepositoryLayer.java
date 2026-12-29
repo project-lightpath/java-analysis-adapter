@@ -154,7 +154,11 @@ abstract class SourceMetadataScannerRepositoryLayer
     boolean requestingEscape = RepositoryEscapeResolution
         .requestingEscapeBlind((SourceMetadataScanner) this, file);
     if (!queryAdmissionEscapeReach(file)) {
-      return unprovablyDeclinedQueryIdentities(file, requestingEscape);
+      // The requestingEscape guard is unreachable (the reach would be
+      // open) — the invariant's belt, never a behavior lane.
+      return requestingEscape
+          ? Set.of()
+          : unprovablyDeclinedQueryIdentities(file);
     }
     Set<String> guaranteedNames = springRepositoryMethods(file).stream()
         .filter(RepositoryMethod::guaranteed)
@@ -203,48 +207,24 @@ abstract class SourceMetadataScannerRepositoryLayer
         .add(methodName);
   }
 
+  /** The file's recorded unprovably-declined method names (empty-safe). */
+  Set<String> unprovablyDeclinedQueryMethodNames(SourceFile file) {
+    return unprovablyDeclinedQueryMethods.getOrDefault(
+        file.path().toAbsolutePath().normalize(), Set.of());
+  }
+
   /**
    * The arm-parity abstention: a LIFTED, correspondence-matched file
    * whose reach is CLOSED still keeps the abstention for a bare
    * {@code @Query} spelling the admission declined through the veto's
    * UNPROVABLE class — a DEFINITE plain-CRUD default over the declined
-   * binding fabricates. The recorded names carry the firing
-   * conditions by construction (the recording sits at the veto's own
-   * gate, and at the ghost gate for the MIXED shape — a parse-backed
-   * occurrence beside an unexplained raw one); PROVEN namesake
-   * declines never record (their plain-CRUD DEFINITE is the
-   * javac-truth downstream), and pure-ghost declines never record
-   * (javac sees no annotation — the plain-CRUD backing is correct).
+   * binding fabricates. The identities computation lives in
+   * RepositoryEscapeResolution (the lint-budget home); this delegate
+   * preserves the established call seam.
    */
-  private Set<String> unprovablyDeclinedQueryIdentities(
-      SourceFile file, boolean requestingEscape) {
-    Set<String> recorded = unprovablyDeclinedQueryMethods.get(
-        file.path().toAbsolutePath().normalize());
-    if (requestingEscape || recorded == null || recorded.isEmpty()) {
-      // The requestingEscape guard is unreachable (the reach would be
-      // open) — the invariant's belt, never a behavior lane.
-      return Set.of();
-    }
-    Set<String> guaranteedNames = springRepositoryMethods(file).stream()
-        .filter(RepositoryMethod::guaranteed)
-        .map(RepositoryMethod::name)
-        .collect(Collectors.toCollection(LinkedHashSet::new));
-    Set<String> result = new LinkedHashSet<>();
-    for (MethodInfo method : methods(file)) {
-      if (!typeContaining(file, declarationStart(file, method.start())).equals(file.typeName())
-          || !abstractInstanceRepositoryMethod(method)
-          || !recorded.contains(method.name())) {
-        continue;
-      }
-      int parameterCount = parameters(method.parameters()).size();
-      result.add(repositoryMethodSignature(file, method));
-      if (guaranteedNames.contains(method.name())
-          && SourceMetadataScannerState
-              .springDataContractMethodArities(method.name()).contains(parameterCount)) {
-        result.add(method.name());
-      }
-    }
-    return result;
+  private Set<String> unprovablyDeclinedQueryIdentities(SourceFile file) {
+    return RepositoryEscapeResolution.unprovablyDeclinedQueryIdentities(
+        (SourceMetadataScanner) this, file);
   }
 
   /**

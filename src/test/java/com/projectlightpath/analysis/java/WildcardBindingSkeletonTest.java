@@ -2737,7 +2737,7 @@ final class WildcardBindingSkeletonTest {
    * NO member of the name — the holder is genuinely FIELD-form and
    * javac binds the wildcard. The belt fires UNKNOWN anyway (the raw
    * member view is unprovable in general — an escape anywhere in the
-   * super file can corrupt any declaration), the receipted
+   * super file can corrupt any declaration), the named
    * over-abstention; the pin keeps it HONEST and decline-direction,
    * never a silent field-form classification.
    */
