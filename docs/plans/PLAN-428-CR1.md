@@ -594,3 +594,132 @@ permits; the textual-fallback lane). No methodology, no ledgers, no
 round narration. Links issue #428. `@coderabbitai full review` after the
 push; replies are one line per requirement (requirement → code location
 → pushed hash), threads never resolved by us.
+
+## The preemption batch (owner ruling 2026-12-29: preempt in-slice; the ceiling moves 400 → ~482 measured)
+
+The preemption charter (the closed PR's accumulated CR probe map) surfaced
+two same-class findings anchoring on THIS tree's pre-existing cross-file
+matcher. Both restated verbatim from the closed PR's inline threads.
+
+### F5 — "Permits admission does not check every entry on the supplier
+path" (Minor · Functional Correctness · Quick win)
+
+Issue field:
+
+> On the supplier path, a sealed superclass's `permits` list is admitted
+> when any one entry matches the prefix. The other entries are never
+> resolved. An unresolvable entry, such as `q.Missing` in `p.Base
+> permits q.Child, q.Missing`, can leave the list invalid while the
+> match on `q.Child` still returns true. The supplier then clears the
+> member over that invalid hierarchy, where it should retain it.
+>
+> Validate every permits entry before the prefix match. Each entry must
+> resolve to a direct subtype, and no two entries may resolve to the
+> same declaration. Keep the single valid entry admitted. The occurrence
+> lane already applies this check in `permitsListAdmits`. The supplier
+> cross-file path needs the same check in `permitsEntryAdmitsSupertype`,
+> for both the cross-package and same-package arms.
+
+Prompt field:
+
+> Update WildcardBindingUniverse.permitsEntryAdmitsSupertype to validate
+> every entry in the sealed superclass's permits list before admitting a
+> prefix match: each entry must resolve to a direct subtype, and entries
+> must not resolve to the same declaration. Preserve admission when the
+> list has one valid matching entry, and apply this validation in both
+> cross-package and same-package arms, consistent with permitsListAdmits.
+
+### F6 — "Check package and module locality for every permits entry"
+(Minor · Functional Correctivity · Quick win)
+
+Issue field:
+
+> `permitsEntryAdmitsSupertype` applies the locality test only to the
+> prefix. Other entries pass identity and accessibility checks without a
+> package check. In an unnamed module, one cross-package entry makes the
+> permits list invalid, but this return can still admit a same-package
+> prefix as a definite subtype.
+>
+> For example, in separate files with no `module-info.java` at the
+> shared root: `p/Base.java` = `public sealed class Base permits Child,
+> q.Other {}`, `p/Child.java` = `final class Child extends Base {}`,
+> `q/Other.java` = `public final class Other extends p.Base {}`. Here
+> `Child` passes the `samePackage` short-circuit. `q.Other` is never
+> checked for locality, so the list is admitted. javac rejects `q.Other`
+> in this unnamed-module setup.
+>
+> Apply the same locality rule to each resolved permits entry, not only
+> to the prefix. An entry in the sealed declaration's package is local.
+> A cross-package entry is admissible only through the named-module gate
+> in `permitsCrossPackageAdmissible`, with the entry on the same
+> governing root. If any entry fails that rule, retain the whole list. A
+> single-entry `permits Child` clause in the same package must stay
+> admitted.
+
+Prompt field:
+
+> Update permitsEntryAdmitsSupertype to apply the locality rule to every
+> resolved permits entry before admitting the list: same-package entries
+> are local, while cross-package entries require permitsCrossPackage-
+> Admissible to approve the named-module gate and shared governing root.
+> If any entry fails, retain the whole list; keep same-package
+> single-entry permits clauses admitted.
+
+Both fields stand; the named-module gate (`permitsCrossPackageAdmissible`)
+is the CLOSED tree's mechanism and does not exist here. The resolution
+is THIS tree's F3 fail-closed ruling: a cross-package entry retains
+(never admits) until module status is modeled — the shared registered
+residual. The locality rule therefore reads: every entry's resolved
+candidate must share the sealed declaration's package; a cross-package
+MATCHED candidate rejects (fail-closed), never a definite over the
+javac-rejected list.
+
+### Fix design §6 (minimal shapes)
+
+1. **F5 (every-entry identity + dedup)**: in the matcher's tail
+   (`permitsEntryAdmitsSupertype`), before the spelling anyMatch, loop
+   every `permitted` entry through `permitsEntryIdentity` (same class,
+   private access is fine) with the parameter mapping traced from
+   `permitsListAdmits`' own call: the PREFIX's file + package build the
+   `topLevelReading` (`entry.indexOf('.') >= 0 ? entry : packagePrefix +
+   entry`), `enclosingRendersOf(supertype)` carries the nesting context,
+   and the resolved SUPERCLASS is the identity target's anchor. A null
+   identity or a duplicate identity retains (the :3415 reject precedent).
+   The single-entry `permits Child` clause stays admitted (the identity
+   resolves; the anyMatch then matches).
+2. **F6 (locality)**: a first-check conjunct inside the identity lane —
+   a candidate whose package differs from the sealed declaration's
+   package rejects (return null), the fail-closed direction. Same-file
+   lanes are same-package by construction (no behavior change there);
+   cross-file legal same-package admissions keep flowing (the 96-cell
+   suite's cross-file admits — cells 4/8 — must stay green through the
+   identity lane).
+
+### Probes
+
+| id | shape | observed |
+|----|-------|----------|
+| P13 | pkg p: `p/Base.java` = `public sealed class Base permits Holder, p.p.Child {}` + `p/p.java` (nested Child extends Base) + `p/Holder.java` = `public final class Holder extends Base {}` | exit 1: "cannot find symbol: class p" + "invalid permits clause" — the unresolvable entry invalidates the WHOLE clause; the prefix is not permitted; the pre-fix gate ADMITS (the anyMatch on Holder) — the false-DEFINITE premise, verified |
+| P14 | F6's own example: `p/Base.java` = `public sealed class Base permits Child, q.Other {}` + `p/Child.java` + `q/Other.java`, no module-info | exit 1: "class Base in unnamed module cannot extend a sealed class in a different package" — the cross-package entry invalidates the whole list; the pre-fix gate admits Child as definite — the premise, verified |
+
+### Cells (12-13, the same file)
+
+12. `unresolvableEntryBesideMatchRetains` — RED (today's false
+    DEFINITE). P13's shape, cross-file package p; `hierarchyAdmits(p.Holder)`
+    false.
+13. `crossPackageEntryInvalidatesWholeListRetains` — RED (today's
+    false DEFINITE). P14's shape; `hierarchyAdmits(p.Child)` false.
+    Guard carried inside the same fixture: the single-entry same-package
+    clause (cell 4's shape) stays admitted — pinned by cell 4 itself
+    running through the identity lane post-fix.
+
+### Coverage rows
+
+| req | requirement | code location | probe / evidence | observed |
+|-----|-------------|---------------|------------------|----------|
+| R21 | every entry resolves to a direct subtype before the prefix match (F5 both fields) | the matcher's every-entry loop | P13; cell 12 | |
+| R22 | no two entries resolve to the same declaration (F5) | the loop's identity dedup | the :3415 precedent; cell 12's family | |
+| R23 | the locality rule applies to every resolved entry (F6 issue) | the identity lane's locality conjunct | P14; cell 13 | |
+| R24 | a single valid matching entry stays admitted (F5 prompt) | the loop + anyMatch conjunction | cell 4 green through the identity lane | |
+| R25 | same-package single-entry clauses stay admitted (F6 prompt) | unchanged anyMatch arms | existing same-package cells green | |
+| R26 | the named-module admission stays the registered residual (F6 prompt's gate) | the fail-closed conjunct + the residual | P8; the F3 residual row | |
