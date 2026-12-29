@@ -12,10 +12,12 @@ import java.util.Optional;
  * conflict flag, the #202 fail-closed abstention, and — since #268 —
  * the QUARKUS arm's registry-row consults (canonical presence, parity
  * sets, mirror identity, and the trust-and-mark re-guess). The SPRING
- * arm keeps its merged-set delegation, byte-identical for escape-free
- * files (the JFCV:96 receipt); the pre-dispatch escape decline below
- * abstains both arms' condition and profile answers on escape-bearing
- * files first. Extracted from {@code FrameworkBeanScanning} (a
+ * arm keeps its merged-set delegation (the JFCV:96 receipt — the
+ * supply arms are unchanged by this slice; the consult-blindness
+ * trigger below is its addition); the pre-dispatch trigger abstains
+ * both arms' condition and profile answers on escape-bearing and
+ * unresolved-root files first. Extracted from {@code
+ * FrameworkBeanScanning} (a
  * PMD-forced, behavior-identical move: FrameworkBeanScanning's WMC
  * crossed the GodClass threshold when the lane's Quarkus arm landed;
  * placement documented per AGENTS).
@@ -143,8 +145,9 @@ final class FrameworkConditionProfileValues {
       // #268: the Quarkus arm consults the REGISTRY ROWS — canonical
       // presence, canonical parity sets, canonical mirror identity,
       // and the trust-and-mark re-guess. The Spring arm below stays
-      // on its merged-set delegation, BYTE-IDENTICAL (the JFCV:96
-      // receipt).
+      // on its merged-set delegation (the JFCV:96 receipt — the SUPPLY
+      // arms are unchanged by this slice; the consult-blindness
+      // trigger above is its addition).
       return quarkusValues(scanner, mirrors.orElse(List.of()), kind, site);
     }
     JavacFrameworkAnnotationValues.ValuesOutcome outcome =

@@ -1079,7 +1079,7 @@ class JavacValuesDeclineAuthorityTest {
   }
 
   @Test
-  void unresolvedStaticRootEscapeArmAbstainsOnTheFlagOffLane()
+  void escapeArmAbstainsOnTheFlagOffLane()
       throws IOException {
     // The ESCAPE-ARM pin: a VISIBLE qualified @Profile on an
     // escape-bearing file abstains with the index off - pinning the
@@ -1266,10 +1266,11 @@ class JavacValuesDeclineAuthorityTest {
   }
 
   // ------------------------------------------------------------------
-  // The unresolved-static cell family's shared fixtures (the five
-  // cells' literal-duplicate maps consolidated - the scannerFor
-  // duplication guard applies to ANALYZE knobs, never to fixture
-  // files).
+  // The unresolved-static cell family's shared fixtures (the cells'
+  // literal-duplicate maps consolidated - the scannerFor duplication
+  // guard applies to ANALYZE knobs, never to fixture files; the
+  // escape-arm cell builds its own fixture - its shape carries no
+  // static import).
   // ------------------------------------------------------------------
 
   private static final String COMPONENT_STUB =

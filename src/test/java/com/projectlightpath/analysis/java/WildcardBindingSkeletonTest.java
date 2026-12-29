@@ -865,12 +865,13 @@ final class WildcardBindingSkeletonTest {
   /**
    * The SPRING route lanes' self-suppression pin (the in-tree liveness
    * receipt for the no-term Spring class lane and the inert Spring
-   * branches of the route-path and media gates): every Spring route
-   * shape on the unresolved single-static root mints NOTHING — the
-   * scanner-backed route-annotation ENUMERATION drops the qualified
-   * mapping upstream of the value chains (a DIFFERENT consult from
-   * the null-scanner condition-VALUES chain, which admits — the FCPV
-   * trigger fires before that supply for exactly that reason). The
+   * branches of the route-path and media gates): each of the three
+   * enumerated Spring route shapes on the unresolved single-static
+   * root mints NOTHING — the scanner-backed route-annotation
+   * ENUMERATION drops the qualified mapping upstream of the value
+   * chains (a DIFFERENT consult from the null-scanner
+   * condition-VALUES chain, which admits — the FCPV trigger fires
+   * before that supply for exactly that reason). The
    * fully-simple control proves the scan is alive: the import's mere
    * presence never suppresses — only the qualified spellings' drop
    * does. When the enumeration's drop behavior ever changes, this

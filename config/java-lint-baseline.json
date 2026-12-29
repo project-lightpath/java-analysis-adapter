@@ -29,7 +29,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "23b6ff2e7b77649ccd069c0ed61f936dcfa813369b4a93343d8a1df401c8d1d6",
-        "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath \u2014 the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
+        "rationale": "#320 9e-positional: declaratorCandidateQualifies NPath — the boundary-class matrix (cells 15-17e/18b-18d/23*/24 pin every composition); linear per candidate."
       },
       {
         "classification": "config-noise",
@@ -39,7 +39,7 @@
       {
         "classification": "config-noise",
         "fingerprint": "34f1398982169a5c5177f5a2d87d121ede2cbd3a6f287d7166cb0fc4826631f8",
-        "rationale": "#368 item-5: PermitsAstIndex \u2014 the GodClass metric fires on this all-static parse-only index solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%; the MavenEvidenceJson/MavenProjectPoms precedent). The class is the javac-first ruling's SINGLE syntax-fact source: one JavacTask.parse() pass producing the declaration facts, the permits/supertype clean-name entries (tree descent through annotations and generics), the locallyEnclosed walk, the dotted-name chain, the header-window error attribution, and (S1a) the import facts \u2014 one index over one parse, not separable state machines; every extraction shape is probe-receipted under the pinned JDKs and cell-pinned in PermitsAstIndexTest. Measured at WMC=71 (#368 item-6), re-derived at WMC=85 (the S1a '<' render-conjunct), at WMC=87 (the S1a round-2 NOPOS span guard) \u2014 a move chain, never an extension. Re-derived at WMC=92 after the #439 CR1 round (the slice distinguisher's boundary rule, the ImportFact record's shape predicates, and the slice-contains-dot helper). Re-derived at WMC=93 after the CR2 final batch (the sentinelSupplies record predicate; the bounds guard)."
+        "rationale": "#368 item-5: PermitsAstIndex — the GodClass metric fires on this all-static parse-only index solely through its degenerate TCC term (static methods share no instance state, TCC 0.000%; the MavenEvidenceJson/MavenProjectPoms precedent). The class is the javac-first ruling's SINGLE syntax-fact source: one JavacTask.parse() pass producing the declaration facts, the permits/supertype clean-name entries (tree descent through annotations and generics), the locallyEnclosed walk, the dotted-name chain, the header-window error attribution, and (S1a) the import facts — one index over one parse, not separable state machines; every extraction shape is probe-receipted under the pinned JDKs and cell-pinned in PermitsAstIndexTest. Measured at WMC=71 (#368 item-6), re-derived at WMC=85 (the S1a '<' render-conjunct), at WMC=87 (the S1a round-2 NOPOS span guard) — a move chain, never an extension. Re-derived at WMC=92 after the #439 CR1 round (the slice distinguisher's boundary rule, the ImportFact record's shape predicates, and the slice-contains-dot helper). Re-derived at WMC=93 after the CR2 final batch (the sentinelSupplies record predicate; the bounds guard)."
       },
       {
         "classification": "maintainability",
@@ -59,7 +59,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "42133199d70f38de2a809ceb1c4f207846e9a7869e7211e28562892621c201a5",
-        "rationale": "The FrameworkRouteScanning GodClass metric re-derived at WMC=48 over the route-path decline extraction (the Spring class-lane and method-lane consult-blindness gates relocated to FrameworkRoutePathDeclines - a net -8 WMC debt reduction from the WMC=56 row, PMD-forced placement per the ArcVetoScanning precedent). Supersedes the WMC=56 row."
+        "rationale": "The FrameworkRouteScanning GodClass metric re-derived at WMC=48 over the route-path decline extraction (the Spring class-lane and method-lane consult-blindness gates relocated to FrameworkRoutePathDeclines — a net —8 WMC debt reduction from the WMC=56 row, PMD-forced placement per the ArcVetoScanning precedent). Supersedes the WMC=56 row."
       },
       {
         "classification": "maintainability",
@@ -69,7 +69,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "5266d659c1487f7a8d7ffbfd4cc96b7728554d0c34a338bc8e4cb46ab58c7fbf",
-        "rationale": "#320 9h (4991316023): methodReferenceTypeArgumentsFollow's cognitive complexity \u2014 the forward :: lookahead over the paren-shielded, angle-depth-tracked scan with the statement-boundary stops; one bounded forward pass per expression-context angle bracket, every branch probe-pinned (the 21-shape reflection family, cells 16h/16l/16m)."
+        "rationale": "#320 9h (4991316023): methodReferenceTypeArgumentsFollow's cognitive complexity — the forward :: lookahead over the paren-shielded, angle-depth-tracked scan with the statement-boundary stops; one bounded forward pass per expression-context angle bracket, every branch probe-pinned (the 21-shape reflection family, cells 16h/16l/16m)."
       },
       {
         "classification": "maintainability",
@@ -79,12 +79,12 @@
       {
         "classification": "maintainability",
         "fingerprint": "55f3a7280c26d217e43f709f238e982c0e97d65953433665d56c813a86f0bf13",
-        "rationale": "#320 9g: depthTrackedSegmentStart NPath (354) \u2014 the boundary-class matrix of the segment split (comparisons, constructor generics, nested type arguments, initializer commas); linear per character, cell-pinned."
+        "rationale": "#320 9g: depthTrackedSegmentStart NPath (354) — the boundary-class matrix of the segment split (comparisons, constructor generics, nested type arguments, initializer commas); linear per character, cell-pinned."
       },
       {
         "classification": "maintainability",
         "fingerprint": "564cd4a99adc1d91b0fd04f27540a2403b558e6c15feea9fd0bfb2b0b1eaed59",
-        "rationale": "#320 round-2: importConflictState's cognitive complexity AT the threshold (20) \u2014 the identity-set collapse and the conflict predicate, one reviewable unit extracted from adjudicateRaw at the PMD threshold; every branch is a probe-receipted boundary class (P-k16/18/27/28) with its own cell."
+        "rationale": "#320 round-2: importConflictState's cognitive complexity AT the threshold (20) — the identity-set collapse and the conflict predicate, one reviewable unit extracted from adjudicateRaw at the PMD threshold; every branch is a probe-receipted boundary class (P-k16/18/27/28) with its own cell."
       },
       {
         "classification": "maintainability",
@@ -104,7 +104,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "6379377d37185f60f6fbe0b0449e9116962e418dbf7c4ccd54347bf09ba460da",
-        "rationale": "#320 9e-positional: declaratorCandidateQualifies cyclomatic \u2014 same shape as the cognitive entry."
+        "rationale": "#320 9e-positional: declaratorCandidateQualifies cyclomatic — same shape as the cognitive entry."
       },
       {
         "classification": "maintainability",
@@ -114,12 +114,12 @@
       {
         "classification": "maintainability",
         "fingerprint": "79179a7025d7d26ada018c5c1bc31b4c93c9222196edf687abbdc251a782b8a0",
-        "rationale": "#320 9g refresh: depthTrackedSegmentStart CC (24, was the 9e-era 17) \u2014 the expression-context rule (R-k27, 4991132760) added the depth-zero `=` arm and the opensTypeArgumentScopeInExpression consult beside the paren/brace/angle depth walk; one reviewable split pass, every branch cell-pinned (16b/16g2/16h/16i/16j)."
+        "rationale": "#320 9g refresh: depthTrackedSegmentStart CC (24, was the 9e-era 17) — the expression-context rule (R-k27, 4991132760) added the depth-zero `=` arm and the opensTypeArgumentScopeInExpression consult beside the paren/brace/angle depth walk; one reviewable split pass, every branch cell-pinned (16b/16g2/16h/16i/16j)."
       },
       {
         "classification": "maintainability",
         "fingerprint": "7a587ae8c588c4014dbcd2ec561867552cafaa87d3ed96239d23539219e0fdbf",
-        "rationale": "#320 9e-positional: declaratorCandidateQualifies cognitive \u2014 the single-pass positional brace classification (P-k32/P-k35) beside the R10-5/R21-3/4/R7-13/P-k24/P-k31/angle-guard checks; every branch is a probe-receipted boundary class with its own cell."
+        "rationale": "#320 9e-positional: declaratorCandidateQualifies cognitive — the single-pass positional brace classification (P-k32/P-k35) beside the R10-5/R21-3/4/R7-13/P-k24/P-k31/angle-guard checks; every branch is a probe-receipted boundary class with its own cell."
       },
       {
         "classification": "maintainability",
@@ -129,7 +129,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "846fd050dc6412f1544bee49d0072db900bf0a8828b55271e1d342fb38cba704",
-        "rationale": "adjudicateRaw's cognitive complexity re-derived at 40 (was 36) over the origin/main merge (the ImportTree facts arm's union in the import views) plus the import-arm escape gate's facts-grounded conjunct \u2014 the importConflictState extraction's composition, the ladder's reviewable rungs. Supersedes both sides' 36 rows."
+        "rationale": "adjudicateRaw's cognitive complexity re-derived at 40 (was 36) over the origin/main merge (the ImportTree facts arm's union in the import views) plus the import-arm escape gate's facts-grounded conjunct — the importConflictState extraction's composition, the ladder's reviewable rungs. Supersedes both sides' 36 rows."
       },
       {
         "classification": "maintainability",
@@ -174,7 +174,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "a4703233a2a8bfe533ccd4dab7d5a7545d728a12f5bcc7e9196dbbb2f31374e0",
-        "rationale": "knownOwnerType's cyclomatic complexity (17): the implicit java.lang / java.lang.reflect on-demand admit ladder \u2014 one resolution pass per simple name, every boundary probe-pinned. Re-derived at 15 after the #418 escape fail-close on the Proxy arm, 16 after the implicit java.lang.Class arm's twin fail-close, and 17 after the java.lang.reflect switch's blanket fail-close (+1 decision point each, no other method-level finding)."
+        "rationale": "knownOwnerType's cyclomatic complexity (17): the implicit java.lang / java.lang.reflect on-demand admit ladder — one resolution pass per simple name, every boundary probe-pinned. Re-derived at 15 after the #418 escape fail-close on the Proxy arm, 16 after the implicit java.lang.Class arm's twin fail-close, and 17 after the java.lang.reflect switch's blanket fail-close (+1 decision point each, no other method-level finding)."
       },
       {
         "classification": "maintainability",
@@ -204,7 +204,7 @@
       {
         "classification": "intentional",
         "fingerprint": "ca4d39195854d8fd1c53ec29bce6da4f7a272a0b44596feaa504201daec4fd0e",
-        "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 \u00a72.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
+        "rationale": "#347: the hardened clause parser; the balanced-argument strip (stripLeadingAnnotations, PLAN-347 §2.2) grew the record; every helper is fail-closed and probe-pinned by the #347 boundary family. Replaces the #319-era entry whose metric this change shifted."
       },
       {
         "classification": "maintainability",
@@ -239,7 +239,7 @@
       {
         "classification": "maintainability",
         "fingerprint": "f65306e4f014ececb135707f10f20629f5fb7dcf5041df944a4e7634d647813f",
-        "rationale": "resolveReferenceType's cyclomatic complexity (15): the on-demand type-admit ladder (explicit, same-package, declared, on-demand, java.lang) \u2014 one resolution pass per simple name. Re-derived at 15 after the #418 escape fail-close ahead of the on-demand arm (+1 decision point)."
+        "rationale": "resolveReferenceType's cyclomatic complexity (15): the on-demand type-admit ladder (explicit, same-package, declared, on-demand, java.lang) — one resolution pass per simple name. Re-derived at 15 after the #418 escape fail-close ahead of the on-demand arm (+1 decision point)."
       },
       {
         "classification": "maintainability",

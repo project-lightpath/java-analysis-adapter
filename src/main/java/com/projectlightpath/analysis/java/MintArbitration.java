@@ -545,11 +545,12 @@ final class MintArbitration {
    * formerly hand-inlined it); the @Query reach is the same consult
    * family's SINGLE-NAME precedent (it probes the member name "Query"
    * guarding the BARE spelling, never a canonical set - it does NOT
-   * delegate and stays no-diff). The {@code dot <= 0} guard is the
-   * boundary probe: no-dot
-   * entries are never qualified spellings, and both veto canonical
-   * families are dotted FQNs (behavior-identical for the delegating
-   * fallback). ROOTS ARE DEDUPED before the probe: the condition rows'
+   * delegate and stays no-diff). The {@code dot <= 0} guard is a
+   * defensive behavior CHANGE: the replaced ArcVetoScanning inline
+   * THREW on a no-dot entry (substring(0, -1)); both veto canonical
+   * families are dotted FQNs, so the guard is unreachable on the
+   * current domain - it exists for the widened caller set, never for
+   * the delegating fallback. ROOTS ARE DEDUPED before the probe: the condition rows'
    * FQNs all share the root segment 'org', so the open-world veto runs
    * once per DISTINCT root, never once per canonical entry.
    */
