@@ -219,13 +219,8 @@ final class ArcVetoScanning {
         maskedBlock, annotationName, canonicalNames)) {
       return false;
     }
-    for (String canonical : canonicalNames) {
-      String root = canonical.substring(0, canonical.indexOf('.'));
-      if (MintArbitration.staticImportRootUnresolved(scanner, file, root)) {
-        return true;
-      }
-    }
-    return false;
+    return MintArbitration.canonicalSetRootUnresolved(
+        scanner, file, canonicalNames);
   }
 
   private ArcVetoScanning() {}

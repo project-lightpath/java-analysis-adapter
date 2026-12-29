@@ -102,10 +102,12 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
     // guards below keep headerScoped (the frozen boundary untouched).
     return occurrences.stream()
         .filter(occurrence -> (canonical.contains(annotationType(occurrence.source()))
-                && !QualifiedCanonicalResolution.qualifiedCanonicalRootShadows(
-                    scanner, file, ownerTypeName,
-                    inheritedShadowScope == InheritedShadowScope.HEADER,
-                    annotationType(occurrence.source())))
+                && QualifiedCanonicalResolution
+                    .qualifiedCanonicalRootShadowVerdict(
+                        scanner, file, ownerTypeName,
+                        inheritedShadowScope == InheritedShadowScope.HEADER,
+                        annotationType(occurrence.source()))
+                    == QualifiedCanonicalResolution.Verdict.NONE)
             || annotationType(occurrence.source()).equals(simpleName) && canonicalImport
                 // #246 §CR1 P1 (CR-1/CR-2, JLS 6.3): headerScoped swaps
                 // the shadow scope for occurrences at a CLASS HEADER —
@@ -369,7 +371,7 @@ static boolean hasModifier(String block, String modifier) {
    * shadow-proof: its ROOT must resolve to the package — a member
    * type named jakarta/javax in scope binds the qualified name
    * through itself instead (JLS 6.5.2/6.5.5.1 —
-   * {@link QualifiedCanonicalResolution#qualifiedCanonicalRootShadows}).
+   * {@link QualifiedCanonicalResolution#qualifiedCanonicalRootShadowVerdict}).
    * The top-level arm uses anyMatch, NOT noneMatch: a file with NO
    * Produces declaration has an EMPTY stream and noneMatch returns
    * true vacuously, rejecting every valid
@@ -444,8 +446,10 @@ static boolean hasModifier(String block, String modifier) {
                 // through itself; the method is NOT a CDI producer).
                 // A simple-name Produces shadow does NOT reach this
                 // arm: the qualified spelling stays canonical.
-                && !QualifiedCanonicalResolution.qualifiedCanonicalRootShadows(
-                    scanner, file, ownerTypeName, false, annotation))
+                && QualifiedCanonicalResolution
+                    .qualifiedCanonicalRootShadowVerdict(
+                        scanner, file, ownerTypeName, false, annotation)
+                    == QualifiedCanonicalResolution.Verdict.NONE)
             || annotation.equals("Produces") && importsCdiProducer(file)
                 && !shadowed
                 // A single-static import resolving to a member

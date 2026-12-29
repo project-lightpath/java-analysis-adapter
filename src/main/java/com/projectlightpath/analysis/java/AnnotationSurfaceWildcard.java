@@ -121,11 +121,12 @@ final class AnnotationSurfaceWildcard {
               // A root-shadowed qualified spelling never contributes
               // values (JLS 6.5.2/6.5.5.1 — the root binds through an
               // in-scope type); the header scope follows the row's own.
-              && !QualifiedCanonicalResolution
-                  .qualifiedCanonicalRootShadows(
+              && QualifiedCanonicalResolution
+                  .qualifiedCanonicalRootShadowVerdict(
                       scanner, file, owner,
                       row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
-                      type))) {
+                      type)
+                  == QualifiedCanonicalResolution.Verdict.NONE)) {
         result.add(occurrence.arguments());
       }
     }
@@ -235,11 +236,12 @@ final class AnnotationSurfaceWildcard {
               // their own identical filter call by the reviewed
               // reference shape (extraction would couple the two
               // collectors' loops for no behavior change).
-              && !QualifiedCanonicalResolution
-                  .qualifiedCanonicalRootShadows(
+              && QualifiedCanonicalResolution
+                  .qualifiedCanonicalRootShadowVerdict(
                       scanner, file, owner,
                       row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
-                      type))) {
+                      type)
+                  == QualifiedCanonicalResolution.Verdict.NONE)) {
         result.add(sources ? occurrence.source() : occurrence.arguments());
       }
     }

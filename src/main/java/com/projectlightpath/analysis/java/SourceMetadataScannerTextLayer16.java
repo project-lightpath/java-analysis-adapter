@@ -393,7 +393,7 @@ static List<String> annotationQualifiers(
    * identity-preserving full-name family or the NON_QUALIFIER
    * abstention, never a fabricated simple-key mint. Only the
    * FILE-LOCAL arms of
-   * {@link QualifiedCanonicalResolution#qualifiedCanonicalRootShadows}
+   * {@link QualifiedCanonicalResolution#qualifiedCanonicalRootShadowVerdict}
    * run here (null scanner/owner — the helper's null-wrapper
    * residual); a NULL file (the JavacFrameworkQualifierFamilies
    * unguarded channel's own null-file contract) keeps the textual
@@ -409,8 +409,9 @@ static List<String> annotationQualifiers(
     if (!tableListed && !springListed) {
       return false;
     }
-    return !(file != null
-        && QualifiedCanonicalResolution.qualifiedCanonicalRootShadows(
-            null, file, null, false, capture));
+    return file == null
+        || QualifiedCanonicalResolution.qualifiedCanonicalRootShadowVerdict(
+               null, file, null, false, capture)
+               == QualifiedCanonicalResolution.Verdict.NONE;
   }
 }
