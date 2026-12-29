@@ -104,6 +104,7 @@ final class FrameworkBeanScanning {
               profiles, "profile_mirror_unattributed", file.typeName()),
           FrameworkConditionProfileValues.valuesAbstention(
               conditions, "condition_mirror_unattributed", file.typeName()),
+          JavacAbstentionEvidence.NONE,
           profiles.wildcard(),
           conditions.wildcard(),
           file.typeName()));
@@ -297,6 +298,7 @@ final class FrameworkBeanScanning {
           qualifierOutcome.abstention(),
           profiles.abstention(),
           conditions.abstention(),
+          JavacAbstentionEvidence.NONE,
           profiles.wildcard(),
           conditions.wildcard(),
           ownerType);

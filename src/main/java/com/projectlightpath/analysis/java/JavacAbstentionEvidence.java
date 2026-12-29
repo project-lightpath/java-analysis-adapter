@@ -273,6 +273,19 @@ record JavacAbstentionEvidence(
     return keyedAttributes("javacInjectionWildcard");
   }
 
+  /**
+   * The evidence attributes contributed under the KIND keys
+   * ({@code javacKindAbstention} family): the beanKind consult's
+   * escape decline, distinct from the qualifier family because it
+   * describes a different lookup (the candidate's kind precedence
+   * consult, not its qualifier families). Fail-closed by contract
+   * (issue #454): the candidate keeps its fallback kind and the
+   * matched fact caps at UNRESOLVED.
+   */
+  Map<String, String> kindAttributes() {
+    return keyedAttributes("javacKindAbstention");
+  }
+
   /** The fail-closed values-family attributes under one key prefix. */
   private Map<String, String> keyedAttributes(String key) {
     if (!present()) {

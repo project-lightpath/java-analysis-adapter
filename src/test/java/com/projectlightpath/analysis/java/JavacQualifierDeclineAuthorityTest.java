@@ -2095,15 +2095,394 @@ class JavacQualifierDeclineAuthorityTest {
         .toList();
     // CURRENT (pinned, probed): the qualified-only Service shape forms
     // NO candidate (miss-direction, safe); the both-annotations shape
-    // admits through the simple @Component and the kind reads
-    // "Component" (the qualified @Service is escape-dropped — a kind
-    // precedence imprecision tracked in the follow-up family; the
-    // "repository_interface" wrong-kind shape is unreachable: the
-    // candidate gate and the kind consult share the filtered view).
+    // admits through the simple @Component and the kind consult's
+    // escape-filtered precedence loop reads "Component" — the
+    // qualified @Service was escape-dropped. The "repository_interface"
+    // wrong-kind shape is unreachable: the candidate gate and the kind
+    // consult share the filtered view.
     assertEquals(1, beans.size(),
         "the qualified-only Service forms no candidate: " + beans);
-    assertEquals("Component", beans.get(0).kind(),
-        "pinned current behavior — the kind consult's answer: " + beans);
+    SourceMetadataScannerState.BeanCandidate both = beans.get(0);
+    assertEquals("Component", both.kind(),
+        "the fallback kind stands - the decline never changes the kind value: "
+            + beans);
+    // The escape-dropped qualified canonical spelling is VOICED: the
+    // candidate carries kind-decline evidence (the bare shape's
+    // null-file qualifier answer is empty, so the qualifier family
+    // stays silent - the two families decline independently).
+    assertTrue(both.kindAbstention().present(),
+        "the escape-dropped qualified Service is voiced on the candidate: "
+            + both);
+    assertEquals("kind_mirror_unattributed", both.kindAbstention().code());
+    assertEquals("demo.BothKinds", both.kindAbstention().member());
+    assertFalse(both.qualifierAbstention().present(),
+        "the bare value-less shape keeps the qualifier suppression: " + both);
+  }
+
+  // ------------------------------------------------------------------
+  // Issue #454 (row 2 of #444): the beanKind kind-decline channel. The
+  // kind consult's escape blindness is fail-closed on the candidate:
+  // the wrong-kind candidate keeps its fallback kind, carries
+  // kind_mirror_unattributed evidence, and the matched fact caps at
+  // UNRESOLVED. PLAN-454's roster K2-K9; the counterfactual twin rides
+  // every decline cell.
+  // ------------------------------------------------------------------
+
+  @Tag("sootup")
+  @Test
+  void kindDeclineCapsTheMatchedFact()
+      throws IOException {
+    // The end-to-end cell: the wrong-kind candidate stays VISIBLE (the
+    // callee unchanged) but the kind-blind label cannot ground a
+    // DEFINITE wiring fact - the symmetric candidate-side cap.
+    AnalysisContext context = springContext("escape-kind-fact", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/stereotype/Service.java",
+        "package org.springframework.stereotype;"
+            + " public @interface Service { String value() default \"\"; }",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/BothKinds.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.stereotype.Service
+            public class BothKinds {
+              int \\u0061ux = 1;
+            }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(BothKinds bean) { }
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SemanticCallFacts.Fact fact = injectionFact(context, "demo.Consumer");
+    assertTrue(fact.callee().contains("BothKinds"),
+        "the wrong-kind candidate stays the matched callee: " + fact);
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, fact.certainty(),
+        "the kind-blind candidate caps the fact: " + fact);
+    assertEquals("kind_mirror_unattributed",
+        attribute(fact, "javacKindAbstention"), fact.evidence().toString());
+    assertEquals("demo.BothKinds",
+        attribute(fact, "javacKindAbstentionMember"), fact.evidence().toString());
+    assertNull(attribute(fact, "javacQualifierAbstention"),
+        "the bare value-less shape keeps the qualifier suppression: "
+            + fact.evidence());
+
+    // The counterfactual twin: the IDENTICAL spellings on a clean file
+    // admit - kind Service (the precedence restored), no evidence, and
+    // the fact is not capped by the kind channel.
+    AnalysisContext twin = springContext("escape-kind-fact-twin", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/stereotype/Service.java",
+        "package org.springframework.stereotype;"
+            + " public @interface Service { String value() default \"\"; }",
+        "org/springframework/beans/factory/annotation/Autowired.java",
+        "package org.springframework.beans.factory.annotation;"
+            + " public @interface Autowired {}",
+        "demo/BothKinds.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.stereotype.Service
+            public class BothKinds { }
+            """,
+        "demo/Consumer.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            import org.springframework.beans.factory.annotation.Autowired;
+            @Component public class Consumer {
+              @Autowired public Consumer(BothKinds bean) { }
+            }
+            """));
+    SourceMetadataScannerState.BeanCandidate twinBean =
+        new SourceMetadataScanner(twin)
+            .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(bean -> bean.candidateId().equals("demo.BothKinds"))
+        .findFirst().orElseThrow();
+    assertEquals("Service", twinBean.kind(),
+        "the clean twin restores the Service-first precedence: " + twinBean);
+    assertFalse(twinBean.kindAbstention().present(),
+        "no kind evidence on the clean file: " + twinBean);
+    assertNull(attribute(injectionFact(twin, "demo.Consumer"),
+        "javacKindAbstention"),
+        "the twin's fact carries no kind evidence");
+  }
+
+  @Test
+  void kindDeclineVoicesOnBothFlags()
+      throws IOException {
+    // The kind consult is the TEXTUAL canonical consult - no javac
+    // mirror correlation repairs it, so the abstention voices on BOTH
+    // flags (unlike the qualifier lane's flag-on mirror repair). Fresh
+    // context per arm.
+    for (String flag : List.of("true", "false")) {
+      AnalysisContext context = springContext("escape-kind-flags-" + flag, Map.of(
+          "org/springframework/stereotype/Component.java",
+          "package org.springframework.stereotype; public @interface Component {}",
+          "org/springframework/stereotype/Service.java",
+          "package org.springframework.stereotype;"
+              + " public @interface Service { String value() default \"\"; }",
+          "demo/BothKinds.java", """
+              package demo;
+              import org.springframework.stereotype.Component;
+              @Component
+              @org.springframework.stereotype.Service
+              public class BothKinds {
+                int \\u0061ux = 1;
+              }
+              """));
+      System.setProperty(FLAG, flag);
+      SourceMetadataScannerState.BeanCandidate bean =
+          new SourceMetadataScanner(context)
+              .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+          .filter(candidate -> candidate.candidateId().equals("demo.BothKinds"))
+          .findFirst().orElseThrow();
+      assertTrue(bean.kindAbstention().present(),
+          "flag=" + flag + " - the kind decline voices: " + bean);
+      assertEquals("kind_mirror_unattributed", bean.kindAbstention().code());
+    }
+  }
+
+  @Test
+  void valuedKindDeclineKeepsBothFamilies()
+      throws IOException {
+    // The valued shape fires BOTH families: the name-bearing qualified
+    // canonical with a value has a non-empty null-file qualifier answer
+    // (the JFQF class-level decline), while the kind consult's drop is
+    // the kind family's own - the family-separation pin.
+    AnalysisContext context = springContext("escape-kind-valued", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/stereotype/Service.java",
+        "package org.springframework.stereotype;"
+            + " public @interface Service { String value() default \"\"; }",
+        "demo/ValuedKind.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.stereotype.Service("svc")
+            public class ValuedKind {
+              int \\u0061ux = 1;
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.BeanCandidate bean =
+        new SourceMetadataScanner(context)
+            .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.ValuedKind"))
+        .findFirst().orElseThrow();
+    assertEquals("Component", bean.kind(),
+        "the fallback kind stands: " + bean);
+    assertTrue(bean.kindAbstention().present(),
+        "the valued shape's kind decline carries evidence: " + bean);
+    assertTrue(bean.qualifierAbstention().present(),
+        "the valued shape's qualifier decline carries evidence too: " + bean);
+
+    // The clean-valued twin: kind Service, no kind evidence.
+    AnalysisContext twin = springContext("escape-kind-valued-twin", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/stereotype/Service.java",
+        "package org.springframework.stereotype;"
+            + " public @interface Service { String value() default \"\"; }",
+        "demo/ValuedKind.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.stereotype.Service("svc")
+            public class ValuedKind { }
+            """));
+    SourceMetadataScannerState.BeanCandidate twinBean =
+        new SourceMetadataScanner(twin)
+            .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.ValuedKind"))
+        .findFirst().orElseThrow();
+    assertEquals("Service", twinBean.kind(),
+        "the clean-valued twin restores the precedence: " + twinBean);
+    assertFalse(twinBean.kindAbstention().present(),
+        "no kind evidence on the clean file: " + twinBean);
+  }
+
+  @Test
+  void foreignQualifiedKindLookalikeStaysSilent()
+      throws IOException {
+    // KEEPER: a FOREIGN qualified spelling passes the occurrence name
+    // filter but fails the canonical set - the consult never admitted
+    // it, so nothing it would answer was dropped; the decline is
+    // reserved for canonical spellings.
+    AnalysisContext context = springContext("escape-kind-foreign", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "demo/ForeignKind.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @missing.Service
+            public class ForeignKind {
+              int \\u0061ux = 1;
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.BeanCandidate bean =
+        new SourceMetadataScanner(context)
+            .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.ForeignKind"))
+        .findFirst().orElseThrow();
+    assertEquals("Component", bean.kind(), "the lookalike is not a kind name: " + bean);
+    assertFalse(bean.kindAbstention().present(),
+        "the foreign lookalike keeps the suppression: " + bean);
+  }
+
+  @Test
+  void dollarContinuationKindLookalikeStaysSilent()
+      throws IOException {
+    // KEEPER: the $-continuation fails the occurrence NAME FILTER
+    // (endsWith("." + name) - $ sits in the identifier class), so the
+    // kind consult itself never saw it; nothing it would admit was
+    // dropped. The $-spelled top-level type keeps the fixture LEGAL
+    // Java (the C11 pattern).
+    AnalysisContext context = springContext("escape-kind-dollar", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/stereotype/Service$Other.java",
+        "package org.springframework.stereotype;"
+            + " public @interface Service$Other { }",
+        "demo/DollarKind.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.stereotype.Service$Other
+            public class DollarKind {
+              int \\u0061ux = 1;
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.BeanCandidate bean =
+        new SourceMetadataScanner(context)
+            .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.DollarKind"))
+        .findFirst().orElseThrow();
+    assertEquals("Component", bean.kind(), "the continuation is not a kind name: " + bean);
+    assertFalse(bean.kindAbstention().present(),
+        "the $-continuation keeps the suppression: " + bean);
+  }
+
+  @Test
+  void repositoryOverrideSkipsTheKindConsult()
+      throws IOException {
+    // KEEPER: the repository override answers the kind directly - the
+    // beanKind precedence loop never runs, so the escape-dropped
+    // qualified Service in the same block voices NOTHING.
+    AnalysisContext context = springContext("escape-kind-repository", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/stereotype/Service.java",
+        "package org.springframework.stereotype;"
+            + " public @interface Service { String value() default \"\"; }",
+        "org/springframework/data/repository/Repository.java",
+        "package org.springframework.data.repository;"
+            + " public interface Repository { }",
+        "demo/RepoBean.java", """
+            package demo;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.stereotype.Service
+            public interface RepoBean
+                extends org.springframework.data.repository.Repository {
+              int \\u0061ux = 1;
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.BeanCandidate bean =
+        new SourceMetadataScanner(context)
+            .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.RepoBean"))
+        .findFirst().orElseThrow();
+    assertEquals("repository_interface", bean.kind(),
+        "the override answers the kind: " + bean);
+    assertFalse(bean.kindAbstention().present(),
+        "the kind consult never ran - no voice: " + bean);
+  }
+
+  @Test
+  void importPositionEscapeOverDeclinesTheKind()
+      throws IOException {
+    // The INHERITED blanket-detector receipt (issue #454: receipt it,
+    // do not re-derive): the escape sits ONLY inside an import - the
+    // facts-gated consult ADMITS the qualified Service (kind Service,
+    // the correct answer) - yet the blanket detector fires and the
+    // candidate abstains. R2 pinned as designed.
+    AnalysisContext context = springContext("escape-kind-import-position", Map.of(
+        "org/springframework/stereotype/Component.java",
+        "package org.springframework.stereotype; public @interface Component {}",
+        "org/springframework/stereotype/Service.java",
+        "package org.springframework.stereotype;"
+            + " public @interface Service { String value() default \"\"; }",
+        "demo/ImportEscapeKind.java", """
+            package demo;
+            import ja\\u0076a.util.List;
+            import org.springframework.stereotype.Component;
+            @Component
+            @org.springframework.stereotype.Service
+            public class ImportEscapeKind {
+              List<String> items;
+            }
+            """));
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.BeanCandidate bean =
+        new SourceMetadataScanner(context)
+            .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.ImportEscapeKind"))
+        .findFirst().orElseThrow();
+    assertEquals("Service", bean.kind(),
+        "the facts-gated consult admits the import-position escape: " + bean);
+    assertTrue(bean.kindAbstention().present(),
+        "the blanket detector still fires - the inherited over-decline: "
+            + bean);
+  }
+
+  @Test
+  void quarkusKindAnswerSkipsTheSpringLoop()
+      throws IOException {
+    // KEEPER: the Quarkus list answered the kind - the Spring
+    // precedence loop never ran, so the escape-dropped qualified
+    // Service in the same block voices NOTHING.
+    AnalysisContext context = context(
+        "escape-kind-quarkus", AnalysisContext.Framework.QUARKUS, Map.of(
+            "jakarta/enterprise/context/ApplicationScoped.java",
+            "package jakarta.enterprise.context;"
+                + " public @interface ApplicationScoped {}",
+            "org/springframework/stereotype/Service.java",
+            "package org.springframework.stereotype;"
+                + " public @interface Service { String value() default \"\"; }",
+            "demo/QuarkusKind.java", """
+                package demo;
+                import jakarta.enterprise.context.ApplicationScoped;
+                @ApplicationScoped
+                @org.springframework.stereotype.Service
+                public class QuarkusKind {
+                  int \\u0061ux = 1;
+                }
+                """),
+        List.of());
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.BeanCandidate bean =
+        new SourceMetadataScanner(context)
+            .beanCandidates(AnalysisContext.Framework.QUARKUS).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.QuarkusKind"))
+        .findFirst().orElseThrow();
+    assertEquals("ApplicationScoped", bean.kind(),
+        "the Quarkus list answered the kind: " + bean);
+    assertFalse(bean.kindAbstention().present(),
+        "the Spring loop never ran - no voice: " + bean);
   }
 
   /**
