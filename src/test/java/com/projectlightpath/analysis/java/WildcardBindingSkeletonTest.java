@@ -865,7 +865,7 @@ final class WildcardBindingSkeletonTest {
   /**
    * The SPRING route lanes' self-suppression pin (the in-tree liveness
    * receipt for the no-term Spring class lane and the inert Spring
-   * branches of the route-path and media gates): all four qualified
+   * branches of the route-path and media gates): all three qualified
    * Spring route shapes on the unresolved single-static root mint
    * NOTHING — the scanner-backed route-annotation ENUMERATION drops
    * the qualified mapping upstream of the value chains (a DIFFERENT
