@@ -126,8 +126,9 @@ final class AnnotationSurfaceWildcard {
                       scanner, file, owner,
                       row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
                       type)
-                  == QualifiedCanonicalResolution.Verdict.NONE))
+                  == QualifiedCanonicalResolution.Verdict.NONE)) {
         result.add(occurrence.arguments());
+      }
     }
     return result;
   }
@@ -240,8 +241,9 @@ final class AnnotationSurfaceWildcard {
                       scanner, file, owner,
                       row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
                       type)
-                  == QualifiedCanonicalResolution.Verdict.NONE))
+                  == QualifiedCanonicalResolution.Verdict.NONE)) {
         result.add(sources ? occurrence.source() : occurrence.arguments());
+      }
     }
     return result;
   }
