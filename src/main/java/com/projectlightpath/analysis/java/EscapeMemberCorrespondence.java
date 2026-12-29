@@ -167,17 +167,16 @@ final class EscapeMemberCorrespondence {
    * named {@code memberName} — its parsed annotations' simple-name
    * matches must cover the raw occurrence count (ambiguity or
    * absence = unbacked, fail-closed; a ghost in one member's block
-   * never borrows a sibling member's parsed annotation). OWNER-ANCHORED
-   * ({@code memberName} null — the member-less sites, the header
-   * lane's type-annotation granularity): ANY parsed annotation of the
-   * simple name on the owner-chain types' own annotations or their
-   * direct members' annotations — nested types' members, second
-   * top-level types, and local-variable annotations are NOT under
-   * the anchor (false-decline residuals, decline-direction). The
+   * never borrows a sibling member's parsed annotation).
+   * OWNER-ANCHORED ({@code memberName} null — the class-header lane,
+   * the 2b sentinel rule: a method is never in scope at a class
+   * header): the owner-chain types' OWN type-level annotations only,
+   * COUNT-compared — the parsed count must cover the raw occurrence
+   * count (a ghost beside a real annotation has no counterpart; a
+   * live method's annotation is never in scope at the header). The
    * INVERTED wiring (the consumers' {@code !backed} declines)
    * declines on unlifted files too — the deliberate degradation-lane
-   * direction (a ghost guard must not admit on a file the mirror
-   * cannot prove); only consulted on the facts-gated escape lane,
+   * direction; only consulted on the facts-gated escape lane,
    * so escape-free files never pay it.
    */
   static boolean parsedAnnotationBacksOccurrence(
@@ -202,28 +201,19 @@ final class EscapeMemberCorrespondence {
           .count();
       return parsed >= rawOccurrenceCount;
     }
+    long typeLevelParsed = 0;
     for (JavacSourceSymbolIndex.TypeInfo type
         : EscapeDecodedNamesakes.mirrorTypes(scanner, file)) {
       if (!matchesOwnerChainLevel(type, ownerTypeName)) {
         continue;
       }
-      boolean backed = type.annotations().stream()
-          .anyMatch(annotation -> EscapeDecodedNamesakes
+      typeLevelParsed += type.annotations().stream()
+          .filter(annotation -> EscapeDecodedNamesakes
               .canonicalSimpleNameOf(annotation.canonicalName())
-              .equals(simpleName));
-      if (backed) {
-        return true;
-      }
-      for (JavacSourceSymbolIndex.MemberInfo member : type.members()) {
-        if (member.annotations().stream()
-            .anyMatch(annotation -> EscapeDecodedNamesakes
-                .canonicalSimpleNameOf(annotation.canonicalName())
-                .equals(simpleName))) {
-          return true;
-        }
-      }
+              .equals(simpleName))
+          .count();
     }
-    return false;
+    return typeLevelParsed >= rawOccurrenceCount;
   }
 
   /**
@@ -248,6 +238,60 @@ final class EscapeMemberCorrespondence {
         () -> parsedAnnotationBacksOccurrence(
             scanner, file, ownerTypeName, memberName,
             simpleName, rawOccurrenceCount));
+  }
+
+  /**
+   * The QUALIFIED-CANONICAL occurrence backing (the comment-ghost
+   * guard for qualified spellings): TRUE when the mirror's parsed
+   * view backs the raw qualified occurrence — the parsed annotation's
+   * FULL canonical name must EQUAL the qualified occurrence's name (a
+   * simple-name match is not enough: a local same-named annotation is
+   * a different annotation), MEMBER-ANCHORED (exactly-one member named
+   * {@code memberName}; the count must cover the raw qualified
+   * occurrence count — a ghost beside a real qualified occurrence has
+   * no counterpart). FALSE on unlifted files. The ghost's only
+   * reachable home is a method's TYPE-PARAMETER list (comments above
+   * the method hit the extraction barrier; parameter lists are
+   * argument-masked) — the member anchor reads the site's own member.
+   */
+  static boolean parsedQualifiedAnnotationBacksOccurrence(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, String memberName,
+      String qualifiedName, int rawQualifiedCount) {
+    if (!EscapeResolutionConsult.blindnessLifted(scanner, file)
+        || rawQualifiedCount <= 0 || memberName == null) {
+      return false;
+    }
+    List<JavacSourceSymbolIndex.MemberInfo> candidates =
+        uniqueMemberNamed(scanner, file, memberName);
+    if (candidates.size() != 1) {
+      return false;
+    }
+    long parsed = candidates.get(0).annotations().stream()
+        .filter(annotation -> annotation.canonicalName().equals(qualifiedName))
+        .count();
+    return parsed >= rawQualifiedCount;
+  }
+
+  /**
+   * The MEMOIZED qualified backing (the fileScoped key — the same
+   * entry-per-count discipline the simple guard rides).
+   */
+  static boolean parsedQualifiedAnnotationBacksOccurrenceMemoized(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, String memberName,
+      String qualifiedName, int rawQualifiedCount) {
+    return MintArbitrationImportGuards.fileScoped(
+        scanner, file,
+        qualifiedName + ":" + (memberName == null ? "" : memberName)
+            + ":" + (ownerTypeName == null ? "" : ownerTypeName)
+            + ":" + rawQualifiedCount,
+        "consultQualifiedOccurrenceBacking",
+        () -> parsedQualifiedAnnotationBacksOccurrence(
+            scanner, file, ownerTypeName, memberName,
+            qualifiedName, rawQualifiedCount));
   }
 
   /**

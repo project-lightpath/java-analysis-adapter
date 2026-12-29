@@ -62,9 +62,57 @@ final class MintArbitrationHolders {
             scanner, holderFile.orElseThrow())) {
       return false;
     }
+    // The holder's SUPERCLASS fail-close: the single-level
+    // superclass's declaring file, resolved through the inherited
+    // arm's own machinery — an escape-bearing super file blinds the
+    // raw inherited walk, so the FIELD-form conclusion is a guess
+    // there too. The belt is inert-or-decline when the parse
+    // authority covers the super file (over-abstention,
+    // decline-direction). Direct SUPERINTERFACES carry their own
+    // check at the boolean arm's cross-file tail (a veto there is
+    // decline-direction everywhere it lands).
+    if (holderSuperclassEscapeBlind(scanner, matchName)) {
+      return false;
+    }
     // A resolved holder with no type member of the name is the
     // FIELD form — no veto from this line.
     return null;
+  }
+
+  /**
+   * TRUE when the holder's SINGLE-LEVEL superclass's declaring file is
+   * escape-bearing outside imports — the raw inherited member walk is
+   * blind there, so any FIELD-form conclusion over the holder's
+   * inherited surface is a guess. The resolution reuses the inherited
+   * arm's own machinery (firstSuperclassSpelling / extendedSuperclass
+   * / selectedTypeFile — the superclassUnknownToScan path); a holder
+   * with no extends clause, an unresolvable superclass, or an
+   * out-of-scan one contributes NOTHING (those lanes keep their own
+   * fail-closes). Multi-level chains stay the FLPATH-5124 house
+   * residual.
+   */
+  static boolean holderSuperclassEscapeBlind(
+      SourceMetadataScanner scanner, String holder) {
+    java.util.Optional<SourceMetadataScannerState.SourceFile> holderFile =
+        DeclaringFileResolution.selectedTypeFile(scanner, holder);
+    if (holderFile.isEmpty()) {
+      return false;
+    }
+    SourceMetadataScannerState.SourceFile file = holderFile.orElseThrow();
+    if (InheritedSuperclassResolution
+            .firstSuperclassSpelling(file, holder) == null) {
+      return false;
+    }
+    java.util.Optional<String> resolved = InheritedSuperclassResolution
+        .extendedSuperclass(scanner, file, holder);
+    if (resolved.isEmpty()) {
+      return false;
+    }
+    java.util.Optional<SourceMetadataScannerState.SourceFile> superFile =
+        DeclaringFileResolution.selectedTypeFile(scanner, resolved.orElseThrow());
+    return superFile.isPresent()
+        && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            scanner, superFile.orElseThrow());
   }
 
   private MintArbitrationHolders() {}

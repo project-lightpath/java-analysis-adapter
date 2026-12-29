@@ -103,6 +103,21 @@ final class AnnotationSurfaceWildcard {
       return null;
     }
     List<String> result = new ArrayList<>();
+    // The qualified GHOST guard's lane: escape-free files
+    // keep the pre-guard behavior exactly; the member is the METHOD
+    // this ladder consults (the type-param comment ghost's only
+    // reachable home).
+    boolean qualifiedGhostLane = scanner != null && method != null
+        && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            scanner, file);
+    java.util.List<String> occurrenceNames = null;
+    if (qualifiedGhostLane) {
+      occurrenceNames = SourceMetadataScanner
+          .annotationOccurrences(rawBlock, row.simpleName()).stream()
+          .map(occurrence -> SourceMetadataScanner
+              .annotationType(occurrence.source()))
+          .toList();
+    }
     for (SourceMetadataScannerState.AnnotationOccurrence occurrence
         : SourceMetadataScanner.annotationOccurrences(rawBlock, row.simpleName())) {
       String type = SourceMetadataScanner.annotationType(occurrence.source());
@@ -126,7 +141,18 @@ final class AnnotationSurfaceWildcard {
                       scanner, file, owner,
                       row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
                       type)
-                  == QualifiedCanonicalResolution.Verdict.NONE)) {
+                  == QualifiedCanonicalResolution.Verdict.NONE
+              // The type-parameter GHOST guard: the parsed
+              // view must BACK the raw qualified occurrence — the FULL
+              // canonical name matched, count-compared; the ghost's
+              // arguments never mint as trusted values.
+              && (!qualifiedGhostLane
+                  || EscapeMemberCorrespondence
+                      .parsedQualifiedAnnotationBacksOccurrenceMemoized(
+                          scanner, file, owner, method.name(), type,
+                          (int) occurrenceNames.stream()
+                              .filter(name -> name.equals(type))
+                              .count())))) {
         result.add(occurrence.arguments());
       }
     }

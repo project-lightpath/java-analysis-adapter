@@ -305,7 +305,7 @@ final class FrameworkRouteScanning {
         List<String> methodPathArguments = AnnotationSurfaceRegistry
             .surfaceOccurrenceArguments(
                 scanner, methodPathRow, file, request.methodOwner(),
-                method.annotationBlock());
+                method.annotationBlock(), method.name());
         JavacFrameworkAnnotationValues.PathValuesOutcome outcome =
             JavacFrameworkAnnotationValues.pathValuesOutcome(
                 methodMirrors, "Path", methodPathArguments,
@@ -456,7 +456,8 @@ final class FrameworkRouteScanning {
               scanner,
               AnnotationSurfaceRegistry.row(
                   AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path"),
-              request.file(), request.methodOwner(), method.annotationBlock());
+              request.file(), request.methodOwner(), method.annotationBlock(),
+              method.name());
       if (framework == AnalysisContext.Framework.QUARKUS && quarkusExplicitPath
           && methodPaths.isEmpty()) {
         return false;

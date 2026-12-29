@@ -262,7 +262,7 @@ final class InjectionMemberScanning {
         continue;
       }
       boolean declared = AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-          scanner, file, owner, method.annotationBlock());
+          scanner, file, owner, method.annotationBlock(), method.name());
       if (wildcardAdmitsConstructorShape(declared, method.name(), owner)
           || SourceMetadataScanner.hasModifier(method.annotationBlock(), "static")
           || SourceMetadataScanner.isAnonymousOwner(owner)) {

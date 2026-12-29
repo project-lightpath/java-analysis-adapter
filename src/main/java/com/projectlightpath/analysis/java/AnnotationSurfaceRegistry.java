@@ -254,20 +254,42 @@ final class AnnotationSurfaceRegistry {
       SourceMetadataScanner scanner,
       AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
       String owner, String rawBlock) {
+    return surfaceDeclared(scanner, row, file, owner, rawBlock, null);
+  }
+
+  /**
+   * The MEMBER-ANCHORED variant: threads the
+   * qualified-canonical ghost guard (the type-param comment ghost)
+   * into the walker; method-block callers hold the member, header
+   * callers keep the null lane (a residual).
+   */
+  static boolean surfaceDeclared(
+      SourceMetadataScanner scanner,
+      AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock, String memberName) {
     String masked = SourceMetadataScanner.maskAnnotationArguments(rawBlock);
     return !SourceMetadataScanner.canonicalAnnotationOccurrences(
         scanner, inheritedScope(row),
         file, owner, masked, row.simpleName(), canonicalSet(row),
-        row.scope() == Scope.CLASS_HEADER).isEmpty();
+        row.scope() == Scope.CLASS_HEADER, memberName).isEmpty();
   }
 
   /** The injection-marker consult: any of the three marker rows declaring canonically. */
   static boolean injectionAnnotationDeclared(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String owner, String rawBlock) {
+    return injectionAnnotationDeclared(scanner, file, owner, rawBlock, null);
+  }
+
+  /** The MEMBER-ANCHORED variant (the same threading). */
+  static boolean injectionAnnotationDeclared(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String owner,
+      String rawBlock, String memberName) {
     for (String marker : List.of("Inject", "Autowired", "Resource")) {
       if (surfaceDeclared(scanner,
-          row(Kind.INJECTION_MARKER, marker), file, owner, rawBlock)) {
+          row(Kind.INJECTION_MARKER, marker), file, owner, rawBlock,
+          memberName)) {
         return true;
       }
     }
@@ -319,10 +341,19 @@ final class AnnotationSurfaceRegistry {
       SourceMetadataScanner scanner,
       AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
       String owner, String rawBlock) {
+    return surfaceOccurrenceArguments(scanner, row, file, owner, rawBlock,
+        null);
+  }
+
+  /** The MEMBER-ANCHORED variant (the same threading). */
+  static List<String> surfaceOccurrenceArguments(
+      SourceMetadataScanner scanner,
+      AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock, String memberName) {
     return SourceMetadataScanner.canonicalAnnotationOccurrences(
             scanner, inheritedScope(row),
             file, owner, rawBlock, row.simpleName(), canonicalSet(row),
-            row.scope() == Scope.CLASS_HEADER)
+            row.scope() == Scope.CLASS_HEADER, memberName)
         .stream()
         .map(SourceMetadataScannerState.AnnotationOccurrence::arguments)
         .toList();
@@ -333,10 +364,19 @@ final class AnnotationSurfaceRegistry {
       SourceMetadataScanner scanner,
       AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
       String owner, String rawBlock) {
+    return surfaceOccurrenceSources(scanner, row, file, owner, rawBlock,
+        null);
+  }
+
+  /** The MEMBER-ANCHORED variant (the same threading). */
+  static List<String> surfaceOccurrenceSources(
+      SourceMetadataScanner scanner,
+      AnnotationSurfaceRow row, SourceMetadataScannerState.SourceFile file,
+      String owner, String rawBlock, String memberName) {
     return SourceMetadataScanner.canonicalAnnotationOccurrences(
             scanner, inheritedScope(row),
             file, owner, rawBlock, row.simpleName(), canonicalSet(row),
-            row.scope() == Scope.CLASS_HEADER)
+            row.scope() == Scope.CLASS_HEADER, memberName)
         .stream()
         .map(SourceMetadataScannerState.AnnotationOccurrence::source)
         .toList();

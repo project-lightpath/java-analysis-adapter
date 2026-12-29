@@ -243,6 +243,18 @@ final class WildcardBindingSuppliers {
     List<SourceMetadataScannerState.TypeInfo> inheritedTypes =
         memberTypesOfName(resolved.file(), resolved.declaredName(),
             simpleName);
+    if (inheritedTypes.isEmpty()
+        && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            scanner, resolved.file())) {
+      // The superclass fail-close: an escape-bearing super
+      // file blinds the raw member-kind walk — the field-form
+      // conclusion is a guess, so the kind gate abstains (UNKNOWN),
+      // never a field-form classification over an unprovable member
+      // view. The poison wrapper carries the abstention to every
+      // definite exit (the direct-member arm's own fail-close
+      // precedent one level up).
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
     if (inheritedTypes.size() > 1) {
       return KindDecision.of(StaticImportKind.UNKNOWN);
     }

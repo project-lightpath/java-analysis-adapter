@@ -151,11 +151,11 @@ abstract class SourceMetadataScannerRepositoryLayer
    * never enters this set. Consumers abstain; never a default backing.
    */
   Set<String> queryAdmissionEscapeDeclinedIdentities(SourceFile file) {
-    if (!queryAdmissionEscapeReach(file)) {
-      return Set.of();
-    }
     boolean requestingEscape = RepositoryEscapeResolution
         .requestingEscapeBlind((SourceMetadataScanner) this, file);
+    if (!queryAdmissionEscapeReach(file)) {
+      return unprovablyDeclinedQueryIdentities(file, requestingEscape);
+    }
     Set<String> guaranteedNames = springRepositoryMethods(file).stream()
         .filter(RepositoryMethod::guaranteed)
         .map(RepositoryMethod::name)
@@ -176,6 +176,82 @@ abstract class SourceMetadataScannerRepositoryLayer
           && SourceMetadataScannerState
               .springDataContractMethodArities(method.name()).contains(parameterCount)
           && (requestingEscape || declinedSpelling)) {
+        result.add(method.name());
+      }
+    }
+    return result;
+  }
+
+  /**
+   * The arm-parity abstention: a LIFTED, correspondence-
+   * matched file whose reach is CLOSED still keeps the abstention for
+   * a bare {@code @Query} spelling the admission declined through the
+   * veto's UNPROVABLE class — the file-scoped parent-spelling term
+   * fires on UNRELATED escaped headers, and a DEFINITE plain-CRUD
+   * default over the declined binding fabricates. The discrimination:
+   * a DECODED PROVEN namesake decline is NOT here (its plain-CRUD
+   * DEFINITE is the javac-truth downstream — the visible-namesake
+   * parents' observable); a GHOST-guard decline is NOT here either
+   * (the ghost is javac comment text — no real annotation — the
+   * plain-CRUD backing is correct). Only the unprovable veto class
+   * arms the abstention.
+   */
+  private Set<String> unprovablyDeclinedQueryIdentities(
+      SourceFile file, boolean requestingEscape) {
+    if (requestingEscape) {
+      // Unreachable (the reach would be open) — the guard for the
+      // invariant, never a behavior lane.
+      return Set.of();
+    }
+    Set<String> guaranteedNames = springRepositoryMethods(file).stream()
+        .filter(RepositoryMethod::guaranteed)
+        .map(RepositoryMethod::name)
+        .collect(Collectors.toCollection(LinkedHashSet::new));
+    Set<String> result = new LinkedHashSet<>();
+    for (MethodInfo method : methods(file)) {
+      if (!typeContaining(file, declarationStart(file, method.start())).equals(file.typeName())
+          || !abstractInstanceRepositoryMethod(method)) {
+        continue;
+      }
+      String owner = typeContaining(file, declarationStart(file, method.start()));
+      // The escape-lane gate mirrors the real veto's own (the admission
+      // consults the veto only when the lane is open) — without it the
+      // recomputation would abstain escape-free visible-namesake
+      // declines whose plain-CRUD DEFINITE is javac-truth. The
+      // RETAINED-SET gate mirrors it too: the veto fires only inside
+      // the retained first arm — a sentinel-declined or unsupplied
+      // bare spelling never reaches it (the plain path owns those
+      // declines; their plain-CRUD DEFINITE is the pinned behavior).
+      boolean escapeLaneOpen = queryEscapePresentSomewhere(file);
+      boolean retainedNonEmpty = !canonicalAnnotationOccurrences(
+          (SourceMetadataScanner) this, InheritedShadowScope.BODY, file,
+          owner, method.annotationBlock(), "Query",
+          SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS, false)
+          .isEmpty();
+      boolean ghostDeclined = !escapeLaneOpen
+          || RepositoryEscapeResolution
+              .queryOccurrenceUnbacked((SourceMetadataScanner) this, file, method, owner);
+      boolean unprovablyDeclined = escapeLaneOpen
+          && retainedNonEmpty
+          && !ghostDeclined
+          && RepositoryEscapeResolution.bareQuerySpelling(method.annotationBlock())
+          && !queryAnnotated(file, method)
+          && RepositoryEscapeResolution.decodedQueryNamesakeShadow(
+              (SourceMetadataScanner) this, file, owner, "Query",
+              RepositoryEscapeResolution.canonicalQueryImportBound(
+                  (SourceMetadataScanner) this, file))
+          && !RepositoryEscapeResolution.decodedProvenQueryNamesakeShadow(
+              (SourceMetadataScanner) this, file, owner,
+              RepositoryEscapeResolution.canonicalQueryImportBound(
+                  (SourceMetadataScanner) this, file));
+      if (!unprovablyDeclined) {
+        continue;
+      }
+      int parameterCount = parameters(method.parameters()).size();
+      result.add(repositoryMethodSignature(file, method));
+      if (guaranteedNames.contains(method.name())
+          && SourceMetadataScannerState
+              .springDataContractMethodArities(method.name()).contains(parameterCount)) {
         result.add(method.name());
       }
     }

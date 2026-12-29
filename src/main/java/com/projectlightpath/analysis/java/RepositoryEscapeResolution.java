@@ -310,12 +310,42 @@ final class RepositoryEscapeResolution {
   }
 
   /**
+   * TRUE when the veto's decline was a DECODED PROVEN namesake — the
+   * fold's javac-truth shadow terms ONLY (the same-CU/enclosing
+   * member, the inherited member, and the NON-suppressed same-package
+   * top-level, each under the SAME import-precedence suppression the
+   * veto rides): such a decline's plain-CRUD DEFINITE downstream is
+   * javac-truth (the visible-namesake parents' observable). A veto
+   * decline WITHOUT a proven term is the UNPROVABLE class (the raw
+   * fail-closes: the file-scoped parent-spelling term, the unlifted
+   * guards) — its binding is unproven and the abstention stands (the
+   * arm-parity rule).
+   */
+  static boolean decodedProvenQueryNamesakeShadow(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, boolean suppressCrossFileNamesakeTerms) {
+    return MintArbitrationImportGuards.fileScoped(
+        scanner, file,
+        (ownerTypeName == null ? "" : ownerTypeName)
+            + ":" + suppressCrossFileNamesakeTerms,
+        "queryProvenNamesakeShadow",
+        () -> EscapeDecodedNamesakes.decodedFileDeclaresTypeNamed(
+                scanner, file, ownerTypeName, "Query")
+            || EscapeInheritedNamesakes.decodedInheritedNamesake(
+                scanner, file, ownerTypeName, "Query")
+            || (!suppressCrossFileNamesakeTerms
+                && EscapeDecodedNamesakes.decodedSamePackageNamesake(
+                    scanner, file, "Query")));
+  }
+
+  /**
    * TRUE when a CANONICAL single-type Query import binds the bare
    * spelling — the JLS 6.4.1 precedence the veto's cross-file
    * suppression rides. A pure function of the file (the memo key
    * stays deterministic under it).
    */
-  private static boolean canonicalQueryImportBound(
+  static boolean canonicalQueryImportBound(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file) {
     return scanner.importedTypes("Query", file).stream()
@@ -405,14 +435,18 @@ final class RepositoryEscapeResolution {
    * @Query occurrence has no javac-parsed backing (escape-formed
    * comment text) — the ghost guard, member-anchored (the
    * exactly-one mirror member's parsed annotations must cover the
-   * raw simple-occurrence count; ambiguity or absence declines).
-   * Fires only on the escape lane; escape-free files (no ghosts
-   * possible) never consult it. On an UNLIFTED file the guard
-   * declines (the inverted-wiring direction: a ghost guard never
-   * admits over a file the mirror cannot prove — the deliberate
-   * degradation-lane change the consult's class javadoc receipts).
+   * raw occurrence count; ambiguity or absence declines). The count
+   * includes QUALIFIED canonical spellings: a method whose only
+   * @Query is the qualified canonical occurrence is parse-backed by
+   * the same simple-name match — a bare-only count read ZERO and
+   * declined the live annotation (the over-decline). Fires only on
+   * the escape lane; escape-free files (no ghosts possible) never
+   * consult it. On an UNLIFTED file the guard declines (the
+   * inverted-wiring direction: a ghost guard never admits over a
+   * file the mirror cannot prove — the deliberate degradation-lane
+   * change the consult's class javadoc receipts).
    */
-  private static boolean queryOccurrenceUnbacked(
+  static boolean queryOccurrenceUnbacked(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.MethodInfo method,
@@ -423,8 +457,13 @@ final class RepositoryEscapeResolution {
     }
     int rawCount = (int) SourceMetadataScannerTextLayer09
         .annotationOccurrences(method.annotationBlock(), "Query").stream()
-        .filter(occurrence -> SourceMetadataScanner
-            .annotationType(occurrence.source()).equals("Query"))
+        .filter(occurrence -> {
+          String name =
+              SourceMetadataScanner.annotationType(occurrence.source());
+          return name.equals("Query")
+              || SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS
+                  .contains(name);
+        })
         .count();
     return !EscapeMemberCorrespondence
         .parsedAnnotationBacksOccurrenceMemoized(

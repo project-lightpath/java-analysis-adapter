@@ -187,8 +187,15 @@ final class MintArbitrationSuppliers {
         scanner.resolveReferenceType(holder, file);
     String matchName = resolvedHolder.isEmpty()
         ? holder : resolvedHolder.orElseThrow();
+    // The superclass fail-close: an escape-bearing
+    // single-level super file blinds the raw inherited walk — this
+    // boolean lane's only safe direction is the VETO (a false veto
+    // costs a missed admit, decline-direction; the unfixed lane
+    // false-admits over the escaped inherited member).
     return MintArbitrationHolders.holderMemberTypeCanBind(
-        scanner, file, matchName, simpleName);
+               scanner, file, matchName, simpleName)
+        || MintArbitrationHolders.holderSuperclassEscapeBlind(
+               scanner, matchName);
   }
 
   /**

@@ -53,7 +53,21 @@ final class EscapeDecodedNamesakes {
       if (type.nestingKind().equals("TOP_LEVEL")) {
         return true;
       }
-      if (ownerTypeName == null || inEnclosingChain(type, ownerTypeName)) {
+      if (ownerTypeName == null) {
+        return true;
+      }
+      if ("LOCAL".equals(type.nestingKind())
+          || "ANONYMOUS".equals(type.nestingKind())) {
+        // A local/anonymous class's scope is its block (JLS 6.3) — it
+        // is NEVER in scope at member-annotation positions (field and
+        // method annotations sit outside the body block). The
+        // owner-scoped fold holds it out; the any-scope (null-owner)
+        // fold keeps body coverage (its javadoc'd purpose). The $N
+        // synthetic segment of the binary name defeats the chain
+        // reconstruction below — the filter is the guard.
+        continue;
+      }
+      if (inEnclosingChain(type, ownerTypeName)) {
         return true;
       }
     }

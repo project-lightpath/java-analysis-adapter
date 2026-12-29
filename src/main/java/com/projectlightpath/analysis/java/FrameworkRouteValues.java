@@ -279,7 +279,8 @@ final class FrameworkRouteValues {
           scanner, classRow, question.file(), question.file().typeName(), classBlock);
       final List<String> methodArgs = AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
           scanner, methodRow, question.file(),
-          scanner.ownerTypeFor(question.file(), question.method()), methodBlock);
+          scanner.ownerTypeFor(question.file(), question.method()), methodBlock,
+          question.method().name());
       classOutcome = JavacFrameworkAnnotationValues.valuesOutcome(
           question.classMirrors(), classAnnotation, null, classArgs,
           AnnotationSurfaceRegistry.canonicalSet(classRow));

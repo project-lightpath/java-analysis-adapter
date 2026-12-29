@@ -92,10 +92,20 @@ final class CdiProducerAdmission {
     // every other consumer).
     String maskedBlock =
         SourceMetadataScanner.maskAnnotationArguments(block);
-    return SourceMetadataScannerTextLayer09
-        .annotationOccurrences(maskedBlock, "Produces").stream()
-        .map(SourceMetadataScannerState.AnnotationOccurrence::source)
-        .map(SourceMetadataScanner::annotationType)
+    java.util.List<String> occurrenceNames =
+        SourceMetadataScannerTextLayer09
+            .annotationOccurrences(maskedBlock, "Produces").stream()
+            .map(SourceMetadataScannerState.AnnotationOccurrence::source)
+            .map(SourceMetadataScanner::annotationType)
+            .toList();
+    // The qualified ghost guard's lane: escape-free files keep the
+    // pre-guard behavior exactly (the guard is inert there); the
+    // null-scanner lane keeps it too (mirror-unavailable by
+    // construction).
+    boolean qualifiedGhostLane = scanner != null
+        && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            scanner, file);
+    return occurrenceNames.stream()
         .anyMatch(annotation -> (SourceMetadataScannerState
                 .CDI_PRODUCER_ANNOTATIONS.contains(annotation)
             // The QUALIFIED canonical spelling counts as producer
@@ -108,7 +118,24 @@ final class CdiProducerAdmission {
             && QualifiedCanonicalResolution
                 .qualifiedCanonicalRootShadowVerdict(
                     scanner, file, ownerTypeName, false, annotation)
-                == QualifiedCanonicalResolution.Verdict.NONE)
+                == QualifiedCanonicalResolution.Verdict.NONE
+            // The qualified GHOST guard: an escape-formed
+            // comment inside a method's TYPE-PARAMETER list stays a
+            // raw qualified occurrence (the argument masker blanks
+            // parentheses, not type-param bounds) while javac sees a
+            // comment — the parsed view must BACK the occurrence, the
+            // FULL canonical name matched (a simple-name match is not
+            // enough: a local same-named annotation is a different
+            // annotation), count-compared (a ghost beside a real
+            // qualified occurrence has no counterpart).
+            && (!qualifiedGhostLane
+                || EscapeMemberCorrespondence
+                    .parsedQualifiedAnnotationBacksOccurrenceMemoized(
+                        scanner, file, ownerTypeName, memberName,
+                        annotation,
+                        (int) occurrenceNames.stream()
+                            .filter(name -> name.equals(annotation))
+                            .count())))
             || annotation.equals("Produces")
                 && SourceMetadataScannerTextLayer05.importsCdiProducer(file)
                 && !shadowed
