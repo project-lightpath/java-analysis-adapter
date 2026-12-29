@@ -85,7 +85,9 @@ final class EscapeResolutionConsult {
       SourceMetadataScannerState.SourceFile file,
       String ownerTypeName, String simpleName) {
     return MintArbitrationImportGuards.fileScoped(
-        scanner, file, simpleName, "declineStands",
+        scanner, file,
+        simpleName + ":" + (ownerTypeName == null ? "" : ownerTypeName),
+        "declineStands",
         () -> declineStandsUncached(scanner, file, ownerTypeName, simpleName));
   }
 
@@ -334,7 +336,9 @@ final class EscapeResolutionConsult {
       SourceMetadataScannerState.SourceFile file,
       String ownerTypeName, String simpleName) {
     return MintArbitrationImportGuards.fileScoped(
-        scanner, file, simpleName, "factsGatedDecline",
+        scanner, file,
+        simpleName + ":" + (ownerTypeName == null ? "" : ownerTypeName),
+        "factsGatedDecline",
         () -> factsGatedDeclineStandsUncached(
             scanner, file, ownerTypeName, simpleName));
   }
@@ -343,12 +347,12 @@ final class EscapeResolutionConsult {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String ownerTypeName, String simpleName) {
+    if (scanner == null) {
+      return true;
+    }
     if (!MintArbitrationImportGuards.unicodeEscapeOutsideImports(
             scanner, file)) {
       return false;
-    }
-    if (scanner == null) {
-      return true;
     }
     return decodedShadowOrBlindSibling(scanner, file, ownerTypeName, simpleName);
   }

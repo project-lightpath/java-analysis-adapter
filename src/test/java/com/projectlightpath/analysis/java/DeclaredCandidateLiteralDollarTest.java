@@ -291,11 +291,12 @@ final class DeclaredCandidateLiteralDollarTest {
     SourceFile usage = fileNamed(scanner, "demo.Usage");
     JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
         .orElseThrow();
-    assertTrue(mirror.errorCodesFor(
-            usage.path().toAbsolutePath().normalize()).isEmpty(),
-        "compile-health premise: the benign escape DECODES (JLS 3.3) — "
-            + "the file compiles CLEAN, so the decline is the escape "
-            + "guard's, never a compile failure's");
+    assertTrue(mirror.compiledUnit(usage.path())
+            && mirror.errorCodesFor(
+                usage.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the mirror COMPILED the unit and it "
+            + "is CLEAN — the benign escape DECODES (JLS 3.3), so the "
+            + "decline at HEAD is the escape guard's");
     assertEquals(Optional.of("lib.Proxy"),
         scanner.resolveReferenceType("Proxy", usage),
         "post-#409: the consult lifts the blanket decline on a "

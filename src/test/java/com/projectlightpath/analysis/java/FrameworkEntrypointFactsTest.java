@@ -24989,11 +24989,12 @@ final class FrameworkEntrypointFactsTest {
         .findFirst().orElseThrow();
     JavacSourceSymbolIndex mirror =
         JavacSourceSymbolIndex.of(scanner.context).orElseThrow();
-    assertTrue(mirror.errorCodesFor(
-            file.path().toAbsolutePath().normalize()).isEmpty(),
-        "compile-health premise: the benign escape DECODES and the "
-            + "jakarta stub resolves through the wildcard — the file "
-            + "compiles CLEAN");
+    assertTrue(mirror.compiledUnit(file.path())
+            && mirror.errorCodesFor(
+                file.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the mirror COMPILED the unit and it "
+            + "is CLEAN — the benign escape DECODES and the jakarta "
+            + "stub resolves through the wildcard");
     assertTrue(MintArbitrationImportGuards.unicodeEscapePresent(scanner, file),
         "escape-armed premise: the fixture's benign escape fires the "
             + "guard family's detector");

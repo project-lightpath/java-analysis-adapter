@@ -510,8 +510,11 @@ static boolean hasModifier(String block, String modifier) {
                     // (explicitCdiProducerImport ungates it above);
                     // this conjunct catches the FOREIGN import that
                     // arm cannot see. Facts-first: escaped imports
-                    // are seen.
-                    && !scanner.importedTypes("Produces", file).isEmpty()));
+                    // are seen. NULL-scanner-safe: the degradation
+                    // lane keeps the decline.
+                    && (scanner == null
+                        || !scanner.importedTypes("Produces", file)
+                            .isEmpty())));
   }
 
 static String selectedValue(String args, String attribute) {
