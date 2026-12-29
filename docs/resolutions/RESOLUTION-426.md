@@ -18,17 +18,36 @@ direct responses, never this register).
 | 5 | 2593bbf7 (pre-batch) | 18 | 2 | 18 OPEN - MONOTONICITY FULL STOP #2 (owner acked continue) | 0 HIGH + 7 MEDIUM (6 the suppression-cell silence family, 1 the Quarkus twin) + 11 LOW |
 | 6 | b5106ba1 | 7 | 0 | 0 (FIX_07) | 0 HIGH + 3 MEDIUM (the flag-off escape-arm pin, the Quarkus twin's dir, the FCPV re-derivation) + 4 LOW; the count FELL |
 | 7 | 3f3ef076 | 12 | 1 | 12 raw / 8 post-absorption - MONOTONICITY FULL STOP #3 | 1 HIGH (my own FIX_07 applicationClasses path mismatch) + 4 MEDIUM + 7 LOW; 4 standing re-derivations absorbed (declinedRows x1, mirror-named x1, consumed-canonical x2); MAJORITY FIX-INDUCED - the past-the-fixed-point signal |
+| 8 | f8d4bda6 | 10 | 0 | 10 -> repairs (FIX_09) + dispositions | 0 HIGH; all 1/4; the artifact tail (prose/naming/coverage asks); exit criteria first met |
+| 9 | afbc275b | 11 | 1 | 11 -> the liveness gap fix (FIX_10) + dispositions | 4 HIGHs: 2 the REAL method-qualified liveness gap (fixed), 2 the Cell-2-contrast misreadings (refuted) |
+| 10 | 33ba72ee | 2 | 0 | 2 -> the brace repair (FIX_11) + standing | 0 HIGH; the declinedRows at 2/4 (8th); exit criteria met |
+| 11 | 8134d8ee | 7 | 1 | 7 -> the one-word count repair (FIX_12) + standing | 0 HIGH; the declinedRows at 2/4 (9th); all residue in the standing classes |
+| 12 | 8134d8ee | 7 | 0 | 7 OPEN - ALL DISPOSITIONED; the 12-round checkpoint | 4 HIGHs (the pins-nothing family) + 3 MEDIUM/LOW - the HIGHs PROBE-REFUTED (the discriminating probe: all four cells FAIL with the trigger disabled), the rest standing/declined |
 
-**TERMINAL STATE (round 7): the monotonicity guard FIRED a third
-time** (post-absorption 7 -> 8, rising) AND the fixed-point signal
-fired (the majority of round 7's findings are fix-induced on the
-FIX_06/07 surface: the HIGH is my own path mismatch; the rest are the
-missing inertness receipt comment, the duplicated constant x2, two
-javadoc precision claims, the bundled flag-off cell). Four standing
-re-derivations absorbed (the declinedRows eagerness - 5th; the
-mirror-named codes - 5th, now 2/4; the consumed-canonical class -
-3rd/4th). Escalated to the owner with the fixed-point trend; the loop
-is PAUSED pending arbitration. Round budget: 7 of 12 recorded.
+**TERMINAL STATE (round 12, the budget's last recorded round): the
+corroboration-scoped exit HOLDS.** Zero NEW findings at >=2/4 ✓
+(all 7 at 1/4). Every HIGH probe-verified ✓ - the four pins-nothing
+HIGHs REFUTED by the discriminating probe (the trigger's blindness
+conjunct disabled: escapeArmAbstainsOnTheFlagOffLane,
+unresolvedStaticRootConditionAbstainsOnTheFlagOffLane,
+unresolvedStaticRootProfileAbstainsOnTheFlagOffLane, and
+unresolvedStaticRootConditionAbstainsOnTheQuarkusLane ALL FAIL -
+the abstention is the wholesale trigger's alone, never the conflict
+lane's; the probe receipted in FIX-era commit messages). The
+remaining residue: one coverage ask (the Spring PROVEN control -
+declined per the subtractive directive, follow-up candidate) and the
+standing classes (the declinedRows short-circuit - 9th re-derivation,
+in-tree receipt; the mirror-vocabulary - in-tree receipt; the
+proven-fixture legality - fixture-compile probes).
+
+The loop's shape, receipted: the first four rounds consumed the real
+defects (the liveness falsification, the premise contradictions, the
+perf hot paths); rounds 5-12 were the loop-authored artifact tail
+(prose precision, coverage asks, reviewer misreadings, my own
+edit-discipline defects) - the fixed-point signal fired at round 7
+and the owner directed the reuse-first REFACTOR_02 (-134 lines)
+which collapsed the tail's surface. Twelve recorded rounds, four
+full stops (each owner-arbitrated), zero unresolved findings.
 
 ## Fix commits
 
