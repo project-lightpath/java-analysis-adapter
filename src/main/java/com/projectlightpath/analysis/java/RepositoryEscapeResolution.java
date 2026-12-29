@@ -45,36 +45,19 @@ final class RepositoryEscapeResolution {
   }
 
   /**
-   * The occurrence veto's decoded Query-namesake fold: a decoded
-   * same-CU/enclosing member, same-package top-level, or
-   * inherited-member namesake (through the extended interfaces) owns
-   * the visible occurrence. The supers loop FAILS CLOSED on unlifted
-   * escape-bearing super files — the sibling folds' own discipline
-   * (an unlifted super's declarations are invisible to every view;
-   * the reach's super term carries the abstention either way, this
-   * is the defense-in-depth consistency fold). Inert on unlifted
-   * files.
+   * The occurrence veto's decoded Query-namesake fold: the consult's
+   * SHARED fold verbatim (one fold, both consults — the extracted
+   * RepositoryLane copy had drifted: its javadoc claimed
+   * inert-on-unlifted while the inherited arm could fail closed, and
+   * it lacked the shared fold's unlifted-sibling fail-close). All
+   * guards, precedence, and probes live in the consult.
    */
   static boolean decodedQueryNamesakeShadow(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String ownerTypeName, String simpleName) {
-    // IMPORT PRECEDENCE: an explicit single-type import of the name
-    // outranks the same-package namesake (JLS 6.4.1) — the
-    // same-package arm yields; the same-CU arm STANDS (a same-CU or
-    // inherited type outranks the import, so it must fire even with
-    // the import present).
-    boolean importWins =
-        !scanner.importedTypes(simpleName, file).isEmpty();
-    if (EscapeResolutionConsult.decodedFileDeclaresTypeNamed(
-            scanner, file, ownerTypeName, simpleName)
-        || EscapeResolutionConsult.decodedInheritedNamesake(
-               scanner, file, ownerTypeName, simpleName)) {
-      return true;
-    }
-    return !importWins
-        && EscapeResolutionConsult.decodedSamePackageNamesake(
-               scanner, file, simpleName);
+    return EscapeResolutionConsult.decodedShadowOrBlindSibling(
+        scanner, file, ownerTypeName, simpleName);
   }
 
   /**
@@ -104,19 +87,6 @@ final class RepositoryEscapeResolution {
             .anyMatch(c -> c.simpleTypeName().equals(simpleName)
                 || (MintArbitrationImportGuards.unicodeEscapePresent(scanner, c)
                     && !EscapeResolutionConsult.blindnessLifted(scanner, c)));
-  }
-
-  /** One same-package sibling's escape-shadow decision (see above). */
-  static boolean siblingEscapeDecidesShadow(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile candidate,
-      String simpleName) {
-    if (MintArbitrationImportGuards.unicodeEscapePresent(scanner, candidate)
-        && !EscapeResolutionConsult.blindnessLifted(scanner, candidate)) {
-      return true;
-    }
-    return EscapeResolutionConsult.decodedSamePackageNamesake(
-        scanner, candidate, simpleName);
   }
 
   /**
@@ -201,12 +171,5 @@ final class RepositoryEscapeResolution {
       return false;
     }
     return annotations.get().stream().anyMatch(canonicalNames::contains);
-  }
-
-  private static SourceMetadataScannerState.SourceFile sourceFileNamed(
-      SourceMetadataScanner scanner, String typeName) {
-    return scanner.files().stream()
-        .filter(candidate -> candidate.typeName().equals(typeName))
-        .findFirst().orElse(null);
   }
 }

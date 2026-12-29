@@ -784,7 +784,8 @@ class SpringDataDelegationLadderTest {
    * wildcard admission resumes — the query delegation fact mints,
    * never the proxy-identity abstention. The degradation lanes
    * (mirror-unavailable, COMPILED_ERRORS siblings) keep the
-   * abstention — the flag-off slice's cells pin those.
+   * abstention; the flag-off lane's pins are the follow-up
+   * slice's planned cells (not yet on this tree).
    */
   @Test
   void benignEscapeSiblingAdmitsTheQueryDelegation()
@@ -1012,7 +1013,8 @@ class SpringDataDelegationLadderTest {
             + "tree's fabricated fact)");
     assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
         "the decline SURVIVES the #425 consult — the requesting file is "
-            + "COMPILED_ERRORS by harness construction (the degradation "
+            + "COMPILED_ERRORS by the errors-lane harness's filename "
+            + "mismatch (public interface in demo/SourceN.java; the degradation "
             + "lane; the clean-lane twin carries the resolution)");
     assertEquals("spring_data_query_admission_declined",
         findAll.evidence().stream()
@@ -1060,7 +1062,8 @@ class SpringDataDelegationLadderTest {
             + "over it");
     assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
         "the decline SURVIVES the #425 consult — the SUPER-FILE is "
-            + "COMPILED_ERRORS by harness construction (the degradation "
+            + "COMPILED_ERRORS by the errors-lane harness's filename "
+            + "mismatch (public interface in demo/SourceN.java; the degradation "
             + "lane; the clean-lane twin carries the resolution)");
     assertEquals("spring_data_query_admission_declined",
         findAll.evidence().stream()

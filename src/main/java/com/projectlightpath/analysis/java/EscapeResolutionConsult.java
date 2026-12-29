@@ -99,7 +99,7 @@ final class EscapeResolutionConsult {
    * set and fails closed; otherwise the decoded same-CU/enclosing
    * and same-package probes decide.
    */
-  private static boolean decodedShadowOrBlindSibling(
+  static boolean decodedShadowOrBlindSibling(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String ownerTypeName, String simpleName) {
