@@ -77,8 +77,8 @@ final class MintArbitrationImportGuards {
    * ever touched, for the map's lifetime. The null path's volume is
    * one tier-2 capture per qualified occurrence (bounded, small) PLUS
    * the JFQF escape predicate's whole-file scan per qualified canonical
-   * occurrence on every uncorrelated Spring parameter consult — both
-   * linear, no regex; the uncached
+   * occurrence on EVERY per-parameter qualifier consult, aligned or
+   * misaligned alike — both linear, no regex; the uncached
    * recomputation is the accepted trade against the
    * retention.
    */

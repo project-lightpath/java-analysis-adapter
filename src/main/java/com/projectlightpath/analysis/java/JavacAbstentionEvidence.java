@@ -28,12 +28,17 @@ import java.util.Map;
  * abstaining consumer keeps its textual fallback answer. The
  * {@code qualifier_*} and {@code values_*} families
  * ({@code qualifier_mirror_unattributed},
+ * {@code qualifier_split_misaligned},
  * {@code profile_mirror_unattributed},
  * {@code condition_mirror_unattributed}) are deliberately FAIL-CLOSED:
  * the decline IS the answer (no textual re-guess), and the consumer
- * caps its certainty ladder at UNRESOLVED — the textual occurrence set
- * was disproven by the mirror set, so a textual guess would be a
- * wrong-answer risk, not a safe fallback. The {@code route_*} family
+ * caps its certainty ladder at UNRESOLVED. For
+ * {@code qualifier_mirror_unattributed} and the values codes the
+ * textual occurrence set was disproven and the families are EMPTIED;
+ * {@code qualifier_split_misaligned} is the site-level form — the
+ * raw split cannot be index-aligned, the textual families STAND, and
+ * the decline caps the fact without emptying anything. The
+ * {@code route_*} family
  * ({@code route_values_mirror_unattributed}, issue #209 slice 3) is
  * visibility-only like the pre-existing families: it marks a route
  * fact whose textual values survived an UNPROVABLE conflict and

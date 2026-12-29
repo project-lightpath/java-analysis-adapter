@@ -364,8 +364,11 @@ final class FrameworkInjectionScanning {
      * aggregated {@code qualifier_mirror_unattributed} evidence instead
      * of silently dropping (the arm-parity drift rule: the fallback
      * lane's families were the laxer textual walk's). A misaligned raw
-     * split (the {@code (*)} arity family) keeps the textual outcome —
-     * the aggregation identity requires index alignment.
+     * split (the {@code (*)} arity family) keeps the textual families
+     * but voices the decline at the SITE level under
+     * {@code qualifier_split_misaligned} — the per-parameter
+     * aggregation identity requires index alignment, so no
+     * {@code [i]} suffix attaches; the fact caps, never a silent drop.
      */
     static ParametersOutcome injectionParameters(
         SourceMetadataScanner scanner,
@@ -395,7 +398,7 @@ final class FrameworkInjectionScanning {
       // misaligns (the (*) arity family): the synthesis above filled
       // every aligned-empty case, so the alignment test alone decides.
       if (raws.size() != textual.size()) {
-        return ParametersOutcome.textual(textual);
+        return misalignedOutcome(site, raws, textual, spring);
       }
       List<Parameter> result = new ArrayList<>();
       // Issue #209 rider (RESOLUTION-197 finding 2): the aggregated
@@ -429,6 +432,38 @@ final class FrameworkInjectionScanning {
                 site.owner(), site.memberName(), textual.size()) + "[" + indexes + "]");
       }
       return new ParametersOutcome(List.copyOf(result), abstention);
+    }
+
+    /**
+     * The misaligned raw split's outcome: the per-parameter aggregation
+     * identity ({@code owner#member(arity)[i]}) requires index
+     * alignment, so a declining raw cannot be indexed — the SITE-level
+     * abstention (the plain member spelling, no index) voices the
+     * decline instead, under its OWN code: this exit is reached ONLY
+     * when the raw split failed, so the raw-split misalignment is the
+     * decisive gate — even when the index lookup SUCCEEDS (a comma
+     * inside a comment between two parameters is legal Java the
+     * comment-blind splitter mis-splits; the arity -1 wildcard lookup
+     * matches beside it), the mirror-unattribution code would cite a
+     * gate that did not fail. The FIRST declining raw attaches the
+     * voice and the scan of raws stops — the per-index suffixes are
+     * unattributable without alignment, so a multi-decline shape
+     * carries ONE coarse site signal. The textual families stand (no
+     * re-guess — the parse is the only parameter list this lane has)
+     * and the fact caps, never a silent drop.
+     */
+    private static ParametersOutcome misalignedOutcome(
+        InjectionSite site, List<String> raws, List<Parameter> textual, boolean spring) {
+      for (String raw : raws) {
+        if (JavacFrameworkQualifierFamilies
+            .qualifiers(site.file(), raw, List.of(), spring)
+            .isEmpty()) {
+          return new ParametersOutcome(textual, new JavacAbstentionEvidence(
+              "qualifier_split_misaligned", JavacAbstentionEvidence.memberIdentity(
+                  site.owner(), site.memberName(), textual.size()), List.of()));
+        }
+      }
+      return ParametersOutcome.textual(textual);
     }
 
     /** One constructor site; package-private for the shape seam's guard. */
