@@ -3897,4 +3897,136 @@ final class WildcardOnDemandSupplierRungTest {
         "the user-qualified ElementType chain is not the enum — the"
             + " entry retains");
   }
+
+  /** Decision: an ESCAPED permits clause selects NO same-file inference — assertFalse (r2a probe: identical to the unescaped control). */
+  @Test
+  void escapedPermitsSameFileInferenceRetains() throws IOException {
+    Path sourceRoot = root("f9-escaped-permits-same-file");
+    write(sourceRoot, "p/I.java",
+        "package p;\n"
+            + "public sealed interface I \\u0070ermits Good {}\n"
+            + "final class Good implements I {}\n"
+            + "final class Bad implements I {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-escaped-permits-same-file", sourceRoot,
+            "p.Bad"),
+        "the escaped permits clause lists Good only — the facts-first"
+            + " presence read never selects inference and Bad"
+            + " retains");
+  }
+
+  /** Decision: a type-variable superclass from an ENCLOSING clause retains — assertFalse on both consult arms (r2b probe: "unexpected type"). */
+  @Test
+  void enclosingTypeParameterAbstentionRetains() throws IOException {
+    Path sourceRoot = root("f9-enclosing-type-parameter");
+    write(sourceRoot, "p/Outer.java",
+        "package p;\n"
+            + "public class Outer<T> {\n"
+            + "  public class Holder extends T {}\n"
+            + "  public interface IHolder extends T {}\n"
+            + "}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-enclosing-type-parameter", sourceRoot,
+            "p.Outer.Holder"),
+        "the enclosing type-parameter abstention is never the A6"
+            + " binary-only miss — the extends edge retains");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-enclosing-type-parameter", sourceRoot,
+            "p.Outer.IHolder"),
+        "the implements-lane twin consult retains over the"
+            + " type-variable supertype");
+  }
+
+  /** Decision: an inaccessible cross-package superinterface rejects the hierarchy; a private one inside the shared top-level body still admits (r2c probes). */
+  @Test
+  void packagePrivateSuperinterfaceCrossPackageRetains()
+      throws IOException {
+    Path sourceRoot = root("f9-cross-package-inaccessible");
+    write(sourceRoot, "a/Hidden.java",
+        "package a;\ninterface Hidden {}\n");
+    write(sourceRoot, "b/Holder.java",
+        "package b;\n"
+            + "import a.Hidden;\n"
+            + "public class Holder implements Hidden {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-cross-package-inaccessible", sourceRoot,
+            "b.Holder"),
+        "a package-private interface from another package is"
+            + " javac-rejected — the hierarchy retains");
+    Path controlRoot = root("f9-private-same-top-level-body");
+    write(controlRoot, "p/Top.java",
+        "package p;\n"
+            + "public class Top {\n"
+            + "  private interface Hidden {}\n"
+            + "  public static class Inner implements Hidden {}\n"
+            + "}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("f9-private-same-top-level-body", controlRoot,
+            "p.Top.Inner"),
+        "a private interface stays accessible inside the shared"
+            + " top-level body — the legal hierarchy admits");
+  }
+
+  /** Decision: a BARE annotation spelling resolves through the entry file's imports — an unprovable single-type import retains — assertFalse (r2d probes). */
+  @Test
+  void binaryImportBareCollisionRetains() throws IOException {
+    Path sourceRoot = root("f9-binary-import-bare-collision");
+    write(sourceRoot, "p/Mark.java",
+        "package p;\n"
+            + "import java.lang.annotation.ElementType;\n"
+            + "import java.lang.annotation.Target;\n"
+            + "@Target(ElementType.TYPE_USE)\n"
+            + "public @interface Mark {}\n");
+    write(sourceRoot, "q/Holder.java",
+        "package q;\n"
+            + "import zzz.Mark;\n"
+            + "interface I {}\n"
+            + "public class Holder implements @Mark I {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-binary-import-bare-collision", sourceRoot,
+            "q.Holder"),
+        "the bare @Mark binds the entry file's single-type import"
+            + " (the binary stand-in), never the far package's"
+            + " namesake — the entry retains");
+  }
+
+  /** Decision: a same-package @interface Target in ANOTHER unit shadows the simple Target meta-annotation — assertFalse; a Target-free package keeps admitting (c7 probes). */
+  @Test
+  void samePackageTargetShadowsMetaAnnotationRetains()
+      throws IOException {
+    Path sourceRoot = root("f9-same-package-target-shadow");
+    write(sourceRoot, "p/Target.java",
+        "package p;\npublic @interface Target {}\n");
+    write(sourceRoot, "p/Base.java",
+        "package p;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "@Target(java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@interface Mark {}\n"
+            + "interface I {}\n");
+    write(sourceRoot, "p/Child.java",
+        "package p;\n"
+            + "public final class Child extends Base implements"
+            + " @Mark I {}\n");
+    Assertions.assertFalse(
+        hierarchyAdmits("f9-same-package-target-shadow", sourceRoot,
+            "p.Child"),
+        "the cross-file same-package Target shadows the simple"
+            + " Target binding — Mark's TYPE_USE proof is"
+            + " unestablished and the entry retains");
+    write(sourceRoot, "q/Base.java",
+        "package q;\n"
+            + "public sealed class Base permits Child {}\n"
+            + "@Target(java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@interface Mark {}\n"
+            + "interface I {}\n");
+    write(sourceRoot, "q/Child.java",
+        "package q;\n"
+            + "public final class Child extends Base implements"
+            + " @Mark I {}\n");
+    Assertions.assertTrue(
+        hierarchyAdmits("f9-same-package-target-shadow", sourceRoot,
+            "q.Child"),
+        "a package declaring no Target keeps the simple-spelling"
+            + " meta-annotation — the entry admits");
+  }
 }
