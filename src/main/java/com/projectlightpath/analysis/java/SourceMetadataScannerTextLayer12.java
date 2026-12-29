@@ -515,7 +515,7 @@ static boolean hasModifier(String block, String modifier) {
                             scanner, file, ownerTypeName, "Produces")
                         || scanner == null
                         || !scanner.importedTypes("Produces", file)
-                            .isEmpty()));
+                            .isEmpty())));
   }
 
 static String selectedValue(String args, String attribute) {
