@@ -382,10 +382,12 @@ final class DeclaredCandidateLiteralDollarTest {
     SourceFile usage = fileNamed(scanner, "demo.Usage");
     JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
         .orElseThrow();
-    assertTrue(mirror.errorCodesFor(
-            usage.path().toAbsolutePath().normalize()).isEmpty(),
-        "compile-health premise: the wildcard import resolves against the "
-            + "JDK, the escape DECODES — the file compiles CLEAN");
+    assertTrue(mirror.compiledUnit(usage.path())
+            && mirror.errorCodesFor(
+                usage.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the mirror COMPILED the unit and it "
+            + "is CLEAN — the wildcard import resolves against the "
+            + "JDK, the escape DECODES");
     int siteOffset = usage.source().indexOf("Proxy p");
     assertEquals(Optional.of("java.lang.reflect.Proxy"),
         scanner.resolveOwnerType("Proxy", usage, siteOffset),

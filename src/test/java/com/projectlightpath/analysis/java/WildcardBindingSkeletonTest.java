@@ -2000,5 +2000,14 @@ final class WildcardBindingSkeletonTest {
     // parent cell's [/api/items] observable is the ABSTENTION lane's
     // (values admitted under ambiguity); this is the RESOLVED lane's.
     assertRoutePaths(facts, CALLEE, List.of("/api"));
+    // The compile premise the resolved lane rests on: the mirror
+    // COMPILED the unit and it is CLEAN (the escaped static import
+    // decodes; the jakarta stubs resolve through the wildcard).
+    assertTrue(seamMirror(root).compiledUnit(
+            root.resolve("demo/Usage.java"))
+            && seamMirror(root).errorCodesFor(
+                root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+                .isEmpty(),
+        "compile-health premise: the resolved lane's unit is CLEAN");
   }
 }

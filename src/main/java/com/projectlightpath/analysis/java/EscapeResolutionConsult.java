@@ -243,31 +243,6 @@ final class EscapeResolutionConsult {
   }
 
   /**
-   * The file's DECODED type declarations (mirror {@code typesIn}):
-   * top-level and nested, simple names; LOCAL/ANONYMOUS entries are
-   * EXCLUDED (they are present in typesIn but are not in scope at
-   * headers/member positions — an over-veto class; mirrors
-   * JavacSourceSymbolIndex's own isLocalOrAnonymous filter). Empty
-   * on any unlifted file.
-   */
-  static List<String> decodedTypeNamesIn(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file) {
-    if (!blindnessLifted(scanner, file)) {
-      return List.of();
-    }
-    List<String> names = new ArrayList<>();
-    for (JavacSourceSymbolIndex.TypeInfo type : mirrorTypes(scanner, file)) {
-      if (type.nestingKind().equals("LOCAL")
-          || type.nestingKind().equals("ANONYMOUS")) {
-        continue;
-      }
-      names.add(simpleNameOf(type.binaryName()));
-    }
-    return names;
-  }
-
-  /**
    * One decoded namesake probe: TRUE when the mirror declares a type
    * named {@code simpleName} in the file, matched on BOTH owner
    * spellings (the BINARY name against the {@code $}-built candidate,
@@ -355,6 +330,16 @@ final class EscapeResolutionConsult {
    * member or same-package top-level namesake PROVES the shadow).
    */
   static boolean factsGatedDeclineStands(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, String simpleName) {
+    return MintArbitrationImportGuards.fileScoped(
+        scanner, file, simpleName, "factsGatedDecline",
+        () -> factsGatedDeclineStandsUncached(
+            scanner, file, ownerTypeName, simpleName));
+  }
+
+  private static boolean factsGatedDeclineStandsUncached(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String ownerTypeName, String simpleName) {

@@ -425,11 +425,12 @@ final class WildcardBindingResolution {
       // own null path.
       // THE CONSULT: a file the mirror provably compiled clean
       // resolves through the decoded namesake views — a decoded
-      // same-CU/enclosing member or same-package top-level namesake
-      // still degrades the PROVEN exit (the shadow is real); none,
-      // and the PROVEN_CANONICAL stands (the facts-gated decline
-      // fold, one predicate shared with the QCR lane). The
-      // degradation lanes keep the whole decline.
+      // same-CU/enclosing member, inherited-member, or same-package
+      // namesake still degrades the PROVEN exit (the shadow is
+      // real); none, and the PROVEN_CANONICAL stands (the facts-
+      // gated decline fold, one predicate shared with the QCR lane;
+      // the unlifted-sibling fail-close degrades too — the
+      // degradation lanes keep the whole decline).
       if (definite == Verdict.PROVEN_CANONICAL
           && EscapeResolutionConsult.factsGatedDeclineStands(
               scanner, file, site.owner(), simpleName)) {
