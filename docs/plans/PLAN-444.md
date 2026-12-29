@@ -405,3 +405,95 @@ REFACTOR/EVIDENCE commits per AGENTS TDD.
 - **R8** the point-level aggregation (the #197 contract) caps the CLEAN
   neighbor parameter's fact too in a mixed-decline shape (C3):
   decline-direction, pre-existing, informational.
+
+## 9. The misaligned-lane retry (rule-11 revert+retry; supersedes the
+GREEN_02 lineage, owner order 2026-12-28)
+
+The misaligned-voice fix as first delivered grew patch-on-patch through
+five review rounds and was REVERTED (9 unpushed commits); this section
+is the corrected delivery under the full resolution-loop discipline.
+
+### 9.1 The findings of record (ensemble r4 at c73abc5a, restated)
+
+1. (2/4) "This cell deliberately pins a SILENT drop (empty qualifiers,
+   `qualifierAbstention().present()` false) as the expected outcome on
+   both flag arms, and its comment acknowledges 'the misalignment
+   residual's quiet drop persists…'" — the silent drop contradicts the
+   incomplete-scans-must-be-visible law.
+2. (1/4) "The truncated-capture decline cell is one-directional within
+   its own shape family. Every escape-spelled decline cell in this
+   suite carries a counterfactual twin (the escape-free parameter mints
+   the family…)".
+
+### 9.2 The design (all claims probed; no prose beyond what is observed)
+
+`misalignedOutcome` — the misaligned raw split's site-level voice:
+
+- Trigger: `raws.size() != textual.size()` (the aggregation identity
+  cannot index-align). Producer enumeration: raws come from
+  splitArguments (comment-blind, generic-aware, quote/paren/brace
+  balanced); textual skips blank-parsing raws. The input space is TWO
+  shapes: (P1) the LEGAL comment-comma shape — `Greeter a, /* , */
+  Greeter b` — where the comment-only `/*` segment blank-parses
+  (PROBED: 3 raws, 2 textual, the fixture COMPILES, the arity −1
+  wildcard lookup SUCCEEDS beside the misaligned split; the corrupted
+  `*/`-prefixed second parameter is the pre-existing comment-blind
+  parse family, R6); (P2) the trailing annotation-only raw
+  (`@Deprecated)`) — ILLEGAL Java, the degradation-lane control.
+  Fewer-raws-than-textual is unreachable (the parser never exceeds
+  raws).
+- Voice: the first declining raw (the JFQF consult, empty mirrors, the
+  lane's own guard) attaches the SITE-level abstention under
+  `qualifier_split_misaligned` (the plain member identity,
+  `textual.size()` as the arity — PROBED equal to the true count on
+  P1). The code names the decisive gate: this exit is reached only
+  when the split failed, in every subcase (the lookup may succeed —
+  probed on P1 — so the mirror-unattribution code would misattribute).
+- Families: the TEXTUAL families stand (the site-level form; no
+  re-guess); the fact caps via the #197 cap; the
+  `javacQualifierAbstention` attributes carry the code.
+- Quarkus: the escape conjunct cannot arm (guarded=false); the
+  GUARD-INDEPENDENT capture declines voice on the misaligned lane
+  exactly as they do on the aligned lane (PROBED).
+
+### 9.3 The cells
+
+- `misalignedParameterTextVoicesTheSiteDecline` (REPLACES the silent-
+  drop cell; RED first): the LEGAL P1 fixture, both flags, FRESH
+  context per arm; the flag-on arm PINS the present lookup via
+  `JavacFrameworkAnnotations.parameterAnnotations(...)` (same-package
+  API) and asserts the site voice beside it; the flag-off arm asserts
+  the fallback-lane voice. The illegal P2 shape is DROPPED (the legal
+  shape covers both lanes; the uncompilable-source degradation path is
+  a follow-up row).
+- `quarkusMisalignedLaneVoicesTheGuardIndependentDecline`: the LEGAL P1
+  shape with the declared `Named$Other` (the guard-independent
+  truncated capture) — the site voice on the unguarded lane, the
+  wrong `Named:` mint standing as the textual-family receipt.
+- The truncated-capture cell's COUNTERFACTUAL TWIN (finding 2): the
+  same clean file with the well-formed spelling mints
+  `[Named:special]` — the decline is the truncation's alone.
+
+### 9.4 Prose audit (the (d) discipline — no overclaims)
+
+The javadocs state only probed facts: the split is the decisive gate
+(the exit's defining condition, tautological); the lookup MAY succeed
+(probed, P1); the families stand; the site-level form's distinction in
+the family contract; the class javadoc's Spring/Quarkus scoping names
+the escape-conjunct vs capture-decline classes; MAIG's volume clause
+counts every per-parameter consult. No "by construction" claims beyond
+the tautology; no "probed" citations without a probe receipt.
+
+### 9.5 The coverage map (the (e) discipline — observed results filled
+at the push gate; a cell without an observed result is blank)
+
+| # | Requirement (verbatim anchor) | Code location | Probe | Observed |
+|---|-------------------------------|---------------|-------|----------|
+| 1 | No silent drop on the misaligned lane (finding 1) | FIS misalignedOutcome | The P1 cell, both flags | (blank until push) |
+| 2 | The code names the decisive gate, every subcase | the split_misaligned mint | The cell's code assertion + the P1 present-lookup arm | |
+| 3 | The present-lookup discriminator is pinned | the parameterAnnotations assertion | The flag-on arm | |
+| 4 | Fresh context per flag arm | both flag-loop cells | structural (the loop builds per arm) | |
+| 5 | The Quarkus misaligned voice | the Quarkus cell | both assertions | |
+| 6 | The truncated twin (finding 2) | the control arm | the twin's assertions | |
+| 7 | No overclaiming prose | every javadoc the change touches | the round-10 finding classes' absence | |
+| 8 | The arity identity holds on P1 | the member assertion | the cell's (2) member | |
