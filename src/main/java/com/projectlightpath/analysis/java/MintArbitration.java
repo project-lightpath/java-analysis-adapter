@@ -201,10 +201,11 @@ final class MintArbitration {
   static boolean arbitratedSimpleInjectAdmit(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String owner, String rawBlock) {
+      String owner, String memberName, String rawBlock) {
     String masked = SourceMetadataScanner.maskAnnotationArguments(rawBlock);
     for (String marker : INJECTION_MARKERS) {
-      if (wildcardMarkerAdmitted(scanner, file, owner, masked, marker)) {
+      if (wildcardMarkerAdmitted(
+              scanner, file, owner, memberName, masked, marker)) {
         return true;
       }
     }
@@ -232,17 +233,18 @@ final class MintArbitration {
   private static boolean wildcardMarkerAdmitted(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String owner, String masked, String marker) {
+      String owner, String memberName, String masked, String marker) {
     Map<MemoKey, Boolean> byScanner = WILDCARD_ADMIT_MEMO.computeIfAbsent(
         scanner, ignored -> new java.util.concurrent.ConcurrentHashMap<>());
     // The memo key: the verdict's ONLY inputs (the canonical set
-    // derives from the marker; the scanner is fixed per map). No
+    // derives from the marker; the scanner is fixed per map; the
+    // masked block already distinguishes the member's site). No
     // re-entry — wildcardSimpleNameAdmitted never consults the memo.
     return byScanner.computeIfAbsent(
         new MemoKey(
             file.path().toAbsolutePath().normalize(), owner, masked, marker),
         ignored -> wildcardSimpleNameAdmitted(
-            scanner, file, owner, masked, marker,
+            scanner, file, owner, memberName, masked, marker,
             AnnotationSurfaceRegistry.canonicalSet(
                 AnnotationSurfaceRegistry.row(
                     AnnotationSurfaceRegistry.Kind.INJECTION_MARKER, marker))));
@@ -350,7 +352,7 @@ final class MintArbitration {
   static boolean wildcardSimpleNameAdmitted(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String owner, String masked,
+      String owner, String memberName, String masked,
       String simpleName, java.util.Set<String> canonicalFqns) {
     // The occurrence short-circuit (k230): FIRST conjunct, before any
     // import machinery — no simple occurrence of THIS name, no admit.
@@ -455,14 +457,38 @@ final class MintArbitration {
     }
     // the lift is EARNED — a raw
     // occurrence with no javac-parsed backing (escape-formed comment
-    // text) never admits. Fires only on the facts-gated escape lane;
-    // a live occurrence is parse-backed and the admit stands.
+    // text) never admits. MEMBER-ANCHORED where the site carries the
+    // member (a ghost in one member's block never borrows a sibling
+    // member's parsed annotation); owner-anchored only at member-less
+    // sites (the header lane's type-annotation granularity). Fires
+    // only on the facts-gated escape lane; a live occurrence is
+    // parse-backed and the admit stands.
     if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(scanner, file)
         && !EscapeMemberCorrespondence.parsedAnnotationBacksOccurrenceMemoized(
-            scanner, file, owner, null, simpleName, 1)) {
+            scanner, file, owner, memberName, simpleName,
+            simpleOccurrenceCount(masked, simpleName))) {
+      // TEMP-DEBUG-5
+      System.err.println("DBG-TAIL-GUARD file="
+          + file.path().getFileName() + " marker=" + simpleName
+          + " member=" + memberName + " owner=" + owner
+          + " count=" + simpleOccurrenceCount(masked, simpleName));
+      // TEMP-DEBUG-5-END
       return false;
     }
     return true;
+  }
+
+  /**
+   * The raw SIMPLE occurrences of the name in the block — the ghost
+   * guard's coverage count (qualified spellings never take the
+   * wildcard-bound admit and do not count).
+   */
+  private static int simpleOccurrenceCount(String block, String simpleName) {
+    return (int) SourceMetadataScanner
+        .annotationOccurrences(block, simpleName).stream()
+        .filter(occurrence -> SourceMetadataScanner
+            .annotationType(occurrence.source()).equals(simpleName))
+        .count();
   }
 
   /**
@@ -485,8 +511,8 @@ final class MintArbitration {
   static boolean wildcardResourceAdmitted(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String owner, String rawBlock) {
-    return wildcardMarkerAdmitted(scanner, file, owner,
+      String owner, String memberName, String rawBlock) {
+    return wildcardMarkerAdmitted(scanner, file, owner, memberName,
         SourceMetadataScanner.maskAnnotationArguments(rawBlock), "Resource");
   }
 

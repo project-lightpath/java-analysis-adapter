@@ -377,7 +377,10 @@ final class RepositoryEscapeResolution {
    * exactly-one mirror member's parsed annotations must cover the
    * raw simple-occurrence count; ambiguity or absence declines).
    * Fires only on the escape lane; escape-free files (no ghosts
-   * possible) never consult it.
+   * possible) never consult it. On an UNLIFTED file the guard
+   * declines (the inverted-wiring direction: a ghost guard never
+   * admits over a file the mirror cannot prove — the deliberate
+   * degradation-lane change the consult's class javadoc receipts).
    */
   private static boolean queryOccurrenceUnbacked(
       SourceMetadataScanner scanner,
@@ -413,7 +416,8 @@ final class RepositoryEscapeResolution {
   /** A sentinel in the RAW index imports (the incomplete-coverage
    *  lane's sentinel gate; false when the index is unused). */
   private static boolean rawIndexSentinelPresent(
-      SourceMetadataScannerState.SourceFile file) {    List<PermitsAstIndex.ImportFact> raw =
+      SourceMetadataScannerState.SourceFile file) {
+    List<PermitsAstIndex.ImportFact> raw =
         SourceMetadataScannerFileExtracts.uncoveredIndexImports(file);
     return raw != null && raw.stream()
         .anyMatch(PermitsAstIndex.ImportFact::errorSentinel);

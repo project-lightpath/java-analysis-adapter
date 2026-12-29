@@ -13492,8 +13492,7 @@ final class FrameworkEntrypointFactsTest {
         SourceMetadataScanner.methods(host).stream()
             .filter(m -> m.name().equals("make")).findFirst().orElseThrow());
     assertTrue(ArcVetoScanning.isArcVetoedProducerMethod(
-            scanner, host, owner,
-            SourceMetadataScanner.methods(host).stream()
+            scanner, host, owner, "make",            SourceMetadataScanner.methods(host).stream()
                 .filter(m -> m.name().equals("make"))
                 .findFirst().orElseThrow().annotationBlock()),
         "the unresolved static root re-arms the method-level veto");
@@ -13528,7 +13527,7 @@ final class FrameworkEntrypointFactsTest {
         SourceMetadataScanner.methods(provenHost).stream()
             .filter(m -> m.name().equals("make")).findFirst().orElseThrow());
     assertFalse(ArcVetoScanning.isArcVetoedProducerMethod(
-            provenScanner, provenHost, provenOwner,
+            provenScanner, provenHost, provenOwner, "make",
             SourceMetadataScanner.methods(provenHost).stream()
                 .filter(m -> m.name().equals("make"))
                 .findFirst().orElseThrow().annotationBlock()),
@@ -19154,7 +19153,7 @@ final class FrameworkEntrypointFactsTest {
     // and the admit declines — the pin against a raw-fallback
     // regression of the declaration authority.
     assertFalse(MintArbitration.wildcardSimpleNameAdmitted(
-            premiseScanner, outer, "demo.Outer$Bean",
+            premiseScanner, outer, "demo.Outer$Bean", null,
             SourceMetadataScannerFileExtracts.of(outer)
                 .literalMaskedSource(),
             "Inject",
@@ -19175,6 +19174,110 @@ final class FrameworkEntrypointFactsTest {
         "the adapter lane stays clean too (the javac shape consult "
             + "holds the fact back even before the seam fix); facts: "
             + injections);
+  }
+
+  /**
+   * The cross-member ghost pin (end-to-end): a live parsed annotation
+   * on ONE member never backs an escape-formed-comment ghost in
+   * ANOTHER member's block. TWO mechanisms hold this, both probed:
+   * (1) the EXTRACTION BARRIER — the raw METHOD regex cannot carry
+   * escape-formed comment text into a member's annotation block
+   * (probed: the ghost method's block is EMPTY), so the ghost row
+   * never even reaches the arbiter; (2) the member-anchored guard
+   * behind it (defense-in-depth for any future block shape that
+   * does carry the ghost). The cell pins the OUTCOME — the ghost
+   * member mints nothing while the live sibling's fact stands.
+   */
+  @Test
+  void crossMemberGhostNeverBorrowsASiblingsParsedAnnotation()
+      throws IOException {
+    Path root = quarkusRoot("quarkus-ghost-members/src/main/java");
+    write(root, "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}\n");
+    write(root, "jakarta/enterprise/context/ApplicationScoped.java",
+        "package jakarta.enterprise.context;"
+            + " public @interface ApplicationScoped {}\n");
+    write(root, "demo/WidgetGhost.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class WidgetGhost { }
+        """);
+    write(root, "demo/GhostMembersHost.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class GhostMembersHost {
+          int \\u0061ux = 1;
+          \u0040Inject void live(WidgetGhost w) { }
+          \\u002f\\u002a \u0040Inject \\u002a\\u002f
+          void ghost(WidgetGhost w) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("GhostMembersHost#"))
+            .count(),
+        "only the LIVE member mints (its occurrence is parse-backed); "
+            + "the ghost in the sibling's block has no parsed backing "
+            + "and never borrows one; facts: " + injections);
+    assertTrue(injections.stream()
+            .anyMatch(item -> item.caller().contains("GhostMembersHost#live")),
+        "the live member's fact stands");
+  }
+
+  /**
+   * The explicit-import producer boundary pin: the ghost @Produces
+   * NEVER mints — the extraction barrier holds it out of the
+   * member's annotation block (probed: the block is EMPTY, so no
+   * occurrence reaches the bare arm at all — the fresh-eyes
+   * "explicit-arm ghost admits" shape is unreachable in this lane).
+   * The wildcard-dependent ghost group remains the guard for any
+   * future block shape that does carry escape-formed comment text;
+   * the explicit arm's ungating stays the arm's own design (the
+   * canonical import is javac-provable textually).
+   */
+  @Test
+  void explicitImportGhostProducesNeverReachesTheAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-ghost-producer-explicit/src/main/java");
+    write(root, "jakarta/enterprise/inject/Produces.java",
+        "package jakarta.enterprise.inject;\n"
+            + "public @interface Produces { }\n");
+    write(root, "demo/WidgetExplicitGhost.java", """
+        package demo;
+        public class WidgetExplicitGhost { }
+        """);
+    write(root, "demo/ExplicitGhostProducer.java", """
+        package demo;
+        import jakarta.enterprise.inject.Produces;
+        public class ExplicitGhostProducer {
+          int \\u0061ux = 1;
+          \\u002f\\u002a \u0040Produces \\u002a\\u002f
+          WidgetExplicitGhost make() { return null; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        root, "quarkus-ghost-producer-explicit-pins", 21);
+    SourceMetadataScannerState.SourceFile file = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString()
+            .equals("ExplicitGhostProducer.java"))
+        .findFirst().orElseThrow();
+    SourceMetadataScannerState.MethodInfo make =
+        SourceMetadataScanner.methods(file).stream()
+            .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
+    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            scanner, file, scanner.ownerTypeFor(file, make),
+            make.name(), make.annotationBlock()),
+        "the ghost never reaches the bare arm (the extraction barrier "
+            + "keeps it out of the member's block — no occurrence, no "
+            + "admit); the wildcard-dependent ghost group guards any "
+            + "future block shape that carries escape-formed comment "
+            + "text");
   }
 
   /**
@@ -24429,7 +24532,7 @@ final class FrameworkEntrypointFactsTest {
               .findFirst().orElseThrow();
       String owner = active.ownerTypeFor(file, make);
       boolean producer = SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
-          active, file, owner, make.annotationBlock());
+          active, file, owner, make.name(), make.annotationBlock());
       if (fileName.equals("Outer351b.java")) {
         assertTrue(producer,
             "the net-named chain control keeps the qualified producer "
@@ -24584,7 +24687,7 @@ final class FrameworkEntrypointFactsTest {
             .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
     assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
             scanner, outer, scanner.ownerTypeFor(outer, make),
-            make.annotationBlock()),
+            make.name(), make.annotationBlock()),
         "the cross-file same-package namesake shadows the clean wildcard "
             + "import — no producer evidence at the predicate surface");
   }
@@ -24645,7 +24748,7 @@ final class FrameworkEntrypointFactsTest {
             .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
     assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
             scanner, host, scanner.ownerTypeFor(host, make),
-            make.annotationBlock()),
+            make.name(), make.annotationBlock()),
         "the cross-file same-package namesake shadows the tolerantly "
             + "parsed wildcard — no producer evidence");
   }
@@ -24699,7 +24802,7 @@ final class FrameworkEntrypointFactsTest {
             .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
     assertTrue(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
             scanner, outer, scanner.ownerTypeFor(outer, make),
-            make.annotationBlock()),
+            make.name(), make.annotationBlock()),
         "the WILDCARD @Produces admit stands for "
             + "demo.Outer353c$Host353c#make — no namesake, no shadow");
   }
@@ -24970,7 +25073,7 @@ final class FrameworkEntrypointFactsTest {
               .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
       boolean producer = SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
           scanner, file, scanner.ownerTypeFor(file, make),
-          make.annotationBlock());
+          make.name(), make.annotationBlock());
       if (fileName.equals("Outer357b.java") || fileName.equals("Outer357d.java")) {
         assertTrue(producer,
             "the control keeps the qualified producer admit; file: "
@@ -25031,7 +25134,7 @@ final class FrameworkEntrypointFactsTest {
               .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
       boolean producer = SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
           scanner, file, scanner.ownerTypeFor(file, make),
-          make.annotationBlock());
+          make.name(), make.annotationBlock());
       if (fileName.equals("Host357sControl.java")) {
         assertTrue(producer,
             "the wildcard-only control keeps the simple @Produces admit; "
@@ -25103,7 +25206,7 @@ final class FrameworkEntrypointFactsTest {
             .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
     assertTrue(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
             scanner, file, scanner.ownerTypeFor(file, make),
-            make.annotationBlock()),
+            make.name(), make.annotationBlock()),
         "post-#409: the benign escape no longer declines the "
             + "wildcard-dependent @Produces admit on a mirror-clean file");
   }
@@ -25152,7 +25255,7 @@ final class FrameworkEntrypointFactsTest {
               .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
       boolean producer = SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
           scanner, file, scanner.ownerTypeFor(file, make),
-          make.annotationBlock());
+          make.name(), make.annotationBlock());
       if (fileName.equals("Host357uControl.java")) {
         assertTrue(producer,
             "the wildcard-only control keeps the simple @Produces admit; "
@@ -25204,14 +25307,12 @@ final class FrameworkEntrypointFactsTest {
         SourceMetadataScanner.methods(host).stream()
             .filter(m -> m.name().equals("make")).findFirst().orElseThrow());
     assertTrue(ArcVetoScanning.isArcVetoedProducerMethod(
-            scanner, host, owner,
-            SourceMetadataScanner.methods(host).stream()
+            scanner, host, owner, "make",            SourceMetadataScanner.methods(host).stream()
                 .filter(m -> m.name().equals("make"))
                 .findFirst().orElseThrow().annotationBlock()),
         "the canonical @VetoedProducer on the method vetoes it");
     assertFalse(ArcVetoScanning.isArcVetoedProducerMethod(
-            scanner, host, owner,
-            SourceMetadataScanner.methods(host).stream()
+            scanner, host, owner, "make",            SourceMetadataScanner.methods(host).stream()
                 .filter(m -> m.name().equals("clean"))
                 .findFirst().orElseThrow().annotationBlock()),
         "the no-occurrence control does not veto");
@@ -25238,7 +25339,7 @@ final class FrameworkEntrypointFactsTest {
         SourceMetadataScanner.methods(hostWildcard).stream()
             .filter(m -> m.name().equals("make")).findFirst().orElseThrow());
     assertTrue(ArcVetoScanning.isArcVetoedProducerMethod(
-            wildcardScanner, hostWildcard, wildcardOwner,
+            wildcardScanner, hostWildcard, wildcardOwner, "make",
             SourceMetadataScanner.methods(hostWildcard).stream()
                 .filter(m -> m.name().equals("make"))
                 .findFirst().orElseThrow().annotationBlock()),
@@ -25267,7 +25368,7 @@ final class FrameworkEntrypointFactsTest {
         SourceMetadataScanner.methods(hostEsc).stream()
             .filter(m -> m.name().equals("make")).findFirst().orElseThrow());
     assertTrue(ArcVetoScanning.isArcVetoedProducerMethod(
-            escScanner, hostEsc, escOwner,
+            escScanner, hostEsc, escOwner, "make",
             SourceMetadataScanner.methods(hostEsc).stream()
                 .filter(m -> m.name().equals("make"))
                 .findFirst().orElseThrow().annotationBlock()),
@@ -25312,8 +25413,7 @@ final class FrameworkEntrypointFactsTest {
         SourceMetadataScanner.methods(host).stream()
             .filter(m -> m.name().equals("make")).findFirst().orElseThrow());
     assertTrue(ArcVetoScanning.isArcVetoedProducerMethod(
-            scanner, host, owner,
-            SourceMetadataScanner.methods(host).stream()
+            scanner, host, owner, "make",            SourceMetadataScanner.methods(host).stream()
                 .filter(m -> m.name().equals("make"))
                 .findFirst().orElseThrow().annotationBlock()),
         "the simple spelling over the wildcard on an escape-bearing "

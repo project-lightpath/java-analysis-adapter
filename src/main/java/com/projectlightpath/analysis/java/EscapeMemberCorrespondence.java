@@ -76,6 +76,29 @@ final class EscapeMemberCorrespondence {
   }
 
   /**
+   * The file's mirror members of ANY kind carrying the name — the
+   * ghost guard's anchor (a FIELD site's parsed annotations live on
+   * the field-kind member; a method site's on the method-kind one;
+   * a same-named field-and-method pair is an ambiguity that
+   * declines, fail-closed).
+   */
+  private static List<JavacSourceSymbolIndex.MemberInfo> uniqueMemberNamed(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String memberName) {
+    List<JavacSourceSymbolIndex.MemberInfo> result = new ArrayList<>();
+    for (JavacSourceSymbolIndex.TypeInfo type
+        : EscapeDecodedNamesakes.mirrorTypes(scanner, file)) {
+      for (JavacSourceSymbolIndex.MemberInfo member : type.members()) {
+        if (member.name().equals(memberName)) {
+          result.add(member);
+        }
+      }
+    }
+    return result;
+  }
+
+  /**
    * The REQUESTING file's member correspondence (family 4's
    * probe-matched conjunct): the raw methods' NAME MULTISET equals
    * the mirror's method-kind member NAME MULTISET — the raw and
@@ -143,14 +166,19 @@ final class EscapeMemberCorrespondence {
    * ({@code memberName} non-null): exactly-one mirror method member
    * named {@code memberName} — its parsed annotations' simple-name
    * matches must cover the raw occurrence count (ambiguity or
-   * absence = unbacked, fail-closed). OWNER-ANCHORED ({@code
-   * memberName} null): ANY parsed annotation of the simple name on
-   * the owner-chain types' own annotations or their direct members'
-   * annotations — nested types' members, second top-level types, and
-   * local-variable annotations are NOT under the anchor (false-decline
-   * residuals, decline-direction). Only meaningful on a file
-   * whose facts-gated escape lane is open AND lifted; escape-free
-   * files (no ghosts possible) never consult it.
+   * absence = unbacked, fail-closed; a ghost in one member's block
+   * never borrows a sibling member's parsed annotation). OWNER-ANCHORED
+   * ({@code memberName} null — the member-less sites, the header
+   * lane's type-annotation granularity): ANY parsed annotation of the
+   * simple name on the owner-chain types' own annotations or their
+   * direct members' annotations — nested types' members, second
+   * top-level types, and local-variable annotations are NOT under
+   * the anchor (false-decline residuals, decline-direction). The
+   * INVERTED wiring (the consumers' {@code !backed} declines)
+   * declines on unlifted files too — the deliberate degradation-lane
+   * direction (a ghost guard must not admit on a file the mirror
+   * cannot prove); only consulted on the facts-gated escape lane,
+   * so escape-free files never pay it.
    */
   static boolean parsedAnnotationBacksOccurrence(
       SourceMetadataScanner scanner,
@@ -163,7 +191,7 @@ final class EscapeMemberCorrespondence {
     }
     if (memberName != null) {
       List<JavacSourceSymbolIndex.MemberInfo> candidates =
-          methodMembersNamed(scanner, file, memberName);
+          uniqueMemberNamed(scanner, file, memberName);
       if (candidates.size() != 1) {
         return false;
       }
@@ -210,7 +238,8 @@ final class EscapeMemberCorrespondence {
       String simpleName, int rawOccurrenceCount) {
     return MintArbitrationImportGuards.fileScoped(
         scanner, file,
-        simpleName + ":" + (memberName == null ? "" : memberName),
+        simpleName + ":" + (memberName == null ? "" : memberName)
+            + ":" + (ownerTypeName == null ? "" : ownerTypeName),
         "consultOccurrenceBacking",
         () -> parsedAnnotationBacksOccurrence(
             scanner, file, ownerTypeName, memberName,

@@ -20,7 +20,9 @@ import java.util.Optional;
  *
  * <p>Every predicate is EMPTY/FALSE on an unlifted file, so wiring
  * them beside a raw guard never changes the degradation lanes'
- * behavior. All mirror lookups are map reads after the one per-context
+ * behavior; the ghost guards are INVERTED wiring ({@code !backed}
+ * declines) and deliberately decline on unlifted files too — the
+ * safe direction. All mirror lookups are map reads after the one per-context
  * build; the file-scoped verdicts memoize under the
  * {@link MintArbitrationImportGuards#fileScoped} pattern — use the
  * *Memoized wrappers (the lift gate, the same-package probe, the
@@ -144,8 +146,12 @@ final class EscapeResolutionConsult {
     // skip presumes the raw arms resolved the parent). File-scoped
     // granularity: any type declaration in the file with an escaped
     // parent spelling fires; the implements-clause spellings fire too
-    // (decline-direction over-approximation).
-    if (escapeSpelledParentPresent(file)) {
+    // (decline-direction over-approximation). Memoized per file: the
+    // scan is name- and owner-independent, so the per-name fold keys
+    // share one computation.
+    if (MintArbitrationImportGuards.fileScoped(
+            scanner, file, "", "consultParentSpelling",
+            () -> escapeSpelledParentPresent(file))) {
       return true;
     }
     if (!blindnessLifted(scanner, file)) {

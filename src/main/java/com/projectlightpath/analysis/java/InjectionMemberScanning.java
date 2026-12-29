@@ -175,7 +175,7 @@ final class InjectionMemberScanning {
       // fire for members they decline anyway).
       boolean wildcardAdmitted =
           !declared && MintArbitration.arbitratedSimpleInjectAdmit(
-              scanner, file, owner, annotations);
+              scanner, file, owner, memberName, annotations);
       // The registry ∨ arbiter disjunction: a REGISTRY-declared member
       // is never skipped here (wildcardAdmitted is false by
       // construction when declared holds).
@@ -210,7 +210,7 @@ final class InjectionMemberScanning {
               // (a member-declared @interface Resource shadows the
               // canonical import and adds no default name).
               () -> MintArbitration.wildcardResourceAdmitted(
-                  scanner, file, owner, annotations));
+                  scanner, file, owner, memberName, annotations));
       List<String> qualifiers = families.orElse(List.of());
       result.add(new InjectionPoint(
           file,
@@ -270,7 +270,7 @@ final class InjectionMemberScanning {
       }
       boolean wildcardAdmitted =
           !declared && MintArbitration.arbitratedSimpleInjectAdmit(
-              scanner, file, owner, method.annotationBlock());
+              scanner, file, owner, method.name(), method.annotationBlock());
       // The registry ∨ arbiter disjunction (the field site's note).
       if (!declared && !wildcardAdmitted) {
         continue;
@@ -302,7 +302,8 @@ final class InjectionMemberScanning {
                 // site's twin (see its comment; round 17: the
                 // owner-aware canonical consult on the OR's left).
                 () -> MintArbitration.wildcardResourceAdmitted(
-                    scanner, file, owner, method.annotationBlock()));
+                    scanner, file, owner, method.name(),
+                    method.annotationBlock()));
         JavacAbstentionEvidence memberAbstention = FrameworkInjectionScanning.qualifierAbstention(
             families, JavacAbstentionEvidence.memberIdentity(
                 owner, method.name(), parameters.size()));

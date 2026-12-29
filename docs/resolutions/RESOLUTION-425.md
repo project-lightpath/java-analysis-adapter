@@ -94,3 +94,124 @@ license-inventory ("THIRD-PARTY-NOTICES.md is current").
   explicit-imports-minting) — the planned JAAT family-2 fixture was
   pins-nothing; the cell re-derived onto the k357s direct-predicate
   shape (the TL12 conjunct's own CDI @Produces lane).
+
+## Round 18 (the CodeRabbit round: nine findings + the lint CI failure)
+
+Commit sequence (rebased onto the owner's main-merge 0cb687e4):
+`d412713d` RED_02, `5015be1c` GREEN_02, `d5a3ca2a` REFACTOR_02,
+`1922d4d1` FIX_18 (the fan-out reviews' findings). The five failing
+cells + the born-green refutation pin; the probes of record:
+
+1. **C1 (nested owners skip enclosing superclasses) — REFUTED**:
+   `SourceMetadataScanner.typeDeclarations` is
+   `PermitsTypeDeclarations.Authority`-backed (javac-parse decode),
+   so the inherited arm ahead of the fold
+   (`InheritedMemberNames.inheritedMemberTypeNames`, the
+   enclosing-chain levels) SEES the escape-spelled member (probed
+   `inheritedNames=[Inject]` on the exact bot-shaped fixture; the
+   seam admit declines at HEAD). Born-green pin:
+   `enclosingSuperclassEscapeSpelledInjectNamesakeDeclinesTheAdmit`.
+   No production change — the finding's premise (a raw declaration
+   walk blind to escapes) is false in this tree.
+2. **C2 (qualified canonical beside a bare namesake)**: the veto
+   blanks only the BARE occurrence
+   (`RepositoryEscapeResolution.retainedFirstArmAdmits`). The
+   plan's p4 both-retained probe (a canonical single-type import
+   retaining the bare occurrence beside a same-package shadow) is
+   REFUTED as illegal Java: with the canonical import present the
+   bare spelling binds Spring's Query, so both spellings on one
+   method are a duplicate non-repeatable annotation (probed:
+   `compiler.err.duplicate.annotation.missing.container` — the
+   fixture is COMPILED_ERRORS and the cell pins nothing); the
+   reachable edge is the member-namesake shape the C2 cell pins.
+3. **C5/C5b (truncated diagnostics / skipped flow)**: `-Xmaxerrs
+   10000` (complete capture; the belt `diagnosticsTruncated` guards
+   the tail — the retained-row bound is receipted in the javadoc)
+   + `-XDshould-stop.ifError=FLOW` (flow for every unit despite
+   errors). Probed under BOTH pinned JDKs through the index's own
+   call shape: default captures exactly 100 of 120 errors and drops
+   the flow-error unit beside an attribution error; both flags
+   record everything. The ZERO-GLOBAL design was REFUTED by the
+   plan review (it flipped
+   `benignEscapeSiblingAdmitsTheQueryDelegation` and
+   `escapedSamePackageQueryTypeResolvesOnTheLiftedSibling`); the
+   errors-lane cells keep their lifts (few errors, complete
+   capture).
+4. **C8 (escape-spelled superclass)**: the shared fold's
+   `escapeSpelledParentPresent` term (memoized under
+   `consultParentSpelling`) — reads the same masked view +
+   `parentSpellings` the raw walk reads. RESIDUALS (receipted):
+   implements-clause spellings fire too; the term gates the
+   facts-gated consumers (WBR head, QCR) as well — both
+   decline-direction over-approximations.
+5. **C9 (comment-text PROVEN_CANONICAL)**:
+   `EscapeMemberCorrespondence.parsedAnnotationBacksOccurrence`
+   (+Memoized; the key carries member AND owner — the fan-out
+   review caught the owner-less key's cross-owner collision) wired
+   at five sites, MEMBER-ANCHORED where the site carries the member
+   (WBR's site.method, the arbiter rows, the producer method, both
+   queryAnnotated arms — the fan-out review caught the
+   owner-anchored any-match letting a sibling member's parsed
+   annotation back a ghost; pinned by
+   `crossMemberGhostNeverBorrowsASiblingsParsedAnnotation`).
+   The producer ghost guard stays in its WILDCARD-dependent group —
+   member-anchored with the block count; the EXPLICIT-import arm
+   stays ungated (the arm's own design: the canonical import is
+   javac-provable textually). The fresh-eyes finding that an
+   explicit-import ghost ADMITS through that arm is REFUTED by the
+   extraction barrier (probed: the raw METHOD regex cannot carry
+   escape-formed comment text into a member's annotation block —
+   both ghost-probe blocks read EMPTY, so the ghost row never
+   reaches any row driver; pinned by
+   `explicitImportGhostProducesNeverReachesTheAdmit`). The same
+   barrier holds the cross-member borrowing shape out of the
+   adapter lanes (pinned end-to-end by
+   `crossMemberGhostNeverBorrowsASiblingsParsedAnnotation`); the
+   member-anchored guard itself is pinned at the SEAM
+   (`memberAnchoredGhostNeverBorrowsASiblingsParsedAnnotation` —
+   the pre-fix owner-anchored any-match would have borrowed the
+   sibling's backing there). The hoisting experiment that broke
+   the condition matrix's seven escape-hybrid cells (whose Config
+   dirtiness is the deliberate `(MISSING)` error the pins ride) is
+   receipted above.
+   RESIDUALS (receipted): the QCR qualified-root lane and
+   `canonicalAnnotationOccurrences`' qualified arm — ghost QUALIFIED
+   occurrences can still be retained and mint canonical evidence
+   (no member anchor at those consult shapes without a mid-loop
+   contract change; follow-up candidate); owner-anchored sites
+   (WBR header sites, the synthetic Ws cells) match any parsed
+   annotation under the owner — ghost-beside-real-name residual,
+   decline-miss direction; the INVERTED wiring declines on
+   unlifted files (the deliberate degradation-lane change, receipted
+   in the consult's class javadoc).
+6. **The correspondence's annotation-element asymmetry** (found by
+   the C2 cell's first fixture): the raw METHOD regex cannot parse
+   DEFAULTED annotation elements (`String value() default "";`) —
+   member annotation types with defaulted elements break the
+   raw-vs-mirror method multiset (over-abstention,
+   decline-direction). The cells avoid defaulted elements; the
+   asymmetry is the receipted residual (the escaped-declaration
+   twin keeps passing — the flat regex sees the element either way
+   when the declaration corrupts registration).
+7. **C3 (mirror guards)**: the two flagged cells + the four sibling
+   new cells carry `Assumptions.assumeTrue(JavacSourceSymbolIndex
+   .enabled())`; all six SKIP under
+   `-Dflpath.java.symbolindex=false` (probed). The pre-existing 59+12
+   flag-off failures in older unguarded cells are the documented
+   pre-existing boundary (out of the finding's scope).
+8. **Lint gate**: `EscapeResolutionConsult` split three ways
+   (`EscapeDecodedNamesakes`, `EscapeInheritedNamesakes`,
+   `EscapeMemberCorrespondence`), `cdiProducerAnnotation` →
+   `CdiProducerAdmission`, `queryAnnotated` → `RepositoryEscapeResolution`
+   (decomposed; the layer keeps thin delegates). RETIRED by
+   measurement: the consult/TL12 GodClass rows' findings and the
+   queryAnnotated CC finding no longer fire; the RepositoryLayer
+   GodClass row retired WITH its finding. RE-DERIVED: the five WBR
+   rows (WMC=126/ATFD=12, NPath 103973, cognitive 45, cyclomatic
+   33, class-CC 126) over the ghost-guard conjunct — the plugin's
+   canonicalJson is the sorted-key form the gate log prints (the
+   sha256 of those exact lines; the first insertion-order
+   derivation attempt failed the gate — the receipt).
+9. **The saga-detector**: zero over the cumulative diff at every
+   recorded head (the round/tag narrative-comment sweep — the
+   receipts live in commit messages and this register).

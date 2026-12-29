@@ -429,8 +429,13 @@ final class JavacSourceSymbolIndex {
 
   /** The raised reporting bound: javac's default 100
    *  truncated silently; the belt {@link #diagnosticsTruncated()}
-   *  guards the tail past this bound. */
-  private static final int MAXERRS = 1_000_000;
+   *  guards the tail past this bound. 10,000 bounds the retained
+   *  diagnostic rows (the renderer keeps every captured error) at a
+   *  few MB in the 1.5 GB-per-slot lane while exceeding any
+   *  legitimate scan's error count by two orders of magnitude; a
+   *  compile past it keeps every decline (the belt), never a silent
+   *  truncation. */
+  private static final int MAXERRS = 10_000;
 
   private static JavacSourceSymbolIndex failed(
       List<IndexDiagnostic> diagnostics, long startNano, long heapBefore) {

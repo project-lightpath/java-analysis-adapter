@@ -1569,7 +1569,7 @@ final class WsQualifiedAnnotationNameTest {
         scanner,
         syntheticSource("import jakarta . enterprise . inject . *;\n"
             + "class C {}\n"),
-        "demo.C", "@Produces"),
+        "demo.C", null, "@Produces"),
         "the spaced wildcard import arms the CDI producer check");
     // A top-level Produces namesake SHADOWS the on-demand import — the
     // spaced spelling must arm the shadow term exactly like the compact
@@ -1579,7 +1579,7 @@ final class WsQualifiedAnnotationNameTest {
         scanner,
         syntheticSource("import jakarta . enterprise . inject . *;\n"
             + "@interface Produces {}\nclass C {}\n"),
-        "demo.C", "@Produces"),
+        "demo.C", null, "@Produces"),
         "a top-level Produces type disarms the spaced wildcard importer "
             + "(the shadow term is ws-tolerant)");
   }

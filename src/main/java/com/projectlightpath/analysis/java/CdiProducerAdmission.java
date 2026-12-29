@@ -36,7 +36,7 @@ final class CdiProducerAdmission {
    */
   static boolean cdiProducerAnnotation(
       SourceMetadataScanner scanner, SourceMetadataScannerState.SourceFile file,
-      String ownerTypeName, String block) {
+      String ownerTypeName, String memberName, String block) {
     // ONE import parser for both decisions —
     // importsCdiProducer tolerates whitespace before the ';' (its
     // own `\s*;` tail); the old substring check disarmed the guard on the spaced
@@ -151,7 +151,8 @@ final class CdiProducerAdmission {
                 // shape, running only on escape-bearing files — the
                 // rare lane); an explicit
                 // canonical import is provable textually and stays
-                // UNGATED (JLS 6.4.1). The QUALIFIED
+                // UNGATED (JLS 6.4.1) — the GHOST guard above carries
+                // the occurrence-level check for both forms. The QUALIFIED
                 // contains arm consults QCR, whose own escape decline
                 // (the facts-gated view, the consult's first conjunct)
                 // owns that arm's fail-close. NO scanner-null gate: the
@@ -180,16 +181,32 @@ final class CdiProducerAdmission {
                         // javac-parsed backing (escape-formed comment
                         // text) declines beside the consult's shadow;
                         // a live occurrence is parse-backed and the
-                        // admit stands.
+                        // admit stands. MEMBER-ANCHORED: a ghost in
+                        // this member's block never borrows a sibling
+                        // member's parsed annotation.
                         || (scanner != null
                               && MintArbitrationImportGuards
                                   .unicodeEscapeOutsideImports(scanner, file)
                               && !EscapeMemberCorrespondence
                                   .parsedAnnotationBacksOccurrenceMemoized(
-                                      scanner, file, ownerTypeName, null,
-                                      "Produces", 1))
+                                      scanner, file, ownerTypeName, memberName,
+                                      "Produces",
+                                      simpleProducesCount(maskedBlock)))
                         || scanner == null
                         || !scanner.importedTypes("Produces", file)
                             .isEmpty())));
+  }
+
+  /**
+   * The raw SIMPLE occurrences of the name in the masked block — the
+   * ghost guard's coverage count (qualified spellings take the
+   * contains arm and do not count).
+   */
+  private static int simpleProducesCount(String maskedBlock) {
+    return (int) SourceMetadataScannerTextLayer09
+        .annotationOccurrences(maskedBlock, "Produces").stream()
+        .filter(occurrence -> SourceMetadataScanner
+            .annotationType(occurrence.source()).equals("Produces"))
+        .count();
   }
 }

@@ -2084,4 +2084,82 @@ final class WildcardBindingSkeletonTest {
         "the benign-escape control keeps the PROVEN exit — the live "
             + "occurrence is parse-backed");
   }
+
+  /**
+   * The member-anchored ghost pin (the seam's discriminating cell):
+   * a LIVE parsed annotation on a SIBLING method never backs a ghost
+   * in another method's region — the pre-fix owner-anchored any-match
+   * would have borrowed the sibling's backing (the false-DEFINITE
+   * direction); the member anchor reads the SITE's own member. The
+   * ghost site declines; the live sibling's own site keeps the
+   * PROVEN exit.
+   */
+  @Test
+  void memberAnchoredGhostNeverBorrowsASiblingsParsedAnnotation()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = root("ghost-member-anchored");
+    write(root, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "jakarta/ws/rs/GET.java",
+        "package jakarta.ws.rs;\npublic @interface GET { }\n");
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
+        public class Usage {
+          int \\u0061ux = 1;
+          @Path("/real") @jakarta.ws.rs.GET public String h(String r) { return r; }
+          \\u002f\\u002a @Path("/ghost") \\u002a\\u002f
+          @jakarta.ws.rs.GET public String g(String r) { return r; }
+        }
+        """);
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "compile-health premise: the ghost @Path is javac comment "
+            + "text — the CU is CLEAN");
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(seamContext(root));
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo ghostMethod =
+        SourceMetadataScanner.methods(file).stream()
+            .filter(m -> m.name().equals("g")).findFirst().orElseThrow();
+    // The ghost site: the raw block carries the ghost occurrence
+    // (file-scope block), the site's member is the ghost's own — the
+    // sibling's parsed @Path must NOT back it.
+    WildcardBindingResolution.Adjudication ghost =
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(
+                scanner, file, "demo.Usage", file.source(), false, false,
+                ghostMethod),
+            "Path", AnnotationSurfaceRegistry.canonicalSet(
+                AnnotationSurfaceRegistry.row(
+                    AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path")));
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        ghost.verdict(),
+        "the member-anchored guard declines the ghost — the sibling's "
+            + "parsed backing is out of scope; adjudication: " + ghost);
+    assertTrue(ghost.reasons().contains("unicode_escape_present"),
+        "the decline rides the escape channel; reasons: " + ghost.reasons());
+    // The live sibling's own site (member-scoped block): its
+    // occurrence is parse-backed and the PROVEN exit stands.
+    SourceMetadataScannerState.MethodInfo liveMethod =
+        SourceMetadataScanner.methods(file).stream()
+            .filter(m -> m.name().equals("h")).findFirst().orElseThrow();
+    WildcardBindingResolution.Adjudication live =
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(
+                scanner, file, "demo.Usage", liveMethod.annotationBlock(),
+                false, false, liveMethod),
+            "Path", AnnotationSurfaceRegistry.canonicalSet(
+                AnnotationSurfaceRegistry.row(
+                    AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path")));
+    assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        live.verdict(),
+        "the live member's own site keeps the PROVEN exit — its "
+            + "occurrence is parse-backed; adjudication: " + live);
+  }
 }
