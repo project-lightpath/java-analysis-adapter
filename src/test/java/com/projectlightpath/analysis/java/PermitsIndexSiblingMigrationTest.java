@@ -420,17 +420,19 @@ final class PermitsIndexSiblingMigrationTest {
     // item-4 sibling kind gate): a NON-SEALED occurrence IMPLEMENTING
     // a sealed interface through a type-use annotation — legal Java,
     // javac carries the clean name — was textually INVISIBLE (the
-    // implements token sliced to the unresolvable "@Deprecated Base")
+    // implements token sliced to the unresolvable "@Deprecated I")
     // and the non-sealed edge gate over-declined a legal hierarchy.
     // The parsed implements entries carry the name and the gate
-    // passes — SHADOWED.
+    // passes — SHADOWED. The UseMarker is TYPE_USE-targeted (the
+    // @Deprecated decoration it replaces was javac-rejected in the
+    // type context — the P16 receipt).
     Path root = root("sibling-annotated-sealed-superinterface");
     write(root, "demo/Usage.java",
         "package demo;\n"
             + "import jakarta.ws.rs.Path;\n"
             + "import jakarta.ws.rs.*;\n"
             + "@jakarta.ws.rs.Path(\"/api\") public non-sealed class"
-            + " Usage extends Base implements @Deprecated I {\n"
+            + " Usage extends Base implements @UseMarker I {\n"
             + "  @Path(\"/items\") @jakarta.ws.rs.GET"
             + " public String h(String r) { return r; }\n"
             + "}\n"
@@ -439,7 +441,10 @@ final class PermitsIndexSiblingMigrationTest {
             + " { String value() default \"\"; }\n"
             + "}\n"
             + "sealed interface I permits Usage {\n"
-            + "}\n");
+            + "}\n"
+            + "@java.lang.annotation.Target("
+            + "java.lang.annotation.ElementType.TYPE_USE)\n"
+            + "@interface UseMarker {}\n");
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.SHADOWED,
         seam("sibling-annotated-sealed-superinterface", root,

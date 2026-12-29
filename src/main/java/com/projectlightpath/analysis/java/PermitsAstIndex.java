@@ -611,14 +611,20 @@ final class PermitsAstIndex {
       List<String> spellings) {
     if (t instanceof AnnotatedTypeTree annotated) {
       for (AnnotationTree annotation : annotated.getAnnotations()) {
-        String spelling = annotationTypeSpelling(annotation.getAnnotationType());
-        if (!spelling.isEmpty()) {
-          spellings.add(spelling);
-        }
+        // An unextractable annotation-type tree carries the EMPTY
+        // spelling — added, never skipped: the consult's lookup
+        // misses and the entry retains (fail-closed).
+        spellings.add(
+            annotationTypeSpelling(annotation.getAnnotationType()));
       }
       collectAnnotationSpellings(annotated.getUnderlyingType(), spellings);
     } else if (t instanceof MemberSelectTree memberSelect) {
       collectAnnotationSpellings(memberSelect.getExpression(), spellings);
+    } else if (t instanceof ParameterizedTypeTree parameterized) {
+      collectAnnotationSpellings(parameterized.getType(), spellings);
+      for (Tree argument : parameterized.getTypeArguments()) {
+        collectAnnotationSpellings(argument, spellings);
+      }
     }
   }
 
@@ -662,7 +668,24 @@ final class PermitsAstIndex {
       return identifier.getName().contentEquals("TYPE_USE");
     }
     return argument instanceof MemberSelectTree memberSelect
-        && memberSelect.getIdentifier().contentEquals("TYPE_USE");
+        && memberSelect.getIdentifier().contentEquals("TYPE_USE")
+        // The qualifier must be an ElementType (the constant-alias
+        // shape is javac-rejected: "an enum annotation value must be
+        // an enum constant" — probe p19); the bare TYPE_USE identifier
+        // stays proven (a compiling bare TYPE_USE IS the
+        // static-imported member).
+        && qualifierEndsInElementType(memberSelect.getExpression());
+  }
+
+  /** True when the member-select chain's last qualifier segment is ElementType. */
+  private static boolean qualifierEndsInElementType(Tree qualifier) {
+    while (qualifier instanceof MemberSelectTree select) {
+      if (select.getIdentifier().contentEquals("ElementType")) {
+        return true;
+      }
+      qualifier = select.getExpression();
+    }
+    return false;
   }
 
   private static String annotationTypeSpelling(Tree t) {

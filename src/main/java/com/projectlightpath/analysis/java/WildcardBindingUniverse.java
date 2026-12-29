@@ -508,7 +508,7 @@ final class WildcardBindingUniverse {
     // the token slice — an annotated or unicode-escaped extends naming
     // resolves at the walk edge; the textual arm is the R3 fallback
     // (the shared reader, extendsClauseOfDeclaration).
-    ExtendsClause clause = extendsClauseOfDeclaration(file,
+    ExtendsClause clause = extendsClauseOfDeclaration(scanner, file,
         chain.get(0));
     if (!clause.present()) {
       return clause.implementsClause()
@@ -1727,12 +1727,13 @@ final class WildcardBindingUniverse {
    * per AGENTS).
    */
   private static ExtendsClause extendsClauseOfDeclaration(
+      SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo declaration) {
     PermitsAstIndex.TypeFacts facts = parsedFactsAt(file,
         declaration.start());
     if (facts != null) {
-      return extendsClauseOfFacts(facts, declaration.kind());
+      return extendsClauseOfFacts(scanner, facts, declaration.kind());
     }
     String header = SourceMetadataScanner.maskStringLiterals(
         headerAtDeclaration(file, declaration.start()));
@@ -1753,6 +1754,7 @@ final class WildcardBindingUniverse {
    * fallback for the files the index does not own.
    */
   private static ExtendsClause extendsClauseOfFacts(
+      SourceMetadataScanner scanner,
       PermitsAstIndex.TypeFacts facts, String kind) {
     if (facts.parseErrorsInHeader() > 0) {
       // The empty-slice rule: both consumers abstain on present-with-
@@ -1769,13 +1771,14 @@ final class WildcardBindingUniverse {
     }
     List<String> names = new ArrayList<>();
     for (PermitsAstIndex.SupertypeEntry entry : ext) {
-      //: a WILDCARD- or ARRAY-bearing entry is
+      // A WILDCARD-, ARRAY-, or UNPROVEN-ANNOTATION-bearing entry is
       // present-but-never-admitted — the clause reads present with
       // NO names (the parse-error shape), even beside a live
       // sibling: the javac-rejected shape never silently drops
       // behind one. Both consumers abstain — the error-typed CU
       // never flows a hierarchy clear.
-      if (entry.wildcardPresent() || entry.arrayPresent()) {
+      if (entry.wildcardPresent() || entry.arrayPresent()
+          || !entryAnnotationsProven(scanner, entry.annotations())) {
         return new ExtendsClause(true, true, List.of());
       }
       if (entry.extractable()) {
@@ -1822,7 +1825,7 @@ final class WildcardBindingUniverse {
     // item-5 FACTS-FIRST read: the parsed clause entries replace
     // the token slice; the textual arm is the R3 fallback (the shared
     // reader, extendsClauseOfDeclaration).
-    ExtendsClause clause = extendsClauseOfDeclaration(file,
+    ExtendsClause clause = extendsClauseOfDeclaration(scanner, file,
         enclosingChain.get(0));
     if (!clause.present()) {
       return clause.implementsClause()
@@ -2620,24 +2623,27 @@ final class WildcardBindingUniverse {
       if (facts.parseErrorsInHeader() > 0) {
         return false;
       }
-      //: a never-admitted entry (wildcard or array) makes the
-      // whole clause javac error-typed — the gate fails CLOSED,
-      // never silently drops the entry and validates the live
-      // sibling alone (a dropped rejector fabricates a
-      // sealed-superinterface fact over rejected source).
+      // A never-admitted entry (wildcard, array, or an unproven
+      // annotation) makes the whole clause javac error-typed — the
+      // gate fails CLOSED, never silently drops the entry and
+      // validates the live sibling alone (a dropped rejector
+      // fabricates a sealed-superinterface fact over rejected
+      // source).
       if (!"interface".equals(occurrence.kind())
           && facts.implementsEntries().stream().anyMatch(
-              entry -> entry.wildcardPresent() || entry.arrayPresent())) {
+              entry -> entry.wildcardPresent() || entry.arrayPresent()
+                  || !entryAnnotationsProven(scanner,
+                      entry.annotations()))) {
         return false;
       }
       names = "interface".equals(occurrence.kind())
           ? List.of()
           : facts.implementsEntries().stream()
-              //: non-extractable and wildcard
+              // Non-extractable and never-admitted
               // entries never name a live supertype — dropped like
               // the sibling kind-paired gate (the anyMatch pre-gate
-              // above has already rejected the never-admitted
-              // shapes; this filter only extracts the names).
+              // above has already rejected them; this filter only
+              // extracts the names).
               .filter(entry -> entry.extractable())
               .map(PermitsAstIndex.SupertypeEntry::spelling).toList();
     } else {
@@ -3527,30 +3533,60 @@ final class WildcardBindingUniverse {
     if (annotations.isEmpty()) {
       return true;
     }
-    java.util.Map<String, Boolean> bySimple = new java.util.HashMap<>();
-    Set<String> dottedProven = new HashSet<>();
+    ProvabilityIndex index = provabilityIndexOf(scanner);
+    for (String annotation : annotations) {
+      boolean proven = annotation.indexOf('.') >= 0
+          ? index.dottedProven.contains(annotation)
+          : Boolean.TRUE.equals(index.bySimple.get(annotation));
+      if (!proven) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * The scan-level memoized provability index (weak-keyed by
+   * scanner — a fresh scanner mints a fresh index; the per-file
+   * authorities underneath stay memoized in their own extracts
+   * layer). BUILT EAGERLY on first consult: the complete walked
+   * universe is walked once, so a consult can never land between
+   * file parses and admit over a pair the full scan would
+   * disagree on.
+   */
+  private static final java.util.WeakHashMap<SourceMetadataScanner,
+      ProvabilityIndex> PROVABILITY_INDEX = new java.util.WeakHashMap<>();
+
+  private static ProvabilityIndex provabilityIndexOf(
+      SourceMetadataScanner scanner) {
+    ProvabilityIndex cached = PROVABILITY_INDEX.get(scanner);
+    if (cached != null) {
+      return cached;
+    }
+    ProvabilityIndex index = new ProvabilityIndex();
     for (SourceMetadataScannerState.SourceFile file
         : walkedSources(scanner)) {
       for (PermitsAstIndex.AnnotationTargetFact fact
           : SourceMetadataScannerFileExtracts.of(file)
               .typeDeclarationAuthority().annotationTargets()) {
         if (fact.typeUseTargeted()) {
-          dottedProven.add(fact.dottedName());
+          index.dottedProven.add(fact.dottedName());
         }
-        bySimple.merge(fact.simpleName(), fact.typeUseTargeted(),
-            (first, second) -> first.booleanValue() == second.booleanValue()
-                ? first : Boolean.FALSE);
+        index.bySimple.merge(fact.simpleName(), fact.typeUseTargeted(),
+            (first, second) ->
+                first.booleanValue() == second.booleanValue()
+                    ? first : Boolean.FALSE);
       }
     }
-    for (String annotation : annotations) {
-      boolean proven = annotation.indexOf('.') >= 0
-          ? dottedProven.contains(annotation)
-          : Boolean.TRUE.equals(bySimple.get(annotation));
-      if (!proven) {
-        return false;
-      }
-    }
-    return true;
+    PROVABILITY_INDEX.put(scanner, index);
+    return index;
+  }
+
+  /** The by-simple and dotted-proven spellings of one scan. */
+  private static final class ProvabilityIndex {
+    final java.util.Map<String, Boolean> bySimple =
+        new java.util.HashMap<>();
+    final Set<String> dottedProven = new HashSet<>();
   }
 
   /** True when any entry's annotations are unproven (retain). */
@@ -5626,11 +5662,13 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * The permits slice's DIRECT-argument wildcard scan : same
-   * javac-exact depth-1 discipline as {@link #sliceContainsWildcard}
-   * (probe w9: {@code permits G<?>} is a parse error; nested
-   * wildcards are legal), over the closed slice
-   * [from, close).
+   * The permits slice's DIRECT-argument never-admitted scan : the
+   * depth-1 {@code ?} (probe w9: {@code permits G<?>} is a parse
+   * error) AND the depth-1 {@code <} (probe p18: a permits entry
+   * admits NO type arguments — {@code permits p.Child<String>} is a
+   * parse error at the {@code <}; the extends/implements slices
+   * where {@code G<String>} is legal use their own scanner), over
+   * the closed slice [from, close).
    */
   private static boolean permitsSliceWildcardPresent(
       String superHeader, int from, int close) {
@@ -5639,7 +5677,8 @@ final class WildcardBindingUniverse {
         index++) {
       depths.update(superHeader, index);
       if (depths.paren == 0 && depths.angle == 1
-          && superHeader.charAt(index) == '?') {
+          && (superHeader.charAt(index) == '?'
+              || superHeader.charAt(index) == '<')) {
         return true;
       }
     }
