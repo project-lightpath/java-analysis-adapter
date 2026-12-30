@@ -151,11 +151,15 @@ abstract class SourceMetadataScannerRepositoryLayer
    * never enters this set. Consumers abstain; never a default backing.
    */
   Set<String> queryAdmissionEscapeDeclinedIdentities(SourceFile file) {
+    boolean requestingEscape = RepositoryEscapeResolution
+        .requestingEscapeBlind((SourceMetadataScanner) this, file);
     if (!queryAdmissionEscapeReach(file)) {
-      return Set.of();
+      // The requestingEscape guard is unreachable (the reach would be
+      // open) — the invariant's belt, never a behavior lane.
+      return requestingEscape
+          ? Set.of()
+          : unprovablyDeclinedQueryIdentities(file);
     }
-    boolean requestingEscape = MintArbitrationImportGuards
-        .unicodeEscapeOutsideImports((SourceMetadataScanner) this, file);
     Set<String> guaranteedNames = springRepositoryMethods(file).stream()
         .filter(RepositoryMethod::guaranteed)
         .map(RepositoryMethod::name)
@@ -183,6 +187,48 @@ abstract class SourceMetadataScannerRepositoryLayer
   }
 
   /**
+   * The per-file record of bare {@code @Query} spellings the admission
+   * declined through the veto's UNPROVABLE class — recorded AT the
+   * veto's firing point (and at the ghost gate for the MIXED shape,
+   * RepositoryEscapeResolution's retained first arm), so this table
+   * never re-derives the firing conditions. The
+   * scanner-keyed map dies with the scanner instance (the
+   * wildcardEntryGateAbstentionReasons precedent; JUnit parallel
+   * scheduling).
+   */
+  private final Map<java.nio.file.Path, Set<String>> unprovablyDeclinedQueryMethods =
+      new java.util.concurrent.ConcurrentHashMap<>();
+
+  /** Records one method's unprovably-declined bare spelling (idempotent). */
+  void recordUnprovablyDeclinedQuery(SourceFile file, String methodName) {
+    unprovablyDeclinedQueryMethods
+        .computeIfAbsent(
+            file.path().toAbsolutePath().normalize(),
+            ignored -> java.util.concurrent.ConcurrentHashMap.newKeySet())
+        .add(methodName);
+  }
+
+  /** The file's recorded unprovably-declined method names (empty-safe). */
+  Set<String> unprovablyDeclinedQueryMethodNames(SourceFile file) {
+    return unprovablyDeclinedQueryMethods.getOrDefault(
+        file.path().toAbsolutePath().normalize(), Set.of());
+  }
+
+  /**
+   * The arm-parity abstention: a LIFTED, correspondence-matched file
+   * whose reach is CLOSED still keeps the abstention for a bare
+   * {@code @Query} spelling the admission declined through the veto's
+   * UNPROVABLE class — a DEFINITE plain-CRUD default over the declined
+   * binding fabricates. The identities computation lives in
+   * RepositoryEscapeResolution (the lint-budget home); this delegate
+   * preserves the established call seam.
+   */
+  private Set<String> unprovablyDeclinedQueryIdentities(SourceFile file) {
+    return RepositoryEscapeResolution.unprovablyDeclinedQueryIdentities(
+        (SourceMetadataScanner) this, file);
+  }
+
+  /**
    * The reach of the {@code @Query} admission decline: a requesting
    * file whose escapes sit OUTSIDE its import statements (the
    * facts-gated blindness — import-position escapes are javac-grounded
@@ -197,8 +243,18 @@ abstract class SourceMetadataScannerRepositoryLayer
    * reach's business).
    */
   private boolean queryAdmissionEscapeReach(SourceFile file) {
-    if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-        (SourceMetadataScanner) this, file)) {
+    // The consult's CLOSURE RULE: a LIFTED deciding file CLOSES
+    // its reach term — the terms consult the GATE ONLY, never decoded
+    // views; the abstention never fires over a lifted, probe-matched
+    // file, and the decoded answers live ONLY in the admission's arms
+    // (queryAnnotated). The requesting term closes on lift ONLY when
+    // the member correspondence holds (every raw method matches
+    // exactly one mirror member and the counts agree — the annotation
+    // surfaces are provable); on ANY ambiguity the term keeps its
+    // raw decline open (ambiguity = unprovable surface = the
+    // abstention, never a DEFINITE default backing).
+    if (RepositoryEscapeResolution.requestingEscapeBlind(
+            (SourceMetadataScanner) this, file)) {
       return true;
     }
     // A single-static import of a member named Query whose holder does
@@ -212,16 +268,49 @@ abstract class SourceMetadataScannerRepositoryLayer
         (SourceMetadataScanner) this, file, "Query")) {
       return true;
     }
-    boolean siblingEscape = files().stream()
-        .filter(candidate -> candidate.packageName().equals(file.packageName()))
-        .filter(candidate -> !candidate.typeName().equals(file.typeName()))
-        .anyMatch(candidate -> MintArbitrationImportGuards.unicodeEscapePresent(
-            (SourceMetadataScanner) this, candidate));
-    if (siblingEscape) {
+    // The consult, per-deciding-file: a LIFTED sibling's term
+    // CLOSES (its decoded view feeds the admission's same-package
+    // arm instead — the closure rule); an unlifted sibling keeps
+    // the raw decline.
+    if (RepositoryEscapeResolution.unliftedEscapeSiblingPresent(
+            (SourceMetadataScanner) this, file)) {
       return true;
     }
     for (String superType : extendedFragmentInterfaces(file)) {
       Optional<SourceFile> superFile = files().stream()
+          .filter(candidate -> candidate.typeName().equals(superType))
+          .findFirst();
+      // The same per-deciding-file closure for the SUPER file.
+      if (superFile.isPresent()
+          && RepositoryEscapeResolution.unliftedEscapePresent(
+              (SourceMetadataScanner) this, superFile.get())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * TRUE when the decoded-veto's escape lane is open: the requesting
+   * file, or some same-package sibling or extended interface's file,
+   * carries a raw eligible escape — on an ESCAPE-FREE package the raw
+   * arms see every declaration and the decoded veto must stay inert
+   * (the ensemble finding: the ungated veto over-declined
+   * escape-free mirror-clean files whose decoded views see
+   * raw-unreachable namesakes, e.g. member types of local classes —
+   * an over-veto class the escape gate forecloses).
+   */
+  boolean queryEscapePresentSomewhere(SourceFile file) {
+    if (MintArbitrationImportGuards.unicodeEscapePresent(
+            (SourceMetadataScanner) this, file)) {
+      return true;
+    }
+    if (RepositoryEscapeResolution.escapeSiblingPresent(
+            (SourceMetadataScanner) this, file)) {
+      return true;
+    }
+    for (String superType : extendedFragmentInterfaces(file)) {
+      java.util.Optional<SourceFile> superFile = files().stream()
           .filter(candidate -> candidate.typeName().equals(superType))
           .findFirst();
       if (superFile.isPresent()
@@ -240,7 +329,7 @@ abstract class SourceMetadataScannerRepositoryLayer
    * literal text never counts.
    */
   private static boolean carriesQuerySpelling(String block) {
-    if (bareQuerySpelling(block)) {
+    if (RepositoryEscapeResolution.bareQuerySpelling(block)) {
       return true;
     }
     return carriesQualifiedCanonicalOccurrence(
@@ -249,204 +338,30 @@ abstract class SourceMetadataScannerRepositoryLayer
 
   /** Matches only the canonical Spring Data query annotation, not lookalikes. */
   boolean queryAnnotated(SourceFile file, MethodInfo method) {
-    if (!canonicalAnnotationOccurrences(
-        // #301 (PLAN-301 D5): a METHOD ANNOTATION BLOCK — BODY scope.
-        // The runtime instance is always the concrete scanner (the
-        // layer chain has no other instantiation) — the cast is safe.
-        (SourceMetadataScanner) this, InheritedShadowScope.BODY,
-        file, typeContaining(file, declarationStart(file, method.start())),
-        method.annotationBlock(), "Query",
-        SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS, false).isEmpty()) {
-      return true;
-    }
-    // A bare @Query spelling can also be canonically supplied by an
-    // on-demand import of the annotation's package — the weakest
-    // declaration form (JLS 6.4.1). Every stronger declaration of a Query
-    // type shadows it and must reject: a single-type import, a same-package
-    // type, a type declared in the same compilation unit, or an inherited
-    // member type of an app-declared extended interface.
-    if (!bareQuerySpelling(method.annotationBlock())) {
-      return false;
-    }
-    if (!importedTypes("Query", file).isEmpty()) {
-      return false;
-    }
-    // The sentinel-decline: a FOLDED malformed import's shadowing name
-    // is unrecoverable, so the bare @Query's binding is unprovable —
-    // per-file, never scan-global. The raw lane: a coverage-failed
-    // unit's sentinel is invisible to the covered-facts gate, so the
-    // raw index is consulted when the covered list is absent.
-    if (SourceMetadataScannerFileExtracts.importSentinelPresent(file)
-        || rawIndexSentinelPresent(file)) {
-      return false;
-    }
-    String masked = SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
-    if (declaresQueryType(masked)) {
-      return false;
-    }
-    // An escape-blind same-package sibling can hide a Query
-    // declaration the raw simpleTypeName comparison never sees (JLS
-    // 3.3 decodes before tokens) — fail closed like the super-file arm
-    // below. The REQUESTING file rides the FACTS-GATED blindness (the
-    // arm-parity drift rule: the abstention reach and this admission
-    // consult the same view — an import-position escape is
-    // javac-grounded and blinds neither), excluded from the sibling
-    // scan below; its own Query declaration is already declined by
-    // the declaresQueryType arm above. The arm's scope is
-    // PACKAGE-WIDE by design: one escape-bearing sibling declines
-    // bare-@Query admission for the whole package (the over-decline
-    // direction; per-sibling narrowing is future work).
-    boolean requestingEscapeBlind = MintArbitrationImportGuards
-        .unicodeEscapeOutsideImports((SourceMetadataScanner) this, file);
-    boolean samePackageQuery = requestingEscapeBlind
-        || files().stream()
-            .filter(candidate -> candidate.packageName().equals(file.packageName()))
-            .filter(candidate -> !candidate.typeName().equals(file.typeName()))
-            .anyMatch(candidate -> candidate.simpleTypeName().equals("Query")
-                || MintArbitrationImportGuards.unicodeEscapePresent(
-                    (SourceMetadataScanner) this, candidate));
-    if (samePackageQuery) {
-      return false;
-    }
-    if (inheritedQueryMemberType(file)) {
-      return false;
-    }
-    // An escape-blind requesting file declines the wildcard
-    // admission below: its escape-spelled imports and declarations are
-    // invisible to the shadow checks above, so admitting could mint a
-    // shadowed bare @Query as the canonical Spring Data annotation (a
-    // false DEFINITE). The blindness is FACTS-GATED (the same
-    // predicate the abstention reach rides — the arm-parity drift
-    // rule: an import-position escape is javac-grounded and the
-    // admission's own view must not diverge from the abstention's, or
-    // a declined spelling would lose its abstention and mint a
-    // DEFINITE default); annotation-position escapes keep the
-    // blanket blindness. Runtime-redundant with the same-package arm
-    // above — both ride the same predicate and that arm returns false
-    // first here — kept as a DELIBERATE independent guard: the
-    // sibling arm's reach can change without disarming this
-    // fail-close. The runtime
-    // instance is always the concrete scanner, so the cast is safe.
-    if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-        (SourceMetadataScanner) this, file)) {
-      return false;
-    }
-    // A single-static import of a member annotation named Query binds
-    // the bare spelling ABOVE the on-demand import (JLS 6.4.1) -
-    // importedTypes cannot see static imports, so without this
-    // consult the wildcard admit would treat the foreign member
-    // annotation as Spring's (a false query classification). The
-    // consult is the BINDING-lane form (a member FIELD named Query
-    // never binds the type context, JLS 6.5.2 - the field-only
-    // control); the fileScoped memo wraps the per-method call.
-    if (MintArbitrationImportGuards.fileScoped(
-        (SourceMetadataScanner) this, file, "Query", "staticQueryShadow",
-        () -> MintArbitration.staticImportShadowsSimpleName(
-            (SourceMetadataScanner) this, file, "Query"))) {
-      return false;
-    }
-    for (String canonical : SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS) {
-      String packageName = canonical.substring(0, canonical.lastIndexOf('.'));
-      if (queryPackageImported(packageName, masked, file)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /** A sentinel in the RAW index imports (the incomplete-coverage
-   *  lane's sentinel gate; false when the index is unused). */
-  private static boolean rawIndexSentinelPresent(
-      SourceMetadataScannerState.SourceFile file) {
-    List<PermitsAstIndex.ImportFact> raw =
-        SourceMetadataScannerFileExtracts.uncoveredIndexImports(file);
-    return raw != null && raw.stream()
-        .anyMatch(PermitsAstIndex.ImportFact::errorSentinel);
-  }
-
-  /**
-   * Facts-first: the canonical on-demand membership reads the
-   * ImportFacts (whitespace spellings exact); the masked-contains
-   * probe stays the degradation lane, byte-identical.
-   */
-  private static boolean queryPackageImported(
-      String packageName, String masked, SourceFile file) {
-    List<PermitsAstIndex.ImportFact> facts =
-        SourceMetadataScannerFileExtracts.importFacts(file);
-    if (facts == null) {
-      // The incomplete-coverage union: the raw index keeps the folded
-      // on-demand admits the textual contains cannot see.
-      List<PermitsAstIndex.ImportFact> raw =
-          SourceMetadataScannerFileExtracts.uncoveredIndexImports(file);
-      boolean rawArm = raw != null && raw.stream().anyMatch(fact ->
-          fact.typeOnDemandPackageFact()
-              && fact.qualifiedName().equals(packageName));
-      return rawArm || masked.contains("import " + packageName + ".*;");
-    }
-    for (PermitsAstIndex.ImportFact fact : facts) {
-      if (fact.typeOnDemandPackageFact()
-          && fact.qualifiedName().equals(packageName)) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  /**
-   * Checks one masked compilation unit for any type declaration named
-   * exactly Query. The trailing boundary is a Java-identifier
-   * lookahead, not {@code \\b}: {@code $} is an identifier part (JLS
-   * 3.8) but not a word character, so {@code \\b} wrongly matched
-   * {@code Query$Other}; the lookahead rejects any name that merely
-   * starts with Query. Trailing identifier-ignorable characters fold
-   * into the declared name before the boundary check (javac-probed
-   * folding a TRAILING {@code \u0001}, {@code \u200C}, and
-   * {@code \u00AD} — the declared name IS Query in all three;
-   * re-probed decisively twice: {@code javac} on {@code public class
-   * Query<SOH>} in Other.java reports "class Query is public,
-   * should be declared in a file named Query.java" with no SOH byte
-   * in the reported name, AND a reference {@code Use { Query q; }}
-   * resolves cleanly against the {@code Query<SOH>} declaration —
-   * under the distinct-name reading both probes fail; a LEADING raw
-   * ignorable is rejected outright, probed
-   * "illegal character: '\u0001'"; a FORMAT ignorable MID-name is
-   * DROPPED from the declared name like every ignorable (the
-   * boundary-probe correction: `class ja\u200CaB` declares the name
-   * "jaaB", probed). An
-   * identifier-ignorable control INSIDE the
-   * declared name ({@code Que\u0001ry}, legal Java to javac) is
-   * invisible to this raw scan — the pre-existing declaration-side
-   * gap, a missed shadow. Two more pre-existing gaps
-   * of the same raw scan, both decline-direction (fixture-probed at
-   * base and at HEAD): a supplementary-plane identifier adjacent to
-   * the name (the char-based lookahead fires where JLS 3.8's
-   * codepoint semantics would not) and a Query declaration inside an
-   * enum-constant body (scope-blind, JLS 6.3/8.9.1 — out of scope at
-   * the interface's methods).
-   */
-  private static boolean declaresQueryType(String maskedSource) {
-    return java.util.regex.Pattern
-        .compile("\\b(?:@?interface|class|enum|record)\\s+Query"
-            + "[\\p{javaIdentifierIgnorable}\\u00AD]*(?![\\p{javaJavaIdentifierPart}])")
-        .matcher(maskedSource).find();
+    // The admission decision lives in the repository helper (the lint
+    // budget's move); this delegate preserves the established call
+    // seam. The runtime instance is always the concrete scanner, so
+    // the cast is safe.
+    return RepositoryEscapeResolution.queryAnnotated(
+        (SourceMetadataScanner) this, file, method);
   }
 
   /**
    * Checks whether an app-declared extended interface supplies Query as an
    * inherited member type (single level, per the AGENTS site-filter rule).
    */
-  private boolean inheritedQueryMemberType(SourceFile file) {
+  boolean inheritedQueryMemberType(SourceFile file) {
     for (String superType : extendedFragmentInterfaces(file)) {
       Optional<SourceFile> superFile = files().stream()
           .filter(candidate -> candidate.typeName().equals(superType))
           .findFirst();
-      // An escape-spelled declaration in the EXTENDED interface is
-      // invisible to the raw-view declaresQueryType scan below — fail
-      // closed for an escape-bearing super file.
+      // The per-super decision (the consult's per-deciding-file fold)
+      // lives in RepositoryEscapeResolution; the raw scan is a pure
+      // predicate, so its eager argument is behavior-identical.
       if (superFile.isPresent()
-          && (MintArbitrationImportGuards.unicodeEscapePresent(
-                  (SourceMetadataScanner) this, superFile.get())
-              || declaresQueryType(
+          && RepositoryEscapeResolution.superFileQueryShadow(
+              (SourceMetadataScanner) this, superFile.get(), superType,
+              RepositoryEscapeResolution.declaresQueryType(
                   SourceMetadataScannerFileExtracts.of(superFile.get())
                       .literalMaskedSource()))) {
         return true;
@@ -456,14 +371,10 @@ abstract class SourceMetadataScannerRepositoryLayer
   }
 
   /** Checks for a bare @Query spelling (not a qualified or lookalike name). */
-  // #300 RED visibility stub (behavior-neutral): package-private so the
-  // bare-spelling cells can pin the arm directly; no behavior change.
+  // The RED visibility stub stays as the test seam (the bare-spelling
+  // cells pin the arm through it); the decision lives in the
+  // repository helper.
   static boolean bareQuerySpelling(String block) {
-    // #300: the gate rides the shared occurrence matcher — the spaced bare
-    // spelling (`@ Query`) is token separation and admits exactly like the
-    // compact one, while a QUALIFIED spelling (`@demo.Query`, spaced or
-    // not) matches as a full name and never equals the bare key.
-    return annotationOccurrences(block, "Query").stream()
-        .anyMatch(occurrence -> annotationType(occurrence.source()).equals("Query"));
+    return RepositoryEscapeResolution.bareQuerySpelling(block);
   }
 }

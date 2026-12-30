@@ -51,11 +51,79 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
       InheritedShadowScope inheritedShadowScope,
       SourceFile file, String ownerTypeName, String block,
       String simpleName, Set<String> canonical, boolean headerScoped) {
+    return canonicalAnnotationOccurrences(scanner, OccurrenceQuery.memberLess(
+        inheritedShadowScope, file, ownerTypeName, block, simpleName,
+        canonical, headerScoped));
+  }
+
+  /**
+   * The walker's inputs (the parameter-record form — one object where
+   * the parameter list would otherwise grow per new consult input).
+   * {@code memberName} non-null threads the qualified-canonical GHOST
+   * guard into the walker's qualified arm — an escape-formed comment
+   * inside a method's TYPE-PARAMETER list stays a raw qualified
+   * occurrence while javac sees a comment; the parsed view must BACK
+   * it (the FULL canonical name matched, count-compared).
+   * {@code memberName} null takes the OWNER-ANCHORED form when the
+   * block is a header block (headerScoped + owner — the type's own
+   * annotations are the backing surface); every other member-less
+   * caller keeps the null lane (the off-lane residual).
+   */
+  record OccurrenceQuery(
+      InheritedShadowScope inheritedShadowScope,
+      SourceFile file, String ownerTypeName, String block,
+      String simpleName, Set<String> canonical, boolean headerScoped,
+      String memberName, String memberKind) {
+
+    /** The member-less form (header blocks take the owner-anchored lane at the walker). */
+    static OccurrenceQuery memberLess(
+        InheritedShadowScope scope, SourceFile file, String owner,
+        String block, String simpleName, Set<String> canonical,
+        boolean headerScoped) {
+      return new OccurrenceQuery(
+          scope, file, owner, block, simpleName, canonical, headerScoped,
+          null, null);
+    }
+  }
+
+  static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
+      SourceMetadataScanner scanner, OccurrenceQuery query) {
+    InheritedShadowScope inheritedShadowScope = query.inheritedShadowScope();
+    SourceFile file = query.file();
+    String ownerTypeName = query.ownerTypeName();
+    String block = query.block();
+    String simpleName = query.simpleName();
+    Set<String> canonical = query.canonical();
+    boolean headerScoped = query.headerScoped();
+    String memberName = query.memberName();
+    String memberKind = query.memberKind();
     List<AnnotationOccurrence> occurrences = annotationOccurrences(block, simpleName);
     if (occurrences.isEmpty()) {
       return List.of();
     }
     boolean canonicalImport = importedTypes(simpleName, file).stream().anyMatch(canonical::contains);
+    // The qualified ghost guard's lane: the MEMBER-ANCHORED form for
+    // member blocks (memberName non-null — the kind anchor passes the
+    // QUERY's memberKind: "method" from method-block callers, "field"
+    // from the field registry consult; an off-lane kind fails
+    // CLOSED — the raw extraction cannot carry generic constructors
+    // and the constructor lane is registry-only — the extraction
+    // barrier), the OWNER-ANCHORED form for HEADER blocks
+    // (headerScoped + owner — the type's own annotations are the
+    // header occurrence's backing surface). Escape-free files and
+    // null-scanner callers keep the pre-guard behavior exactly. The
+    // name list materializes only on the lane (the hot path — every
+    // escape-free call — never pays).
+    boolean qualifiedGhostLane = scanner != null
+        && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            scanner, file)
+        && (memberName != null
+            || (headerScoped && ownerTypeName != null));
+    java.util.List<String> occurrenceNames = qualifiedGhostLane
+        ? occurrences.stream()
+            .map(occurrence -> annotationType(occurrence.source()))
+            .toList()
+        : null;
     // #246 item B (the memberTypeShadowsImport pattern, JLS 6.4.1/6.3):
     // a simple spelling admits only when the name BINDS to the import
     // at the occurrence's scope. A MEMBER type with the annotation's
@@ -107,25 +175,87 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
                         scanner, file, ownerTypeName,
                         inheritedShadowScope == InheritedShadowScope.HEADER,
                         annotationType(occurrence.source()))
-                    == QualifiedCanonicalResolution.Verdict.NONE)
-            || annotationType(occurrence.source()).equals(simpleName) && canonicalImport
-                // #246 §CR1 P1 (CR-1/CR-2, JLS 6.3): headerScoped swaps
-                // the shadow scope for occurrences at a CLASS HEADER —
-                // a member namesake's scope (the class BODY) does not
-                // yet cover its own class header (JDK-4901280), so only proper
-                // ANCESTOR scopes shadow there; method-body, parameter-list
-                // and annotation-block occurrences keep the body scope
-                // (the original guard, K133).
-                && (ownerTypeName == null
-                    || !(headerScoped
-                        ? memberTypeShadowsImportForHeader(
-                            file, simpleName, ownerTypeName)
-                        : memberTypeShadowsImportFor(
-                            file, simpleName, ownerTypeName))
-                    && !inheritedMemberShadows(
-                        scanner, inheritedShadowScope, file,
-                        simpleName, ownerTypeName)))
+                    == QualifiedCanonicalResolution.Verdict.NONE
+                // The qualified GHOST guard: the parsed
+                // view must BACK the raw qualified occurrence on the
+                // escape lane — the FULL canonical name matched,
+                // count-compared; the member-anchored form for
+                // method blocks, the owner-anchored form for header
+                // blocks; off-lane callers keep the pre-guard
+                // behavior (the off-lane residual). The occurrence
+                // total covers EVERY spelling that binds to that
+                // import (r5093616169): the qualified spellings PLUS
+                // the simple spellings admitted on the simple-name
+                // branch's own conditions (a live simple @Path under
+                // the canonical import parses AS the canonical
+                // annotation — its parsed entry is spent on its own
+                // occurrence and never left over to back a qualified
+                // ghost beside it). The shadow consults mirror the
+                // simple branch verbatim: a namesake-bound simple
+                // spelling parses as the namesake, never the
+                // canonical, and must not count (the over-decline
+                // guard — a live qualified value keeps extracting
+                // ... beside it); this count reads headerScoped exactly
+                // as the simple branch does (it evaluates the OTHER
+                // occurrences' admission via the shared
+                // simpleSpellingBindsToImport helper — never the
+                // qualified occurrence's own root-shadow verdict,
+                // whose frozen inheritedShadowScope boundary stays
+                // untouched).
+                && (!qualifiedGhostLane
+                    || EscapeMemberCorrespondence
+                        .parsedQualifiedAnnotationBacksOccurrenceMemoized(
+                            scanner, file, ownerTypeName, memberName,
+                            memberKind,
+                            annotationType(occurrence.source()),
+                            (int) occurrenceNames.stream()
+                                .filter(name -> name.equals(
+                                    annotationType(occurrence.source()))
+                                    || simpleSpellingBindsToImport(
+                                        query, scanner, name, canonicalImport))
+                                .count())))
+            // The simple-name branch's admission rides the SAME
+            // binding predicate as the qualified guard's occurrence
+            // total — one source, never divergent.
+            || simpleSpellingBindsToImport(
+                query, scanner, annotationType(occurrence.source()),
+                canonicalImport))
         .toList();
+  }
+
+  /**
+   * The SIMPLE-SPELLING import-binding admission — the single source
+   * for BOTH the simple-name branch's own arm and the qualified ghost
+   * guard's occurrence total (one predicate, never divergent). TRUE
+   * when the spelling is the simple name, the canonical single-type
+   * import is present, and no member/inherited namesake shadows the
+   * import at the occurrence's scope. headerScoped swaps the shadow
+   * scope for occurrences at a CLASS HEADER (JLS 6.3, JDK-4901280): a
+   * member namesake's scope (the class BODY) does not yet cover its
+   * own class header, so only proper ANCESTOR scopes shadow there;
+   * method-body, parameter-list and annotation-block occurrences keep
+   * the body scope. INHERITED member types shadow the import too (JLS
+   * 6.4.1 precedence). A null ownerTypeName SKIPS the shadow guard
+   * (the caller's wrapper holds no owner; the admission keeps its
+   * unguarded answer).
+   */
+  private static boolean simpleSpellingBindsToImport(
+      OccurrenceQuery query, SourceMetadataScanner scanner,
+      String name, boolean canonicalImport) {
+    if (!name.equals(query.simpleName()) || !canonicalImport) {
+      return false;
+    }
+    if (query.ownerTypeName() == null) {
+      return true;
+    }
+    return !(query.headerScoped()
+            ? memberTypeShadowsImportForHeader(
+                query.file(), query.simpleName(), query.ownerTypeName())
+            : memberTypeShadowsImportFor(
+                query.file(), query.simpleName(), query.ownerTypeName()))
+        && !inheritedMemberShadows(
+            scanner, query.inheritedShadowScope(), query.file(),
+            query.simpleName(), query.ownerTypeName());
   }
 
   /**
@@ -379,133 +509,12 @@ static boolean hasModifier(String block, String modifier) {
    */
   static boolean cdiProducerAnnotation(
       SourceMetadataScanner scanner, SourceFile file,
-      String ownerTypeName, String block) {
-    // #246 §CR1 P4 (CR-6): ONE import parser for both decisions —
-    // importsCdiProducer tolerates whitespace before the ';' (its
-    // own `\s*;` tail); the old substring check disarmed the guard on the spaced
-    // spelling `import jakarta.enterprise.inject.* ;` and admitted a
-    // non-CDI producer (k143b's receipt: the lookalike candidate formed).
-    // The check also reads the literal-masked view — an in-literal import
-    // string ("import ... ;" inside a method body) cannot arm the guard.
-    // #300 CodeRabbit PR-#325 round-2 fold: the wildcard import spelling
-    // is ws-tolerant to match importsCdiProducer — a spaced
-    // `import jakarta . enterprise . inject . *;` must arm the shadow
-    // term exactly like the compact one, or a top-level Produces type
-    // would fail to disarm a spaced wildcard importer.
-    // #302 D5 (REVIEW_302_3 finding 2): the LITERAL-KEYWORD regex is
-    // DELETED — the wildcard arm delegates to the ONE tolerant parser
-    // (TextLayer05.wildcardCdiImporter), so the keyword-internal
-    // ignorable shapes stay consistent with importsCdiProducer BY
-    // CONSTRUCTION (never two tolerances for one decision).
-    boolean wildcardCdiImporter =
-        SourceMetadataScannerTextLayer05.wildcardCdiImporter(file);
-    boolean topLevelProduces = QualifiedCanonicalResolution
-        .cuTopLevelTypeNamed(file, "Produces");
-    // An INHERITED member type named Produces shadows BOTH import
-    // paths at once (JLS 6.4.1: inherited member types sit ABOVE a
-    // single-type import; BODY-scoped IncludingSelf — the producer
-    // METHOD's declaring type is the owner, so the owner's own
-    // single-level inherited members are in scope, JLS 6.3). An
-    // unresolvable level contributes NO names (the shadow cannot
-    // fire, the admit keeps its prior answer — never fabrication).
-    // Multi-level and implements-clause namesakes stay the
-    // FLPATH-5124 residual.
-    // The owner null-guard is the wrapper residual's direction: a
-    // null owner keeps the pre-guard admit (the guard is SKIPPED,
-    // the same skip memberTypeShadowsImportFor's callers always had
-    // for ownerless blocks; the null path is unreachable through
-    // ownerTypeFor today).
-    boolean shadowed = (ownerTypeName != null
-        && memberTypeShadowsImportFor(file, "Produces", ownerTypeName))
-        || (wildcardCdiImporter && topLevelProduces)
-        // The CROSS-FILE same-package arm — wildcard-only (an explicit
-        // canonical import stays authoritative over the namesake, the
-        // helper's internal gate).
-        || QualifiedCanonicalResolution
-            .crossFileSamePackageNamesakeShadowsWildcard(
-                wildcardCdiImporter, scanner, file)
-        || (scanner != null && ownerTypeName != null
-            && InheritedMemberNames.inheritedMemberTypeNames(
-                scanner, file, ownerTypeName, true).contains("Produces"));
-    // CodeRabbit round 1 (thread 4980952536): the occurrence search reads
-    // the RAW block — a nested VALUE occurrence `@Carrier(@Produces)`
-    // armed the admit (the K127h class). Mask the annotation arguments
-    // before the search (a direct `@Produces` keeps its name token after
-    // masking, so it still matches; the raw block stays unchanged for
-    // every other consumer).
-    String maskedBlock =
-        SourceMetadataScanner.maskAnnotationArguments(block);
-    return annotationOccurrences(maskedBlock, "Produces").stream()
-        .map(AnnotationOccurrence::source)
-        .map(SourceMetadataScanner::annotationType)
-        .anyMatch(annotation -> (CDI_PRODUCER_ANNOTATIONS.contains(annotation)
-                // The QUALIFIED canonical spelling counts as producer
-                // evidence only when its ROOT resolves to the package
-                // (JLS 6.5.2/6.5.5.1 — a member type named
-                // jakarta/javax in scope binds the qualified name
-                // through itself; the method is NOT a CDI producer).
-                // A simple-name Produces shadow does NOT reach this
-                // arm: the qualified spelling stays canonical.
-                && QualifiedCanonicalResolution
-                    .qualifiedCanonicalRootShadowVerdict(
-                        scanner, file, ownerTypeName, false, annotation)
-                    == QualifiedCanonicalResolution.Verdict.NONE)
-            || annotation.equals("Produces") && importsCdiProducer(file)
-                && !shadowed
-                // A single-static import resolving to a member
-                // annotation named Produces binds the simple name
-                // ABOVE the on-demand import (JLS 6.4.1) — decline the
-                // CDI admit (a resolved static FIELD named Produces
-                // does not veto, JLS 6.5.2; the qualified spelling is
-                // the contains arm above and never reaches here). A
-                // single-type import of the same simple name beside
-                // the static form is a JLS 7.5.1 compile-time error,
-                // so the conjunct never sees a legal explicit-import
-                // shape it could over-veto (k190's own receipt).
-                && !(scanner != null
-                    && MintArbitrationImportGuards.fileScoped(
-                        scanner, file, "Produces", "staticProducesShadow",
-                        () -> MintArbitration.staticImportShadowsSimpleName(
-                            scanner, file, "Produces")))
-                // A potentially relevant UNESCAPED import line the
-                // bounded parsers DROPPED (a malformed body, or an
-                // unterminated line at EOF) is never proof the simple
-                // Produces is unshadowed — decline the admit.
-                && !MintArbitration.unparsedImportMentions(scanner, file, "Produces")
-                // DECLINE CORRECTION: the WILDCARD-DEPENDENT
-                // admit declines on an escape-bearing requesting file —
-                // the BLANKET view, mirroring the arbiter's own
-                // always-run conjunct at wildcardSimpleNameAdmitted's
-                // tail: an escape-folded
-                // single-type import naming Produces is invisible to
-                // every raw conjunct here (the relevance check, the
-                // shadow arms, and the unparsed probe all read the
-                // unfolded text), so the admit would mint a producer
-                // whose binding an escaped import owns. The
-                // wildcard-dependency is INLINED with the MEMOIZED
-                // escape guard FIRST, for cost: the conjunct's OWN
-                // added cost is zero on
-                // escape-free files (the memoized guard short-circuits
-                // before the explicit check; the arm's pre-existing
-                // conjuncts — importsCdiProducer, unparsedImportMentions
-                // — still run per occurrence exactly as before, and the
-                // explicit check follows that same per-occurrence
-                // shape, running only on escape-bearing files — the
-                // rare lane); an explicit
-                // canonical import is provable textually and stays
-                // UNGATED (JLS 6.4.1). The QUALIFIED
-                // contains arm consults QCR, whose own escape decline
-                // (the facts-gated view, the consult's first conjunct)
-                // owns that arm's fail-close. NO scanner-null gate: the
-                // guard reads the
-                // FILE's raw source, so the degradation call shape
-                // fail-closes too. The over-decline is BY DESIGN (a
-                // missed admit, never a false DEFINITE).
-                && !(MintArbitrationImportGuards.unicodeEscapePresent(
-                        scanner, file)
-                    && wildcardCdiImporter
-                    && !SourceMetadataScannerTextLayer05
-                        .explicitCdiProducerImport(file)));
+      String ownerTypeName, String memberName, String block) {
+    // The admission decision lives in the focused collaborator (the
+    // lint budget's TL12 split); this delegate preserves the
+    // established call seam for the layer's callers.
+    return CdiProducerAdmission.cdiProducerAnnotation(
+        scanner, file, ownerTypeName, memberName, block);
   }
 
 static String selectedValue(String args, String attribute) {

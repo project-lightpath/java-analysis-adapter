@@ -84,6 +84,22 @@ final class JavacSourceSymbolIndex {
   private final long wallMillis;
   private final long peakHeapBytes;
 
+  /** The compiled-unit paths, absolute-normalized (retained from the
+   *  build's unit list; empty on a failed build — the belt beside
+   *  the buildFailed() conjunct of the consult's gate). */
+  private final java.util.Set<Path> compiledUnits;
+
+  /**
+   * TRUE when the compile's captured
+   * ERROR count reached the raised reporting bound — past it the
+   * per-file error capture is incomplete again (the default-limit
+   * defect the bound exists to close), so the consult keeps every
+   * decline for that compile. Never fires on any scan the source
+   * roots realistically admit; the belt exists so the defect cannot
+   * silently re-manifest past the bound.
+   */
+  private final boolean diagnosticsTruncated;
+
   private JavacSourceSymbolIndex(
       Map<Path, List<TypeInfo>> typesByFile,
       Map<String, List<TypeInfo>> typesByCanonical,
@@ -93,7 +109,9 @@ final class JavacSourceSymbolIndex {
       Map<Path, List<String>> errorCodesByFile,
       Map<Path, List<ErrorCodeRow>> errorLinesByFile,
       long wallMillis,
-      long peakHeapBytes) {
+      long peakHeapBytes,
+      java.util.Set<Path> compiledUnits,
+      boolean diagnosticsTruncated) {
     this.typesByFile = typesByFile;
     this.typesByCanonical = typesByCanonical;
     this.typesByBinary = typesByBinary;
@@ -103,6 +121,8 @@ final class JavacSourceSymbolIndex {
     this.errorLinesByFile = errorLinesByFile;
     this.wallMillis = wallMillis;
     this.peakHeapBytes = peakHeapBytes;
+    this.compiledUnits = compiledUnits;
+    this.diagnosticsTruncated = diagnosticsTruncated;
   }
 
   /**
@@ -143,6 +163,32 @@ final class JavacSourceSymbolIndex {
     }
     return typesByFile.getOrDefault(
         sourceFile.toAbsolutePath().normalize(), List.of());
+  }
+
+  /**
+   * TRUE when the path was one of the index's compiled units — the
+   * POSITIVE membership conjunct of the consult's gate
+   * (errorCodesFor-emptiness alone cannot distinguish a CLEAN file
+   * from an UNSEEN one; a failed build retains the empty set).
+   */
+  boolean compiledUnit(Path sourceFile) {
+    if (sourceFile == null) {
+      return false;
+    }
+    return compiledUnits.contains(
+        sourceFile.toAbsolutePath().normalize());
+  }
+
+  /**
+   * TRUE when the captured ERROR
+   * count reached the raised reporting bound — the compile's
+   * diagnostics are then incomplete and per-file
+   * {@link #errorCodesFor} emptiness no longer establishes a clean
+   * unit. Consulted by the escape-resolution lift gate as the
+   * truncation belt.
+   */
+  boolean diagnosticsTruncated() {
+    return diagnosticsTruncated;
   }
 
   /** Returns the annotations declared in one package-info.java unit. */
@@ -326,13 +372,24 @@ final class JavacSourceSymbolIndex {
       Map<Path, List<String>> errorCodesByFile = new LinkedHashMap<>();
       Map<Path, List<ErrorCodeRow>> errorLinesByFile = new LinkedHashMap<>();
       IndexRenderer.recordErrorCodesByFile(captured, errorCodesByFile, errorLinesByFile);
+      // the truncation belt — the
+      // raised reporting bound makes the per-file capture complete up
+      // to it; reaching the bound means the tail was cut again.
+      boolean truncated = captured.stream()
+          .filter(row -> row.getKind() == Diagnostic.Kind.ERROR)
+          .count() >= MAXERRS;
       Extractor extractor = new Extractor(
           Trees.instance(task), task.getElements(), task.getTypes());
       for (CompilationUnitTree unit : parsed) {
         extractor.scan(unit, null);
       }
       JavacSourceSymbolIndex index =
-          extractor.finish(diagnostics, errorCodesByFile, errorLinesByFile, startNano,
+          extractor.finish(diagnostics, errorCodesByFile, errorLinesByFile,
+              unitFiles.stream()
+                  .map(path -> path.toAbsolutePath().normalize())
+                  .collect(java.util.stream.Collectors.toUnmodifiableSet()),
+              truncated,
+              startNano,
               Math.max(heapBefore, heapUsed()));
       COMPILATIONS.incrementAndGet();
       return index;
@@ -348,6 +405,20 @@ final class JavacSourceSymbolIndex {
     classpath.add(context.applicationClasses());
     return List.of(
         "-proc:none",
+        // collect EVERY error (the
+        // default 100-error reporting limit silently read post-limit
+        // units as clean) and force flow for every unit despite
+        // errors (the default stop skips flow once any attribution
+        // error exists, hiding OTHER units' flow errors). Probed
+        // under BOTH pinned JDKs (17.0.21.1, 25.0.5.1) through the
+        // index's own call shape. An option a future JDK rejects
+        // throws at task.parse() inside build()'s RuntimeException
+        // catch — index_build_error — the fail-visible degradation
+        // the AGENTS visibility rule requires (probed: invalid
+        // -XDshould-stop values throw IllegalArgumentException from
+        // CompileState.valueOf).
+        "-Xmaxerrs", Integer.toString(MAXERRS),
+        "-XDshould-stop.ifError=FLOW",
         "-encoding", "UTF-8",
         "--release", Integer.toString(release),
         "-classpath", String.join(File.pathSeparator,
@@ -356,12 +427,23 @@ final class JavacSourceSymbolIndex {
         "-d", classesDir.toString());
   }
 
+  /** The raised reporting bound: javac's default 100
+   *  truncated silently; the belt {@link #diagnosticsTruncated()}
+   *  guards the tail past this bound. 10,000 bounds the retained
+   *  diagnostic rows (the renderer keeps every captured error) at a
+   *  few MB in the 1.5 GB-per-slot lane while exceeding any
+   *  legitimate scan's error count by two orders of magnitude; a
+   *  compile past it keeps every decline (the belt), never a silent
+   *  truncation. */
+  private static final int MAXERRS = 10_000;
+
   private static JavacSourceSymbolIndex failed(
       List<IndexDiagnostic> diagnostics, long startNano, long heapBefore) {
     return new JavacSourceSymbolIndex(
         Map.of(), Map.of(), Map.of(), Map.of(), List.copyOf(diagnostics), Map.of(),
         Map.of(),
-        elapsedMillis(startNano), Math.max(heapBefore, heapUsed()));
+        elapsedMillis(startNano), Math.max(heapBefore, heapUsed()),
+        java.util.Set.of(), true);
   }
 
   private static long elapsedMillis(long startNano) {
@@ -700,6 +782,8 @@ final class JavacSourceSymbolIndex {
     JavacSourceSymbolIndex finish(
         List<IndexDiagnostic> diagnostics, Map<Path, List<String>> errorCodesByFile,
         Map<Path, List<ErrorCodeRow>> errorLinesByFile,
+        java.util.Set<Path> compiledUnits,
+        boolean diagnosticsTruncated,
         long startNano, long peakHeap) {
       List<TypeInfo> all = typesByFile.values().stream()
           .flatMap(List::stream)
@@ -714,7 +798,9 @@ final class JavacSourceSymbolIndex {
           copyOfLists(packageAnnotationsByFile), List.copyOf(diagnostics),
           copyOfCodeLists(errorCodesByFile),
           JavacMemberDiagnostics.copyOfRows(errorLinesByFile),
-          elapsedMillis(startNano), peakHeap);
+          elapsedMillis(startNano), peakHeap,
+          java.util.Set.copyOf(compiledUnits),
+          diagnosticsTruncated);
     }
 
     /** Deep-copies the per-file error-code lists (no live aliases escape). */

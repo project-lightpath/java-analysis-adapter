@@ -126,11 +126,56 @@ final class AnnotationSurfaceWildcard {
                       scanner, file, owner,
                       row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER,
                       type)
-                  == QualifiedCanonicalResolution.Verdict.NONE)) {
+                  == QualifiedCanonicalResolution.Verdict.NONE
+              // The type-parameter GHOST guard: the parsed
+              // view must BACK the raw qualified occurrence — the FULL
+              // canonical name matched, count-compared; the ghost's
+              // arguments never mint as trusted values.
+              && qualifiedOccurrenceBacked(
+                  scanner, row, file, owner, method, rawBlock, type))) {
         result.add(occurrence.arguments());
       }
     }
     return result;
+  }
+
+  /**
+   * The qualified GHOST guard's per-name verdict (r5091169501;
+   * extracted from {@code ladderTrustedArguments} by the lint
+   * budget): TRUE when the raw qualified
+   * occurrence is BACKED by the mirror's parsed view — the FULL
+   * canonical name matched, count-compared, MEMBER-ANCHORED for method
+   * rows, OWNER-ANCHORED for class-header rows (method null — the
+   * type's own annotations are the header occurrence's backing
+   * surface). Escape-free files, null-scanner callers, and off-lane
+   * shapes keep the pre-guard behavior exactly (TRUE — the guard
+   * never declines off-lane).
+   */
+  private static boolean qualifiedOccurrenceBacked(
+      SourceMetadataScanner scanner,
+      AnnotationSurfaceRegistry.AnnotationSurfaceRow row,
+      SourceMetadataScannerState.SourceFile file, String owner,
+      SourceMetadataScannerState.MethodInfo method, String rawBlock,
+      String qualifiedName) {
+    if (scanner == null
+        || !MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            scanner, file)
+        || (method == null
+            && !(row.scope() == AnnotationSurfaceRegistry.Scope.CLASS_HEADER
+                && owner != null))) {
+      return true;
+    }
+    int qualifiedCount = (int) SourceMetadataScanner
+        .annotationOccurrences(rawBlock, row.simpleName()).stream()
+        .filter(occurrence -> SourceMetadataScanner
+            .annotationType(occurrence.source()).equals(qualifiedName))
+        .count();
+    return EscapeMemberCorrespondence
+        .parsedQualifiedAnnotationBacksOccurrenceMemoized(
+            scanner, file, owner,
+            method == null ? null : method.name(),
+            method == null ? null : "method", qualifiedName,
+            qualifiedCount);
   }
 
   /**

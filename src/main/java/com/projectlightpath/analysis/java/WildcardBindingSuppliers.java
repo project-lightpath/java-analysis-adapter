@@ -127,6 +127,17 @@ final class WildcardBindingSuppliers {
     List<SourceMetadataScannerState.TypeInfo> memberTypes =
         memberTypesOfName(prefixType.file(), prefixType.declaredName(),
             simpleName);
+    if (memberTypes.isEmpty()
+        && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            scanner, prefixType.file())) {
+      // The holder-file fail-close (the escape-blind member view): a
+      // body-escape-bearing holder file blinds the raw member-kind
+      // walk — the field-form conclusion is a guess, so the kind
+      // gate abstains (UNKNOWN), never a field-form classification
+      // over an unprovable member view. The poison wrapper carries
+      // the abstention to every definite exit.
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
     if (memberTypes.size() > 1) {
       // Illegal Java (scanned textually past the duplicate): the
       // fail-closed divergence from the reference's anyMatch.
@@ -232,6 +243,19 @@ final class WildcardBindingSuppliers {
     List<SourceMetadataScannerState.TypeInfo> inheritedTypes =
         memberTypesOfName(resolved.file(), resolved.declaredName(),
             simpleName);
+    // The superclass fail-close: an escape-bearing super file blinds
+    // the raw member-kind walk — the MEMBER NAMES and the discipline
+    // text (modifiers, kind keywords) are both raw reads, so an
+    // empty member list AND a visible member whose declaration text
+    // carries escapes are both unprovable views. The kind gate
+    // abstains (UNKNOWN), never a classification over an unprovable
+    // member view. The poison wrapper carries the abstention to
+    // every definite exit (the direct-member arm's own fail-close
+    // precedent one level up).
+    if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            scanner, resolved.file())) {
+      return KindDecision.of(StaticImportKind.UNKNOWN);
+    }
     if (inheritedTypes.size() > 1) {
       return KindDecision.of(StaticImportKind.UNKNOWN);
     }

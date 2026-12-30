@@ -23,8 +23,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "17587f48e16d0bc33a2bfc5e68fa1c607ab45864f188a7945fb3184c53230428",
-        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers is the PMD-forced split of the kind gate from WildcardBindingUniverse (the reference ISR split precedent) - the single-static-import tri-state, the prefix/hierarchy/inherited consults, and the field-declarator grammar are one consult surface over one input shape; the metrics are the class's creation measurements. Re-derived at total CC=233 after the #439 CR1 round (the textual-retain arm's addTextualSupplierReasones extraction). Re-derived at total CC=242 after the CR2 retry (the shared sentinelSupplies extraction; the class entry carries the total-CC identity, the method entry the prefixHierarchy finding). Re-derived at total CC=235 after the CR2b single-owner refactor (the predicate moved to the ImportFact record)."
+        "fingerprint": "d7bafbd8354eaa88bc59fe7a1bcc4a2a0fbfdcec694881044e127e282de97976",
+        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers is the PMD-forced split of the kind gate from WildcardBindingUniverse (the reference ISR split precedent) - the single-static-import tri-state, the prefix/hierarchy/inherited consults, and the field-declarator grammar are one consult surface over one input shape; the metrics are the class's creation measurements. Re-derived at total CC=233 after the #439 CR1 round (the textual-retain arm's addTextualSupplierReasones extraction). Re-derived at total CC=242 after the CR2 retry (the shared sentinelSupplies extraction; the class entry carries the total-CC identity, the method entry the prefixHierarchy finding). Re-derived at total CC=235 after the CR2b single-owner refactor (the predicate moved to the ImportFact record). Re-derived at total CC=237 over the round-19 holder-file fail-close (the escape-blind member-kind abstain, one decision point beside the memberTypes emptiness arm). Re-derived at total CC=238 over the round-20 superclass belt (the isEmpty gate dropped — the raw member view is unprovable in general; decline-direction). Supersedes the CC=235 row."
       },
       {
         "classification": "maintainability",
@@ -43,8 +43,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "35c2130ccf19d74f6c54f692e1984c0fef54878f0d310383d1edc5e9041e11a3",
-        "rationale": "The WBR GodClass entry re-derived at WMC=121 over the escape gate's facts-gated swap (the crude facts==null conjunct replaced by the shared predicate call) - the all-static ladder seam at the identity-collapse metrics; the degenerate TCC class (0.000%) unchanged in kind. Supersedes the WMC=122 row."
+        "fingerprint": "2d87eab7f61d5f6ba5f3efba1eb97c130bd25716e443695db2976adf4110493b",
+        "rationale": "The WBR GodClass entry re-derived at WMC=127, ATFD=12 over the round-21 count correspondence (the widened simple-name occurrence count and the kind/owner anchor threading at the head gate's ghost conjunct) - the all-static ladder seam at the identity-collapse metrics; the degenerate TCC class (0.000%) unchanged in kind. Supersedes the WMC=126 row."
       },
       {
         "classification": "maintainability",
@@ -73,8 +73,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "55768a7a426d79178a667f235640296d8f1b797973c103bcc00f95f3a3a7b805",
-        "rationale": "adjudicateRaw's NPath re-derived over the swap - the ladder's composition matrix over the merged import views; the interaction surface the review rounds re-derived cell-by-cell."
+        "fingerprint": "5a993e35661dd1fbbcb69896a1a13d284fc502947e5c9d3822d108cd31868458",
+        "rationale": "adjudicateRaw's NPath re-derived at 153125 over the round-21 count correspondence (the widened simple-name occurrence count and the kind anchor at the head gate's ghost conjunct) - the ladder's composition matrix over the merged import views, the same re-derivation chain the 103973-row receipts. Supersedes the 103973 row."
       },
       {
         "classification": "maintainability",
@@ -95,11 +95,6 @@
         "classification": "maintainability",
         "fingerprint": "59d240457912d6548f1980c6ae62b3436b2350725838b4acaf796404db8396b8",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
-      },
-      {
-        "classification": "maintainability",
-        "fingerprint": "5b6b7b2f4492f6635e5c446c3766c2469d50c818ebd2e17c02740da5c41d09d5",
-        "rationale": "The SourceMetadataScannerRepositoryLayer GodClass metric re-derived at WMC=76 over the round-14 static-Query consult (the wildcard fallback's fileScoped-wrapped shadow check and the abstention reach's static term) - the same @Query admission seam the WMC=74 row receipts. Supersedes the WMC=74 row."
       },
       {
         "classification": "maintainability",
@@ -128,13 +123,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "846fd050dc6412f1544bee49d0072db900bf0a8828b55271e1d342fb38cba704",
-        "rationale": "adjudicateRaw's cognitive complexity re-derived at 40 (was 36) over the origin/main merge (the ImportTree facts arm's union in the import views) plus the import-arm escape gate's facts-grounded conjunct — the importConflictState extraction's composition, the ladder's reviewable rungs. Supersedes both sides' 36 rows."
+        "fingerprint": "3af11ec8f55d08f28ff22421e6fad769efd32f9f74794d9bcf9285fe85516591",
+        "rationale": "adjudicateRaw's cognitive complexity re-derived at 47 over the round-21 count correspondence (the widened simple-name occurrence count and the kind anchor at the head gate's ghost conjunct) - the ladder's reviewable rungs, the same re-derivation chain the 45-row receipts. Supersedes the 45 row."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "89fc8cf239022fc1ade6de3865c911e973116506dd673552e407a23fcc186d51",
-        "rationale": "The WBR class-level cyclomatic entry (121) re-derived over the escape gate's swap - the same all-static ladder seam the GodClass row receipts; the method-level rows carry the per-method detail."
+        "fingerprint": "ff27424d98d7d66b58264fccfbbe942e6cb99f8a52d67539f673c8999781dfd3",
+        "rationale": "The WBR class-level cyclomatic entry re-derived at 127 over the round-21 count correspondence - the same all-static ladder seam the GodClass row receipts; the method-level rows carry the per-method detail. Supersedes the 126 row."
       },
       {
         "classification": "maintainability",
@@ -188,8 +183,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "b7d31edf1198542e313c5c0a82a8a85c4a637b7dc97c029e44d574b1721f533d",
-        "rationale": "adjudicateRaw's cyclomatic re-derived over the swap (the gate's conjunct count changed) - same shape as the cognitive entry."
+        "fingerprint": "dfc51145a02280bd12e48203819083711a3a6253a6de79d57b53f2e4e2b1aea7",
+        "rationale": "adjudicateRaw's cyclomatic re-derived at 34 over the round-21 count correspondence (the widened simple-name occurrence count and the kind anchor at the head gate's ghost conjunct) - same shape as the cognitive entry, the same re-derivation chain the 33-row receipts. Supersedes the 33 row."
       },
       {
         "classification": "maintainability",
@@ -248,8 +243,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "ff0d310eb329c3c0bdde6167a68d6d5f9aa90ebc3e40f79b0b94f43ccf0851d3",
-        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers' prefixHierarchyKindResolving - the prefix hierarchy kind consult (the single-static tri-state's resolution walk; the same one-consult-surface receipt as the class entry). CC 18, first baselined at the #439 CR1 round's re-derivation pass: the method is UNTOUCHED by the round (a pre-existing metric; the prior baseline carried only the class-level entry - this fills the gap the round's fingerprint recomputation exposed)."
+        "fingerprint": "89b597f79f56e0343d774a8253053d26d597e713120365c29a974745ed9d0e89",
+        "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers' prefixHierarchyKindResolving - the prefix hierarchy kind consult (the single-static tri-state's resolution walk; the same one-consult-surface receipt as the class entry). CC 18, first baselined at the #439 CR1 round's re-derivation pass: the method is UNTOUCHED by the round (a pre-existing metric; the prior baseline carried only the class-level entry - this fills the gap the round's fingerprint recomputation exposed). Re-derived at cyclomatic 19 over the round-20 superclass belt (the isEmpty gate dropped; the cognitive-20 finding retired by the same change). Supersedes the pre-belt row."
       }
     ],
     "includeTests": false,

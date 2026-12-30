@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
@@ -120,6 +121,7 @@ final class WildcardBindingSkeletonTest {
    * compilation unit.
    */
   private JavacSourceSymbolIndex seamMirror(Path fixtureRoot) {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     return JavacSourceSymbolIndex.of(seamContext(fixtureRoot)).orElseThrow();
   }
 
@@ -2209,5 +2211,704 @@ final class WildcardBindingSkeletonTest {
             + "ambiguity surfaces at the fact channel too — BOTH "
             + "visibility channels carry the decline, never a fabricated "
             + "PROVEN value");
+  }
+
+  /**
+   * The RESOLUTION twin of {@code escapedStaticImportBesideSingleTypeDeclinesAtTheSeam} : the escaped static
+   * import becomes LEGAL — the holder declares a nested annotation
+   * type {@code Path} (the parent's {@code com.other.Path} holder is
+   * rejected by javac itself), and the single-type import beside it
+   * is DROPPED (a resolved single-static import beside a single-type
+   * import of the same simple name is a JLS 7.5.1/7.5.3 compile
+   * error — the shape cannot be both "BesideSingleType" and CLEAN).
+   * The CU compiles CLEAN (the jakarta types are in-scan stubs), so
+   * the seam resolves the static import's PROVEN shadow over the
+   * on-demand supply (JLS 6.4.1) — a BINDING verdict, never the
+   * kind-consult abstention.
+   */
+  @Test
+  void escapedStaticImportResolvesAtTheSeam() throws IOException {
+    Path root = root("escaped-static-resolves");
+    write(root, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "jakarta/ws/rs/GET.java",
+        "package jakarta.ws.rs;\npublic @interface GET { }\n");
+    write(root, "com/other/Holder.java",
+        "package com.other;\n"
+            + "public class Holder {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    write(root, "demo/Usage.java", usage(
+        "import jakarta.ws.rs.*;\n"
+            + "import static com.other.Holder.\\u0050ath;\n"));
+    SemanticCallFacts facts = quarkusRoutes(temp, root);
+    WildcardBindingResolution.Adjudication adjudication =
+        seamAdjudication(root);
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "compile-health premise: the escaped static import DECODES to the "
+            + "legal import static com.other.Holder.Path (JLS 3.3) — the "
+            + "CU compiles CLEAN");
+    assertEquals(WildcardBindingResolution.Verdict.SHADOWED,
+        adjudication.verdict(),
+        "the seam resolves the static import's PROVEN shadow over the "
+            + "on-demand supply (JLS 6.4.1) — a binding verdict, never the "
+            + "kind-consult abstention; adjudication: " + adjudication);
+    assertTrue(adjudication.reasons().stream()
+            .noneMatch(reason ->
+                reason.startsWith("static_import_kind_unresolved")),
+        "the kind consult RESOLVES the decoded import — no kind-consult "
+            + "abstention rides the slot; reasons: " + adjudication.reasons());
+    // The resolved shadow OWNS the method's @Path binding (Holder.Path,
+    // not jakarta's) — the method route legitimately drops; the class
+    // route stays via its QUALIFIED @jakarta.ws.rs.Path mapping. The
+    // parent cell's [/api/items] observable is the ABSTENTION lane's
+    // (values admitted under ambiguity); this is the RESOLVED lane's.
+    assertRoutePaths(facts, CALLEE, List.of("/api"));
+    // The compile premise the resolved lane rests on: the mirror
+    // COMPILED the unit and it is CLEAN (the escaped static import
+    // decodes; the jakarta stubs resolve through the wildcard).
+    assertTrue(seamMirror(root).compiledUnit(
+            root.resolve("demo/Usage.java"))
+            && seamMirror(root).errorCodesFor(
+                root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+                .isEmpty(),
+        "compile-health premise: the resolved lane's unit is CLEAN");
+  }
+
+  /**
+   * an escape-formed block comment
+   * (backslash-u002f backslash-u002a opening, backslash-u002a
+   * backslash-u002f closing — the fixture text block carries the
+   * literal escape sequences) hides the ghost occurrence from javac
+   * but not from the raw masker — the text is a COMMENT to javac
+   * (probed: the CU compiles CLEAN with only
+   * {@code @jakarta.ws.rs.GET} live) yet stays a raw simple
+   * occurrence. The head guard must not hand comment text the
+   * PROVEN_CANONICAL exit: the lift requires a parse-backed check
+   * that each raw occurrence corresponds to a javac-parsed
+   * annotation; the ghost has none.
+   */
+  @Test
+  void escapeFormedCommentGhostDoesNotReceiveProvenCanonical()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = root("escape-formed-comment-ghost");
+    write(root, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "jakarta/ws/rs/GET.java",
+        "package jakarta.ws.rs;\npublic @interface GET { }\n");
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
+        public class Usage {
+          int \\u0061ux = 1;
+          \\u002f\\u002a @Path("/ghost") \\u002a\\u002f
+          @jakarta.ws.rs.GET public String h(String r) { return r; }
+        }
+        """);
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "compile-health premise: the ghost @Path is javac comment "
+            + "text — only @jakarta.ws.rs.GET is live and the CU is "
+            + "CLEAN");
+    WildcardBindingResolution.Adjudication adjudication =
+        seamAdjudication(root);
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "comment text never receives PROVEN_CANONICAL — the raw "
+            + "occurrence has no javac-parsed backing; adjudication: "
+            + adjudication);
+    assertTrue(adjudication.reasons().contains("unicode_escape_present"),
+        "the decline is VISIBLE at the escape channel; reasons: "
+            + adjudication.reasons());
+    // The benign-escape control: a LIVE @Path occurrence on the same
+    // escaped shape is parse-backed and KEEPS the PROVEN exit — the
+    // correspondence check never over-declines benign escapes. Driven
+    // on the PRODUCTION member-anchored shape (the method row's Site
+    // carries the method): a null-member site is the class-header
+    // lane's shape, whose backing is TYPE-LEVEL only — the live METHOD
+    // occurrence is out of that lane's anchor by design.
+    Path controlRoot = root("escape-formed-comment-ghost-control");
+    write(controlRoot, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(controlRoot, "jakarta/ws/rs/GET.java",
+        "package jakarta.ws.rs;\npublic @interface GET { }\n");
+    write(controlRoot, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
+        public class Usage {
+          int \\u0061ux = 1;
+          @Path("/real") @jakarta.ws.rs.GET public String h(String r) { return r; }
+        }
+        """);
+    SourceMetadataScanner controlScanner =
+        new SourceMetadataScanner(seamContext(controlRoot));
+    SourceMetadataScannerState.SourceFile controlFile =
+        controlScanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo controlMethod =
+        SourceMetadataScanner.methods(controlFile).stream()
+            .filter(m -> m.name().equals("h")).findFirst().orElseThrow();
+    assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(
+                controlScanner, controlFile, "demo.Usage",
+                controlMethod.annotationBlock(), false, false, controlMethod),
+            "Path", AnnotationSurfaceRegistry.canonicalSet(
+                AnnotationSurfaceRegistry.row(
+                    AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path")))
+            .verdict(),
+        "the benign-escape control keeps the PROVEN exit — the live "
+            + "occurrence is parse-backed on the member-anchored shape");
+  }
+
+  /**
+   * The member-anchored ghost pin (the seam's discriminating cell):
+   * a LIVE parsed annotation on a SIBLING method never backs a ghost
+   * in another method's region — the pre-fix owner-anchored any-match
+   * would have borrowed the sibling's backing (the false-DEFINITE
+   * direction); the member anchor reads the SITE's own member. The
+   * ghost site declines; the live sibling's own site keeps the
+   * PROVEN exit.
+   */
+  @Test
+  void memberAnchoredGhostNeverBorrowsASiblingsParsedAnnotation()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = root("ghost-member-anchored");
+    write(root, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "jakarta/ws/rs/GET.java",
+        "package jakarta.ws.rs;\npublic @interface GET { }\n");
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
+        public class Usage {
+          int \\u0061ux = 1;
+          @Path("/real") @jakarta.ws.rs.GET public String h(String r) { return r; }
+          \\u002f\\u002a @Path("/ghost") \\u002a\\u002f
+          @jakarta.ws.rs.GET public String g(String r) { return r; }
+        }
+        """);
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "compile-health premise: the ghost @Path is javac comment "
+            + "text — the CU is CLEAN");
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(seamContext(root));
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo ghostMethod =
+        SourceMetadataScanner.methods(file).stream()
+            .filter(m -> m.name().equals("g")).findFirst().orElseThrow();
+    // The ghost site: the raw block carries ONLY the ghost occurrence
+    // (raw count 1 — a file-scope block would pool the live sibling's
+    // occurrence into raw count 2 and the test could pass with the
+    // pooling regression present); the site's member is the ghost's
+    // own — the sibling's parsed @Path must NOT back it.
+    WildcardBindingResolution.Adjudication ghost =
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(
+                scanner, file, "demo.Usage",
+                "\\u002f\\u002a @Path(\"/ghost\") \\u002a\\u002f",
+                false, false, ghostMethod),
+            "Path", AnnotationSurfaceRegistry.canonicalSet(
+                AnnotationSurfaceRegistry.row(
+                    AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path")));
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        ghost.verdict(),
+        "the member-anchored guard declines the ghost — the sibling's "
+            + "parsed backing is out of scope; adjudication: " + ghost);
+    assertTrue(ghost.reasons().contains("unicode_escape_present"),
+        "the decline rides the escape channel; reasons: " + ghost.reasons());
+    // The live sibling's own site (member-scoped block): its
+    // occurrence is parse-backed and the PROVEN exit stands.
+    SourceMetadataScannerState.MethodInfo liveMethod =
+        SourceMetadataScanner.methods(file).stream()
+            .filter(m -> m.name().equals("h")).findFirst().orElseThrow();
+    WildcardBindingResolution.Adjudication live =
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(
+                scanner, file, "demo.Usage", liveMethod.annotationBlock(),
+                false, false, liveMethod),
+            "Path", AnnotationSurfaceRegistry.canonicalSet(
+                AnnotationSurfaceRegistry.row(
+                    AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path")));
+    assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        live.verdict(),
+        "the live member's own site keeps the PROVEN exit — its "
+            + "occurrence is parse-backed; adjudication: " + live);
+  }
+
+  /**
+   * Round 23, r5093616169 (the qualified ghost's count
+   * correspondence): a LIVE simple {@code @Path} never BACKS a
+   * qualified comment ghost. The qualified occurrence's raw count
+   * must include every simple-name spelling that binds to that
+   * import (the simple branch's own admission conditions), so the
+   * type-parameter ghost beside the live simple reads raw=2 vs
+   * parsed=1 and the qualified arm declines — only "/live"
+   * extracts. Compile-truth premise: the ghost is escape-formed
+   * comment text inside the type-parameter list and the unit is
+   * CLEAN.
+   */
+  @Test
+  void liveSimpleNeverBacksAQualifiedTypeParamGhost() throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = root("ghost-qualified-beside-live-simple");
+    write(root, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        public class Usage {
+          int \\u0061ux = 1;
+          @Path("/live")
+          public <T extends \\u002f\\u002a @jakarta.ws.rs.Path("/ghost") \\u002a\\u002f Object> T h() { return null; }
+        }
+        """);
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "compile-health premise: the qualified ghost is javac comment "
+            + "text — the CU is CLEAN; the decline the cell pins is the "
+            + "qualified ghost guard's, not the degradation lane's");
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(seamContext(root));
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo h =
+        SourceMetadataScanner.methods(file).stream()
+            .filter(m -> m.name().equals("h")).findFirst().orElseThrow();
+    AnnotationSurfaceRegistry.AnnotationSurfaceRow row =
+        AnnotationSurfaceRegistry.row(
+            AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path");
+    List<String> values = AnnotationSurfaceRegistry.pathValuesFromArguments(
+        AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
+            scanner, row, file, scanner.ownerTypeFor(file, h),
+            h.annotationBlock(), h.name(), "method"));
+    assertEquals(List.of("/live"), values,
+        "the live simple @Path extracts; the qualified ghost beside it "
+            + "has no parsed counterpart once the simple spelling "
+            + "counts toward the occurrence total — never \"/ghost\" "
+            + "over comment text; values: " + values);
+  }
+
+  /**
+   * Round 23, r5093616169 (the shadow-guard necessity): a simple
+   * {@code @Path} bound to a MEMBER NAMESAKE (JLS 6.4.1 — the member
+   * type shadows the single-type import) does NOT count toward the
+   * qualified occurrence's total — javac parses it as the namesake,
+   * never the canonical annotation. The live qualified spelling keeps
+   * extracting on its own parsed backing (raw=1 vs parsed=1); only
+   * "/q" extracts. An unconditional simple-spelling count would read
+   * raw=2 vs parsed=1 and false-decline the live qualified value.
+   */
+  @Test
+  void shadowedSimpleNeverCountsTowardTheQualifiedTotal() throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = root("shadowed-simple-beside-live-qualified");
+    write(root, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        public class Usage {
+          int \\u0061ux = 1;
+          public @interface Path { String value() default ""; }
+          @jakarta.ws.rs.Path("/q") @Path("/s") public String h(String r) { return r; }
+        }
+        """);
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(seamContext(root));
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo h =
+        SourceMetadataScanner.methods(file).stream()
+            .filter(m -> m.name().equals("h")).findFirst().orElseThrow();
+    AnnotationSurfaceRegistry.AnnotationSurfaceRow row =
+        AnnotationSurfaceRegistry.row(
+            AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path");
+    List<String> values = AnnotationSurfaceRegistry.pathValuesFromArguments(
+        AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
+            scanner, row, file, scanner.ownerTypeFor(file, h),
+            h.annotationBlock(), h.name(), "method"));
+    assertEquals(List.of("/q"), values,
+        "the shadowed simple spelling never counts toward the "
+            + "qualified total — the live qualified value keeps "
+            + "extracting, the namesake-bound simple one declines; "
+            + "values: " + values);
+  }
+
+  /**
+   * The CLASS-HEADER lane's ghost pin: an escape-formed comment ghost
+   * {@code @Path} in the class header must NEVER borrow a LIVE
+   * METHOD's parsed annotation as backing. The null-member
+   * (owner-anchored) lane backs header occurrences from the
+   * owner-chain types' OWN type-level annotations ONLY,
+   * count-compared — a method's annotation is never in scope at a
+   * class header (the 2b sentinel rule: a method's members are never
+   * in scope there).
+   */
+  @Test
+  void classHeaderGhostNeverBorrowsALiveMethodAnnotation()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = root("class-header-ghost-method-backing");
+    write(root, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "jakarta/ws/rs/GET.java",
+        "package jakarta.ws.rs;\npublic @interface GET { }\n");
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
+        \\u002f\\u002a @Path("/ghost") \\u002a\\u002f
+        public class Usage {
+          int \\u0061ux = 1;
+          @Path("/real") @jakarta.ws.rs.GET public String h(String r) { return r; }
+        }
+        """);
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "compile-health premise: the header ghost @Path is javac "
+            + "comment text — the CU is CLEAN");
+    WildcardBindingResolution.Adjudication adjudication =
+        classHeaderAdjudication(root);
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "the header ghost never borrows the live method's parsed "
+            + "@Path — type-level backing only, count-compared; "
+            + "adjudication: " + adjudication);
+    assertTrue(adjudication.reasons().contains("unicode_escape_present"),
+        "the decline is VISIBLE at the escape channel; reasons: "
+            + adjudication.reasons());
+  }
+
+  /**
+   * The live CLASS-LEVEL control: a REAL type-level {@code @Path} on
+   * the escaped shape keeps the PROVEN exit — the type-level backing
+   * discipline never over-declines the real header shape.
+   */
+  @Test
+  void classHeaderLiveAnnotationKeepsProvenCanonical()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = root("class-header-live-annotation");
+    write(root, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "jakarta/ws/rs/GET.java",
+        "package jakarta.ws.rs;\npublic @interface GET { }\n");
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
+        @Path("/api")
+        public class Usage {
+          int \\u0061ux = 1;
+          @jakarta.ws.rs.GET public String h(String r) { return r; }
+        }
+        """);
+    assertEquals(WildcardBindingResolution.Verdict.PROVEN_CANONICAL,
+        classHeaderAdjudication(root).verdict(),
+        "the real class-level @Path is type-level backed — the PROVEN "
+            + "exit stands on the escaped shape");
+  }
+
+  /**
+   * The ghost-beside-real-name pin (the count discipline's
+   * discriminating cell): an escape-formed ghost {@code @Path} beside
+   * a REAL type-level {@code @Path} in the same header — raw count 2,
+   * type-level parsed count 1 — the single parsed annotation cannot
+   * back both; the ghost drags the header to UNPROVABLE (anyMatch
+   * would back it).
+   */
+  @Test
+  void classHeaderGhostBesideRealAnnotationDeclines()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = root("class-header-ghost-beside-real");
+    write(root, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "jakarta/ws/rs/GET.java",
+        "package jakarta.ws.rs;\npublic @interface GET { }\n");
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        import jakarta.ws.rs.*;
+        \\u002f\\u002a @Path("/ghost") \\u002a\\u002f
+        @Path("/api")
+        public class Usage {
+          int \\u0061ux = 1;
+          @jakarta.ws.rs.GET public String h(String r) { return r; }
+        }
+        """);
+    assertTrue(seamMirror(root).compiledUnit(
+            root.resolve("demo/Usage.java"))
+            && seamMirror(root).errorCodesFor(
+                root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+                .isEmpty(),
+        "compile-health premise: the real @Path(\"/api\") is live and "
+            + "parsed — the count discipline's decline is the ghost's, "
+            + "not a broken fixture's");
+    WildcardBindingResolution.Adjudication adjudication =
+        classHeaderAdjudication(root);
+    assertEquals(WildcardBindingResolution.Verdict.UNPROVABLE,
+        adjudication.verdict(),
+        "one parsed type-level @Path cannot back a ghost beside it — "
+            + "the count discipline declines the whole header; "
+            + "adjudication: " + adjudication);
+  }
+
+  /**
+   * The kind-gate inherited-level pin (the SEAM false-DEFINITE): the
+   * holder file is escape-free and empty; its SINGLE-LEVEL superclass
+   * declares the member type with an escape. The kind gate's
+   * inherited walk reads the superclass's member types RAW — the
+   * escaped declaration is invisible — and classifies the
+   * single-static import NON_TYPE (field-form), so the wildcard
+   * supplies and the seam mints a PROVEN binding javac gives to the
+   * escaped inherited member. The escape-blind member view must
+   * ABSTAIN (UNKNOWN — the poison wrapper carries it to every
+   * definite exit), never a field-form classification.
+   */
+  @Test
+  void escapedSuperclassHolderKindAbstainsAtTheSeam()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = root("super-holder-kind-seam");
+    write(root, "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}\n");
+    write(root, "other/SuperHolder.java", """
+        package other;
+        public class SuperHolder {
+          public @interface Inj\\u0065ct { }
+        }
+        """);
+    write(root, "other/Holder.java", """
+        package other;
+        public class Holder extends SuperHolder {
+        }
+        """);
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.inject.*;
+        import static other.Holder.Inject;
+        public class Usage {
+          int \\u0061ux = 1;
+          @Inject String f;
+        }
+        """);
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(seamContext(root));
+    SourceMetadataScannerState.SourceFile usage =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "compile-health premise: the escaped superclass member DECODES "
+            + "and the single static import resolves — the UNKNOWN the "
+            + "cell pins is the fail-close's, not the degradation "
+            + "lane's");
+    assertEquals(WildcardBindingSuppliers.StaticImportKind.UNKNOWN,
+        WildcardBindingSuppliers.singleStaticImportKindDecisionResolving(
+            scanner, usage, "other.Holder", "Inject",
+            new java.util.HashSet<>()).kind(),
+        "the escape-blind superclass member view ABSTAINS — never the "
+            + "field-form classification over an unprovable view "
+            + "(probed NON_TYPE at HEAD)");
+  }
+
+  /**
+   * The implements-clause pin (the interface-file tail's kind-lane
+   * sibling): an interface-implementing holder whose DIRECT interface
+   * file is escape-bearing keeps the implements-clause UNKNOWN
+   * abstention — the pin against a regression of the clause rule that
+   * the superclass belt rides.
+   */
+  @Test
+  void escapedInterfaceHolderKindKeepsTheImplementsAbstention()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = root("iface-holder-kind-seam");
+    write(root, "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}\n");
+    write(root, "other/EscapedIface.java", """
+        package other;
+        public interface EscapedIface {
+          public @interface Inj\\u0065ct { }
+        }
+        """);
+    write(root, "other/ImplHolder.java", """
+        package other;
+        public class ImplHolder implements EscapedIface {
+        }
+        """);
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.inject.*;
+        import static other.ImplHolder.Inject;
+        public class Usage {
+          int \\u0061ux = 1;
+          @Inject String f;
+        }
+        """);
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(seamContext(root));
+    SourceMetadataScannerState.SourceFile usage =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "compile-health premise: the single static import resolves "
+            + "through the inherited interface member");
+    assertEquals(WildcardBindingSuppliers.StaticImportKind.UNKNOWN,
+        WildcardBindingSuppliers.singleStaticImportKindDecisionResolving(
+            scanner, usage, "other.ImplHolder", "Inject",
+            new java.util.HashSet<>()).kind(),
+        "the implements clause keeps its UNKNOWN abstention");
+  }
+
+  /**
+   * The single-static tri-state's inherited-level pin: the same
+   * escaped-superclass holder shape at the VERDICT level — the
+   * verdict must map to the AMBIGUOUS decline (FALSE at the
+   * tri-state; the consumers' fail-closed lanes veto/abstain), never
+   * the FIELD-form null over an unprovable member view.
+   */
+  @Test
+  void escapedSuperclassHolderVerdictMapsToAmbiguous()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = root("super-holder-verdict-seam");
+    write(root, "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}\n");
+    write(root, "other/SuperHolder.java", """
+        package other;
+        public class SuperHolder {
+          public @interface Inj\\u0065ct { }
+        }
+        """);
+    write(root, "other/Holder.java", """
+        package other;
+        public class Holder extends SuperHolder {
+        }
+        """);
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.inject.*;
+        import static other.Holder.Inject;
+        public class Usage {
+          int \\u0061ux = 1;
+          @Inject String f;
+        }
+        """);
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(seamContext(root));
+    SourceMetadataScannerState.SourceFile usage =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "compile-health premise: the single static import of the "
+            + "inherited member type resolves — the FALSE the cell "
+            + "pins is the fail-close's, not the degradation lane's");
+    assertEquals(java.lang.Boolean.FALSE,
+        MintArbitrationHolders.singleStaticImportVerdict(
+            scanner, usage, "other.Holder.Inject", "Inject"),
+        "the escape-blind superclass member view maps to the AMBIGUOUS "
+            + "decline — never the field-form null (probed null at "
+            + "HEAD)");
+  }
+
+  /**
+   * The benign-super control: an escape-bearing superclass file with
+   * NO member of the name — the holder is genuinely FIELD-form and
+   * javac binds the wildcard. The belt fires UNKNOWN anyway (the raw
+   * member view is unprovable in general — an escape anywhere in the
+   * super file can corrupt any declaration), the named
+   * over-abstention; the pin keeps it HONEST and decline-direction,
+   * never a silent field-form classification.
+   */
+  @Test
+  void benignEscapeSuperHolderStillAbstainsAtTheKindGate()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = root("benign-super-kind-seam");
+    write(root, "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}\n");
+    write(root, "other/SuperHolder.java", """
+        package other;
+        public class SuperHolder {
+          int \\u0061ux = 1;
+        }
+        """);
+    write(root, "other/Holder.java", """
+        package other;
+        public class Holder extends SuperHolder {
+          public static int Inject = 1;
+        }
+        """);
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.inject.*;
+        import static other.Holder.Inject;
+        public class Usage {
+          int \\u0061ux = 1;
+          @Inject String f;
+        }
+        """);
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(seamContext(root));
+    SourceMetadataScannerState.SourceFile usage =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "compile-health premise: the FIELD-form import resolves "
+            + "against the holder's static field");
+    assertEquals(WildcardBindingSuppliers.StaticImportKind.UNKNOWN,
+        WildcardBindingSuppliers.singleStaticImportKindDecisionResolving(
+            scanner, usage, "other.Holder", "Inject",
+            new java.util.HashSet<>()).kind(),
+        "the benign-escape super file still abstains — the raw member "
+            + "view is unprovable in general; the receipted "
+            + "over-abstention, decline-direction");
+  }
+
+  /**
+   * The class-header lane's adjudication drive: the PRODUCTION shape
+   * (the method is null, the raw block is the class annotation block,
+   * both header flags true — the 2b sentinel rule).
+   */
+  private WildcardBindingResolution.Adjudication classHeaderAdjudication(
+      Path fixtureRoot) {
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(seamContext(fixtureRoot));
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    return WildcardBindingResolution.adjudicate(
+        new WildcardBindingResolution.Site(
+            scanner, file, "demo.Usage", file.classAnnotationBlock(),
+            true, true, null),
+        "Path", AnnotationSurfaceRegistry.canonicalSet(
+            AnnotationSurfaceRegistry.row(
+                AnnotationSurfaceRegistry.Kind.ROUTE_CLASS_VALUE, "Path")));
   }
 }

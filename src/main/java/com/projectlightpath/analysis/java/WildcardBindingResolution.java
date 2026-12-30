@@ -423,9 +423,37 @@ final class WildcardBindingResolution {
       // raw view and stay blind there), and the degradation lane
       // (facts == null) keeps the blanket decline via the predicate's
       // own null path.
+      // THE CONSULT: a file the mirror provably compiled clean
+      // resolves through the decoded namesake views — a decoded
+      // same-CU/enclosing member, inherited-member, or same-package
+      // namesake still degrades the PROVEN exit (the shadow is
+      // real); none, and the PROVEN_CANONICAL stands (the facts-
+      // gated decline fold, one predicate shared with the QCR lane;
+      // the unlifted-sibling fail-close degrades too — the
+      // degradation lanes keep the whole decline).
+      // the lift is EARNED — the
+      // decline also stands when the raw occurrence has no
+      // javac-parsed backing (escape-formed comment text stays a raw
+      // occurrence; the masker does not decode its delimiters). A
+      // live occurrence is parse-backed and the PROVEN stands
+      // unchanged; a ghost never receives it.
+      if (definite == Verdict.PROVEN_CANONICAL
+          && EscapeResolutionConsult.factsGatedDeclineStands(
+              scanner, file, site.owner(), simpleName)) {
+        addDeduplicated(scanner.wildcardEntryGateAbstentionReasons,
+            "unicode_escape_present");
+        return Verdict.UNPROVABLE;
+      }
       if (definite == Verdict.PROVEN_CANONICAL
           && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-              scanner, file)) {
+              scanner, file)
+          && !EscapeMemberCorrespondence.parsedAnnotationBacksOccurrenceMemoized(
+              scanner, file, site.owner(),
+              site.method() == null ? null : site.method().name(),
+              site.method() == null ? null : "method",
+              canonicalFqns,
+              simpleName,
+              simpleOccurrenceCount(rawBlock, simpleName))) {
         addDeduplicated(scanner.wildcardEntryGateAbstentionReasons,
             "unicode_escape_present");
         return Verdict.UNPROVABLE;
@@ -601,6 +629,23 @@ final class WildcardBindingResolution {
       return Verdict.NOT_WILDCARD_BOUND;
     }
     return null;
+  }
+
+  /**
+   * the raw occurrences of the simple name in the
+   * block — the ghost guard's coverage count (the count
+   * correspondence, r5092670701: EVERY occurrence whose simple name matches
+   * counts, bare AND qualified, any qualifier — a live foreign
+   * qualified occurrence consumes its own parsed annotation, so a
+   * comment ghost beside it has no counterpart left).
+   */
+  private static int simpleOccurrenceCount(String block, String simpleName) {
+    return (int) SourceMetadataScanner
+        .annotationOccurrences(block, simpleName).stream()
+        .filter(occurrence -> EscapeDecodedNamesakes.canonicalSimpleNameOf(
+                SourceMetadataScanner.annotationType(occurrence.source()))
+            .equals(simpleName))
+        .count();
   }
 
   /**
