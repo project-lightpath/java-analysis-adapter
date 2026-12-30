@@ -625,13 +625,16 @@ cells for it.
 
 Budget (RULED; stop-and-escalate on breach, never fix past one):
 
-- **#462 ceiling ~1.6k gross** (ruled, parameterized shape):
-  production ~800-900 (the NEW collector class, the ladder, the
-  index, the lint-baseline re-derivations) + tests ~620-780 (22 named
-  cells + the 39-row parameterized lane + the transplanted harness) —
-  sums 1,420-1,680, midpoint 1,550 UNDER the ruled ceiling; the top
-  end (1,680) can exceed it by ~80 — stop-and-escalate governs any
-  drift.
+- **#462 ceiling ~1.75k gross** (RULED, owner 2026-12-30 — raised
+  from 1.6k, the measured ~6% overage receipted per the
+  harness-family precedent). The measured landing: **1,747** —
+  production ~904 (the NEW collector class, the ladder, the
+  memoized index class, the lint-baseline re-derivations) + tests
+  309 (22 named cells + the 39-row parameterized lane + the
+  transplanted harness) + fixtures 534 (the verbatim battery
+  copies). The plan-stage and pre-push checks are ENFORCED: any
+  drift past the ruled ceiling is stop-and-escalate, never a fix
+  through.
 - **#463 ceiling ~1.1k gross** (ruled): production ~350-450 + tests
   ~450-600 (7 named cells + the 21-row lane + the verdict lines on
   the 61) — comfortably under.
