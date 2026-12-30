@@ -36,6 +36,130 @@ final class TargetBindingMatrixTest {
   @TempDir
   Path temp;
 
+  /**
+   * The identity-and-reason contract, one row per asserted binding:
+   * {@code id|spelling|identity|evidence} — identity {@code -} means
+   * none (non-RESOLVED); evidence is the deciding rung's phrase the
+   * binding's evidence chain must contain. A binding without a row
+   * fails: a wrong claimant or an empty reason cannot pass on
+   * outcome and real alone.
+   */
+  private static final String CONTRACT = """
+      cr1|Target|-|no claimant in any rung
+      cr2|BOGUS|-|no claimant in the expression lane and no type fallback for the member name
+      cr3|TYPE_USE|-|distinct static-on-demand claimants: [p1.OuterA.TYPE_USE, p1.OuterB.TYPE_USE]
+      cr4|Target|-|the unit's parse or scope collection degraded — the @Target use is unestablishable, never decided-absent
+      cr5|TYPE_USE|-|no claimant in the expression lane and no type fallback for the member name
+      cr6|Target|p.Base.Target|the single-level inherited member type
+      cr7|Target|p.Secondary.Target|the single-level inherited member type
+      cr8|TYPE_USE|-|no claimant in the expression lane and no type fallback for the member name
+      cr9|TYPE_USE|-|a single-static import's holder is unestablishable (unwalked, poisoned, or degraded)
+      cr10|TYPE_USE|field p1.Base.TYPE_USE|the single-level inherited field
+      cr11|MODULE|java.lang.annotation.ElementType.MODULE|the static-on-demand import supplies
+      cr12|Target|-|an error-sentinel import (erased name) could supply the name — the import supply is unestablishable
+      cr13|TYPE_USE|-|the qualifier external.Constants is not walked — its member supply is unestablishable
+      cr14|TYPE_USE|-|a single-static import's holder is unestablishable (unwalked, poisoned, or degraded)
+      cr15|Target|-|a single-static import's holder is unestablishable (unwalked, poisoned, or degraded)
+      cr16|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr17|Target|-|no claimant in any rung
+      cr18|TYPE_USE|p1.Aliases.TYPE_USE|the static-on-demand import supplies
+      cr19|Target|p.Outer.Inner.Target|the same-CU member type
+      cr20|Target|bases.Base.Target|the single-level inherited member type
+      cr21|Target|p1.Base.Target|the single-level inherited member type
+      cr22|Target|-|an error-sentinel import (erased name) could supply the name — the import supply is unestablishable
+      cr23|Target|-|an error-sentinel import (erased name) could supply the name — the import supply is unestablishable
+      cr24|Target|p2.Target|the single-type/single-static import supplies
+      cr25|TYPE_USE|-|the qualifier java.lang.annotation.Target declares no member binding for TYPE_USE
+      cr25|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr26|Target|-|a single-static import's holder is unestablishable (unwalked, poisoned, or degraded)
+      e02|ElementType|p2.ElementType|the single-type/single-static import supplies
+      e02b|ElementType|p2.ElementType|the single-type/single-static import supplies
+      e03|ElementType|p.ElementType|the same-CU member type
+      e04|ElementType|p.ElementType|the same-package top-level declaration claims
+      e06|java.lang.annotation.ElementType|java.lang.annotation.ElementType|qualified spelling decides its own binding (the bypass)
+      e07|ElementType|-|no claimant in any rung
+      e08|ElementType|p2.Base.ElementType|the single-level inherited member type
+      e09|ElementType|p2.ElementType|the on-demand import supplies
+      e09b|ElementType|-|distinct on-demand claimants: [java.lang.annotation.ElementType, p2.ElementType]
+      e10|ElementType|p.Holder.ElementType|the same-CU member type
+      e11|ElementType|field p.Holder.ElementType|the in-scope field
+      e12|ElementType|field p2.Base.ElementType|the single-level inherited field
+      e13|ElementType|p2.Outer.ElementType|the single-type/single-static import supplies
+      e14|ElementType|type-parameter ElementType of p.MarkHolder|the type parameter of p.MarkHolder shadows the name (JLS 6.4.1)
+      e17|ElementType|java.lang.annotation.ElementType|the single-type/single-static import supplies
+      e18|p2.ElementType|p2.ElementType|qualified spelling decides its own binding (the bypass)
+      m01|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the single-static import supplies
+      m02|TYPE_USE|p2.Aliases.TYPE_USE|the single-static import supplies
+      m03|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the static-on-demand import supplies
+      m04|TYPE_USE|field p.Outer.TYPE_USE|the in-scope field
+      m05|TYPE_USE|-|no claimant in the expression lane and no type fallback for the member name
+      m06|TYPE_USE|-|distinct single-static claimants: [java.lang.annotation.ElementType.TYPE_USE, p2.Aliases.TYPE_USE]
+      m07|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the single-static import supplies
+      m08|TYPE_USE|field p.Outer.TYPE_USE|the in-scope field
+      m09|TYPE_USE|field p2.Base.TYPE_USE|the single-level inherited field
+      m10|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the single-static import supplies
+      m11|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the single-static import supplies
+      m12|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the single-static import supplies
+      m13|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the single-static import supplies
+      m14|TYPE_USE|p2.UserEnum.TYPE_USE|the static-on-demand import supplies
+      m15|TYPE_USE|field p.Holder.TYPE_USE|the in-scope field
+      m16|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the single-static import supplies
+      m17|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the qualified member binds through its real qualifier
+      m18|TYPE_USE|p2.ElementType.TYPE_USE|the qualified member binds through its not-real qualifier
+      m20|BOGUS|-|the qualifier java.lang.annotation.ElementType declares no member binding for BOGUS
+      m21|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the single-static import supplies
+      m22|TYPE_USE|-|a static-on-demand supplier's supply is unestablishable (unwalked, poisoned, or degraded)
+      m23|TYPE_USE|-|the qualifier field p.Holder.f declares no member binding for TYPE_USE
+      t01|Target|p.Target|the same-CU member type
+      t02|Target|p.Target|the same-CU member type
+      t03|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the qualified member binds through its real qualifier
+      t03|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      t04|Target|p2.Target|the single-type/single-static import supplies
+      t05|Target|p2.Target|the single-type/single-static import supplies
+      t06a|Target|p.Target|the same-package top-level declaration claims
+      t06b|Target|p.Target|the same-package top-level declaration claims
+      t07|Target|java.lang.annotation.Target|the on-demand import supplies
+      t08a|Target|p2.Target|the on-demand import supplies
+      t08b|Target|-|distinct on-demand claimants: [java.lang.annotation.Target, p2.Target]
+      t09|Target|-|an on-demand package's supply is unestablishable (unwalked)
+      t10|Target|-|no claimant in any rung
+      t11|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the qualified member binds through its real qualifier
+      t11|java.lang.annotation.Target|java.lang.annotation.Target|qualified spelling decides its own binding (the bypass)
+      t12|java.lang.annotation.Target|java.lang.annotation.Target|qualified spelling decides its own binding (the bypass)
+      t13|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      t14|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      t15|Target|-|distinct import claimants: [java.lang.annotation.Target, p2.Target]
+      t16|Target|java.lang.annotation.Target|the on-demand import supplies
+      t17|Target|p.Holder.Target|the same-CU member type
+      t18|Target|p.Holder.Target|the same-CU member type
+      t19|Target|java.lang.annotation.Target|the on-demand import supplies
+      t20|Target|p.Target|the same-package top-level declaration claims
+      t21|Target|p.Target|the same-CU member type
+      t22|Target|p.Holder.Target|the same-CU member type
+      t23|Target|p2.Base.Target|the single-level inherited member type
+      t24|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      t25|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      t26|Target|type-parameter Target of p.MarkHolder|the type parameter of p.MarkHolder shadows the name (JLS 6.4.1)
+      t27|Target|p2.Outer.Target|the single-type/single-static import supplies
+      t28|Target|p.Outer.Target|the same-CU member type
+      t29|Target|p.Holder.Target|the same-CU member type
+      t30|Target|-|an on-demand package's supply is unestablishable (unwalked)
+      t31|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      t32|Target|-|no @Target use in the unit spells Target
+      t33|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      t34|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      t35|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      t36|TYPE_USE|-|the qualifier java.lang.annotation.Target declares no member binding for TYPE_USE
+      t37|TYPE_USE|-|the qualifier java.lang.annotation.Target declares no member binding for TYPE_USE
+      """;
+
+  private static String[] contractOf(String id, String spelling) {
+    String prefix = id + "|" + spelling + "|";
+    return CONTRACT.lines().filter(row -> row.startsWith(prefix))
+        .map(row -> row.substring(prefix.length()).split("\\|", 2))
+        .findFirst().orElse(null);
+  }
+
   private static Path resource(String id) {
     return Path.of("src/test/resources/target-matrix").resolve(id);
   }
@@ -88,20 +212,17 @@ final class TargetBindingMatrixTest {
         id + " (" + spelling + "): expected outcome " + outcome);
     Assertions.assertEquals(real, binding.real(),
         id + " (" + spelling + "): expected real=" + real);
-    // Identity spot-check: a RESOLVED binding must carry a non-null
-    // identity (the evidence chain names the claimant); a
-    // non-RESOLVED binding must carry null.
-    if (outcome == TargetBindingResolver.Outcome.RESOLVED) {
-      Assertions.assertNotNull(binding.identity(),
-          id + " (" + spelling + "): RESOLVED must carry identity");
-    } else {
-      Assertions.assertNull(binding.identity(),
-          id + " (" + spelling + "): non-RESOLVED must not carry"
-              + " identity");
-    }
-    // Evidence spot-check: every binding carries an evidence chain.
-    Assertions.assertNotNull(binding.evidence(),
-        id + " (" + spelling + "): the evidence chain is present");
+    String[] contract = contractOf(id, spelling);
+    Assertions.assertNotNull(contract,
+        id + " (" + spelling + "): no contract row");
+    Assertions.assertEquals("-".equals(contract[0]) ? null : contract[0],
+        binding.identity(),
+        id + " (" + spelling + "): expected identity " + contract[0]);
+    Assertions.assertTrue(
+        binding.evidence() != null
+            && binding.evidence().contains(contract[1]),
+        id + " (" + spelling + "): evidence must contain \""
+            + contract[1] + "\" but was " + binding.evidence());
   }
 
   // ------------------------------------------------------------------
