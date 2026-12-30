@@ -629,9 +629,11 @@ All 61 cells live in `TargetBindingMatrixTest` and were observed
 green at the rebased HEAD `49b83230` (the cells run 61/61, zero
 failures; `make adapter-test` BUILD SUCCESS across all lanes;
 `make java-lint` PASS under the pinned JDK 17.0.21.1). The review
-rounds then added the regression cells cr1-cr41 and the CONTRACT
-table (identity and deciding-rung evidence per binding); at c92ac02f
-the class runs 121 tests (80 named + the 41-row agreeing lane), the
+rounds then added the regression cells cr1-cr46 (cr40/cr41 ride as
+extra rows on e14/t32; cr46 is a unit-level predicate cell) and the
+CONTRACT table (identity and deciding-rung evidence per binding); at
+879d7579 the class runs 126 tests (85 named + the 41-row agreeing
+lane), the
 counts below being the original 61-cell baseline:
 
 - **The 22 named discriminating cells** (§2.1's N1-N12 +
@@ -720,15 +722,18 @@ Budget (RULED; stop-and-escalate on breach, never fix past one):
   are ENFORCED: any drift past the ruled ceiling is stop-and-escalate,
   never a fix through.
 - **BREACH, escalated and ruled (owner, 2026-12-30)**: the measured
-  gross is **3,551** at c92ac02f (production 1,634 + test Java 923 +
-  fixtures 994), 103% over the ruled ceiling — 2,198 at PR open, then
-  the CodeRabbit rounds and the pre-push sweeps (cr1-cr41 cells, the
-  ladder/sources fixes, the contract table). The CR8 batch is
-  production net NEGATIVE (-45: the dead `supplyUnestablishable` scan
-  removed, the unit-level syntax-error degrade added) with tests +113
-  and fixtures +70.
+  gross is **3,678** at 879d7579 (production 1,666 + test Java 977 +
+  fixtures 1,035; `git diff --numstat origin/main` added+deleted),
+  about 110% over the ruled ceiling — 2,198 at PR open, then the
+  CodeRabbit rounds and the pre-push sweeps (cr1-cr46 cells, the
+  ladder/sources fixes, the contract table). It was 3,551 at c92ac02f
+  (production 1,634 + test 923 + fixtures 994, the CR8 batch production
+  net NEGATIVE: the dead `supplyUnestablishable` scan removed, the
+  unit-level syntax-error degrade added); the sweep round-2 batch
+  (CR9/CR10) added +127 — the inherited-rung order and withhold, the
+  single untrusted-unit predicate, and their cells.
   The estimate's production figure (~904) is superseded by the
-  measured 1,659. Owner ruling: PROCEED and record the overage here
+  measured 1,666. Owner ruling: PROCEED and record the overage here
   — no further split mid-review (AGENTS: never
   split mid-loop); the supplier-machinery family is already split to
   #470 (#462b), and the supplier findings routed there are NOT fixed
