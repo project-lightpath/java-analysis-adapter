@@ -347,6 +347,97 @@ class PermitsAstIndexTest {
   }
 
   @Test
+  void wildcardSupertypeEntryCarriesTheNeverAdmittedFlag() {
+    // Probe P3 (pinned 17.0.21.1+2): `implements I<?>, J` parses clean;
+    // the wildcard entry is EXTRACTABLE (clean spelling `I`) and carries
+    // wildcardPresent — the conjunct that makes admissibleEntries'
+    // !wildcardPresent load-bearing (arrays are excluded by
+    // extractability alone).
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class C implements I<?>, J {}");
+    List<PermitsAstIndex.SupertypeEntry> entries =
+        facts.types().get(0).implementsEntries();
+    assertEquals(2, entries.size());
+    assertTrue(entries.get(0).extractable());
+    assertTrue(entries.get(0).wildcardPresent());
+    assertFalse(entries.get(0).arrayPresent());
+    assertTrue(entries.get(1).extractable());
+    assertFalse(entries.get(1).wildcardPresent());
+  }
+
+  @Test
+  void arraySupertypeEntryCarriesTheNeverAdmittedFlag() {
+    // Probe P2: `implements I[], J` parses clean; the array entry is
+    // NOT extractable (the classpath shape) and carries arrayPresent.
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class C implements I[], J {}");
+    List<PermitsAstIndex.SupertypeEntry> entries =
+        facts.types().get(0).implementsEntries();
+    assertEquals(2, entries.size());
+    assertFalse(entries.get(0).extractable());
+    assertFalse(entries.get(0).wildcardPresent());
+    assertTrue(entries.get(0).arrayPresent());
+    assertTrue(entries.get(1).extractable());
+    assertFalse(entries.get(1).arrayPresent());
+  }
+
+  @Test
+  void primitiveImplementsEntryIsFlagClean() {
+    // Probe P1 — the PRESENCE-class counterexample: `class C implements
+    // int` parses CLEAN (parseErrorsInHeader=0), is attribution-rejected
+    // ("unexpected type / found: int"), and its entry carries NO
+    // wildcard and NO array flag: raw non-empty while every flag is
+    // clean, so an excluding view must never replace the raw presence
+    // read.
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class C implements int {}");
+    PermitsAstIndex.TypeFacts c = facts.types().get(0);
+    assertEquals(0, c.parseErrorsInHeader());
+    assertEquals(1, c.implementsEntries().size());
+    assertFalse(c.implementsEntries().get(0).extractable());
+    assertFalse(c.implementsEntries().get(0).wildcardPresent());
+    assertFalse(c.implementsEntries().get(0).arrayPresent());
+  }
+
+  @Test
+  void nestedWildcardIsNotFlagged() {
+    // The containsWildcard boundary: a NESTED wildcard (G<L<?>>) is
+    // legal Java — only the entry's OWN type-argument list is scanned;
+    // G<?>[] is covered by arrayPresent, never this flag.
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class C extends G<L<?>> {}");
+    List<PermitsAstIndex.SupertypeEntry> entries =
+        facts.types().get(0).extendsEntries();
+    assertTrue(entries.get(0).extractable());
+    assertFalse(entries.get(0).wildcardPresent());
+    assertFalse(entries.get(0).arrayPresent());
+  }
+
+  @Test
+  void admissibleEntriesDropNeverAdmittedShapes() {
+    // Probe P8 (the mixed clause): the admissible view of
+    // `implements I<?>, J` is [J] — NON-empty, so the present-empty
+    // gates stay silent and only the MARK gates reject; and
+    // anyNeverAdmitted is the single detection point for both the
+    // wildcard and the array shape.
+    PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
+        "class C implements I<?>, J, K[] {}");
+    List<PermitsAstIndex.SupertypeEntry> raw =
+        facts.types().get(0).implementsEntries();
+    assertTrue(PermitsAstIndex.anyNeverAdmitted(raw));
+    List<String> admissible = PermitsAstIndex.admissibleEntries(raw)
+        .stream().map(PermitsAstIndex.SupertypeEntry::spelling).toList();
+    assertEquals(List.of("J"), admissible);
+
+    PermitsAstIndex.UnitFacts clean = PermitsAstIndex.parse(
+        "class C implements I, J {}");
+    assertFalse(PermitsAstIndex.anyNeverAdmitted(
+        clean.types().get(0).implementsEntries()));
+    assertEquals(2, PermitsAstIndex.admissibleEntries(
+        clean.types().get(0).implementsEntries()).size());
+  }
+
+  @Test
   void localAndMemberOfLocalDeclarationsAreLocallyEnclosed() {
     // Probe receipts: a direct local parses as LOCAL nesting; a member
     // of a local class as MEMBER with a LOCAL ancestor — the

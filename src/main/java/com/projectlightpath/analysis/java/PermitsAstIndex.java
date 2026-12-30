@@ -101,7 +101,8 @@ final class PermitsAstIndex {
    */
   record SupertypeEntry(
       boolean simple, String spelling, String dottedForm, long start,
-      long end, boolean extractable) {}
+      long end, boolean extractable, boolean wildcardPresent,
+      boolean arrayPresent) {}
 
   /**
    * The parsed facts of one class-like declaration, in document order.
@@ -485,6 +486,33 @@ final class PermitsAstIndex {
   }
 
   /**
+   * #448 RED stub — behavior-neutral against main (always false): the
+   * MARK-class detection point the GREEN commit implements
+   * (wildcardPresent||arrayPresent — javac attribution-rejects both in
+   * every supertype position, parse-clean).
+   */
+  static boolean anyNeverAdmitted(List<SupertypeEntry> entries) {
+    return false;
+  }
+
+  /**
+   * #448 RED stub — behavior-neutral against main (extractable-only,
+   * the current EXCLUDE-family filter): the admissible view the GREEN
+   * commit implements (extractable && !wildcardPresent; arrays are
+   * never extractable).
+   */
+  static List<SupertypeEntry> admissibleEntries(
+      List<SupertypeEntry> entries) {
+    List<SupertypeEntry> admissible = new ArrayList<>();
+    for (SupertypeEntry entry : entries) {
+      if (entry.extractable()) {
+        admissible.add(entry);
+      }
+    }
+    return admissible;
+  }
+
+  /**
    * The clean-name entry of one supertype clause expression: descends
    * through type-use annotations and generic arguments (never string
    * surgery — the probe receipts), folds the identifier name (JLS 3.3),
@@ -499,18 +527,18 @@ final class PermitsAstIndex {
     if (name instanceof IdentifierTree id && !id.getName().isEmpty()) {
       String spelling = id.getName().toString();
       return new SupertypeEntry(true, spelling, spelling,
-          spans.start(t), spans.end(t), true);
+          spans.start(t), spans.end(t), true, false, false);
     }
     if (name instanceof MemberSelectTree memberSelect) {
       String qualifier = dottedQualifier(memberSelect.getExpression());
       if (qualifier != null) {
         String spelling = qualifier + "." + memberSelect.getIdentifier();
         return new SupertypeEntry(false, spelling, spelling,
-            spans.start(t), spans.end(t), true);
+            spans.start(t), spans.end(t), true, false, false);
       }
     }
     return new SupertypeEntry(false, "", "",
-        spans.start(t), spans.end(t), false);
+        spans.start(t), spans.end(t), false, false, false);
   }
 
   /** Strips type-use annotations and generic arguments from a type. */
