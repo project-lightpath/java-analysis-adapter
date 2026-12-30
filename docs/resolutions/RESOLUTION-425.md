@@ -575,19 +575,17 @@ keeps it green"), and returned three amendments, folded:
    helper the parsed side rides, so the two derivations cannot
    diverge.
 4. Two receipts added to the register below: (a) the
-   both-blanked-qualified rescue path — a ghost qualified spring
-   beside a REAL qualified spring blanks BOTH at the newly-threaded
-   walker guard (per-name count 2 > parsed 1), retained falls empty,
-   and the decoded occurrence arm rescues the LIVE binding through
-   the mirror's parsed annotation — no fabrication, the mixed-rule
-   record does not fire (the record needs `queryOccurrenceUnbacked`,
-   whose widened count reads raw 2 > parsed 1 → unbacked → record →
-   abstention; the abstention is the decline-direction answer, the
-   ghost makes the raw surface unprovable); (b) the foreign-live-only
-   mixed subclass (a live `@other.Query` beside a ghost) abstains
-   conservatively — javac-truth would be plain CRUD (the foreign
-   annotation is not Spring's), the abstention is the finding's own
-   prescribed expectation and decline-direction.
+   both-blanked-qualified shape — a ghost qualified spring beside a
+   REAL qualified spring blanks BOTH at the newly-threaded walker
+   guard (per-name count 2 > parsed 1), retained falls empty, and the
+   decoded occurrence arm rescues the LIVE binding through the
+   mirror's parsed spring annotation (admit, no record — the record
+   arms only on the arm's DECLINE); no fabrication, the ghost never
+   mints; (b) the foreign-live-only mixed subclass (a live
+   `@other.Query` beside a ghost) abstains conservatively —
+   javac-truth would be plain CRUD (the foreign annotation is not
+   Spring's), the abstention is the finding's own prescribed
+   expectation and decline-direction.
 
 The review also verified: no other ghost-count sites exist
 (`FrameworkConditionProfileValues:316` is a blank-arguments gate);
