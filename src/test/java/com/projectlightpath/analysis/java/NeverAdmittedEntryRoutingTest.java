@@ -2,6 +2,7 @@ package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.MemberSelectTree;
@@ -52,9 +53,13 @@ import org.junit.jupiter.api.Test;
  * {@code deeperHierarchyAbstains} (Universe).
  *
  * <p>Granularity limit (by design): co-occurrence is METHOD-granular
- * and NAME-granular — a raw read inside a LAMBDA in a rerouted body
+ * and NAME-granular — a raw read DIRECTLY inside a LAMBDA body in a
+ * rerouted body
  * passes on the strength of the accessor call in the enclosing method
- * (a lambda body is no MethodTree); an ANONYMOUS-CLASS method is its
+ * (a lambda body is no MethodTree, and a DIRECT read meets no
+ * ClassTree on the walk — a local class declared inside the lambda
+ * stops at its own boundary like any other); an ANONYMOUS-CLASS method
+ * is its
  * own MethodTree, so a raw read there is keyed to it and reported —
  * fail-closed, never silently passed on the enclosing accessor. An
  * accessor invoked on ONE entry list does not vouch for a DIFFERENT
@@ -74,9 +79,14 @@ import org.junit.jupiter.api.Test;
  * pattern or a switch record pattern binding the components — reads
  * the lists with no invocation the scanner sees (no such shape exists
  * in the scanned tree; the registered residual for the consumer
- * slices that build under this invariant). A raw read with NO
- * enclosing method (field or
- * instance initializer) is a VIOLATION, never out-of-scope; a
+ * slices that build under this invariant). A raw read in any FIELD or
+ * INSTANCE INITIALIZER is a VIOLATION, never out-of-scope — the
+ * method lookup stops at the class boundary, so a nested (local or
+ * anonymous) class's initializer never inherits the outer method's
+ * accessor approval (no such initializer read exists in the scanned
+ * tree — the stop guards the shape), while a nested class METHOD is
+ * keyed to itself (its own MethodTree precedes the boundary on the
+ * innermost-first walk); a
  * {@code TypeFacts::implementsEntries} method reference is a raw read.
  * An allowlist row whose (file, method) resolves to more than one
  * method, or matches no raw-reading method, fails the cell — a stale or
@@ -341,7 +351,9 @@ class NeverAdmittedEntryRoutingTest {
           initializerRawReads.add(fileName(path) + ":"
               + path.getCompilationUnit().getLineMap().getLineNumber(
                   startPosition(path))
-              + " (no enclosing method) " + name);
+              + " (initializer read — no co-occurrence partner; the"
+              + " class boundary blocks the outer method's approval) "
+              + name);
         }
         return;
       }
@@ -363,6 +375,20 @@ class NeverAdmittedEntryRoutingTest {
     private MethodTree enclosingMethod(TreePath path) {
       for (TreePath current = path; current != null;
           current = current.getParentPath()) {
+        // Stop at the class boundary: a raw read in a nested class's
+        // field or instance initializer has no co-occurrence partner
+        // in the initializer itself and must fall to the initializer
+        // rule — never inherit the outer method's accessor approval.
+        // A local/anonymous class METHOD hits its own MethodTree
+        // before this stop (the walk is innermost-first). A lambda
+        // body's DIRECT reads still pass on the enclosing method (no
+        // ClassTree between); a local class declared INSIDE a lambda
+        // stops at its own boundary like any other. No nested-class
+        // initializer read exists in the scanned tree — the stop is
+        // the guard for the shape, not a pinned current behavior.
+        if (current.getLeaf() instanceof ClassTree) {
+          return null;
+        }
         if (current.getLeaf() instanceof MethodTree method) {
           return method;
         }
