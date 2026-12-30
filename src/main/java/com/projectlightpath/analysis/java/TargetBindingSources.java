@@ -124,10 +124,14 @@ final class TargetBindingSources {
           TargetBindingScanIndex.indexOf(scanner).topLevelFiles
               .get(supplierType);
       if (supplier == null) {
+        TargetBindingScanIndex index =
+            TargetBindingScanIndex.indexOf(scanner);
+        String cause = index.poisonedFqns.contains(supplierType)
+            ? "the supplier's FQN is duplicated across walked files"
+            : "the supplier " + supplierType + " is not walked";
         return new TargetBindingResolver.Binding(
             TargetBindingResolver.Outcome.UNPROVEN, null, false,
-            "the static-on-demand supplier " + supplierType
-                + " is not walked — the supply is unestablishable");
+            cause + " — the supply is unestablishable");
       }
       for (TargetScopeFacts.TypeParamsAndFields type
           : TargetBindingScanIndex.indexOf(scanner)

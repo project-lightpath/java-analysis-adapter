@@ -348,7 +348,7 @@ final class TargetBindingMatrixTest {
         probe("t36", "TYPE_USE"));
   }
 
-  /** Re-synthesis (t37): the collision with an obscuring FIELD qualifier — the field binds, no member binding exists, UNRESOLVED. */
+  /** Re-synthesis (t37): the target-spelling collision with an obscuring field — the qualifier resolves through the type lane (fields never capture a type position) and declares no member binding, UNRESOLVED. */
   @Test
   void t37FieldQualifierMemberResolvesUnresolved() throws IOException {
     assertBinding("t37", "TYPE_USE", UNRESOLVED, false,
@@ -360,6 +360,13 @@ final class TargetBindingMatrixTest {
   void m22TripleDuplicateSupplierAbstains() throws IOException {
     assertBinding("m22", "TYPE_USE", UNPROVEN, false,
         probe("m22", "TYPE_USE"));
+  }
+
+  /** Confirming-pass pin (m23): a FIELD qualifier has no member namespace — the member resolves UNRESOLVED, never a fabricated identity. */
+  @Test
+  void m23FieldQualifierMemberResolvesUnresolved() throws IOException {
+    assertBinding("m23", "TYPE_USE", UNRESOLVED, false,
+        probe("m23", "TYPE_USE"));
   }
 
   /** C1: a degraded scope collection is UNPROVEN with honest evidence — never decided-absent (the degrade-the-fact rule). */

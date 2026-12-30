@@ -136,12 +136,12 @@ final class TargetBindingResolver {
    * The qualified member's derivation: the member binds through its
    * qualifier's resolution — the REAL ElementType qualifier supplies
    * the member iff it names a known real constant (the identity gate,
-   * not a real flag: a qualifier that resolves to any other
-   * java.lang type declares no member binding — t36); a USER type
-   * qualifier carries not-real through to the member (m18); a FIELD
-   * or type-parameter qualifier has no member namespace at all —
-   * UNRESOLVED (t37); the qualifier's
-   * AMBIGUOUS/UNPROVEN/UNRESOLVED outcomes inherit.
+   * not a real flag: a qualifier resolving to any other java.lang
+   * type declares no member binding — t36); a USER type qualifier
+   * carries not-real through to the member (m18); a FIELD or
+   * type-parameter qualifier has no member namespace at all —
+   * UNRESOLVED (m23); the qualifier's AMBIGUOUS/UNPROVEN/UNRESOLVED
+   * outcomes inherit.
    */
   private static Binding memberThroughQualifier(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
