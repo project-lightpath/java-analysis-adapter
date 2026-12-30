@@ -141,7 +141,30 @@ final class TargetBindingSources {
         return MemberSupply.DECLARES;
       }
     }
-    return MemberSupply.NO_CLAIM;
+    return inheritsUnfollowed(holderFacts, holderType)
+        ? MemberSupply.UNWALKED : MemberSupply.NO_CLAIM;
+  }
+
+  /**
+   * True when the walked holder names a supertype: a static import
+   * through it also imports the members it INHERITS (JLS 7.5.3/7.5.4),
+   * which the supply does not follow — a holder that does not declare
+   * the name itself cannot be decided (the E5 default: unfollowed
+   * clauses withhold).
+   */
+  static boolean inheritsUnfollowed(
+      PermitsAstIndex.UnitFacts holderFacts, String holderType) {
+    PermitsAstIndex.TypeFacts type =
+        typeDeclarationOf(holderFacts.types(), holderType);
+    return type != null && namesSupertype(type);
+  }
+
+  /** True when the declaration spells any extends/implements entry. */
+  static boolean namesSupertype(PermitsAstIndex.TypeFacts type) {
+    return (type.extendsClause() != null
+        && !type.extendsClause().isEmpty())
+        || !type.implementsClause().isEmpty()
+        || !type.implementsEntries().isEmpty();
   }
 
   /** A supplier's supply state: walked (establishable) or not. */
@@ -158,8 +181,9 @@ final class TargetBindingSources {
    * annotation type is implicitly public static (JLS 9.5), also
    * unreported — the enclosing declaration is looked up in
    * {@code types}. A LOCAL or anonymous-enclosed class is no member
-   * at all. Members inherited through the holder are NOT followed —
-   * the inheritance rule is a registered follow-up (plan §7).
+   * at all. Members inherited through the holder are NOT followed — a
+   * holder that names a supertype and does not declare the name
+   * itself withholds (see inheritsUnfollowed).
    */
   static boolean accessibleStaticMemberType(
       List<PermitsAstIndex.TypeFacts> types,
@@ -220,6 +244,7 @@ final class TargetBindingSources {
     }
     boolean samePackage =
         importerPackage.equals(supplierFacts.scope().packageName());
+    boolean declares = false;
     for (PermitsAstIndex.TypeFacts type : supplierFacts.types()) {
       if (type.dottedName() != null
           && type.dottedName().equals(
@@ -227,9 +252,11 @@ final class TargetBindingSources {
           && accessibleStaticMemberType(supplierFacts.types(), type,
               samePackage)) {
         claimants.add(type.dottedName());
+        declares = true;
       }
     }
-    return Supply.WALKED;
+    return !declares && inheritsUnfollowed(supplierFacts, supplierType)
+        ? Supply.UNWALKED : Supply.WALKED;
   }
 
   /**

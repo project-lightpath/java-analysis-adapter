@@ -46,8 +46,7 @@ final class TargetBindingLadder {
                 spelling);
       }
       if (claim == null) {
-        claim = typeParameterClaimForOwner(unit.scope(), owner,
-            spelling);
+        claim = typeParameterClaimForOwner(unit, owner, spelling);
       }
       if (claim != null) {
         return claim;
@@ -118,10 +117,23 @@ final class TargetBindingLadder {
    * its scope: the per-owner interleave walks the owner's declared
    * and inherited member types first. */
   private static TargetBindingResolver.Binding typeParameterClaimForOwner(
-      TargetScopeFacts scope, String owner, String spelling) {
+      PermitsAstIndex.UnitFacts unit, String owner, String spelling) {
     TargetScopeFacts.TypeParamsAndFields facts =
-        TargetBindingSources.typeFactsOf(scope, owner);
+        TargetBindingSources.typeFactsOf(unit.scope(), owner);
     if (facts != null && facts.typeParameters().contains(spelling)) {
+      PermitsAstIndex.TypeFacts ownerType =
+          TargetBindingSources.typeDeclarationOf(unit.types(), owner);
+      if (ownerType != null
+          && TargetBindingSources.namesSupertype(ownerType)) {
+        // A member type the owner inherits through a supertype the
+        // model does not follow (an implements clause, a deeper
+        // chain) shadows the type parameter — javac binds it.
+        return new TargetBindingResolver.Binding(
+            TargetBindingResolver.Outcome.UNPROVEN, null, false,
+            "the type parameter of " + owner + " is unestablishable"
+                + " — an inherited member type of an unfollowed"
+                + " supertype would shadow it");
+      }
       return new TargetBindingResolver.Binding(
           TargetBindingResolver.Outcome.RESOLVED,
           "type-parameter " + spelling + " of " + owner, false,
@@ -322,7 +334,9 @@ final class TargetBindingLadder {
         return TargetBindingSources.MemberSupply.DECLARES;
       }
     }
-    return TargetBindingSources.MemberSupply.NO_CLAIM;
+    return TargetBindingSources.inheritsUnfollowed(holderFacts, holderType)
+        ? TargetBindingSources.MemberSupply.UNWALKED
+        : TargetBindingSources.MemberSupply.NO_CLAIM;
   }
 
   private TargetBindingLadder() {}
