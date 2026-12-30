@@ -126,7 +126,7 @@ final class TargetBindingResolver {
         qualifier ? REAL_ELEMENT_TYPE
             : REAL_ELEMENT_TYPE + "." + spelling);
     if (expression != null) {
-      return expression;
+      return qualifier ? asVariable(expression) : expression;
     }
     if (qualifier) {
       return TargetBindingLadder.typeLane(scanner, unit, use, spelling,
@@ -135,6 +135,23 @@ final class TargetBindingResolver {
     return new Binding(Outcome.UNRESOLVED, null, false,
         "no claimant in the expression lane and no type fallback"
             + " for the member name");
+  }
+
+  /**
+   * An expression-lane claim at the QUALIFIER position names a
+   * VARIABLE — a static-imported field joins the in-scope and
+   * inherited fields in the reserved {@code field } rendering, so the
+   * member derivation never mistakes it for a type (javac: "an enum
+   * annotation value must be an enum constant"). The member position
+   * keeps the import's own identity (m02).
+   */
+  private static Binding asVariable(Binding claim) {
+    if (claim.outcome() != Outcome.RESOLVED
+        || claim.identity().startsWith("field ")) {
+      return claim;
+    }
+    return new Binding(Outcome.RESOLVED, "field " + claim.identity(),
+        false, claim.evidence());
   }
 
   /**

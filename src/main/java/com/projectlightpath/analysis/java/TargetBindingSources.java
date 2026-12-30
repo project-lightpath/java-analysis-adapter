@@ -18,20 +18,20 @@ final class TargetBindingSources {
   static TargetBindingResolver.Binding samePackageClaim(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
       String spelling) {
-    TargetBindingScanIndex index =
-        TargetBindingScanIndex.indexOf(scanner);
-    Set<String> claimants = packageTopLevelDeclarations(index,
-        unit.scope().packageName(), spelling);
-    if (claimants.size() == 1) {
+    PackageSupply supply = packageSupply(
+        TargetBindingScanIndex.indexOf(scanner),
+        unit.scope().packageName(), spelling, false);
+    if (supply.unestablishable() != null) {
+      return new TargetBindingResolver.Binding(
+          TargetBindingResolver.Outcome.UNPROVEN, null, false,
+          "the same-package supply is unestablishable: "
+              + supply.unestablishable());
+    }
+    if (!supply.claimants().isEmpty()) {
       return new TargetBindingResolver.Binding(
           TargetBindingResolver.Outcome.RESOLVED,
-          claimants.iterator().next(), false,
+          supply.claimants().iterator().next(), false,
           "the same-package top-level declaration claims");
-    }
-    if (claimants.size() > 1) {
-      return new TargetBindingResolver.Binding(
-          TargetBindingResolver.Outcome.AMBIGUOUS, null, false,
-          "distinct same-package claimants: " + claimants);
     }
     return null;
   }
@@ -299,11 +299,85 @@ final class TargetBindingSources {
       return false;
     }
     if (packageWalked(index, importedPackage)) {
-      claimants.addAll(packageTopLevelDeclarations(index,
-          importedPackage, spelling));
-      return false;
+      PackageSupply supply = packageSupply(index, importedPackage,
+          spelling, true);
+      claimants.addAll(supply.claimants());
+      return supply.unestablishable() != null;
     }
     return true;
+  }
+
+  /**
+   * One package's top-level declarations of a name and whether they
+   * are establishable: the claimant FQNs plus the reason the supply
+   * cannot be decided (null when it can).
+   */
+  private record PackageSupply(
+      Set<String> claimants, String unestablishable) {}
+
+  /**
+   * The package's top-level declarations of {@code spelling}, read
+   * from the javac FACTS of its walked files (javac folds a JLS 3.3
+   * unicode escape before lexing, and reports the real modifiers) —
+   * never the scanner's textual names. {@code publicOnly} is the
+   * on-demand view: a type-import-on-demand of ANOTHER package
+   * imports only accessible types, and a top-level type is accessible
+   * outside its package only when declared {@code public} (JLS 7.5.2,
+   * 6.6.1); the same-package view sees package-private types too. A
+   * name declared in more than one file is POISONED (a duplicate
+   * class), and a sibling that textually declares the name but whose
+   * unit does not parse cleanly is unreadable — both are
+   * unestablishable, never a single claimant. Reads each of the
+   * package's files once per scanner (the unit facts are memoized).
+   */
+  private static PackageSupply packageSupply(
+      TargetBindingScanIndex index, String packageName,
+      String spelling, boolean publicOnly) {
+    String fqn = packageName.isEmpty()
+        ? spelling : packageName + "." + spelling;
+    int declarations = 0;
+    String unestablishable = null;
+    for (SourceMetadataScannerState.SourceFile file
+        : index.walkedFiles) {
+      if (!file.packageName().equals(packageName)) {
+        continue;
+      }
+      PermitsAstIndex.UnitFacts facts = index.unitFactsOf(file);
+      if (untrusted(facts)) {
+        if (declaresTextually(index, file, spelling)) {
+          unestablishable = "a sibling unit declaring " + fqn
+              + " does not parse cleanly";
+        }
+        continue;
+      }
+      for (PermitsAstIndex.TypeFacts type : facts.types()) {
+        if (type.nesting() == PermitsAstIndex.Nesting.TOP_LEVEL
+            && fqn.equals(type.dottedName())
+            && (!publicOnly || type.flags().contains(
+                javax.lang.model.element.Modifier.PUBLIC))) {
+          declarations++;
+        }
+      }
+    }
+    if (declarations > 1) {
+      unestablishable = fqn + " is declared in more than one file"
+          + " (poisoned)";
+    }
+    return new PackageSupply(
+        declarations == 1 ? Set.of(fqn) : Set.of(), unestablishable);
+  }
+
+  private static boolean declaresTextually(
+      TargetBindingScanIndex index,
+      SourceMetadataScannerState.SourceFile file, String spelling) {
+    for (SourceMetadataScannerState.TypeInfo type
+        : index.typeDeclarations.get(file)) {
+      if (spelling.equals(type.name())
+          && !WildcardBindingUniverse.isNested(file, type)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
