@@ -130,7 +130,15 @@ final class PermitsAstIndex {
 
   /** The parsed facts of one compilation unit. */
   record UnitFacts(
-      List<TypeFacts> types, List<ImportFact> imports, boolean parseFailed) {
+      List<TypeFacts> types, List<ImportFact> imports, boolean parseFailed,
+      TargetScopeCollector.TargetScopeFacts scope) {
+    /** The three-arg shape (the test seams). */
+    UnitFacts(List<TypeFacts> types, List<ImportFact> imports,
+        boolean parseFailed) {
+      this(types, imports, parseFailed,
+          TargetScopeCollector.TargetScopeFacts.EMPTY);
+    }
+
     /** The two-arg shape (the test seams). */
     UnitFacts(List<TypeFacts> types, boolean parseFailed) {
       this(types, List.of(), parseFailed);
@@ -265,14 +273,18 @@ final class PermitsAstIndex {
     List<TypeFacts> types = new ArrayList<>();
     List<ImportFact> imports = new ArrayList<>();
     boolean anyTree = false;
+    TargetScopeCollector.TargetScopeFacts scope =
+        TargetScopeCollector.TargetScopeFacts.EMPTY;
     for (CompilationUnitTree cut : parsed) {
       anyTree = true;
       collect(cut, trees, source, collector, types);
       for (ImportTree imp : cut.getImports()) {
         imports.add(importFact(imp, trees, cut, collector, source));
       }
+      scope = TargetScopeCollector.collect(cut, source);
     }
-    return new UnitFacts(List.copyOf(types), List.copyOf(imports), !anyTree);
+    return new UnitFacts(List.copyOf(types), List.copyOf(imports),
+        !anyTree, scope);
   }
 
   /**
