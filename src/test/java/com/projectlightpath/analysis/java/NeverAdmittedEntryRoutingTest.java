@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -163,8 +164,11 @@ class NeverAdmittedEntryRoutingTest {
               + " re-point the cell");
     }
     for (String allowlisted : RAW_PRESENCE_ALLOWLIST) {
-      String filename = allowlisted.substring(0,
-          allowlisted.indexOf('#'));
+      int separator = allowlisted.indexOf('#');
+      assertTrue(separator >= 0,
+          "malformed allowlist row (no file#method separator): "
+              + allowlisted);
+      String filename = allowlisted.substring(0, separator);
       long count = files.stream().filter(
           path -> path.getFileName().toString().equals(filename))
           .count();
@@ -335,7 +339,7 @@ class NeverAdmittedEntryRoutingTest {
     }
 
     private void report(List<String> violations) {
-      Set<String> matchedAllowlist = new java.util.HashSet<>();
+      Set<String> matchedAllowlist = new HashSet<>();
       for (MethodReads methodReads : reads.values()) {
         if (!methodReads.rawRead) {
           continue;

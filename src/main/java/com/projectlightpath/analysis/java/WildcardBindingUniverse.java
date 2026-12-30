@@ -4533,18 +4533,23 @@ final class WildcardBindingUniverse {
       if (superFacts.parseErrorsInHeader() > 0) {
         return null;
       }
-      // A never-admitted back-edge entry (anyNeverAdmitted) can
-      // never be admitted by name (the clean spelling names the RAW
-      // type, not the javac-rejected shape) — the back-edge identity
-      // is UNESTABLISHABLE, so the read takes the malformed-header
-      // ABSTAIN (NULL, fail-closed) rather than a clean not-cyclic.
+      // A never-admitted back-edge entry (anyNeverAdmitted, EITHER
+      // list — a never-admitted entry in either clause errors the
+      // whole CU) can never be admitted by name (the clean spelling
+      // names the RAW type, not the javac-rejected shape) — the
+      // back-edge identity is UNESTABLISHABLE, so the read takes the
+      // malformed-header ABSTAIN (NULL, fail-closed) rather than a
+      // clean not-cyclic.
+      if (PermitsAstIndex.anyNeverAdmitted(
+              superFacts.implementsEntries())
+          || PermitsAstIndex.anyNeverAdmitted(
+              superFacts.extendsEntries())) {
+        return null;
+      }
       List<PermitsAstIndex.SupertypeEntry> entries =
           "interface".equals(typeKind(resolved))
               ? superFacts.implementsEntries()
               : superFacts.extendsEntries();
-      if (PermitsAstIndex.anyNeverAdmitted(entries)) {
-        return null;
-      }
       List<String> names = new ArrayList<>();
       for (PermitsAstIndex.SupertypeEntry entry : entries) {
         if (entry.extractable()) {
