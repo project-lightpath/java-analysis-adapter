@@ -2772,9 +2772,20 @@ final class WildcardBindingUniverse {
       SourceMetadataScannerState.SourceFile file,
       SourceMetadataScannerState.TypeInfo sibling) {
     PermitsAstIndex.TypeFacts facts = parsedFactsAt(file, sibling.start());
-    if (facts == null) {
-      return false;
-    }
+    return facts != null && candidateClauseNeverAdmitted(facts);
+  }
+
+  /**
+   * True when EITHER of one declaration's supertype clauses carries a
+   * never-admitted entry (wildcard or array; the single detection
+   * point is {@code PermitsAstIndex.anyNeverAdmitted}): such an entry
+   * errors the whole CU at attribution time (parse-clean), so every
+   * identity question over the declaration is unestablishable — the
+   * shared fail-closed pre-check of the sibling sweep, the permits
+   * candidate lane, and the cyclic back-edge.
+   */
+  private static boolean candidateClauseNeverAdmitted(
+      PermitsAstIndex.TypeFacts facts) {
     return PermitsAstIndex.anyNeverAdmitted(facts.implementsEntries())
         || PermitsAstIndex.anyNeverAdmitted(facts.extendsEntries());
   }
@@ -3818,31 +3829,15 @@ final class WildcardBindingUniverse {
       if (facts.parseErrorsInHeader() > 0) {
         return null;
       }
-      // A never-admitted entry in EITHER of the candidate's clauses
-      // errors the whole CU — the membership identity is
-      // UNESTABLISHABLE and the entry must not validate: the
-      // admissible kind-paired view alone would drop the rejector and
-      // validate the live naming over rejected source (the fail-closed
-      // pre-check every sibling lane of this consult carries).
-      if (PermitsAstIndex.anyNeverAdmitted(facts.implementsEntries())
-          || PermitsAstIndex.anyNeverAdmitted(facts.extendsEntries())) {
-        return null;
-      }
-      List<PermitsAstIndex.SupertypeEntry> entries =
-          kindPairedEntries(facts, type.kind(), typeKind(resolved));
-      if (entries == null
-          || !entriesNameSpellings(entries, superSimpleName, superDotted,
-              superPackageRelative, declaredName)) {
-        return null;
-      }
-      if (!permitsEntryCarriesRequiredModifier(candidate, type)) {
-        return null;
-      }
-      String matchedToken = matchedEntrySpelling(entries,
-          superSimpleName, superDotted, superPackageRelative,
-          declaredName);
+      // The parsed-arm identity gates live in the matched-token helper
+      // (the never-admitted pre-check, the kind-paired admissible
+      // naming, the required modifier); NULL means the entry does not
+      // validate.
+      String matchedToken = permitsEntryMatchedTokenOfFacts(facts,
+          candidate, type, resolved, superSimpleName, superDotted,
+          superPackageRelative, declaredName);
       if (matchedToken == null) {
-        matchedToken = superSimpleName;
+        return null;
       }
       if (!permitsEntryExtendsSealedDeclaration(scanner, candidate,
           resolved, type, superSimpleName, matchedToken, inProgress)) {
@@ -3888,6 +3883,41 @@ final class WildcardBindingUniverse {
       return null;
     }
     return candidate.path() + "#" + type.start();
+  }
+
+  /**
+   * The parsed candidate's permits-entry MATCHED TOKEN, or NULL when
+   * any identity gate declines: the never-admitted pre-check (either
+   * clause — a never-admitted entry errors the whole CU and the
+   * membership identity is unestablishable; the admissible kind-paired
+   * view alone would drop the rejector and validate the live naming
+   * over rejected source), the kind-paired admissible naming, or the
+   * required-modifier gate. The simple-name fallback preserves the
+   * callers' defensive shape.
+   */
+  private static String permitsEntryMatchedTokenOfFacts(
+      PermitsAstIndex.TypeFacts facts,
+      SourceMetadataScannerState.SourceFile candidate,
+      SourceMetadataScannerState.TypeInfo type,
+      ResolvedType resolved,
+      String superSimpleName, String superDotted,
+      String superPackageRelative, String declaredName) {
+    if (candidateClauseNeverAdmitted(facts)) {
+      return null;
+    }
+    List<PermitsAstIndex.SupertypeEntry> entries =
+        kindPairedEntries(facts, type.kind(), typeKind(resolved));
+    if (entries == null
+        || !entriesNameSpellings(entries, superSimpleName, superDotted,
+            superPackageRelative, declaredName)) {
+      return null;
+    }
+    if (!permitsEntryCarriesRequiredModifier(candidate, type)) {
+      return null;
+    }
+    String matchedToken = matchedEntrySpelling(entries,
+        superSimpleName, superDotted, superPackageRelative, declaredName);
+    return matchedToken == null ? superSimpleName : matchedToken;
   }
 
   /**
@@ -4549,7 +4579,9 @@ final class WildcardBindingUniverse {
       // names the RAW type, not the javac-rejected shape) — the
       // back-edge identity is UNESTABLISHABLE, so the read takes the
       // malformed-header ABSTAIN (NULL, fail-closed) rather than a
-      // clean not-cyclic.
+      // clean not-cyclic. The gates stay INLINE (the deliberate
+      // non-extraction: the routing cell requires same-method
+      // co-occurrence of the raw read and the accessor).
       if (PermitsAstIndex.anyNeverAdmitted(
               superFacts.implementsEntries())
           || PermitsAstIndex.anyNeverAdmitted(
