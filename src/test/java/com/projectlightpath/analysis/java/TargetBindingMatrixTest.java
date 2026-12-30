@@ -499,6 +499,44 @@ final class TargetBindingMatrixTest {
         probe("cr13", "TYPE_USE"));
   }
 
+  /** CR14: a resolved single-static claimant beside an UNWALKED competitor withholds (the t30 poison rule). */
+  @Test
+  void cr14UnwalkedSingleStaticCompetitorPoisons()
+      throws IOException {
+    assertBinding("cr14", "TYPE_USE", UNPROVEN, false,
+        probe("cr14", "TYPE_USE"));
+  }
+
+  /** CR15: an unwalked single-static TYPE import withholds — never a fall-through to the weaker on-demand supply. */
+  @Test
+  void cr15UnwalkedSingleStaticTypeImportWithholds()
+      throws IOException {
+    assertBinding("cr15", "Target", UNPROVEN, false,
+        probe("cr15", "Target"));
+  }
+
+  /** CR16: the real enum's static-on-demand supplies NO member types — the java.lang.annotation package supply decides. */
+  @Test
+  void cr16RealEnumMemberTypeSupplyIsEmpty() throws IOException {
+    assertBinding("cr16", "Target", RESOLVED, true,
+        probe("cr16", "Target"));
+  }
+
+  /** CR17: a non-static (inner) nested type is never supplied by a static-on-demand import. */
+  @Test
+  void cr17InnerNestedTypeNeverSupplied() throws IOException {
+    assertBinding("cr17", "Target", UNRESOLVED, false,
+        probe("cr17", "Target"));
+  }
+
+  /** CR18: an interface field is implicitly public static final — a legal static-import supply. */
+  @Test
+  void cr18InterfaceFieldIsImplicitlyPublicStatic()
+      throws IOException {
+    assertBinding("cr18", "TYPE_USE", RESOLVED, false,
+        probe("cr18", "TYPE_USE"));
+  }
+
   // ------------------------------------------------------------------
   // The 39-row agreeing lane (the parameterized pins).
   // ------------------------------------------------------------------
