@@ -7,7 +7,6 @@ import com.sun.source.tree.IdentifierTree;
 import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.MethodInvocationTree;
 import com.sun.source.tree.MethodTree;
-import com.sun.source.tree.Tree;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
@@ -70,9 +69,10 @@ import org.junit.jupiter.api.Test;
  * flags — fail-closed). A deconstruction of the record itself — an
  * {@code instanceof TypeFacts(...)} record
  * pattern or a switch record pattern binding the components — reads
-  * the lists with no invocation the scanner sees (no such shape exists
-  * in the scanned tree; the registered residual for the consumer
-  * slices that build under this invariant). A raw read with NO enclosing method (field or
+ * the lists with no invocation the scanner sees (no such shape exists
+ * in the scanned tree; the registered residual for the consumer
+ * slices that build under this invariant). A raw read with NO
+ * enclosing method (field or
  * instance initializer) is a VIOLATION, never out-of-scope; a
  * {@code TypeFacts::implementsEntries} method reference is a raw read.
  * An allowlist row whose (file, method) resolves to more than one
