@@ -1265,6 +1265,70 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
+   * Round 21, the fresh-eyes edge pin (the zero-count tighten at the
+   * decoded arm's call site): a method whose ONLY annotation is
+   * RAW-INVISIBLE (the escape-spelled local {@code \u0051uery} both
+   * declared and used with escapes — javac decodes and binds the
+   * LOCAL member annotation, the raw scan sees no {@code @} at all)
+   * has NO ghost to guard — the zero raw count no-ops the ghost
+   * guard and the mirror-provable local binding flows to the plain
+   * path: plain-CRUD DEFINITE, no abstention marker (base-identical
+   * behavior; the count-0 artifact would have read "unbacked" and
+   * recorded a spurious abstention).
+   */
+  @Test
+  void escapeSpelledLocalQueryWithNoRawSpellingKeepsPlainCrud()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    CleanAnalysis clean = analyzeClean("escaped-local-query-only",
+        "demo/LocalEscapedQueryRepo.java", """
+            package demo;
+            import org.springframework.data.jpa.repository.*;
+            public interface LocalEscapedQueryRepo
+                extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+              int \\u0061ux = 1;
+              @interface \\u0051uery { String value(); }
+              \\u0040Query("local")
+              java.util.List<Account> findAll();
+            }
+            """);
+    JavacSourceSymbolIndex mirror =
+        JavacSourceSymbolIndex.of(clean.context()).orElseThrow();
+    java.nio.file.Path target = clean.sourceRoot()
+        .resolve("demo/LocalEscapedQueryRepo.java").toAbsolutePath()
+        .normalize();
+    assertTrue(mirror.compiledUnit(target)
+            && mirror.errorCodesFor(target).isEmpty(),
+        "compile-health premise: both escape spellings DECODE (JLS "
+            + "3.3) — the local member annotation binds and the unit "
+            + "is CLEAN");
+    SourceMetadataScanner premiseScanner = new SourceMetadataScanner(
+        clean.context());
+    SourceMetadataScannerState.SourceFile repo = premiseScanner
+        .sourceFile("demo.LocalEscapedQueryRepo").orElseThrow();
+    assertTrue(MintArbitrationImportGuards.unicodeEscapePresent(
+            premiseScanner, repo),
+        "escape-armed premise: the fixture's escapes fire the guard "
+            + "family's detector");
+    SemanticCallFacts.Fact findAll =
+        delegationFact(clean.facts(), "demo.LocalEscapedQueryRepo#findAll");
+    assertEquals(
+        "org.springframework.data.jpa.repository.support.SimpleJpaRepository#findAll",
+        findAll.callee(),
+        "the escape-spelled LOCAL annotation is not Spring's — the "
+            + "plain-CRUD backing is javac-truth, and the zero raw "
+            + "count no-ops the ghost guard (never a spurious "
+            + "abstention); fact: " + findAll);
+    assertEquals(SemanticCallFacts.Certainty.DEFINITE, findAll.certainty(),
+        "the plain-CRUD backing's certainty");
+    assertEquals("", findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse(""),
+        "no abstention marker — the count-0 artifact never records");
+  }
+
+  /**
    * A declaration named Query followed by a literal identifier-ignorable
    * control still declares Query to javac (the ISO-CONTROL class folds
    * anywhere in a token, the compile battery): the wildcard @Query must

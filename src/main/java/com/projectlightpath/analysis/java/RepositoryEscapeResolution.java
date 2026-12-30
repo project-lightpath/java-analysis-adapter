@@ -548,9 +548,14 @@ final class RepositoryEscapeResolution {
    * occurrence was the defect), and a method whose only @Query is
    * the qualified canonical occurrence stays parse-backed (the
    * over-decline guard the widened count inherits). A ZERO raw
-   * count is never unbacked (nothing to guard; every pre-existing
-   * call site passes raw >= 1 by construction — the bare/retained
-   * gates precede). Fires only on the escape lane; escape-free
+   * count is never unbacked (nothing to guard; the retained arm
+   * and the wildcard tail pass raw >= 1 by construction — the
+   * bare/retained gates precede — and the decoded arm's new call
+   * site no-ops on zero: a method whose only annotation is
+   * raw-invisible has no ghost to guard, so the mirror-provable
+   * binding flows to the plain path — pinned by
+   * escapeSpelledLocalQueryWithNoRawSpellingKeepsPlainCrud). Fires
+   * only on the escape lane; escape-free
    * files (no ghosts possible) never consult it. On an UNLIFTED
    * file the guard declines (the inverted-wiring direction: a ghost
    * guard never admits over a file the mirror cannot prove — the

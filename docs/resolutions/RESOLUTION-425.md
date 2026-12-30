@@ -445,9 +445,10 @@ observable).
    ghost qualified canonical — UNRESOLVED abstention + the
    `spring_data_query_admission_declined` marker (RED at HEAD: the
    false ADMISSION).
-6. `qualifiedCanonicalQueryWithoutAGhostStillAdmits` (the over-decline
-   control, born-green expected): real qualified canonical only — the
-   delegation mints.
+6. The over-decline control, carried by the pre-existing
+   `qualifiedOnlyQueryAdmitsOnTheEscapeBearingFile` (round 20's cell;
+   no new cell minted — the review-fold receipt): real qualified
+   canonical only — the delegation mints.
 7. `superclassHolderControlAdmitsWithoutTheShadowingImport` /
    `interfaceHolderControlAdmitsWithoutTheShadowingImport` (RED at
    HEAD: 0 facts — the vacuity observable) + the four fixture flips
