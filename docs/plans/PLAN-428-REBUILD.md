@@ -785,7 +785,26 @@ The model slice's register (#462/#463):
   name (a member type of an enclosing class) (A4);
   `samePackageClaim` treats duplicate same-package top-level
   declarations as one claimant instead of withholding on the poisoned
-  name (#470's poison-blindness item); the static-on-demand field supply
+  name (#470's poison-blindness item), and the superclass arm
+  (`resolvedByFqn`, the on-demand skip) reads a poisoned superclass FQN
+  as NO superclass while the holder arms abstain on the same poison
+  (sweep round 3: `Base` declared twice across roots, javac binds the
+  member of the single-root build); the type-parameter rung's
+  `type-parameter` identity (real=false) is a fabricated identity when
+  the member is really inherited through a supertype the model never
+  follows — an `implements` clause, a multi-level chain, an interface
+  owner's `extends` (javac binds the inherited member in all three;
+  the same unfollowed-supertype residual §2.2 registers for the import
+  arms, now enumerated for this rung); the same-package and on-demand
+  claimant lanes read the scanner's TEXTUAL declaration names
+  (`packageTopLevelDeclarations`, `topLevelFiles`), so a sibling file
+  declaring `@interface Tar\u0067et` (JLS 3.3 — javac folds the escape)
+  is invisible and the on-demand `java.lang.annotation.Target` binds
+  real=true where javac binds the sibling's `p.Target`, and a
+  compile-invalid reshaped sibling (`package q; package p;`) keeps the
+  wrong package — the lanes consult no `untrusted` of sibling units
+  (sweep round 3; the fix is to take top-level names from the javac
+  facts' `types()`); the static-on-demand field supply
   ignores same-package package-private static fields (A2) and the
   type-supply twin — `accessibleStaticMemberType` is PUBLIC-only, so a
   same-package package-private or protected static member type misses
