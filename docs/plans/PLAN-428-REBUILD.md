@@ -1,11 +1,14 @@
 # PLAN-428-REBUILD — the S2a rebuild: the re-split + the @Target binding-resolution model (#462/#463)
 
 Spec of record for the S2a model slice; the re-split proposal for the
-whole slice. Rev 10 — the RATIFIED rev: the owner's 2026-12-29 rulings
-folded (the five-PR chain, the parameterized-pin cell shape across
-both slices, the ~1.6k/~1.1k ceilings, the NEW collector class, and
-the type-parameter rung recorded in this DD per the venue ruling —
-AGENTS.md carries rules only). One confirming review round, then TDD.
+whole slice. Rev 11 — the RATIFIED rev, round-9 seams fixed: the
+agreeing-pin count corrected to 59 everywhere (the rev-10 commit
+message's "80" is corrected here — 87 − 28 = 59; 38 rows in #462, 21
+in #463), the #463 body's budget synced to the plan's ruled costing,
+the lane vocabulary fixed (post-amendment discriminating cells are
+NAMED, not pins), the §6 blast-radius list completed, the #462
+budget's arithmetic stated exactly (sums 1,400-1,650, midpoint 1,525,
+top end can exceed by ~50), and §3.2's resolver named at RED_01a.
 The battery holds 87 self-contained cells; the census is fully
 probe-confirmed. The closed loop's history lives in PR #459 and the
 reference tree; this plan carries rules and requirements only.
@@ -347,7 +350,7 @@ WHOLE unit on a collector RuntimeException — the collector must catch
 its own walk exceptions and mark the single `@Target` fact unproven,
 so a g13-shaped tree degrades one fact, not the unit's entire facts.
 
-### 3.2 The binding-resolution pass (new class; name settled at review)
+### 3.2 The binding-resolution pass (new class; named at RED_01a)
 
 ONE pass per compilation unit, per resolved name (`Target`, the
 `ElementType` qualifier's leading name, the `TYPE_USE` member) — TWO
@@ -520,10 +523,11 @@ cells for it.
   `Decl.java`/`Use.java` transcribed verbatim (the probe dir pins the
   mapping by construction). **The ruled cell shape (owner,
   2026-12-29): the 28 discriminating cells are NAMED `@Test` methods
-  (the repo convention — each names its failure mode); the 80
+  (the repo convention — each names its failure mode); the **59**
   agreeing pins land as PARAMETERIZED data rows over transcribed
-  fixtures (one harness per slice, the census probes' own pattern) —
-  the shape applies across both slices.** Assertion layers:
+  fixtures (38 rows in #462's lane, 21 in #463's — one harness per
+  slice, the census probes' own pattern) — the shape applies across
+  both slices.** Assertion layers:
   #462's 59 t/e/m cells assert the per-name binding outcome
   (RESOLVED identity / AMBIGUOUS / UNRESOLVED / UNPROVEN, with the
   reason); #463's 28 g/a cells assert the final derived verdict with
@@ -533,9 +537,11 @@ cells for it.
   §3.3 maps it to UNPROVEN-BINDING at the verdict layer) with its
   javac receipt cited in the cell.
 - The 28 §2.1/§2.1b rows are the discriminating cells; the §2.2
-  matrix's pins land grouped by axis family; the §2.2b grammar table's
-  cells land one per row; each post-amendment cell (t20-t29, e08-e13,
-  m09-m15, g20) is a pin.
+  matrix's cells land in their slice's lane (the 14 post-amendment
+  discriminating cells among them as NAMED cells; the agreeing
+  remainder as data rows); the §2.2b grammar table's cells likewise;
+  each post-amendment cell (t20-t29, e08-e13, m09-m15, g20) lands in
+  its slice's lane.
 - Test class: NEW, model-level (the seam-harness scanner + the model's
   public API; no supplier-lane dependency). No edits to existing tests
   (the plan sanctions none).
@@ -571,13 +577,13 @@ cells for it.
    review per `coderabbit-review-loop` — loop until no actionable
    findings; escalations are owner rulings.
 1. **RATIFIED (owner, 2026-12-29)**: the five-PR chain, the
-   parameterized-pin shape (the 28 discriminating cells named, the 80
-   agreeing pins as data rows — both slices), #462's ceiling ~1.6k,
+   parameterized-pin shape (the 28 discriminating cells named, the
+   59 agreeing pins as data rows — both slices), #462's ceiling ~1.6k,
    #463's ceiling ~1.1k, the collector as a NEW class, and the
    type-parameter rung recorded in this DD (AGENTS.md unamended).
 2. **One confirming review round** on this ruling-amended rev — the
-   rulings changed §1/§3.6/§4/§6; the round verifies the amendment,
-   then the loop is closed.
+   rulings changed §1/§2.2/§3.2/§3.6/§4/§6; the round verifies the
+   amendment, then the loop is closed.
 3. **S2a-1a (#462)**: RED_01a — the 21 named discriminating cells +
    the 38-row parameterized lane against a compile
    stub of the ladder's seam; GREEN_01a — the collector + ladder +
@@ -605,8 +611,9 @@ Budget (RULED; stop-and-escalate on breach, never fix past one):
   production ~800-900 (the NEW collector class, the ladder, the
   index, the lint-baseline re-derivations) + tests ~600-750 (21 named
   cells + the 38-row parameterized lane + the transplanted harness) —
-  the midpoint ~1,475-1,600 sits AT the ruled ceiling's bound;
-  stop-and-escalate governs any drift.
+  sums 1,400-1,650, midpoint 1,525 UNDER the ruled ceiling; the top
+  end (1,650) can exceed it by ~50 — stop-and-escalate governs any
+  drift.
 - **#463 ceiling ~1.1k gross** (ruled): production ~350-450 + tests
   ~450-600 (7 named cells + the 21-row lane + the verdict lines on
   the 59) — comfortably under.
