@@ -1,0 +1,106 @@
+# The Whole-Argument-List Validator + the Verdict Vocabulary (#463)
+
+Status: DRAFT (owner ratification pending on issue #463)
+Deciders: @jordigilh (the 2026-12-29 chain ruling: #462 → #470 →
+#463 → #464 → #465 → #466)
+References: issue #463, PLAN-428-REBUILD §3.3/§2.2b/§2.4 (the
+branch-current rev, as amended through the #472 loop), DD-001 (the
+degraded-results model), DD-003 (the supplier rule family — this
+slice cuts off its merged head)
+
+## Requirements
+
+An `@interface`'s `@Target` fact is TYPE_USE-PROVEN iff ALL of:
+
+1. The `Target` binding RESOLVED to the real
+   `java.lang.annotation.Target` (javac honors no other
+   meta-annotation — the a04 receipt).
+2. The argument list is well-formed: exactly one `@Target` (g18 —
+   not repeatable); the walk unwraps `AssignmentTree` (the element
+   name must be `value` — any other name is REJECTED-SHAPE per g09)
+   and `ParenthesizedTree` (transparent, JLS 15.8.5 — g15); every
+   element an enum-constant reference resolving through the
+   bindings into the real `java.lang.annotation.ElementType` — no
+   field aliases, no `new` (g13/g14 — the grammar rejection stands
+   on JLS 9.7.1, never on g13's crash receipt), no duplicates (g20 —
+   `repeated annotation target`), no nested arrays (g06), no mixed
+   types (g05), no conditionals (g17), no string/int/class literals
+   (g10/g11/g12).
+3. At least one element resolves to the real
+   `java.lang.annotation.ElementType.TYPE_USE` constant.
+
+The quantifier pair is load-bearing: every-element alone makes
+`@Target({})` a vacuous PROVEN over javac-rejected source (g07);
+at-least-one alone admits the ill-formed lists (g05-g14, g17, g18,
+g20).
+
+An `@interface` declaring NO `@Target` fact adjudicates
+REJECTED-BINDING (decided-absent at the FACT level — absent
+`@Target` licenses declaration contexts and no type contexts; the
+a07/a08 receipts) — no sixth class is minted.
+
+## The verdict vocabulary (five classes, each claims only what the model can know)
+
+- `PROVEN` — all three conditions hold.
+- `REJECTED-BINDING(reason)` — the ladder DECIDED the binding and it
+  is not the real one, including decided-absent (e07, m05, t10) and
+  scan-decidable ambiguity (t15, t08b, e09b, m06).
+- `UNPROVEN-BINDING(reason)` — the scan cannot establish the supply
+  (t09 — the sole scan-vs-javac divergence; the degradation lane).
+- `REJECTED-SHAPE(reason)` — bindings real, argument list
+  ill-formed (g05-g14, g17, g18, g20).
+- `REJECTED-VALUE-SET(reason)` — well-formed list licensing no type
+  context (g04, g07: no TYPE_USE element).
+
+The boundary rule: a member/qualifier the ladder DECIDED and found
+not-real is REJECTED-BINDING (N2/e02b/m02's field aliases); an
+argument-list ill against REAL bindings is REJECTED-SHAPE. All
+non-proven verdicts RETAIN at the entry sites (fail-closed — never
+a PROVEN over an illegal hierarchy). The reason rides the evidence
+chain; memoized per scanner.
+
+## Acceptance cells
+
+- The 28 g/a cells (the battery's grammar and applicability axes):
+  **7 named discriminating** (g05, g06, g09, g14, g18, g20 — the
+  reject receipts — plus g15, the false-retain receipt) + **21
+  agreeing pins** as parameterized rows (the ruled shape).
+- The derived-verdict assertion added to each of the 61 binding
+  fixtures (one verdict line per cell).
+- The validator walks the VERBATIM annotation tree (the TargetUse
+  tree slot — collected for exactly this), keyed by position; the
+  binding layer's derived strings are conveniences, never the
+  validator's input.
+- t09's verdict is UNPROVEN-BINDING with its javac receipt cited in
+  the cell (the scan-side outcome).
+
+## Design constraints
+
+- The entry-facing API wraps the verdict; #464's seven Universe
+  sites and #465's three Suppliers sites consume it unchanged (the
+  `entryAnnotationsProven` contracts ride those slices).
+- The within-use role-collision priority (target > qualifier >
+  member) and the unaskable-role residual are receipted in the
+  binding layer's javadoc (the #472 receipts) — the validator
+  re-derives roles from the tree, never asks the binding seam.
+- The two-lane ladder is FROZEN at this slice's cut (it rides
+  #472/#470); the validator only consumes its outcomes.
+
+## Residuals (slice register)
+
+- Binary `@Target` annotations (jakarta et al.) are unprovable by
+  the scan-owned lookup — annotated entries retain (safe direction).
+- Constant-shaped arguments from EXTERNAL types stay unproven; the
+  t09 divergence (unwalked on-demand supply) maps to
+  UNPROVEN-BINDING.
+- g13's javac crash is the shape's receipt — the grammar rejection
+  stands on JLS 9.7.1, never on the crash.
+- The verdict API is consumer-less until #464/#465 wire the ten
+  sites (the compile-clean unused receipt).
+
+## Budget, gates
+
+Ceiling ~1.1k gross (ruled 2026-12-29): production ~350-450 + tests
+~450-600; plan-stage and pre-push checks enforced. The five AGENTS
+gates at this slice's own hash; saga zero before any push;
+loop-shape stop per AGENTS.
