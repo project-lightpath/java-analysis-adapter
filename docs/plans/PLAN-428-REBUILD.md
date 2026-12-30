@@ -1,12 +1,13 @@
 # PLAN-428-REBUILD — the S2a rebuild: the re-split + the @Target binding-resolution model (PR-1)
 
-Spec of record for PR-1; the re-split proposal for the slice. Rev 3 —
-the round-2 amendment: all 13 findings fixed (the disagree census
-corrected to 24, the validator quantifier fixed, the ambiguity mapping
-restored, g13's frame receipt corrected, m14 closing the on-demand
-sub-path, grammar table naming every g-cell); the battery holds 80
-self-contained cells. The closed loop's history lives in PR #459 and
-the reference tree; this plan carries rules and requirements only.
+Spec of record for PR-1; the re-split proposal for the slice. Rev 4 —
+the round-3 amendment: all 7 findings fixed (the stale 79 remnant, the
+decided-absent row, the per-rung ambiguity rule, the JLS 7.5.3
+citation, a05's control role, the t09 verdict-name standardization,
+the pairwise list); 0 HIGH for the first time — the loop is
+converging. The battery holds 80 self-contained cells. The closed
+loop's history lives in PR #459 and the reference tree; this plan
+carries rules and requirements only.
 
 ## 0. Rulings this plan executes
 
@@ -51,7 +52,7 @@ verified):
 
 | PR | content | est. gross | deps |
 |----|---------|-----------|------|
-| PR-1 | The @Target binding-resolution model: parse-side scope facts (new collector class), the model class, the 79-cell truth table (§2-§7) | ~2.6k | none |
+| PR-1 | The @Target binding-resolution model: parse-side scope facts (new collector class), the model class, the 80-cell truth table (§2-§7) | ~2.6k | none |
 | PR-2 | Universe sealed-admission core + permits machinery + its ODSR sealed cells + the 7 Universe consumer sites + SupertypeEntry.wildcardPresent with its Universe consumers + the kind-matrix cells | ~2.6k | PR-1 merged |
 | PR-3 | Suppliers supplier-lane predicate (hierarchyEdgesValid, direct-member arms, inherited gates) + the 3 Suppliers consumer sites + wildcardPresent's Suppliers consumers + the ODSR cells adjudicating Suppliers predicates | ~2k | PR-2 merged |
 | PR-4 | TL12 rowEscapeDeclined + spelling/migration cells | ~2k | PR-2, PR-3 |
@@ -163,12 +164,17 @@ the battery's own ids:
 | inherited member type | t23 | e08 | m13 |
 | inherited static field | t25 | e12 | m09 |
 | qualified spelling | t11, t12 | e06 (+t11) | t11 |
+| decided-absent (no claimant anywhere) | t10 | e07 (= §2.1 N5) | m05 |
+
+Decided-absent receipts: t10 `cannot find symbol` — `symbol: class
+Target`; m05 `cannot find symbol` — `symbol: variable TYPE_USE`; e07
+is §2.1's N5.
 
 - `*t09` is the one cell where the scan-side and javac-side verdicts
   diverge by design: javac (with the classpath lib) rejects, but the
   external on-demand package's contents are unestablishable from the
-  source scan — the derived verdict is UNPROVABLE (retain, the safe
-  direction).
+  source scan — the derived verdict is UNPROVEN-BINDING (retain, the
+  safe direction).
 - Residual row (inherited rungs only): single-level extends is pinned
   (t23, e08, m09, t25, e12, m13); multi-level chains,
   implements-clause/superinterface resolution, nested-qualified
@@ -245,8 +251,9 @@ the battery's own ids:
 - javac honors ONLY `java.lang.annotation.Target` as the
   meta-annotation — a user `Target` self-reporting TYPE_USE via the
   real meta still rejects the use (a04).
-- Declaration-position TYPE_USE annotations are legal (a02, a05) —
-  outside the entry lane; no consult, pinned for scope honesty.
+- Declaration-position annotations: TYPE_USE legal (a02), the
+  TYPE-only control legal (a05) — outside the entry lane; no consult,
+  pinned for scope honesty.
 - **g13 crash receipt**: `@Target(new ElementType[0])` (dims-form)
   terminates javac 17.0.21.1 abnormally — exit 4, the
   `'new' not allowed in an annotation` error plus the
@@ -293,13 +300,12 @@ weakest to strongest, per JLS 6.4.1/6.5/6.5.5.1 and the AGENTS ladder:
 
 1. on-demand imports — `java.lang` / `java.lang.annotation` checked
    directly; walked scan-owned packages against the scan's
-   name-declaration sets; unwalked = unproven;
+   name-declaration sets; unwalked = unproven; ≥2 distinct walked
+   claimants across the consult = AMBIGUOUS (t08b, e09b);
 2. same-package top-level types (another CU);
 3. single-type and single-static imports — identical collapse
-   (JLS 7.5.1/7.5.4), distinct claimants = AMBIGUOUS; a
-   scan-decidable ambiguity maps to REJECTED-BINDING (javac-accurate —
-   t15, t08b, e09b, m06 are all javac-rejected `ambiguous`); an import
-   CYCLE retains;
+   (JLS 7.5.1/7.5.3), distinct claimants = AMBIGUOUS (t15, m06); an
+   import CYCLE retains;
 4. same-CU declared types and their member types at every nesting
    depth;
 5. in-scope variables (fields), own and single-level inherited — beat
@@ -307,6 +313,10 @@ weakest to strongest, per JLS 6.4.1/6.5/6.5.5.1 and the AGENTS ladder:
 6. inherited member types (cross-file, single level — the extends
    clause resolved per the AGENTS site filter; the FLPATH-5124
    residual bounds this rung).
+
+A scan-decidable ambiguity at ANY rung maps to REJECTED-BINDING
+(javac-accurate — t08b, e09b, t15, m06 are all javac-rejected
+`ambiguous`); only unestablishable supply maps to UNPROVEN-BINDING.
 
 The **kind filter** (F5) applies per name position: `Target` is a
 type-position name (fields never capture it — t24/t25); the
@@ -396,8 +406,8 @@ construction, and the plan registers no cells for it.
   `Decl.java`/`Use.java` transcribed verbatim (the probe dir pins the
   mapping by construction); assertion = the probe's derived verdict,
   with the reason class asserted for every non-proven cell (t09
-  asserts UNPROVEN — the scan-side verdict — with its javac receipt
-  cited in the cell).
+  asserts UNPROVEN-BINDING — the scan-side verdict — with its javac
+  receipt cited in the cell).
 - The 24 §2.1/§2.1b rows are the discriminating cells; the §2.2
   matrix's pins land grouped by axis family; the §2.2b grammar table's
   cells land one per row; each new-rung cell (t19-t25, e08-e12,
@@ -407,7 +417,8 @@ construction, and the plan registers no cells for it.
   (the plan sanctions none).
 - Pairwise interaction minimum (AGENTS): covered by named cells —
   import × declaration (t13, t21, t22), member × on-demand (t17, t18,
-  e10), field × static import (m08, e11), inherited × import (t23,
+  e10), field × import (m08 static; e11 single-type), inherited ×
+  import (t23,
   t25, e08, e12, m09, m13), on-demand × same-package (t20), grammar ×
   binding (g05-g14 against real bindings), grammar × quantifier (g03,
   g07 — the at-least-one/every pair).
