@@ -33,7 +33,7 @@ final class EscapeMemberCorrespondence {
    * RepositoryLayer :139-146 probed shape; the abstention carries
    * through the reach's correspondence conjunct). A same-named
    * method of ANOTHER type in the file is out of scope (the
-   * round-21 owner anchor: a ghost in one bean never borrows
+   * owner anchor, r5092670690: a ghost in one bean never borrows
    * another bean's parsed annotation). Empty on any unlifted file.
    */
   static Optional<List<String>> decodedMemberAnnotationNames(
@@ -87,8 +87,8 @@ final class EscapeMemberCorrespondence {
   }
 
   /**
-   * The site's OWN mirror members — the round-21 ANCHOR (the
-   * kind/owner threading r5092670690 demanded): the candidate set is
+   * The site's OWN mirror members — the kind/owner ANCHOR
+   * (r5092670690): the candidate set is
    * the members of the EXACT owner whose kind EQUALS the site's
    * expected member kind (the mirror's own kind strings — "method",
    * "field", "constructor", "enum_constant"; an enum-constant
@@ -187,7 +187,7 @@ final class EscapeMemberCorrespondence {
    * The MEMBER's parsed annotations of the simple name — the
    * member-anchored guard's own count, shared with the mixed-shape
    * discriminator (a ghost-gated decline that coexists with a
-   * parse-backed occurrence). The round-21 anchor applies: the
+   * parse-backed occurrence). The kind/owner anchor applies: the
    * count reads the site's OWN (owner, kind)-matched member's
    * annotations, simple-name-matched (any canonical — the count
    * CORRESPONDENCE's parsed side; the binding arms own
@@ -220,7 +220,7 @@ final class EscapeMemberCorrespondence {
    * The parse-backed occurrence
    * correspondence (the comment-ghost guard): TRUE when the mirror's
    * PARSED annotation view backs the raw occurrence. MEMBER-ANCHORED
-   * ({@code memberName} non-null — the round-21 anchor requires the
+   * ({@code memberName} non-null — the anchor requires the
    * owner and the expected kind too, failing closed on either):
    * exactly-one mirror member of the site's own owner and kind named
    * {@code memberName} — its parsed annotations' simple-name matches
@@ -273,7 +273,7 @@ final class EscapeMemberCorrespondence {
    * The MEMOIZED backing (the fileScoped key — the mirror walk is
    * O(file); the per-occurrence consumers pay one map lookup after
    * the first). The key carries the OCCURRENCE COUNT and the MEMBER
-   * KIND (a verdict input since the round-21 anchor): the
+   * KIND (a verdict input since the kind anchor): the
    * masked-block counter (the arbiter rows) and the raw-block
    * counter (the WBR seam) legitimately differ for the same member —
    * each count gets its own entry, never one caller's verdict for
@@ -305,7 +305,7 @@ final class EscapeMemberCorrespondence {
    * simple-name match is not enough: a local same-named annotation is
    * a different annotation), count-compared (a ghost beside a real
    * qualified occurrence has no counterpart). MEMBER-ANCHORED
-   * ({@code memberName} non-null — the round-21 anchor requires the
+   * ({@code memberName} non-null — the anchor requires the
    * owner and the expected kind too, failing closed on either):
    * exactly-one member of the site's own owner and kind named
    * {@code memberName} — its parsed annotations. OWNER-ANCHORED
@@ -354,7 +354,7 @@ final class EscapeMemberCorrespondence {
   /**
    * The MEMOIZED qualified backing (the fileScoped key — the same
    * entry-per-count discipline the simple guard rides; the kind
-   * segment mirrors the simple guard's round-21 anchor).
+   * segment mirrors the simple guard's anchor).
    */
   static boolean parsedQualifiedAnnotationBacksOccurrenceMemoized(
       SourceMetadataScanner scanner,

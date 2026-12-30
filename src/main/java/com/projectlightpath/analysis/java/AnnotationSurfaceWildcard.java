@@ -140,9 +140,9 @@ final class AnnotationSurfaceWildcard {
   }
 
   /**
-   * The qualified GHOST guard's per-name verdict (the round-20 guard,
-   * the round-21 anchor threading; the lint budget's extraction out of
-   * {@code ladderTrustedArguments}): TRUE when the raw qualified
+   * The qualified GHOST guard's per-name verdict (r5091169501;
+   * extracted from {@code ladderTrustedArguments} by the lint
+   * budget): TRUE when the raw qualified
    * occurrence is BACKED by the mirror's parsed view — the FULL
    * canonical name matched, count-compared, MEMBER-ANCHORED for method
    * rows, OWNER-ANCHORED for class-header rows (method null — the

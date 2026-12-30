@@ -228,7 +228,7 @@ final class CdiProducerAdmission {
 
   /**
    * The raw occurrences of the simple name in the masked block — the
-   * ghost guard's coverage count (the round-21 count correspondence:
+   * ghost guard's coverage count (the count correspondence, r5092670701:
    * EVERY occurrence whose simple name matches counts, bare AND
    * qualified — a live foreign qualified Produces consumes its own
    * parsed annotation, so a comment ghost beside it cannot borrow it).

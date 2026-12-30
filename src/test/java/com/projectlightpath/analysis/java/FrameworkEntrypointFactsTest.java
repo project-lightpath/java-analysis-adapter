@@ -19457,7 +19457,7 @@ final class FrameworkEntrypointFactsTest {
   /**
    * Round 21, C-Anchoring method-lane twin (the contingency cell):
    * a ghost METHOD in bean A beside same-named annotated methods in
-   * bean B. The round-18 extraction barrier (the raw METHOD regex
+   * bean B. The extraction barrier (the raw METHOD regex
    * cannot carry escape-formed comment text into a member's
    * annotation block — probed: ghost blocks read EMPTY) holds the
    * ghost out of the arbiter entirely; the cell pins the barrier AND

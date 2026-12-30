@@ -102,11 +102,10 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
     }
     boolean canonicalImport = importedTypes(simpleName, file).stream().anyMatch(canonical::contains);
     // The qualified ghost guard's lane: the MEMBER-ANCHORED form for
-    // method blocks (memberName non-null — the round-21 kind anchor
-    // passes "method" and fails CLOSED on any other member kind: the
-    // raw extraction cannot carry generic constructors and the
-    // constructor lane is registry-only, the round-20 barrier
-    // receipt), the OWNER-ANCHORED form for HEADER blocks
+    // method blocks (memberName non-null — the kind anchor passes
+    // "method" and fails CLOSED on any other member kind: the raw
+    // extraction cannot carry generic constructors and the
+    // constructor lane is registry-only — the extraction barrier), the OWNER-ANCHORED form for HEADER blocks
     // (headerScoped + owner — the type's own annotations are the
     // header occurrence's backing surface). Escape-free files and
     // null-scanner callers keep the pre-guard behavior exactly. The

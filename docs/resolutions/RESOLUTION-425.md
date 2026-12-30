@@ -633,3 +633,34 @@ fail-closed under a method/field kind filter); F3's fixture-2
 expectation is already pinned by
 `qualifiedOnlyQueryAdmitsOnTheEscapeBearingFile` (cited as the
 control, no new cell).
+
+### Round 21 pre-push topology (the fan-out + synthesis receipts)
+
+Three parallel area reviews (fresh context, narrow charters over the
+cumulative diff) + one chained synthesis: (1) the finding-grounded
+fresh-eyes pass — all four findings SATISFIED, six new edges traced
+(all decline-direction or outcome-equivalent; the zero-count
+tighten's decoded-arm claim corrected and the raw-invisible-local
+shape PINNED in FIX_27); (2) the full-tree class sweep — 18
+findings, 0 REAL (both invariants hold at every consumer site; the
+memo keys carry every verdict input; the kind strings exhaustive);
+(3) the conformance/prose/hygiene pass — plan conformance complete,
+two REAL minors (a mis-cited finding ID; missing escape-armed
+premises) FOLDED in FIX_26; (4) the chained synthesis — PUSH-READY,
+zero actionable items (the decline-direction residuals receipted:
+the three-occurrence over-decline, the qualified-lane exact-match
+miss; the null-owner fail-close traced UNREACHABLE through
+computeContainingName). The lint-gate folds: the ASW ghost-lane
+extracted into `qualifiedOccurrenceBacked` (behavior-identical; the
+cognitive-20 finding retired by measurement) and the five WBR rows
+re-derived per their convention (FIX_25).
+
+### Round 21 gates (the clean-build receipts at `29245249`)
+
+`make adapter-test` EXIT 0 (mvn clean first — the mid-run-edit race
+that failed the first coverage attempt is the register's own
+stale-artifact receipt, re-honored): default lane 3184/0, all
+executions green. `make adapter-coverage` EXIT 0 (clean build):
+"All coverage checks have been met", java25 exit 0, floor exit 0.
+`make java-lint` EXIT 0: "java lint gate: PASS (no findings outside
+the reviewed baseline)".

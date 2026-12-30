@@ -208,7 +208,7 @@ final class RepositoryEscapeResolution {
     String owner = SourceMetadataScannerTextLayer16.typeContaining(
         file, SourceMetadataScannerTextLayer02.declarationStart(
             file, method.start()));
-    // The round-21 member-anchored walker (r5092670712): the
+    // The member-anchored walker (r5092670712): the
     // qualified ghost guard's member lane turns ON for the
     // repository retained walk — a comment-ghost qualified canonical
     // @Query is blanked at the walker (the member-anchored form the
@@ -251,7 +251,7 @@ final class RepositoryEscapeResolution {
               SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS);
       if (!decodedAdmits
           && queryOccurrenceUnbacked(scanner, file, method, owner)) {
-        // the mixed rule at the decoded arm's decline (round 21): a
+        // the mixed rule at the decoded arm's decline: a
         // ghost-gated decline that coexists with a PARSE-BACKED
         // occurrence keeps the ABSTENTION, never a plain-CRUD
         // DEFINITE — the ghost-qualified shape the member-anchored
@@ -519,8 +519,8 @@ final class RepositoryEscapeResolution {
       if (queryPackageImported(packageName, masked, file)) {
         boolean unbacked = queryOccurrenceUnbacked(scanner, file, method, owner);
         if (unbacked) {
-          // the mixed rule at the wildcard tail's ghost gate (round
-          // 21): the widened count newly declines mixed shapes here —
+          // the mixed rule at the wildcard tail's ghost gate: the
+          // widened count newly declines mixed shapes here —
           // the record keeps the ABSTENTION, never a plain-CRUD
           // DEFINITE over a live binding beside the ghost.
           recordMixedDecline(scanner, file, method, owner);
@@ -536,10 +536,10 @@ final class RepositoryEscapeResolution {
    * file's facts-gated escape lane is open and the method's raw
    * @Query occurrences have no javac-parsed backing (escape-formed
    * comment text) — the ghost guard, member-anchored on the site's
-   * OWN owner and METHOD kind (the round-21 anchor: a ghost never
+   * OWN owner and METHOD kind (the kind/owner anchor: a ghost never
    * borrows another owner's or another kind's member). The count is
-   * the round-21 count correspondence (r5092670701, applied to the
-   * C-QueryGhost shape r5092670712 pinned): EVERY
+   * the count correspondence (r5092670701, applied to the
+   * r5092670712 shape): EVERY
    * occurrence whose simple name is Query counts, bare AND
    * qualified, any qualifier — a live foreign qualified
    * @other.Query consumes its own parsed annotation, so a comment
@@ -587,12 +587,12 @@ final class RepositoryEscapeResolution {
   }
 
   /**
-   * The mixed-rule record (round 21, the arm-parity extension of the
-   * round-20 rule): a ghost-gated decline that coexists with a
+   * The mixed-rule record (the arm-parity rule): a ghost-gated
+   * decline that coexists with a
    * PARSE-BACKED occurrence — a live same-simple parsed annotation
    * on the method — is NOT javac-non-annotated, so a plain-CRUD
    * DEFINITE default would fabricate; the ABSTENTION arms. The
-   * conservative subclass is receipted in the round-21 register: a
+   * conservative subclass: a
    * FOREIGN live annotation (@other.Query — javac sees no Spring
    * annotation, plain CRUD would be javac-truth) also records — the
    * finding's own prescribed expectation, decline-direction.

@@ -632,8 +632,8 @@ final class WildcardBindingResolution {
 
   /**
    * the raw occurrences of the simple name in the
-   * block — the ghost guard's coverage count (the round-21 count
-   * correspondence: EVERY occurrence whose simple name matches
+   * block — the ghost guard's coverage count (the count
+   * correspondence, r5092670701: EVERY occurrence whose simple name matches
    * counts, bare AND qualified, any qualifier — a live foreign
    * qualified occurrence consumes its own parsed annotation, so a
    * comment ghost beside it has no counterpart left).

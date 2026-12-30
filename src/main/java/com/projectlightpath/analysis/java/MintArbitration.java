@@ -71,7 +71,7 @@ final class MintArbitration {
    * from the marker, and the member plus its kind are the ghost
    * guard's anchor (two sibling members can carry IDENTICAL masked
    * blocks, and a same-named field and method are DIFFERENT sites
-   * — the round-21 kind-partitioned anchor).
+   * — the kind-partitioned anchor).
    */
   private static final Map<SourceMetadataScanner,
       Map<MemoKey, Boolean>> WILDCARD_ADMIT_MEMO =
@@ -477,7 +477,7 @@ final class MintArbitration {
     // text) never admits. MEMBER-ANCHORED where the site carries the
     // member (a ghost in one member's block never borrows a sibling
     // member's parsed annotation, never a same-named other-KIND
-    // member's — the round-21 anchor); owner-anchored only at
+    // member's — the kind anchor); owner-anchored only at
     // member-less sites (the header lane's type-annotation
     // granularity). Fires only on the facts-gated escape lane; a
     // live occurrence is parse-backed and the admit stands.
@@ -492,7 +492,7 @@ final class MintArbitration {
 
   /**
    * The raw occurrences of the simple name in the block — the ghost
-   * guard's coverage count (the round-21 count correspondence,
+   * guard's coverage count (the count correspondence,
    * r5092670701: EVERY occurrence whose simple name matches counts,
    * bare AND qualified, any qualifier — a live foreign qualified
    * occurrence consumes its own parsed annotation, so a comment
