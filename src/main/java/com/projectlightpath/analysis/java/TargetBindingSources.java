@@ -585,6 +585,11 @@ final class TargetBindingSources {
     return SuperclassResolution.resolved(new SuperclassFacts(facts, fqn));
   }
 
+  /** RED stub (behavior-neutral: no caller yet) — the GREEN commit fills it in. */
+  static boolean untrusted(PermitsAstIndex.UnitFacts facts) {
+    return facts.scope().degraded();
+  }
+
   private static boolean packageWalked(TargetBindingScanIndex index,
       String packageName) {
     for (SourceMetadataScannerState.SourceFile file

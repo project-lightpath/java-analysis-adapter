@@ -89,6 +89,7 @@ final class TargetBindingMatrixTest {
       cr42|Target|p.Base.Target|the single-level inherited member type
       cr43|TYPE_USE|-|the owner p.Child has an unestablishable superclass supply — the inherited fields are undecidable
       cr44|Target|-|the owner p.Decl has an unestablishable superclass supply — the inherited member types are undecidable
+      cr45|TYPE_USE|-|the owner p.Child has an unestablishable superclass supply — the inherited fields are undecidable
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -887,6 +888,32 @@ final class TargetBindingMatrixTest {
       throws IOException {
     assertBinding("cr44", "Target", UNPROVEN, false,
         probe("cr44", "Target"));
+  }
+
+  /** CR45: the on-demand superclass arm withholds on a degraded superclass unit too (`import p2.*; extends Base` — the second superclass construction site, which cr43/cr44's qualified `extends p2.Base` never reaches). */
+  @Test
+  void cr45DegradedOnDemandSuperclassSupplyWithholds()
+      throws IOException {
+    assertBinding("cr45", "TYPE_USE", UNPROVEN, false,
+        probe("cr45", "TYPE_USE"));
+  }
+
+  /** CR46: the untrusted-unit predicate is parse-failed OR degraded scope — the single pin of both halves (a failed parse is reachable only through a javac stack overflow, which no per-arm fixture can pin deterministically). */
+  @Test
+  void cr46UntrustedUnitIsParseFailedOrDegraded() {
+    java.util.List<PermitsAstIndex.TypeFacts> none = java.util.List.of();
+    java.util.List<PermitsAstIndex.ImportFact> noImports =
+        java.util.List.of();
+    Assertions.assertFalse(TargetBindingSources.untrusted(
+        new PermitsAstIndex.UnitFacts(none, noImports, false)),
+        "a clean parse with an absent scope is trusted");
+    Assertions.assertTrue(TargetBindingSources.untrusted(
+        new PermitsAstIndex.UnitFacts(none, noImports, true)),
+        "a failed parse is untrusted");
+    Assertions.assertTrue(TargetBindingSources.untrusted(
+        new PermitsAstIndex.UnitFacts(none, noImports, false,
+            TargetScopeCollector.TargetScopeFacts.DEGRADED)),
+        "a degraded scope is untrusted");
   }
 
   // ------------------------------------------------------------------
