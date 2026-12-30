@@ -1,6 +1,7 @@
 package com.projectlightpath.analysis.java;
 
 import com.sun.source.tree.AnnotatedTypeTree;
+import com.sun.source.tree.ArrayTypeTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.ErroneousTree;
@@ -10,6 +11,7 @@ import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.ModifiersTree;
 import com.sun.source.tree.ParameterizedTypeTree;
 import com.sun.source.tree.Tree;
+import com.sun.source.tree.WildcardTree;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
@@ -486,26 +488,40 @@ final class PermitsAstIndex {
   }
 
   /**
-   * #448 RED stub — behavior-neutral against main (always false): the
-   * MARK-class detection point the GREEN commit implements
-   * (wildcardPresent||arrayPresent — javac attribution-rejects both in
-   * every supertype position, parse-clean).
+   * #448: true when ANY entry is never-admitted (wildcard- or
+   * array-bearing — javac attribution-rejects both in every supertype
+   * position, parse-clean). The MARK-class consumers' single detection
+   * point; each consumer keeps its own fail-closed DECISION local
+   * (clause-non-parseable, abstain, sweep-reject — the directions
+   * differ by design, and a shared verdict here would flatten them).
+   * Never-admitted detection lives HERE, never in per-site scans.
    */
   static boolean anyNeverAdmitted(List<SupertypeEntry> entries) {
+    for (SupertypeEntry entry : entries) {
+      if (entry.wildcardPresent() || entry.arrayPresent()) {
+        return true;
+      }
+    }
     return false;
   }
 
   /**
-   * #448 RED stub — behavior-neutral against main (extractable-only,
-   * the current EXCLUDE-family filter): the admissible view the GREEN
-   * commit implements (extractable && !wildcardPresent; arrays are
-   * never extractable).
+   * #448: the EXCLUDE-class consumers' entry view — the
+   * name-admissible entries only: extractable and non-wildcard
+   * (arrays are never extractable, so extractability alone excludes
+   * them; the wildcard conjunct is load-bearing — a wildcard entry IS
+   * extractable, probe P3 pinned 17.0.21.1+2). Never-admitted entries
+   * are INVISIBLE to naming/matching by construction. PRESENCE-class
+   * consumers must keep reading the RAW list: {@code class C
+   * implements int} parses CLEAN and its entry carries NO wildcard and
+   * NO array flag — an excluding view here would stop the
+   * present-empty gates from firing, the fail-open direction.
    */
   static List<SupertypeEntry> admissibleEntries(
       List<SupertypeEntry> entries) {
     List<SupertypeEntry> admissible = new ArrayList<>();
     for (SupertypeEntry entry : entries) {
-      if (entry.extractable()) {
+      if (entry.extractable() && !entry.wildcardPresent()) {
         admissible.add(entry);
       }
     }
@@ -523,22 +539,81 @@ final class PermitsAstIndex {
    */
   private static SupertypeEntry supertypeEntry(
       SourcePositionsSpans spans, Tree t) {
+    // The flag reads the ORIGINAL tree — cleanNameTree is a pure
+    // function (it loops on a local variable and returns a new Tree,
+    // never mutating the argument), so no ordering dependency exists
+    // between the two reads; the flag simply reads the type arguments
+    // cleanNameTree's own descent does not carry.
+    boolean wildcardPresent = containsWildcard(t);
+    // An ARRAY entry is javac-rejected in every supertype position at
+    // ATTRIBUTION time (parse-clean) — never-admitted by its shape
+    // alone; the recovery shapes (ErroneousTree, primitives) remain the
+    // classpath class.
+    boolean arrayPresent = topLevelArray(t);
     Tree name = cleanNameTree(t);
     if (name instanceof IdentifierTree id && !id.getName().isEmpty()) {
       String spelling = id.getName().toString();
       return new SupertypeEntry(true, spelling, spelling,
-          spans.start(t), spans.end(t), true, false, false);
+          spans.start(t), spans.end(t), true, wildcardPresent,
+          arrayPresent);
     }
     if (name instanceof MemberSelectTree memberSelect) {
       String qualifier = dottedQualifier(memberSelect.getExpression());
       if (qualifier != null) {
         String spelling = qualifier + "." + memberSelect.getIdentifier();
         return new SupertypeEntry(false, spelling, spelling,
-            spans.start(t), spans.end(t), true, false, false);
+            spans.start(t), spans.end(t), true, wildcardPresent,
+            arrayPresent);
       }
     }
     return new SupertypeEntry(false, "", "",
-        spans.start(t), spans.end(t), false, false, false);
+        spans.start(t), spans.end(t), false, wildcardPresent,
+        arrayPresent);
+  }
+
+  /** True when the entry's own type is an array (annotations unwrapped). */
+  private static boolean topLevelArray(Tree t) {
+    Tree probe = t;
+    while (probe instanceof AnnotatedTypeTree annotated) {
+      probe = annotated.getUnderlyingType();
+    }
+    return probe instanceof ArrayTypeTree;
+  }
+
+  /**
+   * True when the type expression carries a DIRECT type-argument
+   * WILDCARD: javac rejects a first-level argument wildcard in every
+   * supertype clause position at ATTRIBUTION time (parse-clean — the
+   * JLS grammar's ClassType TypeArguments accept wildcards; the
+   * rejection is the "unexpected type" attribution error). PERMITS
+   * entries never reach this scan (they flow through
+   * {@code permitsEntry}, which marks only the non-identifier /
+   * empty-render shapes malformed; a qualified wildcard permits entry
+   * lands as a well-formed entry carrying the wildcard verbatim in its
+   * spelling — the permits-lane gates read it there, never this flag).
+   * NESTED wildcards are legal Java ({@code G<L<?>>}) and must not
+   * flag. A wildcard under an ARRAY entry ({@code G<?>[]}) is covered
+   * by the entry's {@code arrayPresent} shape. Annotation wrappers
+   * unwrap; the entry's OWN argument list is the only level scanned.
+   */
+  private static boolean containsWildcard(Tree t) {
+    Tree unwrapped = t;
+    while (unwrapped instanceof AnnotatedTypeTree annotated) {
+      unwrapped = annotated.getUnderlyingType();
+    }
+    if (!(unwrapped instanceof ParameterizedTypeTree parameterized)) {
+      return false;
+    }
+    for (Tree argument : parameterized.getTypeArguments()) {
+      Tree arg = argument;
+      while (arg instanceof AnnotatedTypeTree ann) {
+        arg = ann.getUnderlyingType();
+      }
+      if (arg instanceof WildcardTree) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Strips type-use annotations and generic arguments from a type. */
