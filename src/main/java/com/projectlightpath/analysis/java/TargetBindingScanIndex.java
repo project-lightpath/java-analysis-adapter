@@ -32,10 +32,21 @@ final class TargetBindingScanIndex {
     for (SourceMetadataScannerState.SourceFile file : walkedFiles) {
       typeDeclarations.put(file,
           SourceMetadataScanner.typeDeclarations(file));
-      String fqn = file.packageName().isEmpty()
-          ? file.simpleTypeName()
-          : file.packageName() + "." + file.simpleTypeName();
-      topLevelFiles.put(fqn, file);
+      for (SourceMetadataScannerState.TypeInfo type
+          : typeDeclarations.get(file)) {
+        if (WildcardBindingUniverse.isNested(file, type)) {
+          continue;
+        }
+        // Every non-nested top-level type keys the map (a secondary
+        // top-level type is findable; a duplicate FQN across files
+        // removes the key — the R11-2 duplicate-abstain discipline).
+        String fqn = file.packageName().isEmpty()
+            ? type.name()
+            : file.packageName() + "." + type.name();
+        if (topLevelFiles.put(fqn, file) != null) {
+          topLevelFiles.remove(fqn);
+        }
+      }
     }
   }
 
@@ -51,10 +62,11 @@ final class TargetBindingScanIndex {
     }
   }
 
-  /** The file's parsed unit facts, parsed once per scanner. */
+  /** The file's parsed unit facts, parsed once per scanner (under the file's own unit name — the #368 item-6 phantom-wrapper receipt). */
   PermitsAstIndex.UnitFacts unitFactsOf(
       SourceMetadataScannerState.SourceFile file) {
     return unitFacts.computeIfAbsent(file.path(),
-        path -> PermitsAstIndex.parse(file.source()));
+        path -> PermitsAstIndex.parse(file.source(),
+            file.simpleTypeName()));
   }
 }

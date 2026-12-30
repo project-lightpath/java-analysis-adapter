@@ -71,22 +71,26 @@ final class TargetBindingSources {
         unwalked = true;
       }
     }
+    if (claimants.size() > 1) {
+      return new TargetBindingResolver.Binding(
+          TargetBindingResolver.Outcome.AMBIGUOUS, null, false,
+          "distinct on-demand claimants: " + claimants);
+    }
+    // The unwalked-competitor rule (t30): an unestablishable supply
+    // poisons the resolution even when a walked claimant exists —
+    // javac may bind the invisible competitor. AMBIGUOUS stays above
+    // this check (scan-decidable, javac-accurate either way).
+    if (anyOnDemand && unwalked) {
+      return new TargetBindingResolver.Binding(
+          TargetBindingResolver.Outcome.UNPROVEN, null, false,
+          "an on-demand package's supply is unestablishable (unwalked)");
+    }
     if (claimants.size() == 1) {
       String identity = claimants.iterator().next();
       return new TargetBindingResolver.Binding(
           TargetBindingResolver.Outcome.RESOLVED, identity,
           identity.equals(realFqn),
           "the on-demand import supplies " + identity);
-    }
-    if (claimants.size() > 1) {
-      return new TargetBindingResolver.Binding(
-          TargetBindingResolver.Outcome.AMBIGUOUS, null, false,
-          "distinct on-demand claimants: " + claimants);
-    }
-    if (anyOnDemand && unwalked) {
-      return new TargetBindingResolver.Binding(
-          TargetBindingResolver.Outcome.UNPROVEN, null, false,
-          "an on-demand package's supply is unestablishable (unwalked)");
     }
     return new TargetBindingResolver.Binding(
         TargetBindingResolver.Outcome.UNRESOLVED, null, false,
@@ -315,8 +319,13 @@ final class TargetBindingSources {
   static PermitsAstIndex.TypeFacts typeDeclarationOf(
       List<PermitsAstIndex.TypeFacts> types, String dottedName) {
     for (PermitsAstIndex.TypeFacts type : types) {
+      // The locallyEnclosed filter: a LOCAL or anonymous-nested
+      // declaration's dotted name matches the enclosing chain's
+      // spelling, but its scope ends at its block (JLS 6.3) — it is
+      // never a member-scope claimant (t34/t35).
       if (type.dottedName() != null
-          && type.dottedName().equals(dottedName)) {
+          && type.dottedName().equals(dottedName)
+          && !type.locallyEnclosed()) {
         return type;
       }
     }

@@ -95,12 +95,15 @@ final class TargetBindingLadder {
 
   /**
    * The enclosing-scope-chain rung: own member types outward (the
-   * declared-over-inherited order), then the CU top-level types.
+   * declared-over-inherited order), then the CU top-level types. The
+   * declaring {@code @interface} ITSELF is never an owner here — JLS
+   * 6.3: a member's scope is the type's BODY, and the {@code @Target}
+   * use sits in the HEADER (t33/e17/m21: the own members never claim).
    */
   private static TargetBindingResolver.Binding scopeChainClaim(
       PermitsAstIndex.UnitFacts unit, List<String> chain,
       String spelling) {
-    for (String owner : chain) {
+    for (String owner : chain.subList(1, chain.size())) {
       String member = owner + "." + spelling;
       if (TargetBindingSources.declaresType(unit.types(), member)) {
         return new TargetBindingResolver.Binding(
@@ -119,11 +122,13 @@ final class TargetBindingLadder {
     return null;
   }
 
-  /** The field rung — the strongest expression-position claimant. */
+  /** The field rung — the strongest expression-position claimant.
+   * The declaring {@code @interface} itself is never a field owner
+   * (JLS 6.3 body-vs-header — m21's own constant never claims). */
   private static TargetBindingResolver.Binding fieldClaim(
       PermitsAstIndex.UnitFacts unit, List<String> chain,
       String spelling) {
-    for (String owner : chain) {
+    for (String owner : chain.subList(1, chain.size())) {
       TargetScopeFacts.TypeParamsAndFields facts =
           TargetBindingSources.typeFactsOf(unit.scope(), owner);
       if (facts != null && facts.fieldNames().contains(spelling)) {

@@ -39,10 +39,16 @@ final class TargetScopeCollector {
   record TargetScopeFacts(
       String packageName,
       List<TypeParamsAndFields> types,
-      List<TargetUse> targetUses) {
+      List<TargetUse> targetUses,
+      boolean degraded) {
 
+    /** No scope collected (the test seams) — absent, never a failed walk. */
     static final TargetScopeFacts EMPTY =
-        new TargetScopeFacts("", List.of(), List.of());
+        new TargetScopeFacts("", List.of(), List.of(), false);
+
+    /** The walk failed — the fact degrades to UNPROVEN, never decided-absent. */
+    static final TargetScopeFacts DEGRADED =
+        new TargetScopeFacts("", List.of(), List.of(), true);
 
     /** One type declaration's scope facts, keyed by binary name. */
     record TypeParamsAndFields(
@@ -54,14 +60,18 @@ final class TargetScopeCollector {
      * {@code @interface}'s binary name (the enclosing-scope-chain
      * anchor), the annotation's own spelling as written, the value
      * expression's leading (qualifier) name — null when the value is
-     * a bare identifier — and its trailing (member) identifier.
+     * a bare identifier — its trailing (member) identifier, and the
+     * ANNOTATION TREE verbatim (§3.1's "TREES verbatim": #463's
+     * whole-argument-list validator walks this tree — the derived
+     * strings are conveniences, never the validator's input).
      */
     record TargetUse(
         String declaringInterface, String targetSpelling,
-        String qualifierSpelling, String memberSpelling) {}
+        String qualifierSpelling, String memberSpelling,
+        com.sun.source.tree.AnnotationTree tree) {}
   }
 
-  /** Collects the scope facts; any walk failure degrades to EMPTY. */
+  /** Collects the scope facts; a walk failure degrades THE FACT. */
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   static TargetScopeFacts collect(
       CompilationUnitTree cut, String source) {
@@ -73,9 +83,13 @@ final class TargetScopeCollector {
         walk(top, packageName, types, uses);
       }
       return new TargetScopeFacts(packageName, List.copyOf(types),
-          List.copyOf(uses));
-    } catch (RuntimeException e) {
-      return TargetScopeFacts.EMPTY;
+          List.copyOf(uses), false);
+    } catch (RuntimeException | StackOverflowError e) {
+      // Degrade the fact, never the unit: parse()'s own catch covers
+      // the whole unit — the collector's failure must not reach it
+      // (the CR 5090501674 lesson; SOE is javac's named overflow
+      // class for deep nesting, PAI parse()'s own catch list).
+      return TargetScopeFacts.DEGRADED;
     }
   }
 
@@ -102,14 +116,17 @@ final class TargetScopeCollector {
       for (AnnotationTree annotation
           : type.getModifiers().getAnnotations()) {
         String targetSpelling = annotation.getAnnotationType().toString();
-        if (!targetSpelling.endsWith("Target")) {
+        // The EXACT last-segment filter: only an annotation whose
+        // final dot-segment is exactly "Target" mints a use — a
+        // suffix namesake (@MyTarget) never does (t31/t32).
+        if (!"Target".equals(lastSegment(targetSpelling))) {
           continue;
         }
         String value = firstValueExpression(annotation);
         String qualifier = leadingName(value);
         String member = trailingName(value);
         uses.add(new TargetScopeFacts.TargetUse(
-            binaryName, targetSpelling, qualifier, member));
+            binaryName, targetSpelling, qualifier, member, annotation));
       }
     }
     for (var member : type.getMembers()) {
@@ -186,6 +203,12 @@ final class TargetScopeCollector {
     }
     int dot = value.lastIndexOf('.');
     return dot < 0 ? value : value.substring(dot + 1);
+  }
+
+  /** The spelling's final dot-segment (the whole spelling when bare). */
+  private static String lastSegment(String spelling) {
+    int dot = spelling.lastIndexOf('.');
+    return dot < 0 ? spelling : spelling.substring(dot + 1);
   }
 
   private TargetScopeCollector() {}

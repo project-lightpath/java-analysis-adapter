@@ -341,6 +341,22 @@ final class TargetBindingMatrixTest {
         probe("m21", "TYPE_USE"));
   }
 
+  /** C1: a degraded scope collection is UNPROVEN with honest evidence — never decided-absent (the degrade-the-fact rule). */
+  @Test
+  void degradedScopeCollectionIsUnproven() {
+    PermitsAstIndex.UnitFacts degraded = new PermitsAstIndex.UnitFacts(
+        java.util.List.of(), java.util.List.of(), false,
+        TargetScopeCollector.TargetScopeFacts.DEGRADED);
+    TargetBindingResolver.Binding binding =
+        TargetBindingResolver.resolve(null, degraded, "Target");
+    Assertions.assertEquals(TargetBindingResolver.Outcome.UNPROVEN,
+        binding.outcome(),
+        "the degraded fact is unproven, never decided-absent");
+    Assertions.assertTrue(binding.evidence().contains("degraded"),
+        "the evidence names the degradation, never fabricating"
+            + " a no-use claim");
+  }
+
   // ------------------------------------------------------------------
   // The 39-row agreeing lane (the parameterized pins).
   // ------------------------------------------------------------------

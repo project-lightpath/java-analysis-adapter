@@ -3,6 +3,7 @@ package com.projectlightpath.analysis.java;
 import com.projectlightpath.analysis.java.TargetScopeCollector.TargetScopeFacts;
 import com.projectlightpath.analysis.java.TargetScopeCollector.TargetScopeFacts.TargetUse;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The {@code @Target} meta-annotation binding-resolution pass (#462):
@@ -51,14 +52,48 @@ final class TargetBindingResolver {
   static final String REAL_TYPE_USE =
       "java.lang.annotation.ElementType.TYPE_USE";
 
-  /** Resolves {@code spelling} per §3.2's two lanes. */
+  /**
+   * The real {@code ElementType}'s constants — the qualified member's
+   * known-real set (a real qualifier supplies the member only when it
+   * names one of these; m20's BOGUS member resolves UNRESOLVED).
+   */
+  private static final Set<String> REAL_ELEMENT_TYPE_CONSTANTS =
+      Set.of("TYPE", "FIELD", "METHOD", "PARAMETER", "CONSTRUCTOR",
+          "LOCAL_VARIABLE", "ANNOTATION_TYPE", "PACKAGE",
+          "TYPE_PARAMETER", "TYPE_USE");
+
+  /**
+   * Resolves {@code spelling} per §3.2's two lanes — the single-use
+   * convenience: finds THE use whose fields spell the name (correct
+   * only for units with one matching use post-filter; the consumer
+   * contract is the use-explicit overload). THREAD-CONFINED per
+   * scanner: the scan index's lazy maps are unsynchronized beyond the
+   * build lock — callers must not share one scanner across threads.
+   */
   static Binding resolve(SourceMetadataScanner scanner,
       PermitsAstIndex.UnitFacts unit, String spelling) {
+    if (unit.scope().degraded()) {
+      return new Binding(Outcome.UNPROVEN, null, false,
+          "the unit's scope collection degraded — the @Target use"
+              + " is unestablishable, never decided-absent");
+    }
     TargetUse use = findUse(unit.scope().targetUses(), spelling);
     if (use == null) {
       return new Binding(Outcome.UNRESOLVED, null, false,
           "no @Target use in the unit spells " + spelling);
     }
+    return resolve(scanner, unit, use, spelling);
+  }
+
+  /**
+   * The consumer contract (the use-site keying): resolves
+   * {@code spelling} at the GIVEN use's scope context — the signature
+   * #463/#464/#465 mint against. Spellings are use-scoped; a unit
+   * with two uses sharing a spelling resolves each against its own
+   * chain.
+   */
+  static Binding resolve(SourceMetadataScanner scanner,
+      PermitsAstIndex.UnitFacts unit, TargetUse use, String spelling) {
     if (spelling.equals(use.targetSpelling())) {
       return TargetBindingLadder.typeLane(scanner, unit, use, spelling,
           REAL_TARGET);
@@ -68,6 +103,11 @@ final class TargetBindingResolver {
       return new Binding(Outcome.RESOLVED, spelling,
           spelling.equals(qualifier ? REAL_ELEMENT_TYPE : REAL_TYPE_USE),
           "qualified spelling decides its own binding (the bypass)");
+    }
+    if (!qualifier && use.qualifierSpelling() != null) {
+      // The member of a QUALIFIED value binds through its qualifier
+      // (p16/p2a/p2b): never through the bare-name lanes.
+      return memberThroughQualifier(scanner, unit, use, spelling);
     }
     Binding expression = TargetBindingLadder.expressionLane(scanner,
         unit, use, spelling,
@@ -82,6 +122,43 @@ final class TargetBindingResolver {
     return new Binding(Outcome.UNRESOLVED, null, false,
         "no claimant in the expression lane and no type fallback"
             + " for the member name");
+  }
+
+  /**
+   * The qualified member's derivation: the member binds through its
+   * qualifier's resolution — a real qualifier supplies the member iff
+   * it names a known real constant; a not-real qualifier carries
+   * not-real through to the member; the qualifier's
+   * AMBIGUOUS/UNPROVEN/UNRESOLVED outcomes inherit.
+   */
+  private static Binding memberThroughQualifier(
+      SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
+      TargetUse use, String memberSpelling) {
+    Binding qualifier = resolve(scanner, unit, use,
+        use.qualifierSpelling());
+    return switch (qualifier.outcome()) {
+      case RESOLVED -> qualifier.real()
+          && REAL_ELEMENT_TYPE_CONSTANTS.contains(memberSpelling)
+              ? new Binding(Outcome.RESOLVED,
+                  REAL_ELEMENT_TYPE + "." + memberSpelling, true,
+                  "the qualified member binds through its real"
+                      + " qualifier")
+              : qualifier.real()
+                  ? new Binding(Outcome.UNRESOLVED, null, false,
+                      "the real qualifier declares no constant named "
+                          + memberSpelling)
+                  : new Binding(Outcome.RESOLVED,
+                      qualifier.identity() + "." + memberSpelling,
+                      false,
+                      "the qualified member binds through its"
+                          + " not-real qualifier");
+      case AMBIGUOUS -> new Binding(Outcome.AMBIGUOUS, null, false,
+          "the qualifier is ambiguous: " + qualifier.evidence());
+      case UNPROVEN -> new Binding(Outcome.UNPROVEN, null, false,
+          "the qualifier's supply is unproven: " + qualifier.evidence());
+      case UNRESOLVED -> new Binding(Outcome.UNRESOLVED, null, false,
+          "the qualifier is unresolved: " + qualifier.evidence());
+    };
   }
 
   private static TargetUse findUse(
