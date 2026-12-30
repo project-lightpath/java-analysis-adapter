@@ -18,9 +18,11 @@ import java.util.List;
  * ladder consumes — no pre-digested booleans. The collection lives
  * HERE, not in {@code PermitsAstIndex} method growth.
  *
- * <p>Degrade the fact, never the unit: the collector catches its own
- * walk exceptions and records a DEGRADED scope — one missing fact,
- * never a unit-wide withhold through {@code parse()}'s catch.
+ * <p>Degrade the scope facts, never the parse: the collector catches
+ * its own walk exceptions and records a DEGRADED scope — the unit's
+ * {@code @Target} binding withholds (UNPROVEN) while its parse facts
+ * survive, never a unit-wide parse withhold through {@code parse()}'s
+ * catch.
  *
  * <p>Facts per unit: the package name; every type's type-parameter
  * names and field names (keyed by binary name); each {@code @interface}
@@ -78,7 +80,7 @@ final class TargetScopeCollector {
         com.sun.source.tree.AnnotationTree tree) {}
   }
 
-  /** Collects the scope facts; a walk failure degrades THE FACT. */
+  /** Collects the scope facts; a walk failure degrades the SCOPE facts. */
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   static TargetScopeFacts collect(
       CompilationUnitTree cut, String source) {
@@ -92,8 +94,9 @@ final class TargetScopeCollector {
       return new TargetScopeFacts(packageName, List.copyOf(types),
           List.copyOf(uses), false);
     } catch (RuntimeException | StackOverflowError e) {
-      // Degrade the fact, never the unit: parse()'s own catch covers
-      // the whole unit — the collector's failure must not reach it.
+      // Degrade the scope facts, never the parse: parse()'s own catch
+      // covers the whole unit — the collector's failure must not
+      // reach it.
       // SOE is javac's named overflow class for deep nesting.
       return TargetScopeFacts.DEGRADED;
     }

@@ -360,11 +360,15 @@ unit:
 - imports: main's `ImportFact` (static/on-demand/sentinel) reused
   unchanged.
 
-**Degrade the fact, never the unit** (the reference's CR 5090501674
-lesson, commit be1b042b): main's `parse()` (PAI:243-251) withholds the
-WHOLE unit on a collector RuntimeException — the collector must catch
-its own walk exceptions and mark the single `@Target` fact unproven,
-so a g13-shaped tree degrades one fact, not the unit's entire facts.
+**Degrade the scope facts, never the parse** (the reference's CR
+5090501674 lesson, commit be1b042b): main's `parse()` (PAI:243-251)
+withholds the WHOLE unit's parse facts on a collector RuntimeException
+— the collector must catch its own walk exceptions and record a
+DEGRADED scope (`TargetScopeFacts.DEGRADED`), so a g13-shaped tree
+keeps the unit's parse facts (types, imports, permits). A failed
+scope walk withholds the `@Target` BINDING for the unit (UNPROVEN —
+no use in the unit is decidable; deliberate, pinned by cr4); it never
+withholds the unit's parse facts.
 
 ### 3.2 The binding-resolution pass (new class; named at RED_01a)
 
@@ -522,7 +526,8 @@ cells for it.
   constructor; the reference's field set otherwise); the reference's
   `WeakHashMap` index pattern; the entry-side `@Mark` name ladder +
   the 10 consumer call-site contracts (transplant with #464/#465);
-  the CR 5090501674 degrade-the-fact fix shape; the
+  the CR 5090501674 degrade-the-scope-facts fix shape (binding
+  withheld for the unit, parse facts kept); the
   `collectAnnotationTargets` traversal shape; the ODSR seam-harness
   test helpers (~120 lines, §3.5).
 - **EXTEND main's parse walk**: `TypeFacts` already records kind and
@@ -680,15 +685,21 @@ failures; `make adapter-test` BUILD SUCCESS across all lanes;
 Budget (RULED; stop-and-escalate on breach, never fix past one):
 
 - **#462 ceiling ~1.75k gross** (RULED, owner 2026-12-30 — raised
-  from 1.6k, the measured ~6% overage receipted per the
-  harness-family precedent). The measured landing: **1,747** —
-  production ~904 (the NEW collector class, the ladder, the
-  memoized index class, the lint-baseline re-derivations) + tests
-  309 (22 named cells + the 39-row parameterized lane + the
-  transplanted harness) + fixtures 534 (the verbatim battery
-  copies). The plan-stage and pre-push checks are ENFORCED: any
-  drift past the ruled ceiling is stop-and-escalate, never a fix
-  through.
+  from 1.6k). The plan-stage landing estimate was 1,747 (production
+  ~904 + tests 309 + fixtures 534); the plan-stage and pre-push checks
+  are ENFORCED: any drift past the ruled ceiling is stop-and-escalate,
+  never a fix through.
+- **BREACH, escalated and ruled (owner, 2026-12-30)**: the measured
+  gross is **3,358** at HEAD (production 1,659 + test Java 791 +
+  fixtures 908), 92% over the ruled ceiling — 2,198 at PR open, then
+  the CodeRabbit rounds (cr1-cr26 cells, the ladder/sources fixes, the
+  contract table: +221 in the CR4-CR6 batch alone, net +1 production).
+  The estimate's production figure (~904) is superseded by the
+  measured 1,659. Owner ruling: PROCEED and record the overage here
+  — no further split mid-review (AGENTS: never
+  split mid-loop); the supplier-machinery family is already split to
+  #470 (#462b), and the supplier findings routed there are NOT fixed
+  in this PR (§7 register).
 - **#463 ceiling ~1.1k gross** (ruled): production ~350-450 + tests
   ~450-600 (7 named cells + the 21-row lane + the verdict lines on
   the 61) — comfortably under.
@@ -721,6 +732,19 @@ The model slice's register (#462/#463):
   family.
 - Inherited rungs are single-level only (§2.2's residual row — the
   FLPATH-5124 family).
+- Routed to #470 (#462b, owner ruling 2026-12-30 — the supplier-
+  machinery family; consumer-less here, so none is a live false
+  DEFINITE): the inherited rungs ignore `parseFailed`/degraded
+  suppliers (A5) and apply no access check to inherited member types
+  or package-private fields across packages (A4); an interface owner's
+  `extends` entries and superinterfaces are unfollowed (A4's E5
+  default: UNPROVEN); the superclass arm collapses neither repeated
+  nor conflicting single-type/on-demand suppliers and ignores
+  static-on-demand suppliers (A4); the static-on-demand field supply
+  ignores same-package package-private static fields (A2); and
+  on-demand package imports count package-private top-level types of
+  another package as claimants (the scanner's `TypeInfo` carries no
+  modifiers).
 - g13's javac crash is the shape's receipt (§2.4) — the model's
   grammar rejection stands on JLS 9.7.1, not on the crash.
 - The ladder (#462) is consumer-less until #464/#465 wire the sites

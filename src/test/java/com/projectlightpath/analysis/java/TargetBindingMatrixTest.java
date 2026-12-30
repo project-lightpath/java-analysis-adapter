@@ -503,7 +503,7 @@ final class TargetBindingMatrixTest {
         probe("m23", "TYPE_USE"));
   }
 
-  /** C1: a degraded scope collection is UNPROVEN with honest evidence — never decided-absent (the degrade-the-fact rule). */
+  /** C1: a degraded scope collection is UNPROVEN with honest evidence — never decided-absent (the degrade-the-scope-facts rule). */
   @Test
   void degradedScopeCollectionIsUnproven() {
     PermitsAstIndex.UnitFacts degraded = new PermitsAstIndex.UnitFacts(
