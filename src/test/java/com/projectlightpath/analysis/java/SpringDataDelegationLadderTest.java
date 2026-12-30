@@ -1192,6 +1192,71 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
+   * Round 21, C-QueryGhost (r5092670712): a LIVE foreign
+   * `@other.Query` never backs a comment ghost's qualified CANONICAL
+   * `@org.springframework.data.jpa.repository.Query`. javac sees only
+   * the foreign annotation (the type-parameter ghost is escape-formed
+   * comment text); at HEAD the member-less walker form retains the
+   * ghost qualified occurrence and the simple-name backing lets the
+   * foreign parsed annotation satisfy its count — the method was
+   * ADMITTED as a Spring Data query (the false DEFINITE delegation).
+   * Post-fix the member-anchored walker guard blanks the ghost, the
+   * widened count correspondence reads 2 raw (ghost canonical + live
+   * foreign) vs 1 parsed, and the mixed-rule record keeps the
+   * ABSTENTION — never a plain-CRUD DEFINITE over a raw ghost beside
+   * a live parsed annotation. The over-decline control is
+   * {@code qualifiedOnlyQueryAdmitsOnTheEscapeBearingFile} (a real
+   * qualified canonical with no ghost still admits).
+   */
+  @Test
+  void foreignQueryAnnotationNeverBacksAGhostCanonicalSpelling()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    CleanAnalysis clean = analyzeClean("foreign-query-ghost",
+        "other/Query.java", """
+            package other;
+            public @interface Query { String value(); }
+            """,
+        "demo/ForeignGhostRepo.java", """
+            package demo;
+            import org.springframework.data.jpa.repository.*;
+            public interface ForeignGhostRepo
+                extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+              int \\u0061ux = 1;
+              @other.Query("live")
+              <T extends \\u002f\\u002a @org.springframework.data.jpa.repository.Query("ghost") \\u002a\\u002f Object> java.util.List<Account> findAll();
+            }
+            """);
+    JavacSourceSymbolIndex mirror =
+        JavacSourceSymbolIndex.of(clean.context()).orElseThrow();
+    java.nio.file.Path target = clean.sourceRoot()
+        .resolve("demo/ForeignGhostRepo.java").toAbsolutePath().normalize();
+    assertTrue(mirror.compiledUnit(target)
+            && mirror.errorCodesFor(target).isEmpty(),
+        "compile-health premise: the ghost is javac comment text and "
+            + "the live annotation binds other.Query — the unit is "
+            + "CLEAN, the abstention the cell pins is the count "
+            + "correspondence's, not the degradation lane's");
+    SemanticCallFacts.Fact findAll =
+        delegationFact(clean.facts(), "demo.ForeignGhostRepo#findAll");
+    assertEquals(
+        "spring-data-proxy:demo.ForeignGhostRepo#findAll",
+        findAll.callee(),
+        "the ghost qualified canonical occurrence is never backed by "
+            + "the live foreign annotation — the ABSTENTION stands, "
+            + "never the false Spring-query admission and never a "
+            + "plain-CRUD DEFINITE over the ghost; fact: " + findAll);
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
+        "the abstention's certainty");
+    assertEquals("spring_data_query_admission_declined",
+        findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse(""),
+        "the mixed-shape decline's marker rides the fact");
+  }
+
+  /**
    * A declaration named Query followed by a literal identifier-ignorable
    * control still declares Query to javac (the ISO-CONTROL class folds
    * anywhere in a token, the compile battery): the wildcard @Query must
