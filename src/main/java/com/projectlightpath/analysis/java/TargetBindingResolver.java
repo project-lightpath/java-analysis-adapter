@@ -217,22 +217,21 @@ final class TargetBindingResolver {
   }
 
   /**
-   * The unestablishable-import withhold: JLS 3.3 folds unicode
-   * escapes BEFORE lexing (an escape-carrying import IS a legal
-   * supply javac can resolve, but the folded name is textually
-   * unknowable), and an unterminated star is javac's
-   * missing-semicolon recovery shape (the established
-   * sentinelSupplies retain). Any such import makes the unit's
-   * import supply unestablishable: UNPROVEN, never a decided claim.
+   * The error-sentinel import withhold: a sentinel's name is erased
+   * (an escape-folded name — JLS 3.3 folds before lexing —, an
+   * unterminated star, a missing-semicolon single import), so it
+   * could supply the spelling at ANY rung and the ladder cannot
+   * rule it out. Any sentinel makes the unit's import supply
+   * unestablishable: UNPROVEN, never a decided claim (the precedent:
+   * a single-shaped sentinel vetoes — onDemandShapedSentinel).
    */
   private static Binding foldedImportWithhold(
       PermitsAstIndex.UnitFacts unit) {
     for (PermitsAstIndex.ImportFact fact : unit.imports()) {
-      if (fact.supplyUnestablishable()) {
+      if (fact.errorSentinel()) {
         return new Binding(Outcome.UNPROVEN, null, false,
-            "an escape-folded or unterminated-star import could"
-                + " supply the name — the supply is unestablishable"
-                + " textually (JLS 3.3 folds before lexing)");
+            "an error-sentinel import (erased name) could supply the"
+                + " name — the import supply is unestablishable");
       }
     }
     return null;
