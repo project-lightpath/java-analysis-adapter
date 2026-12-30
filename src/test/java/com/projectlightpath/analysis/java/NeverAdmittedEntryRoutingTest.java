@@ -63,8 +63,11 @@ import org.junit.jupiter.api.Test;
  * shape is the residual this paragraph names). Detection is
  * invocation-NAME-based (see RAW_ENTRY_READS): the RAW side fails the
  * build loudly on a same-named unrelated method (fail-closed); the
- * ACCESSOR side counts only PermitsAstIndex-receiver invocations — a
- * namesake accessor on any other receiver, or a bare-name/
+ * ACCESSOR side counts only invocations whose receiver TEXTUALLY
+ * renders PermitsAstIndex (a parse-lane identifier check — a
+ * same-named unrelated variable, field, or parameter would vouch; no
+ * such identifier exists in the scanned tree, the registered
+ * residual); a namesake accessor on any other receiver, or a bare-name/
  * static-import spelling, never satisfies the rule (the raw read then
  * flags — fail-closed). A deconstruction of the record itself — an
  * {@code instanceof TypeFacts(...)} record
@@ -205,15 +208,21 @@ class NeverAdmittedEntryRoutingTest {
           null, manager, collector, List.of("-proc:none"), null, units);
       Iterable<? extends CompilationUnitTree> parsed = task.parse();
       // A parse failure would silently shrink the scanned method set —
-      // the scan's own visibility guard, fail-closed.
+      // the scan's own visibility guard, fail-closed. The diagnostic
+      // carries its OWN vocabulary (never the ungated-consumer
+      // message): the reported failure is the parse, not the routing.
+      List<String> parseErrors = new ArrayList<>();
       for (Diagnostic<? extends JavaFileObject> diagnostic
           : collector.getDiagnostics()) {
         if (diagnostic.getKind() == Diagnostic.Kind.ERROR) {
-          violations.add("parse error in the scanned sources: "
+          parseErrors.add("parse error in the scanned sources: "
               + diagnostic);
-          return;
         }
       }
+      assertTrue(parseErrors.isEmpty(),
+          "the scanned sources failed to parse (the routing scan never"
+              + " ran — this is a scan-infrastructure failure, not an"
+              + " ungated-consumer finding): " + parseErrors);
       RoutingScan scan = new RoutingScan(
           com.sun.source.util.Trees.instance(task));
       for (CompilationUnitTree unit : parsed) {
@@ -227,22 +236,29 @@ class NeverAdmittedEntryRoutingTest {
   private static final class MethodReads {
     private final String file;
     private final String method;
-    private final long position;
     private final CompilationUnitTree unit;
+    private long rawPosition = -1;
     private boolean rawRead;
     private boolean accessorRead;
 
-    MethodReads(String file, String method, long position,
+    MethodReads(String file, String method,
         CompilationUnitTree unit) {
       this.file = file;
       this.method = method;
-      this.position = position;
       this.unit = unit;
+    }
+
+    /** The location reported for a violation: the FIRST RAW read. */
+    void recordRaw(long position) {
+      if (rawPosition < 0) {
+        rawPosition = position;
+      }
+      rawRead = true;
     }
 
     private String location() {
       return file + ":"
-          + unit.getLineMap().getLineNumber(position) + " " + method;
+          + unit.getLineMap().getLineNumber(rawPosition) + " " + method;
     }
   }
 
@@ -332,11 +348,15 @@ class NeverAdmittedEntryRoutingTest {
       MethodReads methodReads = reads.get(method);
       if (methodReads == null) {
         methodReads = new MethodReads(fileName(path),
-            method.getName().toString(), startPosition(path),
+            method.getName().toString(),
             path.getCompilationUnit());
         reads.put(method, methodReads);
       }
-      methodReads.rawRead |= raw;
+      if (raw) {
+        // The violation's location is the RAW read's line, never the
+        // accessor's.
+        methodReads.recordRaw(startPosition(path));
+      }
       methodReads.accessorRead |= accessor;
     }
 

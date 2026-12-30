@@ -348,21 +348,39 @@ class PermitsAstIndexTest {
 
   @Test
   void wildcardSupertypeEntryCarriesTheNeverAdmittedFlag() {
-    // Probe P3 (pinned 17.0.21.1+2): `implements I<?>, J` parses clean;
-    // the wildcard entry is EXTRACTABLE (clean spelling `I`) and carries
-    // wildcardPresent — the conjunct that makes admissibleEntries'
-    // !wildcardPresent load-bearing (arrays are excluded by
-    // extractability alone).
+    // Probe P3 (pinned 17.0.21.1+2): `implements I<?>, J` parses clean
+    // (parseErrorsInHeader == 0 — the shape is attribution-rejected
+    // only, never a parse-error recovery); the wildcard entry is
+    // EXTRACTABLE (clean spelling `I`) and carries wildcardPresent —
+    // the conjunct that makes admissibleEntries' !wildcardPresent
+    // load-bearing (arrays are excluded by extractability alone).
     PermitsAstIndex.UnitFacts facts = PermitsAstIndex.parse(
         "class C implements I<?>, J {}");
+    PermitsAstIndex.TypeFacts c = facts.types().get(0);
+    assertEquals(0, c.parseErrorsInHeader());
     List<PermitsAstIndex.SupertypeEntry> entries =
-        facts.types().get(0).implementsEntries();
+        c.implementsEntries();
     assertEquals(2, entries.size());
     assertTrue(entries.get(0).extractable());
     assertTrue(entries.get(0).wildcardPresent());
     assertFalse(entries.get(0).arrayPresent());
     assertTrue(entries.get(1).extractable());
     assertFalse(entries.get(1).wildcardPresent());
+    // The MEMBER-SELECT extraction branch carries the same flag: the
+    // qualified spelling `p.I<?>` constructs a distinct SupertypeEntry
+    // whose wildcardPresent must not be lost on the qualified path.
+    PermitsAstIndex.UnitFacts qualified = PermitsAstIndex.parse(
+        "class D implements p.I<?>, J {}");
+    PermitsAstIndex.TypeFacts d = qualified.types().get(0);
+    assertEquals(0, d.parseErrorsInHeader());
+    List<PermitsAstIndex.SupertypeEntry> qualifiedEntries =
+        d.implementsEntries();
+    assertEquals(2, qualifiedEntries.size());
+    assertTrue(qualifiedEntries.get(0).extractable());
+    assertFalse(qualifiedEntries.get(0).simple());
+    assertEquals("p.I", qualifiedEntries.get(0).spelling());
+    assertTrue(qualifiedEntries.get(0).wildcardPresent());
+    assertFalse(qualifiedEntries.get(0).arrayPresent());
   }
 
   @Test

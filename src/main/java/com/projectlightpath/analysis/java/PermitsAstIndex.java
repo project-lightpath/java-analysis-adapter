@@ -99,7 +99,14 @@ final class PermitsAstIndex {
    * whether the name was extractable at all (recovered
    * {@code ErroneousTree}/empty entries are not: they read as the
    * classpath shape the sibling gates already ignore, the #264
-   * sibling-side residual).
+   * sibling-side residual) — plus the two NEVER-ADMITTED flags:
+   * {@code wildcardPresent} (a DIRECT type-argument wildcard) and
+   * {@code arrayPresent} (a top-level array) each mark an entry javac
+   * attribution-rejects in every supertype position (parse-clean).
+   * EXCLUDE consumers read the admissible view
+   * ({@link #admissibleEntries}); PRESENCE consumers must keep reading
+   * the RAW list — the flags are invisible for the classpath shape
+   * (`class C implements int` carries neither).
    */
   record SupertypeEntry(
       boolean simple, String spelling, String dottedForm, long start,
