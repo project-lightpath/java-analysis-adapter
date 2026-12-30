@@ -1,16 +1,17 @@
 # PLAN-428-REBUILD — the S2a rebuild: the re-split + the @Target binding-resolution model (#462/#463)
 
 Spec of record for the S2a model slice; the re-split proposal for the
-whole slice. Rev 12 — round 10's HIGH closed: the type-parameter rung
-is NOT inert for the qualifier's type-fallback (e14 — the 27th false
-DEFINITE, javac-receipted and current-side probe-confirmed) and the
-TYPE_USE arm is pinned (m16, probe-confirmed agreeing); the census
-re-derived to 89 cells / 29 disagree (27 FD + 2 FR) / 60 agree, the
-probe-confirmation claim scoped exactly, and the counts rippled
-through §1/§2/§4/§5/§6. Rev 11's seam fixes carry forward. The
-battery holds 89 self-contained cells. The closed loop's history
-lives in PR #459 and the reference tree; this plan carries rules and
-requirements only.
+whole slice. Rev 13 — round 11's findings fixed: the last surviving
+"inert for the expression lane" claim (the §2.2 venue bullet) carries
+the verdict-layer semantics instead; the #462 body FULLY re-synced
+(the rev-12 sync had reached only its banner and Size bullet — the
+five stale spots closed: 89 cells, the e02-e14/m01-m16 enumeration,
+22/39, the 14-cell extension list, the rung-6 claim); §2.1b's census
+scope runs 1-5; §2's agreeing-cells sentence names the four
+probe-confirmed agreeing cells. The battery holds 89 self-contained
+cells; the census is 89 / 29 disagree (27 FD + 2 FR) / 60 agree. The
+closed loop's history lives in PR #459 and the reference tree; this
+plan carries rules and requirements only.
 
 ## 0. Rulings this plan executes
 
@@ -108,10 +109,12 @@ reference harness's `hierarchyEdgesValid` seam: run 1 the 10 extension
 cells (10/10 ADMIT); run 2 t26/e13 ADMIT, t27 RETAIN; run 3 g20 ADMIT;
 run 4 the 14 demonstrated cells (N1-N12 ADMIT, N13/N14 RETAIN) plus
 t28 ADMIT, t29 RETAIN (the @interface-only safety net), m15 RETAIN;
-run 5 e14 ADMIT, m16 ADMIT. The agreeing cells' current side rests on
-the derivation trace cross-verified by ten review rounds; the javac
-side of every cell is battery-receipted. Every verdict below is a
-verbatim receipt from the amended battery.
+run 5 e14 ADMIT, m16 ADMIT. The REMAINING agreeing cells' current
+side rests on the derivation trace cross-verified by eleven review
+rounds (the four agreeing cells t27/t29/m15/m16 are additionally
+probe-confirmed, §2.2); the javac side of every cell is
+battery-receipted. Every verdict below is a verbatim receipt from
+the amended battery.
 
 ### 2.1 The demonstrated disagree list (14 discriminating RED cells — probe dir + receipt)
 
@@ -138,7 +141,7 @@ retains over legal Java:
 ### 2.1b The derived-matrix extension (15 further false DEFINITEs — same holes at the rungs and grammars the reviews derived)
 
 The closed loop's design ADMITS every one of these javac-REJECTED
-shapes — PROBE-CONFIRMED (census runs 1-4 at throwaway worktrees of
+shapes — PROBE-CONFIRMED (census runs 1-5 at throwaway worktrees of
 `2b3992c3`, pinned JDK 17.0.21.1; fixtures pushed through the
 reference harness's `hierarchyEdgesValid` seam). The mechanism (code
 trace, cross-verified by four review rounds): `qualifierIsElementType`
@@ -212,9 +215,11 @@ UNCOVERED. Cell lists are the battery's own ids:
   names of the same name declared in the same compilation unit,
   inherited, or imported); t26 is its import-comparison receipt. The
   AGENTS ladder omits this rung — the deliberate deviation and its
-  inertness for the expression lane are recorded HERE (the DD), per
-  the owner's venue ruling (2026-12-29: AGENTS.md carries rules only;
-  decisions and their rationale live in DDs/ADRs — never a dumpster).
+  verdict-layer semantics (never flips a PROVEN; decides the
+  qualifier's type-fallback — e14; never captures the TYPE_USE member
+  — m16) are recorded HERE (the DD), per the owner's venue ruling
+  (2026-12-29: AGENTS.md carries rules only; decisions and their
+  rationale live in DDs/ADRs — never a dumpster).
 - The AGENTS ladder's block-scoped rungs (local class, lambda
   parameter, catch parameter, instanceof pattern variable) are
   structurally unreachable for this model's contract and therefore
