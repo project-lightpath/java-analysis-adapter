@@ -96,6 +96,19 @@ final class TargetBindingMatrixTest {
       cr50|Target|-|an on-demand package's supply is unestablishable (unwalked)
       cr51|Target|p.Target|the same-package top-level declaration claims
       cr52|Target|-|declared in more than one file (poisoned)
+      cr53|Target|-|the owner p.Decl has an unestablishable superclass supply — the inherited member types are undecidable
+      cr54|Target|bases.Base.Target|the single-level inherited member type
+      cr55|Target|p.Outer.Base.Target|the single-level inherited member type
+      cr56|Target|p.Base.Target|the single-level inherited member type
+      cr57|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr58|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr59|Target|p.Base.Target|the single-level inherited member type
+      cr60|ElementType|java.lang.annotation.ElementType|the on-demand import supplies
+      cr61|Target|-|the owner p.Decl has an unestablishable superclass supply — the inherited member types are undecidable
+      cr62|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      cr63|Target|-|the owner p.Decl has an unestablishable superclass supply — the inherited member types are undecidable
+      cr67|Target|-|the owner p.Decl has an unestablishable superclass supply — the inherited member types are undecidable
+      cr68|Target|-|the owner p.Decl has an unestablishable superclass supply — the inherited member types are undecidable
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -966,6 +979,103 @@ final class TargetBindingMatrixTest {
       throws IOException {
     assertBinding("cr52", "Target", UNPROVEN, false,
         probe("cr52", "Target"));
+  }
+
+  /** CR53: two single-type imports naming different `Base` types leave the superclass unestablishable (javac rejects the pair) — withhold, never the first import's members. */
+  @Test
+  void cr53ConflictingSuperclassImportsWithhold() throws IOException {
+    assertBinding("cr53", "Target", UNPROVEN, false,
+        probe("cr53", "Target"));
+  }
+
+  /** CR54: a repeated `import bases.*;` is one supplier (JLS 7.5.2 permits the redundancy) — the inherited member type still binds. */
+  @Test
+  void cr54RepeatedWildcardImportsCollapseToOneSupplier()
+      throws IOException {
+    assertBinding("cr54", "Target", RESOLVED, false,
+        probe("cr54", "Target"));
+  }
+
+  /** CR55: a superclass that is a member type of an ENCLOSING class resolves lexically (JLS 6.3/6.4.1) — its member type binds over the on-demand real annotation. */
+  @Test
+  void cr55LexicalSuperclassNameResolves() throws IOException {
+    assertBinding("cr55", "Target", RESOLVED, false,
+        probe("cr55", "Target"));
+  }
+
+  /** CR56: an interface owner follows its FIRST direct superinterface (javac stores interface `extends` in the implements clause) — the inherited member type binds. */
+  @Test
+  void cr56InterfaceOwnerFollowsFirstSuperinterface()
+      throws IOException {
+    assertBinding("cr56", "Target", RESOLVED, false,
+        probe("cr56", "Target"));
+  }
+
+  /** CR57: a package-private member type of a superclass in ANOTHER package is not inherited (JLS 8.2) — the on-demand real annotation binds. */
+  @Test
+  void cr57PackagePrivateMemberTypeAcrossPackagesIsNotInherited()
+      throws IOException {
+    assertBinding("cr57", "Target", RESOLVED, true,
+        probe("cr57", "Target"));
+  }
+
+  /** CR58: a PRIVATE member type is never inherited — the on-demand real annotation binds. */
+  @Test
+  void cr58PrivateMemberTypeIsNotInherited() throws IOException {
+    assertBinding("cr58", "Target", RESOLVED, true,
+        probe("cr58", "Target"));
+  }
+
+  /** CR59 (control): a package-private member type of a SAME-package superclass IS inherited. */
+  @Test
+  void cr59PackagePrivateMemberTypeInSamePackageIsInherited()
+      throws IOException {
+    assertBinding("cr59", "Target", RESOLVED, false,
+        probe("cr59", "Target"));
+  }
+
+  /** CR60: a package-private FIELD of a superclass in another package is not inherited — it never captures the `ElementType` qualifier. */
+  @Test
+  void cr60PackagePrivateFieldAcrossPackagesDoesNotCapture()
+      throws IOException {
+    assertBinding("cr60", "ElementType", RESOLVED, true,
+        probe("cr60", "ElementType"));
+  }
+
+  /** CR61: an UNWALKED superclass named by a single-type import could declare `Target` as a member (javac binds the inherited member over the import) — withhold, never fall through to the import. */
+  @Test
+  void cr61UnwalkedExplicitSuperclassWithholds() throws IOException {
+    assertBinding("cr61", "Target", UNPROVEN, false,
+        probe("cr61", "Target"));
+  }
+
+  /** CR62 (control): a java.lang superclass supplies no member named like the provability spellings — the single-type import still binds the real annotation (no over-abstention). */
+  @Test
+  void cr62JavaLangSuperclassDoesNotWithhold() throws IOException {
+    assertBinding("cr62", "Target", RESOLVED, true,
+        probe("cr62", "Target"));
+  }
+
+  /** CR63: a superclass FQN declared in two files is poisoned — no established superclass, so the inherited rungs withhold. */
+  @Test
+  void cr63PoisonedSuperclassWithholds() throws IOException {
+    assertBinding("cr63", "Target", UNPROVEN, false,
+        probe("cr63", "Target"));
+  }
+
+  /** CR67: a single-static import can supply the superclass name (a static member type) — the supply is not followed, so the inherited rungs withhold. */
+  @Test
+  void cr67SingleStaticSuperclassSupplierWithholds() throws IOException {
+    assertBinding("cr67", "Target", UNPROVEN, false,
+        probe("cr67", "Target"));
+  }
+
+  /** CR68: the static-on-demand twin of CR67. */
+  @Test
+  void cr68StaticOnDemandSuperclassSupplierWithholds()
+      throws IOException {
+    assertBinding("cr68", "Target", UNPROVEN, false,
+        probe("cr68", "Target"));
   }
 
   // ------------------------------------------------------------------
