@@ -75,6 +75,19 @@ final class TargetBindingMatrixTest {
       cr26|Target|-|a single-static import's holder is unestablishable (unwalked, poisoned, or degraded)
       cr27|Target|p2.Holder.Target|the single-type/single-static import supplies
       cr28|Target|-|distinct on-demand claimants: [java.lang.annotation.Target, p2.Holder.Target]
+      cr29|Target|p.Outer.Target|the same-CU member type
+      cr30|Target|-|the unit's parse or scope collection degraded — the @Target use is unestablishable, never decided-absent
+      cr31|Target|-|the unit's parse or scope collection degraded — the @Target use is unestablishable, never decided-absent
+      cr32|Target|-|the unit's parse or scope collection degraded — the @Target use is unestablishable, never decided-absent
+      cr33|Target|-|the unit's parse or scope collection degraded — the @Target use is unestablishable, never decided-absent
+      cr34|Target|-|the unit's parse or scope collection degraded — the @Target use is unestablishable, never decided-absent
+      cr35|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr36|Target|-|an on-demand package's supply is unestablishable (unwalked)
+      cr37|Target|-|a single-static import's holder is unestablishable (unwalked, poisoned, or degraded)
+      cr38|TYPE_USE|-|a single-static import's holder is unestablishable (unwalked, poisoned, or degraded)
+      cr39|Target|Target|the same-CU top-level type Target claims
+      e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
+      t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
       e02b|ElementType|p2.ElementType|the single-type/single-static import supplies
       e03|ElementType|p.ElementType|the same-CU member type
@@ -747,6 +760,106 @@ final class TargetBindingMatrixTest {
       throws IOException {
     assertBinding("cr28", "Target", AMBIGUOUS, false,
         probe("cr28", "Target"));
+  }
+
+  /** CR29: within ONE scope a declared member type shadows the type parameter (javac's findType: the immediate member type beats the type variable) — identity-asserted; the only compilable shape. */
+  @Test
+  void cr29MemberTypeBeatsSameScopeTypeParameter() throws IOException {
+    TargetBindingResolver.Binding binding = probe("cr29", "Target");
+    assertBinding("cr29", "Target", RESOLVED, false, binding);
+    Assertions.assertEquals("p.Outer.Target", binding.identity(),
+        "the declared member type wins over the type parameter");
+  }
+
+  /** CR30: a statement before the imports makes javac's recovery DROP the later imports — the unit does not compile, so it withholds (never the on-demand real). */
+  @Test
+  void cr30StatementBeforeImportsWithholds() throws IOException {
+    assertBinding("cr30", "Target", UNPROVEN, false,
+        probe("cr30", "Target"));
+  }
+
+  /** CR31: an import after a type declaration is dropped by javac's recovery — the unit withholds. */
+  @Test
+  void cr31ImportAfterTypeWithholds() throws IOException {
+    assertBinding("cr31", "Target", UNPROVEN, false,
+        probe("cr31", "Target"));
+  }
+
+  /** CR32: an erroneous package clause mints no same-package claimant — the unit withholds (never the on-demand real). */
+  @Test
+  void cr32ErroneousPackageClauseWithholds() throws IOException {
+    assertBinding("cr32", "Target", UNPROVEN, false,
+        probe("cr32", "Target"));
+  }
+
+  /** CR33: a byte-order mark is an illegal character to javac — the unit withholds. */
+  @Test
+  void cr33ByteOrderMarkWithholds() throws IOException {
+    assertBinding("cr33", "Target", UNPROVEN, false,
+        probe("cr33", "Target"));
+  }
+
+  /** CR34: a syntax error ANYWHERE in the unit withholds — javac's recovery may reshape any part of the tree. */
+  @Test
+  void cr34BodySyntaxErrorWithholds() throws IOException {
+    assertBinding("cr34", "Target", UNPROVEN, false,
+        probe("cr34", "Target"));
+  }
+
+  /** CR35: a LOCAL class inside an interface's default method is no member type — the static-on-demand import supplies no `Target`, so the on-demand real annotation binds. */
+  @Test
+  void cr35LocalClassInInterfaceIsNoStaticMemberType()
+      throws IOException {
+    assertBinding("cr35", "Target", RESOLVED, true,
+        probe("cr35", "Target"));
+  }
+
+  /** CR36: a static-on-demand holder whose unit has a syntax error is a degraded supplier — its member-type supply withholds (arm parity with the field and single-static arms). */
+  @Test
+  void cr36DegradedStaticOnDemandTypeSupplierWithholds()
+      throws IOException {
+    assertBinding("cr36", "Target", UNPROVEN, false,
+        probe("cr36", "Target"));
+  }
+
+  /** CR37: a single-static import whose holder unit has a syntax error withholds — never the holder's member as a decided claim. */
+  @Test
+  void cr37DegradedSingleStaticTypeHolderWithholds()
+      throws IOException {
+    assertBinding("cr37", "Target", UNPROVEN, false,
+        probe("cr37", "Target"));
+  }
+
+  /** CR38: the expression-lane twin — a single-static FIELD import from a holder unit with a syntax error withholds. */
+  @Test
+  void cr38DegradedSingleStaticFieldHolderWithholds()
+      throws IOException {
+    assertBinding("cr38", "TYPE_USE", UNPROVEN, false,
+        probe("cr38", "TYPE_USE"));
+  }
+
+  /** CR39: a DEFAULT-package same-CU top-level `@interface Target` claims over the on-demand real annotation (the cuTopLevel rung; every other fixture declares a package). */
+  @Test
+  void cr39DefaultPackageSameCuTypeClaims() throws IOException {
+    TargetBindingResolver.Binding binding = probe("cr39", "Target");
+    assertBinding("cr39", "Target", RESOLVED, false, binding);
+    Assertions.assertEquals("Target", binding.identity(),
+        "the same-CU top-level type, never java.lang.annotation.Target");
+  }
+
+  /** CR40: a type-parameter qualifier's member never binds — the variable-or-type qualifier is not an enum constant reference (the e14 qualifier, TYPE_USE spelling). */
+  @Test
+  void cr40TypeParameterQualifierMemberIsUnresolved()
+      throws IOException {
+    assertBinding("e14", "TYPE_USE", UNRESOLVED, false,
+        probe("e14", "TYPE_USE"));
+  }
+
+  /** CR41: a @MyTarget-only unit mints no use — the MEMBER spelling resolves nothing either (a suffix-filter mutant would mint a use and resolve TYPE_USE through it). */
+  @Test
+  void cr41SuffixAnnotationMintsNoMemberUse() throws IOException {
+    assertBinding("t32", "TYPE_USE", UNRESOLVED, false,
+        probe("t32", "TYPE_USE"));
   }
 
   // ------------------------------------------------------------------
