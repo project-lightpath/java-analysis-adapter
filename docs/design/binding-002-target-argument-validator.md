@@ -1,12 +1,15 @@
 # The Whole-Argument-List Validator + the Verdict Vocabulary (#463)
 
-Status: DRAFT (owner ratification pending on issue #463)
+Status: DRAFT (owner ratification pending on issue #463) —
+RETROACTIVE: written from the decided receipts (PLAN-428-REBUILD's
+ruled sections, the probe battery, the #472 loop), not DD-first;
+where this doc and the code disagree, the doc is suspect.
 Deciders: @jordigilh (the 2026-12-29 chain ruling: #462 → #470 →
 #463 → #464 → #465 → #466)
 References: issue #463, PLAN-428-REBUILD §3.3/§2.2b/§2.4 (the
 branch-current rev, as amended through the #472 loop), DD-001 (the
-degraded-results model), DD-003 (the supplier rule family — this
-slice cuts off its merged head)
+degraded-results model), binding-001 (the supplier rule family —
+this slice cuts off its merged head)
 
 ## Requirements
 
@@ -38,7 +41,7 @@ The quantifier pair is load-bearing: every-element alone makes
 licenses nothing, so every entry-site use rejects
 (`annotation @Mark not applicable in this type context`) — g07 must
 adjudicate REJECTED-VALUE-SET, never PROVEN; at-least-one alone
-admits the ill-formed lists (g05, g06, g08-g14, g17, g18, g20).
+admits the ill-formed lists (g05, g06, g09-g14, g17, g18, g20).
 
 An `@interface` declaring NO `@Target` fact adjudicates
 REJECTED-BINDING (decided-absent at the FACT level — absent
@@ -54,9 +57,10 @@ a07/a08 receipts) — no sixth class is minted.
 - `UNPROVEN-BINDING(reason)` — the scan cannot establish the supply
   (t09 — the sole scan-vs-javac divergence; the degradation lane).
 - `REJECTED-SHAPE(reason)` — bindings real, argument list
-  ill-formed (g05, g06, g08-g14, g17, g18, g20 — g07 is NOT here:
+  ill-formed (g05, g06, g09-g14, g17, g18, g20 — g07 is NOT here:
   the empty array is well-formed and adjudicates
-  REJECTED-VALUE-SET).
+  REJECTED-VALUE-SET; g08 is NOT here: the `value =` assignment is
+  well-formed and PROVEN).
 - `REJECTED-VALUE-SET(reason)` — well-formed list licensing no type
   context (g04, g07: no TYPE_USE element).
 
@@ -73,10 +77,11 @@ chain; memoized per scanner.
   **7 named discriminating** (g05, g06, g09, g14, g18, g20 — the
   reject receipts — plus g15, the false-retain receipt) + **21
   agreeing pins** as parameterized rows (the ruled shape).
-- The repeated-element cell mints at RED beyond the ruled 28 (the
-  battery lacks one; probed javac receipt: `duplicate element
-  'value' in annotation @Target`) — a named cell, added to the
-  shape with the same authority as the g-receipts.
+- The repeated-element cell g21 exists in the matrix battery
+  (`@Target(value = TYPE_USE, value = FIELD)`, verbatim receipt:
+  `duplicate element 'value' in annotation @Target`, exit 1) —
+  the ruled 28 grows to 29 with g21, a named cell with the same
+  authority as the g-receipts.
 - The derived-verdict assertion added to each of the 61 binding
   fixtures (one verdict line per cell).
 - The validator walks the VERBATIM annotation tree (the TargetUse

@@ -50,6 +50,17 @@ commissioning issue, or in chat for cross-cutting docs). A ratified
 document is amended IN PLACE; an amendment of a ratified spec posts
 to its ratifying venue.
 
+## DD-first, and the retroactive exception
+
+A design document is written BEFORE its slice's implementation:
+derive → adversarial review → owner ratification → implement
+against the ratified text. A RETROACTIVE DD — back-filled from
+already-decided receipts (owner rulings, probe batteries, a
+predecessor loop) — is a marked exception, never the default: its
+Status line says RETROACTIVE, its verification bar is transcription
+fidelity (every claim traces to a corpus fact), and where the doc
+and the code disagree, the doc is suspect.
+
 ## Content rules
 
 Requirements, design, acceptance cells, probes, gates, residuals —

@@ -1,14 +1,21 @@
 # The Supplier Rule Family (#470)
 
-Status: DRAFT (owner ratification pending on issue #470)
+Status: DRAFT (owner ratification pending on issue #470) —
+RETROACTIVE: written from the decided receipts (the owner rulings,
+the probe batteries, the #472 loop), not DD-first; where this doc
+and the code disagree, the doc is suspect.
 Deciders: @jordigilh (owner ruling 2026-12-30: the #462 fix batch
 splits — the supplier rule family becomes its own slice, landing
 after #462, before #463 opens)
-References: issue #470 (the authoritative scope statement),
+References: issue #470 (the authoritative scope statement, as
+corrected by its 2026-12-30 scope-correction comments),
 PLAN-428-REBUILD §3.2/§7 (branch-current, as amended through the
-#472 loop), the #472 routed-thread ledger, the area-3 probe battery
-at s2a-ar3/probes, DD-001 (the degraded-results model — this slice
-generalizes its abstention discipline to supplier facts)
+#472 loop), the #472 routed-thread ledger, the probe batteries:
+s2a-ar3/probes (p3-p8, p13-p15b, p21, p24, p25) and
+s2a-review-459/probes/area3 (the A2 order pair p4/p4b — a SEPARATE
+battery whose id space overlaps the ar3 battery's), DD-001 (the
+degraded-results model — this slice generalizes its abstention
+discipline to supplier facts)
 
 ## Requirements
 
@@ -25,12 +32,14 @@ AMBIGUOUS (javac p4/p4b — the wildcard-static order pair, both
 import orders ambiguous today); the binaryName guard (JLS 7.5.4: a
 static-import-on-demand makes accessible the named type's static
 members — declared AND inherited, so an inherited static constant
-REMAINS an eligible claimant; the rule never imports members
-NESTED BELOW a member type of the named type — p21: a
-nested-of-nested constant must not claim); unwalked supplier →
-UNPROVEN; the real-enum branch checks constant existence (a BOGUS
-spelling must not mint a real identity); failed supply → UNPROVEN,
-never decided-absent; no import-order dependence.
+REMAINS an eligible claimant — this supersedes the issue's original
+"direct members only" wording, refuted by the p25 javac receipt;
+the rule never imports members NESTED BELOW a member type of the
+named type — p21: a nested-of-nested constant must not claim);
+unwalked supplier → UNPROVEN; the real-enum branch checks constant
+existence (a BOGUS spelling must not mint a real identity); failed
+supply → UNPROVEN, never decided-absent; no import-order
+dependence.
 
 ### A3 — the type lane sees static-on-demand member TYPES
 
@@ -61,30 +70,41 @@ established absence (the cached facts carry no marker today).
 ### The routed ensemble ledger (owner-ruled here 2026-12-30)
 
 None is a live false DEFINITE while the ladder is consumer-less.
+Items marked LANDED were fixed in the predecessor loop and stay
+here as regression-cell receipts; the unmarked items are this
+slice's work.
 
-- Import-rung KIND blindness: a single-static FIELD import of
-  `Target` mints a RESOLVED type claim — the JLS namespace
-  distinction (types vs fields) is not consulted
-  (`TargetBindingLadder.importClaimants`).
-- The qualified-spelling bypass's real-flag: a fully-qualified
-  `java.lang.annotation.ElementType.TYPE` (any non-TYPE_USE
-  constant) bypasses to real=true — the identity gate checks
-  TYPE_USE only.
-- Same-package/on-demand poison-blindness:
+- Same-package/on-demand poison-blindness (STILL OPEN):
   `packageTopLevelDeclarations` collapses duplicate-FQN claimants
   (the duplicate-abstain discipline not applied at this rung);
   `samePackageClaim` lacks the unwalked-competitor discipline.
-- The `java.lang` on-demand skip: `import java.lang.*` dropped
-  without unwalked=true — an unestablishable supply silently
-  discarded.
-- Thread safety: `unitFactsOf`'s HashMap mutation outside the
-  synchronized block (corroborated 4/4).
-- `firstValueExpression` edge cases (TargetScopeCollector): empty
-  array `@Target({})` → memberSpelling junk `{}`; non-value first
-  arguments; multi-element arrays captured only to the first
-  element.
-- The use-explicit overload's missing role guard: a spelling that
-  matches none of the use's roles is silently classified.
+- The `java.lang` on-demand skip (STILL OPEN): `import java.lang.*`
+  dropped without unwalked=true — an unestablishable supply
+  silently discarded.
+- `firstValueExpression` (STILL OPEN, one edge): multi-element
+  arrays captured only to the first element (javadoc'd as
+  intended); the empty-array and non-value-first-argument edges
+  were LANDED fixed in the #472 loop.
+- The use-explicit overload's missing role guard (STILL OPEN): a
+  spelling that matches none of the use's roles is silently
+  classified.
+- Import-rung KIND blindness — LANDED (a single-static FIELD
+  import never supplies a type-position claim;
+  `singleStaticTypeSupply`).
+- The qualified-spelling bypass's real-flag — LANDED (the bypass
+  gates on full-spelling equality; a non-TYPE_USE constant yields
+  real=false).
+- Thread safety — LANDED (`unitFacts` is a ConcurrentHashMap;
+  `computeIfAbsent` is atomic).
+
+**Landed status of the A2/A4/A5 arms**: the claimant
+accumulation, the real-enum constant-existence check, the UNPROVEN
+arms on unestablishable supply, the `topLevelFiles` keying by every
+non-nested top-level type, the on-demand superclass arm, and the
+parseFailed abstention are ALREADY at the branch head (the
+cr-receipts in the #472 loop). This slice's remaining work: the
+acceptance cells pinning them as regression guards, the E5 default
+remainder, and the still-open ledger above.
 
 ## Acceptance cells
 
@@ -95,7 +115,7 @@ verbatim copy):
 | cell | probe receipt (javac) | pins |
 |------|-----------------------|------|
 | p4/p4b (area-3 order pair) | both wildcard-static import orders ambiguous | A2 accumulation |
-| (A2-inherited) | an inherited static constant beside a second wildcard-static claimant → AMBIGUOUS | A2 inherited eligibility (JLS 7.5.4; new battery cell at RED) |
+| (A2-inherited) | p25 (ar3): an inherited static constant beside the real enum's wildcard-static claimant → AMBIGUOUS — `both variable TYPE_USE in ElementType and variable TYPE_USE in Parent match`, exit 1 | A2 inherited eligibility (JLS 7.5.4) |
 | p21 | nested-of-nested constant does not claim | A2 binaryName guard (7.5.4) |
 | p8 | type lane AMBIGUOUS, not real | A3 false-DEFINITE |
 | p8b/p13 | sole-supply and qualifier arms resolve | A3 arms |
@@ -106,13 +126,14 @@ verbatim copy):
 | p3/p4/p14/p24 (ar3 battery) | unfollowed clause → UNPROVEN, never fall-through | A4 E5 default |
 | (A5) | parse-failed supplier/superclass → UNPROVEN | A5 |
 
-The two batteries' ID spaces are disjoint and COLLIDE at p4: the
-area-3 order pair (A2's p4/p4b — the wildcard-static accumulation
-cells) and the ar3 battery's p4 (the two-level extends cell:
-`Child extends Mid extends Grand`, Grand declaring the member
+The two batteries' ID spaces OVERLAP WIDELY (p3, p4, p5, p6, p7,
+p8, p9, p10, p12, p13, p14, p15, p16, p17, p2b appear in both,
+with DIFFERENT shapes): area-3's p4/p4b are the wildcard-static
+accumulation pair; ar3's p4 is the two-level extends cell
+(`Child extends Mid extends Grand`, Grand declaring the member
 `Target`; javac rejects via the inherited member, single-level
-cannot follow — E5's honest abstention). Each row names its
-battery; a bare id never spans both.
+cannot follow — E5's honest abstention). Every citation above
+names its battery; a bare id is never sufficient.
 
 Discriminating cells are named `@Test` methods; agreeing pins are
 parameterized rows (the ruled shape). Regression risks cross-checked
