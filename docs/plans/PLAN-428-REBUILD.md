@@ -214,7 +214,7 @@ UNCOVERED. Cell lists are the battery's own ids:
   member types of the SAME owner, javac binds the member type —
   declared (cr29) or inherited (cr42; javap on the annotated type
   shows the member) — so the rung is the weakest claimant within its
-  owner scope (§3.1 step 4). The
+  owner scope (§3.2 step 4). The
   AGENTS ladder omits this rung — the deliberate deviation and its
   verdict-layer semantics (never flips a PROVEN; decides the
   qualifier's type-fallback — e14; never captures the TYPE_USE member
@@ -423,8 +423,9 @@ ladder, weakest to strongest):
    parameter — javac binds the member and the type-variable win is
    always a compile error; an inner owner's member type beats an
    outer owner's type parameter;
-5. CU top-level types, strongest of the same-CU rungs (cr39 pins the
-   default-package case);
+5. CU top-level types — the OUTERMOST same-CU scope, claimed after
+   every owner of step 4 (they ride the end of the owner chain; an
+   explicit check after the walk covers the default package, cr39);
 6. TYPE PARAMETERS as a rung (JLS 6.4.1: a type parameter shadows the
    same-compilation-unit type names declared outside its own class
    body, and imported names — t26 is the receipt) are walked INSIDE
@@ -722,18 +723,19 @@ Budget (RULED; stop-and-escalate on breach, never fix past one):
   are ENFORCED: any drift past the ruled ceiling is stop-and-escalate,
   never a fix through.
 - **BREACH, escalated and ruled (owner, 2026-12-30)**: the measured
-  gross is **3,678** at 879d7579 (production 1,666 + test Java 977 +
-  fixtures 1,035; `git diff --numstat origin/main` added+deleted),
-  about 110% over the ruled ceiling — 2,198 at PR open, then the
+  gross is **3,675** ADDED lines at 879d7579 (production 1,663 + test
+  Java 977 + fixtures 1,035; `git diff --numstat origin/main`
+  insertions — 3,678 with the 3 deleted production lines), about 110%
+  over the ruled ceiling — 2,198 at PR open, then the
   CodeRabbit rounds and the pre-push sweeps (cr1-cr46 cells, the
-  ladder/sources fixes, the contract table). It was 3,551 at c92ac02f
-  (production 1,634 + test 923 + fixtures 994, the CR8 batch production
-  net NEGATIVE: the dead `supplyUnestablishable` scan removed, the
-  unit-level syntax-error degrade added); the sweep round-2 batch
-  (CR9/CR10) added +127 — the inherited-rung order and withhold, the
-  single untrusted-unit predicate, and their cells.
+  ladder/sources fixes, the contract table). It was 3,551 added lines
+  at c92ac02f (production 1,634 + test 923 + fixtures 994, the CR8
+  batch production net NEGATIVE: the dead `supplyUnestablishable` scan
+  removed, the unit-level syntax-error degrade added); the sweep
+  round-2 batch (CR9/CR10) added +124 — the inherited-rung order and
+  withhold, the single untrusted-unit predicate, and their cells.
   The estimate's production figure (~904) is superseded by the
-  measured 1,666. Owner ruling: PROCEED and record the overage here
+  measured 1,663. Owner ruling: PROCEED and record the overage here
   — no further split mid-review (AGENTS: never
   split mid-loop); the supplier-machinery family is already split to
   #470 (#462b), and the supplier findings routed there are NOT fixed
@@ -827,9 +829,11 @@ The model slice's register (#462/#463):
   (no regex over source text), and every shape that reaches them with
   anything else is javac-rejected and resolves UNPROVEN/UNRESOLVED
   (read from the resolver; no false DEFINITE found); the qualifier
-  walk's `typeWalked` applies no `locallyEnclosed`/`parseFailed`
-  filter, reachable only through qualifier shapes javac rejects (a
-  compile error, so no valid-code false DEFINITE); a lone Ctrl-Z byte
+  walk's `typeWalked` applies no `untrusted`/`locallyEnclosed` filter
+  (a parse failure empties `types()` and abstains; a degraded unit
+  that still parses is the reachable gap), reachable only through
+  qualifier shapes javac rejects (a compile error, so no valid-code
+  false DEFINITE); a lone Ctrl-Z byte
   truncates a unit with no javac diagnostic — javac itself truncates
   there and a dropped suffix cannot reshape an earlier `@Target` use.
 - g13's javac crash is the shape's receipt (§2.4) — the model's
