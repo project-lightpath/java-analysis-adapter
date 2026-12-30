@@ -537,6 +537,36 @@ final class TargetBindingMatrixTest {
         probe("cr18", "TYPE_USE"));
   }
 
+  /** CR19: the inner owner's MEMBER TYPE beats the outer owner's TYPE PARAMETER — identity-asserted. */
+  @Test
+  void cr19InnerMemberTypeBeatsOuterTypeParameter()
+      throws IOException {
+    TargetBindingResolver.Binding binding = probe("cr19", "Target");
+    assertBinding("cr19", "Target", RESOLVED, false, binding);
+    Assertions.assertEquals("p.Outer.Inner.Target",
+        binding.identity(),
+        "the inner owner's member type wins — javac walks scopes"
+            + " innermost-first, type-parameter-first only within"
+            + " one scope");
+  }
+
+  /** CR20: a WALKED on-demand package's superclass supply resolves — its member type claims, never a false real. */
+  @Test
+  void cr20OnDemandSuperclassSupplyResolves() throws IOException {
+    TargetBindingResolver.Binding binding = probe("cr20", "Target");
+    assertBinding("cr20", "Target", RESOLVED, false, binding);
+    Assertions.assertEquals("bases.Base.Target", binding.identity(),
+        "the on-demand-supplied superclass's member type claims —"
+            + " never the real java.lang.annotation.Target");
+  }
+
+  /** CR21: a wildcard-carrying extends still establishes the superclass binding — the member type claims. */
+  @Test
+  void cr21WildcardSuperclassStillBinds() throws IOException {
+    assertBinding("cr21", "Target", RESOLVED, false,
+        probe("cr21", "Target"));
+  }
+
   // ------------------------------------------------------------------
   // The 39-row agreeing lane (the parameterized pins).
   // ------------------------------------------------------------------

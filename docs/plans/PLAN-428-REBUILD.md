@@ -59,7 +59,7 @@ as a NEW class.**
 | sub-issue | content | cells | est. gross | deps |
 |-----------|---------|-------|-----------|------|
 | #462 S2a-1a — the @Target binding-resolution pass | parse-side scope facts (NEW collector class — ruled), the two-lane ladder + kind filter + per-scanner memoized index; API resolve(name) → RESOLVED/AMBIGUOUS/UNRESOLVED/UNPROVEN + evidence chain | the 61 t/e/m cells: 22 discriminating NAMED + 39 agreeing pins as parameterized data rows | **~1.6k (ruled)** | none |
-| #463 S2a-1b — the whole-argument-list validator + verdict | the F1 validator + the five-class verdict vocabulary + the entry-facing API; verdict assertions on the 61 + the g/a cells | the 28 g/a cells: 7 discriminating NAMED + 21 agreeing pins as parameterized data rows (the ruled shape applies across both slices) + verdict lines on the 61 | **~1.1k (ruled)** | #462 merged |
+| #463 S2a-1b — the whole-argument-list validator + verdict | the F1 validator + the five-class verdict vocabulary + the entry-facing API; verdict assertions on the 61 + the g/a cells | the 28 g/a cells: 7 discriminating NAMED + 21 agreeing pins as parameterized data rows (the ruled shape applies across both slices) + verdict lines on the 61 | **~1.1k (ruled)** | #462 merged; #462b (#470) merged |
 | #464 S2a-2 — Universe sealed-admission core + permits | Universe core + permits machinery + its ODSR sealed cells + the 7 Universe consumer sites + wildcardPresent with its Universe consumers + the kind-matrix cells | its own DD | est. at DD | #463 merged |
 | #465 S2a-3 — the Suppliers supplier-lane predicate | hierarchyEdgesValid, direct-member arms, inherited gates + the 3 Suppliers consumer sites + wildcardPresent's Suppliers consumers + the Suppliers-predicate ODSR cells | its own DD | est. at DD | #464 merged |
 | #466 S2a-4 — TL12 + spelling/migration | TL12 rowEscapeDeclined + the spelling/migration cells + the stranded-hunk cross-check | its own DD | est. at DD | #464, #465 |
@@ -516,12 +516,15 @@ cells for it.
 
 ### 3.6 Option-selection ledger (the addition budget's per-decision rows)
 
-- **REUSE, unchanged**: main's `ImportFact` (field-identical to the
-  reference's); the reference's `WeakHashMap` index pattern; the
-  entry-side `@Mark` name ladder + the 10 consumer call-site contracts
-  (transplant with #464/#465); the CR 5090501674 degrade-the-fact fix
-  shape; the `collectAnnotationTargets` traversal shape; the ODSR
-  seam-harness test helpers (~120 lines, §3.5).
+- **REUSE, EXTENDED**: main's `ImportFact` (the review rounds added
+  `supplyUnestablishable` — the escape-folded and unterminated-star
+  sentinel withhold, computed at parse — plus a six-arg test-seam
+  constructor; the reference's field set otherwise); the reference's
+  `WeakHashMap` index pattern; the entry-side `@Mark` name ladder +
+  the 10 consumer call-site contracts (transplant with #464/#465);
+  the CR 5090501674 degrade-the-fact fix shape; the
+  `collectAnnotationTargets` traversal shape; the ODSR seam-harness
+  test helpers (~120 lines, §3.5).
 - **EXTEND main's parse walk**: `TypeFacts` already records kind and
   nesting at every depth — the collector adds field names and
   `@Target` trees on the same walk, never a second traversal.
@@ -660,7 +663,8 @@ failures; `make adapter-test` BUILD SUCCESS across all lanes;
    recorded-0 in the ensemble form; PR opens; `@coderabbitai full
    review`; findings dispositioned before any merge (the owner
    merges).
-4. **S2a-1b (#463)**, after #462 merges: RED_01b — the 7 named
+4. **S2a-1b (#463)**, after #462 AND #462b (#470 — the supplier
+   rule family) merge: RED_01b — the 7 named
    discriminating cells + the 21-row parameterized lane +
    the verdict assertions against a validator stub on the real
    ladder; GREEN_01b; REFACTOR_01b; EVIDENCE_01b; topology; OCR gate;
