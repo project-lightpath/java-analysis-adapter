@@ -1237,6 +1237,14 @@ class SpringDataDelegationLadderTest {
             + "the live annotation binds other.Query — the unit is "
             + "CLEAN, the abstention the cell pins is the count "
             + "correspondence's, not the degradation lane's");
+    SourceMetadataScanner premiseScanner = new SourceMetadataScanner(
+        clean.context());
+    SourceMetadataScannerState.SourceFile ghostRepo = premiseScanner
+        .sourceFile("demo.ForeignGhostRepo").orElseThrow();
+    assertTrue(MintArbitrationImportGuards.unicodeEscapePresent(
+            premiseScanner, ghostRepo),
+        "escape-armed premise: the fixture's benign escape fires the "
+            + "guard family's detector");
     SemanticCallFacts.Fact findAll =
         delegationFact(clean.facts(), "demo.ForeignGhostRepo#findAll");
     assertEquals(

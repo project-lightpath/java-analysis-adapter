@@ -538,7 +538,8 @@ final class RepositoryEscapeResolution {
    * comment text) — the ghost guard, member-anchored on the site's
    * OWN owner and METHOD kind (the round-21 anchor: a ghost never
    * borrows another owner's or another kind's member). The count is
-   * the round-21 count correspondence (r5092670712): EVERY
+   * the round-21 count correspondence (r5092670701, applied to the
+   * C-QueryGhost shape r5092670712 pinned): EVERY
    * occurrence whose simple name is Query counts, bare AND
    * qualified, any qualifier — a live foreign qualified
    * @other.Query consumes its own parsed annotation, so a comment

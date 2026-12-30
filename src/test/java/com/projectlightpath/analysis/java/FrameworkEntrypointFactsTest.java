@@ -19363,6 +19363,10 @@ final class FrameworkEntrypointFactsTest {
         "compile-health premise: the ghost field is javac comment "
             + "text — the unit is CLEAN, the decline the cell pins is "
             + "the kind anchor's, not the degradation lane's");
+    assertTrue(MintArbitrationImportGuards.unicodeEscapePresent(
+            premiseScanner, host),
+        "escape-armed premise: the fixture's benign escape fires the "
+            + "guard family's detector");
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")));
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
@@ -19429,6 +19433,10 @@ final class FrameworkEntrypointFactsTest {
         "compile-health premise: the ghost field is javac comment "
             + "text — the unit is CLEAN, the decline the cell pins is "
             + "the owner anchor's, not the degradation lane's");
+    assertTrue(MintArbitrationImportGuards.unicodeEscapePresent(
+            premiseScanner, hosts),
+        "escape-armed premise: the fixture's benign escape fires the "
+            + "guard family's detector");
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")));
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
@@ -19486,6 +19494,26 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject void wire(WidgetMethodOwner w) { }
         }
         """);
+    SourceMetadataScanner premiseScanner = scannerFor(
+        root, "quarkus-ghost-method-owner-pins", 21);
+    SourceMetadataScannerState.SourceFile methodHosts = premiseScanner
+        .files().stream()
+        .filter(f -> f.path().getFileName().toString()
+            .equals("MethodOwnerHosts.java"))
+        .findFirst().orElseThrow();
+    JavacSourceSymbolIndex mirror =
+        JavacSourceSymbolIndex.of(premiseScanner.context).orElseThrow();
+    assertTrue(mirror.compiledUnit(methodHosts.path())
+            && mirror.errorCodesFor(
+                methodHosts.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the ghost method is javac comment "
+            + "text — the unit is CLEAN, the pins the cell carries are "
+            + "the barrier's and the anchor's, not the degradation "
+            + "lane's");
+    assertTrue(MintArbitrationImportGuards.unicodeEscapePresent(
+            premiseScanner, methodHosts),
+        "escape-armed premise: the fixture's benign escape fires the "
+            + "guard family's detector");
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")));
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
