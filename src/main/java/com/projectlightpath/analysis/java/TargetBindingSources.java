@@ -126,8 +126,7 @@ final class TargetBindingSources {
     }
     PermitsAstIndex.UnitFacts holderFacts =
         index.unitFactsOf(holder);
-    if (holderFacts.parseFailed()
-        || holderFacts.scope().degraded()) {
+    if (untrusted(holderFacts)) {
       return MemberSupply.UNWALKED;
     }
     for (TargetScopeFacts.TypeParamsAndFields type
@@ -208,8 +207,7 @@ final class TargetBindingSources {
     }
     PermitsAstIndex.UnitFacts supplierFacts =
         index.unitFactsOf(supplier);
-    if (supplierFacts.parseFailed()
-        || supplierFacts.scope().degraded()) {
+    if (untrusted(supplierFacts)) {
       return Supply.UNWALKED;
     }
     for (PermitsAstIndex.TypeFacts type : supplierFacts.types()) {
@@ -579,15 +577,21 @@ final class TargetBindingSources {
       TargetBindingScanIndex index,
       SourceMetadataScannerState.SourceFile file, String fqn) {
     PermitsAstIndex.UnitFacts facts = index.unitFactsOf(file);
-    if (facts.parseFailed() || facts.scope().degraded()) {
+    if (untrusted(facts)) {
       return SuperclassResolution.UNESTABLISHABLE;
     }
     return SuperclassResolution.resolved(new SuperclassFacts(facts, fqn));
   }
 
-  /** RED stub (behavior-neutral: no caller yet) — the GREEN commit fills it in. */
+  /**
+   * Whether a unit's scope facts cannot be trusted: its parse failed
+   * (no tree at all) or its scope collection degraded (a failed walk or
+   * any javac syntax error). The single predicate every consult of a
+   * walked unit's facts — the unit itself, a supplier, a holder, a
+   * superclass — withholds on.
+   */
   static boolean untrusted(PermitsAstIndex.UnitFacts facts) {
-    return facts.scope().degraded();
+    return facts.parseFailed() || facts.scope().degraded();
   }
 
   private static boolean packageWalked(TargetBindingScanIndex index,

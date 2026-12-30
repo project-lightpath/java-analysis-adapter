@@ -309,8 +309,7 @@ final class TargetBindingLadder {
     }
     PermitsAstIndex.UnitFacts holderFacts =
         index.unitFactsOf(holder);
-    if (holderFacts.parseFailed()
-        || holderFacts.scope().degraded()) {
+    if (TargetBindingSources.untrusted(holderFacts)) {
       return TargetBindingSources.MemberSupply.UNWALKED;
     }
     for (PermitsAstIndex.TypeFacts type : holderFacts.types()) {

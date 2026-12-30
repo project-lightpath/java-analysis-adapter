@@ -235,7 +235,7 @@ final class TargetBindingResolver {
                 + " name — the import supply is unestablishable");
       }
     }
-    if (unit.parseFailed() || unit.scope().degraded()) {
+    if (TargetBindingSources.untrusted(unit)) {
       return new Binding(Outcome.UNPROVEN, null, false,
           "the unit's parse or scope collection degraded — the"
               + " @Target use is unestablishable, never decided-absent");
