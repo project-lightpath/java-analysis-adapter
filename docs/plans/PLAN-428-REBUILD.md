@@ -1,68 +1,37 @@
-# PLAN-428-REBUILD — the S2a rebuild: the re-split + the @Target binding-resolution model (#462/#463)
+# PLAN-428-REBUILD — the @Target binding-resolution model (#462) and the S2a split
 
-Spec of record for the S2a model slice; the re-split proposal for the
-whole slice. Rev 13 — round 11's findings fixed: the last surviving
-"inert for the expression lane" claim (the §2.2 venue bullet) carries
-the verdict-layer semantics instead; the #462 body FULLY re-synced
-(the rev-12 sync had reached only its banner and Size bullet — the
-five stale spots closed: 89 cells, the e02-e14/m01-m16 enumeration,
-22/39, the 14-cell extension list, the rung-6 claim); §2.1b's census
-scope runs 1-5; §2's agreeing-cells sentence names the four
-probe-confirmed agreeing cells. The battery holds 89 self-contained
-cells; the census is 89 / 29 disagree (27 FD + 2 FR) / 60 agree. The
-closed loop's history lives in PR #459 and the reference tree; this
-plan carries rules and requirements only.
+Status: DRAFT
+References: issues #428, #462, #463; docs/design/binding-001 (the
+supplier rule family, #470), docs/design/binding-002 (the validator +
+verdict, #463), DD-001
 
-## 0. Rulings this plan executes
+Requirements, design, acceptance cells, probes, gates, and residuals
+for the S2a model slice, plus the split contract for the whole S2a
+slice (§1). Sequencing and review history live in commit messages.
 
-- PR #459 closed unmerged per the owner's re-split ruling (the #243/#280
-  precedent). The round trail receipt: RED/GREEN/REFACTOR_459 CR1, CR2,
-  the FD re-rule batches, LATE3, FINAL, R4 — `2b322e55~1..2b3992c3`
-  (37 commits, `git rev-list --count` receipt) on `s2a-428-rework` —
-  never reached zero findings on the @Target family
-  because fixes closed demonstrated cells instead of the derived JLS
-  matrix. The slice re-splits into smaller PRs, rebuilt FRESH off
-  `origin/main`.
-- Design mandate: the @Target family closes at design time as ONE
-  binding-resolution model (Form A) — a single ordered pass over the
-  unit's import/scope facts producing per-fact proven/unproven with the
-  evidence chain; a cell per matrix cell; no stacked booleans threaded
-  through methods.
-- REFACTOR is a doing phase (owner ruling, per the rebuild bootstrap):
-  after GREEN, the restructuring is DONE — expect real Form A commits,
-  never reflexive null Form B receipts.
-- Budget ceilings are owner-ruled per PR: stop-and-escalate, never fix
-  past one. Never resolve CR threads, never force-push, never merge.
-- The matrix derivation is the requirement set for the model slice:
-  **89 probe cells** under the pinned javac 17.0.21.1
-  (`/Users/jgil/.cache/project-lightpath/jdk-17.0.21.1+2`), receipts at
-  `probes/matrix/` (session-side,
-  `/private/var/folders/r7/gktmmltd1zq7wqhsjjslwsm80000gn/T/opencode/s2a-review-459/probes/matrix/`).
-  `run.sh` is self-contained: it authors (including `libsrc/`), runs,
-  and reports EVERY cell
-  (t 31, e 14, m 16, g 18, a 10; ids g01/g16/e01/e05 never allocated);
-  the pre-amendment receipts are preserved in
-  `matrix-pre-amendment-backup/`. Current-implementation verdicts are
-  traced against HEAD `2b3992c3`.
-- Reference assets: branch `s2a-428-rework` @ `2b3992c3` — READ-only,
-  never pushed. Known-good content transplants; the stacked-boolean
-  design does not (§3.4).
+## 0. Mandate
 
-## 1. The re-split (owner-ruled; sub-issues #462-#466 cut under #428)
+- The @Target family is ONE binding-resolution model (Form A): a single
+  ordered pass over the unit's import/scope facts producing per-name
+  proven/unproven with the evidence chain; one cell per matrix cell; no
+  stacked booleans threaded through methods.
+- The matrix derivation is the requirement set: **89 probe cells** under
+  the pinned javac 17.0.21.1 (`/Users/jgil/.cache/project-lightpath/jdk-17.0.21.1+2`).
+  The probe battery's `run.sh` is self-contained: it authors (including
+  `libsrc/`), runs, and reports every cell (t 31, e 14, m 16, g 18,
+  a 10; ids g01/g16/e01/e05 are never allocated).
 
-Five PRs, each a fresh branch off `origin/main` (the #300-#303
-precedent: rebuilt fresh, never sliced from the reference tree).
-**RATIFIED (owner ruling, 2026-12-29): the chain; the parameterized-pin
-cell shape; #462's ceiling ~1.6k; #463's ceiling ~1.1k; the collector
-as a NEW class.**
+## 1. The split (sub-issues #462-#466 under #428)
 
-| sub-issue | content | cells | est. gross | deps |
-|-----------|---------|-------|-----------|------|
-| #462 S2a-1a — the @Target binding-resolution pass | parse-side scope facts (NEW collector class — ruled), the two-lane ladder + kind filter + per-scanner memoized index; API resolve(name) → RESOLVED/AMBIGUOUS/UNRESOLVED/UNPROVEN + evidence chain | the 61 t/e/m cells: 22 discriminating NAMED + 39 agreeing pins as parameterized data rows | **~1.6k (ruled)** | none |
-| #463 S2a-1b — the whole-argument-list validator + verdict | the F1 validator + the five-class verdict vocabulary + the entry-facing API; verdict assertions on the 61 + the g/a cells | the 28 g/a cells: 7 discriminating NAMED + 21 agreeing pins as parameterized data rows (the ruled shape applies across both slices) + verdict lines on the 61 | **~1.1k (ruled)** | #462 merged; #462b (#470) merged |
-| #464 S2a-2 — Universe sealed-admission core + permits | Universe core + permits machinery + its ODSR sealed cells + the 7 Universe consumer sites + wildcardPresent with its Universe consumers + the kind-matrix cells | its own DD | est. at DD | #463 merged |
-| #465 S2a-3 — the Suppliers supplier-lane predicate | hierarchyEdgesValid, direct-member arms, inherited gates + the 3 Suppliers consumer sites + wildcardPresent's Suppliers consumers + the Suppliers-predicate ODSR cells | its own DD | est. at DD | #464 merged |
-| #466 S2a-4 — TL12 + spelling/migration | TL12 rowEscapeDeclined + the spelling/migration cells + the stranded-hunk cross-check | its own DD | est. at DD | #464, #465 |
+Five PRs, each a fresh branch off `origin/main`.
+
+| sub-issue | content | cells | deps |
+|-----------|---------|-------|------|
+| #462 S2a-1a — the @Target binding-resolution pass | parse-side scope facts (NEW collector class), the two-lane ladder + kind filter + per-scanner memoized index; API resolve(name) → RESOLVED/AMBIGUOUS/UNRESOLVED/UNPROVEN + evidence chain | the 61 t/e/m cells: 22 discriminating NAMED + 39 agreeing pins as parameterized data rows | none |
+| #463 S2a-1b — the whole-argument-list validator + verdict | the F1 validator + the five-class verdict vocabulary + the entry-facing API; verdict assertions on the 61 + the g/a cells | the 28 g/a cells: 7 discriminating NAMED + 21 agreeing pins as parameterized data rows + verdict lines on the 61 | #462 merged; #462b (#470) merged |
+| #464 S2a-2 — Universe sealed-admission core + permits | Universe core + permits machinery + its ODSR sealed cells + the 7 Universe consumer sites + wildcardPresent with its Universe consumers + the kind-matrix cells | its own DD | #463 merged |
+| #465 S2a-3 — the Suppliers supplier-lane predicate | hierarchyEdgesValid, direct-member arms, inherited gates + the 3 Suppliers consumer sites + wildcardPresent's Suppliers consumers + the Suppliers-predicate ODSR cells | its own DD | #464 merged |
+| #466 S2a-4 — TL12 + spelling/migration | TL12 rowEscapeDeclined + the spelling/migration cells + the stranded-hunk cross-check | its own DD | #464, #465 |
 
 Per-site and per-hunk assignment (the split's contract):
 
@@ -73,113 +42,82 @@ Per-site and per-hunk assignment (the split's contract):
 - **`SupertypeEntry.wildcardPresent`** lands WITH its consumers — the
   flag + `extendsClauseOfFacts`/`backEdgeNames` in S2a-2,
   `factsExtendsClause`/`factsImplementsNames` in S2a-3 — never after
-  them (no throwgap stopgap, no untested #399 behavior; issue #428's
-  owner ruling maps #399 "here").
-- **Cells ride the production they pin** (TDD across the split): the
-  kind-matrix cells (`extendingDeclarationHasSealedModifier`) and
+  them (no throwgap stopgap, no untested #399 behavior).
+- **Cells ride the production they pin**: the kind-matrix cells
+  (`extendingDeclarationHasSealedModifier`) and
   `finalInterfaceSubinterfaceAbstains` ride S2a-2; ODSR cells
   distribute by adjudicated predicate — Universe-predicate cells in
   S2a-2's batch, Suppliers-predicate cells in S2a-3's.
 - **`Suppliers:94` kind-gate caller hunks**
-  (`singleStaticImportKindDecisionResolving`) stay on S2b-3's books —
-  issue #428's own assignment; no PR of this split claims them.
+  (`singleStaticImportKindDecisionResolving`) stay on S2b-3's books; no
+  PR of this split claims them.
 - **#462 lands with no production consumer** until #464/#465 wire the
-  sites (compile-clean unused, receipted per the `directMemberEdgeValid`
-  precedent — issue #428's hunk contract); #463's API is the seam the
-  consumers call.
-- **The OWNER-VETO FLAG on the partial-ODSR carve** (issue #428 body)
-  transfers to S2a-2 (the PR that creates the test file): surface
-  before cutting.
+  sites (compile-clean unused, per the `directMemberEdgeValid`
+  precedent); #463's API is the seam the consumers call.
+- **The OWNER-VETO FLAG on the partial-ODSR carve** transfers to S2a-2
+  (the PR that creates the test file): surface before cutting.
 - S2a-2/3/4 sizes are estimated at their own DDs; if an estimate
-  exceeds ~2k, the split decision is surfaced to the owner BEFORE
-  cutting, per AGENTS.md. Their scoping basis is issue #428's
-  method-hunk inventory, re-verified against the RED/GREEN commits at
-  cut time. The reference tree's PLAN-428 rev 3 + PLAN-428-CR1 +
-  PLAN-459-CR2 carry transplant detail; they are reference, not spec.
+  exceeds ~2k, surface the split decision to the owner BEFORE cutting,
+  per AGENTS.md. Their scoping basis is issue #428's method-hunk
+  inventory, re-verified at cut time.
 
 ## 2. The model slice's requirements — the matrix (spec of record)
 
 Derived: JLS 6.4.1/6.5/6.5.5.1 name resolution (axes 1a/1b/1c) × 9.7.1
 element-value grammar (axis 2) × 9.6.4.1/9.7.4 applicability (axis 3).
-**89 cells; 29 disagree (27 false DEFINITEs + 2 false retains); 60
-agree.** The DISAGREE census is fully PROBE-CONFIRMED — five
-`TargetCensusProbeTest` runs at throwaway worktrees of `2b3992c3`
-(pinned JDK) covered every disagree cell's fixture through the
-reference harness's `hierarchyEdgesValid` seam: run 1 the 10 extension
-cells (10/10 ADMIT); run 2 t26/e13 ADMIT, t27 RETAIN; run 3 g20 ADMIT;
-run 4 the 14 demonstrated cells (N1-N12 ADMIT, N13/N14 RETAIN) plus
-t28 ADMIT, t29 RETAIN (the @interface-only safety net), m15 RETAIN;
-run 5 e14 ADMIT, m16 ADMIT. The REMAINING agreeing cells' current
-side rests on the derivation trace cross-verified by eleven review
-rounds (the four agreeing cells t27/t29/m15/m16 are additionally
-probe-confirmed, §2.2); the javac side of every cell is
-battery-receipted. Every verdict below is a verbatim receipt from
-the amended battery.
+**89 cells; 29 discriminating (27 javac-rejected shapes a binding-blind
+consult admits — false DEFINITEs — plus 2 legal shapes it refuses —
+false retains); 60 agreeing pins.** Every verdict below is a verbatim
+receipt from the battery.
 
-### 2.1 The demonstrated disagree list (14 discriminating RED cells — probe dir + receipt)
+### 2.1 The discriminating cells (14 — probe dir + receipt)
 
-12 false DEFINITEs over javac-rejected source, 2 safe-direction false
-retains over legal Java:
+12 javac-rejected shapes the model must reject, 2 legal shapes it must
+prove:
 
-| id | probe | shape | javac (pinned 17.0.21.1) | derived | closed-loop current |
-|----|-------|-------|--------------------------|---------|---------------------|
-| N1 | e02 | user-enum `ElementType` single-type import, bare qualifier | `incompatible types: p2.ElementType cannot be converted to java.lang.annotation.ElementType` | reject | ADMITS (false DEFINITE) |
-| N2 | e02b | user-class `ElementType` with field alias | `an enum annotation value must be an enum constant` | reject | ADMITS |
-| N3 | e03 | same-CU user enum `ElementType` | `incompatible types: p.ElementType …` | reject | ADMITS |
-| N4 | e04 | same-package user enum `ElementType` (another CU) | `incompatible types: p.ElementType …` | reject | ADMITS |
-| N5 | e07 | no `ElementType` binding at all | `cannot find symbol` — `symbol: variable ElementType` (the qualifier's leading name resolves as an expression name first) | reject | ADMITS |
-| N6 | g05 | `{TYPE_USE, 0}` mixed argument list | `incompatible types: int cannot be converted to ElementType` | reject | ADMITS |
-| N7 | g06 | nested array `{{TYPE_USE}}` | `annotation value not of an allowable type` | reject | ADMITS |
-| N8 | g09 | `other = TYPE_USE` unknown element name | `cannot find symbol` + `annotation @Target is missing a default value for the element 'value'` | reject | ADMITS |
-| N9 | g14 | `new ElementType[]{TYPE_USE}` | `'new' not allowed in an annotation` | reject | ADMITS (initializers scanned, wrapper never rejected) |
-| N10 | g18 | duplicate `@Target` | `Target is not a repeatable annotation type` | reject | ADMITS (loop returns on first TYPE_USE-reading annotation) |
-| N11 | t17 | nested same-CU class `Target` + on-demand `java.lang.annotation.*` | `incompatible types: Holder.Target cannot be converted to Annotation` | reject | ADMITS (`declaresAnnotationTarget` net is @interface-only; `packagesDeclaringAnyTarget` top-level-only) |
-| N12 | m08 | enclosing-class static field `TYPE_USE` shadows the single-static import | `an enum annotation value must be an enum constant` (in-scope variable > single-static import, JLS 6.4.1) | reject | ADMITS (import consult never sees the unit's own scope) |
-| N13 | m03 | wildcard static import `ElementType.*` | LEGAL (exit 0) | proven | retains (false retain, safe direction) |
-| N14 | g15 | parenthesized `(ElementType.TYPE_USE)` | LEGAL (exit 0) | proven | retains (`ParenthesizedTree` unhandled) |
+| id | probe | shape | javac (pinned 17.0.21.1) | model |
+|----|-------|-------|--------------------------|-------|
+| N1 | e02 | user-enum `ElementType` single-type import, bare qualifier | `incompatible types: p2.ElementType cannot be converted to java.lang.annotation.ElementType` | reject |
+| N2 | e02b | user-class `ElementType` with field alias | `an enum annotation value must be an enum constant` | reject |
+| N3 | e03 | same-CU user enum `ElementType` | `incompatible types: p.ElementType …` | reject |
+| N4 | e04 | same-package user enum `ElementType` (another CU) | `incompatible types: p.ElementType …` | reject |
+| N5 | e07 | no `ElementType` binding at all | `cannot find symbol` — `symbol: variable ElementType` (the qualifier's leading name resolves as an expression name first) | reject |
+| N6 | g05 | `{TYPE_USE, 0}` mixed argument list | `incompatible types: int cannot be converted to ElementType` | reject |
+| N7 | g06 | nested array `{{TYPE_USE}}` | `annotation value not of an allowable type` | reject |
+| N8 | g09 | `other = TYPE_USE` unknown element name | `cannot find symbol` + `annotation @Target is missing a default value for the element 'value'` | reject |
+| N9 | g14 | `new ElementType[]{TYPE_USE}` | `'new' not allowed in an annotation` | reject |
+| N10 | g18 | duplicate `@Target` | `Target is not a repeatable annotation type` | reject |
+| N11 | t17 | nested same-CU class `Target` + on-demand `java.lang.annotation.*` | `incompatible types: Holder.Target cannot be converted to Annotation` | reject |
+| N12 | m08 | enclosing-class static field `TYPE_USE` shadows the single-static import | `an enum annotation value must be an enum constant` (in-scope variable > single-static import, JLS 6.4.1) | reject |
+| N13 | m03 | wildcard static import `ElementType.*` | LEGAL (exit 0) | proven |
+| N14 | g15 | parenthesized `(ElementType.TYPE_USE)` | LEGAL (exit 0) | proven |
 
-### 2.1b The derived-matrix extension (15 further false DEFINITEs — same holes at the rungs and grammars the reviews derived)
+### 2.1b The derived-matrix extension (15 further javac-rejected shapes — same holes at the other rungs and grammars)
 
-The closed loop's design ADMITS every one of these javac-REJECTED
-shapes — PROBE-CONFIRMED (census runs 1-5 at throwaway worktrees of
-`2b3992c3`, pinned JDK 17.0.21.1; fixtures pushed through the
-reference harness's `hierarchyEdgesValid` seam). The mechanism (code
-trace, cross-verified by four review rounds): `qualifierIsElementType`
-PAI:858-870 accepts a bare `ElementType` unconditionally;
-`targetBindingProven` WBU:3778-3801 decides `Target` from single-type
-imports alone — no same-CU-member, inherited-member, or
-type-parameter consult; `unitImportsElementTypeTypeUse` PAI:378-391
-reads imports only; the `declaresAnnotationTarget` safety net is
-@INTERFACE-only (member class/enum/record `Target`s fall through —
-t17/t22/t28 — while member `@interface` `Target`s are caught — t29's
-RETAIN receipt). The same holes as N1-N5/N11/N12 at other rungs. The
-fresh model re-derives all 89 cells regardless; this table fixes the
-census:
+| probe | shape | javac (pinned 17.0.21.1) | model |
+|-------|-------|--------------------------|-------|
+| t21 | same-CU top-level `Target` + single-type import of the real | `Target is already defined in this compilation unit` | reject |
+| t22 | same-CU member `Target` + single-type import of the real | `incompatible types: Target cannot be converted to Annotation` | reject |
+| t23 | inherited member `Target` (extends, cross-file) + real import | `annotation @Mark not applicable in this type context` | reject |
+| e08 | inherited member `ElementType` + real import | `incompatible types: p2.Base.ElementType cannot be converted to java.lang.annotation.ElementType` | reject |
+| e09 | on-demand USER package supplying the qualifier | `incompatible types: p2.ElementType cannot be converted to java.lang.annotation.ElementType` | reject |
+| e09b | both on-demands (real + user) | `reference to ElementType is ambiguous` | reject |
+| e10 | same-CU member `ElementType` + on-demand | `incompatible types: p.Holder.ElementType cannot be converted to java.lang.annotation.ElementType` | reject |
+| e11 | in-scope field named `ElementType` | `cannot find symbol` — `variable TYPE_USE, location: variable ElementType of type Object` | reject |
+| e12 | inherited field named `ElementType` | same as e11 | reject |
+| m09 | inherited static field `TYPE_USE` vs single-static import | `an enum annotation value must be an enum constant` | reject |
+| t26 | type parameter named `Target` shadows the single-type import (JLS 6.4.1/6.3) | `non-static type variable Target cannot be referenced from a static context` + use-site `not applicable in this type context` | reject |
+| e13 | single-STATIC member-type `ElementType` import (the crossed arm, JLS 7.5.3) | `incompatible types: p2.Outer.ElementType cannot be converted to java.lang.annotation.ElementType` | reject |
+| g20 | duplicate elements `{TYPE_USE, TYPE_USE}` | `repeated annotation target` | reject |
+| t28 | enclosing class's member `Target` vs single-type import (the scope-chain middle link) | `incompatible types: Target cannot be converted to Annotation` | reject |
+| e14 | type parameter named `ElementType` captures the qualifier's TYPE-FALLBACK (the t26 mirror) | `non-static type variable ElementType cannot be referenced from a static context` + `an enum annotation value must be an enum constant` + use-site `not applicable` | reject |
 
-| probe | shape | javac (pinned 17.0.21.1) | derived | closed-loop current |
-|-------|-------|--------------------------|---------|---------------------|
-| t21 | same-CU top-level `Target` + single-type import of the real | `Target is already defined in this compilation unit` | reject | ADMITS |
-| t22 | same-CU member `Target` + single-type import of the real | `incompatible types: Target cannot be converted to Annotation` | reject | ADMITS |
-| t23 | inherited member `Target` (extends, cross-file) + real import | `annotation @Mark not applicable in this type context` | reject | ADMITS |
-| e08 | inherited member `ElementType` + real import | `incompatible types: p2.Base.ElementType cannot be converted to java.lang.annotation.ElementType` | reject | ADMITS |
-| e09 | on-demand USER package supplying the qualifier | `incompatible types: p2.ElementType cannot be converted to java.lang.annotation.ElementType` | reject | ADMITS |
-| e09b | both on-demands (real + user) | `reference to ElementType is ambiguous` | reject | ADMITS |
-| e10 | same-CU member `ElementType` + on-demand | `incompatible types: p.Holder.ElementType cannot be converted to java.lang.annotation.ElementType` | reject | ADMITS |
-| e11 | in-scope field named `ElementType` | `cannot find symbol` — `variable TYPE_USE, location: variable ElementType of type Object` | reject | ADMITS |
-| e12 | inherited field named `ElementType` | same as e11 | reject | ADMITS |
-| m09 | inherited static field `TYPE_USE` vs single-static import | `an enum annotation value must be an enum constant` | reject | ADMITS |
-| t26 | type parameter named `Target` shadows the single-type import (JLS 6.4.1/6.3) | `non-static type variable Target cannot be referenced from a static context` + use-site `not applicable in this type context` | reject | ADMITS |
-| e13 | single-STATIC member-type `ElementType` import (the crossed arm, JLS 7.5.3) | `incompatible types: p2.Outer.ElementType cannot be converted to java.lang.annotation.ElementType` | reject | ADMITS |
-| g20 | duplicate elements `{TYPE_USE, TYPE_USE}` | `repeated annotation target` | reject | ADMITS (the existential TYPE_USE scan never checks duplicates — probe-confirmed, third census run) |
-| t28 | enclosing class's member `Target` vs single-type import (the scope-chain middle link) | `incompatible types: Target cannot be converted to Annotation` | reject | ADMITS (the imports-only decision never consults the enclosing scope — probe-confirmed, fourth census run) |
-| e14 | type parameter named `ElementType` captures the qualifier's TYPE-FALLBACK (the t26 mirror) | `non-static type variable ElementType cannot be referenced from a static context` + `an enum annotation value must be an enum constant` + use-site `not applicable` | reject | ADMITS (qualifierIsElementType bare-accepts — probe-confirmed, fifth census run) |
+### 2.2 The rung × name coverage matrix (61 t/e/m pins: 22 discriminating, 39 agreeing)
 
-### 2.2 The rung × name coverage matrix (61 t/e/m pins: 22 disagree, 39 agreeing)
-
-Every ladder rung × every name is pinned, including the round-4/6
-additions (the type-parameter rung, the crossed import-kind arms, the
-scope-chain middle link, the field × static-on-demand pair); zero
-UNCOVERED. Cell lists are the battery's own ids:
+Every ladder rung × every name is pinned, including the type-parameter
+rung, the crossed import-kind arms, the scope-chain middle link, and
+the field × static-on-demand pair; zero UNCOVERED. Cell lists are the
+battery's own ids:
 
 | Rung | Target | ElementType qualifier | TYPE_USE member |
 |------|--------|------------------------|-----------------|
@@ -191,54 +129,40 @@ UNCOVERED. Cell lists are the battery's own ids:
 | in-scope field | t24 | e11 | m04, m08, m15 (vs static-on-demand) |
 | inherited member type | t23 | e08 | m13 |
 | inherited static field | t25 | e12 | m09 |
-| type parameter (JLS 6.4.1/6.3) | t26 | e14 — NOT inert: the qualifier falls back to the type lane, where the type parameter captures (JLS 6.4.1) | m16 — inert and now PINNED (type parameters never capture expression positions) |
+| type parameter (JLS 6.4.1/6.3) | t26 | e14 — the qualifier falls back to the type lane, where the type parameter captures (JLS 6.4.1) | m16 — inert (type parameters never capture expression positions) |
 | qualified spelling | t11, t12 | e06 (+t11) | t11 |
 | decided-absent (no claimant anywhere) | t10 | e07 (= §2.1 N5) | m05 |
 
-- t27's, t29's, and m15's current-side classifications are
-  probe-confirmed RETAIN (t27: the imports-only consult never sees the
-  single-static member-type import; t29: the @interface-only safety
-  net catches the member `@interface Target`; m15: the wildcard static
-  never enters the exact-FQN set) — agreeing pins, unlike their
-  siblings e13 and t28. m16's is probe-confirmed ADMIT (the direct
-  single-static import supplies on both sides).
 - The type-parameter rung's verdict-layer rule: a type parameter is
   never the real `java.lang.annotation.Target`/`ElementType`, so the
   rung never flips a PROVEN — but it DOES decide the type-fallback for
-  the qualifier (e14's capture), while the TYPE_USE member's
-  expression position never reaches it (m16). The earlier "inert for
-  the expression lane" note was FALSE for the qualifier column —
-  round 10's finding, closed by e14/m16.
+  the qualifier (e14's capture), while the TYPE_USE member's expression
+  position never reaches it (m16).
 - The type-parameter rung's comparisons: against imports, the JLS
   6.4.1 shadowing rule (t26 is the import-comparison receipt); against
   member types of the SAME owner, javac binds the member type —
-  declared (cr29) or inherited (cr42; javap on the annotated type
-  shows the member) — so the rung is the weakest claimant within its
-  owner scope (§3.2 step 4). The
-  AGENTS ladder omits this rung — the deliberate deviation and its
-  verdict-layer semantics (never flips a PROVEN; decides the
-  qualifier's type-fallback — e14; never captures the TYPE_USE member
-  — m16) are recorded HERE (the DD), per the owner's venue ruling
-  (2026-12-29: AGENTS.md carries rules only; decisions and their
-  rationale live in DDs/ADRs — never a dumpster).
+  declared (cr29) or inherited (cr42; javap on the annotated type shows
+  the member) — so the rung is the weakest claimant within its owner
+  scope (§3.2 step 4). The AGENTS ladder omits this rung; the deviation
+  is deliberate, and its verdict-layer semantics are recorded HERE (the
+  DD) — AGENTS.md carries rules only and is not amended.
 - The AGENTS ladder's block-scoped rungs (local class, lambda
   parameter, catch parameter, instanceof pattern variable) are
-  structurally unreachable for this model's contract and therefore
-  carry no rows: a `Mark` consumable at an entry site must be
-  package-nameable, so no block scope can sit on the `@Target` fact's
-  enclosing chain, and the argument expressions sit at
-  type-declaration level. "Zero UNCOVERED" stands against the full
-  JLS/AGENTS derivation under that premise.
-
-Decided-absent receipts: t10 `cannot find symbol` — `symbol: class
-Target`; m05 `cannot find symbol` — `symbol: variable TYPE_USE`; e07
-is §2.1's N5.
-
+  structurally unreachable for this model's contract and carry no rows:
+  a `Mark` consumable at an entry site must be package-nameable, so no
+  block scope can sit on the `@Target` fact's enclosing chain, and the
+  argument expressions sit at type-declaration level. "Zero UNCOVERED"
+  stands against the full JLS/AGENTS derivation under that premise.
+- t27, t29 and m15 are agreeing pins.
+- Decided-absent receipts: t10 `cannot find symbol` — `symbol: class
+  Target`; m05 `cannot find symbol` — `symbol: variable TYPE_USE`; e07
+  is §2.1's N5.
 - `*t09` is the one cell where the scan-side and javac-side verdicts
-  diverge by design: javac (with the classpath lib) rejects, but the
-  external on-demand package's contents are unestablishable from the
-  source scan — the derived verdict is UNPROVEN-BINDING (retain, the
-  safe direction).
+  diverge by design: with the classpath-only `p3.Target`, `import p3.*;`
+  makes javac reject at the use site (`annotation @Mark not applicable
+  in this type context`, exit 1), but the external on-demand package's
+  contents are unestablishable from the source scan — the verdict is
+  UNPROVEN-BINDING (retain, the safe direction).
 - Residual row (inherited rungs only): single-level extends is pinned
   (t23, e08, m09, t25, e12, m13); multi-level chains,
   implements-clause/superinterface resolution, nested-qualified
@@ -283,9 +207,9 @@ is §2.1's N5.
   javac-rejected source (g07), and at-least-one alone admits the
   ill-formed lists (g05, g06, g09-g14, g17, g18, g20).
 - **F2 the bare `ElementType` qualifier is binding-blind (N1-N5,
-  e08-e10, e13)**: the same JLS 6.4.1 ladder already built for
-  `Target`, applied to `ElementType` — at every rung (inherited member
-  e08, on-demand user package e09/e09b, same-CU member e10, the
+  e08-e10, e13)**: the same JLS 6.4.1 ladder built for `Target`,
+  applied to `ElementType` — at every rung (inherited member e08,
+  on-demand user package e09/e09b, same-CU member e10, the
   single-static member-type crossed arm e13).
 - **F3 in-scope declarations shadow the consulted import (N11, N12,
   t21, t22, t23, t26, t28, m09)**: the ladder IS JLS 6.4.1
@@ -293,24 +217,22 @@ is §2.1's N5.
   t22, the scope-chain middle link t28, inherited member t23, type
   parameter t26, inherited field m09) — so these cannot exist as
   special cases. m15 (field vs static-on-demand) is the family's
-  AGREEING receipt: run-4 probe-confirmed RETAIN — the field captures
-  the expression position (derived REJECTED-BINDING, `incompatible
-  types: Object cannot be converted to ElementType`) and the closed
-  loop also retains (the wildcard static never enters the exact-FQN
-  set).
-- **F4 legal constant spellings missed (N13, N14)**: the one-pass
-  binding resolution closes them as a side effect.
-- **F5 the kind asymmetry (e11, e12 vs t24, t25, m10-m13 — all new
-  receipts)**: the ladder needs TWO name-position rules. A field named
-  `ElementType` in scope (own or inherited) CAPTURES the qualifier,
-  because `ElementType.TYPE_USE` resolves its leading name as an
-  expression name first (`cannot find symbol: variable TYPE_USE,
-  location: variable ElementType of type Object`). But a field named
-  `Target` NEVER captures the meta-annotation's type position (t24,
-  t25 LEGAL — the single-type import survives), and a TYPE named
-  `TYPE_USE` never captures the expression position (m10-m13 LEGAL —
-  the single-static import's variable binding survives). One ladder,
-  kind-filtered per name position.
+  agreeing receipt: the field captures the expression position
+  (REJECTED-BINDING, `incompatible types: Object cannot be converted
+  to ElementType`).
+- **F4 legal constant spellings (N13, N14)**: the one-pass binding
+  resolution proves them as a side effect.
+- **F5 the kind asymmetry (e11, e12 vs t24, t25, m10-m13)**: the
+  ladder needs TWO name-position rules. A field named `ElementType` in
+  scope (own or inherited) CAPTURES the qualifier, because
+  `ElementType.TYPE_USE` resolves its leading name as an expression
+  name first (`cannot find symbol: variable TYPE_USE, location:
+  variable ElementType of type Object`). But a field named `Target`
+  NEVER captures the meta-annotation's type position (t24, t25 LEGAL —
+  the single-type import survives), and a TYPE named `TYPE_USE` never
+  captures the expression position (m10-m13 LEGAL — the single-static
+  import's variable binding survives). One ladder, kind-filtered per
+  name position.
 
 ### 2.4 Axis-3 applicability receipts
 
@@ -333,21 +255,21 @@ is §2.1's N5.
   `'new' not allowed in an annotation` error plus the
   `printing javac parameters to:` args-dump, shape-provoked
   (reproduces Decl-only, with and without `-proc:none`, qualified, on
-  a plain class). The
-  initializer-form `new ElementType[]{}` (g14) rejects cleanly. The
-  crash is the receipt; the model still rejects the shape on grammar
-  grounds (`new` never allowed in an annotation value).
+  a plain class). The initializer-form `new ElementType[]{}` (g14)
+  rejects cleanly. The model rejects the shape on grammar grounds
+  (`new` never allowed in an annotation value), never on the crash.
 
 ## 3. The model slice's design — the ONE model
 
 ### 3.1 Parse side — a NEW collector class, not PermitsAstIndex growth
 
 `UnitFacts` gains raw scope facts — NO pre-digested booleans — and the
-collection lives in a NEW class (not PAI method growth): the reference
-tree's PAI re-derived GodClass baselines at nearly every batch
-(WMC/ATFD 165/118 at `2b3992c3`); #462's budget includes the
-lint-baseline re-derivations its growth forces. Facts per compilation
-unit:
+collection lives in a NEW class (not PAI method growth): PAI's PMD
+GodClass baseline is sensitive to every added method, so the growth
+stays out of it. The collector adds field names and `@Target` trees on
+main's existing parse walk (`TypeFacts` already records kind and
+nesting at every depth) — never a second traversal. Facts per
+compilation unit:
 
 - declared types at every nesting depth, kind-recorded (class /
   interface / @interface / enum / record) — the same-CU rung,
@@ -356,8 +278,7 @@ unit:
   hole);
 - each `@interface`'s `@Target` annotation TREES verbatim (argument
   trees, spellings, positions), collected recursively into member
-  types (transplant shape: the reference `collectAnnotationTargets`
-  recursion);
+  types;
 - imports: main's `ImportFact` (static/on-demand/sentinel), reused
   UNCHANGED. The binding pass withholds the WHOLE unit's `@Target`
   binding (UNPROVEN) on ANY error-sentinel import: a sentinel's name
@@ -365,37 +286,35 @@ unit:
   cr23). The catch-all below covers every recovery shape without a
   sentinel.
 
-**Degrade the scope facts, never the parse** (the reference's CR
-5090501674 lesson, commit be1b042b): main's `parse()` (PAI:243-251)
-withholds the WHOLE unit's parse facts on a collector RuntimeException
-— the collector must catch its own walk exceptions and record a
-DEGRADED scope (`TargetScopeFacts.DEGRADED`), so a g13-shaped tree
-keeps the unit's parse facts (types, imports, permits). A failed
-scope walk withholds the `@Target` BINDING for the unit (UNPROVEN —
-no use in the unit is decidable; deliberate); it never withholds the
-unit's parse facts. The same degrade fires on ANY javac ERROR
-diagnostic over the unit (`PermitsAstIndex.parseUnit`): javac's
-recovery reshapes the tree in ways no per-shape sentinel enumerates —
-imports dropped after a stray statement or a type declaration or
-behind a BOM, an erroneous package clause, any body error (cr30-cr34,
-javac-checked). This is javac's own verdict, not a hand-rolled shape
-list (AGENTS.md parser selection). Blast radius: a unit with any
-syntax error — including syntax newer than the running JDK's source
-level — withholds its `@Target` binding; the resolver has no consumer
-until #464, and abstention is the safe direction. Determinism: cr4's
-fixture overflows javac's parser only at the default 1 MB stack (it
-turns red at 3 MB+), so the unit-level gate is pinned by the syntax-
-error cells (cr30-cr34) and the degraded-holder cells (cr36-cr38),
-which do not depend on stack size.
+**Degrade the scope facts, never the parse**: main's `parse()`
+(PAI:243-251) withholds the WHOLE unit's parse facts on a collector
+RuntimeException — the collector must catch its own walk exceptions
+and record a DEGRADED scope (`TargetScopeFacts.DEGRADED`), so a
+g13-shaped tree keeps the unit's parse facts (types, imports,
+permits). A failed scope walk withholds the `@Target` BINDING for the
+unit (UNPROVEN — no use in the unit is decidable; deliberate); it
+never withholds the unit's parse facts. The same degrade fires on ANY
+javac ERROR diagnostic over the unit (`PermitsAstIndex.parseUnit`):
+javac's recovery reshapes the tree in ways no per-shape sentinel
+enumerates — imports dropped after a stray statement or a type
+declaration or behind a BOM, an erroneous package clause, any body
+error (cr30-cr34, javac-checked). This is javac's own verdict, not a
+hand-rolled shape list (AGENTS.md parser selection). Blast radius: a
+unit with any syntax error — including syntax newer than the running
+JDK's source level — withholds its `@Target` binding; the resolver
+has no consumer until #464, and abstention is the safe direction. The
+unit-level gate is pinned by the syntax-error cells (cr30-cr34) and
+the degraded-holder cells (cr36-cr38), which do not depend on the
+parser's stack size.
 
-### 3.2 The binding-resolution pass (new class; named at RED_01a)
+### 3.2 The binding-resolution pass
 
 ONE pass per compilation unit, per resolved name (`Target`, the
 `ElementType` qualifier's leading name, the `TYPE_USE` member) — TWO
-LANES, because the receipts demand it (round-4 finding 1: a single
-numbered order is not executable — the e11/e12 field-captures-import
-receipts contradict a first-claim walk, and rung numbering that puts
-imports above fields inverts them):
+LANES, because the receipts demand it: a single numbered order is not
+executable (the e11/e12 field-captures-import receipts contradict a
+first-claim walk, and rung numbering that puts imports above fields
+inverts them).
 
 **The type-position lane** (`Target` — fields never capture it,
 t24/t25; the rung order per JLS 6.4.1/6.5/6.5.5.1 and the AGENTS
@@ -429,12 +348,10 @@ ladder, weakest to strongest):
 6. TYPE PARAMETERS as a rung (JLS 6.4.1: a type parameter shadows the
    same-compilation-unit type names declared outside its own class
    body, and imported names — t26 is the receipt) are walked INSIDE
-   step 4, owner by owner. The AGENTS ladder omits this rung; the
-   deviation is deliberate and recorded in this DD (§2.2) per the
-   owner's venue ruling — AGENTS.md is not amended. The rung is NOT
-   inert for the expression lane: the qualifier's type-FALLBACK
-   reaches it and the type parameter captures (e14); the TYPE_USE
-   member never does (m16).
+   step 4, owner by owner. The AGENTS ladder omits this rung (§2.2).
+   The rung is NOT inert for the expression lane: the qualifier's
+   type-FALLBACK reaches it and the type parameter captures (e14);
+   the TYPE_USE member never does (m16).
 
 **The expression-position lane** (the `ElementType` qualifier's
 leading name and the `TYPE_USE` member — the variable lane resolves
@@ -507,97 +424,43 @@ REJECTED-SHAPE):
 
 All non-proven verdicts RETAIN at the entry sites (fail-closed — never
 a PROVEN over an illegal hierarchy); the reason rides the evidence
-chain. Memoized per scanner (transplant: the reference `WeakHashMap`
-index pattern).
+chain. Memoized per scanner (a `WeakHashMap`-keyed index).
 
-### 3.4 Deletion register — NOT transplanted from the reference tree
+### 3.4 The entry-side boundary
 
-The stacked-conjunct machinery: `AnnotationTargetFact`'s pre-digested
-fields (`typeUseTargeted`, `openSimpleTarget`, `simpleTargetSpelling`,
-`importedTargetFqns`), `targetBindingProven`,
-`unitImportsElementTypeTypeUse`, `unitDeclaresTarget`,
-`qualifierIsElementType`, `readsTypeUse`,
-`onDemandTargetSupplyEstablished`, `packagesDeclaringAnyTarget`
-(top-level-only), the `declaresAnnotationTarget` @interface-only net,
-and `bySimple`'s disagreeing-pair map (already deleted in the
-reference's own CR2 round — listed to forbid its reintroduction).
-None of these shapes recur in the model slice; the ladder subsumes
-them.
-
-### 3.5 Transplant register + the entry-side boundary
-
-Transplanted: the memoized per-scanner index; the parse-side recursion
-into member types; the 10 `entryAnnotationsProven` consumer call-site
-CONTRACTS (the sites themselves ride #464/#465 per §1); the fail-closed
-retain vocabulary; the reference ODSR seam-harness test helpers
-(~120 lines — the `root`/`write`/`scanner`/admission chain,
-transplanted verbatim as #462's test harness).
-
-**The entry-side boundary (review finding 6)**: the reference's
-`entryAnnotationsProven` also resolves WHICH `@Mark` a bare entry
-spelling denotes — `sentinelOrOneSegmentImportShaped`,
+The model (#462/#463) owns only the `Target`/`ElementType`/`TYPE_USE`
+resolution. The entry-side name ladder — which `@Mark` a bare entry
+spelling denotes (`sentinelOrOneSegmentImportShaped`,
 `declaresTopLevelName`, `singleTypeImportFqns`,
-`relativeProvenByPackage` (WBU:3594-3663). That entry-name ladder is
-NOT the model's: it transplants UNCHANGED with the consumer sites
-(#464/#465). The model (#462/#463) owns only the
-`Target`/`ElementType`/`TYPE_USE` resolution. The battery's `Use.java`
-always resolves `@Mark` same-package — the entry-name ladder is
-outside the model's matrix by construction, and the plan registers no
-cells for it.
-
-### 3.6 Option-selection ledger (the addition budget's per-decision rows)
-
-- **REUSE**: main's `ImportFact` UNCHANGED (a review round added a
-  `supplyUnestablishable` flag and a hand-rolled source scan; no rung
-  read it, and the unit-level syntax-error degrade replaced it — both
-  removed, REFACTOR_472_CR8); the reference's
-  `WeakHashMap` index pattern; the entry-side `@Mark` name ladder +
-  the 10 consumer call-site contracts (transplant with #464/#465);
-  the CR 5090501674 degrade-the-scope-facts fix shape (binding
-  withheld for the unit, parse facts kept); the
-  `collectAnnotationTargets` traversal shape; the ODSR seam-harness
-  test helpers (~120 lines, §3.5).
-- **EXTEND main's parse walk**: `TypeFacts` already records kind and
-  nesting at every depth — the collector adds field names and
-  `@Target` trees on the same walk, never a second traversal.
-- **ADD, mandate-receipted**: the two-lane ladder (~300 lines —
-  nothing on main resolves names; the reference's machinery is the
-  stacked-boolean design the mandate deletes); the validator +
-  five-class vocabulary (~400 lines across #462/#463 — every class
-  named by its receipts).
-- **The collector's placement — RULED (owner, 2026-12-29): NEW
-  class** (receipt: the reference's PAI GodClass history — WMC/ATFD
-  re-derived at nearly every batch; the extend-PAI alternative's
-  ~150-line saving does not justify the lint-baseline churn risk).
+`relativeProvenByPackage`, WBU:3594-3663) — is NOT the model's: it
+rides unchanged with the consumer sites (#464/#465). The battery's
+`Use.java` always resolves `@Mark` same-package, so the entry-name
+ladder is outside the model's matrix by construction and carries no
+cells here.
 
 ## 4. Cells
 
 - ONE cell per battery cell (89). Fixture = the probe's
   `Decl.java`/`Use.java` transcribed verbatim (the probe dir pins the
-  mapping by construction). **The ruled cell shape (owner,
-  2026-12-29): the 29 discriminating cells are NAMED `@Test` methods
-  (the repo convention — each names its failure mode); the **60**
-  agreeing pins land as PARAMETERIZED data rows over transcribed
-  fixtures (39 rows in #462's lane, 21 in #463's — one harness per
-  slice, the census probes' own pattern) — the shape applies across
-  both slices.** Assertion layers:
-  #462's 61 t/e/m cells assert the per-name binding outcome
-  (RESOLVED identity / AMBIGUOUS / UNRESOLVED / UNPROVEN, with the
-  reason); #463's 28 g/a cells assert the final derived verdict with
-  its reason class, AND #463 adds the derived-verdict assertion to
-  each of the 61 existing fixtures (one verdict line per cell). t09
-  asserts UNPROVEN at the binding layer (the scan-side outcome —
-  §3.3 maps it to UNPROVEN-BINDING at the verdict layer) with its
-  javac receipt cited in the cell.
+  mapping by construction). **Cell shape: the 29 discriminating cells
+  are NAMED `@Test` methods (the repo convention — each names its
+  failure mode); the 60 agreeing pins are PARAMETERIZED data rows over
+  transcribed fixtures (39 rows in #462's lane, 21 in #463's — one
+  harness per slice).** Assertion layers: #462's 61 t/e/m cells assert
+  the per-name binding outcome (RESOLVED identity / AMBIGUOUS /
+  UNRESOLVED / UNPROVEN, with the reason); #463's 28 g/a cells assert
+  the final derived verdict with its reason class, AND #463 adds the
+  derived-verdict assertion to each of the 61 existing fixtures (one
+  verdict line per cell). t09 asserts UNPROVEN at the binding layer
+  (the scan-side outcome — §3.3 maps it to UNPROVEN-BINDING at the
+  verdict layer) with its javac receipt cited in the cell.
 - The 29 §2.1/§2.1b rows are the discriminating cells; the §2.2
-  matrix's cells land in their slice's lane (the 15 post-amendment
-  discriminating cells among them as NAMED cells; the agreeing
-  remainder as data rows); the §2.2b grammar table's cells likewise;
-  each post-amendment cell (t20-t29, e08-e14, m09-m16, g20) lands in
-  its slice's lane.
+  matrix's cells land in their slice's lane (the post-amendment
+  discriminating cells t20-t29, e08-e14, m09-m16, g20 among them as
+  NAMED cells; the agreeing remainder as data rows); the §2.2b grammar
+  table's cells likewise.
 - Test class: NEW, model-level (the seam-harness scanner + the model's
-  public API; no supplier-lane dependency). No edits to existing tests
-  (the plan sanctions none).
+  public API; no supplier-lane dependency). No edits to existing tests.
 - Pairwise interaction minimum (AGENTS): covered by named cells —
   import × declaration (t13, t21, t22), member × on-demand (t17, t18,
   e10), field × import (m08 static; e11 single-type; m15
@@ -607,8 +470,12 @@ cells for it.
   same-package (t20), grammar × binding (g05-g14 against real
   bindings), grammar × quantifier (g03, g07 — the at-least-one/every
   pair).
+- Fixtures live at `src/test/resources/target-matrix/<id>/`. The
+  battery's aux subdirectories (e.g. `p2/`) are FLATTENED to the cell
+  root — safe because `SourceFile.packageName` is parsed from the
+  declared `package` statement, not the path.
 
-## 5. Probes + coverage map
+## 5. Probes
 
 - Receipt rule: every row cites its probe dir's `err.txt`/`exit.txt`
   (verbatim javac under the pinned JDK). A direction claim (admit /
@@ -616,145 +483,33 @@ cells for it.
   region class (r2); every binding claim carries its compile-truth
   premise — the probe's `Use.java` compiles ONLY under the claimed
   binding (r3).
-- The map: §2.1's 14 rows + §2.1b's 15 rows, §2.2's rung × name
+- Coverage map: §2.1's 14 rows + §2.1b's 15 rows, §2.2's rung × name
   matrix (every cell named), §2.2b's grammar table (every row named),
-  §2.3's five families, §2.4's applicability set. Location and
-  observed result fill at GREEN / pre-push; a row holding a probe name
-  with no observed output is blank, never absent.
+  §2.3's five families, §2.4's applicability set.
 - g13's crash receipt (§2.4) rides its row verbatim — exit 4 is the
   observed result, never laundered to a clean rejection.
+- Every fix to the model gets a javac compile-truth probe for its
+  cell before the cell is pinned.
 
-### 5.1 The delivered map (#462's 61 t/e/m cells — locations + observed)
+## 6. Gates
 
-All 61 cells live in `TargetBindingMatrixTest` and were observed
-green at the rebased HEAD `49b83230` (the cells run 61/61, zero
-failures; `make adapter-test` BUILD SUCCESS across all lanes;
-`make java-lint` PASS under the pinned JDK 17.0.21.1). The review
-rounds then added the regression cells cr1-cr46 (cr40/cr41 ride as
-extra rows on e14/t32; cr46 is a unit-level predicate cell) and the
-CONTRACT table (identity and deciding-rung evidence per binding); at
-879d7579 the class runs 126 tests (85 named + the 41-row agreeing
-lane), the
-counts below being the original 61-cell baseline:
-
-- **The 22 named discriminating cells** (§2.1's N1-N12 +
-  §2.1b's t/e/m extension rows): `n1UserEnumElementTypeImportResolvesNotReal`,
-  `n2UserClassElementTypeAliasResolvesNotReal`,
-  `n3SameCuUserEnumElementTypeResolvesNotReal`,
-  `n4SamePackageUserEnumElementTypeResolvesNotReal`,
-  `n5ElementTypeAbsentResolvesUnresolved`,
-  `n11SameCuMemberTargetBeatsOnDemand`,
-  `n12EnclosingFieldTypeUseShadowsStaticImport`,
-  `n13WildcardStaticImportSuppliesReal`,
-  `t21SameCuTopLevelTargetBeatsImport`,
-  `t22SameCuMemberTargetBeatsImport`,
-  `t23InheritedMemberTargetBeatsImport`,
-  `t26TypeParameterTargetShadowsImport`,
-  `t28EnclosingMemberTargetBeatsImport`,
-  `e08InheritedMemberElementTypeBeatsImport`,
-  `e09OnDemandUserPackageElementTypeNotReal`,
-  `e09bBothOnDemandsElementTypeAmbiguous`,
-  `e10SameCuMemberElementTypeBeatsOnDemand`,
-  `e11InScopeFieldElementTypeCapturesQualifier`,
-  `e12InheritedFieldElementTypeCapturesQualifier`,
-  `e13SingleStaticMemberTypeElementTypeNotReal`,
-  `e14TypeParameterElementTypeCapturesFallback`,
-  `m09InheritedFieldTypeUseShadowsStaticImport`.
-- **The 39 agreeing pins**: the `agreeingPin` parameterized lane
-  (`@MethodSource("agreeingRows")`), rows t01-t20/t24/t25/t27/t29,
-  e06, m01-m16 minus the named — each row's (id, spelling, outcome,
-  real) tuple is its observed expectation, all green.
-- **The fixtures**: `src/test/resources/target-matrix/<id>/` —
-  mechanical verbatim copies of the battery's Decl/Use/aux sources
-  (area 5 verified all 61 byte-identical, both directions); the
-  battery's aux subdirectories (e.g. `p2/`) are FLATTENED to the
-  cell root — safe because `SourceFile.packageName` is parsed from
-  the declared `package` statement, not the path (the receipt for
-  the layout decision).
-- **The 28 g/a cells** (§2.2b + §2.4) ride #463's map; their javac
-  receipts are §2's tables.
-- **t09's javac receipt** (the promised citation): battery cell
-  `t09/` — Decl `import p3.*;` with the classpath-only
-  `p3.Target`; javac (with the lib) rejects at the use site
-  (`annotation @Mark not applicable in this type context`, exit 1);
-  the source scan cannot establish p3's contents → UNPROVEN, the
-  sole scan-vs-javac divergence cell.
-
-## 6. Sequence, gates, budget
-
-0. THIS plan's adversarial review loop: fresh-context subagent, full
-   review per `coderabbit-review-loop` — loop until no actionable
-   findings; escalations are owner rulings.
-1. **RATIFIED (owner, 2026-12-29)**: the five-PR chain, the
-   parameterized-pin shape (the 29 discriminating cells named, the
-   60 agreeing pins as data rows — both slices), #462's ceiling ~1.6k,
-   #463's ceiling ~1.1k, the collector as a NEW class, and the
-   type-parameter rung recorded in this DD (AGENTS.md unamended).
-2. **One confirming review round** on this ruling-amended rev — the
-   rulings changed §1/§2.2/§3.2/§3.6/§4/§6; the round verifies the
-   amendment, then the loop is closed.
-3. **S2a-1a (#462)**: RED_01a — the 22 named discriminating cells +
-   the 39-row parameterized lane against a compile
-   stub of the ladder's seam; GREEN_01a — the collector + ladder +
-   index, minimal; REFACTOR_01a — Form A, the restructuring DONE;
-   EVIDENCE_01a — gates; pre-push topology; the OCR gate loop to
-   recorded-0 in the ensemble form; PR opens; `@coderabbitai full
-   review`; findings dispositioned before any merge (the owner
-   merges).
-4. **S2a-1b (#463)**, after #462 AND #462b (#470 — the supplier
-   rule family) merge: RED_01b — the 7 named
-   discriminating cells + the 21-row parameterized lane +
-   the verdict assertions against a validator stub on the real
-   ladder; GREEN_01b; REFACTOR_01b; EVIDENCE_01b; topology; OCR gate;
-   PR opens.
-5. Gates at every EVIDENCE step, all exit 0: `make adapter-test`
-   (zero failures), `make java-lint` (zero findings), `make
-   adapter-coverage` (85% floor), `make supply-chain-scan`,
-   `make license-inventory`; every probe the plan promised runs
-   before the push, never dispositioned by inspection.
-6. S2a-2/3/4 (#464-#466): their own DDs at their own time, the same
-   loop shape.
-
-Budget (RULED; stop-and-escalate on breach, never fix past one):
-
-- **#462 ceiling ~1.75k gross** (RULED, owner 2026-12-30 — raised
-  from 1.6k). The plan-stage landing estimate was 1,747 (production
-  ~904 + tests 309 + fixtures 534); the plan-stage and pre-push checks
-  are ENFORCED: any drift past the ruled ceiling is stop-and-escalate,
-  never a fix through.
-- **BREACH, escalated and ruled (owner, 2026-12-30)**: the measured
-  gross is **3,675** ADDED lines at 879d7579 (production 1,663 + test
-  Java 977 + fixtures 1,035; `git diff --numstat origin/main`
-  insertions — 3,678 with the 3 deleted production lines), about 110%
-  over the ruled ceiling — 2,198 at PR open, then the
-  CodeRabbit rounds and the pre-push sweeps (cr1-cr46 cells, the
-  ladder/sources fixes, the contract table). It was 3,551 added lines
-  at c92ac02f (production 1,634 + test 923 + fixtures 994, the CR8
-  batch production net NEGATIVE: the dead `supplyUnestablishable` scan
-  removed, the unit-level syntax-error degrade added); the sweep
-  round-2 batch (CR9/CR10) added +124 — the inherited-rung order and
-  withhold, the single untrusted-unit predicate, and their cells.
-  The estimate's production figure (~904) is superseded by the
-  measured 1,663. Owner ruling: PROCEED and record the overage here
-  — no further split mid-review (AGENTS: never
-  split mid-loop); the supplier-machinery family is already split to
-  #470 (#462b), and the supplier findings routed there are NOT fixed
-  in this PR (§7 register).
-- **#463 ceiling ~1.1k gross** (ruled): production ~350-450 + tests
-  ~450-600 (7 named cells + the 21-row lane + the verdict lines on
-  the 61) — comfortably under.
-- **REFACTOR is budgeted net-zero**: REFACTOR_01a/01b are Form A
-  restructuring phases — moves, extractions, renames, never growth; a
-  refactor commit that grows the PR past its ceiling is itself a
-  stop-and-escalate signal.
+All exit 0 at every EVIDENCE step: `make adapter-test` (zero
+failures), `make java-lint` (zero findings), `make adapter-coverage`
+(85% floor), `make supply-chain-scan`, `make license-inventory`; every
+probe the plan promised runs before the push, never dispositioned by
+inspection.
 
 ## 7. Residuals (registered per PR, not waived)
+
+None of the model's residuals is a live false DEFINITE while the ladder
+is consumer-less (#464/#465 wire the sites; the verdict API (#463) is
+the seam they call).
 
 The model slice's register (#462/#463):
 
 - Binary `@Target` annotations (jakarta et al.) are unprovable by the
   scan-owned lookup — annotated entries carrying them retain (safe
-  direction; transfers from #459's register).
+  direction).
 - External on-demand packages withhold (t09 — contents
   unestablishable); the degradation lane (import facts not
   authoritative) withholds, and the resolver itself degrades on any
@@ -767,86 +522,84 @@ The model slice's register (#462/#463):
   register (the qualified-spelling bypass of §3.2 resolves
   package-qualified spellings that in-scope class shadowing makes
   javac reject), and the ENTRY-side instance in S2a-2/3's register
-  below (it rides §3.5's unchanged entry-name-ladder transplant —
-  the #459 register's receipted manifestation). Routed to the
-  cross-package/name-resolution policy follow-up; the FLPATH-5124
-  family.
+  below (it rides §3.4's unchanged entry-name-ladder transplant).
+  Routed to the cross-package/name-resolution policy follow-up; the
+  FLPATH-5124 family.
 - Inherited rungs are single-level only (§2.2's residual row — the
   FLPATH-5124 family).
-- Routed to #470 (#462b, owner ruling 2026-12-30 — the supplier-
-  machinery family; consumer-less here, so none is a live false
-  DEFINITE): the inherited rungs apply no access check to inherited
-  member types or package-private fields across packages (A4; A5 —
-  the inherited rungs ignoring `parseFailed`/degraded suppliers — is
-  FIXED here, cr43/cr44: the unit-level syntax-error degrade made it
-  a regression, so `walkedSuperclass` withholds); an interface owner's
-  `extends` entries and superinterfaces are unfollowed (A4's E5
-  default: UNPROVEN); the superclass arm collapses neither repeated
-  nor conflicting single-type/on-demand suppliers, ignores
-  static-on-demand suppliers, and resolves no lexical superclass
-  name (a member type of an enclosing class) (A4);
-  `samePackageClaim` treats duplicate same-package top-level
-  declarations as one claimant instead of withholding on the poisoned
-  name (#470's poison-blindness item), and the superclass arm
-  (`resolvedByFqn`, the on-demand skip) reads a poisoned superclass FQN
-  as NO superclass while the holder arms abstain on the same poison
-  (sweep round 3: `Base` declared twice across roots, javac binds the
-  member of the single-root build); the type-parameter rung's
-  `type-parameter` identity (real=false) is a fabricated identity when
-  the member is really inherited through a supertype the model never
-  follows — an `implements` clause, a multi-level chain, an interface
-  owner's `extends` (javac binds the inherited member in all three;
-  the same unfollowed-supertype residual §2.2 registers for the import
-  arms, now enumerated for this rung); the same-package and on-demand
-  claimant lanes read the scanner's TEXTUAL declaration names
-  (`packageTopLevelDeclarations`, `topLevelFiles`), so a sibling file
-  declaring `@interface Tar\u0067et` (JLS 3.3 — javac folds the escape)
-  is invisible and the on-demand `java.lang.annotation.Target` binds
-  real=true where javac binds the sibling's `p.Target`, and a
-  compile-invalid reshaped sibling (`package q; package p;`) keeps the
-  wrong package — the lanes consult no `untrusted` of sibling units
-  (sweep round 3; the fix is to take top-level names from the javac
-  facts' `types()`); the static-on-demand field supply
-  ignores same-package package-private static fields (A2) and the
-  type-supply twin — `accessibleStaticMemberType` is PUBLIC-only, so a
-  same-package package-private or protected static member type misses
-  a single-static or static-on-demand import (A2, pre-push sweep
-  2026-12-30); a single-static import through a SUBTYPE holder
-  (`import static p2.Sub.Target`, `Target` declared in `Sub`'s
-  superclass or superinterface) finds no member in the holder's own
-  declarations and falls through to the on-demand supply (A4's E5
-  default applied to the static-import holder: UNPROVEN when the
-  holder has an unfollowed extends clause); and
-  on-demand package imports count package-private top-level types of
-  another package as claimants (the scanner's `TypeInfo` carries no
-  modifiers).
-- Accepted, with receipts (pre-push sweep, 2026-12-30): `TargetUse`
-  retains javac's annotation tree, so a unit with a `@Target`-annotated
-  `@interface` holds roughly 276 KB of javac name table in the
-  per-scanner facts cache — the cache policy is the consumer's (#464);
-  the collector's `lastSegment`/`leadingName`/`trailingName` split the
-  javac-NORMALIZED `Tree.toString()` of an identifier or member-select
-  (no regex over source text), and every shape that reaches them with
-  anything else is javac-rejected and resolves UNPROVEN/UNRESOLVED
-  (read from the resolver; no false DEFINITE found); the qualifier
-  walk's `typeWalked` applies no `untrusted`/`locallyEnclosed` filter
-  (a parse failure empties `types()` and abstains; a degraded unit
-  that still parses is the reachable gap), reachable only through
-  qualifier shapes javac rejects (a compile error, so no valid-code
-  false DEFINITE); a lone Ctrl-Z byte
-  truncates a unit with no javac diagnostic — javac itself truncates
-  there and a dropped suffix cannot reshape an earlier `@Target` use.
 - g13's javac crash is the shape's receipt (§2.4) — the model's
   grammar rejection stands on JLS 9.7.1, not on the crash.
-- The ladder (#462) is consumer-less until #464/#465 wire the sites
-  (§1, receipted); the verdict API (#463) is the seam they call.
 
-S2a-2/S2a-3's register (#464/#465; transfers from #459, each named at
-its own DD): named-module cross-package permits; the textual-fallback
-lane (escaped keywords, annotated entries on index-unowned files); the
-class-prefix binary-implements over-decline; the occurrence-lane
-cross-file permits skip (#451); the D19/D20 family (#431); the
-entry-side class-`p` instance (the model register bullet's twin, via
-§3.5's unchanged transplant); the `cyclicPairWithOccurrence` naive
-split and the implicit-class top-level body (per the hunk contracts,
-registered to the S2b/java25 follow-ups).
+Supplier machinery (#470 — docs/design/binding-001): the inherited and
+on-demand supplier consults of `TargetBindingSources` carry these gaps:
+
+- the inherited rungs apply no access check to inherited member types
+  or package-private fields across packages;
+- an interface owner's `extends` entries and superinterfaces are
+  unfollowed (A4's E5 default: UNPROVEN);
+- the superclass arm collapses neither repeated nor conflicting
+  single-type/on-demand suppliers, ignores static-on-demand
+  suppliers, resolves no lexical superclass name (a member type of an
+  enclosing class), and reads a poisoned superclass FQN (`Base`
+  declared twice across roots) as NO superclass while the holder arms
+  abstain on the same poison (A4);
+- `samePackageClaim` treats duplicate same-package top-level
+  declarations as one claimant instead of withholding on the poisoned
+  name;
+- the type-parameter rung's `type-parameter` identity (real=false) is
+  a fabricated identity when the member is really inherited through a
+  supertype the model never follows — an `implements` clause, a
+  multi-level chain, an interface owner's `extends` (javac binds the
+  inherited member in all three);
+- the same-package and on-demand claimant lanes read the scanner's
+  TEXTUAL declaration names (`packageTopLevelDeclarations`,
+  `topLevelFiles`), so a sibling file declaring `@interface
+  Tar\u0067et` (JLS 3.3 — javac folds the escape) is invisible and the
+  on-demand `java.lang.annotation.Target` binds real=true where javac
+  binds the sibling's `p.Target`; a compile-invalid reshaped sibling
+  (`package q; package p;`) keeps the wrong package. The fix is to
+  take top-level names from the javac facts' `types()` and consult
+  `untrusted` for sibling units;
+- the static-on-demand field supply ignores same-package package-private
+  static fields (A2), and its type-supply twin —
+  `accessibleStaticMemberType` is PUBLIC-only — misses a same-package
+  package-private or protected static member type for a single-static
+  or static-on-demand import (A2);
+- a single-static import through a SUBTYPE holder (`import static
+  p2.Sub.Target`, `Target` declared in `Sub`'s superclass or
+  superinterface) finds no member in the holder's own declarations and
+  falls through to the on-demand supply (A4's E5 default applied to the
+  static-import holder: UNPROVEN when the holder has an unfollowed
+  extends clause);
+- on-demand package imports count package-private top-level types of
+  another package as claimants (the scanner's `TypeInfo` carries no
+  modifiers).
+
+Accepted limits:
+
+- `TargetUse` retains javac's annotation tree, so a unit with a
+  `@Target`-annotated `@interface` holds roughly 276 KB of javac name
+  table in the per-scanner facts cache — the cache policy is the
+  consumer's (#464).
+- The collector's `lastSegment`/`leadingName`/`trailingName` split the
+  javac-NORMALIZED `Tree.toString()` of an identifier or member-select
+  (no regex over source text); every other shape that reaches them is
+  javac-rejected and resolves UNPROVEN/UNRESOLVED.
+- The qualifier walk's `typeWalked` applies no
+  `untrusted`/`locallyEnclosed` filter (a parse failure empties
+  `types()` and abstains; a degraded unit that still parses is the
+  reachable gap), reachable only through qualifier shapes javac rejects
+  (a compile error, so no valid-code false DEFINITE).
+- A lone Ctrl-Z byte truncates a unit with no javac diagnostic — javac
+  itself truncates there and a dropped suffix cannot reshape an earlier
+  `@Target` use.
+
+S2a-2/S2a-3's register (#464/#465, each named at its own DD):
+named-module cross-package permits; the textual-fallback lane (escaped
+keywords, annotated entries on index-unowned files); the class-prefix
+binary-implements over-decline; the occurrence-lane cross-file permits
+skip (#451); the D19/D20 family (#431); the entry-side class-`p`
+instance (the model register bullet's twin, via §3.4's unchanged
+transplant); the `cyclicPairWithOccurrence` naive split and the
+implicit-class top-level body (registered to the S2b/java25
+follow-ups).
