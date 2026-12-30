@@ -28,8 +28,9 @@ import java.util.List;
  * names and field names (keyed by binary name); each {@code @interface}
  * declaration's {@code @Target} use — the annotation's OWN spelling as
  * written, the value expression's leading name (the {@code ElementType}
- * qualifier — absent when the value is a bare identifier or fully
- * qualified it is the leading qualified segment), and its trailing
+ * qualifier AS WRITTEN: everything before the final dot, so a
+ * fully-qualified chain yields the whole package-qualified type name;
+ * absent when the value is a bare identifier), and its trailing
  * identifier (the {@code TYPE_USE} member).
  */
 final class TargetScopeCollector {

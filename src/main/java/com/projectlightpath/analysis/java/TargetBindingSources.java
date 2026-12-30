@@ -144,19 +144,25 @@ final class TargetBindingSources {
   private enum Supply { WALKED, UNWALKED }
 
   /**
-   * True when the walked type is an ACCESSIBLE STATIC member type —
-   * the static-import supply requirement (JLS 7.5.4/7.5.3): the type
+   * True when the walked type is a PUBLIC STATIC member type — the
+   * static-import supply requirement (JLS 7.5.4/7.5.3): the type
    * must be public, and either explicitly static or of an
    * implicitly-static kind (member interfaces, annotation types,
    * enums, and records are implicitly static — javac's ModifiersTree
    * does not report implicit flags). A member of an INTERFACE or
    * annotation type is implicitly public static (JLS 9.5), also
    * unreported — the enclosing declaration is looked up in
-   * {@code types}.
+   * {@code types}. A LOCAL or anonymous-enclosed class is no member
+   * at all. Same-package package-private and protected members, and
+   * members inherited through the holder, are NOT followed — the
+   * access/inheritance rules are #470's (plan §7).
    */
   static boolean accessibleStaticMemberType(
       List<PermitsAstIndex.TypeFacts> types,
       PermitsAstIndex.TypeFacts type) {
+    if (type.locallyEnclosed()) {
+      return false;
+    }
     PermitsAstIndex.TypeFacts enclosing = typeDeclarationOf(types,
         trailingParent(type.dottedName()));
     if (enclosing != null
@@ -182,11 +188,11 @@ final class TargetBindingSources {
   /**
    * The static-on-demand TYPE supply arm of the on-demand rung: the
    * walked supplier's own nested type matching the spelling claims
-   * (only when ACCESSIBLE and STATIC — an inner or non-public nested
-   * type is never supplied by a static import); the REAL enum is
-   * known a priori — an enum that declares no nested types, its
-   * member-type supply is decisively EMPTY, never unestablishable;
-   * an unwalked or parse-failed supplier's supply is unestablishable.
+   * (only when PUBLIC and STATIC — see accessibleStaticMemberType);
+   * the REAL enum is known a priori — an enum that declares no
+   * nested types, its member-type supply is decisively EMPTY, never
+   * unestablishable; an unwalked, parse-failed, or degraded
+   * supplier's supply is unestablishable.
    */
   private static Supply staticOnDemandTypeSupply(
       TargetBindingScanIndex index, PermitsAstIndex.ImportFact fact,
@@ -202,7 +208,8 @@ final class TargetBindingSources {
     }
     PermitsAstIndex.UnitFacts supplierFacts =
         index.unitFactsOf(supplier);
-    if (supplierFacts.parseFailed()) {
+    if (supplierFacts.parseFailed()
+        || supplierFacts.scope().degraded()) {
       return Supply.UNWALKED;
     }
     for (PermitsAstIndex.TypeFacts type : supplierFacts.types()) {

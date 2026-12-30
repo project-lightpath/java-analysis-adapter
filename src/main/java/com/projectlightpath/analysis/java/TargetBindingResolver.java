@@ -77,12 +77,7 @@ final class TargetBindingResolver {
    */
   static Binding resolve(SourceMetadataScanner scanner,
       PermitsAstIndex.UnitFacts unit, String spelling) {
-    if (unit.parseFailed() || unit.scope().degraded()) {
-      return new Binding(Outcome.UNPROVEN, null, false,
-          "the unit's parse or scope collection degraded — the"
-              + " @Target use is unestablishable, never decided-absent");
-    }
-    Binding withheld = foldedImportWithhold(unit);
+    Binding withheld = unitWithhold(unit);
     if (withheld != null) {
       return withheld;
     }
@@ -107,12 +102,7 @@ final class TargetBindingResolver {
    */
   static Binding resolve(SourceMetadataScanner scanner,
       PermitsAstIndex.UnitFacts unit, TargetUse use, String spelling) {
-    if (unit.parseFailed() || unit.scope().degraded()) {
-      return new Binding(Outcome.UNPROVEN, null, false,
-          "the unit's parse or scope collection degraded — the"
-              + " @Target use is unestablishable, never decided-absent");
-    }
-    Binding withheld = foldedImportWithhold(unit);
+    Binding withheld = unitWithhold(unit);
     if (withheld != null) {
       return withheld;
     }
@@ -154,10 +144,11 @@ final class TargetBindingResolver {
    * not a real flag: a qualifier resolving to any other java.lang
    * type declares no member binding — t36); a USER type qualifier
    * carries not-real through to the member (m18); a FIELD or
-   * type-parameter qualifier is a variable, never an enum constant
-   * reference (an annotation value accepts only enum constants, so
-   * the argument-list verdict rejects it) — UNRESOLVED (m23); the
-   * qualifier's AMBIGUOUS/UNPROVEN/UNRESOLVED outcomes inherit.
+   * type-parameter qualifier is a variable or a type, never an enum
+   * constant reference (an annotation value accepts only enum
+   * constants, so the argument-list verdict rejects it) —
+   * UNRESOLVED (m23); the qualifier's AMBIGUOUS/UNPROVEN/UNRESOLVED
+   * outcomes inherit.
    */
   private static Binding memberThroughQualifier(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
@@ -225,22 +216,29 @@ final class TargetBindingResolver {
   }
 
   /**
-   * The error-sentinel import withhold: a sentinel's name is erased
-   * (an escape-folded name — JLS 3.3 folds before lexing —, an
-   * unterminated star, a missing-semicolon single import), so it
-   * could supply the spelling at ANY rung and the ladder cannot
-   * rule it out. Any sentinel makes the unit's import supply
-   * unestablishable: UNPROVEN, never a decided claim (the precedent:
-   * a single-shaped sentinel vetoes — onDemandShapedSentinel).
+   * The unit-level withhold, before any lane. An error-sentinel
+   * import withholds FIRST with its specific reason: a sentinel's
+   * name is erased (an escape-folded name — JLS 3.3 folds before
+   * lexing —, an unterminated star, a missing-semicolon single
+   * import), so it could supply the spelling at ANY rung (the
+   * precedent: a single-shaped sentinel vetoes —
+   * onDemandShapedSentinel). Then the catch-all: a failed parse or a
+   * degraded scope (a failed walk, or ANY javac syntax error in the
+   * unit) is unestablishable. UNPROVEN, never a decided claim and
+   * never decided-absent.
    */
-  private static Binding foldedImportWithhold(
-      PermitsAstIndex.UnitFacts unit) {
+  private static Binding unitWithhold(PermitsAstIndex.UnitFacts unit) {
     for (PermitsAstIndex.ImportFact fact : unit.imports()) {
       if (fact.errorSentinel()) {
         return new Binding(Outcome.UNPROVEN, null, false,
             "an error-sentinel import (erased name) could supply the"
                 + " name — the import supply is unestablishable");
       }
+    }
+    if (unit.parseFailed() || unit.scope().degraded()) {
+      return new Binding(Outcome.UNPROVEN, null, false,
+          "the unit's parse or scope collection degraded — the"
+              + " @Target use is unestablishable, never decided-absent");
     }
     return null;
   }

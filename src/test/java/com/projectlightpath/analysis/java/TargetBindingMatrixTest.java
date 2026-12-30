@@ -498,7 +498,7 @@ final class TargetBindingMatrixTest {
         probe("t36", "TYPE_USE"));
   }
 
-  /** Re-synthesis (t37): the target-spelling collision with an obscuring field — the qualifier resolves through the type lane (fields never capture a type position) and declares no member binding, UNRESOLVED. */
+  /** Re-synthesis (t37): the target-spelling collision with an obscuring field — the qualifier shares the target's spelling, so the seam's target-first priority resolves it through the type lane (java.lang.annotation.Target declares no member binding); javac instead classifies the qualifier as the field (JLS 6.4.2 obscuring) and rejects the enum value. Both reject: UNRESOLVED. */
   @Test
   void t37FieldQualifierMemberResolvesUnresolved() throws IOException {
     assertBinding("t37", "TYPE_USE", UNRESOLVED, false,

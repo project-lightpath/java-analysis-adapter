@@ -312,7 +312,15 @@ final class PermitsAstIndex {
       for (ImportTree imp : cut.getImports()) {
         imports.add(importFact(imp, trees, cut, collector, source));
       }
-      scope = TargetScopeCollector.collect(cut, source);
+      // Any javac ERROR diagnostic degrades the scope facts: a unit
+      // that does not parse cleanly was reshaped by javac's recovery
+      // (imports dropped after a stray statement or a type, an
+      // erroneous package clause, a BOM) in ways no per-shape sentinel
+      // can enumerate — the @Target binding abstains, never decides.
+      scope = collector.getDiagnostics().stream().anyMatch(
+          d -> d.getKind() == Diagnostic.Kind.ERROR)
+          ? TargetScopeCollector.TargetScopeFacts.DEGRADED
+          : TargetScopeCollector.collect(cut, source);
     }
     return new UnitFacts(List.copyOf(types), List.copyOf(imports),
         !anyTree, scope);

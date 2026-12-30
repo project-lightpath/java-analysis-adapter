@@ -28,18 +28,21 @@ final class TargetBindingLadder {
         TargetBindingSources.enclosingChain(use.declaringInterface());
     TargetBindingResolver.Binding claim = null;
     // The per-owner interleave: each enclosing scope completes (its
-    // type parameter, then its declared members, then its inherited
+    // declared members, then its type parameter, then its inherited
     // members) before moving outward — javac binds the inner owner's
     // MEMBER TYPE over the outer owner's TYPE PARAMETER, and within
-    // one scope the type parameter shadows the member types (JLS
-    // 6.4.1). chain[0] is the declaring @interface: its own members
-    // are never in scope at the header (t33/e17/m21), and an
-    // @interface cannot declare type parameters.
+    // one scope the DECLARED member type shadows the type parameter
+    // (javac's findType: the immediate member type beats the type
+    // variable — cr29 compiles; JLS 6.4.1). A type parameter still
+    // beats an INHERITED member type. chain[0] is the declaring
+    // @interface: its own members are never in scope at the header
+    // (t33/e17/m21), and an @interface cannot declare type
+    // parameters.
     for (String owner : chain.subList(1, chain.size())) {
-      claim = typeParameterClaimForOwner(unit.scope(), owner,
-          spelling);
+      claim = scopeChainClaimForOwner(unit, owner, spelling);
       if (claim == null) {
-        claim = scopeChainClaimForOwner(unit, owner, spelling);
+        claim = typeParameterClaimForOwner(unit.scope(), owner,
+            spelling);
       }
       if (claim == null) {
         claim = TargetBindingSources
@@ -111,10 +114,9 @@ final class TargetBindingLadder {
     return claim;
   }
 
-  /** One owner's type-parameter rung — the strongest claimant within
-   * that scope (JLS 6.4.1: a type parameter shadows the class's own
-   * member types); the per-owner interleave walks it before the
-   * owner's declared members. */
+  /** One owner's type-parameter rung — beats the owner's INHERITED
+   * member types but not its DECLARED ones (the per-owner interleave
+   * walks the declared members first). */
   private static TargetBindingResolver.Binding typeParameterClaimForOwner(
       TargetScopeFacts scope, String owner, String spelling) {
     TargetScopeFacts.TypeParamsAndFields facts =
@@ -132,7 +134,8 @@ final class TargetBindingLadder {
   /**
    * The per-owner scope-chain claim: the owner's DECLARED member
    * types (JLS 6.3 body-vs-header; the declaring @interface itself
-   * is never an owner — chain[0] is skipped by the caller).
+   * is never an owner — chain[0] is skipped by the caller); it
+   * shadows the owner's own type parameter (cr29).
    */
   private static TargetBindingResolver.Binding scopeChainClaimForOwner(
       PermitsAstIndex.UnitFacts unit, String owner, String spelling) {
@@ -284,9 +287,9 @@ final class TargetBindingLadder {
    * TYPE (7.5.3) or a static FIELD — consult the walked facts to
    * distinguish. The REAL enum is known a priori: it is an enum and
    * declares no nested types (NO_CLAIM). A walked holder decides
-   * (the named member claims only when it IS an accessible static
-   * member type); an unwalked or degraded holder's supply is
-   * unestablishable.
+   * (the named member claims only when it IS a public static member
+   * type — see accessibleStaticMemberType); an unwalked or degraded
+   * holder's supply is unestablishable.
    */
   private static TargetBindingSources.MemberSupply
       singleStaticTypeSupply(
