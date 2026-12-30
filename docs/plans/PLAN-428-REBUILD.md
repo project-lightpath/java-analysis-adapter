@@ -209,11 +209,12 @@ UNCOVERED. Cell lists are the battery's own ids:
   expression position never reaches it (m16). The earlier "inert for
   the expression lane" note was FALSE for the qualifier column —
   round 10's finding, closed by e14/m16.
-- The type-parameter rung's own-vs-inherited-member and
-  vs-same-CU-member comparisons are covered by the JLS 6.4.1 shadowing
-  rule verbatim (a type parameter shadows class and interface type
-  names of the same name declared in the same compilation unit,
-  inherited, or imported); t26 is its import-comparison receipt. The
+- The type-parameter rung's comparisons: against imports, the JLS
+  6.4.1 shadowing rule (t26 is the import-comparison receipt); against
+  member types of the SAME owner, javac binds the member type —
+  declared (cr29) or inherited (cr42; javap on the annotated type
+  shows the member) — so the rung is the weakest claimant within its
+  owner scope (§3.1 step 4). The
   AGENTS ladder omits this rung — the deliberate deviation and its
   verdict-layer semantics (never flips a PROVEN; decides the
   qualifier's type-fallback — e14; never captures the TYPE_USE member
@@ -409,22 +410,30 @@ ladder, weakest to strongest):
    (JLS 7.5.1/7.5.3; the crossed arm t27/e13 pins the collapse across
    import kinds), distinct claimants = AMBIGUOUS (t15); an import
    CYCLE retains;
-4. inherited member types (cross-file, single level — the extends
+4. the PER-OWNER scope walk along the ANNOTATION'S ENCLOSING-SCOPE
+   CHAIN, innermost owner outward (never every CU member type
+   globally — t19 is the control: another class's member `Target` is
+   out of scope and the on-demand supply admits). Each owner
+   completes before the next: its DECLARED member types, then its
+   INHERITED member types (cross-file, single level — the extends
    clause resolved per the AGENTS site filter; the FLPATH-5124
-   residual bounds this rung);
-5. same-CU types along the ANNOTATION'S ENCLOSING-SCOPE CHAIN — own
-   member types, then enclosing classes' member types (declared over
-   inherited, JLS 6.4.1), then CU top-level types — never every CU
-   member type globally (t19 is the control: another class's member
-   `Target` is out of scope and the on-demand supply admits);
-6. TYPE PARAMETERS (JLS 6.4.1: a type parameter shadows class and
-   interface type names of the same name declared in the same
-   compilation unit, inherited, or imported — t26 is the receipt).
-   The AGENTS ladder omits this rung; the deviation is deliberate and
-   recorded in this DD (§2.2) per the owner's venue ruling —
-   AGENTS.md is not amended. The rung is NOT inert for the expression
-   lane: the qualifier's type-FALLBACK reaches it and the type
-   parameter captures (e14); the TYPE_USE member never does (m16).
+   residual bounds this rung; a failed or degraded superclass unit
+   withholds, cr44), then its TYPE PARAMETERS. Within one owner a
+   member type, declared (cr29) or inherited (cr42), beats the type
+   parameter — javac binds the member and the type-variable win is
+   always a compile error; an inner owner's member type beats an
+   outer owner's type parameter;
+5. CU top-level types, strongest of the same-CU rungs (cr39 pins the
+   default-package case);
+6. TYPE PARAMETERS as a rung (JLS 6.4.1: a type parameter shadows the
+   same-compilation-unit type names declared outside its own class
+   body, and imported names — t26 is the receipt) are walked INSIDE
+   step 4, owner by owner. The AGENTS ladder omits this rung; the
+   deviation is deliberate and recorded in this DD (§2.2) per the
+   owner's venue ruling — AGENTS.md is not amended. The rung is NOT
+   inert for the expression lane: the qualifier's type-FALLBACK
+   reaches it and the type parameter captures (e14); the TYPE_USE
+   member never does (m16).
 
 **The expression-position lane** (the `ElementType` qualifier's
 leading name and the `TYPE_USE` member — the variable lane resolves
@@ -759,9 +768,11 @@ The model slice's register (#462/#463):
   FLPATH-5124 family).
 - Routed to #470 (#462b, owner ruling 2026-12-30 — the supplier-
   machinery family; consumer-less here, so none is a live false
-  DEFINITE): the inherited rungs ignore `parseFailed`/degraded
-  suppliers (A5) and apply no access check to inherited member types
-  or package-private fields across packages (A4); an interface owner's
+  DEFINITE): the inherited rungs apply no access check to inherited
+  member types or package-private fields across packages (A4; A5 —
+  the inherited rungs ignoring `parseFailed`/degraded suppliers — is
+  FIXED here, cr43/cr44: the unit-level syntax-error degrade made it
+  a regression, so `walkedSuperclass` withholds); an interface owner's
   `extends` entries and superinterfaces are unfollowed (A4's E5
   default: UNPROVEN); the superclass arm collapses neither repeated
   nor conflicting single-type/on-demand suppliers, ignores
@@ -791,7 +802,12 @@ The model slice's register (#462/#463):
   javac-NORMALIZED `Tree.toString()` of an identifier or member-select
   (no regex over source text), and every shape that reaches them with
   anything else is javac-rejected and resolves UNPROVEN/UNRESOLVED
-  (read from the resolver; no false DEFINITE found).
+  (read from the resolver; no false DEFINITE found); the qualifier
+  walk's `typeWalked` applies no `locallyEnclosed`/`parseFailed`
+  filter, reachable only through qualifier shapes javac rejects (a
+  compile error, so no valid-code false DEFINITE); a lone Ctrl-Z byte
+  truncates a unit with no javac diagnostic — javac itself truncates
+  there and a dropped suffix cannot reshape an earlier `@Target` use.
 - g13's javac crash is the shape's receipt (§2.4) — the model's
   grammar rejection stands on JLS 9.7.1, not on the crash.
 - The ladder (#462) is consumer-less until #464/#465 wire the sites
