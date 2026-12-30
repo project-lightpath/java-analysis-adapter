@@ -3494,6 +3494,48 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " false DEFINITE and fails this arm)");
   }
 
+  @Test
+  void cyclicBackEdgeNeverAdmittedNonPairedLaneAbstains() throws IOException {
+    // The back-edge gate's non-paired lane: the same imported-back-edge
+    // shape as (1), with a WILDCARD on Base's IMPLEMENTS clause — the
+    // kind-paired lane (extends=[Usage]) is clean, the non-paired lane
+    // carries the never-admitted entry, and the whole CU is
+    // attribution-rejected. The back-edge identity is UNESTABLISHABLE:
+    // the read must take the malformed-header ABSTAIN, never resolve
+    // the back-edge to the imported imp.Usage and mint a SHADOWED
+    // clear over the error-typed CU.
+    Path root = root("cyclic-wildcard-implements-back-edge");
+    write(root, "imp/Usage.java",
+        "package imp;\n"
+            + "public class Usage {}\n");
+    write(root, "demo/Top.java",
+        "package demo;\n"
+            + "import imp.Usage;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  class Outer {\n"
+            + "    final class Usage extends Base {\n"
+            + "      @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "    }\n"
+            + "  }\n"
+            + "}\n"
+            + "interface I {}\n"
+            + "class Base extends Usage implements I<?> {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("cyclic-wildcard-implements-back-edge", root,
+            "demo.Top$Outer$Usage", "Path").verdict(),
+        "a superclass whose implements clause carries a WILDCARD is"
+            + " attribution-rejected source — the back-edge identity is"
+            + " unestablishable and the guard abstains, never mints a"
+            + " clean not-cyclic (the imported-imp.Usage clear) over"
+            + " it");
+  }
+
   /**
    * Cell 31 — the post-implementation review round on PR-1: four
    * HIGH findings. (1) The EXPLICIT-side kind pairing (round-4 F4 —
