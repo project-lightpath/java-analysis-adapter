@@ -88,6 +88,20 @@ final class TargetBindingMatrixTest {
         id + " (" + spelling + "): expected outcome " + outcome);
     Assertions.assertEquals(real, binding.real(),
         id + " (" + spelling + "): expected real=" + real);
+    // Identity spot-check: a RESOLVED binding must carry a non-null
+    // identity (the evidence chain names the claimant); a
+    // non-RESOLVED binding must carry null.
+    if (outcome == TargetBindingResolver.Outcome.RESOLVED) {
+      Assertions.assertNotNull(binding.identity(),
+          id + " (" + spelling + "): RESOLVED must carry identity");
+    } else {
+      Assertions.assertNull(binding.identity(),
+          id + " (" + spelling + "): non-RESOLVED must not carry"
+              + " identity");
+    }
+    // Evidence spot-check: every binding carries an evidence chain.
+    Assertions.assertNotNull(binding.evidence(),
+        id + " (" + spelling + "): the evidence chain is present");
   }
 
   // ------------------------------------------------------------------
@@ -382,6 +396,107 @@ final class TargetBindingMatrixTest {
     Assertions.assertTrue(binding.evidence().contains("degraded"),
         "the evidence names the degradation, never fabricating"
             + " a no-use claim");
+  }
+
+  // ------------------------------------------------------------------
+  // The import-supply and superclass-resolution cells (every
+  // supplier-consult fix pinned; see the commit history).
+  // ------------------------------------------------------------------
+
+  /** CR1: a single-static import of a FIELD never claims a type position (JLS 6.4.1 namespaces). */
+  @Test
+  void cr1StaticFieldImportNeverClaimsTypePosition() throws IOException {
+    assertBinding("cr1", "Target", UNRESOLVED, false,
+        probe("cr1", "Target"));
+  }
+
+  /** CR2: the real enum's static-on-demand supplies only its declared constants — BOGUS is UNRESOLVED. */
+  @Test
+  void cr2BogusMemberNeverSuppliedByRealEnum() throws IOException {
+    assertBinding("cr2", "BOGUS", UNRESOLVED, false,
+        probe("cr2", "BOGUS"));
+  }
+
+  /** CR3: two walked static-on-demand suppliers both declaring the member is AMBIGUOUS — never first-wins. */
+  @Test
+  void cr3TwoStaticOnDemandSuppliersAreAmbiguous() throws IOException {
+    assertBinding("cr3", "TYPE_USE", AMBIGUOUS, false,
+        probe("cr3", "TYPE_USE"));
+  }
+
+  /** CR4: a parse-failed unit is UNPROVEN — never decided-absent. */
+  @Test
+  void cr4ParseFailedUnitIsUnproven() throws IOException {
+    assertBinding("cr4", "Target", UNPROVEN, false,
+        probe("cr4", "Target"));
+  }
+
+  /** CR5: a private superclass field is never inherited — the inherited rung filters it. */
+  @Test
+  void cr5PrivateSuperclassFieldNotInherited() throws IOException {
+    assertBinding("cr5", "TYPE_USE", UNRESOLVED, false,
+        probe("cr5", "TYPE_USE"));
+  }
+
+  /** CR6: a parameterized extends clause still resolves the superclass — its member type claims. */
+  @Test
+  void cr6ParameterizedExtendsResolvesSuperclass() throws IOException {
+    assertBinding("cr6", "Target", RESOLVED, false,
+        probe("cr6", "Target"));
+  }
+
+  /** CR7: a secondary top-level superclass keys by its OWN FQN — the member type claims. */
+  @Test
+  void cr7SecondaryTopLevelSuperclassKeysByFqn() throws IOException {
+    assertBinding("cr7", "Target", RESOLVED, false,
+        probe("cr7", "Target"));
+  }
+
+  /** CR8: a single-static import of a NON-STATIC public field never supplies (JLS 7.5.4). */
+  @Test
+  void cr8NonStaticFieldNeverSuppliedByStaticImport()
+      throws IOException {
+    assertBinding("cr8", "TYPE_USE", UNRESOLVED, false,
+        probe("cr8", "TYPE_USE"));
+  }
+
+  /** CR9: a single-static import from an UNWALKED holder withholds — UNPROVEN, never a decided claim. */
+  @Test
+  void cr9UnwalkedSingleStaticHolderWithholds() throws IOException {
+    assertBinding("cr9", "TYPE_USE", UNPROVEN, false,
+        probe("cr9", "TYPE_USE"));
+  }
+
+  /** CR10: the inner owner's INHERITED field beats the outer owner's DECLARED one — asserted on identity. */
+  @Test
+  void cr10InnerInheritedFieldBeatsOuterDeclared() throws IOException {
+    TargetBindingResolver.Binding binding = probe("cr10", "TYPE_USE");
+    assertBinding("cr10", "TYPE_USE", RESOLVED, false, binding);
+    Assertions.assertEquals("field p1.Base.TYPE_USE", binding.identity(),
+        "the inner owner's INHERITED field wins — javac walks scopes"
+            + " innermost-first, declared-after-inherited only within"
+            + " one scope");
+  }
+
+  /** CR11: a bare real-enum member other than TYPE_USE (MODULE) is real — the real FQN follows the spelling. */
+  @Test
+  void cr11BareRealEnumModuleIsReal() throws IOException {
+    assertBinding("cr11", "MODULE", RESOLVED, true,
+        probe("cr11", "MODULE"));
+  }
+
+  /** CR12: an escape-folded sentinel import withholds — UNPROVEN, never a decided claim. */
+  @Test
+  void cr12FoldedSentinelImportWithholds() throws IOException {
+    assertBinding("cr12", "Target", UNPROVEN, false,
+        probe("cr12", "Target"));
+  }
+
+  /** CR13: a member through an UNWALKED external qualifier withholds — UNPROVEN, never a decided not-real. */
+  @Test
+  void cr13UnwalkedExternalQualifierWithholds() throws IOException {
+    assertBinding("cr13", "TYPE_USE", UNPROVEN, false,
+        probe("cr13", "TYPE_USE"));
   }
 
   // ------------------------------------------------------------------
