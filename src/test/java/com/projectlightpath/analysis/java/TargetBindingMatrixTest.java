@@ -591,6 +591,25 @@ final class TargetBindingMatrixTest {
         "the single-type import shadows the on-demand supply");
   }
 
+  /** CR25: the on-demand supply selects the identity from the SPELLING — qualifier `Target` is the annotation type, never ElementType, so its TYPE_USE member does not bind. */
+  @Test
+  void cr25OnDemandQualifierTargetIsTheAnnotationType() throws IOException {
+    TargetBindingResolver.Binding qualifier = probe("cr25", "Target");
+    assertBinding("cr25", "Target", RESOLVED, false, qualifier);
+    Assertions.assertEquals("java.lang.annotation.Target",
+        qualifier.identity(), "Target names the annotation type");
+    assertBinding("cr25", "TYPE_USE", UNRESOLVED, false,
+        probe("cr25", "TYPE_USE"));
+  }
+
+  /** CR26: a real single-type import beside a single-static import from an unwalked holder withholds — the holder's member kind is unknown. */
+  @Test
+  void cr26RealImportBesideUnwalkedStaticImportWithholds()
+      throws IOException {
+    assertBinding("cr26", "Target", UNPROVEN, false,
+        probe("cr26", "Target"));
+  }
+
   // ------------------------------------------------------------------
   // The 39-row agreeing lane (the parameterized pins).
   // ------------------------------------------------------------------
