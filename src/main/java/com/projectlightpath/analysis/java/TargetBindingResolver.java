@@ -90,10 +90,18 @@ final class TargetBindingResolver {
    * {@code spelling} at the GIVEN use's scope context — the signature
    * #463/#464/#465 mint against. Spellings are use-scoped; a unit
    * with two uses sharing a spelling resolves each against its own
-   * chain.
+   * chain. WITHIN a use, a spelling that matches multiple roles
+   * resolves in the priority order target &gt; qualifier &gt; member —
+   * a lower-priority role's question is unaskable through this seam
+   * (#463's validator walks the verbatim tree keyed by position).
    */
   static Binding resolve(SourceMetadataScanner scanner,
       PermitsAstIndex.UnitFacts unit, TargetUse use, String spelling) {
+    if (unit.scope().degraded()) {
+      return new Binding(Outcome.UNPROVEN, null, false,
+          "the unit's scope collection degraded — the @Target use"
+              + " is unestablishable, never decided-absent");
+    }
     if (spelling.equals(use.targetSpelling())) {
       return TargetBindingLadder.typeLane(scanner, unit, use, spelling,
           REAL_TARGET);
@@ -126,9 +134,13 @@ final class TargetBindingResolver {
 
   /**
    * The qualified member's derivation: the member binds through its
-   * qualifier's resolution — a real qualifier supplies the member iff
-   * it names a known real constant; a not-real qualifier carries
-   * not-real through to the member; the qualifier's
+   * qualifier's resolution — the REAL ElementType qualifier supplies
+   * the member iff it names a known real constant (the identity gate,
+   * not a real flag: a qualifier that resolves to any other
+   * java.lang type declares no member binding — t36); a USER type
+   * qualifier carries not-real through to the member (m18); a FIELD
+   * or type-parameter qualifier has no member namespace at all —
+   * UNRESOLVED (t37); the qualifier's
    * AMBIGUOUS/UNPROVEN/UNRESOLVED outcomes inherit.
    */
   private static Binding memberThroughQualifier(
@@ -137,21 +149,25 @@ final class TargetBindingResolver {
     Binding qualifier = resolve(scanner, unit, use,
         use.qualifierSpelling());
     return switch (qualifier.outcome()) {
-      case RESOLVED -> qualifier.real()
-          && REAL_ELEMENT_TYPE_CONSTANTS.contains(memberSpelling)
-              ? new Binding(Outcome.RESOLVED,
-                  REAL_ELEMENT_TYPE + "." + memberSpelling, true,
-                  "the qualified member binds through its real"
-                      + " qualifier")
-              : qualifier.real()
-                  ? new Binding(Outcome.UNRESOLVED, null, false,
-                      "the real qualifier declares no constant named "
-                          + memberSpelling)
-                  : new Binding(Outcome.RESOLVED,
-                      qualifier.identity() + "." + memberSpelling,
-                      false,
-                      "the qualified member binds through its"
-                          + " not-real qualifier");
+      case RESOLVED -> {
+        String identity = qualifier.identity();
+        if (REAL_ELEMENT_TYPE.equals(identity)
+            && REAL_ELEMENT_TYPE_CONSTANTS.contains(memberSpelling)) {
+          yield new Binding(Outcome.RESOLVED,
+              REAL_ELEMENT_TYPE + "." + memberSpelling, true,
+              "the qualified member binds through its real"
+                  + " qualifier");
+        }
+        if (isUserTypeQualifier(identity)) {
+          yield new Binding(Outcome.RESOLVED,
+              identity + "." + memberSpelling, false,
+              "the qualified member binds through its"
+                  + " not-real qualifier");
+        }
+        yield new Binding(Outcome.UNRESOLVED, null, false,
+            "the qualifier " + identity + " declares no member"
+                + " binding for " + memberSpelling);
+      }
       case AMBIGUOUS -> new Binding(Outcome.AMBIGUOUS, null, false,
           "the qualifier is ambiguous: " + qualifier.evidence());
       case UNPROVEN -> new Binding(Outcome.UNPROVEN, null, false,
@@ -159,6 +175,20 @@ final class TargetBindingResolver {
       case UNRESOLVED -> new Binding(Outcome.UNRESOLVED, null, false,
           "the qualifier is unresolved: " + qualifier.evidence());
     };
+  }
+
+  /**
+   * True when the qualifier's resolved identity is a USER type: a
+   * package-qualified type name — never the model's reserved
+   * field/type-parameter renderings, never a java.lang type (whose
+   * members are known and, for this model, never include a real
+   * ElementType constant beyond the real qualifier itself).
+   */
+  private static boolean isUserTypeQualifier(String identity) {
+    return identity != null
+        && !identity.startsWith("field ")
+        && !identity.startsWith("type-parameter ")
+        && !identity.startsWith("java.lang.");
   }
 
   private static TargetUse findUse(

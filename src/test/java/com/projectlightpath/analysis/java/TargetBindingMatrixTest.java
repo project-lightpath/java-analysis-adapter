@@ -341,6 +341,27 @@ final class TargetBindingMatrixTest {
         probe("m21", "TYPE_USE"));
   }
 
+  /** Re-synthesis HIGH (t36): the qualifier spelled as the annotation name (@Target(Target.TYPE_USE)) — no member binding exists, UNRESOLVED never a fabricated real. */
+  @Test
+  void t36TargetQualifierMemberResolvesUnresolved() throws IOException {
+    assertBinding("t36", "TYPE_USE", UNRESOLVED, false,
+        probe("t36", "TYPE_USE"));
+  }
+
+  /** Re-synthesis (t37): the collision with an obscuring FIELD qualifier — the field binds, no member binding exists, UNRESOLVED. */
+  @Test
+  void t37FieldQualifierMemberResolvesUnresolved() throws IOException {
+    assertBinding("t37", "TYPE_USE", UNRESOLVED, false,
+        probe("t37", "TYPE_USE"));
+  }
+
+  /** Re-synthesis MEDIUM (m22): THREE walked files sharing the supplier FQN — the poisoned key abstains, UNPROVEN never binds the third. */
+  @Test
+  void m22TripleDuplicateSupplierAbstains() throws IOException {
+    assertBinding("m22", "TYPE_USE", UNPROVEN, false,
+        probe("m22", "TYPE_USE"));
+  }
+
   /** C1: a degraded scope collection is UNPROVEN with honest evidence — never decided-absent (the degrade-the-fact rule). */
   @Test
   void degradedScopeCollectionIsUnproven() {

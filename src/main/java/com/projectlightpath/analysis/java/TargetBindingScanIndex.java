@@ -1,8 +1,10 @@
 package com.projectlightpath.analysis.java;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
@@ -24,6 +26,7 @@ final class TargetBindingScanIndex {
           new HashMap<>();
   final Map<String, SourceMetadataScannerState.SourceFile>
       topLevelFiles = new HashMap<>();
+  final Set<String> poisonedFqns = new HashSet<>();
   final Map<java.nio.file.Path, PermitsAstIndex.UnitFacts> unitFacts =
       new HashMap<>();
 
@@ -38,13 +41,18 @@ final class TargetBindingScanIndex {
           continue;
         }
         // Every non-nested top-level type keys the map (a secondary
-        // top-level type is findable; a duplicate FQN across files
-        // removes the key — the R11-2 duplicate-abstain discipline).
+        // top-level type is findable); a duplicate FQN POISONS the
+        // key — sticky at any count (the R11-2 duplicate-abstain
+        // discipline: three files never re-key the third, m22).
         String fqn = file.packageName().isEmpty()
             ? type.name()
             : file.packageName() + "." + type.name();
-        if (topLevelFiles.put(fqn, file) != null) {
+        if (topLevelFiles.containsKey(fqn)
+            || poisonedFqns.contains(fqn)) {
           topLevelFiles.remove(fqn);
+          poisonedFqns.add(fqn);
+        } else {
+          topLevelFiles.put(fqn, file);
         }
       }
     }
