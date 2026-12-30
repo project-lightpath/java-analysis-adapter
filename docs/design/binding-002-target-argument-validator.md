@@ -17,22 +17,28 @@ An `@interface`'s `@Target` fact is TYPE_USE-PROVEN iff ALL of:
    meta-annotation — the a04 receipt).
 2. The argument list is well-formed: exactly one `@Target` (g18 —
    not repeatable); the walk unwraps `AssignmentTree` (the element
-   name must be `value` — any other name is REJECTED-SHAPE per g09)
-   and `ParenthesizedTree` (transparent, JLS 15.8.5 — g15); every
-   element an enum-constant reference resolving through the
-   bindings into the real `java.lang.annotation.ElementType` — no
-   field aliases, no `new` (g13/g14 — the grammar rejection stands
-   on JLS 9.7.1, never on g13's crash receipt), no duplicates (g20 —
-   `repeated annotation target`), no nested arrays (g06), no mixed
-   types (g05), no conditionals (g17), no string/int/class literals
-   (g10/g11/g12).
+   name must be `value` — any other name is REJECTED-SHAPE per g09,
+   and a REPEATED element name is REJECTED-SHAPE: javac rejects
+   `@Target(value = TYPE_USE, value = FIELD)` — probed under the
+   pinned 17.0.21.1, `duplicate element 'value' in annotation
+   @Target`) and `ParenthesizedTree` (transparent, JLS 15.8.5 —
+   g15); every element an enum-constant reference resolving through
+   the bindings into the real `java.lang.annotation.ElementType` —
+   no field aliases, no `new` (g13/g14 — the grammar rejection
+   stands on JLS 9.7.1, never on g13's crash receipt), no duplicates
+   (g20 — `repeated annotation target`), no nested arrays (g06), no
+   mixed types (g05), no conditionals (g17), no string/int/class
+   literals (g10/g11/g12).
 3. At least one element resolves to the real
    `java.lang.annotation.ElementType.TYPE_USE` constant.
 
 The quantifier pair is load-bearing: every-element alone makes
-`@Target({})` a vacuous PROVEN over javac-rejected source (g07);
-at-least-one alone admits the ill-formed lists (g05-g14, g17, g18,
-g20).
+`@Target({})` a vacuous PROVEN — the declaration is LEGAL Java
+(probed under the pinned 17.0.21.1: the Decl compiles clean) but
+licenses nothing, so every entry-site use rejects
+(`annotation @Mark not applicable in this type context`) — g07 must
+adjudicate REJECTED-VALUE-SET, never PROVEN; at-least-one alone
+admits the ill-formed lists (g05, g06, g08-g14, g17, g18, g20).
 
 An `@interface` declaring NO `@Target` fact adjudicates
 REJECTED-BINDING (decided-absent at the FACT level — absent
@@ -48,7 +54,9 @@ a07/a08 receipts) — no sixth class is minted.
 - `UNPROVEN-BINDING(reason)` — the scan cannot establish the supply
   (t09 — the sole scan-vs-javac divergence; the degradation lane).
 - `REJECTED-SHAPE(reason)` — bindings real, argument list
-  ill-formed (g05-g14, g17, g18, g20).
+  ill-formed (g05, g06, g08-g14, g17, g18, g20 — g07 is NOT here:
+  the empty array is well-formed and adjudicates
+  REJECTED-VALUE-SET).
 - `REJECTED-VALUE-SET(reason)` — well-formed list licensing no type
   context (g04, g07: no TYPE_USE element).
 
@@ -65,6 +73,10 @@ chain; memoized per scanner.
   **7 named discriminating** (g05, g06, g09, g14, g18, g20 — the
   reject receipts — plus g15, the false-retain receipt) + **21
   agreeing pins** as parameterized rows (the ruled shape).
+- The repeated-element cell mints at RED beyond the ruled 28 (the
+  battery lacks one; probed javac receipt: `duplicate element
+  'value' in annotation @Target`) — a named cell, added to the
+  shape with the same authority as the g-receipts.
 - The derived-verdict assertion added to each of the 61 binding
   fixtures (one verdict line per cell).
 - The validator walks the VERBATIM annotation tree (the TargetUse
