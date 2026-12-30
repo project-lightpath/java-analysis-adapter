@@ -192,8 +192,8 @@ final class TargetBindingLadder {
       // unestablishable — UNPROVEN, never a decided claim.
       String holderType = TargetBindingSources.trailingParent(
           fact.qualifiedName());
-      switch (TargetBindingSources.publicStaticFieldSupply(
-          index, holderType, spelling)) {
+      switch (TargetBindingSources.staticFieldSupply(
+          index, holderType, spelling, unit.scope().packageName())) {
         case DECLARES -> claimants.add(fact.qualifiedName());
         case UNWALKED -> unestablishable = true;
         case NO_CLAIM -> {
@@ -250,7 +250,8 @@ final class TargetBindingLadder {
         continue;
       }
       if (fact.staticImport()) {
-        switch (singleStaticTypeSupply(scanner, fact)) {
+        switch (singleStaticTypeSupply(scanner, fact,
+            unit.scope().packageName())) {
           case DECLARES -> claimants.add(fact.qualifiedName());
           case UNWALKED -> unestablishable = true;
           case NO_CLAIM -> {
@@ -287,14 +288,14 @@ final class TargetBindingLadder {
    * TYPE (7.5.3) or a static FIELD — consult the walked facts to
    * distinguish. The REAL enum is known a priori: it is an enum and
    * declares no nested types (NO_CLAIM). A walked holder decides
-   * (the named member claims only when it IS a public static member
-   * type — see accessibleStaticMemberType); an unwalked or degraded
-   * holder's supply is unestablishable.
+   * (the named member claims only when it IS an accessible static
+   * member type — see accessibleStaticMemberType); an unwalked or
+   * degraded holder's supply is unestablishable.
    */
   private static TargetBindingSources.MemberSupply
       singleStaticTypeSupply(
           SourceMetadataScanner scanner,
-          PermitsAstIndex.ImportFact fact) {
+          PermitsAstIndex.ImportFact fact, String importerPackage) {
     String holderType = TargetBindingSources.trailingParent(
         fact.qualifiedName());
     if (TargetBindingResolver.REAL_ELEMENT_TYPE.equals(holderType)) {
@@ -312,10 +313,12 @@ final class TargetBindingLadder {
     if (TargetBindingSources.untrusted(holderFacts)) {
       return TargetBindingSources.MemberSupply.UNWALKED;
     }
+    boolean samePackage =
+        importerPackage.equals(holderFacts.scope().packageName());
     for (PermitsAstIndex.TypeFacts type : holderFacts.types()) {
       if (fact.qualifiedName().equals(type.dottedName())
           && TargetBindingSources.accessibleStaticMemberType(
-              holderFacts.types(), type)) {
+              holderFacts.types(), type, samePackage)) {
         return TargetBindingSources.MemberSupply.DECLARES;
       }
     }

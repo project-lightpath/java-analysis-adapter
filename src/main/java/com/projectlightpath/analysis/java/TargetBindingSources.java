@@ -60,8 +60,8 @@ final class TargetBindingSources {
         // 7.5.4): `import static p2.Outer.*;` makes Outer's public
         // static nested types visible as on-demand claimants.
         anyOnDemand = true;
-        if (staticOnDemandTypeSupply(index, fact, spelling, claimants)
-            == Supply.UNWALKED) {
+        if (staticOnDemandTypeSupply(index, fact, spelling,
+            unit.scope().packageName(), claimants) == Supply.UNWALKED) {
           unwalked = true;
         }
         continue;
@@ -107,13 +107,15 @@ final class TargetBindingSources {
    * The static-import supply consult (JLS 7.5.3/7.5.4, shared by the
    * single-static and static-on-demand rungs): the REAL enum
    * supplies exactly its declared constants; a walked user holder
-   * supplies only its NAMED type's own PUBLIC STATIC fields (an
-   * unwalked, poisoned, or degraded holder's supply is
-   * unestablishable — the t09 abstain discipline).
+   * supplies only its NAMED type's own ACCESSIBLE STATIC fields —
+   * public, or non-private when the importing unit shares the
+   * holder's package (JLS 6.6.1) — (an unwalked, poisoned, or
+   * degraded holder's supply is unestablishable — the t09 abstain
+   * discipline).
    */
-  static MemberSupply publicStaticFieldSupply(
+  static MemberSupply staticFieldSupply(
       TargetBindingScanIndex index, String holderType,
-      String spelling) {
+      String spelling, String importerPackage) {
     if (TargetBindingResolver.REAL_ELEMENT_TYPE.equals(holderType)) {
       return TargetBindingResolver.realElementTypeConstants()
           .contains(spelling)
@@ -129,10 +131,12 @@ final class TargetBindingSources {
     if (untrusted(holderFacts)) {
       return MemberSupply.UNWALKED;
     }
+    boolean samePackage =
+        importerPackage.equals(holderFacts.scope().packageName());
     for (TargetScopeFacts.TypeParamsAndFields type
         : holderFacts.scope().types()) {
       if (type.binaryName().equals(holderType)
-          && type.staticImportableFieldNames(false)
+          && type.staticImportableFieldNames(samePackage)
               .contains(spelling)) {
         return MemberSupply.DECLARES;
       }
@@ -144,22 +148,22 @@ final class TargetBindingSources {
   private enum Supply { WALKED, UNWALKED }
 
   /**
-   * True when the walked type is a PUBLIC STATIC member type — the
-   * static-import supply requirement (JLS 7.5.4/7.5.3): the type
-   * must be public, and either explicitly static or of an
-   * implicitly-static kind (member interfaces, annotation types,
+   * True when the walked type is an ACCESSIBLE STATIC member type —
+   * the static-import supply requirement (JLS 7.5.4/7.5.3): the type
+   * must be public (or non-private when the importing unit shares the
+   * holder's package, JLS 6.6.1), and either explicitly static or of
+   * an implicitly-static kind (member interfaces, annotation types,
    * enums, and records are implicitly static — javac's ModifiersTree
    * does not report implicit flags). A member of an INTERFACE or
    * annotation type is implicitly public static (JLS 9.5), also
    * unreported — the enclosing declaration is looked up in
    * {@code types}. A LOCAL or anonymous-enclosed class is no member
-   * at all. Same-package package-private and protected members, and
-   * members inherited through the holder, are NOT followed — the
-   * access/inheritance rules are a registered follow-up (plan §7).
+   * at all. Members inherited through the holder are NOT followed —
+   * the inheritance rule is a registered follow-up (plan §7).
    */
   static boolean accessibleStaticMemberType(
       List<PermitsAstIndex.TypeFacts> types,
-      PermitsAstIndex.TypeFacts type) {
+      PermitsAstIndex.TypeFacts type, boolean samePackage) {
     if (type.locallyEnclosed()) {
       return false;
     }
@@ -171,8 +175,11 @@ final class TargetBindingSources {
                 == com.sun.source.tree.Tree.Kind.ANNOTATION_TYPE)) {
       return true;
     }
-    if (!type.flags()
-        .contains(javax.lang.model.element.Modifier.PUBLIC)) {
+    boolean accessible = type.flags()
+        .contains(javax.lang.model.element.Modifier.PUBLIC)
+        || (samePackage && !type.flags().contains(
+            javax.lang.model.element.Modifier.PRIVATE));
+    if (!accessible) {
       return false;
     }
     if (type.flags()
@@ -196,7 +203,7 @@ final class TargetBindingSources {
    */
   private static Supply staticOnDemandTypeSupply(
       TargetBindingScanIndex index, PermitsAstIndex.ImportFact fact,
-      String spelling, Set<String> claimants) {
+      String spelling, String importerPackage, Set<String> claimants) {
     String supplierType = fact.qualifiedName();
     if (TargetBindingResolver.REAL_ELEMENT_TYPE.equals(supplierType)) {
       return Supply.WALKED;
@@ -211,11 +218,14 @@ final class TargetBindingSources {
     if (untrusted(supplierFacts)) {
       return Supply.UNWALKED;
     }
+    boolean samePackage =
+        importerPackage.equals(supplierFacts.scope().packageName());
     for (PermitsAstIndex.TypeFacts type : supplierFacts.types()) {
       if (type.dottedName() != null
           && type.dottedName().equals(
               supplierType + "." + spelling)
-          && accessibleStaticMemberType(supplierFacts.types(), type)) {
+          && accessibleStaticMemberType(supplierFacts.types(), type,
+              samePackage)) {
         claimants.add(type.dottedName());
       }
     }
@@ -244,8 +254,8 @@ final class TargetBindingSources {
         continue;
       }
       String identity = fact.qualifiedName() + "." + spelling;
-      switch (publicStaticFieldSupply(index,
-          fact.qualifiedName(), spelling)) {
+      switch (staticFieldSupply(index, fact.qualifiedName(), spelling,
+          unit.scope().packageName())) {
         case DECLARES -> claimants.add(identity);
         case UNWALKED -> unestablishable = true;
         case NO_CLAIM -> {
@@ -660,8 +670,9 @@ final class TargetBindingSources {
         // 7.5.4): the supply is not followed, so a supplier that
         // declares the name — or cannot be read — withholds.
         Set<String> supplied = new LinkedHashSet<>();
-        if (staticOnDemandTypeSupply(index, fact, extendsName, supplied)
-            == Supply.UNWALKED || !supplied.isEmpty()) {
+        if (staticOnDemandTypeSupply(index, fact, extendsName,
+            unit.scope().packageName(), supplied) == Supply.UNWALKED
+            || !supplied.isEmpty()) {
           return SuperclassResolution.UNESTABLISHABLE;
         }
         continue;
