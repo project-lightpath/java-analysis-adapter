@@ -90,6 +90,12 @@ final class TargetBindingMatrixTest {
       cr43|TYPE_USE|-|the owner p.Child has an unestablishable superclass supply — the inherited fields are undecidable
       cr44|Target|-|the owner p.Decl has an unestablishable superclass supply — the inherited member types are undecidable
       cr45|TYPE_USE|-|the owner p.Child has an unestablishable superclass supply — the inherited fields are undecidable
+      cr47|TYPE_USE|-|the qualifier field p2.Aliases.f is a variable or type parameter, not an enum constant reference
+      cr48|TYPE_USE|-|the qualifier field p2.Aliases.f is a variable or type parameter, not an enum constant reference
+      cr49|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr50|Target|-|an on-demand package's supply is unestablishable (unwalked)
+      cr51|Target|p.Target|the same-package top-level declaration claims
+      cr52|Target|-|declared in more than one file (poisoned)
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -914,6 +920,52 @@ final class TargetBindingMatrixTest {
         new PermitsAstIndex.UnitFacts(none, noImports, false,
             TargetScopeCollector.TargetScopeFacts.DEGRADED)),
         "a degraded scope is untrusted");
+  }
+
+  /** CR47: a single-static import of a FIELD named like the qualifier is a variable, never a user TYPE — `f.TYPE_USE` is no enum constant reference (javac: "an enum annotation value must be an enum constant"), so the member is UNRESOLVED, not UNPROVEN-through-an-unwalked-type. */
+  @Test
+  void cr47SingleStaticFieldQualifierMemberIsUnresolved()
+      throws IOException {
+    assertBinding("cr47", "TYPE_USE", UNRESOLVED, false,
+        probe("cr47", "TYPE_USE"));
+  }
+
+  /** CR48: the static-on-demand twin of CR47 — a field supplied by `import static p2.Aliases.*` is a variable qualifier. */
+  @Test
+  void cr48StaticOnDemandFieldQualifierMemberIsUnresolved()
+      throws IOException {
+    assertBinding("cr48", "TYPE_USE", UNRESOLVED, false,
+        probe("cr48", "TYPE_USE"));
+  }
+
+  /** CR49: a PACKAGE-PRIVATE top-level `Target` of another package is no on-demand claimant (JLS 7.5.2 imports only accessible types) — the real annotation binds, never a false AMBIGUOUS. */
+  @Test
+  void cr49PackagePrivateOnDemandTypeIsNoClaimant() throws IOException {
+    assertBinding("cr49", "Target", RESOLVED, true,
+        probe("cr49", "Target"));
+  }
+
+  /** CR50: a sibling that textually declares `Target` but does not parse is an unestablishable on-demand supply — withhold, never the other claimant alone. */
+  @Test
+  void cr50UnparsableSiblingDeclaringTargetWithholds()
+      throws IOException {
+    assertBinding("cr50", "Target", UNPROVEN, false,
+        probe("cr50", "Target"));
+  }
+
+  /** CR51: a same-package sibling declaring a unicode-escaped spelling of `Target` (JLS 3.3 — javac folds the escape before lexing) claims the name over the on-demand real annotation. */
+  @Test
+  void cr51UnicodeEscapedSiblingDeclarationClaims() throws IOException {
+    assertBinding("cr51", "Target", RESOLVED, false,
+        probe("cr51", "Target"));
+  }
+
+  /** CR52: two same-package files declaring the same top-level `Target` poison the name — withhold, never a single claimant. */
+  @Test
+  void cr52DuplicateSamePackageDeclarationWithholds()
+      throws IOException {
+    assertBinding("cr52", "Target", UNPROVEN, false,
+        probe("cr52", "Target"));
   }
 
   // ------------------------------------------------------------------
