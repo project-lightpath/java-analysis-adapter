@@ -52,15 +52,32 @@ implementations rule.
    untouched outright. The cells that pin the UNION/DEGRADATION lanes
    are NOT preservation pins — they are sanctioned re-derivations
    (§7), each divergence receipted in §8; no promised behavior drops.
-6. Sequencing (the #425 coordination exchange, superseding the
-   original landing-order assumption): #425 is at PR #457 and lands
-   FIRST; this slice rebases and re-derives its census cites and
-   G-row placements against their merged head at RED_01. All seams
-   #425 consumes stay signature-stable; their new cells join the
-   at-risk sweep. BASE DRIFT (pre-ratification, 2026-12-29): main
-   advanced past the plan's derivation base (3f49b034) by three
+6. Sequencing (RE-cut 2026-12-30: #425's PR #457 was CLOSED
+   UNMERGED; issue #425 stays open for a re-cut, and THIS slice
+   becomes the next landing — the extraction layer lands first per
+   the issue's original contract; the re-cut consult re-derives
+   against ITS facts): this slice rebases onto current main (ffe4292f
+   at amendment time) and re-derives its census cites and G-row
+   placements at RED_01 against the then-current head. All seams the
+   re-cut consult consumes stay signature-stable; the #425
+   cross-slice ack (posted on this issue, 2026-12-29) is receipted:
+   (a) zero direct matcher calls in their added lines (grep-verified
+   against the retire list; only unicodeEscapePresent/
+   unicodeEscapeOutsideImports touched, both under the 4.7 freeze);
+   (b) none of their ten cells carry D2/D7/D11 divergence shapes
+   (all fixtures escaped-but-legal, clean facts); (c) they do not
+   rewire the escape view's inputs — the freeze composes. Their
+   open flag (canonicalAnnotationOccurrences/bareQuerySpelling) is
+   answered: neither retires; the G7 guard adds a decline conjunct
+   inside the TL12:58 canonicalImport admit only, firing solely on
+   unreliable units — their family-4 fixtures are reliable per
+   their own ack (b), so the composition holds. BASE DRIFT (pre-ratification, 2026-12-29): main
+   advanced past the plan's derivation base (3f49b034) by four
    merges — #444 row 1 (e75937f2), #454 (422301ae), #426 the QCR
-   tri-state consult (41e54a68) — touching eight of §12's files
+   tri-state consult (41e54a68), #461 the AGENTS skill-loading
+   ruling (ffe4292f; binding: the coderabbit-review-loop skill is
+   loaded FIRST at CR-finding time, gates are owner-waivable only,
+   the line-sum is checked at plan stage and before every push) — touching eight of §12's files
    (MintArbitration, QCR, ASW, the guards, TL12/16, State, plus two
    test homes) but NONE of the extraction seam
    (FileExtracts/PermitsAstIndex/TL05/TL06/MalformedImportScanning).
@@ -727,7 +744,7 @@ at :470; theirs: decline→consult conversions), QualifiedCanonicalResolution.ja
 (mine: the G6 guard hunks at :123/:127; theirs: decline→consult
 conversions), SourceMetadataScannerRepositoryLayer.java,
 SourceMetadataScannerTextLayer09.java, WildcardBindingUniverse.java.
-Sequencing (the #425 coordination exchange, superseding the issue's
-original lands-first assumption): #425 is at GREEN_01 and lands first;
-this slice rebases, re-deriving the census cites and G-row placements
-against their merged head at RED_01.
+Sequencing (re-cut 2026-12-30: PR #457 closed unmerged; the re-cut
+consult re-derives against THIS slice's facts): this slice lands
+first, rebasing onto current main and re-deriving the census cites
+and G-row placements at RED_01 against the then-current head.
