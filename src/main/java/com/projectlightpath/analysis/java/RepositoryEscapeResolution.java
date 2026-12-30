@@ -219,7 +219,7 @@ final class RepositoryEscapeResolution {
                 InheritedShadowScope.BODY, file, owner,
                 method.annotationBlock(), "Query",
                 SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS,
-                false, method.name()));
+                false, method.name(), "method"));
     if (!retained.isEmpty()) {
       return retainedFirstArmAdmits(
           scanner, file, method, owner, retained);
@@ -580,10 +580,24 @@ final class RepositoryEscapeResolution {
     if (rawCount == 0) {
       return false;
     }
+    // The BINDING-FAMILY scope (r5093519871): when a PROVEN decoded
+    // namesake owns the bare binding (the veto's javac-truth shadow
+    // terms under the same import-precedence suppression), the bare
+    // ghost's counterpart is the SIMPLE-NAME family (the namesake's
+    // annotation IS the counterpart — the both-spellings cell's
+    // live bare bound to the same-CU local namesake); otherwise the
+    // bare name, if live, binds an annotation from the accepted
+    // canonical set, and a foreign same-simple entry (the
+    // escape-spelled other.Quer\\u0079) is NOT its counterpart.
+    java.util.Set<String> family =
+        decodedProvenQueryNamesakeShadow(
+            scanner, file, owner, canonicalQueryImportBound(scanner, file))
+        ? null
+        : SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS;
     return !EscapeMemberCorrespondence
         .parsedAnnotationBacksOccurrenceMemoized(
-            scanner, file, owner, method.name(), "method", "Query",
-            rawCount);
+            scanner, file, owner, method.name(), "method", family,
+            "Query", rawCount);
   }
 
   /**

@@ -451,6 +451,7 @@ final class WildcardBindingResolution {
               scanner, file, site.owner(),
               site.method() == null ? null : site.method().name(),
               site.method() == null ? null : "method",
+              canonicalFqns,
               simpleName,
               simpleOccurrenceCount(rawBlock, simpleName))) {
         addDeduplicated(scanner.wildcardEntryGateAbstentionReasons,

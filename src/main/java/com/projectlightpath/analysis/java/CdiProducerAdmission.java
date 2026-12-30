@@ -219,7 +219,10 @@ final class CdiProducerAdmission {
                               && !EscapeMemberCorrespondence
                                   .parsedAnnotationBacksOccurrenceMemoized(
                                       scanner, file, ownerTypeName, memberName,
-                                      "method", "Produces",
+                                      "method",
+                                      SourceMetadataScannerState
+                                          .CDI_PRODUCER_ANNOTATIONS,
+                                      "Produces",
                                       simpleProducesCount(maskedBlock)))
                         || scanner == null
                         || !scanner.importedTypes("Produces", file)

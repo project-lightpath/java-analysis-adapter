@@ -73,7 +73,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
       InheritedShadowScope inheritedShadowScope,
       SourceFile file, String ownerTypeName, String block,
       String simpleName, Set<String> canonical, boolean headerScoped,
-      String memberName) {
+      String memberName, String memberKind) {
 
     /** The member-less form (header blocks take the owner-anchored lane at the walker). */
     static OccurrenceQuery memberLess(
@@ -82,7 +82,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
         boolean headerScoped) {
       return new OccurrenceQuery(
           scope, file, owner, block, simpleName, canonical, headerScoped,
-          null);
+          null, null);
     }
   }
 
@@ -96,6 +96,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
     Set<String> canonical = query.canonical();
     boolean headerScoped = query.headerScoped();
     String memberName = query.memberName();
+    String memberKind = query.memberKind();
     List<AnnotationOccurrence> occurrences = annotationOccurrences(block, simpleName);
     if (occurrences.isEmpty()) {
       return List.of();
@@ -184,7 +185,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
                     || EscapeMemberCorrespondence
                         .parsedQualifiedAnnotationBacksOccurrenceMemoized(
                             scanner, file, ownerTypeName, memberName,
-                            memberName == null ? null : "method",
+                            memberKind,
                             annotationType(occurrence.source()),
                             (int) occurrenceNames.stream()
                                 .filter(name -> name.equals(

@@ -46,7 +46,13 @@ final class EscapeMemberCorrespondence {
     }
     List<JavacSourceSymbolIndex.MemberInfo> candidates =
         methodMembersNamed(scanner, file, ownerTypeName, memberName);
-    if (candidates.size() != 1) {
+    if (candidates.size() != 1
+        || rawDeclarationsNamed(scanner, file, ownerTypeName, "method",
+            memberName) != 1) {
+      // The overload-correspondence conjunct (r5093519863): the raw
+      // same-named declarations under the owner must number EXACTLY
+      // one and agree with the mirror — a commented-out overload
+      // beside a live one abstains BOTH sites, never a borrow.
       return Optional.empty();
     }
     JavacSourceSymbolIndex.MemberInfo matched = candidates.get(0);
@@ -199,6 +205,30 @@ final class EscapeMemberCorrespondence {
       SourceMetadataScannerState.SourceFile file,
       String ownerTypeName, String memberKind, String memberName,
       String simpleName) {
+    return parsedAnnotationCountOnMember(
+        scanner, file, ownerTypeName, memberKind, memberName,
+        simpleName, null);
+  }
+
+  /**
+   * The count with the BINDING-FAMILY scope (r5093519871): a null
+   * {@code acceptedCanonical} counts the SIMPLE-NAME family (any
+   * canonical — the proven-namesake lane, where the bare binding is
+   * owned by a decoded namesake whose annotation is the counterpart);
+   * a non-null set counts only parsed annotations whose FULL
+   * canonical name is IN the set (the wildcard/canonical binding —
+   * the bare name, if live, binds an annotation from the set, so a
+   * foreign same-simple entry is NOT its counterpart). CONJUNCT-FREE
+   * by design (the arm-parity carve-out): the mixed-rule record reads
+   * this helper and its question is "does a parse-backed occurrence
+   * exist", not "is this member's backing unambiguous" — the raw-count
+   * conjunct lives in the BACKING PREDICATES only, never here.
+   */
+  static long parsedAnnotationCountOnMember(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, String memberKind, String memberName,
+      String simpleName, java.util.Set<String> acceptedCanonical) {
     if (!EscapeResolutionConsult.blindnessLifted(scanner, file)
         || memberName == null) {
       return 0;
@@ -210,9 +240,10 @@ final class EscapeMemberCorrespondence {
       return 0;
     }
     return candidates.get(0).annotations().stream()
-        .filter(annotation -> EscapeDecodedNamesakes
-            .canonicalSimpleNameOf(annotation.canonicalName())
-            .equals(simpleName))
+        .filter(annotation -> acceptedCanonical == null
+            ? EscapeDecodedNamesakes.canonicalSimpleNameOf(
+                    annotation.canonicalName()).equals(simpleName)
+            : acceptedCanonical.contains(annotation.canonicalName()))
         .count();
   }
 
@@ -243,15 +274,25 @@ final class EscapeMemberCorrespondence {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String ownerTypeName, String memberName, String memberKind,
+      java.util.Set<String> acceptedCanonical,
       String simpleName, int rawOccurrenceCount) {
     if (!EscapeResolutionConsult.blindnessLifted(scanner, file)
         || rawOccurrenceCount <= 0) {
       return false;
     }
     if (memberName != null) {
+      if (rawDeclarationsNamed(scanner, file, ownerTypeName,
+              memberKind, memberName) != 1) {
+        // The overload-correspondence conjunct (r5093519863): a
+        // commented-out overload beside a live one leaves the raw
+        // count at 2 against the mirror's 1 — BOTH sites abstain,
+        // never a borrow (the live overload's backing returns only
+        // when it is the sole raw declaration).
+        return false;
+      }
       return parsedAnnotationCountOnMember(
               scanner, file, ownerTypeName, memberKind, memberName,
-              simpleName)
+              simpleName, acceptedCanonical)
           >= rawOccurrenceCount;
     }
     long typeLevelParsed = 0;
@@ -261,9 +302,10 @@ final class EscapeMemberCorrespondence {
         continue;
       }
       typeLevelParsed += type.annotations().stream()
-          .filter(annotation -> EscapeDecodedNamesakes
-              .canonicalSimpleNameOf(annotation.canonicalName())
-              .equals(simpleName))
+          .filter(annotation -> acceptedCanonical == null
+              ? EscapeDecodedNamesakes.canonicalSimpleNameOf(
+                      annotation.canonicalName()).equals(simpleName)
+              : acceptedCanonical.contains(annotation.canonicalName()))
           .count();
     }
     return typeLevelParsed >= rawOccurrenceCount;
@@ -284,17 +326,74 @@ final class EscapeMemberCorrespondence {
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
       String ownerTypeName, String memberName, String memberKind,
+      java.util.Set<String> acceptedCanonical,
       String simpleName, int rawOccurrenceCount) {
     return MintArbitrationImportGuards.fileScoped(
         scanner, file,
         simpleName + ":" + (memberName == null ? "" : memberName)
             + ":" + (ownerTypeName == null ? "" : ownerTypeName)
             + ":" + (memberKind == null ? "" : memberKind)
+            + ":" + (acceptedCanonical == null
+                ? "" : Integer.toString(acceptedCanonical.hashCode()))
             + ":" + rawOccurrenceCount,
         "consultOccurrenceBacking",
         () -> parsedAnnotationBacksOccurrence(
             scanner, file, ownerTypeName, memberName, memberKind,
-            simpleName, rawOccurrenceCount));
+            acceptedCanonical, simpleName, rawOccurrenceCount));
+  }
+
+  /**
+   * The raw same-named declarations under the owner (the
+   * overload-correspondence conjunct's raw side, r5093519863): METHOD
+   * kind counts the raw extractor's methods whose declaring type is
+   * the owner; FIELD kind counts the raw field extractor's matches
+   * (the INJECT_FIELD shape — the multiline-open ghost field is
+   * extracted with its annotation, probed by
+   * ghostQualifiedInjectFieldNeverMints). An unresolvable owner or an
+   * unknown kind fails closed (MAX_VALUE — the conjunct declines).
+   */
+  static int rawDeclarationsNamed(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, String memberKind, String memberName) {
+    if (ownerTypeName == null || memberName == null) {
+      return Integer.MAX_VALUE;
+    }
+    if ("method".equals(memberKind)) {
+      int count = 0;
+      for (SourceMetadataScannerState.MethodInfo method
+          : SourceMetadataScannerTextLayer13.methods(file)) {
+        if (!method.name().equals(memberName)) {
+          continue;
+        }
+        String owner = SourceMetadataScannerTextLayer16.typeContaining(
+            file, SourceMetadataScannerTextLayer02.declarationStart(
+                file, method.start()));
+        if (ownerTypeName.equals(owner)) {
+          count++;
+        }
+      }
+      return count;
+    }
+    if ("field".equals(memberKind)) {
+      int count = 0;
+      String masked =
+          SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+      java.util.regex.Matcher matcher =
+          SourceMetadataScanner.INJECT_FIELD.matcher(masked);
+      while (matcher.find()) {
+        String name = masked.substring(matcher.start(4), matcher.end(4));
+        if (!name.equals(memberName)) {
+          continue;
+        }
+        String owner = scanner.typeContaining(file, matcher.start());
+        if (ownerTypeName.equals(owner)) {
+          count++;
+        }
+      }
+      return count;
+    }
+    return Integer.MAX_VALUE;
   }
 
   /**
@@ -328,7 +427,11 @@ final class EscapeMemberCorrespondence {
       List<JavacSourceSymbolIndex.MemberInfo> candidates =
           uniqueMemberNamed(scanner, file, ownerTypeName, memberKind,
               memberName);
-      if (candidates.size() != 1) {
+      if (candidates.size() != 1
+          || rawDeclarationsNamed(scanner, file, ownerTypeName,
+              memberKind, memberName) != 1) {
+        // The overload-correspondence conjunct (r5093519863) — the
+        // qualified lane shares the simple lane's borrow class.
         return false;
       }
       long parsed = candidates.get(0).annotations().stream()

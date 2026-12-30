@@ -483,7 +483,8 @@ final class MintArbitration {
     // live occurrence is parse-backed and the admit stands.
     if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(scanner, file)
         && !EscapeMemberCorrespondence.parsedAnnotationBacksOccurrenceMemoized(
-            scanner, file, owner, memberName, memberKind, simpleName,
+            scanner, file, owner, memberName, memberKind, canonicalFqns,
+            simpleName,
             simpleOccurrenceCount(masked, simpleName))) {
       return false;
     }
