@@ -516,4 +516,44 @@ final class PermitsIndexSiblingMigrationTest {
             + " would make it invisible and read kind-clean — the"
             + " fail-open this control pins)");
   }
+
+  @Test
+  void neverAdmittedPermitsCandidateDoesNotValidateMembership()
+      throws IOException {
+    // The permits-lane pin: a permitted member whose NON-PAIRED clause
+    // carries a NEVER-ADMITTED entry (`final class Other extends Base
+    // implements I<?>` — parse-clean, attribution-rejected whole-CU)
+    // never validates as a member of the sealed hierarchy: the entry
+    // reads UNRESOLVABLE and the reverse coverage breaks (UNPROVABLE;
+    // the clean twin mints SHADOWED). The abstention flows through the
+    // entry-validation consult's gated clause prologue
+    // (extendsClauseOfFacts' class-kind implements gate) plus the
+    // candidate's own never-admitted pre-check — the permits lane must
+    // stay fail-closed like its four sibling lanes.
+    Path root = root("permits-candidate-never-admitted");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class"
+            + " Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "final class Other extends Base implements I<?> {}\n"
+            + "interface I {}\n"
+            + "sealed class Base permits Usage, Other {\n"
+            + "  public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-candidate-never-admitted", root, "demo.Usage",
+            "Path").verdict(),
+        "a permitted member whose non-paired clause carries a"
+            + " never-admitted entry is attribution-rejected source —"
+            + " its membership identity is unestablishable, the permits"
+            + " entry never resolves, and the reverse coverage breaks"
+            + " (never a membership fact over an error-typed CU)");
+  }
 }

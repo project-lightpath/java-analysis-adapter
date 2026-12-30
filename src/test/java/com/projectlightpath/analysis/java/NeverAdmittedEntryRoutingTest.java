@@ -53,17 +53,23 @@ import org.junit.jupiter.api.Test;
  * {@code deeperHierarchyAbstains} (Universe).
  *
  * <p>Granularity limit (by design): co-occurrence is METHOD-granular
- * and NAME-granular — a raw read inside a lambda or anonymous-class
- * method in a rerouted body passes on the strength of the accessor
- * call in the enclosing method, and an accessor invoked on ONE entry
- * list does not vouch for a DIFFERENT list read raw in the same body
- * (each reading site must wrap the list it reads — verified at every
- * current site; the wrong-lane shape is the residual this paragraph
- * names). Detection is invocation-NAME-based (see RAW_ENTRY_READS): an
-  * unrelated method sharing the name fails the build loudly (the
-  * fail-closed direction), never silently passes; and a deconstruction
-  * of the record itself — an {@code instanceof TypeFacts(...)} record
-  * pattern or a switch record pattern binding the components — reads
+ * and NAME-granular — a raw read inside a LAMBDA in a rerouted body
+ * passes on the strength of the accessor call in the enclosing method
+ * (a lambda body is no MethodTree); an ANONYMOUS-CLASS method is its
+ * own MethodTree, so a raw read there is keyed to it and reported —
+ * fail-closed, never silently passed on the enclosing accessor. An
+ * accessor invoked on ONE entry list does not vouch for a DIFFERENT
+ * list read raw in the same body (each reading site must wrap the
+ * list it reads — verified at every current site; the wrong-lane
+ * shape is the residual this paragraph names). Detection is
+ * invocation-NAME-based (see RAW_ENTRY_READS): the RAW side fails the
+ * build loudly on a same-named unrelated method (fail-closed); the
+ * ACCESSOR side counts only PermitsAstIndex-receiver invocations — a
+ * namesake accessor on any other receiver, or a bare-name/
+ * static-import spelling, never satisfies the rule (the raw read then
+ * flags — fail-closed). A deconstruction of the record itself — an
+ * {@code instanceof TypeFacts(...)} record
+ * pattern or a switch record pattern binding the components — reads
   * the lists with no invocation the scanner sees (no such shape exists
   * in the scanned tree; the registered residual for the consumer
   * slices that build under this invariant). A raw read with NO enclosing method (field or
@@ -267,15 +273,31 @@ class NeverAdmittedEntryRoutingTest {
     @Override
     public Void visitMethodInvocation(
         MethodInvocationTree node, Void unused) {
-      record(selectedName(node.getMethodSelect()));
+      // The routing accessors count only when invoked ON the index
+      // (the receiver renders PermitsAstIndex) — a same-named method
+      // on any other receiver never satisfies the rule; a bare-name
+      // or static-import spelling does not count either (the raw read
+      // then flags — fail-closed both ways).
+      record(selectedName(node.getMethodSelect()),
+          receiverIsTheIndex(node.getMethodSelect()));
       return super.visitMethodInvocation(node, unused);
     }
 
     @Override
     public Void visitMemberReference(
         com.sun.source.tree.MemberReferenceTree node, Void unused) {
-      record(node.getName().toString());
+      // A member reference is a raw read when it names one; accessor
+      // member references never count (no such spelling exists and a
+      // TypeFacts::implementsEntries reference is a raw read).
+      record(node.getName().toString(), false);
       return super.visitMemberReference(node, unused);
+    }
+
+    private static boolean receiverIsTheIndex(
+        com.sun.source.tree.ExpressionTree select) {
+      return select instanceof MemberSelectTree memberSelect
+          && memberSelect.getExpression() instanceof IdentifierTree id
+          && "PermitsAstIndex".contentEquals(id.getName());
     }
 
     private String methodKey(MethodTree node) {
@@ -283,12 +305,13 @@ class NeverAdmittedEntryRoutingTest {
       return fileName(path) + "#" + node.getName().toString();
     }
 
-    private void record(String name) {
+    private void record(String name, boolean indexReceiver) {
       if (name == null) {
         return;
       }
       boolean raw = RAW_ENTRY_READS.contains(name);
-      boolean accessor = ROUTING_ACCESSORS.contains(name);
+      boolean accessor =
+          indexReceiver && ROUTING_ACCESSORS.contains(name);
       if (!raw && !accessor) {
         return;
       }

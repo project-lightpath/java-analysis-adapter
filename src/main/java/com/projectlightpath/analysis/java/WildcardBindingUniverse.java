@@ -3818,6 +3818,16 @@ final class WildcardBindingUniverse {
       if (facts.parseErrorsInHeader() > 0) {
         return null;
       }
+      // A never-admitted entry in EITHER of the candidate's clauses
+      // errors the whole CU — the membership identity is
+      // UNESTABLISHABLE and the entry must not validate: the
+      // admissible kind-paired view alone would drop the rejector and
+      // validate the live naming over rejected source (the fail-closed
+      // pre-check every sibling lane of this consult carries).
+      if (PermitsAstIndex.anyNeverAdmitted(facts.implementsEntries())
+          || PermitsAstIndex.anyNeverAdmitted(facts.extendsEntries())) {
+        return null;
+      }
       List<PermitsAstIndex.SupertypeEntry> entries =
           kindPairedEntries(facts, type.kind(), typeKind(resolved));
       if (entries == null
