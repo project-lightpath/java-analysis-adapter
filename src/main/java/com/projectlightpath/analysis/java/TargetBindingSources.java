@@ -226,8 +226,9 @@ final class TargetBindingSources {
    * name — the real enum directly (only for constants it declares), a
    * walked user type against its parsed members (only the NAMED type's
    * own public-static fields); claimants are ACCUMULATED across
-   * all static-on-demand imports (≥2 distinct → AMBIGUOUS); a
-   * parseFailed or unwalked supplier makes the supply UNPROVEN.
+   * all static-on-demand imports (≥2 distinct → AMBIGUOUS); an
+   * unwalked, parse-failed, or degraded supplier makes the supply
+   * UNPROVEN.
    */
   static TargetBindingResolver.Binding staticOnDemandClaim(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
@@ -586,9 +587,11 @@ final class TargetBindingSources {
   /**
    * Whether a unit's scope facts cannot be trusted: its parse failed
    * (no tree at all) or its scope collection degraded (a failed walk or
-   * any javac syntax error). The single predicate every consult of a
-   * walked unit's facts — the unit itself, a supplier, a holder, a
-   * superclass — withholds on.
+   * any javac syntax error). The single predicate the unit gate, the
+   * static-import holder and supplier arms, and the walked-superclass
+   * arms withhold on; the qualifier walk ({@code typeWalked}) reads
+   * {@code types()} without it, which can only yield a not-real claim
+   * for a qualifier shape javac rejects (plan §7).
    */
   static boolean untrusted(PermitsAstIndex.UnitFacts facts) {
     return facts.parseFailed() || facts.scope().degraded();
