@@ -1265,6 +1265,73 @@ class SpringDataDelegationLadderTest {
   }
 
   /**
+   * Round 22, F-B (r5093519871): a live ESCAPE-SPELLED foreign
+   * annotation (`@other.Quer\\u0079` — the raw-invisible spelling)
+   * never backs a bare `@Query` ghost. javac sees only the foreign
+   * annotation (the type-parameter ghost is comment text); the bare
+   * ghost's counterpart is scoped by the binding family — no proven
+   * namesake owns the bare binding, so the counterpart is the
+   * accepted canonical set, and the foreign `other.Query` entry is
+   * not in it: the count reads 0 < 1, the ghost is unbacked, and the
+   * mixed-rule record keeps the ABSTENTION. RED at 2e891fc1: the
+   * simple-name-only count lets the foreign entry satisfy the ghost
+   * and the method is admitted as a Spring Data query.
+   */
+  @Test
+  void escapedForeignQueryNeverBacksABareGhost() throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    CleanAnalysis clean = analyzeClean("foreign-escaped-bare-ghost",
+        "other/Query.java", """
+            package other;
+            public @interface Query { String value(); }
+            """,
+        "demo/ForeignEscapedRepo.java", """
+            package demo;
+            import org.springframework.data.jpa.repository.*;
+            public interface ForeignEscapedRepo
+                extends org.springframework.data.jpa.repository.JpaRepository<Account, Long> {
+              int \\u0061ux = 1;
+              @other.Quer\\u0079("live")
+              @Deprecated
+              <T extends \\u002f\\u002a @Query("ghost") \\u002a\\u002f Object> java.util.List<Account> findAll();
+            }
+            """);
+    JavacSourceSymbolIndex mirror =
+        JavacSourceSymbolIndex.of(clean.context()).orElseThrow();
+    java.nio.file.Path target = clean.sourceRoot()
+        .resolve("demo/ForeignEscapedRepo.java").toAbsolutePath()
+        .normalize();
+    assertTrue(mirror.compiledUnit(target)
+            && mirror.errorCodesFor(target).isEmpty(),
+        "compile-health premise: the escaped foreign spelling DECODES "
+            + "and the ghost is javac comment text — the unit is CLEAN");
+    SourceMetadataScanner premiseScanner = new SourceMetadataScanner(
+        clean.context());
+    SourceMetadataScannerState.SourceFile repo = premiseScanner
+        .sourceFile("demo.ForeignEscapedRepo").orElseThrow();
+    assertTrue(MintArbitrationImportGuards.unicodeEscapePresent(
+            premiseScanner, repo),
+        "escape-armed premise: the fixture's escapes fire the guard "
+            + "family's detector");
+    SemanticCallFacts.Fact findAll =
+        delegationFact(clean.facts(), "demo.ForeignEscapedRepo#findAll");
+    assertEquals(
+        "spring-data-proxy:demo.ForeignEscapedRepo#findAll",
+        findAll.callee(),
+        "the foreign escape-spelled annotation never backs the bare "
+            + "ghost — the ABSTENTION stands, never the false "
+            + "Spring-query admission; fact: " + findAll);
+    assertEquals(SemanticCallFacts.Certainty.UNRESOLVED, findAll.certainty(),
+        "the abstention's certainty");
+    assertEquals("spring_data_query_admission_declined",
+        findAll.evidence().stream()
+            .filter(item -> item.attributes().containsKey("diagnosticCode"))
+            .map(item -> item.attributes().get("diagnosticCode"))
+            .findFirst().orElse(""),
+        "the mixed-shape decline's marker rides the fact");
+  }
+
+  /**
    * Round 21, the fresh-eyes edge pin (the zero-count tighten at the
    * decoded arm's call site): a method whose ONLY annotation is
    * RAW-INVISIBLE (the escape-spelled local {@code \u0051uery} both

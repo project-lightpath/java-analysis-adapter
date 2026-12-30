@@ -19533,6 +19533,235 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * Round 22, F-A (r5093519863): a commented-out OVERLOAD never
+   * borrows the live overload's parsed annotation — the MULTILINE-OPEN
+   * comment shape (the open delimiter alone on its line; the probed
+   * reachable shape — the one-line shape never matches the raw METHOD
+   * regex) leaves the ghost declaration's annotation block carrying
+   * the literal {@code @}, while javac sees one comment. The
+   * overload-correspondence conjunct requires the raw declaration
+   * count per (owner, kind, name) to agree with the mirror's;
+   * raw=2 vs mirror=1 abstains BOTH sites (the finding's own rule —
+   * the live overload's backing returns only when it is the sole raw
+   * declaration, pinned by the control cell below). RED at 2e891fc1:
+   * the ghost borrows the live overload's parsed @Inject and BOTH
+   * mint (2 facts).
+   */
+  @Test
+  void ghostOverloadNeverBorrowsALiveOverloadsBacking()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = quarkusRoot("quarkus-ghost-overload/src/main/java");
+    write(root, "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}\n");
+    write(root, "jakarta/enterprise/context/ApplicationScoped.java",
+        "package jakarta.enterprise.context;"
+            + " public @interface ApplicationScoped {}\n");
+    write(root, "demo/WidgetOver.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class WidgetOver { }
+        """);
+    write(root, "demo/OverloadHost.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class OverloadHost {
+          int \\u0061ux = 1;
+          \\u002f\\u002a
+          \u0040Inject void wire(WidgetOver a, WidgetOver b) { }
+          \\u002a\\u002f
+          \u0040Inject void wire(WidgetOver a) { }
+        }
+        """);
+    SourceMetadataScanner premiseScanner = scannerFor(
+        root, "quarkus-ghost-overload-pins", 21);
+    SourceMetadataScannerState.SourceFile host = premiseScanner
+        .files().stream()
+        .filter(f -> f.path().getFileName().toString()
+            .equals("OverloadHost.java"))
+        .findFirst().orElseThrow();
+    JavacSourceSymbolIndex mirror =
+        JavacSourceSymbolIndex.of(premiseScanner.context).orElseThrow();
+    assertTrue(mirror.compiledUnit(host.path())
+            && mirror.errorCodesFor(
+                host.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the ghost overload is javac comment "
+            + "text — the unit is CLEAN, the abstention the cell pins "
+            + "is the overload-correspondence conjunct's, not the "
+            + "degradation lane's");
+    assertTrue(MintArbitrationImportGuards.unicodeEscapePresent(
+            premiseScanner, host),
+        "escape-armed premise: the fixture's benign escape fires the "
+            + "guard family's detector");
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("OverloadHost#"))
+            .count(),
+        "raw wire=2 vs mirror wire=1 — the overload correspondence "
+            + "ABSTAINS both sites, never the ghost borrowing the live "
+            + "overload's parsed annotation; facts: " + injections);
+  }
+
+  /**
+   * The F-A control: the LIVE overload alone (no ghost) is the sole
+   * raw declaration — raw=1 agrees with mirror=1 and its backing
+   * stands (the finding's own "keep the live overload admitted when
+   * it is the only raw declaration").
+   */
+  @Test
+  void soleRawOverloadKeepsItsBacking() throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = quarkusRoot("quarkus-sole-overload/src/main/java");
+    write(root, "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}\n");
+    write(root, "jakarta/enterprise/context/ApplicationScoped.java",
+        "package jakarta.enterprise.context;"
+            + " public @interface ApplicationScoped {}\n");
+    write(root, "demo/WidgetSole.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class WidgetSole { }
+        """);
+    write(root, "demo/SoleHost.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class SoleHost {
+          int \\u0061ux = 1;
+          \u0040Inject void wire(WidgetSole a) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("SoleHost#"))
+            .count(),
+        "the sole raw declaration keeps its backing — raw=1 agrees "
+            + "with mirror=1; facts: " + injections);
+  }
+
+  /**
+   * Round 22, F-C: an escape-commented QUALIFIED {@code @Inject} FIELD
+   * never mints through the registry lane — the field-anchored ghost
+   * guard (the memberName + "field" kind threading) blanks the ghost
+   * occurrence (the field member's parsed view carries no
+   * correspondence). The multiline-open field shape doubles as the
+   * field-lane extraction probe.
+   */
+  @Test
+  void ghostQualifiedInjectFieldNeverMints() throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = quarkusRoot("quarkus-ghost-field-qualified/src/main/java");
+    write(root, "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}\n");
+    write(root, "jakarta/enterprise/context/ApplicationScoped.java",
+        "package jakarta.enterprise.context;"
+            + " public @interface ApplicationScoped {}\n");
+    write(root, "demo/WidgetFieldGhost.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class WidgetFieldGhost { }
+        """);
+    write(root, "demo/FieldGhostHost.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class FieldGhostHost {
+          int \\u0061ux = 1;
+          \\u002f\\u002a
+          @jakarta.inject.Inject WidgetFieldGhost ghost;
+          \\u002a\\u002f
+          WidgetFieldGhost live;
+        }
+        """);
+    SourceMetadataScanner premiseScanner = scannerFor(
+        root, "quarkus-ghost-field-qualified-pins", 21);
+    SourceMetadataScannerState.SourceFile host = premiseScanner
+        .files().stream()
+        .filter(f -> f.path().getFileName().toString()
+            .equals("FieldGhostHost.java"))
+        .findFirst().orElseThrow();
+    JavacSourceSymbolIndex mirror =
+        JavacSourceSymbolIndex.of(premiseScanner.context).orElseThrow();
+    assertTrue(mirror.compiledUnit(host.path())
+            && mirror.errorCodesFor(
+                host.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the ghost field is javac comment "
+            + "text — the unit is CLEAN");
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("FieldGhostHost#"))
+            .count(),
+        "the ghost qualified field occurrence has no parsed "
+            + "counterpart on the field member — the field-anchored "
+            + "guard blanks it, never a false injection; facts: "
+            + injections);
+  }
+
+  /**
+   * Round 22, F-C control: a REAL qualified {@code @Inject} field
+   * keeps admitting under the field-anchored guard (the parsed field
+   * member's full-canonical annotation backs the occurrence) — the
+   * anti-over-decline pin for the threading.
+   */
+  @Test
+  void qualifiedInjectFieldAdmitsWithTheFieldAnchoredGuard()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = quarkusRoot("quarkus-field-qualified-anchor/src/main/java");
+    write(root, "jakarta/inject/Inject.java",
+        "package jakarta.inject; public @interface Inject {}\n");
+    write(root, "jakarta/enterprise/context/ApplicationScoped.java",
+        "package jakarta.enterprise.context;"
+            + " public @interface ApplicationScoped {}\n");
+    write(root, "demo/WidgetFieldAnchor.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class WidgetFieldAnchor { }
+        """);
+    write(root, "demo/FieldAnchorHost.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class FieldAnchorHost {
+          int \\u0061ux = 1;
+          @jakarta.inject.Inject WidgetFieldAnchor widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("FieldAnchorHost#"))
+            .count(),
+        "the real qualified @Inject field is parse-backed on the "
+            + "field-anchored lane — the admit stands; facts: "
+            + injections);
+  }
+
+  /**
    * The literal-dollar namesake pin: a TOP-LEVEL type whose NAME
    * contains a literal {@code $} ({@code Unrelated$Inject} — legal
    * Java, JLS 3.8) is a DIFFERENT name from {@code Inject} and never
