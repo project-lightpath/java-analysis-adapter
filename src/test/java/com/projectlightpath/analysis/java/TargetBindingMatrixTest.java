@@ -567,6 +567,30 @@ final class TargetBindingMatrixTest {
         probe("cr21", "Target"));
   }
 
+  /** CR22: a missing-semicolon single-type import is an erased-name sentinel that could name Target — UNPROVEN, never the on-demand real. */
+  @Test
+  void cr22MissingSemicolonSingleTypeImportWithholds()
+      throws IOException {
+    assertBinding("cr22", "Target", UNPROVEN, false,
+        probe("cr22", "Target"));
+  }
+
+  /** CR23: the static single-import twin of cr22 withholds the same way. */
+  @Test
+  void cr23MissingSemicolonStaticImportWithholds() throws IOException {
+    assertBinding("cr23", "Target", UNPROVEN, false,
+        probe("cr23", "Target"));
+  }
+
+  /** CR24: an explicit single-type p2.Target beats the on-demand real supply (JLS 6.4.1) — identity-asserted. */
+  @Test
+  void cr24SingleTypeImportBeatsOnDemandReal() throws IOException {
+    TargetBindingResolver.Binding binding = probe("cr24", "Target");
+    assertBinding("cr24", "Target", RESOLVED, false, binding);
+    Assertions.assertEquals("p2.Target", binding.identity(),
+        "the single-type import shadows the on-demand supply");
+  }
+
   // ------------------------------------------------------------------
   // The 39-row agreeing lane (the parameterized pins).
   // ------------------------------------------------------------------
