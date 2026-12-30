@@ -72,6 +72,8 @@ final class TargetBindingMatrixTest {
       cr25|TYPE_USE|-|the qualifier java.lang.annotation.Target declares no member binding for TYPE_USE
       cr25|Target|java.lang.annotation.Target|the on-demand import supplies
       cr26|Target|-|a single-static import's holder is unestablishable (unwalked, poisoned, or degraded)
+      cr27|Target|p2.Holder.Target|the single-type/single-static import supplies
+      cr28|Target|-|distinct on-demand claimants: [java.lang.annotation.Target, p2.Holder.Target]
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
       e02b|ElementType|p2.ElementType|the single-type/single-static import supplies
       e03|ElementType|p.ElementType|the same-CU member type
@@ -109,7 +111,7 @@ final class TargetBindingMatrixTest {
       m20|BOGUS|-|the qualifier java.lang.annotation.ElementType declares no member binding for BOGUS
       m21|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the single-static import supplies
       m22|TYPE_USE|-|a static-on-demand supplier's supply is unestablishable (unwalked, poisoned, or degraded)
-      m23|TYPE_USE|-|the qualifier field p.Holder.f declares no member binding for TYPE_USE
+      m23|TYPE_USE|-|the qualifier field p.Holder.f is a variable or type parameter, not an enum constant reference
       t01|Target|p.Target|the same-CU member type
       t02|Target|p.Target|the same-CU member type
       t03|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the qualified member binds through its real qualifier
@@ -729,6 +731,21 @@ final class TargetBindingMatrixTest {
       throws IOException {
     assertBinding("cr26", "Target", UNPROVEN, false,
         probe("cr26", "Target"));
+  }
+
+  /** CR27: a member type of an INTERFACE is implicitly public static (JLS 9.5) — a single-static import of it claims `Target`, beating the on-demand real annotation. */
+  @Test
+  void cr27SingleStaticInterfaceMemberTypeClaims() throws IOException {
+    assertBinding("cr27", "Target", RESOLVED, false,
+        probe("cr27", "Target"));
+  }
+
+  /** CR28: the static-on-demand twin — the interface's member type competes with the on-demand real annotation: javac AMBIGUOUS. */
+  @Test
+  void cr28StaticOnDemandInterfaceMemberTypeIsAmbiguous()
+      throws IOException {
+    assertBinding("cr28", "Target", AMBIGUOUS, false,
+        probe("cr28", "Target"));
   }
 
   // ------------------------------------------------------------------
