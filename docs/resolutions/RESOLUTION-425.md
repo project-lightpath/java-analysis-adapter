@@ -307,3 +307,295 @@ rows re-derived per their convention at CC=238/cyclomatic-19 over the
 superclass belt; the fingerprint form = the gate log's printed line);
 adapter-coverage (the EVIDENCE run); saga-detector zero at every
 recorded head.
+
+## Round 21 (the CodeRabbit round: four findings — the anchoring/count round)
+
+The four unaddressed threads of the 2026-12-30T00:11Z changes-requested
+review, worked per the coderabbit-review-loop skill in the
+`cr-loop-457` worktree. Both fields of every finding are the working
+spec; the plan below restates each requirement with its coverage row.
+
+### The RCA (all four >90%, traced to live paths at `23b16c80`)
+
+**C-Anchoring (r5092670690, EscapeMemberCorrespondence:178) — the
+member anchor is kind-blind and owner-blind.** `uniqueMemberNamed`
+accepts every member kind of every type in the file; both the simple
+backing (`parsedAnnotationCountOnMember`) and the qualified backing's
+member lane consume it. Two live fabrication paths, both through the
+FIELD lane (the `INJECT_FIELD` regex matches the literal-masked view
+where escape-formed comments stay plain text — the ghost field
+declaration is retained with its annotation block; the METHOD lane is
+held out by the probed extraction barrier, ghost blocks read EMPTY —
+round-18's receipt, re-cited as the method-lane contingency):
+(a) KIND: a ghost field `wire` (escape-comment text) is backed by the
+same-named live METHOD `wire`'s parsed annotation — the field site's
+occurrence count is covered by a member javac binds at a different
+site kind; (b) OWNER: a ghost field in bean A is backed by same-named
+bean B's annotated member. INVARIANT: the ghost guard's parsed-backing
+surface is the site's OWN member — exact declaring-owner match AND
+exact member-kind match; ambiguity within (owner, kind) declines;
+member-non-null with owner-null fails closed. SWEEP: every
+`uniqueMemberNamed` consumer (simple count, qualified member lane) and
+`methodMembersNamed` (`decodedMemberAnnotationNames` — method-kind
+already, owner missing: thread it); the memo keys carry the kind.
+Mirror kinds probed from `JavacSourceSymbolIndex.memberKind()`:
+"method", "constructor", "enum_constant", "field".
+
+**C-Identity (r5092670701, EscapeMemberCorrespondence:185) — the
+count correspondence is one-sided.** The parsed side matches by simple
+name (any canonical), the raw side counts only exact-simple spellings
+(`equals` filter) — a live foreign annotation (`@other.Inject`) never
+enters the raw count, so its parsed annotation satisfies a comment
+ghost's count. INVARIANT (the count correspondence, both findings'
+defect classes subsumed): the raw count counts EVERY raw annotation
+occurrence whose simple name equals the marker — bare AND qualified,
+any qualifier — and backing requires the member's simple-name-matched
+parsed count to cover that total (multiset-exact for every probed
+shape: a foreign qualified live occurrence consumes its own parsed
+annotation, so the ghost has no counterpart left). SWEEP: the four
+raw-count sites — `MintArbitration.simpleOccurrenceCount`,
+`WildcardBindingResolution.simpleOccurrenceCount`,
+`CdiProducerAdmission.simpleProducesCount`,
+`RepositoryEscapeResolution.queryOccurrenceUnbacked`. MECHANISM
+DEVIATION RECEIPT (surfaced to the owner): the prompt field
+prescribes counting "only annotations from the accepted canonical
+set", split per spelling; that literal mechanism double-counts parsed
+annotations across the split and flips
+`ghostBesideRealQueryKeepsTheAbstention` (a green cell pinning the
+mixed-shape discipline: real bare + ghost qualified must abstain) —
+the qualified split would back the ghost with the real bare's parsed
+annotation while the bare split backs the bare with the same one.
+The unified simple-total invariant satisfies every use case in BOTH
+fields (each is a coverage row below) without the double count.
+RESIDUAL (named, receipted): an escape-spelled LIVE annotation
+(raw spelling differs, javac-decoded) on the same member can balance
+a comment ghost's count — no span correspondence exists (probed
+round-18: raw starts sit outside javac's member spans); requires the
+adversarial co-occurrence of an escape-spelled live annotation and a
+comment ghost on one member; the binding arms still decline the
+escape-spelled spelling's wildcard admits on the raw-occurrence
+short-circuit (a miss, never a fabrication).
+
+**C-QueryGhost (r5092670712, RepositoryEscapeResolution:546) — the
+repository lane's qualified ghost is unguarded.** `queryAnnotated`
+calls the MEMBER-LESS walker form (the 8-arg
+`canonicalAnnotationOccurrences`), so `memberName` is null,
+`qualifiedGhostLane` is OFF, and a comment-ghost qualified canonical
+`@org.springframework…Query` is RETAINED; `queryOccurrenceUnbacked`
+then backs it through simple-name matching where a live
+`@other.Query` satisfies the count — the method is admitted as a
+Spring Data query although javac sees no Spring annotation (false
+DEFINITE delegation; traced live at HEAD). FIX, three parts:
+(i) thread the member-anchored `OccurrenceQuery` (method.name()) into
+`queryAnnotated`'s walker call — the qualified ghost guard blanks the
+ghost qualified occurrence (the member-anchored form the lane already
+has); (ii) the C-Identity widened count makes the ghost gate fire
+(ghost-qualified-spring + live-qualified-other = 2 raw > 1 parsed);
+(iii) the round-20 mixed rule (a ghost-gated decline beside a
+parse-backed occurrence keeps the ABSTENTION, never a plain-CRUD
+DEFINITE) extends to the two decline paths the widening newly opens:
+the wildcard tail's ghost gate (no record there today — a bare live
+@Query beside a ghost qualified other.Query would fall to a
+DEFINITE plain-CRUD over a live Spring binding) and the decoded
+occurrence arm's decline — both record when
+`queryOccurrenceUnbacked && parsedAnnotationCountOnMember ≥ 1`
+(a live same-simple parsed annotation exists, so the raw count's
+excess is a ghost, never javac-absence). `queryOccurrenceUnbacked`
+additionally returns false on a ZERO raw count (the count-0 artifact
+read "unbacked"; every existing call site passes raw ≥ 1 by
+construction — the bare/retained gates precede it — so the tighten is
+behavior-identical there and prevents the new call site's artifact).
+ARM-PARITY (b3): the record's consumer
+(`queryAdmissionEscapeDeclinedIdentities` → the
+`spring_data_query_admission_declined` abstention) is unchanged; the
+PROVEN-namesake and pure-ghost no-record classes are unchanged.
+
+**C-Vacuous (r5092670723, FrameworkEntrypointFactsTest:19564) — the
+round-20 super/iface holder cells pin nothing.** The four fixture
+types (`WidgetSuperHolder`, `SuperHolderHost`, `WidgetIfaceHolder`,
+`IfaceHolderHost`) write `\\u0040` (double backslash) — the fixture
+files carry the literal escape text, javac decodes it (the compile
+stays clean, the premise passes), but the raw annotation scan never
+sees an `@` — the arbiter's occurrence short-circuit declines BEFORE
+any holder/superclass/interface check runs, so the zero-fact
+assertions pass with the fail-close deleted. FIX per the finding:
+single-backslash `\u0040` for the four types' annotations (the
+sibling cells' style — raw-visible after the test-compile decode),
+keep `Inj\\u0065ct` and `int \\u0061ux` (the escape suppliers), and
+add one control per test WITHOUT the shadowing static import
+asserting a `dependency_injection` fact for the host — the
+anti-vacuity probe (the control FAILS at HEAD: the vacuity's direct
+observable).
+
+### The cells (RED_05 — each carries its compile-health + escape-armed premises)
+
+1. `foreignAnnotationNeverBacksAGhostSimpleInjectOccurrence`
+   (FrameworkEntrypointFactsTest): live `@other.Inject` + type-param
+   ghost `@Inject` on `wire` — 0 injection facts (RED at HEAD: 1).
+2. `ghostFieldNeverBorrowsASameNamedMethodsBacking`: ghost field
+   `@Inject Widget wire;` inside an escape-formed comment + live
+   `@Inject void wire(Widget w)` — field 0, method 1 (RED: field 1).
+3. `ghostFieldNeverBorrowsASiblingOwnersBacking`: ghost field in bean
+   A + live annotated field `wire` in bean B — A 0, B 1 (RED: A 1).
+4. `ghostMethodNeverBorrowsASiblingOwnersBacking` (CONTINGENCY (ii):
+   the method-lane extraction barrier may make it born-green — then it
+   pins the barrier and the field cells carry the fix's proof).
+5. `foreignQueryAnnotationNeverBacksAGhostCanonicalSpelling`
+   (SpringDataDelegationLadderTest): live `@other.Query` + type-param
+   ghost qualified canonical — UNRESOLVED abstention + the
+   `spring_data_query_admission_declined` marker (RED at HEAD: the
+   false ADMISSION).
+6. `qualifiedCanonicalQueryWithoutAGhostStillAdmits` (the over-decline
+   control, born-green expected): real qualified canonical only — the
+   delegation mints.
+7. `superclassHolderControlAdmitsWithoutTheShadowingImport` /
+   `interfaceHolderControlAdmitsWithoutTheShadowingImport` (RED at
+   HEAD: 0 facts — the vacuity observable) + the four fixture flips
+   (the main cells must STAY green, now non-vacuously).
+
+### (b2) upstream audit
+
+The ghost guard's inputs, producer by producer: raw occurrence counts
+(TextLayer09 `annotationOccurrences` + `annotationType` — simple-name
+semantics unchanged, the widening only adds qualified same-simple
+occurrences the matcher already yields); member identity (the
+`INJECT_FIELD` regex and TextLayer13's method regex over the
+literal-masked view — escape-formed comment text is plain text to
+both, the ghost-declaration premise; owner via `typeContaining`); the
+parsed view (`JavacSourceSymbolIndex` Extractor — kinds enumerated
+above, canonical annotation names rendered per member). Probed: the
+field extractor retains escape-comment declarations (the masker's
+comment blindness — the class this PR documents); the method
+extractor's barrier (round-18) re-cited.
+
+### (d) stale-prose audit (the claims the diff makes or breaks)
+
+- `EscapeMemberCorrespondence`: `uniqueMemberNamed`'s javadoc ("a
+  same-named field-and-method pair is an ambiguity") — now
+  kind-partitioned, the pair is NOT an ambiguity (each site reads its
+  own kind); `parsedAnnotationBacksOccurrence`'s "exactly-one mirror
+  method member" — now owner+kind anchored; the memo-key javadocs
+  gain the kind; `decodedMemberAnnotationNames`' "MATCHING KEY: NAME
+  ONLY" gains the owner scope.
+- `RepositoryEscapeResolution.queryOccurrenceUnbacked`: "The count
+  includes QUALIFIED canonical spellings" → every same-simple-name
+  occurrence; the zero-count tighten receipted.
+- `MintArbitration`'s MemoKey javadoc already lists memberName — add
+  the kind.
+- The walker's `qualifiedGhostLane` comment (TL12) — the repository
+  lane joins the member-anchored form.
+
+### (e) coverage map (requirement | location | probe | result)
+
+Filled at GREEN with commands/hashes; every row's probe is a cell or
+a cited fact. Requirement decomposition per finding, both fields:
+
+C-Anchoring: R1 kind threading (field sites ↔ field backing, method
+sites ↔ method backing) → EscapeMemberCorrespondence lookup + memo
+keys → cells 2 (field/method pair) and the arming cells' field arm;
+R2 owner restriction (exact declaring-owner, ambiguity within owner
+declines) → same lookup → cell 3; R3 owner-null fail-close → the
+lookup's guard → cited fact (the null path is unreachable through
+ownerTypeFor today, the CdiProducer receipt); R4 memo keys carry the
+kind → the fileScoped key builders → cited fact (key strings carry
+the kind segment); R5 "owner filtering alone does not permit
+cross-kind matches" → cell 2 (owner SAME, kind differs).
+C-Identity: R6 `@other.Inject` never backs a ghost simple occurrence
+→ cell 1; R7 the accepted-set/memo-key prescription → the
+simple-total invariant + the deviation receipt above (the set is not
+an input: the guard is a correspondence check, the binding arms own
+set-membership — cited fact); R8 the use case `@other.Inject` +
+type-param ghost in a wildcard-importing bean → cell 1 (its exact
+shape); R9 sweep — the four count sites widened → cells 1, 5, 6 and
+the green regression probes below.
+C-QueryGhost: R10 qualified occurrences backed by full canonical
+identity (a foreign annotation cannot satisfy the count) → cell 5
+(abstention) + cell 6 (admission); R11 the ghost never admits as a
+Spring query → cell 5's RED-at-HEAD trace; R12 the member-anchored
+walker threading → queryAnnotated's OccurrenceQuery → cells 5/6 +
+`ghostBesideRealQueryKeepsTheAbstention` (green, the mixed
+discipline); R13 the abstention record on the newly-opened decline
+paths → cells 5 + the wildcard-tail mixed shape (the
+`ghostBesideReal…` regression probe).
+C-Vacuous: R14 literal `@` in the four fixture types → the fixture
+flips → the escape-armed premises (the escape still fires via
+`\\u0061ux`/`Inj\\u0065ct`); R15 the controls mint → cells 7; R16 the
+main cells stay green non-vacuously → the flipped fixtures' 0-fact
+assertions + the controls' 1-fact assertions together.
+Regression probes (the green cells the widening/threading must not
+flip): `ghostBesideRealQueryKeepsTheAbstention`,
+`qualifiedCanonicalQueryBesideABareNamesakeStaysAdmitted`,
+`qualifiedOnlyQueryAdmitsOnTheEscapeBearingFile`,
+`escapedCanonicalBesideForeignBareQueryAdmits`,
+`unprovablyDeclinedQueryKeepsTheAbstention`,
+`benignEscapeWildcardInjectAdmitsUnderTheMirror`,
+`benignEscapeWildcardProducerAdmitsUnderTheMirror`,
+`localClassNamedInjectNeverShadowsTheFieldAdmit`,
+`literalDollarTopLevelNameNeverShadowsTheWildcardAdmit`,
+`crossMemberGhostNeverBorrowsASiblingsParsedAnnotation`,
+`ghostBesideRealQualifiedProducesDeclinesTheWholeArm`,
+`escapeFormedCommentGhostDoesNotReceiveProvenCanonical`,
+`memberAnchoredGhostNeverBorrowsASiblingsParsedAnnotation`,
+`classHeaderGhost*`/`classHeaderLive*`,
+`escapedStaticImportResolvesAtTheSeam`, the SDLT twins 3-5, the
+decline-retention cells (errors-lane, flow-skip, maxerrs).
+
+### Line economy
+
+Signature threading + widened counts + record hooks ≈ 120 net src
+lines (EXTEND, no new classes — the budget's default lane); test
+cells + fixture flips ≈ 300 lines, every one prescribed by a finding
+or its control.
+
+### The adversarial plan-review folds (one round, no actionable items left)
+
+The fresh-context review confirmed all four RCAs live at HEAD, traced
+the deviation argument correct ("the literal per-spelling split
+provably flips `ghostBesideRealQueryKeepsTheAbstention`; the
+simple-total invariant is the only one of the three mechanisms that
+keeps it green"), and returned three amendments, folded:
+
+1. **The qualified-lane sweep gains `AnnotationSurfaceWildcard:156`**
+   (the value-arm's qualified ghost guard) — the third external
+   `parsedQualifiedAnnotationBacksOccurrenceMemoized` caller; it
+   passes owner today and takes `method == null ? null : "method"`
+   for the kind (header rows keep the owner-anchored lane).
+2. **The anchor's null semantics are pinned**: `memberName == null`
+   keeps the OWNER-ANCHORED type-level lane (kind N/A — the
+   FEPT:19155 seam call's shape); `memberName != null` REQUIRES
+   owner and kind, failing closed on either null (the R3 receipt;
+   the reviewer's ownerTypeFor-cannot-yield-null citation stands).
+   The kind strings are the mirror's own (`memberKind()`:
+   "method", "field", "constructor", "enum_constant") — an
+   enum-constant namesake never backs a field site (exact match,
+   receipted).
+3. **The raw-side simple-name derivation is named**:
+   `EscapeDecodedNamesakes.canonicalSimpleNameOf(annotationType(
+   occurrence.source()))` at all four widened count sites — the same
+   helper the parsed side rides, so the two derivations cannot
+   diverge.
+4. Two receipts added to the register below: (a) the
+   both-blanked-qualified rescue path — a ghost qualified spring
+   beside a REAL qualified spring blanks BOTH at the newly-threaded
+   walker guard (per-name count 2 > parsed 1), retained falls empty,
+   and the decoded occurrence arm rescues the LIVE binding through
+   the mirror's parsed annotation — no fabrication, the mixed-rule
+   record does not fire (the record needs `queryOccurrenceUnbacked`,
+   whose widened count reads raw 2 > parsed 1 → unbacked → record →
+   abstention; the abstention is the decline-direction answer, the
+   ghost makes the raw surface unprovable); (b) the foreign-live-only
+   mixed subclass (a live `@other.Query` beside a ghost) abstains
+   conservatively — javac-truth would be plain CRUD (the foreign
+   annotation is not Spring's), the abstention is the finding's own
+   prescribed expectation and decline-direction.
+
+The review also verified: no other ghost-count sites exist
+(`FrameworkConditionProfileValues:316` is a blank-arguments gate);
+`parsedAnnotationCountOnMember`'s external caller
+(RepositoryEscapeResolution:343) gains owner+kind with the internal
+one; the constructor lane is registry-only (no ghost-guard consumer
+anchors a constructor, and the mirror's "constructor" kind is
+fail-closed under a method/field kind filter); F3's fixture-2
+expectation is already pinned by
+`qualifiedOnlyQueryAdmitsOnTheEscapeBearingFile` (cited as the
+control, no new cell).
