@@ -70,8 +70,7 @@ final class TargetBindingSources {
         continue;
       }
       anyOnDemand = true;
-      if (plainOnDemandSupply(index, fact, spelling, realFqn,
-          claimants)) {
+      if (plainOnDemandSupply(index, fact, spelling, claimants)) {
         unwalked = true;
       }
     }
@@ -262,16 +261,19 @@ final class TargetBindingSources {
    */
   private static boolean plainOnDemandSupply(
       TargetBindingScanIndex index, PermitsAstIndex.ImportFact fact,
-      String spelling, String realFqn, Set<String> claimants) {
+      String spelling, Set<String> claimants) {
     String importedPackage = fact.qualifiedName();
     if ("java.lang.annotation".equals(importedPackage)) {
       // The package supplies the name only if it declares it —
       // Target and ElementType are the two names it declares that
       // this model resolves at the type lane (not TYPE_USE, which
-      // is a member of ElementType, not a top-level type).
-      if (spelling.equals("Target")
-          || spelling.equals("ElementType")) {
-        claimants.add(realFqn);
+      // is a member of ElementType, not a top-level type). The
+      // identity comes from the SPELLING, never the lane's realFqn
+      // (the qualifier lane's realFqn is ElementType).
+      if (spelling.equals("Target")) {
+        claimants.add(TargetBindingResolver.REAL_TARGET);
+      } else if (spelling.equals("ElementType")) {
+        claimants.add(TargetBindingResolver.REAL_ELEMENT_TYPE);
       }
       return false;
     }
