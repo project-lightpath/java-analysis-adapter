@@ -250,6 +250,16 @@
         "classification": "maintainability",
         "fingerprint": "1336b2f0eaa0e8de91c69929675b9b0caf38dc414b5967391f8ef773184fdcac",
         "rationale": "#472 CR1/CR2 rounds + the #471 merge: the GodClass metric crossed through the parse-side supply consult (unestablishableSupply, extracted per the complexity gate), the ImportFact record's supplyUnestablishable field and six-arg test-seam constructor, and #471's never-admitted entry accessors. The class is the single parse-index surface (the fail-closed facts records + the parse hook) - one contract, one surface; a split mid-review is an artificial shard and rides the #462b candidate list. Re-derived at WMC=119 over the #471 merge (supersedes the WMC=103 row; the fingerprint embeds the metric values)."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "66a113269d2eee1ce44c089781447d435c3b3821c6ff50c4dd83e867fed1f22e",
+        "rationale": "#472 CR3 round: the class-level metrics crossed through the review-round growth (the import-supply consult, the per-owner inherited rungs, and the on-demand/wildcard superclass resolution - one consult surface over the walked-facts index, every method an index consult for the two lanes). The GodClass fires on the degenerate TCC term (all-static consults share no instance state, TCC 0.000%). The method-level complexity findings cleared by extraction (entryExtendsName, singleTypeImportOf); the class split is an artificial shard mid-review and rides the #462b candidate list alongside the supplier-rule family that already owns this class's territory."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "a2dacd48763c582d94a444d085af71180537add6c0bbb673d93bd52ce6908bca",
+        "rationale": "#472 CR3 round: the class-level metrics crossed through the review-round growth (the import-supply consult, the per-owner inherited rungs, and the on-demand/wildcard superclass resolution - one consult surface over the walked-facts index, every method an index consult for the two lanes). The GodClass fires on the degenerate TCC term (all-static consults share no instance state, TCC 0.000%). The method-level complexity findings cleared by extraction (entryExtendsName, singleTypeImportOf); the class split is an artificial shard mid-review and rides the #462b candidate list alongside the supplier-rule family that already owns this class's territory."
       }
     ],
     "includeTests": false,

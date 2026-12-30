@@ -26,34 +26,38 @@ final class TargetBindingLadder {
     }
     List<String> chain =
         TargetBindingSources.enclosingChain(use.declaringInterface());
-    TargetBindingResolver.Binding claim = typeParameterClaim(
-        unit.scope(), chain, spelling);
-    if (claim == null) {
-      // The per-owner interleave: each enclosing scope completes
-      // (declared members, then that owner's inherited members)
-      // before moving outward — javac binds the inner owner's
-      // INHERITED member over the outer owner's DECLARED one (p10).
-      for (String owner : chain.subList(1, chain.size())) {
+    TargetBindingResolver.Binding claim = null;
+    // The per-owner interleave: each enclosing scope completes (its
+    // type parameter, then its declared members, then its inherited
+    // members) before moving outward — javac binds the inner owner's
+    // MEMBER TYPE over the outer owner's TYPE PARAMETER, and within
+    // one scope the type parameter shadows the member types (JLS
+    // 6.4.1). chain[0] is the declaring @interface: its own members
+    // are never in scope at the header (t33/e17/m21), and an
+    // @interface cannot declare type parameters.
+    for (String owner : chain.subList(1, chain.size())) {
+      claim = typeParameterClaimForOwner(unit.scope(), owner,
+          spelling);
+      if (claim == null) {
         claim = scopeChainClaimForOwner(unit, owner, spelling);
-        if (claim == null) {
-          claim = TargetBindingSources
-              .inheritedMemberTypeClaimForOwner(scanner, unit, owner,
-                  spelling);
-        }
-        if (claim != null) {
-          return claim;
-        }
       }
-      String cuTopLevel = unit.scope().packageName().isEmpty()
-          ? spelling : unit.scope().packageName() + "." + spelling;
-      if (claim == null
-          && TargetBindingSources.declaresType(unit.types(),
-              cuTopLevel)) {
-        claim = new TargetBindingResolver.Binding(
-            TargetBindingResolver.Outcome.RESOLVED, cuTopLevel,
-            false, "the same-CU top-level type " + cuTopLevel
-                + " claims");
+      if (claim == null) {
+        claim = TargetBindingSources
+            .inheritedMemberTypeClaimForOwner(scanner, unit, owner,
+                spelling);
       }
+      if (claim != null) {
+        return claim;
+      }
+    }
+    String cuTopLevel = unit.scope().packageName().isEmpty()
+        ? spelling : unit.scope().packageName() + "." + spelling;
+    if (TargetBindingSources.declaresType(unit.types(),
+        cuTopLevel)) {
+      claim = new TargetBindingResolver.Binding(
+          TargetBindingResolver.Outcome.RESOLVED, cuTopLevel,
+          false, "the same-CU top-level type " + cuTopLevel
+              + " claims");
     }
     if (claim == null) {
       claim = importClaimants(scanner, unit, spelling, realFqn,
@@ -107,19 +111,20 @@ final class TargetBindingLadder {
     return claim;
   }
 
-  /** The type-parameter rung — the strongest type-position claimant. */
-  private static TargetBindingResolver.Binding typeParameterClaim(
-      TargetScopeFacts scope, List<String> chain, String spelling) {
-    for (String owner : chain) {
-      TargetScopeFacts.TypeParamsAndFields facts =
-          TargetBindingSources.typeFactsOf(scope, owner);
-      if (facts != null && facts.typeParameters().contains(spelling)) {
-        return new TargetBindingResolver.Binding(
-            TargetBindingResolver.Outcome.RESOLVED,
-            "type-parameter " + spelling + " of " + owner, false,
-            "the type parameter of " + owner
-                + " shadows the name (JLS 6.4.1)");
-      }
+  /** One owner's type-parameter rung — the strongest claimant within
+   * that scope (JLS 6.4.1: a type parameter shadows the class's own
+   * member types); the per-owner interleave walks it before the
+   * owner's declared members. */
+  private static TargetBindingResolver.Binding typeParameterClaimForOwner(
+      TargetScopeFacts scope, String owner, String spelling) {
+    TargetScopeFacts.TypeParamsAndFields facts =
+        TargetBindingSources.typeFactsOf(scope, owner);
+    if (facts != null && facts.typeParameters().contains(spelling)) {
+      return new TargetBindingResolver.Binding(
+          TargetBindingResolver.Outcome.RESOLVED,
+          "type-parameter " + spelling + " of " + owner, false,
+          "the type parameter of " + owner
+              + " shadows the name (JLS 6.4.1)");
     }
     return null;
   }
