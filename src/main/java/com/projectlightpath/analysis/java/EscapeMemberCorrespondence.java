@@ -360,40 +360,56 @@ final class EscapeMemberCorrespondence {
       return Integer.MAX_VALUE;
     }
     if ("method".equals(memberKind)) {
-      int count = 0;
-      for (SourceMetadataScannerState.MethodInfo method
-          : SourceMetadataScannerTextLayer13.methods(file)) {
-        if (!method.name().equals(memberName)) {
-          continue;
-        }
-        String owner = SourceMetadataScannerTextLayer16.typeContaining(
-            file, SourceMetadataScannerTextLayer02.declarationStart(
-                file, method.start()));
-        if (ownerTypeName.equals(owner)) {
-          count++;
-        }
-      }
-      return count;
+      return rawMethodDeclarationsNamed(file, ownerTypeName, memberName);
     }
     if ("field".equals(memberKind)) {
-      int count = 0;
-      String masked =
-          SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
-      java.util.regex.Matcher matcher =
-          SourceMetadataScanner.INJECT_FIELD.matcher(masked);
-      while (matcher.find()) {
-        String name = masked.substring(matcher.start(4), matcher.end(4));
-        if (!name.equals(memberName)) {
-          continue;
-        }
-        String owner = scanner.typeContaining(file, matcher.start());
-        if (ownerTypeName.equals(owner)) {
-          count++;
-        }
-      }
-      return count;
+      return rawFieldDeclarationsNamed(
+          scanner, file, ownerTypeName, memberName);
     }
     return Integer.MAX_VALUE;
+  }
+
+  /** The METHOD lane: the raw extractor's methods under the owner. */
+  private static int rawMethodDeclarationsNamed(
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, String memberName) {
+    int count = 0;
+    for (SourceMetadataScannerState.MethodInfo method
+        : SourceMetadataScannerTextLayer13.methods(file)) {
+      if (!method.name().equals(memberName)) {
+        continue;
+      }
+      String owner = SourceMetadataScannerTextLayer16.typeContaining(
+          file, SourceMetadataScannerTextLayer02.declarationStart(
+              file, method.start()));
+      if (ownerTypeName.equals(owner)) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  /** The FIELD lane: the raw field extractor's matches under the owner. */
+  private static int rawFieldDeclarationsNamed(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String ownerTypeName, String memberName) {
+    int count = 0;
+    String masked =
+        SourceMetadataScannerFileExtracts.of(file).literalMaskedSource();
+    java.util.regex.Matcher matcher =
+        SourceMetadataScanner.INJECT_FIELD.matcher(masked);
+    while (matcher.find()) {
+      String name = masked.substring(matcher.start(4), matcher.end(4));
+      if (!name.equals(memberName)) {
+        continue;
+      }
+      String owner = scanner.typeContaining(file, matcher.start());
+      if (ownerTypeName.equals(owner)) {
+        count++;
+      }
+    }
+    return count;
   }
 
   /**
