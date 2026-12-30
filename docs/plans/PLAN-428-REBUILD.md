@@ -1,14 +1,15 @@
 # PLAN-428-REBUILD — the S2a rebuild: the re-split + the @Target binding-resolution model (#462/#463)
 
 Spec of record for the S2a model slice; the re-split proposal for the
-whole slice. Rev 8 — the round-7 findings: the §1 verdict-line count
-aligned to 59, e13 joined its family, the #462 budget arithmetic
-stated honestly (the midpoint sums ~75 past the proposed ceiling —
-the ratification gate decides), the block-scoped rungs' structural
-premise stated, and g20 re-homed to #463's discriminating list. The
-battery holds 87 self-contained cells; the census is fully
-probe-confirmed. The closed loop's history lives in PR #459 and the
-reference tree; this plan carries rules and requirements only.
+whole slice. Rev 9 — the round-8 seam fixes (the two #462 budget
+honesty seams, the #463 stamp, m15's agreeing-pin marking) + the
+owner-directed additions: the §3.6 option-selection ledger (REUSE/
+EXTEND/ADD rows with receipts), the harness transplant named, the
+refactor phase budgeted net-zero, and the cell-shape decision staged
+for the ratification gate with both costings. The battery holds 87
+self-contained cells; the census is fully probe-confirmed. The closed
+loop's history lives in PR #459 and the reference tree; this plan
+carries rules and requirements only.
 
 ## 0. Rulings this plan executes
 
@@ -49,13 +50,15 @@ reference tree; this plan carries rules and requirements only.
 
 Five PRs, each a fresh branch off `origin/main` (the #300-#303
 precedent: rebuilt fresh, never sliced from the reference tree), each
-under the ~2k loop-risk threshold (owner ruling: ">2k LOC" is beyond
-confident handling — the model slice splits at the derived family
-seam, 2 PRs):
+budgeted under the ~2k loop-risk threshold (owner ruling: ">2k LOC"
+is beyond confident handling — the model slice splits at the derived
+family seam, 2 PRs; #462's honest midpoint breaches ~2k under the
+named-cell shape — the ratification gate decides the cell shape and
+the ceiling):
 
 | sub-issue | content | cells | est. gross | deps |
 |-----------|---------|-------|-----------|------|
-| #462 S2a-1a — the @Target binding-resolution pass | parse-side scope facts (new collector class), the two-lane ladder + kind filter + per-scanner memoized index; API resolve(name) → RESOLVED/AMBIGUOUS/UNRESOLVED/UNPROVEN + evidence chain | the 59 t/e/m cells (assert binding outcomes) | ~1.9k | none |
+| #462 S2a-1a — the @Target binding-resolution pass | parse-side scope facts (new collector class), the two-lane ladder + kind filter + per-scanner memoized index; API resolve(name) → RESOLVED/AMBIGUOUS/UNRESOLVED/UNPROVEN + evidence chain | the 59 t/e/m cells (assert binding outcomes) | ~1.95k proposed; the honest midpoint is 2,025 under the named-cell shape, ~1,475-1,600 under the parameterized-pin shape (§6) | none |
 | #463 S2a-1b — the whole-argument-list validator + verdict | the F1 validator + the five-class verdict vocabulary + the entry-facing API; verdict assertions on the 59 + the g/a cells | the 28 g/a cells (incl. g20) + verdict lines | ~1.1k | #462 merged |
 | #464 S2a-2 — Universe sealed-admission core + permits | Universe core + permits machinery + its ODSR sealed cells + the 7 Universe consumer sites + wildcardPresent with its Universe consumers + the kind-matrix cells | its own DD | est. at DD | #463 merged |
 | #465 S2a-3 — the Suppliers supplier-lane predicate | hierarchyEdgesValid, direct-member arms, inherited gates + the 3 Suppliers consumer sites + wildcardPresent's Suppliers consumers + the Suppliers-predicate ODSR cells | its own DD | est. at DD | #464 merged |
@@ -186,11 +189,12 @@ UNCOVERED. Cell lists are the battery's own ids:
 | qualified spelling | t11, t12 | e06 (+t11) | t11 |
 | decided-absent (no claimant anywhere) | t10 | e07 (= §2.1 N5) | m05 |
 
-- t27's and t29's current-side classifications are probe-confirmed
-  RETAIN (t27: the imports-only consult never sees the single-static
-  member-type import; t29: the @interface-only safety net catches the
-  member `@interface Target`) — agreeing pins, unlike their siblings
-  e13 and t28.
+- t27's, t29's, and m15's current-side classifications are
+  probe-confirmed RETAIN (t27: the imports-only consult never sees the
+  single-static member-type import; t29: the @interface-only safety
+  net catches the member `@interface Target`; m15: the wildcard static
+  never enters the exact-FQN set) — agreeing pins, unlike their
+  siblings e13 and t28.
 - The type-parameter rung's own-vs-inherited-member and
   vs-same-CU-member comparisons are covered by the JLS 6.4.1 shadowing
   rule verbatim (a type parameter shadows class and interface type
@@ -266,11 +270,16 @@ is §2.1's N5.
   e08, on-demand user package e09/e09b, same-CU member e10, the
   single-static member-type crossed arm e13).
 - **F3 in-scope declarations shadow the consulted import (N11, N12,
-  t21, t22, t23, t26, t28, m09, m15)**: the ladder IS JLS 6.4.1
+  t21, t22, t23, t26, t28, m09)**: the ladder IS JLS 6.4.1
   precedence — at every rung (same-CU top-level t21, same-CU member
   t22, the scope-chain middle link t28, inherited member t23, type
-  parameter t26, inherited field m09, field vs static-on-demand m15)
-  — so these cannot exist as special cases.
+  parameter t26, inherited field m09) — so these cannot exist as
+  special cases. m15 (field vs static-on-demand) is the family's
+  AGREEING receipt: run-4 probe-confirmed RETAIN — the field captures
+  the expression position (derived REJECTED-BINDING, `incompatible
+  types: Object cannot be converted to ElementType`) and the closed
+  loop also retains (the wildcard static never enters the exact-FQN
+  set).
 - **F4 legal constant spellings missed (N13, N14)**: the one-pass
   binding resolution closes them as a side effect.
 - **F5 the kind asymmetry (e11, e12 vs t24, t25, m10-m13 — all new
@@ -469,7 +478,9 @@ them.
 Transplanted: the memoized per-scanner index; the parse-side recursion
 into member types; the 10 `entryAnnotationsProven` consumer call-site
 CONTRACTS (the sites themselves ride #464/#465 per §1); the fail-closed
-retain vocabulary.
+retain vocabulary; the reference ODSR seam-harness test helpers
+(~120 lines — the `root`/`write`/`scanner`/admission chain,
+transplanted verbatim as #462's test harness).
 
 **The entry-side boundary (review finding 6)**: the reference's
 `entryAnnotationsProven` also resolves WHICH `@Mark` a bare entry
@@ -482,6 +493,28 @@ NOT the model's: it transplants UNCHANGED with the consumer sites
 always resolves `@Mark` same-package — the entry-name ladder is
 outside the model's matrix by construction, and the plan registers no
 cells for it.
+
+### 3.6 Option-selection ledger (the addition budget's per-decision rows)
+
+- **REUSE, unchanged**: main's `ImportFact` (field-identical to the
+  reference's); the reference's `WeakHashMap` index pattern; the
+  entry-side `@Mark` name ladder + the 10 consumer call-site contracts
+  (transplant with #464/#465); the CR 5090501674 degrade-the-fact fix
+  shape; the `collectAnnotationTargets` traversal shape; the ODSR
+  seam-harness test helpers (~120 lines, §3.5).
+- **EXTEND main's parse walk**: `TypeFacts` already records kind and
+  nesting at every depth — the collector adds field names and
+  `@Target` trees on the same walk, never a second traversal.
+- **ADD, mandate-receipted**: the two-lane ladder (~300 lines —
+  nothing on main resolves names; the reference's machinery is the
+  stacked-boolean design the mandate deletes); the validator +
+  five-class vocabulary (~400 lines across #462/#463 — every class
+  named by its receipts).
+- **The collector's placement — the open decision, ruled at the
+  ratification gate**: NEW class (the plan's default; receipt: the
+  reference's PAI GodClass history — WMC/ATFD re-derived at nearly
+  every batch) vs EXTEND main's PAI (~150 lines on the existing walk;
+  risk: the same lint-baseline churn the reference paid).
 
 ## 4. Cells
 
@@ -537,7 +570,10 @@ cells for it.
 1. Owner ratification gate: the §1 five-PR chain (sub-issues
    #462-#466 already cut; **the #462/#463 bodies are amended to THIS
    rev before any cut** — round-5 finding 1: the bodies as cut carry
-   the superseded rev-4 spec) + the two model-slice ceilings.
+   the superseded rev-4 spec) + the rulings: the #462 cell shape
+   (named vs parameterized pins, §6's two costings), the #462 ceiling,
+   the #463 ceiling, the collector's placement (§3.6), and the AGENTS
+   type-parameter-rung note candidate (§2.2).
 2. **S2a-1a (#462)**: RED_01a — the 59 t/e/m cells against a compile
    stub of the ladder's seam; GREEN_01a — the collector + ladder +
    index, minimal; REFACTOR_01a — Form A, the restructuring DONE;
@@ -558,24 +594,28 @@ cells for it.
    loop shape.
 
 Budget (owner-ruled per PR; stop-and-escalate on breach, never fix
-past one):
+past one). The **cell-shape decision** (the ratification gate's) drives
+#462's arithmetic — both shapes costed:
 
-- **#462 ceiling PROPOSED ~1.95k gross** (production ~800-900 incl.
-  the collector class and the lint-baseline re-derivations; tests
-  ~1,100-1,250 for 59 cells + helpers). HONEST ARITHMETIC: the
-  component midpoint (850 + 1,175 = 2,025) already sums ~75 PAST the
-  proposed ceiling, and the upper ends reach 2,150 — the ratification
-  gate decides: raise the ceiling (the owner's call — it exceeds the
-  ~2k confidence bound) or hold 1.95k and let stop-and-escalate fire
-  at RED if the estimate holds. The tightness is receipted: the 59
-  binding cells are the ladder's entire truth table.
-- **#463 ceiling PROPOSED ~1.1k gross** (production ~350-450; tests
-  ~550-700 for 28 cells — 17 g-cells plus g20 plus the 10 a-cells —
-  plus the verdict lines on the 59). The midpoint sums UNDER the
-  ceiling (400 + 625 = 1,025 < 1,100) but the upper ends can breach
-  it (450 + 700 = 1,150 > 1,100) — stop-and-escalate governs.
-- Any drift past a ceiling is STOP-and-escalate, never a finding to
-  fix through.
+- **Named-cell shape** (the repo convention — every cell a named
+  `@Test` naming its failure mode): **#462** production ~800-900 +
+  tests ~1,100-1,250 → the honest midpoint (850 + 1,175 = 2,025)
+  sums ~75 PAST the proposed ~1.95k ceiling, upper ends 2,150 — the
+  gate either raises the ceiling (exceeding the ~2k confidence bound)
+  or holds it and lets stop-and-escalate fire at RED. **#463**
+  production ~350-450 + tests ~550-700 → midpoint 1,025 < 1,100,
+  upper ends 1,150 > 1,100 — stop-and-escalate governs.
+- **Parameterized-pin shape** (the 59 agreeing pins as one harness +
+  data rows over transcribed fixtures — the census probes' own
+  pattern; the 28 discriminating cells stay named): **#462** tests
+  drop ~590 lines → midpoint ~1,475-1,600, UNDER the ceiling with no
+  exception. #463 unchanged.
+- **REFACTOR is budgeted net-zero**: REFACTOR_01a/01b are Form A
+  restructuring phases — moves, extractions, renames, never growth; a
+  refactor commit that grows the PR past its ceiling is itself a
+  stop-and-escalate signal.
+- Any drift past the ruled ceiling is STOP-and-escalate, never a
+  finding to fix through.
 
 ## 7. Residuals (registered per PR, not waived)
 
