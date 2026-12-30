@@ -1,15 +1,14 @@
 # PLAN-428-REBUILD — the S2a rebuild: the re-split + the @Target binding-resolution model (#462/#463)
 
 Spec of record for the S2a model slice; the re-split proposal for the
-whole slice. Rev 9 — the round-8 seam fixes (the two #462 budget
-honesty seams, the #463 stamp, m15's agreeing-pin marking) + the
-owner-directed additions: the §3.6 option-selection ledger (REUSE/
-EXTEND/ADD rows with receipts), the harness transplant named, the
-refactor phase budgeted net-zero, and the cell-shape decision staged
-for the ratification gate with both costings. The battery holds 87
-self-contained cells; the census is fully probe-confirmed. The closed
-loop's history lives in PR #459 and the reference tree; this plan
-carries rules and requirements only.
+whole slice. Rev 10 — the RATIFIED rev: the owner's 2026-12-29 rulings
+folded (the five-PR chain, the parameterized-pin cell shape across
+both slices, the ~1.6k/~1.1k ceilings, the NEW collector class, and
+the type-parameter rung recorded in this DD per the venue ruling —
+AGENTS.md carries rules only). One confirming review round, then TDD.
+The battery holds 87 self-contained cells; the census is fully
+probe-confirmed. The closed loop's history lives in PR #459 and the
+reference tree; this plan carries rules and requirements only.
 
 ## 0. Rulings this plan executes
 
@@ -49,17 +48,15 @@ carries rules and requirements only.
 ## 1. The re-split (owner-ruled; sub-issues #462-#466 cut under #428)
 
 Five PRs, each a fresh branch off `origin/main` (the #300-#303
-precedent: rebuilt fresh, never sliced from the reference tree), each
-budgeted under the ~2k loop-risk threshold (owner ruling: ">2k LOC"
-is beyond confident handling — the model slice splits at the derived
-family seam, 2 PRs; #462's honest midpoint breaches ~2k under the
-named-cell shape — the ratification gate decides the cell shape and
-the ceiling):
+precedent: rebuilt fresh, never sliced from the reference tree).
+**RATIFIED (owner ruling, 2026-12-29): the chain; the parameterized-pin
+cell shape; #462's ceiling ~1.6k; #463's ceiling ~1.1k; the collector
+as a NEW class.**
 
 | sub-issue | content | cells | est. gross | deps |
 |-----------|---------|-------|-----------|------|
-| #462 S2a-1a — the @Target binding-resolution pass | parse-side scope facts (new collector class), the two-lane ladder + kind filter + per-scanner memoized index; API resolve(name) → RESOLVED/AMBIGUOUS/UNRESOLVED/UNPROVEN + evidence chain | the 59 t/e/m cells (assert binding outcomes) | ~1.95k proposed; the honest midpoint is 2,025 under the named-cell shape, ~1,475-1,600 under the parameterized-pin shape (§6) | none |
-| #463 S2a-1b — the whole-argument-list validator + verdict | the F1 validator + the five-class verdict vocabulary + the entry-facing API; verdict assertions on the 59 + the g/a cells | the 28 g/a cells (incl. g20) + verdict lines | ~1.1k | #462 merged |
+| #462 S2a-1a — the @Target binding-resolution pass | parse-side scope facts (NEW collector class — ruled), the two-lane ladder + kind filter + per-scanner memoized index; API resolve(name) → RESOLVED/AMBIGUOUS/UNRESOLVED/UNPROVEN + evidence chain | the 59 t/e/m cells: 21 discriminating NAMED + 38 agreeing pins as parameterized data rows | **~1.6k (ruled)** | none |
+| #463 S2a-1b — the whole-argument-list validator + verdict | the F1 validator + the five-class verdict vocabulary + the entry-facing API; verdict assertions on the 59 + the g/a cells | the 28 g/a cells: 7 discriminating NAMED + 21 agreeing pins as parameterized data rows (the ruled shape applies across both slices) + verdict lines on the 59 | **~1.1k (ruled)** | #462 merged |
 | #464 S2a-2 — Universe sealed-admission core + permits | Universe core + permits machinery + its ODSR sealed cells + the 7 Universe consumer sites + wildcardPresent with its Universe consumers + the kind-matrix cells | its own DD | est. at DD | #463 merged |
 | #465 S2a-3 — the Suppliers supplier-lane predicate | hierarchyEdgesValid, direct-member arms, inherited gates + the 3 Suppliers consumer sites + wildcardPresent's Suppliers consumers + the Suppliers-predicate ODSR cells | its own DD | est. at DD | #464 merged |
 | #466 S2a-4 — TL12 + spelling/migration | TL12 rowEscapeDeclined + the spelling/migration cells + the stranded-hunk cross-check | its own DD | est. at DD | #464, #465 |
@@ -200,9 +197,10 @@ UNCOVERED. Cell lists are the battery's own ids:
   rule verbatim (a type parameter shadows class and interface type
   names of the same name declared in the same compilation unit,
   inherited, or imported); t26 is its import-comparison receipt. The
-  AGENTS ladder omits this rung — flagged for the owner as an AGENTS
-  note candidate (the kind filter makes it inert for expression
-  positions).
+  AGENTS ladder omits this rung — the deliberate deviation and its
+  inertness for the expression lane are recorded HERE (the DD), per
+  the owner's venue ruling (2026-12-29: AGENTS.md carries rules only;
+  decisions and their rationale live in DDs/ADRs — never a dumpster).
 - The AGENTS ladder's block-scoped rungs (local class, lambda
   parameter, catch parameter, instanceof pattern variable) are
   structurally unreachable for this model's contract and therefore
@@ -382,8 +380,9 @@ ladder, weakest to strongest):
 6. TYPE PARAMETERS (JLS 6.4.1: a type parameter shadows class and
    interface type names of the same name declared in the same
    compilation unit, inherited, or imported — t26 is the receipt).
-   The AGENTS ladder omits this rung; the deviation is deliberate and
-   inert for the expression lane.
+   The AGENTS ladder omits this rung; the deviation is deliberate,
+   inert for the expression lane, and recorded in this DD (§2.2) per
+   the owner's venue ruling — AGENTS.md is not amended.
 
 **The expression-position lane** (the `ElementType` qualifier's
 leading name and the `TYPE_USE` member — the variable lane resolves
@@ -510,18 +509,22 @@ cells for it.
   stacked-boolean design the mandate deletes); the validator +
   five-class vocabulary (~400 lines across #462/#463 — every class
   named by its receipts).
-- **The collector's placement — the open decision, ruled at the
-  ratification gate**: NEW class (the plan's default; receipt: the
-  reference's PAI GodClass history — WMC/ATFD re-derived at nearly
-  every batch) vs EXTEND main's PAI (~150 lines on the existing walk;
-  risk: the same lint-baseline churn the reference paid).
+- **The collector's placement — RULED (owner, 2026-12-29): NEW
+  class** (receipt: the reference's PAI GodClass history — WMC/ATFD
+  re-derived at nearly every batch; the extend-PAI alternative's
+  ~150-line saving does not justify the lint-baseline churn risk).
 
 ## 4. Cells
 
 - ONE cell per battery cell (87). Fixture = the probe's
   `Decl.java`/`Use.java` transcribed verbatim (the probe dir pins the
-  mapping by construction). **Two-layer assertion rule across the
-  split**: #462's 59 t/e/m cells assert the per-name binding outcome
+  mapping by construction). **The ruled cell shape (owner,
+  2026-12-29): the 28 discriminating cells are NAMED `@Test` methods
+  (the repo convention — each names its failure mode); the 80
+  agreeing pins land as PARAMETERIZED data rows over transcribed
+  fixtures (one harness per slice, the census probes' own pattern) —
+  the shape applies across both slices.** Assertion layers:
+  #462's 59 t/e/m cells assert the per-name binding outcome
   (RESOLVED identity / AMBIGUOUS / UNRESOLVED / UNPROVEN, with the
   reason); #463's 28 g/a cells assert the final derived verdict with
   its reason class, AND #463 adds the derived-verdict assertion to
@@ -567,55 +570,50 @@ cells for it.
 0. THIS plan's adversarial review loop: fresh-context subagent, full
    review per `coderabbit-review-loop` — loop until no actionable
    findings; escalations are owner rulings.
-1. Owner ratification gate: the §1 five-PR chain (sub-issues
-   #462-#466 already cut; **the #462/#463 bodies are amended to THIS
-   rev before any cut** — round-5 finding 1: the bodies as cut carry
-   the superseded rev-4 spec) + the rulings: the #462 cell shape
-   (named vs parameterized pins, §6's two costings), the #462 ceiling,
-   the #463 ceiling, the collector's placement (§3.6), and the AGENTS
-   type-parameter-rung note candidate (§2.2).
-2. **S2a-1a (#462)**: RED_01a — the 59 t/e/m cells against a compile
+1. **RATIFIED (owner, 2026-12-29)**: the five-PR chain, the
+   parameterized-pin shape (the 28 discriminating cells named, the 80
+   agreeing pins as data rows — both slices), #462's ceiling ~1.6k,
+   #463's ceiling ~1.1k, the collector as a NEW class, and the
+   type-parameter rung recorded in this DD (AGENTS.md unamended).
+2. **One confirming review round** on this ruling-amended rev — the
+   rulings changed §1/§3.6/§4/§6; the round verifies the amendment,
+   then the loop is closed.
+3. **S2a-1a (#462)**: RED_01a — the 21 named discriminating cells +
+   the 38-row parameterized lane against a compile
    stub of the ladder's seam; GREEN_01a — the collector + ladder +
    index, minimal; REFACTOR_01a — Form A, the restructuring DONE;
    EVIDENCE_01a — gates; pre-push topology; the OCR gate loop to
    recorded-0 in the ensemble form; PR opens; `@coderabbitai full
    review`; findings dispositioned before any merge (the owner
    merges).
-3. **S2a-1b (#463)**, after #462 merges: RED_01b — the 28 g/a cells +
+4. **S2a-1b (#463)**, after #462 merges: RED_01b — the 7 named
+   discriminating cells + the 21-row parameterized lane +
    the verdict assertions against a validator stub on the real
    ladder; GREEN_01b; REFACTOR_01b; EVIDENCE_01b; topology; OCR gate;
    PR opens.
-4. Gates at every EVIDENCE step, all exit 0: `make adapter-test`
+5. Gates at every EVIDENCE step, all exit 0: `make adapter-test`
    (zero failures), `make java-lint` (zero findings), `make
    adapter-coverage` (85% floor), `make supply-chain-scan`,
    `make license-inventory`; every probe the plan promised runs
    before the push, never dispositioned by inspection.
-5. S2a-2/3/4 (#464-#466): their own DDs at their own time, the same
+6. S2a-2/3/4 (#464-#466): their own DDs at their own time, the same
    loop shape.
 
-Budget (owner-ruled per PR; stop-and-escalate on breach, never fix
-past one). The **cell-shape decision** (the ratification gate's) drives
-#462's arithmetic — both shapes costed:
+Budget (RULED; stop-and-escalate on breach, never fix past one):
 
-- **Named-cell shape** (the repo convention — every cell a named
-  `@Test` naming its failure mode): **#462** production ~800-900 +
-  tests ~1,100-1,250 → the honest midpoint (850 + 1,175 = 2,025)
-  sums ~75 PAST the proposed ~1.95k ceiling, upper ends 2,150 — the
-  gate either raises the ceiling (exceeding the ~2k confidence bound)
-  or holds it and lets stop-and-escalate fire at RED. **#463**
-  production ~350-450 + tests ~550-700 → midpoint 1,025 < 1,100,
-  upper ends 1,150 > 1,100 — stop-and-escalate governs.
-- **Parameterized-pin shape** (the 59 agreeing pins as one harness +
-  data rows over transcribed fixtures — the census probes' own
-  pattern; the 28 discriminating cells stay named): **#462** tests
-  drop ~590 lines → midpoint ~1,475-1,600, UNDER the ceiling with no
-  exception. #463 unchanged.
+- **#462 ceiling ~1.6k gross** (ruled, parameterized shape):
+  production ~800-900 (the NEW collector class, the ladder, the
+  index, the lint-baseline re-derivations) + tests ~600-750 (21 named
+  cells + the 38-row parameterized lane + the transplanted harness) —
+  the midpoint ~1,475-1,600 sits AT the ruled ceiling's bound;
+  stop-and-escalate governs any drift.
+- **#463 ceiling ~1.1k gross** (ruled): production ~350-450 + tests
+  ~450-600 (7 named cells + the 21-row lane + the verdict lines on
+  the 59) — comfortably under.
 - **REFACTOR is budgeted net-zero**: REFACTOR_01a/01b are Form A
   restructuring phases — moves, extractions, renames, never growth; a
   refactor commit that grows the PR past its ceiling is itself a
   stop-and-escalate signal.
-- Any drift past the ruled ceiling is STOP-and-escalate, never a
-  finding to fix through.
 
 ## 7. Residuals (registered per PR, not waived)
 
