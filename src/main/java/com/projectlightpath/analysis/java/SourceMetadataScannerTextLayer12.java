@@ -182,7 +182,26 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
                 // count-compared; the member-anchored form for
                 // method blocks, the owner-anchored form for header
                 // blocks; off-lane callers keep the pre-guard
-                // behavior (the off-lane residual).
+                // behavior (the off-lane residual). The occurrence
+                // total covers EVERY spelling that binds to that
+                // import (r5093616169): the qualified spellings PLUS
+                // the simple spellings admitted on the simple-name
+                // branch's own conditions (a live simple @Path under
+                // the canonical import parses AS the canonical
+                // annotation — its parsed entry is spent on its own
+                // occurrence and never left over to back a qualified
+                // ghost beside it). The shadow consults mirror the
+                // simple branch verbatim: a namesake-bound simple
+                // spelling parses as the namesake, never the
+                // canonical, and must not count (the over-decline
+                // guard — a live qualified value keeps extracting
+                // ... beside it); this count reads headerScoped exactly
+                // as the simple branch does (it evaluates the OTHER
+                // occurrences' admission via the shared
+                // simpleSpellingBindsToImport helper — never the
+                // qualified occurrence's own root-shadow verdict,
+                // whose frozen inheritedShadowScope boundary stays
+                // untouched).
                 && (!qualifiedGhostLane
                     || EscapeMemberCorrespondence
                         .parsedQualifiedAnnotationBacksOccurrenceMemoized(
@@ -191,26 +210,52 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
                             annotationType(occurrence.source()),
                             (int) occurrenceNames.stream()
                                 .filter(name -> name.equals(
-                                    annotationType(occurrence.source())))
+                                    annotationType(occurrence.source()))
+                                    || simpleSpellingBindsToImport(
+                                        query, scanner, name, canonicalImport))
                                 .count())))
-            || annotationType(occurrence.source()).equals(simpleName) && canonicalImport
-                // #246 §CR1 P1 (CR-1/CR-2, JLS 6.3): headerScoped swaps
-                // the shadow scope for occurrences at a CLASS HEADER —
-                // a member namesake's scope (the class BODY) does not
-                // yet cover its own class header (JDK-4901280), so only proper
-                // ANCESTOR scopes shadow there; method-body, parameter-list
-                // and annotation-block occurrences keep the body scope
-                // (the original guard, K133).
-                && (ownerTypeName == null
-                    || !(headerScoped
-                        ? memberTypeShadowsImportForHeader(
-                            file, simpleName, ownerTypeName)
-                        : memberTypeShadowsImportFor(
-                            file, simpleName, ownerTypeName))
-                    && !inheritedMemberShadows(
-                        scanner, inheritedShadowScope, file,
-                        simpleName, ownerTypeName)))
+            // The simple-name branch's admission rides the SAME
+            // binding predicate as the qualified guard's occurrence
+            // total — one source, never divergent.
+            || simpleSpellingBindsToImport(
+                query, scanner, annotationType(occurrence.source()),
+                canonicalImport))
         .toList();
+  }
+
+  /**
+   * The SIMPLE-SPELLING import-binding admission — the single source
+   * for BOTH the simple-name branch's own arm and the qualified ghost
+   * guard's occurrence total (one predicate, never divergent). TRUE
+   * when the spelling is the simple name, the canonical single-type
+   * import is present, and no member/inherited namesake shadows the
+   * import at the occurrence's scope. headerScoped swaps the shadow
+   * scope for occurrences at a CLASS HEADER (JLS 6.3, JDK-4901280): a
+   * member namesake's scope (the class BODY) does not yet cover its
+   * own class header, so only proper ANCESTOR scopes shadow there;
+   * method-body, parameter-list and annotation-block occurrences keep
+   * the body scope. INHERITED member types shadow the import too (JLS
+   * 6.4.1 precedence). A null ownerTypeName SKIPS the shadow guard
+   * (the caller's wrapper holds no owner; the admission keeps its
+   * unguarded answer).
+   */
+  private static boolean simpleSpellingBindsToImport(
+      OccurrenceQuery query, SourceMetadataScanner scanner,
+      String name, boolean canonicalImport) {
+    if (!name.equals(query.simpleName()) || !canonicalImport) {
+      return false;
+    }
+    if (query.ownerTypeName() == null) {
+      return true;
+    }
+    return !(query.headerScoped()
+            ? memberTypeShadowsImportForHeader(
+                query.file(), query.simpleName(), query.ownerTypeName())
+            : memberTypeShadowsImportFor(
+                query.file(), query.simpleName(), query.ownerTypeName()))
+        && !inheritedMemberShadows(
+            scanner, query.inheritedShadowScope(), query.file(),
+            query.simpleName(), query.ownerTypeName());
   }
 
   /**

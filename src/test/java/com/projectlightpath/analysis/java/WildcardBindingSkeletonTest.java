@@ -2411,14 +2411,17 @@ final class WildcardBindingSkeletonTest {
     SourceMetadataScannerState.MethodInfo ghostMethod =
         SourceMetadataScanner.methods(file).stream()
             .filter(m -> m.name().equals("g")).findFirst().orElseThrow();
-    // The ghost site: the raw block carries the ghost occurrence
-    // (file-scope block), the site's member is the ghost's own — the
-    // sibling's parsed @Path must NOT back it.
+    // The ghost site: the raw block carries ONLY the ghost occurrence
+    // (raw count 1 — a file-scope block would pool the live sibling's
+    // occurrence into raw count 2 and the test could pass with the
+    // pooling regression present); the site's member is the ghost's
+    // own — the sibling's parsed @Path must NOT back it.
     WildcardBindingResolution.Adjudication ghost =
         WildcardBindingResolution.adjudicate(
             new WildcardBindingResolution.Site(
-                scanner, file, "demo.Usage", file.source(), false, false,
-                ghostMethod),
+                scanner, file, "demo.Usage",
+                "\\u002f\\u002a @Path(\"/ghost\") \\u002a\\u002f",
+                false, false, ghostMethod),
             "Path", AnnotationSurfaceRegistry.canonicalSet(
                 AnnotationSurfaceRegistry.row(
                     AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path")));
@@ -2445,6 +2448,108 @@ final class WildcardBindingSkeletonTest {
         live.verdict(),
         "the live member's own site keeps the PROVEN exit — its "
             + "occurrence is parse-backed; adjudication: " + live);
+  }
+
+  /**
+   * Round 23, r5093616169 (the qualified ghost's count
+   * correspondence): a LIVE simple {@code @Path} never BACKS a
+   * qualified comment ghost. The qualified occurrence's raw count
+   * must include every simple-name spelling that binds to that
+   * import (the simple branch's own admission conditions), so the
+   * type-parameter ghost beside the live simple reads raw=2 vs
+   * parsed=1 and the qualified arm declines — only "/live"
+   * extracts. Compile-truth premise: the ghost is escape-formed
+   * comment text inside the type-parameter list and the unit is
+   * CLEAN.
+   */
+  @Test
+  void liveSimpleNeverBacksAQualifiedTypeParamGhost() throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = root("ghost-qualified-beside-live-simple");
+    write(root, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        public class Usage {
+          int \\u0061ux = 1;
+          @Path("/live")
+          public <T extends \\u002f\\u002a @jakarta.ws.rs.Path("/ghost") \\u002a\\u002f Object> T h() { return null; }
+        }
+        """);
+    assertTrue(seamMirror(root).errorCodesFor(
+            root.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "compile-health premise: the qualified ghost is javac comment "
+            + "text — the CU is CLEAN; the decline the cell pins is the "
+            + "qualified ghost guard's, not the degradation lane's");
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(seamContext(root));
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo h =
+        SourceMetadataScanner.methods(file).stream()
+            .filter(m -> m.name().equals("h")).findFirst().orElseThrow();
+    AnnotationSurfaceRegistry.AnnotationSurfaceRow row =
+        AnnotationSurfaceRegistry.row(
+            AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path");
+    List<String> values = AnnotationSurfaceRegistry.pathValuesFromArguments(
+        AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
+            scanner, row, file, scanner.ownerTypeFor(file, h),
+            h.annotationBlock(), h.name(), "method"));
+    assertEquals(List.of("/live"), values,
+        "the live simple @Path extracts; the qualified ghost beside it "
+            + "has no parsed counterpart once the simple spelling "
+            + "counts toward the occurrence total — never \"/ghost\" "
+            + "over comment text; values: " + values);
+  }
+
+  /**
+   * Round 23, r5093616169 (the shadow-guard necessity): a simple
+   * {@code @Path} bound to a MEMBER NAMESAKE (JLS 6.4.1 — the member
+   * type shadows the single-type import) does NOT count toward the
+   * qualified occurrence's total — javac parses it as the namesake,
+   * never the canonical annotation. The live qualified spelling keeps
+   * extracting on its own parsed backing (raw=1 vs parsed=1); only
+   * "/q" extracts. An unconditional simple-spelling count would read
+   * raw=2 vs parsed=1 and false-decline the live qualified value.
+   */
+  @Test
+  void shadowedSimpleNeverCountsTowardTheQualifiedTotal() throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = root("shadowed-simple-beside-live-qualified");
+    write(root, "jakarta/ws/rs/Path.java",
+        "package jakarta.ws.rs;\n"
+            + "public @interface Path { String value() default \"\"; }\n");
+    write(root, "demo/Usage.java", """
+        package demo;
+        import jakarta.ws.rs.Path;
+        public class Usage {
+          int \\u0061ux = 1;
+          public @interface Path { String value() default ""; }
+          @jakarta.ws.rs.Path("/q") @Path("/s") public String h(String r) { return r; }
+        }
+        """);
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(seamContext(root));
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Usage").orElseThrow();
+    SourceMetadataScannerState.MethodInfo h =
+        SourceMetadataScanner.methods(file).stream()
+            .filter(m -> m.name().equals("h")).findFirst().orElseThrow();
+    AnnotationSurfaceRegistry.AnnotationSurfaceRow row =
+        AnnotationSurfaceRegistry.row(
+            AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, "Path");
+    List<String> values = AnnotationSurfaceRegistry.pathValuesFromArguments(
+        AnnotationSurfaceRegistry.surfaceOccurrenceArguments(
+            scanner, row, file, scanner.ownerTypeFor(file, h),
+            h.annotationBlock(), h.name(), "method"));
+    assertEquals(List.of("/q"), values,
+        "the shadowed simple spelling never counts toward the "
+            + "qualified total — the live qualified value keeps "
+            + "extracting, the namesake-bound simple one declines; "
+            + "values: " + values);
   }
 
   /**
