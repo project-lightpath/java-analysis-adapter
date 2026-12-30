@@ -58,7 +58,14 @@ import org.junit.jupiter.api.Test;
  * list does not vouch for a DIFFERENT list read raw in the same body
  * (each reading site must wrap the list it reads — verified at every
  * current site; the wrong-lane shape is the residual this paragraph
- * names). A raw read with NO enclosing method (field or
+ * names). Detection is invocation-NAME-based (see RAW_ENTRY_READS): an
+  * unrelated method sharing the name fails the build loudly (the
+  * fail-closed direction), never silently passes; and a deconstruction
+  * of the record itself — an {@code instanceof TypeFacts(...)} record
+  * pattern or a switch record pattern binding the components — reads
+  * the lists with no invocation the scanner sees (no such shape exists
+  * in the scanned tree; the registered residual for the consumer
+  * slices that build under this invariant). A raw read with NO enclosing method (field or
  * instance initializer) is a VIOLATION, never out-of-scope; a
  * {@code TypeFacts::implementsEntries} method reference is a raw read.
  * An allowlist row whose (file, method) resolves to more than one
@@ -123,12 +130,12 @@ class NeverAdmittedEntryRoutingTest {
   private static void scanSources(Path root, List<String> violations)
       throws IOException {
     List<Path> files = new ArrayList<>();
-    boolean sawIndexFile = false;
+    int indexFileCount = 0;
     try (Stream<Path> paths = Files.walk(root)) {
       for (Path path
           : paths.filter(Files::isRegularFile).sorted().toList()) {
         if (path.getFileName().toString().equals(INDEX_FILE)) {
-          sawIndexFile = true;
+          indexFileCount++;
           continue;
         }
         if (path.toString().endsWith(".java")) {
@@ -138,16 +145,34 @@ class NeverAdmittedEntryRoutingTest {
     }
     // Scan visibility (the incomplete-scan rule): the walk must have
     // reached the accessor home (so the exclusion is pointed at a real
-    // file, not a silent typo) and the consumer file.
-    assertTrue(sawIndexFile,
-        "the scan did not find " + INDEX_FILE + " — the exclusion and"
-            + " the accessors' home moved; re-point the cell");
+    // file, not a silent typo) and the consumer file. Uniqueness
+    // (fail-closed): the name-keyed exclusion, guards, and allowlist
+    // must each point at EXACTLY ONE file — a namesake in another
+    // package would ride the row silently.
+    assertTrue(indexFileCount == 1,
+        "the walk found " + indexFileCount + " files named "
+            + INDEX_FILE + " — the exclusion must point at exactly"
+            + " one; a namesake cannot ride it silently");
     for (String required : REQUIRED_CONSUMER_FILES) {
-      assertTrue(
-          files.stream().anyMatch(
-              path -> path.getFileName().toString().equals(required)),
-          "the scan did not find " + required + " — the consumer set"
-              + " moved; re-point the cell");
+      long count = files.stream().filter(
+          path -> path.getFileName().toString().equals(required))
+          .count();
+      assertTrue(count == 1,
+          "the scan found " + count + " files named " + required
+              + " — the visibility guard must point at exactly one;"
+              + " re-point the cell");
+    }
+    for (String allowlisted : RAW_PRESENCE_ALLOWLIST) {
+      String filename = allowlisted.substring(0,
+          allowlisted.indexOf('#'));
+      long count = files.stream().filter(
+          path -> path.getFileName().toString().equals(filename))
+          .count();
+      assertTrue(count == 1,
+          "the scan found " + count + " files named " + filename
+              + " — the allowlist row " + allowlisted
+              + " must exempt exactly one; a namesake in another"
+              + " package would ride it silently");
     }
     parseAndScan(files, violations);
   }

@@ -497,11 +497,11 @@ final class PermitsIndexSiblingMigrationTest {
   @Test
   void wildcardImplementsNamingAClassKeepsRejecting() throws IOException {
     // The EXCLUDE-reroute regression control: `implements Base<?>` names
-    // the sealed CLASS where an interface is required — today the
-    // clause-kind gate sees the extractable `Base` spelling and rejects
-    // (UNPROVABLE). The EXCLUDE reroute alone would make the entry
-    // INVISIBLE and the sibling read KIND-CLEAN — the fail-open this
-    // control pins; with the pre-check the verdict is unchanged.
+    // the sealed CLASS where an interface is required. The clause-kind
+    // gate never sees the entry (admissibleEntries drops it) — the
+    // rejector is the never-admitted PRE-CHECK; an EXCLUDE reroute
+    // without it would read the sibling kind-clean and admit over
+    // error-typed source. UNPROVABLE throughout.
     Path root = root("sibling-wildcard-kind-gate");
     write(root, "demo/Usage.java",
         inferredOver("sealed class Base",
@@ -510,8 +510,10 @@ final class PermitsIndexSiblingMigrationTest {
         WildcardBindingResolution.Verdict.UNPROVABLE,
         seam("sibling-wildcard-kind-gate", root, "demo.Usage", "Path")
             .verdict(),
-        "the wildcard entry naming a CLASS keeps the clause-kind"
-            + " rejection — the EXCLUDE reroute must not make the"
-            + " rejector invisible");
+        "the wildcard entry naming a CLASS keeps the rejection — the"
+            + " never-admitted pre-check fires before the naming"
+            + " consult can see the entry (the EXCLUDE reroute alone"
+            + " would make it invisible and read kind-clean — the"
+            + " fail-open this control pins)");
   }
 }

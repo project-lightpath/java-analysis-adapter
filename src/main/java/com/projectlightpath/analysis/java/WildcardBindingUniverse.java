@@ -2626,11 +2626,15 @@ final class WildcardBindingUniverse {
       if (facts.parseErrorsInHeader() > 0) {
         return false;
       }
-      // A never-admitted entry (anyNeverAdmitted) makes the
+      // A never-admitted implements entry (anyNeverAdmitted) makes the
       // whole clause javac error-typed — the gate fails CLOSED, never
       // silently drops the entry and validates the live sibling alone
       // (a dropped rejector fabricates a sealed-superinterface fact
-      // over rejected source).
+      // over rejected source). The gate's own lane is the implements
+      // list; the occurrence's extends lane is guarded upstream in the
+      // FACTS arm of the shared clause prologue (extendsClauseOfFacts),
+      // never here — the textual fallback arm carries no never-admitted
+      // gate (its registered residual class).
       if (!"interface".equals(occurrence.kind())
           && PermitsAstIndex.anyNeverAdmitted(
               facts.implementsEntries())) {
