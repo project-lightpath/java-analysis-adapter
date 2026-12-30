@@ -1,13 +1,14 @@
 # PLAN-428-REBUILD — the S2a rebuild: the re-split + the @Target binding-resolution model (#462/#463)
 
 Spec of record for the S2a model slice; the re-split proposal for the
-whole slice. Rev 5 — the owner-ruled 2-PR split of the model (#462 the
-binding-resolution pass, #463 the validator + verdict) + the round-4
-findings (the two-lane §3.2, the type-parameter rung t26, the crossed
-import-kind arms t27/e13 — all current-side classifications
-probe-confirmed). The battery holds 83 self-contained cells. The closed
-loop's history lives in PR #459 and the reference tree; this plan
-carries rules and requirements only.
+whole slice. Rev 6 — the round-5 findings: g20 pins the no-duplicates
+conjunct (probe-confirmed false DEFINITE; the census reaches 27
+disagree, all classifications probe-confirmed across three census
+runs), the rung-5 scope-chain restatement, the no-@Target-fact
+verdict, and the honest #462 budget statement; the #462/#463 issue
+bodies are amended to this rev before any cut. The battery holds 84
+self-contained cells. The closed loop's history lives in PR #459 and
+the reference tree; this plan carries rules and requirements only.
 
 ## 0. Rulings this plan executes
 
@@ -30,12 +31,12 @@ carries rules and requirements only.
 - Budget ceilings are owner-ruled per PR: stop-and-escalate, never fix
   past one. Never resolve CR threads, never force-push, never merge.
 - The matrix derivation is the requirement set for the model slice:
-  **83 probe cells** under the pinned javac 17.0.21.1
+  **84 probe cells** under the pinned javac 17.0.21.1
   (`/Users/jgil/.cache/project-lightpath/jdk-17.0.21.1+2`), receipts at
   `probes/matrix/` (session-side,
   `/private/var/folders/r7/gktmmltd1zq7wqhsjjslwsm80000gn/T/opencode/s2a-review-459/probes/matrix/`).
   `run.sh` is self-contained: it authors, runs, and reports EVERY cell
-  (t 29, e 13, m 14, g 17, a 10; ids g01/g16/e01/e05 never allocated);
+  (t 29, e 13, m 14, g 18, a 10; ids g01/g16/e01/e05 never allocated);
   the pre-amendment receipts are preserved in
   `matrix-pre-amendment-backup/`. Current-implementation verdicts are
   traced against HEAD `2b3992c3`.
@@ -54,7 +55,7 @@ seam, 2 PRs):
 | sub-issue | content | cells | est. gross | deps |
 |-----------|---------|-------|-----------|------|
 | #462 S2a-1a — the @Target binding-resolution pass | parse-side scope facts (new collector class), the two-lane ladder + kind filter + per-scanner memoized index; API resolve(name) → RESOLVED/AMBIGUOUS/UNRESOLVED + evidence chain | the 56 t/e/m cells (assert binding outcomes) | ~1.9k | none |
-| #463 S2a-1b — the whole-argument-list validator + verdict | the F1 validator + the five-class verdict vocabulary + the entry-facing API; verdict assertions on the 56 + the g/a cells | the 27 g/a cells + verdict lines | ~1.1k | #462 merged |
+| #463 S2a-1b — the whole-argument-list validator + verdict | the F1 validator + the five-class verdict vocabulary + the entry-facing API; verdict assertions on the 56 + the g/a cells | the 28 g/a cells (incl. g20) + verdict lines | ~1.1k | #462 merged |
 | #464 S2a-2 — Universe sealed-admission core + permits | Universe core + permits machinery + its ODSR sealed cells + the 7 Universe consumer sites + wildcardPresent with its Universe consumers + the kind-matrix cells | its own DD | est. at DD | #463 merged |
 | #465 S2a-3 — the Suppliers supplier-lane predicate | hierarchyEdgesValid, direct-member arms, inherited gates + the 3 Suppliers consumer sites + wildcardPresent's Suppliers consumers + the Suppliers-predicate ODSR cells | its own DD | est. at DD | #464 merged |
 | #466 S2a-4 — TL12 + spelling/migration | TL12 rowEscapeDeclined + the spelling/migration cells + the stranded-hunk cross-check | its own DD | est. at DD | #464, #465 |
@@ -96,12 +97,12 @@ Per-site and per-hunk assignment (the split's contract):
 
 Derived: JLS 6.4.1/6.5/6.5.5.1 name resolution (axes 1a/1b/1c) × 9.7.1
 element-value grammar (axis 2) × 9.6.4.1/9.7.4 applicability (axis 3).
-**83 cells; 26 disagree (24 false DEFINITEs + 2 false retains); 57
+**84 cells; 27 disagree (25 false DEFINITEs + 2 false retains); 57
 agree.** Every current-side classification in the disagree census is
-PROBE-CONFIRMED (two `TargetCensusProbeTest` runs at throwaway
-worktrees of `2b3992c3`, pinned JDK: 10/10 ADMIT, then t26/e13 ADMIT
-and t27 RETAIN). Every verdict below is a verbatim receipt from the
-amended battery.
+PROBE-CONFIRMED (three `TargetCensusProbeTest` runs at throwaway
+worktrees of `2b3992c3`, pinned JDK: 10/10 ADMIT; t26/e13 ADMIT and
+t27 RETAIN; g20 ADMIT). Every verdict below is a verbatim receipt from
+the amended battery.
 
 ### 2.1 The demonstrated disagree list (14 discriminating RED cells — probe dir + receipt)
 
@@ -125,7 +126,7 @@ retains over legal Java:
 | N13 | m03 | wildcard static import `ElementType.*` | LEGAL (exit 0) | proven | retains (false retain, safe direction) |
 | N14 | g15 | parenthesized `(ElementType.TYPE_USE)` | LEGAL (exit 0) | proven | retains (`ParenthesizedTree` unhandled) |
 
-### 2.1b The derived-matrix extension (12 further false DEFINITEs — same holes at the rungs the reviews derived)
+### 2.1b The derived-matrix extension (13 further false DEFINITEs — same holes at the rungs and grammars the reviews derived)
 
 The closed loop's design ADMITS every one of these javac-REJECTED
 shapes — PROBE-CONFIRMED, not trace-derived: two scratch census runs
@@ -141,7 +142,7 @@ WBU:3778-3801 decides `Target` from single-type imports alone — no
 same-CU-member, inherited-member, or type-parameter consult;
 `unitImportsElementTypeTypeUse` PAI:378-391 reads imports only. The
 same holes as N1-N5/N11/N12 at other rungs. The fresh model re-derives
-all 83 cells regardless; this table fixes the census:
+all 84 cells regardless; this table fixes the census:
 
 | probe | shape | javac (pinned 17.0.21.1) | derived | closed-loop current |
 |-------|-------|--------------------------|---------|---------------------|
@@ -157,6 +158,7 @@ all 83 cells regardless; this table fixes the census:
 | m09 | inherited static field `TYPE_USE` vs single-static import | `an enum annotation value must be an enum constant` | reject | ADMITS |
 | t26 | type parameter named `Target` shadows the single-type import (JLS 6.4.1/6.3) | `non-static type variable Target cannot be referenced from a static context` + use-site `not applicable in this type context` | reject | ADMITS |
 | e13 | single-STATIC member-type `ElementType` import (the crossed arm, JLS 7.5.3) | `incompatible types: p2.Outer.ElementType cannot be converted to java.lang.annotation.ElementType` | reject | ADMITS |
+| g20 | duplicate elements `{TYPE_USE, TYPE_USE}` | `repeated annotation target` | reject | ADMITS (the existential TYPE_USE scan never checks duplicates — probe-confirmed, third census run) |
 
 ### 2.2 The rung × name coverage matrix (56 t/e/m pins: 20 disagree, 36 agreeing)
 
@@ -226,20 +228,22 @@ is §2.1's N5.
 | g17 | `true ? TYPE_USE : TYPE_USE` | reject | REJECTED-SHAPE (conditional — not an enum constant syntactically) |
 | g18 | duplicate `@Target` | reject | REJECTED-SHAPE (`Target` not repeatable) |
 | g19 | `value = {TYPE_USE}` | proven | assignment + array |
+| g20 | `{TYPE_USE, TYPE_USE}` duplicates | reject | REJECTED-SHAPE (`repeated annotation target`) |
 
 ### 2.3 The collapsed families + the derived kind asymmetry (load-bearing)
 
-- **F1 whole-argument-list well-formedness (N6-N10)**: one validator
-  over the full argument tree — **at least one** element resolving to
-  the real `java.lang.annotation.ElementType.TYPE_USE` constant, AND
-  **every** element an enum-constant reference resolving into the real
-  `java.lang.annotation.ElementType` — no `new`, no unknown element
-  name, no duplicates, no nested arrays, no mixed types, no
-  conditionals (g17: `true ? TYPE_USE : TYPE_USE` is rejected — not an
-  enum constant syntactically). The quantifier pair is load-bearing:
+- **F1 whole-argument-list well-formedness (N6-N10, g20)**: one
+  validator over the full argument tree — **at least one** element
+  resolving to the real `java.lang.annotation.ElementType.TYPE_USE`
+  constant, AND **every** element an enum-constant reference resolving
+  into the real `java.lang.annotation.ElementType` — no `new`, no
+  unknown element name, no duplicates (g20: `repeated annotation
+  target`), no nested arrays, no mixed types, no conditionals (g17:
+  `true ? TYPE_USE : TYPE_USE` is rejected — not an enum constant
+  syntactically). The quantifier pair is load-bearing:
   every-element alone makes `@Target({})` a vacuous PROVEN over
   javac-rejected source (g07), and at-least-one alone admits the
-  ill-formed lists (g05, g06, g09-g14, g17, g18).
+  ill-formed lists (g05, g06, g09-g14, g17, g18, g20).
 - **F2 the bare `ElementType` qualifier is binding-blind (N1-N5,
   e08-e10)**: the same JLS 6.4.1 ladder already built for `Target`,
   applied to `ElementType` — at every rung (inherited member e08,
@@ -343,8 +347,11 @@ ladder, weakest to strongest):
 4. inherited member types (cross-file, single level — the extends
    clause resolved per the AGENTS site filter; the FLPATH-5124
    residual bounds this rung);
-5. same-CU declared types and their member types at every nesting
-   depth (a declared member shadows an inherited one — JLS 6.4.1);
+5. same-CU types along the ANNOTATION'S ENCLOSING-SCOPE CHAIN — own
+   member types, then enclosing classes' member types (declared over
+   inherited, JLS 6.4.1), then CU top-level types — never every CU
+   member type globally (t19 is the control: another class's member
+   `Target` is out of scope and the on-demand supply admits);
 6. TYPE PARAMETERS (JLS 6.4.1: a type parameter shadows class and
    interface type names of the same name declared in the same
    compilation unit, inherited, or imported — t26 is the receipt).
@@ -394,6 +401,12 @@ An `@interface`'s `@Target` fact is TYPE_USE-PROVEN iff ALL of:
 - at least one element resolves to the real
   `java.lang.annotation.ElementType.TYPE_USE` constant.
 
+An `@interface` declaring NO `@Target` fact at all adjudicates
+REJECTED-BINDING (decided-absent at the FACT level — absent `@Target`
+licenses declaration contexts and no type contexts; a07/a08 are the
+receipts) — the five classes all describe an existing fact, and the
+no-fact shape joins decided-absent rather than minting a sixth class.
+
 Verdict vocabulary (each claims only what the model can know; the
 boundary rule: a member/qualifier the ladder DECIDED and found
 not-real is REJECTED-BINDING — N2/e02b/m02's field aliases live there
@@ -408,7 +421,7 @@ REJECTED-SHAPE):
   (unwalked on-demand packages — t09, the sole scan-vs-javac
   divergence cell; the degradation lane);
 - `REJECTED-SHAPE(reason)` — bindings real, argument list ill-formed
-  (N6-N10, g10-g14, g17, g18);
+  (N6-N10, g10-g14, g17, g18, g20);
 - `REJECTED-VALUE-SET(reason)` — well-formed list licensing no type
   context (g04, g07: no TYPE_USE element).
 
@@ -452,20 +465,20 @@ cells for it.
 
 ## 4. Cells
 
-- ONE cell per battery cell (83). Fixture = the probe's
+- ONE cell per battery cell (84). Fixture = the probe's
   `Decl.java`/`Use.java` transcribed verbatim (the probe dir pins the
   mapping by construction). **Two-layer assertion rule across the
   split**: #462's 56 t/e/m cells assert the per-name binding outcome
   (RESOLVED identity / AMBIGUOUS / UNRESOLVED, with the reason);
-  #463's 27 g/a cells assert the final derived verdict with its
+  #463's 28 g/a cells assert the final derived verdict with its
   reason class, AND #463 adds the derived-verdict assertion to each
   of the 56 existing fixtures (one verdict line per cell). t09
   asserts UNPROVEN-BINDING — the scan-side verdict — with its javac
   receipt cited in the cell.
-- The 26 §2.1/§2.1b rows are the discriminating cells; the §2.2
+- The 27 §2.1/§2.1b rows are the discriminating cells; the §2.2
   matrix's pins land grouped by axis family; the §2.2b grammar table's
   cells land one per row; each new-rung cell (t19-t27, e08-e13,
-  m09-m14, g19, a05-a09) is a pin.
+  m09-m14, g19, g20, a05-a09) is a pin.
 - Test class: NEW, model-level (the seam-harness scanner + the model's
   public API; no supplier-lane dependency). No edits to existing tests
   (the plan sanctions none).
@@ -486,7 +499,7 @@ cells for it.
   region class (r2); every binding claim carries its compile-truth
   premise — the probe's `Use.java` compiles ONLY under the claimed
   binding (r3).
-- The map: §2.1's 14 rows + §2.1b's 12 rows, §2.2's rung × name
+- The map: §2.1's 14 rows + §2.1b's 13 rows, §2.2's rung × name
   matrix (every cell named), §2.2b's grammar table (every row named),
   §2.3's five families, §2.4's applicability set. Location and
   observed result fill at GREEN / pre-push; a row holding a probe name
@@ -500,7 +513,9 @@ cells for it.
    review per `coderabbit-review-loop` — loop until no actionable
    findings; escalations are owner rulings.
 1. Owner ratification gate: the §1 five-PR chain (sub-issues
-   #462-#466 already cut) + the two model-slice ceilings.
+   #462-#466 already cut; **the #462/#463 bodies are amended to THIS
+   rev before any cut** — round-5 finding 1: the bodies as cut carry
+   the superseded rev-4 spec) + the two model-slice ceilings.
 2. **S2a-1a (#462)**: RED_01a — the 56 t/e/m cells against a compile
    stub of the ladder's seam; GREEN_01a — the collector + ladder +
    index, minimal; REFACTOR_01a — Form A, the restructuring DONE;
@@ -508,7 +523,7 @@ cells for it.
    recorded-0 in the ensemble form; PR opens; `@coderabbitai full
    review`; findings dispositioned before any merge (the owner
    merges).
-3. **S2a-1b (#463)**, after #462 merges: RED_01b — the 27 g/a cells +
+3. **S2a-1b (#463)**, after #462 merges: RED_01b — the 28 g/a cells +
    the verdict assertions against a validator stub on the real
    ladder; GREEN_01b; REFACTOR_01b; EVIDENCE_01b; topology; OCR gate;
    PR opens.
@@ -525,13 +540,16 @@ past one):
 
 - **#462 ceiling PROPOSED ~1.95k gross** (production ~800-900 incl.
   the collector class and the lint-baseline re-derivations; tests
-  ~1,050-1,150 for 56 cells + helpers). At ~97% of the 2k threshold —
-  the tightness is receipted: the 56 binding cells are the ladder's
-  entire truth table.
+  ~1,050-1,150 for 56 cells + helpers). The midpoint sums AT the
+  ceiling (850 + 1,100 = 1,950) and the upper ends can breach it
+  (900 + 1,150 = 2,050) — the stop-and-escalate rule governs any
+  breach, and the tightness is receipted: the 56 binding cells are
+  the ladder's entire truth table.
 - **#463 ceiling PROPOSED ~1.1k gross** (production ~350-450; tests
-  ~550-700 for 27 cells + the verdict lines on the 56).
-- Both component ranges sum under their ceilings at the midpoint;
-  any drift past a ceiling is STOP-and-escalate, never a finding to
+  ~550-700 for 28 cells — 17 g-cells plus g20 plus the 10 a-cells —
+  plus the verdict lines on the 56). Both ends sum under the ceiling
+  (400 + 625 = 1,025 < 1,100).
+- Any drift past a ceiling is STOP-and-escalate, never a finding to
   fix through.
 
 ## 7. Residuals (registered per PR, not waived)
