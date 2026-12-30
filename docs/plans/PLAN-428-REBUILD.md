@@ -321,10 +321,15 @@ t24/t25; the rung order per JLS 6.4.1/6.5/6.5.5.1 and the AGENTS
 ladder, weakest to strongest):
 
 1. on-demand imports — `java.lang` / `java.lang.annotation` checked
-   directly; walked scan-owned packages against the scan's
-   name-declaration sets; unwalked = unproven; ≥2 distinct walked
-   claimants across the consult = AMBIGUOUS (t08b);
-2. same-package top-level types (another CU);
+   directly; walked scan-owned packages against the javac facts of
+   their files, admitting only PUBLIC top-level types (a
+   package-private type of another package is no claimant, cr49); an
+   unwalked package, or a sibling that textually declares the name but
+   does not parse, = unproven (cr50); ≥2 distinct walked claimants
+   across the consult = AMBIGUOUS (t08b);
+2. same-package top-level types (another CU), read from the javac
+   facts (a unicode-escaped declaration folds, cr51; a name declared
+   in two files is poisoned and withholds, cr52);
 3. single-type and single-static imports — identical collapse
    (JLS 7.5.1/7.5.3; the crossed arm t27/e13 pins the collapse across
    import kinds), distinct claimants = AMBIGUOUS (t15); an import
@@ -334,14 +339,31 @@ ladder, weakest to strongest):
    globally — t19 is the control: another class's member `Target` is
    out of scope and the on-demand supply admits). Each owner
    completes before the next: its DECLARED member types, then its
-   INHERITED member types (cross-file, single level — the extends
-   clause resolved per the AGENTS site filter; the FLPATH-5124
-   residual bounds this rung; a failed or degraded superclass unit
-   withholds, cr44), then its TYPE PARAMETERS. Within one owner a
+   INHERITED member types (cross-file, single level; the FLPATH-5124
+   residual bounds this rung), then its TYPE PARAMETERS. The
+   supertype is the extends-clause superclass, or an interface's
+   FIRST direct superinterface (cr56), resolved by JLS 6.4.1
+   precedence: a member type of an enclosing class or a same-CU
+   top-level type (cr55, cr72), a single-type import (repeated
+   imports of one FQN are one supplier, cr73), the owner's package,
+   then the on-demand imports (public types only; a repeated
+   wildcard is one supplier, cr54). Only members javac INHERITS
+   (JLS 8.2) claim: never private (cr58), package-private only
+   within the supertype's package (cr57, cr59), protected and public
+   always (cr69). An unestablishable supertype withholds (UNPROVEN)
+   rather than fall through to a weaker rung: a failed or degraded
+   supertype unit (cr44), conflicting single-type imports (cr53), a
+   poisoned name (cr63), a single-static or static-on-demand
+   supplier (cr67, cr68), an explicit name no walked file declares
+   (cr61 — the JDK's `java.lang` and `java.lang.annotation` top-level
+   types are known a priori to declare no such member, cr62). Within one owner a
    member type, declared (cr29) or inherited (cr42), beats the type
    parameter — javac binds the member and the type-variable win is
    always a compile error; an inner owner's member type beats an
-   outer owner's type parameter;
+   outer owner's type parameter. A type parameter of an owner that
+   names a supertype is no decided claim (UNPROVEN, cr82): a member
+   type inherited through a supertype the model does not follow
+   (an implements clause, a deeper chain) shadows it;
 5. CU top-level types — the OUTERMOST same-CU scope, claimed after
    every owner of step 4 (they ride the end of the owner chain; an
    explicit check after the walk covers the default package, cr39);
@@ -358,18 +380,32 @@ leading name and the `TYPE_USE` member — the variable lane resolves
 FIRST; types never capture these positions, m10-m13):
 
 1. in-scope fields, own (m04, e11) then single-level inherited
-   (m09, e12) — beat imports by construction (N12: `an enum
-   annotation value must be an enum constant`);
+   (m09, e12; inherited per JLS 8.2 — cr60, cr70) — beat imports by
+   construction (N12: `an enum annotation value must be an enum
+   constant`);
 2. single-static imports — identical collapse (m07), distinct
    claimants = AMBIGUOUS (m06), field aliases resolve not-real
-   (m02 REJECTED-BINDING);
+   (m02 REJECTED-BINDING); a holder supplies its ACCESSIBLE static
+   members: public, or non-private when the importing unit shares the
+   holder's package (JLS 6.6.1 — cr64, cr65; cr66, cr71 the
+   inaccessible controls). An import through a holder that names a
+   supertype also imports the members the holder INHERITS (JLS
+   7.5.3/7.5.4), which the supply does not follow: a holder that does
+   not itself declare the name withholds (cr77, cr78; cr81 the
+   declaring control);
 3. static-on-demand imports (m03 LEGAL for the real enum, m14
-   REJECTED-BINDING for a user enum);
+   REJECTED-BINDING for a user enum), the same accessibility and
+   unfollowed-supertype rules (cr79, cr80);
 4. type rules as the FALLBACK lane — the qualifier's leading name
    resolves as an expression name first, then falls to the
    type-position lane (g02's `ElementType.TYPE_USE`: no field, so the
    import-supplied type qualifies its member); decided-absent at both
    lanes = UNRESOLVED (e07, m05).
+
+At the QUALIFIER position an expression-lane claim names a VARIABLE
+(a static-imported field joins the in-scope and inherited fields), so
+the member derivation never reads it as a type: `f.TYPE_USE` is no enum
+constant reference and the member is UNRESOLVED (cr47, cr48).
 
 A scan-decidable ambiguity at ANY rung of either lane maps to
 REJECTED-BINDING (javac-accurate — t08b, e09b, t15, m06 are all
@@ -530,50 +566,16 @@ The model slice's register (#462/#463):
 - g13's javac crash is the shape's receipt (§2.4) — the model's
   grammar rejection stands on JLS 9.7.1, not on the crash.
 
-Supplier machinery (#470 — docs/design/binding-001): the inherited and
-on-demand supplier consults of `TargetBindingSources` carry these gaps:
-
-- the inherited rungs apply no access check to inherited member types
-  or package-private fields across packages;
-- an interface owner's `extends` entries and superinterfaces are
-  unfollowed (A4's E5 default: UNPROVEN);
-- the superclass arm collapses neither repeated nor conflicting
-  single-type/on-demand suppliers, ignores static-on-demand
-  suppliers, resolves no lexical superclass name (a member type of an
-  enclosing class), and reads a poisoned superclass FQN (`Base`
-  declared twice across roots) as NO superclass while the holder arms
-  abstain on the same poison (A4);
-- `samePackageClaim` treats duplicate same-package top-level
-  declarations as one claimant instead of withholding on the poisoned
-  name;
-- the type-parameter rung's `type-parameter` identity (real=false) is
-  a fabricated identity when the member is really inherited through a
-  supertype the model never follows — an `implements` clause, a
-  multi-level chain, an interface owner's `extends` (javac binds the
-  inherited member in all three);
-- the same-package and on-demand claimant lanes read the scanner's
-  TEXTUAL declaration names (`packageTopLevelDeclarations`,
-  `topLevelFiles`), so a sibling file declaring `@interface
-  Tar\u0067et` (JLS 3.3 — javac folds the escape) is invisible and the
-  on-demand `java.lang.annotation.Target` binds real=true where javac
-  binds the sibling's `p.Target`; a compile-invalid reshaped sibling
-  (`package q; package p;`) keeps the wrong package. The fix is to
-  take top-level names from the javac facts' `types()` and consult
-  `untrusted` for sibling units;
-- the static-on-demand field supply ignores same-package package-private
-  static fields (A2), and its type-supply twin —
-  `accessibleStaticMemberType` is PUBLIC-only — misses a same-package
-  package-private or protected static member type for a single-static
-  or static-on-demand import (A2);
-- a single-static import through a SUBTYPE holder (`import static
-  p2.Sub.Target`, `Target` declared in `Sub`'s superclass or
-  superinterface) finds no member in the holder's own declarations and
-  falls through to the on-demand supply (A4's E5 default applied to the
-  static-import holder: UNPROVEN when the holder has an unfollowed
-  extends clause);
-- on-demand package imports count package-private top-level types of
-  another package as claimants (the scanner's `TypeInfo` carries no
-  modifiers).
+Supplier machinery (#470 — docs/design/binding-001): the inherited
+rungs follow ONE supertype level. An unfollowed supertype clause at
+the inherited member-type and field rungs falls through to the weaker
+rungs where javac binds the inherited member — a multi-level chain
+(the superclass itself extends another type), a class owner's
+`implements` clauses, an interface owner's superinterfaces after the
+first, a superclass reference qualified by a nested type. A4's E5
+default (UNPROVEN on any unfollowed clause) is the routed policy; the
+static-import holders (cr77-cr81) and the type-parameter rung (cr82)
+already follow it.
 
 Accepted limits:
 
