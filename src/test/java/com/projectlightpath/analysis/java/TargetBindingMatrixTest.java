@@ -126,6 +126,13 @@ final class TargetBindingMatrixTest {
       cr80|TYPE_USE|-|a static-on-demand supplier's supply is unestablishable
       cr81|Target|p2.Sub.Target|the on-demand import supplies
       cr82|Target|-|the type parameter of p.MarkHolder is unestablishable
+      cr83|Target|p.Target|the same-package top-level declaration claims
+      cr84|Target|p.Target|the same-package top-level declaration claims
+      cr85|Target|p.Base.Target|the single-level inherited member type
+      cr86|Target|p1.Base.Target|the single-level inherited member type
+      cr87|Target|-|has an unestablishable superclass supply
+      cr88|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr89|Target|-|an on-demand package's supply is unestablishable
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1225,6 +1232,58 @@ final class TargetBindingMatrixTest {
       throws IOException {
     assertBinding("cr82", "Target", UNPROVEN, false,
         probe("cr82", "Target"));
+  }
+
+  /** CR83: a same-package sibling whose package clause is unicode-escaped (`package \u0070;`, JLS 3.3) is in package p — the scanner's textual package misses it, so its `Target` must still claim over the on-demand real annotation. */
+  @Test
+  void cr83EscapedPackageClauseSiblingClaims() throws IOException {
+    assertBinding("cr83", "Target", RESOLVED, false,
+        probe("cr83", "Target"));
+  }
+
+  /** CR84: the escaped-keyword twin (`pac\u006bage p;`) — the scanner sees no package clause at all. */
+  @Test
+  void cr84EscapedPackageKeywordSiblingClaims() throws IOException {
+    assertBinding("cr84", "Target", RESOLVED, false,
+        probe("cr84", "Target"));
+  }
+
+  /** CR85: a same-package superclass declared with a unicode-escaped name (`class B\u0061se`) is found by the javac-folded name — its member type binds over the on-demand real annotation. */
+  @Test
+  void cr85EscapedNameSamePackageSuperclassResolves()
+      throws IOException {
+    assertBinding("cr85", "Target", RESOLVED, false,
+        probe("cr85", "Target"));
+  }
+
+  /** CR86: a same-package superclass file whose package clause is unicode-escaped (`package p\u0031;`) is in the unit's package. */
+  @Test
+  void cr86EscapedPackageSuperclassFileResolves() throws IOException {
+    assertBinding("cr86", "Target", RESOLVED, false,
+        probe("cr86", "Target"));
+  }
+
+  /** CR87: an enclosing class's INHERITED member type supplies the owner's superclass name (JLS 8.5) — javac binds P.Base.Target; the lexical arm reads declared members only, so a supertype-bearing enclosing class that does not declare the name withholds. */
+  @Test
+  void cr87EnclosingClassInheritedSuperclassNameWithholds()
+      throws IOException {
+    assertBinding("cr87", "Target", UNPROVEN, false,
+        probe("cr87", "Target"));
+  }
+
+  /** CR88: a single-type import of a java.lang superclass shadows a same-package type of that name — the JDK's superclass supplies nothing, never the package's lookalike. */
+  @Test
+  void cr88JavaLangImportShadowsSamePackageLookalike()
+      throws IOException {
+    assertBinding("cr88", "Target", RESOLVED, true,
+        probe("cr88", "Target"));
+  }
+
+  /** CR89: a sibling in an on-demand package that does not parse (unterminated body) is an unreadable supply — withhold, with no dependence on the scanner's textual type list. */
+  @Test
+  void cr89UnterminatedOnDemandSiblingWithholds() throws IOException {
+    assertBinding("cr89", "Target", UNPROVEN, false,
+        probe("cr89", "Target"));
   }
 
   // ------------------------------------------------------------------
