@@ -428,7 +428,6 @@ final class TargetBindingSources {
    * innermost scope's inherited member beats the imports, so an
    * undecidable inheritance poisons the resolution.
    */
-
   static TargetBindingResolver.Binding inheritedMemberTypeClaimForOwner(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
       String owner, String spelling) {
@@ -472,7 +471,6 @@ final class TargetBindingSources {
    * extends clause). An unestablishable supertype supply WITHHOLDS
    * (UNPROVEN).
    */
-
   static TargetBindingResolver.Binding inheritedFieldClaimForOwner(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
       String owner, String spelling) {
@@ -550,7 +548,6 @@ final class TargetBindingSources {
    * name (the file's primary name is wrong for a secondary top-level
    * type).
    */
-
   private static SuperclassResolution superclassFactsOf(
       TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
       PermitsAstIndex.TypeFacts ownerType) {
@@ -661,7 +658,6 @@ final class TargetBindingSources {
    * fails the lookup and withholds (the abstain direction) — the raw
    * render is never regex-parsed (javac is the only parser here).
    */
-
   private static String cleanSupertypeName(
       List<PermitsAstIndex.SupertypeEntry> entries, String rawClause) {
     if (entries.isEmpty()) {
@@ -683,51 +679,16 @@ final class TargetBindingSources {
    * unwalked user package, and a static-on-demand supplier that
    * declares the name or cannot be read, withhold.
    */
-
   private static SuperclassResolution onDemandSuperclass(
       TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
       String extendsName) {
     Set<String> claimants = new LinkedHashSet<>();
     for (PermitsAstIndex.ImportFact fact : unit.imports()) {
-      if (fact.errorSentinel() || !fact.onDemand()) {
-        continue;
-      }
-      if (fact.staticImport()) {
-        // A static-on-demand import can supply a member TYPE (JLS
-        // 7.5.4): the supply is not followed, so a supplier that
-        // declares the name — or cannot be read — withholds.
-        Set<String> supplied = new LinkedHashSet<>();
-        if (staticOnDemandTypeSupply(index, fact, extendsName,
-            unit.scope().packageName(), supplied) == Supply.UNWALKED
-            || !supplied.isEmpty()) {
-          return SuperclassResolution.UNESTABLISHABLE;
-        }
-        continue;
-      }
-      String importedPackage = fact.qualifiedName();
-      if (("java.lang".equals(importedPackage)
-          || "java.lang.annotation".equals(importedPackage))
-          && !packageWalked(index, importedPackage)) {
-        // A priori: the JDK's java.lang declares no class
-        // superclass whose members name the three provability
-        // spellings, and java.lang.annotation's only two types (the
-        // Target @interface and the ElementType enum) cannot be a
-        // class superclass — no supply for the inherited rungs. A
-        // WALKED user file in those packages rides the walked arm
-        // below (the split-package policy stays a documented
-        // residual); other JDK/third-party packages withhold
-        // conservatively.
-        continue;
-      }
-      if (!packageWalked(index, importedPackage)) {
+      if (!fact.errorSentinel() && fact.onDemand()
+          && onDemandSupplierWithholds(index, unit, fact, extendsName,
+              claimants)) {
         return SuperclassResolution.UNESTABLISHABLE;
       }
-      PackageSupply supply = packageSupply(index, importedPackage,
-          extendsName, true);
-      if (supply.unestablishable() != null) {
-        return SuperclassResolution.UNESTABLISHABLE;
-      }
-      claimants.addAll(supply.claimants());
     }
     if (claimants.size() > 1) {
       // Two distinct walked on-demand suppliers: javac-ambiguous —
@@ -739,11 +700,51 @@ final class TargetBindingSources {
   }
 
   /**
+   * One on-demand import's consult for a supertype name: true when
+   * its supply cannot be decided (withhold), else any walked claimant
+   * joins {@code claimants}.
+   */
+  private static boolean onDemandSupplierWithholds(
+      TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
+      PermitsAstIndex.ImportFact fact, String extendsName,
+      Set<String> claimants) {
+    if (fact.staticImport()) {
+      // A static-on-demand import can supply a member TYPE (JLS
+      // 7.5.4): the supply is not followed, so a supplier that
+      // declares the name — or cannot be read — withholds.
+      Set<String> supplied = new LinkedHashSet<>();
+      return staticOnDemandTypeSupply(index, fact, extendsName,
+          unit.scope().packageName(), supplied) == Supply.UNWALKED
+          || !supplied.isEmpty();
+    }
+    String importedPackage = fact.qualifiedName();
+    boolean walked = packageWalked(index, importedPackage);
+    if (!walked && ("java.lang".equals(importedPackage)
+        || "java.lang.annotation".equals(importedPackage))) {
+      // A priori: the JDK's java.lang declares no class superclass
+      // whose members name the three provability spellings, and
+      // java.lang.annotation's only two types (the Target @interface
+      // and the ElementType enum) cannot be a class superclass — no
+      // supply for the inherited rungs. A WALKED user file in those
+      // packages rides the walked arm below (the split-package
+      // policy stays a documented residual); other JDK/third-party
+      // packages withhold conservatively.
+      return false;
+    }
+    if (!walked) {
+      return true;
+    }
+    PackageSupply supply = packageSupply(index, importedPackage,
+        extendsName, true);
+    claimants.addAll(supply.claimants());
+    return supply.unestablishable() != null;
+  }
+
+  /**
    * The supertype named by a top-level FQN: a poisoned name (declared
    * in two roots) is unestablishable, a walked file resolves, and an
    * absent one withholds when the name was EXPLICIT.
    */
-
   private static SuperclassResolution resolvedByFqn(
       TargetBindingScanIndex index, String fqn, boolean explicit) {
     if (index.poisonedFqns.contains(fqn)) {
