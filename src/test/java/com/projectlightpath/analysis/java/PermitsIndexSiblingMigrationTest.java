@@ -461,7 +461,8 @@ final class PermitsIndexSiblingMigrationTest {
     Path root = root("sibling-extends-array");
     write(root, "demo/Usage.java",
         inferredOver("sealed class Base",
-            "class Sib extends Base[] {}"));
+            "interface SI {}",
+            "class Sib extends Base[] implements SI {}"));
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         seam("sibling-extends-array", root, "demo.Usage", "Path")
