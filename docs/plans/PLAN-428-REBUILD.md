@@ -357,13 +357,12 @@ unit:
   trees, spellings, positions), collected recursively into member
   types (transplant shape: the reference `collectAnnotationTargets`
   recursion);
-- imports: main's `ImportFact` (static/on-demand/sentinel), EXTENDED
-  with `supplyUnestablishable` (the escape-folded and unterminated-
-  star sentinel shapes, computed at parse) — see §3.6. The binding
-  pass withholds the WHOLE unit's `@Target` binding (UNPROVEN) on
-  ANY error-sentinel import, `supplyUnestablishable` or not: a
-  sentinel's name is erased, so it could supply the spelling at any
-  rung (cr12, cr22, cr23).
+- imports: main's `ImportFact` (static/on-demand/sentinel), reused
+  UNCHANGED. The binding pass withholds the WHOLE unit's `@Target`
+  binding (UNPROVEN) on ANY error-sentinel import: a sentinel's name
+  is erased, so it could supply the spelling at any rung (cr12, cr22,
+  cr23). The catch-all below covers every recovery shape without a
+  sentinel.
 
 **Degrade the scope facts, never the parse** (the reference's CR
 5090501674 lesson, commit be1b042b): main's `parse()` (PAI:243-251)
@@ -372,8 +371,21 @@ withholds the WHOLE unit's parse facts on a collector RuntimeException
 DEGRADED scope (`TargetScopeFacts.DEGRADED`), so a g13-shaped tree
 keeps the unit's parse facts (types, imports, permits). A failed
 scope walk withholds the `@Target` BINDING for the unit (UNPROVEN —
-no use in the unit is decidable; deliberate, pinned by cr4); it never
-withholds the unit's parse facts.
+no use in the unit is decidable; deliberate); it never withholds the
+unit's parse facts. The same degrade fires on ANY javac ERROR
+diagnostic over the unit (`PermitsAstIndex.parseUnit`): javac's
+recovery reshapes the tree in ways no per-shape sentinel enumerates —
+imports dropped after a stray statement or a type declaration or
+behind a BOM, an erroneous package clause, any body error (cr30-cr34,
+javac-checked). This is javac's own verdict, not a hand-rolled shape
+list (AGENTS.md parser selection). Blast radius: a unit with any
+syntax error — including syntax newer than the running JDK's source
+level — withholds its `@Target` binding; the resolver has no consumer
+until #464, and abstention is the safe direction. Determinism: cr4's
+fixture overflows javac's parser only at the default 1 MB stack (it
+turns red at 3 MB+), so the unit-level gate is pinned by the syntax-
+error cells (cr30-cr34) and the degraded-holder cells (cr36-cr38),
+which do not depend on stack size.
 
 ### 3.2 The binding-resolution pass (new class; named at RED_01a)
 
@@ -525,10 +537,10 @@ cells for it.
 
 ### 3.6 Option-selection ledger (the addition budget's per-decision rows)
 
-- **REUSE, EXTENDED**: main's `ImportFact` (the review rounds added
-  `supplyUnestablishable` — the escape-folded and unterminated-star
-  sentinel withhold, computed at parse — plus a six-arg test-seam
-  constructor; the reference's field set otherwise); the reference's
+- **REUSE**: main's `ImportFact` UNCHANGED (a review round added a
+  `supplyUnestablishable` flag and a hand-rolled source scan; no rung
+  read it, and the unit-level syntax-error degrade replaced it — both
+  removed, REFACTOR_472_CR8); the reference's
   `WeakHashMap` index pattern; the entry-side `@Mark` name ladder +
   the 10 consumer call-site contracts (transplant with #464/#465);
   the CR 5090501674 degrade-the-scope-facts fix shape (binding
@@ -607,7 +619,11 @@ cells for it.
 All 61 cells live in `TargetBindingMatrixTest` and were observed
 green at the rebased HEAD `49b83230` (the cells run 61/61, zero
 failures; `make adapter-test` BUILD SUCCESS across all lanes;
-`make java-lint` PASS under the pinned JDK 17.0.21.1):
+`make java-lint` PASS under the pinned JDK 17.0.21.1). The review
+rounds then added the regression cells cr1-cr41 and the CONTRACT
+table (identity and deciding-rung evidence per binding); at c92ac02f
+the class runs 121 tests (80 named + the 41-row agreeing lane), the
+counts below being the original 61-cell baseline:
 
 - **The 22 named discriminating cells** (§2.1's N1-N12 +
   §2.1b's t/e/m extension rows): `n1UserEnumElementTypeImportResolvesNotReal`,
@@ -694,7 +710,14 @@ Budget (RULED; stop-and-escalate on breach, never fix past one):
   ~904 + tests 309 + fixtures 534); the plan-stage and pre-push checks
   are ENFORCED: any drift past the ruled ceiling is stop-and-escalate,
   never a fix through.
-- **BREACH, escalated and ruled (owner, 2026-12-30)**: the measured\n  gross is **3,413** at f8c8b60b (production 1,679 + test Java 810 +\n  fixtures 924), 95% over the ruled ceiling — 2,198 at PR open, then\n  the CodeRabbit rounds (cr1-cr28 cells, the ladder/sources fixes, the\n  contract table: +244 gross across the CR4-CR7 batches, production\n  +25).
+- **BREACH, escalated and ruled (owner, 2026-12-30)**: the measured
+  gross is **3,551** at c92ac02f (production 1,634 + test Java 923 +
+  fixtures 994), 103% over the ruled ceiling — 2,198 at PR open, then
+  the CodeRabbit rounds and the pre-push sweeps (cr1-cr41 cells, the
+  ladder/sources fixes, the contract table). The CR8 batch is
+  production net NEGATIVE (-45: the dead `supplyUnestablishable` scan
+  removed, the unit-level syntax-error degrade added) with tests +113
+  and fixtures +70.
   The estimate's production figure (~904) is superseded by the
   measured 1,659. Owner ruling: PROCEED and record the overage here
   — no further split mid-review (AGENTS: never
@@ -718,7 +741,8 @@ The model slice's register (#462/#463):
   direction; transfers from #459's register).
 - External on-demand packages withhold (t09 — contents
   unestablishable); the degradation lane (import facts not
-  authoritative) withholds.
+  authoritative) withholds, and the resolver itself degrades on any
+  javac syntax error in the unit (§3.1).
 - Constant-shaped arguments from EXTERNAL types stay unproven
   (retain); scan-owned field aliases are REJECTED-BINDING (N2's
   family — the ladder decided the member/qualifier and found it
@@ -746,10 +770,28 @@ The model slice's register (#462/#463):
   `samePackageClaim` treats duplicate same-package top-level
   declarations as one claimant instead of withholding on the poisoned
   name (#470's poison-blindness item); the static-on-demand field supply
-  ignores same-package package-private static fields (A2); and
+  ignores same-package package-private static fields (A2) and the
+  type-supply twin — `accessibleStaticMemberType` is PUBLIC-only, so a
+  same-package package-private or protected static member type misses
+  a single-static or static-on-demand import (A2, pre-push sweep
+  2026-12-30); a single-static import through a SUBTYPE holder
+  (`import static p2.Sub.Target`, `Target` declared in `Sub`'s
+  superclass or superinterface) finds no member in the holder's own
+  declarations and falls through to the on-demand supply (A4's E5
+  default applied to the static-import holder: UNPROVEN when the
+  holder has an unfollowed extends clause); and
   on-demand package imports count package-private top-level types of
   another package as claimants (the scanner's `TypeInfo` carries no
   modifiers).
+- Accepted, with receipts (pre-push sweep, 2026-12-30): `TargetUse`
+  retains javac's annotation tree, so a unit with a `@Target`-annotated
+  `@interface` holds roughly 276 KB of javac name table in the
+  per-scanner facts cache — the cache policy is the consumer's (#464);
+  the collector's `lastSegment`/`leadingName`/`trailingName` split the
+  javac-NORMALIZED `Tree.toString()` of an identifier or member-select
+  (no regex over source text), and every shape that reaches them with
+  anything else is javac-rejected and resolves UNPROVEN/UNRESOLVED
+  (read from the resolver; no false DEFINITE found).
 - g13's javac crash is the shape's receipt (§2.4) — the model's
   grammar rejection stands on JLS 9.7.1, not on the crash.
 - The ladder (#462) is consumer-less until #464/#465 wire the sites
