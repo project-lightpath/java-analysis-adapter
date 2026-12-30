@@ -357,8 +357,13 @@ unit:
   trees, spellings, positions), collected recursively into member
   types (transplant shape: the reference `collectAnnotationTargets`
   recursion);
-- imports: main's `ImportFact` (static/on-demand/sentinel) reused
-  unchanged.
+- imports: main's `ImportFact` (static/on-demand/sentinel), EXTENDED
+  with `supplyUnestablishable` (the escape-folded and unterminated-
+  star sentinel shapes, computed at parse) — see §3.6. The binding
+  pass withholds the WHOLE unit's `@Target` binding (UNPROVEN) on
+  ANY error-sentinel import, `supplyUnestablishable` or not: a
+  sentinel's name is erased, so it could supply the spelling at any
+  rung (cr12, cr22, cr23).
 
 **Degrade the scope facts, never the parse** (the reference's CR
 5090501674 lesson, commit be1b042b): main's `parse()` (PAI:243-251)
@@ -739,8 +744,12 @@ The model slice's register (#462/#463):
   or package-private fields across packages (A4); an interface owner's
   `extends` entries and superinterfaces are unfollowed (A4's E5
   default: UNPROVEN); the superclass arm collapses neither repeated
-  nor conflicting single-type/on-demand suppliers and ignores
-  static-on-demand suppliers (A4); the static-on-demand field supply
+  nor conflicting single-type/on-demand suppliers, ignores
+  static-on-demand suppliers, and resolves no lexical superclass
+  name (a member type of an enclosing class) (A4);
+  `samePackageClaim` treats duplicate same-package top-level
+  declarations as one claimant instead of withholding on the poisoned
+  name (#470's poison-blindness item); the static-on-demand field supply
   ignores same-package package-private static fields (A2); and
   on-demand package imports count package-private top-level types of
   another package as claimants (the scanner's `TypeInfo` carries no
