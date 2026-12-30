@@ -150,10 +150,31 @@ final class PermitsAstIndex {
    * ImportTree.isStatic(), onDemand structural (the member-select IS
    * the star, never a string endsWith), errorSentinel for the <error>
    * shapes (keyword-dot, escaped keyword) — fail-closed, both probes.
+   * {@code supplyUnestablishable} marks the sentinel shapes whose
+   * supply javac MIGHT still honor but the model cannot decide: a
+   * unicode-escape slice (JLS 3.3 folds before lexing — the folded
+   * name is textually unknowable) or an unterminated star (the
+   * missing-semicolon shape; the established sentinelSupplies
+   * retain, widened to the type lane). The rungs withhold on it —
+   * UNPROVEN, never a decided claim.
    */
   record ImportFact(
       boolean staticImport, String qualifiedName, boolean onDemand,
-      boolean errorSentinel, long start, long end) {
+      boolean errorSentinel, long start, long end,
+      boolean supplyUnestablishable) {
+
+    /**
+     * The six-arg shape (the hand-built test seams): the
+     * supply-unestablishable flag is parse-derived (the source slice
+     * is out of scope at the seams) — hand-built facts are never
+     * unestablishable.
+     */
+    ImportFact(boolean staticImport, String qualifiedName,
+        boolean onDemand, boolean errorSentinel, long start,
+        long end) {
+      this(staticImport, qualifiedName, onDemand, errorSentinel,
+          start, end, false);
+    }
 
     /**
      * A type-on-demand package import: on-demand, non-static (a static
@@ -332,13 +353,53 @@ final class PermitsAstIndex {
         // nor an in-span diagnostic — no legal identifier contains
         // '<', so a rendered error fragment fails closed here.
         || name.indexOf('<') >= 0;
+    boolean supplyUnestablishable =
+        unestablishableSupply(source, errorSentinel, start);
     return new ImportFact(imp.isStatic(), errorSentinel ? "" : name,
         !errorSentinel && imp.getQualifiedIdentifier() != null
             && imp.getQualifiedIdentifier().getKind()
                 == Tree.Kind.MEMBER_SELECT
             && ((MemberSelectTree) imp.getQualifiedIdentifier())
                 .getIdentifier().contentEquals("*"),
-        errorSentinel, start, end);
+        errorSentinel, start, end, supplyUnestablishable);
+  }
+
+  /**
+   * A sentinel whose supply is unestablishable: a unicode-escape
+   * slice (JLS 3.3 folds BEFORE lexing — the import
+   * {@code p.\u0054arget} IS {@code p.Target} to javac, but the
+   * folded name is textually unknowable) or an unterminated star
+   * (the missing-semicolon shape; the established sentinelSupplies
+   * retain, widened to the type lane). The TREE span can end early
+   * (javac's ErroneousTree recovery truncates at the error —
+   * {@code import p.\u0063lass;} spans only {@code import p.}), so
+   * the scan covers the import's FULL source line: start to the
+   * terminating ';' or line end, whichever first (probed: the
+   * folded-keyword sentinel's escape sits past the tree's end). The
+   * rungs abstain on it — UNPROVEN, never a decided claim.
+   */
+  private static boolean unestablishableSupply(
+      String source, boolean errorSentinel, long start) {
+    if (!errorSentinel || start < 0 || start >= source.length()) {
+      return false;
+    }
+    int scanEnd = (int) start;
+    while (scanEnd < source.length()
+        && source.charAt(scanEnd) != ';'
+        && source.charAt(scanEnd) != '\n') {
+      scanEnd++;
+    }
+    if (scanEnd < source.length()
+        && source.charAt(scanEnd) == ';') {
+      scanEnd++;
+    }
+    String slice = source.substring((int) start, scanEnd);
+    if (slice.indexOf("\\u") >= 0) {
+      return true;
+    }
+    String stripped = slice.replaceAll("\\s+", "")
+        .replaceAll("/\\*.*?\\*/", "");
+    return stripped.contains(".*") && !stripped.endsWith(";");
   }
 
   /** True when the source slice [start,end) terminates a completed

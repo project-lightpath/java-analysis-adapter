@@ -60,7 +60,12 @@ final class TargetBindingResolver {
   private static final Set<String> REAL_ELEMENT_TYPE_CONSTANTS =
       Set.of("TYPE", "FIELD", "METHOD", "PARAMETER", "CONSTRUCTOR",
           "LOCAL_VARIABLE", "ANNOTATION_TYPE", "PACKAGE",
-          "TYPE_PARAMETER", "TYPE_USE");
+          "TYPE_PARAMETER", "TYPE_USE", "MODULE", "RECORD_COMPONENT");
+
+  /** The real ElementType's constants — package-visible for the consults. */
+  static Set<String> realElementTypeConstants() {
+    return REAL_ELEMENT_TYPE_CONSTANTS;
+  }
 
   /**
    * Resolves {@code spelling} per §3.2's two lanes — the single-use
@@ -72,10 +77,14 @@ final class TargetBindingResolver {
    */
   static Binding resolve(SourceMetadataScanner scanner,
       PermitsAstIndex.UnitFacts unit, String spelling) {
-    if (unit.scope().degraded()) {
+    if (unit.parseFailed() || unit.scope().degraded()) {
       return new Binding(Outcome.UNPROVEN, null, false,
-          "the unit's scope collection degraded — the @Target use"
-              + " is unestablishable, never decided-absent");
+          "the unit's parse or scope collection degraded — the"
+              + " @Target use is unestablishable, never decided-absent");
+    }
+    Binding withheld = foldedImportWithhold(unit);
+    if (withheld != null) {
+      return withheld;
     }
     TargetUse use = findUse(unit.scope().targetUses(), spelling);
     if (use == null) {
@@ -98,10 +107,14 @@ final class TargetBindingResolver {
    */
   static Binding resolve(SourceMetadataScanner scanner,
       PermitsAstIndex.UnitFacts unit, TargetUse use, String spelling) {
-    if (unit.scope().degraded()) {
+    if (unit.parseFailed() || unit.scope().degraded()) {
       return new Binding(Outcome.UNPROVEN, null, false,
-          "the unit's scope collection degraded — the @Target use"
-              + " is unestablishable, never decided-absent");
+          "the unit's parse or scope collection degraded — the"
+              + " @Target use is unestablishable, never decided-absent");
+    }
+    Binding withheld = foldedImportWithhold(unit);
+    if (withheld != null) {
+      return withheld;
     }
     if (spelling.equals(use.targetSpelling())) {
       return TargetBindingLadder.typeLane(scanner, unit, use, spelling,
@@ -120,7 +133,8 @@ final class TargetBindingResolver {
     }
     Binding expression = TargetBindingLadder.expressionLane(scanner,
         unit, use, spelling,
-        qualifier ? REAL_ELEMENT_TYPE : REAL_TYPE_USE);
+        qualifier ? REAL_ELEMENT_TYPE
+            : REAL_ELEMENT_TYPE + "." + spelling);
     if (expression != null) {
       return expression;
     }
@@ -160,6 +174,16 @@ final class TargetBindingResolver {
                   + " qualifier");
         }
         if (isUserTypeQualifier(identity)) {
+          // An UNWALKED user qualifier's member supply is
+          // unestablishable — the scan cannot know what the external
+          // type declares, so the member withholds (the t09 abstain
+          // discipline), never a decided not-real claim.
+          if (!TargetBindingScanIndex.indexOf(scanner)
+              .typeWalked(identity)) {
+            yield new Binding(Outcome.UNPROVEN, null, false,
+                "the qualifier " + identity + " is not walked —"
+                    + " its member supply is unestablishable");
+          }
           yield new Binding(Outcome.RESOLVED,
               identity + "." + memberSpelling, false,
               "the qualified member binds through its"
@@ -190,6 +214,28 @@ final class TargetBindingResolver {
         && !identity.startsWith("field ")
         && !identity.startsWith("type-parameter ")
         && !identity.startsWith("java.lang.");
+  }
+
+  /**
+   * The unestablishable-import withhold: JLS 3.3 folds unicode
+   * escapes BEFORE lexing (an escape-carrying import IS a legal
+   * supply javac can resolve, but the folded name is textually
+   * unknowable), and an unterminated star is javac's
+   * missing-semicolon recovery shape (the established
+   * sentinelSupplies retain). Any such import makes the unit's
+   * import supply unestablishable: UNPROVEN, never a decided claim.
+   */
+  private static Binding foldedImportWithhold(
+      PermitsAstIndex.UnitFacts unit) {
+    for (PermitsAstIndex.ImportFact fact : unit.imports()) {
+      if (fact.supplyUnestablishable()) {
+        return new Binding(Outcome.UNPROVEN, null, false,
+            "an escape-folded or unterminated-star import could"
+                + " supply the name — the supply is unestablishable"
+                + " textually (JLS 3.3 folds before lexing)");
+      }
+    }
+    return null;
   }
 
   private static TargetUse findUse(

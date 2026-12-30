@@ -245,6 +245,11 @@
         "classification": "maintainability",
         "fingerprint": "89b597f79f56e0343d774a8253053d26d597e713120365c29a974745ed9d0e89",
         "rationale": "#320 (T-5 of the #264 decomposition): WildcardBindingSuppliers' prefixHierarchyKindResolving - the prefix hierarchy kind consult (the single-static tri-state's resolution walk; the same one-consult-surface receipt as the class entry). CC 18, first baselined at the #439 CR1 round's re-derivation pass: the method is UNTOUCHED by the round (a pre-existing metric; the prior baseline carried only the class-level entry - this fills the gap the round's fingerprint recomputation exposed). Re-derived at cyclomatic 19 over the round-20 superclass belt (the isEmpty gate dropped; the cognitive-20 finding retired by the same change). Supersedes the pre-belt row."
+      },
+      {
+        "classification": "maintainability",
+        "fingerprint": "8bdf10ace0f131e3a9a8f3c6d2e31ebf3d7e4ce418ac6540d677e677fb398ec7",
+        "rationale": "#472 CR1 round (the folded-sentinel withhold, finding F16): the GodClass metric crossed (WMC 103) through the parse-side supply consult (unestablishableSupply, extracted to its own method per the complexity gate) plus the ImportFact record's supplyUnestablishable field and its six-arg test-seam constructor. The class is the single parse-index surface (the fail-closed facts records + the parse hook) - one contract, one surface; a split mid-review is an artificial shard and rides the #462b candidate list."
       }
     ],
     "includeTests": false,

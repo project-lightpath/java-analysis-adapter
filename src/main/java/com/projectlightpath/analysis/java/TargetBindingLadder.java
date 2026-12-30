@@ -29,14 +29,34 @@ final class TargetBindingLadder {
     TargetBindingResolver.Binding claim = typeParameterClaim(
         unit.scope(), chain, spelling);
     if (claim == null) {
-      claim = scopeChainClaim(unit, chain, spelling);
+      // The per-owner interleave: each enclosing scope completes
+      // (declared members, then that owner's inherited members)
+      // before moving outward — javac binds the inner owner's
+      // INHERITED member over the outer owner's DECLARED one (p10).
+      for (String owner : chain.subList(1, chain.size())) {
+        claim = scopeChainClaimForOwner(unit, owner, spelling);
+        if (claim == null) {
+          claim = TargetBindingSources
+              .inheritedMemberTypeClaimForOwner(scanner, unit, owner,
+                  spelling);
+        }
+        if (claim != null) {
+          return claim;
+        }
+      }
+      String cuTopLevel = unit.scope().packageName().isEmpty()
+          ? spelling : unit.scope().packageName() + "." + spelling;
+      if (claim == null
+          && TargetBindingSources.declaresType(unit.types(),
+              cuTopLevel)) {
+        claim = new TargetBindingResolver.Binding(
+            TargetBindingResolver.Outcome.RESOLVED, cuTopLevel,
+            false, "the same-CU top-level type " + cuTopLevel
+                + " claims");
+      }
     }
     if (claim == null) {
-      claim = TargetBindingSources.inheritedMemberTypeClaim(
-          scanner, unit, chain, spelling);
-    }
-    if (claim == null) {
-      claim = importClaimants(unit, spelling, realFqn,
+      claim = importClaimants(scanner, unit, spelling, realFqn,
           "the single-type/single-static import supplies ");
     }
     if (claim == null) {
@@ -58,15 +78,28 @@ final class TargetBindingLadder {
       TargetUse use, String spelling, String realFqn) {
     List<String> chain =
         TargetBindingSources.enclosingChain(use.declaringInterface());
-    TargetBindingResolver.Binding claim = fieldClaim(unit, chain,
-        spelling);
-    if (claim == null) {
-      claim = TargetBindingSources.inheritedFieldClaim(scanner, unit,
-          chain, spelling);
+    // The per-owner interleave: each enclosing scope completes
+    // (declared fields, then that owner's inherited fields) before
+    // moving outward — javac binds the inner owner's INHERITED field
+    // over the outer owner's DECLARED one (cr10). chain[0] is the
+    // declaring @interface: its own members are never in scope at
+    // the header (t33/e17/m21), and an @interface has no extends
+    // clause — no inherited rung exists for it.
+    for (int i = 1; i < chain.size(); i++) {
+      String owner = chain.get(i);
+      TargetBindingResolver.Binding claim =
+          fieldClaimForOwner(unit, owner, spelling);
+      if (claim != null) {
+        return claim;
+      }
+      claim = TargetBindingSources.inheritedFieldClaimForOwner(
+          scanner, unit, owner, spelling);
+      if (claim != null) {
+        return claim;
+      }
     }
-    if (claim == null) {
-      claim = singleStaticClaim(unit, spelling, realFqn);
-    }
+    TargetBindingResolver.Binding claim =
+        singleStaticClaim(scanner, unit, spelling, realFqn);
     if (claim == null) {
       claim = TargetBindingSources.staticOnDemandClaim(scanner, unit,
           spelling, realFqn);
@@ -92,50 +125,36 @@ final class TargetBindingLadder {
   }
 
   /**
-   * The enclosing-scope-chain rung: own member types outward (the
-   * declared-over-inherited order), then the CU top-level types. The
-   * declaring {@code @interface} ITSELF is never an owner here — JLS
-   * 6.3: a member's scope is the type's BODY, and the {@code @Target}
-   * use sits in the HEADER (t33/e17/m21: the own members never claim).
+   * The per-owner scope-chain claim: the owner's DECLARED member
+   * types (JLS 6.3 body-vs-header; the declaring @interface itself
+   * is never an owner — chain[0] is skipped by the caller).
    */
-  private static TargetBindingResolver.Binding scopeChainClaim(
-      PermitsAstIndex.UnitFacts unit, List<String> chain,
-      String spelling) {
-    for (String owner : chain.subList(1, chain.size())) {
-      String member = owner + "." + spelling;
-      if (TargetBindingSources.declaresType(unit.types(), member)) {
-        return new TargetBindingResolver.Binding(
-            TargetBindingResolver.Outcome.RESOLVED, member, false,
-            "the same-CU member type " + member
-                + " claims (the scope chain)");
-      }
-    }
-    String cuTopLevel = unit.scope().packageName().isEmpty()
-        ? spelling : unit.scope().packageName() + "." + spelling;
-    if (TargetBindingSources.declaresType(unit.types(), cuTopLevel)) {
+  private static TargetBindingResolver.Binding scopeChainClaimForOwner(
+      PermitsAstIndex.UnitFacts unit, String owner, String spelling) {
+    String member = owner + "." + spelling;
+    if (TargetBindingSources.declaresType(unit.types(), member)) {
       return new TargetBindingResolver.Binding(
-          TargetBindingResolver.Outcome.RESOLVED, cuTopLevel, false,
-          "the same-CU top-level type " + cuTopLevel + " claims");
+          TargetBindingResolver.Outcome.RESOLVED, member, false,
+          "the same-CU member type " + member
+              + " claims (the scope chain)");
     }
     return null;
   }
 
-  /** The field rung — the strongest expression-position claimant.
-   * The declaring {@code @interface} itself is never a field owner
-   * (JLS 6.3 body-vs-header — m21's own constant never claims). */
-  private static TargetBindingResolver.Binding fieldClaim(
-      PermitsAstIndex.UnitFacts unit, List<String> chain,
-      String spelling) {
-    for (String owner : chain.subList(1, chain.size())) {
-      TargetScopeFacts.TypeParamsAndFields facts =
-          TargetBindingSources.typeFactsOf(unit.scope(), owner);
-      if (facts != null && facts.fieldNames().contains(spelling)) {
-        return new TargetBindingResolver.Binding(
-            TargetBindingResolver.Outcome.RESOLVED,
-            "field " + owner + "." + spelling, false,
-            "the in-scope field " + owner + "." + spelling
-                + " captures the expression position");
-      }
+  /** The field rung — the strongest expression-position claimant,
+   * one owner's DECLARED fields. The declaring {@code @interface}
+   * itself is never a field owner (JLS 6.3 body-vs-header — m21's
+   * own constant never claims; the caller skips chain[0]). */
+  private static TargetBindingResolver.Binding fieldClaimForOwner(
+      PermitsAstIndex.UnitFacts unit, String owner, String spelling) {
+    TargetScopeFacts.TypeParamsAndFields facts =
+        TargetBindingSources.typeFactsOf(unit.scope(), owner);
+    if (facts != null && facts.fieldNames().contains(spelling)) {
+      return new TargetBindingResolver.Binding(
+          TargetBindingResolver.Outcome.RESOLVED,
+          "field " + owner + "." + spelling, false,
+          "the in-scope field " + owner + "." + spelling
+              + " captures the expression position");
     }
     return null;
   }
@@ -146,14 +165,31 @@ final class TargetBindingLadder {
    * resolves not-real (m02).
    */
   private static TargetBindingResolver.Binding singleStaticClaim(
-      PermitsAstIndex.UnitFacts unit, String spelling, String realFqn) {
+      SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
+      String spelling, String realFqn) {
     Set<String> claimants = new LinkedHashSet<>();
+    boolean unestablishable = false;
+    TargetBindingScanIndex index =
+        TargetBindingScanIndex.indexOf(scanner);
     for (PermitsAstIndex.ImportFact fact : unit.imports()) {
-      if (fact.staticImport() && !fact.onDemand()
-          && !fact.errorSentinel()
-          && TargetBindingSources.trailingSegment(fact.qualifiedName())
-              .equals(spelling)) {
-        claimants.add(fact.qualifiedName());
+      if (!fact.staticImport() || fact.onDemand()
+          || fact.errorSentinel()
+          || !TargetBindingSources.trailingSegment(
+              fact.qualifiedName()).equals(spelling)) {
+        continue;
+      }
+      // The supplier consult (JLS 7.5.4/7.5.3): the import supplies
+      // the member only when its holder declares it as an
+      // accessible static member; an unwalked holder's supply is
+      // unestablishable — UNPROVEN, never a decided claim.
+      String holderType = TargetBindingSources.trailingParent(
+          fact.qualifiedName());
+      switch (TargetBindingSources.publicStaticFieldSupply(
+          index, holderType, spelling)) {
+        case DECLARES -> claimants.add(fact.qualifiedName());
+        case UNWALKED -> unestablishable = true;
+        case NO_CLAIM -> {
+        }
       }
     }
     if (claimants.size() == 1) {
@@ -168,26 +204,40 @@ final class TargetBindingLadder {
           TargetBindingResolver.Outcome.AMBIGUOUS, null, false,
           "distinct single-static claimants: " + claimants);
     }
+    if (unestablishable) {
+      return new TargetBindingResolver.Binding(
+          TargetBindingResolver.Outcome.UNPROVEN, null, false,
+          "a single-static import's holder is unestablishable"
+              + " (unwalked, poisoned, or degraded)");
+    }
     return null;
   }
 
   /**
    * The single-type/single-static import rung of the type lane: the
    * 7.5.1/7.5.3 collapse (t27/e13's crossed arms), identical collapse,
-   * distinct AMBIGUOUS (t15).
+   * distinct AMBIGUOUS (t15). KIND-FILTERED: a single-static import
+   * of a FIELD never supplies a type-position claim (JLS namespaces
+   * don't compete) — only single-TYPE imports and single-static
+   * imports of nested TYPE declarations claim here.
    */
   private static TargetBindingResolver.Binding importClaimants(
-      PermitsAstIndex.UnitFacts unit, String spelling, String realFqn,
-      String evidencePrefix) {
+      SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
+      String spelling, String realFqn, String evidencePrefix) {
     Set<String> claimants = new LinkedHashSet<>();
     for (PermitsAstIndex.ImportFact fact : unit.imports()) {
       if (fact.onDemand() || fact.errorSentinel()) {
         continue;
       }
-      if (TargetBindingSources.trailingSegment(fact.qualifiedName())
+      if (!TargetBindingSources.trailingSegment(fact.qualifiedName())
           .equals(spelling)) {
-        claimants.add(fact.qualifiedName());
+        continue;
       }
+      if (fact.staticImport()
+          && !singleStaticNamesType(scanner, fact)) {
+        continue;
+      }
+      claimants.add(fact.qualifiedName());
     }
     if (claimants.size() == 1) {
       String identity = claimants.iterator().next();
@@ -201,6 +251,40 @@ final class TargetBindingLadder {
           "distinct import claimants: " + claimants);
     }
     return null;
+  }
+
+  /**
+   * The kind filter for a single-static import at the TYPE lane: a
+   * single-static import of a FIELD never supplies a type-position
+   * claim (JLS 6.4.1 namespaces). The import might name a nested
+   * TYPE (7.5.3) or a static FIELD — consult the walked facts to
+   * distinguish. An unwalked supplier withholds (UNPROVEN at the
+   * caller).
+   */
+  private static boolean singleStaticNamesType(
+      SourceMetadataScanner scanner,
+      PermitsAstIndex.ImportFact fact) {
+    TargetBindingScanIndex index =
+        TargetBindingScanIndex.indexOf(scanner);
+    SourceMetadataScannerState.SourceFile holder =
+        index.topLevelFiles.get(
+            TargetBindingSources.trailingParent(
+                fact.qualifiedName()));
+    if (holder == null) {
+      return false;
+    }
+    PermitsAstIndex.UnitFacts holderFacts =
+        index.unitFactsOf(holder);
+    if (holderFacts.parseFailed()) {
+      return false;
+    }
+    for (PermitsAstIndex.TypeFacts type : holderFacts.types()) {
+      if (type.dottedName() != null
+          && type.dottedName().equals(fact.qualifiedName())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private TargetBindingLadder() {}

@@ -47,10 +47,20 @@ final class TargetScopeCollector {
     static final TargetScopeFacts DEGRADED =
         new TargetScopeFacts("", List.of(), List.of(), true);
 
-    /** One type declaration's scope facts, keyed by binary name. */
+    /** One type declaration's scope facts, keyed by binary name.
+     * {@code fieldNames} records ALL fields (the own-scope rung sees
+     * private members); {@code accessibleFieldNames} records
+     * non-private fields (the inherited rung — private members are
+     * never inherited); {@code publicStaticFieldNames} records
+     * PUBLIC STATIC fields (the static-import supply — JLS 7.5.4
+     * imports only accessible static members; enum constants carry
+     * implicit {@code public static final} and probe-confirmed they
+     * report as such). */
     record TypeParamsAndFields(
         String binaryName, List<String> typeParameters,
-        List<String> fieldNames) {}
+        List<String> fieldNames,
+        List<String> accessibleFieldNames,
+        List<String> publicStaticFieldNames) {}
 
     /**
      * One {@code @interface}'s {@code @Target} use: the declaring
@@ -100,14 +110,12 @@ final class TargetScopeCollector {
     for (var tp : type.getTypeParameters()) {
       typeParams.add(tp.getName().toString());
     }
-    List<String> fields = new ArrayList<>();
-    for (var member : type.getMembers()) {
-      if (member instanceof VariableTree variable) {
-        fields.add(variable.getName().toString());
-      }
-    }
+    FieldNames fieldNames = fieldNamesOf(type);
     types.add(new TargetScopeFacts.TypeParamsAndFields(
-        binaryName, List.copyOf(typeParams), List.copyOf(fields)));
+        binaryName, List.copyOf(typeParams),
+        List.copyOf(fieldNames.fields()),
+        List.copyOf(fieldNames.accessibleFields()),
+        List.copyOf(fieldNames.publicStaticFields())));
     if (type.getKind() == Tree.Kind.ANNOTATION_TYPE) {
       for (AnnotationTree annotation
           : type.getModifiers().getAnnotations()) {
@@ -130,6 +138,35 @@ final class TargetScopeCollector {
         walk(nested, binaryName, types, uses);
       }
     }
+  }
+
+  /** The three field-name lists the rungs filter on (the walk's PMD
+   * forced the extraction — behavior identical). */
+  private record FieldNames(
+      List<String> fields, List<String> accessibleFields,
+      List<String> publicStaticFields) {}
+
+  private static FieldNames fieldNamesOf(ClassTree type) {
+    List<String> fields = new ArrayList<>();
+    List<String> accessibleFields = new ArrayList<>();
+    List<String> publicStaticFields = new ArrayList<>();
+    for (var member : type.getMembers()) {
+      if (member instanceof VariableTree variable) {
+        String name = variable.getName().toString();
+        fields.add(name);
+        var flags = variable.getModifiers().getFlags();
+        if (!flags.contains(
+            javax.lang.model.element.Modifier.PRIVATE)) {
+          accessibleFields.add(name);
+        }
+        if (flags.contains(javax.lang.model.element.Modifier.PUBLIC)
+            && flags.contains(javax.lang.model.element.Modifier.STATIC)) {
+          publicStaticFields.add(name);
+        }
+      }
+    }
+    return new FieldNames(fields, accessibleFields,
+        publicStaticFields);
   }
 
   private static List<ClassTree> topLevels(CompilationUnitTree cut) {
@@ -162,14 +199,24 @@ final class TargetScopeCollector {
       }
     }
     if (value == null && !annotation.getArguments().isEmpty()) {
-      value = annotation.getArguments().get(0);
+      // Only fall back to the first argument if it is NOT an
+      // AssignmentTree for a different member name (a user @Target
+      // with a different attribute name must not be misread as the
+      // value expression).
+      ExpressionTree first = annotation.getArguments().get(0);
+      if (!(first instanceof AssignmentTree)) {
+        value = first;
+      }
     }
     while (true) {
       if (value instanceof ParenthesizedTree parenthesized) {
         value = parenthesized.getExpression();
-      } else if (value instanceof NewArrayTree array
-          && array.getInitializers() != null
-          && !array.getInitializers().isEmpty()) {
+      } else if (value instanceof NewArrayTree array) {
+        if (array.getInitializers() == null
+            || array.getInitializers().isEmpty()) {
+          // An empty array `@Target({})` has no value expression.
+          return null;
+        }
         value = array.getInitializers().get(0);
       } else {
         break;

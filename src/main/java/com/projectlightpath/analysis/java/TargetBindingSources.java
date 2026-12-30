@@ -52,20 +52,26 @@ final class TargetBindingSources {
     Set<String> claimants = new LinkedHashSet<>();
     boolean unwalked = false;
     for (PermitsAstIndex.ImportFact fact : unit.imports()) {
-      if (fact.staticImport() || !fact.onDemand()
-          || fact.errorSentinel()) {
+      if (fact.errorSentinel()) {
+        continue;
+      }
+      if (fact.staticImport() && fact.onDemand()) {
+        // A static-on-demand import supplies member TYPES (JLS
+        // 7.5.4): `import static p2.Outer.*;` makes Outer's public
+        // static nested types visible as on-demand claimants.
+        anyOnDemand = true;
+        if (staticOnDemandTypeSupply(index, fact, spelling, claimants)
+            == Supply.UNWALKED) {
+          unwalked = true;
+        }
+        continue;
+      }
+      if (fact.staticImport() || !fact.onDemand()) {
         continue;
       }
       anyOnDemand = true;
-      String importedPackage = fact.qualifiedName();
-      if ("java.lang.annotation".equals(importedPackage)) {
-        claimants.add(realFqn);
-      } else if ("java.lang".equals(importedPackage)) {
-        continue;
-      } else if (packageWalked(index, importedPackage)) {
-        claimants.addAll(packageTopLevelDeclarations(index,
-            importedPackage, spelling));
-      } else {
+      if (plainOnDemandSupply(index, fact, spelling, realFqn,
+          claimants)) {
         unwalked = true;
       }
     }
@@ -95,118 +101,219 @@ final class TargetBindingSources {
         "no claimant in any rung");
   }
 
+  /** A holder's public-static member supply state. */
+  enum MemberSupply { DECLARES, NO_CLAIM, UNWALKED }
+
   /**
-   * The static-on-demand supplier (m03/m14): the imported TYPE's
-   * members supply the name — the real enum directly, a walked user
-   * type against its parsed members; an unwalked supplier withholds.
+   * The static-import supply consult (JLS 7.5.3/7.5.4, shared by the
+   * single-static and static-on-demand rungs): the REAL enum
+   * supplies exactly its declared constants; a walked user holder
+   * supplies only its NAMED type's own PUBLIC STATIC fields (an
+   * unwalked, poisoned, or degraded holder's supply is
+   * unestablishable — the t09 abstain discipline).
+   */
+  static MemberSupply publicStaticFieldSupply(
+      TargetBindingScanIndex index, String holderType,
+      String spelling) {
+    if (TargetBindingResolver.REAL_ELEMENT_TYPE.equals(holderType)) {
+      return TargetBindingResolver.realElementTypeConstants()
+          .contains(spelling)
+              ? MemberSupply.DECLARES : MemberSupply.NO_CLAIM;
+    }
+    SourceMetadataScannerState.SourceFile holder =
+        index.topLevelFiles.get(holderType);
+    if (holder == null) {
+      return MemberSupply.UNWALKED;
+    }
+    PermitsAstIndex.UnitFacts holderFacts =
+        index.unitFactsOf(holder);
+    if (holderFacts.parseFailed()
+        || holderFacts.scope().degraded()) {
+      return MemberSupply.UNWALKED;
+    }
+    for (TargetScopeFacts.TypeParamsAndFields type
+        : holderFacts.scope().types()) {
+      if (type.binaryName().equals(holderType)
+          && type.publicStaticFieldNames().contains(spelling)) {
+        return MemberSupply.DECLARES;
+      }
+    }
+    return MemberSupply.NO_CLAIM;
+  }
+
+  /** A supplier's supply state: walked (establishable) or not. */
+  private enum Supply { WALKED, UNWALKED }
+
+  /**
+   * The static-on-demand TYPE supply arm of the on-demand rung: the
+   * walked supplier's own nested type matching the spelling claims;
+   * an unwalked or parse-failed supplier's supply is unestablishable.
+   */
+  private static Supply staticOnDemandTypeSupply(
+      TargetBindingScanIndex index, PermitsAstIndex.ImportFact fact,
+      String spelling, Set<String> claimants) {
+    String supplierType = fact.qualifiedName();
+    SourceMetadataScannerState.SourceFile supplier =
+        index.topLevelFiles.get(supplierType);
+    if (supplier == null) {
+      return Supply.UNWALKED;
+    }
+    PermitsAstIndex.UnitFacts supplierFacts =
+        index.unitFactsOf(supplier);
+    if (supplierFacts.parseFailed()) {
+      return Supply.UNWALKED;
+    }
+    for (PermitsAstIndex.TypeFacts type : supplierFacts.types()) {
+      if (type.dottedName() != null
+          && type.dottedName().equals(
+              supplierType + "." + spelling)) {
+        claimants.add(type.dottedName());
+      }
+    }
+    return Supply.WALKED;
+  }
+
+  /**
+   * The static-on-demand rung: the imported TYPE's members supply the
+   * name — the real enum directly (only for constants it declares), a
+   * walked user type against its parsed members (only the NAMED type's
+   * own public-static fields); claimants are ACCUMULATED across
+   * all static-on-demand imports (≥2 distinct → AMBIGUOUS); a
+   * parseFailed or unwalked supplier makes the supply UNPROVEN.
    */
   static TargetBindingResolver.Binding staticOnDemandClaim(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
       String spelling, String realFqn) {
+    Set<String> claimants = new LinkedHashSet<>();
+    boolean unestablishable = false;
+    TargetBindingScanIndex index =
+        TargetBindingScanIndex.indexOf(scanner);
     for (PermitsAstIndex.ImportFact fact : unit.imports()) {
       if (!fact.staticImport() || !fact.onDemand()
           || fact.errorSentinel()) {
         continue;
       }
-      String supplierType = fact.qualifiedName();
-      String identity = supplierType + "." + spelling;
-      if (supplierType.equals(
-          TargetBindingResolver.REAL_ELEMENT_TYPE)) {
-        return new TargetBindingResolver.Binding(
-            TargetBindingResolver.Outcome.RESOLVED, identity,
-            identity.equals(realFqn),
-            "the real enum's wildcard static import supplies "
-                + identity);
-      }
-      SourceMetadataScannerState.SourceFile supplier =
-          TargetBindingScanIndex.indexOf(scanner).topLevelFiles
-              .get(supplierType);
-      if (supplier == null) {
-        TargetBindingScanIndex index =
-            TargetBindingScanIndex.indexOf(scanner);
-        String cause = index.poisonedFqns.contains(supplierType)
-            ? "the supplier's FQN is duplicated across walked files"
-            : "the supplier " + supplierType + " is not walked";
-        return new TargetBindingResolver.Binding(
-            TargetBindingResolver.Outcome.UNPROVEN, null, false,
-            cause + " — the supply is unestablishable");
-      }
-      for (TargetScopeFacts.TypeParamsAndFields type
-          : TargetBindingScanIndex.indexOf(scanner)
-              .unitFactsOf(supplier).scope().types()) {
-        if (type.fieldNames().contains(spelling)) {
-          return new TargetBindingResolver.Binding(
-              TargetBindingResolver.Outcome.RESOLVED, identity, false,
-              "the walked supplier " + supplierType + " declares the"
-                  + " member " + spelling);
+      String identity = fact.qualifiedName() + "." + spelling;
+      switch (publicStaticFieldSupply(index,
+          fact.qualifiedName(), spelling)) {
+        case DECLARES -> claimants.add(identity);
+        case UNWALKED -> unestablishable = true;
+        case NO_CLAIM -> {
         }
       }
+    }
+    if (claimants.size() > 1) {
+      return new TargetBindingResolver.Binding(
+          TargetBindingResolver.Outcome.AMBIGUOUS, null, false,
+          "distinct static-on-demand claimants: " + claimants);
+    }
+    if (unestablishable) {
+      return new TargetBindingResolver.Binding(
+          TargetBindingResolver.Outcome.UNPROVEN, null, false,
+          "a static-on-demand supplier's supply is unestablishable"
+              + " (unwalked, poisoned, or degraded)");
+    }
+    if (claimants.size() == 1) {
+      String identity = claimants.iterator().next();
+      return new TargetBindingResolver.Binding(
+          TargetBindingResolver.Outcome.RESOLVED, identity,
+          identity.equals(realFqn),
+          "the static-on-demand import supplies " + identity);
     }
     return null;
   }
 
   /**
-   * The single-level inherited MEMBER-TYPE rung (t23/e08): each
-   * enclosing type's extends-clause superclass, its direct member
-   * types — the FLPATH-5124 bounds (single level only).
+   * The plain on-demand PACKAGE supply arm of the on-demand rung.
+   * Returns true when the package's supply is unestablishable
+   * (unwalked) — the caller converts that to UNPROVEN.
    */
-  static TargetBindingResolver.Binding inheritedMemberTypeClaim(
+  private static boolean plainOnDemandSupply(
+      TargetBindingScanIndex index, PermitsAstIndex.ImportFact fact,
+      String spelling, String realFqn, Set<String> claimants) {
+    String importedPackage = fact.qualifiedName();
+    if ("java.lang.annotation".equals(importedPackage)) {
+      // The package supplies the name only if it declares it —
+      // Target and ElementType are the two names it declares that
+      // this model resolves at the type lane (not TYPE_USE, which
+      // is a member of ElementType, not a top-level type).
+      if (spelling.equals("Target")
+          || spelling.equals("ElementType")) {
+        claimants.add(realFqn);
+      }
+      return false;
+    }
+    if ("java.lang".equals(importedPackage)) {
+      return false;
+    }
+    if (packageWalked(index, importedPackage)) {
+      claimants.addAll(packageTopLevelDeclarations(index,
+          importedPackage, spelling));
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * The per-owner single-level inherited MEMBER-TYPE claim: the
+   * owner's extends-clause superclass's direct member types — the
+   * FLPATH-5124 bounds (single level only).
+   */
+  static TargetBindingResolver.Binding inheritedMemberTypeClaimForOwner(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
-      List<String> chain, String spelling) {
-    for (String owner : chain) {
-      PermitsAstIndex.TypeFacts ownerType = typeDeclarationOf(
-          unit.types(), owner);
-      if (ownerType == null || ownerType.extendsClause() == null) {
-        continue;
-      }
-      SuperclassFacts superclass =
-          superclassFactsOf(
-              TargetBindingScanIndex.indexOf(scanner), unit, ownerType);
-      if (superclass == null) {
-        continue;
-      }
-      String member = superclass.binaryPrefix() + "." + spelling;
-      if (declaresType(superclass.facts().types(), member)) {
-        return new TargetBindingResolver.Binding(
-            TargetBindingResolver.Outcome.RESOLVED, member, false,
-            "the single-level inherited member type " + member
-                + " claims (JLS 6.5.5.1)");
-      }
+      String owner, String spelling) {
+    PermitsAstIndex.TypeFacts ownerType = typeDeclarationOf(
+        unit.types(), owner);
+    if (ownerType == null || ownerType.extendsClause() == null) {
+      return null;
+    }
+    SuperclassFacts superclass =
+        superclassFactsOf(
+            TargetBindingScanIndex.indexOf(scanner), unit, ownerType);
+    if (superclass == null) {
+      return null;
+    }
+    String member = superclass.binaryPrefix() + "." + spelling;
+    if (declaresType(superclass.facts().types(), member)) {
+      return new TargetBindingResolver.Binding(
+          TargetBindingResolver.Outcome.RESOLVED, member, false,
+          "the single-level inherited member type " + member
+              + " claims (JLS 6.5.5.1)");
     }
     return null;
   }
 
   /**
-   * The single-level inherited FIELD rung (m09/e12): each enclosing
-   * type's superclass's fields.
+   * The per-owner single-level inherited FIELD claim (m09/e12): the
+   * owner's extends-clause superclass's accessible fields (private
+   * members are never inherited — cr5). The declaring @interface
+   * never reaches here (an @interface has no extends clause).
    */
-  static TargetBindingResolver.Binding inheritedFieldClaim(
+  static TargetBindingResolver.Binding inheritedFieldClaimForOwner(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
-      List<String> chain, String spelling) {
-    for (String owner : chain) {
-      PermitsAstIndex.TypeFacts ownerType = typeDeclarationOf(
-          unit.types(), owner);
-      if (ownerType == null || ownerType.extendsClause() == null) {
-        continue;
-      }
-      SuperclassFacts superclass =
-          superclassFactsOf(
-              TargetBindingScanIndex.indexOf(scanner), unit, ownerType);
-      if (superclass == null) {
-        continue;
-      }
-      for (TargetScopeFacts.TypeParamsAndFields type
-          : superclass.facts().scope().types()) {
-        if (type.binaryName().equals(superclass.binaryPrefix())
-            && type.fieldNames().contains(spelling)) {
-          return new TargetBindingResolver.Binding(
-              TargetBindingResolver.Outcome.RESOLVED,
-              "field " + superclass.binaryPrefix() + "." + spelling,
-              false,
-              "the single-level inherited field "
-                  + superclass.binaryPrefix() + "." + spelling
-                  + " captures the expression position");
-        }
+      String owner, String spelling) {
+    PermitsAstIndex.TypeFacts ownerType = typeDeclarationOf(
+        unit.types(), owner);
+    if (ownerType == null || ownerType.extendsClause() == null) {
+      return null;
+    }
+    SuperclassFacts superclass =
+        superclassFactsOf(
+            TargetBindingScanIndex.indexOf(scanner), unit, ownerType);
+    if (superclass == null) {
+      return null;
+    }
+    for (TargetScopeFacts.TypeParamsAndFields type
+        : superclass.facts().scope().types()) {
+      if (type.binaryName().equals(superclass.binaryPrefix())
+          && type.accessibleFieldNames().contains(spelling)) {
+        return new TargetBindingResolver.Binding(
+            TargetBindingResolver.Outcome.RESOLVED,
+            "field " + superclass.binaryPrefix() + "." + spelling,
+            false,
+            "the single-level inherited field "
+                + superclass.binaryPrefix() + "." + spelling
+                + " captures the expression position");
       }
     }
     return null;
@@ -218,9 +325,12 @@ final class TargetBindingSources {
 
   /**
    * The enclosing type's superclass: the extends-clause reference
-   * resolved per the AGENTS site filter — package-qualified directly,
-   * a simple name via the declaring unit's single-type imports or the
-   * unit's own package.
+   * resolved per the AGENTS site filter — the CLEAN name from
+   * extendsEntries (tree-descended, generics/annotations stripped),
+   * then package-qualified directly, or a simple name via the
+   * declaring unit's single-type imports or the unit's own package.
+   * The binaryPrefix is derived from the RESOLVED type name (the
+   * file's primary name is wrong for a secondary top-level type).
    */
   private static SuperclassFacts superclassFactsOf(
       TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
@@ -228,6 +338,15 @@ final class TargetBindingSources {
     String extendsName = ownerType.extendsClause();
     if (extendsName == null || extendsName.isEmpty()) {
       return null;
+    }
+    // Prefer the clean extendsEntries spelling (tree-descended,
+    // generics/annotations stripped) over the raw source render. When
+    // no entry exists the RAW clause stays as-is: a generics-carrying
+    // raw render fails the lookup and withholds (the abstain
+    // direction) — the raw render is never regex-parsed (the
+    // never-hand-roll-ruling; javac is the only parser here).
+    if (!ownerType.extendsEntries().isEmpty()) {
+      extendsName = ownerType.extendsEntries().get(0).spelling();
     }
     String fqn;
     if (extendsName.contains(".")) {
@@ -254,10 +373,9 @@ final class TargetBindingSources {
     if (file == null) {
       return null;
     }
-    String binaryPrefix = file.packageName().isEmpty()
-        ? file.simpleTypeName()
-        : file.packageName() + "." + file.simpleTypeName();
-    return new SuperclassFacts(index.unitFactsOf(file), binaryPrefix);
+    // The binaryPrefix is the RESOLVED FQN (the file's primary
+    // simpleTypeName is wrong for a secondary top-level superclass).
+    return new SuperclassFacts(index.unitFactsOf(file), fqn);
   }
 
   private static boolean packageWalked(TargetBindingScanIndex index,
@@ -306,6 +424,12 @@ final class TargetBindingSources {
   static String trailingSegment(String qualifiedName) {
     int dot = qualifiedName.lastIndexOf('.');
     return dot < 0 ? qualifiedName : qualifiedName.substring(dot + 1);
+  }
+
+  /** The qualified name minus its final segment (the parent path). */
+  static String trailingParent(String qualifiedName) {
+    int dot = qualifiedName.lastIndexOf('.');
+    return dot < 0 ? "" : qualifiedName.substring(0, dot);
   }
 
   static TargetScopeFacts.TypeParamsAndFields typeFactsOf(

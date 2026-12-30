@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * The per-scanner memoized scan index (the WeakHashMap transplant):
@@ -28,7 +29,7 @@ final class TargetBindingScanIndex {
       topLevelFiles = new HashMap<>();
   final Set<String> poisonedFqns = new HashSet<>();
   final Map<java.nio.file.Path, PermitsAstIndex.UnitFacts> unitFacts =
-      new HashMap<>();
+      new ConcurrentHashMap<>();
 
   private TargetBindingScanIndex(SourceMetadataScanner scanner) {
     walkedFiles = WildcardBindingUniverse.walkedSources(scanner);
@@ -76,5 +77,23 @@ final class TargetBindingScanIndex {
     return unitFacts.computeIfAbsent(file.path(),
         path -> PermitsAstIndex.parse(file.source(),
             file.simpleTypeName()));
+  }
+
+  /**
+   * True when any walked unit declares the dotted type name — the
+   * qualifier-consult's establishment check (an unwalked external
+   * qualifier's member supply withholds, never a decided claim).
+   * Parses every walked file on first call (memoized per scanner).
+   */
+  boolean typeWalked(String dottedName) {
+    for (SourceMetadataScannerState.SourceFile file : walkedFiles) {
+      for (PermitsAstIndex.TypeFacts type
+          : unitFactsOf(file).types()) {
+        if (dottedName.equals(type.dottedName())) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 }
