@@ -17,6 +17,17 @@ battery whose id space overlaps the ar3 battery's), DD-001 (the
 degraded-results model — this family generalizes its abstention
 discipline to supplier facts)
 
+## Changelog
+
+- rev 1 (2026-12-30): back-filled from the decided receipts — the
+  owner's split ruling, the probe batteries, the predecessor loop
+  (pull 474).
+- rev 2 (2026-12-30): the corpus-fidelity audit's findings closed —
+  the p25 receipt, the battery-collision correction, the
+  stale-claim split (pull 476).
+- rev 3 (2026-12-30): rewritten as a design document — the status
+  ledger removed; requirements restated as consequences (pull 476).
+
 ## Context
 
 The two-lane binding model resolves three provability names —

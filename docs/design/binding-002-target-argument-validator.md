@@ -12,6 +12,16 @@ branch-current rev, as amended through the #472 loop), DD-001 (the
 degraded-results model), binding-001 (the supplier rule family —
 this slice cuts off its merged head)
 
+## Changelog
+
+- rev 1 (2026-12-30): back-filled from PLAN-428-REBUILD's ruled
+  sections, the probe battery, the predecessor loop (pull 475).
+- rev 2 (2026-12-30): the audit's findings closed — g08 restored
+  to PROVEN, the g21 cell cited (pull 476).
+- rev 3 (2026-12-30): rewritten as a design document — the
+  decision procedure, the verdict decision table, the fail-closed
+  retain rule stated as design (pull 476).
+
 ## Context
 
 The binding layer resolves the three provability names per
