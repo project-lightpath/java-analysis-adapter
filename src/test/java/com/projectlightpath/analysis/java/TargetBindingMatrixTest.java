@@ -120,6 +120,12 @@ final class TargetBindingMatrixTest {
       cr74|Target|java.lang.annotation.Target|the on-demand import supplies
       cr75|Target|java.lang.annotation.Target|the on-demand import supplies
       cr76|Target|Base.Target|the single-level inherited member type
+      cr77|Target|-|a single-static import's holder is unestablishable
+      cr78|TYPE_USE|-|a single-static import's holder is unestablishable
+      cr79|Target|-|an on-demand package's supply is unestablishable
+      cr80|TYPE_USE|-|a static-on-demand supplier's supply is unestablishable
+      cr81|Target|p2.Sub.Target|the on-demand import supplies
+      cr82|Target|-|the type parameter of p.MarkHolder is unestablishable
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1173,6 +1179,52 @@ final class TargetBindingMatrixTest {
       throws IOException {
     assertBinding("cr76", "Target", RESOLVED, false,
         probe("cr76", "Target"));
+  }
+
+  /** CR77: a single-static import through a SUBTYPE holder also imports the member types the holder inherits (JLS 7.5.3) — javac binds the superclass's Target over the on-demand real annotation; the supply does not follow the holder's supertype, so it withholds. */
+  @Test
+  void cr77SubtypeHolderSingleStaticTypeWithholds() throws IOException {
+    assertBinding("cr77", "Target", UNPROVEN, false,
+        probe("cr77", "Target"));
+  }
+
+  /** CR78: the single-static FIELD twin — a field the subtype holder inherits is imported too. */
+  @Test
+  void cr78SubtypeHolderSingleStaticFieldWithholds() throws IOException {
+    assertBinding("cr78", "TYPE_USE", UNPROVEN, false,
+        probe("cr78", "TYPE_USE"));
+  }
+
+  /** CR79: the static-on-demand twin at the type lane — javac binds the superclass's Target, no other claimant exists. */
+  @Test
+  void cr79SubtypeHolderStaticOnDemandTypeWithholds()
+      throws IOException {
+    assertBinding("cr79", "Target", UNPROVEN, false,
+        probe("cr79", "Target"));
+  }
+
+  /** CR80: the static-on-demand field twin — the inherited constant competes with the real enum's (javac AMBIGUOUS). */
+  @Test
+  void cr80SubtypeHolderStaticOnDemandFieldWithholds()
+      throws IOException {
+    assertBinding("cr80", "TYPE_USE", UNPROVEN, false,
+        probe("cr80", "TYPE_USE"));
+  }
+
+  /** CR81 (control): a subtype holder that DECLARES the name itself supplies it — the declared member hides the inherited one, so no withhold. */
+  @Test
+  void cr81SubtypeHolderDeclaringTheNameStillSupplies()
+      throws IOException {
+    assertBinding("cr81", "Target", RESOLVED, false,
+        probe("cr81", "Target"));
+  }
+
+  /** CR82: a type parameter named like the spelling is no decided claim when the owner has a supertype the model does not follow — javac binds the member type inherited through the implements clause (binding p2.Iface.Target), never the type variable. */
+  @Test
+  void cr82TypeParameterWithUnfollowedSupertypeWithholds()
+      throws IOException {
+    assertBinding("cr82", "Target", UNPROVEN, false,
+        probe("cr82", "Target"));
   }
 
   // ------------------------------------------------------------------
