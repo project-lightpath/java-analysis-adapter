@@ -62,6 +62,7 @@ final class TargetScopeCollector {
   }
 
   /** Collects the scope facts; any walk failure degrades to EMPTY. */
+  @SuppressWarnings("PMD.AvoidCatchingGenericException")
   static TargetScopeFacts collect(
       CompilationUnitTree cut, String source) {
     try {
