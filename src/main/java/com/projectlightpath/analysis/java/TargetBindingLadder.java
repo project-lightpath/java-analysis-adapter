@@ -192,23 +192,26 @@ final class TargetBindingLadder {
         }
       }
     }
+    if (claimants.size() > 1) {
+      return new TargetBindingResolver.Binding(
+          TargetBindingResolver.Outcome.AMBIGUOUS, null, false,
+          "distinct single-static claimants: " + claimants);
+    }
+    // The unwalked-competitor rule (t30): an unestablishable supply
+    // poisons the resolution even when a walked claimant exists —
+    // AMBIGUOUS stays above this check, RESOLVED below it.
+    if (unestablishable) {
+      return new TargetBindingResolver.Binding(
+          TargetBindingResolver.Outcome.UNPROVEN, null, false,
+          "a single-static import's holder is unestablishable"
+              + " (unwalked, poisoned, or degraded)");
+    }
     if (claimants.size() == 1) {
       String identity = claimants.iterator().next();
       return new TargetBindingResolver.Binding(
           TargetBindingResolver.Outcome.RESOLVED, identity,
           identity.equals(realFqn),
           "the single-static import supplies " + identity);
-    }
-    if (claimants.size() > 1) {
-      return new TargetBindingResolver.Binding(
-          TargetBindingResolver.Outcome.AMBIGUOUS, null, false,
-          "distinct single-static claimants: " + claimants);
-    }
-    if (unestablishable) {
-      return new TargetBindingResolver.Binding(
-          TargetBindingResolver.Outcome.UNPROVEN, null, false,
-          "a single-static import's holder is unestablishable"
-              + " (unwalked, poisoned, or degraded)");
     }
     return null;
   }
@@ -219,12 +222,17 @@ final class TargetBindingLadder {
    * distinct AMBIGUOUS (t15). KIND-FILTERED: a single-static import
    * of a FIELD never supplies a type-position claim (JLS namespaces
    * don't compete) — only single-TYPE imports and single-static
-   * imports of nested TYPE declarations claim here.
+   * imports of nested TYPE declarations claim here. A single-static
+   * import whose holder is UNWALKED or degraded withholds the whole
+   * rung — UNPROVEN, never a silent fall-through to the weaker
+   * on-demand supply (the single-static import SHADOWS on-demand per
+   * JLS 6.4.1, and the walked scan cannot establish its kind).
    */
   private static TargetBindingResolver.Binding importClaimants(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
       String spelling, String realFqn, String evidencePrefix) {
     Set<String> claimants = new LinkedHashSet<>();
+    boolean unestablishable = false;
     for (PermitsAstIndex.ImportFact fact : unit.imports()) {
       if (fact.onDemand() || fact.errorSentinel()) {
         continue;
@@ -233,22 +241,33 @@ final class TargetBindingLadder {
           .equals(spelling)) {
         continue;
       }
-      if (fact.staticImport()
-          && !singleStaticNamesType(scanner, fact)) {
+      if (fact.staticImport()) {
+        switch (singleStaticTypeSupply(scanner, fact)) {
+          case DECLARES -> claimants.add(fact.qualifiedName());
+          case UNWALKED -> unestablishable = true;
+          case NO_CLAIM -> {
+          }
+        }
         continue;
       }
       claimants.add(fact.qualifiedName());
+    }
+    if (claimants.size() > 1) {
+      return new TargetBindingResolver.Binding(
+          TargetBindingResolver.Outcome.AMBIGUOUS, null, false,
+          "distinct import claimants: " + claimants);
+    }
+    if (unestablishable) {
+      return new TargetBindingResolver.Binding(
+          TargetBindingResolver.Outcome.UNPROVEN, null, false,
+          "a single-static import's holder is unestablishable"
+              + " (unwalked, poisoned, or degraded)");
     }
     if (claimants.size() == 1) {
       String identity = claimants.iterator().next();
       return new TargetBindingResolver.Binding(
           TargetBindingResolver.Outcome.RESOLVED, identity,
           identity.equals(realFqn), evidencePrefix + identity);
-    }
-    if (claimants.size() > 1) {
-      return new TargetBindingResolver.Binding(
-          TargetBindingResolver.Outcome.AMBIGUOUS, null, false,
-          "distinct import claimants: " + claimants);
     }
     return null;
   }
@@ -258,33 +277,42 @@ final class TargetBindingLadder {
    * single-static import of a FIELD never supplies a type-position
    * claim (JLS 6.4.1 namespaces). The import might name a nested
    * TYPE (7.5.3) or a static FIELD — consult the walked facts to
-   * distinguish. An unwalked supplier withholds (UNPROVEN at the
-   * caller).
+   * distinguish. The REAL enum is known a priori: it is an enum and
+   * declares no nested types (NO_CLAIM). A walked holder decides
+   * (the named member claims only when it IS an accessible static
+   * member type); an unwalked or degraded holder's supply is
+   * unestablishable.
    */
-  private static boolean singleStaticNamesType(
-      SourceMetadataScanner scanner,
-      PermitsAstIndex.ImportFact fact) {
+  private static TargetBindingSources.MemberSupply
+      singleStaticTypeSupply(
+          SourceMetadataScanner scanner,
+          PermitsAstIndex.ImportFact fact) {
+    String holderType = TargetBindingSources.trailingParent(
+        fact.qualifiedName());
+    if (TargetBindingResolver.REAL_ELEMENT_TYPE.equals(holderType)) {
+      return TargetBindingSources.MemberSupply.NO_CLAIM;
+    }
     TargetBindingScanIndex index =
         TargetBindingScanIndex.indexOf(scanner);
     SourceMetadataScannerState.SourceFile holder =
-        index.topLevelFiles.get(
-            TargetBindingSources.trailingParent(
-                fact.qualifiedName()));
+        index.topLevelFiles.get(holderType);
     if (holder == null) {
-      return false;
+      return TargetBindingSources.MemberSupply.UNWALKED;
     }
     PermitsAstIndex.UnitFacts holderFacts =
         index.unitFactsOf(holder);
-    if (holderFacts.parseFailed()) {
-      return false;
+    if (holderFacts.parseFailed()
+        || holderFacts.scope().degraded()) {
+      return TargetBindingSources.MemberSupply.UNWALKED;
     }
     for (PermitsAstIndex.TypeFacts type : holderFacts.types()) {
-      if (type.dottedName() != null
-          && type.dottedName().equals(fact.qualifiedName())) {
-        return true;
+      if (fact.qualifiedName().equals(type.dottedName())
+          && TargetBindingSources
+              .accessibleStaticMemberType(type)) {
+        return TargetBindingSources.MemberSupply.DECLARES;
       }
     }
-    return false;
+    return TargetBindingSources.MemberSupply.NO_CLAIM;
   }
 
   private TargetBindingLadder() {}

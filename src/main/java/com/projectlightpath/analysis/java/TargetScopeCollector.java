@@ -150,17 +150,27 @@ final class TargetScopeCollector {
     List<String> fields = new ArrayList<>();
     List<String> accessibleFields = new ArrayList<>();
     List<String> publicStaticFields = new ArrayList<>();
+    // Interface fields are implicitly public static final (JLS
+    // 9.3) — javac's ModifiersTree does NOT report the implicit
+    // flags (the field records only what the source spells), so an
+    // interface's fields count as accessible public-static supply.
+    boolean implicitPublicStatic =
+        type.getKind() == Tree.Kind.INTERFACE
+            || type.getKind() == Tree.Kind.ANNOTATION_TYPE;
     for (var member : type.getMembers()) {
       if (member instanceof VariableTree variable) {
         String name = variable.getName().toString();
         fields.add(name);
         var flags = variable.getModifiers().getFlags();
-        if (!flags.contains(
-            javax.lang.model.element.Modifier.PRIVATE)) {
+        if (implicitPublicStatic
+            || !flags.contains(
+                javax.lang.model.element.Modifier.PRIVATE)) {
           accessibleFields.add(name);
         }
-        if (flags.contains(javax.lang.model.element.Modifier.PUBLIC)
-            && flags.contains(javax.lang.model.element.Modifier.STATIC)) {
+        if (implicitPublicStatic
+            || (flags.contains(javax.lang.model.element.Modifier.PUBLIC)
+                && flags.contains(
+                    javax.lang.model.element.Modifier.STATIC))) {
           publicStaticFields.add(name);
         }
       }

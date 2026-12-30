@@ -145,14 +145,45 @@ final class TargetBindingSources {
   private enum Supply { WALKED, UNWALKED }
 
   /**
+   * True when the walked type is an ACCESSIBLE STATIC member type —
+   * the static-import supply requirement (JLS 7.5.4/7.5.3): the type
+   * must be public, and either explicitly static or of an
+   * implicitly-static kind (member interfaces, annotation types,
+   * enums, and records are implicitly static — javac's ModifiersTree
+   * does not report implicit flags).
+   */
+  static boolean accessibleStaticMemberType(
+      PermitsAstIndex.TypeFacts type) {
+    if (!type.flags()
+        .contains(javax.lang.model.element.Modifier.PUBLIC)) {
+      return false;
+    }
+    if (type.flags()
+        .contains(javax.lang.model.element.Modifier.STATIC)) {
+      return true;
+    }
+    return type.kind() == com.sun.source.tree.Tree.Kind.INTERFACE
+        || type.kind() == com.sun.source.tree.Tree.Kind.ANNOTATION_TYPE
+        || type.kind() == com.sun.source.tree.Tree.Kind.ENUM
+        || type.kind() == com.sun.source.tree.Tree.Kind.RECORD;
+  }
+
+  /**
    * The static-on-demand TYPE supply arm of the on-demand rung: the
-   * walked supplier's own nested type matching the spelling claims;
+   * walked supplier's own nested type matching the spelling claims
+   * (only when ACCESSIBLE and STATIC — an inner or non-public nested
+   * type is never supplied by a static import); the REAL enum is
+   * known a priori — an enum that declares no nested types, its
+   * member-type supply is decisively EMPTY, never unestablishable;
    * an unwalked or parse-failed supplier's supply is unestablishable.
    */
   private static Supply staticOnDemandTypeSupply(
       TargetBindingScanIndex index, PermitsAstIndex.ImportFact fact,
       String spelling, Set<String> claimants) {
     String supplierType = fact.qualifiedName();
+    if (TargetBindingResolver.REAL_ELEMENT_TYPE.equals(supplierType)) {
+      return Supply.WALKED;
+    }
     SourceMetadataScannerState.SourceFile supplier =
         index.topLevelFiles.get(supplierType);
     if (supplier == null) {
@@ -166,7 +197,8 @@ final class TargetBindingSources {
     for (PermitsAstIndex.TypeFacts type : supplierFacts.types()) {
       if (type.dottedName() != null
           && type.dottedName().equals(
-              supplierType + "." + spelling)) {
+              supplierType + "." + spelling)
+          && accessibleStaticMemberType(type)) {
         claimants.add(type.dottedName());
       }
     }
