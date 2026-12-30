@@ -86,6 +86,9 @@ final class TargetBindingMatrixTest {
       cr37|Target|-|a single-static import's holder is unestablishable (unwalked, poisoned, or degraded)
       cr38|TYPE_USE|-|a single-static import's holder is unestablishable (unwalked, poisoned, or degraded)
       cr39|Target|Target|the same-CU top-level type Target claims
+      cr42|Target|p.Base.Target|the single-level inherited member type
+      cr43|TYPE_USE|-|the owner p.Child has an unestablishable superclass supply — the inherited fields are undecidable
+      cr44|Target|-|the owner p.Decl has an unestablishable superclass supply — the inherited member types are undecidable
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -683,8 +686,8 @@ final class TargetBindingMatrixTest {
     Assertions.assertEquals("p.Outer.Inner.Target",
         binding.identity(),
         "the inner owner's member type wins — javac walks scopes"
-            + " innermost-first, type-parameter-first only within"
-            + " one scope");
+            + " innermost-first, and within one scope a declared"
+            + " member type beats the type parameter (cr29)");
   }
 
   /** CR20: a WALKED on-demand package's superclass supply resolves — its member type claims, never a false real. */
@@ -860,6 +863,30 @@ final class TargetBindingMatrixTest {
   void cr41SuffixAnnotationMintsNoMemberUse() throws IOException {
     assertBinding("t32", "TYPE_USE", UNRESOLVED, false,
         probe("t32", "TYPE_USE"));
+  }
+
+  /** CR42: an INHERITED member type beats the owner's own type parameter (javac binds p.Base.Target — the annotation mirror confirms; a type-variable win is always a compile error) — identity-asserted. */
+  @Test
+  void cr42InheritedMemberTypeBeatsTypeParameter() throws IOException {
+    TargetBindingResolver.Binding binding = probe("cr42", "Target");
+    assertBinding("cr42", "Target", RESOLVED, false, binding);
+    Assertions.assertEquals("p.Base.Target", binding.identity(),
+        "the inherited member type wins over the type parameter");
+  }
+
+  /** CR43: a superclass unit with a syntax error is a degraded supplier — its inherited FIELDS withhold (the scope walk is no longer trusted; the field would silently vanish into the static import's real binding). */
+  @Test
+  void cr43DegradedSuperclassFieldSupplyWithholds() throws IOException {
+    assertBinding("cr43", "TYPE_USE", UNPROVEN, false,
+        probe("cr43", "TYPE_USE"));
+  }
+
+  /** CR44: the member-type twin — a degraded superclass withholds its inherited member types too (arm parity). */
+  @Test
+  void cr44DegradedSuperclassMemberTypeSupplyWithholds()
+      throws IOException {
+    assertBinding("cr44", "Target", UNPROVEN, false,
+        probe("cr44", "Target"));
   }
 
   // ------------------------------------------------------------------
