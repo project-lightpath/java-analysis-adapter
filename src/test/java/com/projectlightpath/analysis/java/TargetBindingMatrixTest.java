@@ -252,6 +252,96 @@ final class TargetBindingMatrixTest {
   }
 
   // ------------------------------------------------------------------
+  // The synthesis fix-batch cells (the owner-ruled #462 batch; every
+  // probe receipt under the battery at probes/matrix/<id>/).
+  // ------------------------------------------------------------------
+
+  /** A1 (t30): an unwalked on-demand competitor makes the supply UNPROVEN — never a walked-claimant real. */
+  @Test
+  void t30UnwalkedOnDemandCompetitorUnproven() throws IOException {
+    assertBinding("t30", "Target", UNPROVEN, false,
+        probe("t30", "Target"));
+  }
+
+  /** A7 (t31): a suffix annotation (@MyTarget) never mints a use — the real @Target resolves. */
+  @Test
+  void t31SuffixAnnotationNeverMintsUse() throws IOException {
+    assertBinding("t31", "Target", RESOLVED, true,
+        probe("t31", "Target"));
+  }
+
+  /** A7 (t32): a @MyTarget-only unit spells no Target use — UNRESOLVED, never a fabricated claimant. */
+  @Test
+  void t32MyTargetOnlyUnitResolvesUnresolved() throws IOException {
+    assertBinding("t32", "Target", UNRESOLVED, false,
+        probe("t32", "Target"));
+  }
+
+  /** B1 (t33): the declaring @interface's OWN member Target never claims at its header (JLS 6.3). */
+  @Test
+  void t33OwnMemberTargetNeverClaims() throws IOException {
+    assertBinding("t33", "Target", RESOLVED, true,
+        probe("t33", "Target"));
+  }
+
+  /** B2 (t34): a LOCAL class Target in the enclosing chain's method never claims (block scope). */
+  @Test
+  void t34LocalClassTargetNeverClaims() throws IOException {
+    assertBinding("t34", "Target", RESOLVED, true,
+        probe("t34", "Target"));
+  }
+
+  /** B2 (t35): an ANONYMOUS-member Target never claims. */
+  @Test
+  void t35AnonymousMemberTargetNeverClaims() throws IOException {
+    assertBinding("t35", "Target", RESOLVED, true,
+        probe("t35", "Target"));
+  }
+
+  /** B1 (e17): the declaring @interface's OWN member enum ElementType never claims at its header. */
+  @Test
+  void e17OwnMemberElementTypeNeverClaims() throws IOException {
+    assertBinding("e17", "ElementType", RESOLVED, true,
+        probe("e17", "ElementType"));
+  }
+
+  /** C2 pin (e18): a FULLY-QUALIFIED USER qualifier resolves NOT-real — the bypass never returns real unconditionally. */
+  @Test
+  void e18QualifiedUserQualifierResolvesNotReal() throws IOException {
+    assertBinding("e18", "p2.ElementType", RESOLVED, false,
+        probe("e18", "p2.ElementType"));
+  }
+
+  /** A6 (m17): the QUALIFIED member binds through its real qualifier — the alias single-static import is irrelevant. */
+  @Test
+  void m17QualifiedMemberBindsThroughRealQualifier() throws IOException {
+    assertBinding("m17", "TYPE_USE", RESOLVED, true,
+        probe("m17", "TYPE_USE"));
+  }
+
+  /** A6 (m18): the QUALIFIED member binds through its USER qualifier — the real single-static import never supplies. */
+  @Test
+  void m18QualifiedMemberBindsThroughUserQualifier()
+      throws IOException {
+    assertBinding("m18", "TYPE_USE", RESOLVED, false,
+        probe("m18", "TYPE_USE"));
+  }
+
+  /** A6 (m20): a real qualifier with a BOGUS member — no known real constant, UNRESOLVED. */
+  @Test
+  void m20BogusMemberResolvesUnresolved() throws IOException {
+    assertBinding("m20", "BOGUS", UNRESOLVED, false,
+        probe("m20", "BOGUS"));
+  }
+
+  /** B1 (m21): the declaring @interface's OWN constant field never claims at its header — the static import supplies. */
+  @Test
+  void m21OwnConstantFieldNeverClaims() throws IOException {
+    assertBinding("m21", "TYPE_USE", RESOLVED, true,
+        probe("m21", "TYPE_USE"));
+  }
+
+  // ------------------------------------------------------------------
   // The 39-row agreeing lane (the parameterized pins).
   // ------------------------------------------------------------------
 
@@ -304,6 +394,8 @@ final class TargetBindingMatrixTest {
         Arguments.of("m13", "TYPE_USE", RESOLVED, true),
         Arguments.of("m14", "TYPE_USE", RESOLVED, false),
         Arguments.of("m15", "TYPE_USE", RESOLVED, false),
-        Arguments.of("m16", "TYPE_USE", RESOLVED, true));
+        Arguments.of("m16", "TYPE_USE", RESOLVED, true),
+        Arguments.of("t03", "TYPE_USE", RESOLVED, true),
+        Arguments.of("t11", "TYPE_USE", RESOLVED, true));
   }
 }
