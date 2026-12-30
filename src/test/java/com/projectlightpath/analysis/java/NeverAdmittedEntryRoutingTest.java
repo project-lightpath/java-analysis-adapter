@@ -51,10 +51,14 @@ import org.junit.jupiter.api.Test;
  * the fail-open direction; probe receipt, pinned 17.0.21.1+2):
  * {@code deeperHierarchyAbstains} (Universe).
  *
- * <p>Granularity limit (by design): co-occurrence is
- * METHOD-granular — a raw read inside a lambda or anonymous-class method
- * in a rerouted body passes on the strength of the accessor call in the
- * enclosing method. A raw read with NO enclosing method (field or
+ * <p>Granularity limit (by design): co-occurrence is METHOD-granular
+ * and NAME-granular — a raw read inside a lambda or anonymous-class
+ * method in a rerouted body passes on the strength of the accessor
+ * call in the enclosing method, and an accessor invoked on ONE entry
+ * list does not vouch for a DIFFERENT list read raw in the same body
+ * (each reading site must wrap the list it reads — verified at every
+ * current site; the wrong-lane shape is the residual this paragraph
+ * names). A raw read with NO enclosing method (field or
  * instance initializer) is a VIOLATION, never out-of-scope; a
  * {@code TypeFacts::implementsEntries} method reference is a raw read.
  * An allowlist row whose (file, method) resolves to more than one
