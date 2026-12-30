@@ -178,14 +178,14 @@ final class RepositoryEscapeResolution {
   static boolean decodedOccurrenceAnnotated(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String memberName,
+      String ownerTypeName, String memberName,
       java.util.Set<String> canonicalNames) {
     if (!EscapeResolutionConsult.blindnessLifted(scanner, file)) {
       return false;
     }
     java.util.Optional<List<String>> annotations =
         EscapeMemberCorrespondence.decodedMemberAnnotationNames(
-            scanner, file, memberName);
+            scanner, file, ownerTypeName, memberName);
     if (annotations.isEmpty()) {
       return false;
     }
@@ -208,12 +208,18 @@ final class RepositoryEscapeResolution {
     String owner = SourceMetadataScannerTextLayer16.typeContaining(
         file, SourceMetadataScannerTextLayer02.declarationStart(
             file, method.start()));
+    // The round-21 member-anchored walker (r5092670712): the
+    // qualified ghost guard's member lane turns ON for the
+    // repository retained walk — a comment-ghost qualified canonical
+    // @Query is blanked at the walker (the member-anchored form the
+    // lane already had; the member-less form left the lane off).
     java.util.List<SourceMetadataScannerState.AnnotationOccurrence> retained =
         SourceMetadataScannerTextLayer12.canonicalAnnotationOccurrences(
-            scanner, InheritedShadowScope.BODY,
-            file, owner,
-            method.annotationBlock(), "Query",
-            SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS, false);
+            scanner, new SourceMetadataScannerTextLayer12.OccurrenceQuery(
+                InheritedShadowScope.BODY, file, owner,
+                method.annotationBlock(), "Query",
+                SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS,
+                false, method.name()));
     if (!retained.isEmpty()) {
       return retainedFirstArmAdmits(
           scanner, file, method, owner, retained);
@@ -239,9 +245,20 @@ final class RepositoryEscapeResolution {
       // annotation assignment FAILS the reach's correspondence —
       // the abstention carries (the plain path never mints over an
       // unassignable annotation).
-      return scanner.queryEscapePresentSomewhere(file)
-          && decodedOccurrenceAnnotated(scanner, file, method.name(),
+      boolean decodedAdmits = scanner.queryEscapePresentSomewhere(file)
+          && decodedOccurrenceAnnotated(scanner, file, owner,
+              method.name(),
               SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS);
+      if (!decodedAdmits
+          && queryOccurrenceUnbacked(scanner, file, method, owner)) {
+        // the mixed rule at the decoded arm's decline (round 21): a
+        // ghost-gated decline that coexists with a PARSE-BACKED
+        // occurrence keeps the ABSTENTION, never a plain-CRUD
+        // DEFINITE — the ghost-qualified shape the member-anchored
+        // walker newly blanks lands here.
+        recordMixedDecline(scanner, file, method, owner);
+      }
+      return decodedAdmits;
     }
     // The sentinel-decline: a FOLDED malformed import's shadowing name
     // is unrecoverable, so the bare @Query's binding is unprovable —
@@ -340,10 +357,7 @@ final class RepositoryEscapeResolution {
     // count zero) keep the plain-CRUD downstream — javac sees no
     // annotation there.
     if (queryOccurrenceUnbacked(scanner, file, method, owner)) {
-      if (EscapeMemberCorrespondence.parsedAnnotationCountOnMember(
-              scanner, file, method.name(), "Query") >= 1) {
-        scanner.recordUnprovablyDeclinedQuery(file, method.name());
-      }
+      recordMixedDecline(scanner, file, method, owner);
       return false;
     }
     // The consult's decoded-shadow veto: an escape-spelled
@@ -503,7 +517,15 @@ final class RepositoryEscapeResolution {
         : SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS) {
       String packageName = canonical.substring(0, canonical.lastIndexOf('.'));
       if (queryPackageImported(packageName, masked, file)) {
-        return !queryOccurrenceUnbacked(scanner, file, method, owner);
+        boolean unbacked = queryOccurrenceUnbacked(scanner, file, method, owner);
+        if (unbacked) {
+          // the mixed rule at the wildcard tail's ghost gate (round
+          // 21): the widened count newly declines mixed shapes here —
+          // the record keeps the ABSTENTION, never a plain-CRUD
+          // DEFINITE over a live binding beside the ghost.
+          recordMixedDecline(scanner, file, method, owner);
+        }
+        return !unbacked;
       }
     }
     return false;
@@ -512,19 +534,27 @@ final class RepositoryEscapeResolution {
   /**
    * TRUE when the requesting
    * file's facts-gated escape lane is open and the method's raw
-   * @Query occurrence has no javac-parsed backing (escape-formed
-   * comment text) — the ghost guard, member-anchored (the
-   * exactly-one mirror member's parsed annotations must cover the
-   * raw occurrence count; ambiguity or absence declines). The count
-   * includes QUALIFIED canonical spellings: a method whose only
-   * @Query is the qualified canonical occurrence is parse-backed by
-   * the same simple-name match — a bare-only count read ZERO and
-   * declined the live annotation (the over-decline). Fires only on
-   * the escape lane; escape-free files (no ghosts possible) never
-   * consult it. On an UNLIFTED file the guard declines (the
-   * inverted-wiring direction: a ghost guard never admits over a
-   * file the mirror cannot prove — the deliberate degradation-lane
-   * change the consult's class javadoc receipts).
+   * @Query occurrences have no javac-parsed backing (escape-formed
+   * comment text) — the ghost guard, member-anchored on the site's
+   * OWN owner and METHOD kind (the round-21 anchor: a ghost never
+   * borrows another owner's or another kind's member). The count is
+   * the round-21 count correspondence (r5092670712): EVERY
+   * occurrence whose simple name is Query counts, bare AND
+   * qualified, any qualifier — a live foreign qualified
+   * @other.Query consumes its own parsed annotation, so a comment
+   * ghost's qualified canonical spelling has no counterpart left
+   * (the simple-name-only raw filter that excluded the foreign live
+   * occurrence was the defect), and a method whose only @Query is
+   * the qualified canonical occurrence stays parse-backed (the
+   * over-decline guard the widened count inherits). A ZERO raw
+   * count is never unbacked (nothing to guard; every pre-existing
+   * call site passes raw >= 1 by construction — the bare/retained
+   * gates precede). Fires only on the escape lane; escape-free
+   * files (no ghosts possible) never consult it. On an UNLIFTED
+   * file the guard declines (the inverted-wiring direction: a ghost
+   * guard never admits over a file the mirror cannot prove — the
+   * deliberate degradation-lane change the consult's class javadoc
+   * receipts).
    */
   static boolean queryOccurrenceUnbacked(
       SourceMetadataScanner scanner,
@@ -537,17 +567,43 @@ final class RepositoryEscapeResolution {
     }
     int rawCount = (int) SourceMetadataScannerTextLayer09
         .annotationOccurrences(method.annotationBlock(), "Query").stream()
-        .filter(occurrence -> {
-          String name =
-              SourceMetadataScanner.annotationType(occurrence.source());
-          return name.equals("Query")
-              || SourceMetadataScannerState.SPRING_DATA_QUERY_ANNOTATIONS
-                  .contains(name);
-        })
+        .filter(occurrence -> EscapeDecodedNamesakes.canonicalSimpleNameOf(
+                SourceMetadataScanner.annotationType(occurrence.source()))
+            .equals("Query"))
         .count();
+    if (rawCount == 0) {
+      return false;
+    }
     return !EscapeMemberCorrespondence
         .parsedAnnotationBacksOccurrenceMemoized(
-            scanner, file, owner, method.name(), "Query", rawCount);
+            scanner, file, owner, method.name(), "method", "Query",
+            rawCount);
+  }
+
+  /**
+   * The mixed-rule record (round 21, the arm-parity extension of the
+   * round-20 rule): a ghost-gated decline that coexists with a
+   * PARSE-BACKED occurrence — a live same-simple parsed annotation
+   * on the method — is NOT javac-non-annotated, so a plain-CRUD
+   * DEFINITE default would fabricate; the ABSTENTION arms. The
+   * conservative subclass is receipted in the round-21 register: a
+   * FOREIGN live annotation (@other.Query — javac sees no Spring
+   * annotation, plain CRUD would be javac-truth) also records — the
+   * finding's own prescribed expectation, decline-direction.
+   * Pure-ghost declines (parsed count zero) never record — javac
+   * sees no annotation there and the plain-CRUD backing is correct.
+   * Shared by the retained arm's ghost gate, the wildcard tail's,
+   * and the decoded arm's decline.
+   */
+  private static void recordMixedDecline(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      SourceMetadataScannerState.MethodInfo method,
+      String owner) {
+    if (EscapeMemberCorrespondence.parsedAnnotationCountOnMember(
+            scanner, file, owner, "method", method.name(), "Query") >= 1) {
+      scanner.recordUnprovablyDeclinedQuery(file, method.name());
+    }
   }
 
   /** Checks for a bare @Query spelling (not a qualified or lookalike name). */

@@ -155,7 +155,8 @@ final class AnnotationSurfaceWildcard {
                   || EscapeMemberCorrespondence
                       .parsedQualifiedAnnotationBacksOccurrenceMemoized(
                           scanner, file, owner,
-                          method == null ? null : method.name(), type,
+                          method == null ? null : method.name(),
+                          method == null ? null : "method", type,
                           (int) occurrenceNames.stream()
                               .filter(name -> name.equals(type))
                               .count())))) {

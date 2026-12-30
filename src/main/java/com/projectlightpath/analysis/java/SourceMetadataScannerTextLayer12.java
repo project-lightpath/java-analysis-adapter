@@ -181,6 +181,7 @@ static List<AnnotationOccurrence> canonicalAnnotationOccurrences(
                     || EscapeMemberCorrespondence
                         .parsedQualifiedAnnotationBacksOccurrenceMemoized(
                             scanner, file, ownerTypeName, memberName,
+                            memberName == null ? null : "method",
                             annotationType(occurrence.source()),
                             (int) occurrenceNames.stream()
                                 .filter(name -> name.equals(

@@ -19153,7 +19153,7 @@ final class FrameworkEntrypointFactsTest {
     // and the admit declines — the pin against a raw-fallback
     // regression of the declaration authority.
     assertFalse(MintArbitration.wildcardSimpleNameAdmitted(
-            premiseScanner, outer, "demo.Outer$Bean", null,
+            premiseScanner, outer, "demo.Outer$Bean", null, null,
             SourceMetadataScannerFileExtracts.of(outer)
                 .literalMaskedSource(),
             "Inject",

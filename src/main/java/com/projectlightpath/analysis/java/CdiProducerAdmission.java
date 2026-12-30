@@ -132,7 +132,7 @@ final class CdiProducerAdmission {
                 || EscapeMemberCorrespondence
                     .parsedQualifiedAnnotationBacksOccurrenceMemoized(
                         scanner, file, ownerTypeName, memberName,
-                        annotation,
+                        "method", annotation,
                         (int) occurrenceNames.stream()
                             .filter(name -> name.equals(annotation))
                             .count())))
@@ -219,7 +219,7 @@ final class CdiProducerAdmission {
                               && !EscapeMemberCorrespondence
                                   .parsedAnnotationBacksOccurrenceMemoized(
                                       scanner, file, ownerTypeName, memberName,
-                                      "Produces",
+                                      "method", "Produces",
                                       simpleProducesCount(maskedBlock)))
                         || scanner == null
                         || !scanner.importedTypes("Produces", file)
@@ -227,15 +227,18 @@ final class CdiProducerAdmission {
   }
 
   /**
-   * The raw SIMPLE occurrences of the name in the masked block — the
-   * ghost guard's coverage count (qualified spellings take the
-   * contains arm and do not count).
+   * The raw occurrences of the simple name in the masked block — the
+   * ghost guard's coverage count (the round-21 count correspondence:
+   * EVERY occurrence whose simple name matches counts, bare AND
+   * qualified — a live foreign qualified Produces consumes its own
+   * parsed annotation, so a comment ghost beside it cannot borrow it).
    */
   private static int simpleProducesCount(String maskedBlock) {
     return (int) SourceMetadataScannerTextLayer09
         .annotationOccurrences(maskedBlock, "Produces").stream()
-        .filter(occurrence -> SourceMetadataScanner
-            .annotationType(occurrence.source()).equals("Produces"))
+        .filter(occurrence -> EscapeDecodedNamesakes.canonicalSimpleNameOf(
+                SourceMetadataScanner.annotationType(occurrence.source()))
+            .equals("Produces"))
         .count();
   }
 }

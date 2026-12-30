@@ -450,6 +450,7 @@ final class WildcardBindingResolution {
           && !EscapeMemberCorrespondence.parsedAnnotationBacksOccurrenceMemoized(
               scanner, file, site.owner(),
               site.method() == null ? null : site.method().name(),
+              site.method() == null ? null : "method",
               simpleName,
               simpleOccurrenceCount(rawBlock, simpleName))) {
         addDeduplicated(scanner.wildcardEntryGateAbstentionReasons,
@@ -630,15 +631,19 @@ final class WildcardBindingResolution {
   }
 
   /**
-   * the raw SIMPLE occurrences of the name in the
-   * block — the ghost guard's coverage count (qualified spellings
-   * never take the wildcard-bound PROVEN exit and do not count).
+   * the raw occurrences of the simple name in the
+   * block — the ghost guard's coverage count (the round-21 count
+   * correspondence: EVERY occurrence whose simple name matches
+   * counts, bare AND qualified, any qualifier — a live foreign
+   * qualified occurrence consumes its own parsed annotation, so a
+   * comment ghost beside it has no counterpart left).
    */
   private static int simpleOccurrenceCount(String block, String simpleName) {
     return (int) SourceMetadataScanner
         .annotationOccurrences(block, simpleName).stream()
-        .filter(occurrence -> SourceMetadataScanner
-            .annotationType(occurrence.source()).equals(simpleName))
+        .filter(occurrence -> EscapeDecodedNamesakes.canonicalSimpleNameOf(
+                SourceMetadataScanner.annotationType(occurrence.source()))
+            .equals(simpleName))
         .count();
   }
 

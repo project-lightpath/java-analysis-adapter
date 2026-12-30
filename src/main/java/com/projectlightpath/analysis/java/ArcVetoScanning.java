@@ -190,7 +190,7 @@ final class ArcVetoScanning {
       return true;
     }
     return MintArbitration.wildcardSimpleNameAdmitted(
-        scanner, file, owner, memberName, block,
+        scanner, file, owner, memberName, "method", block,
         "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES);
   }
 
