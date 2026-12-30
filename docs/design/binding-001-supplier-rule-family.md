@@ -105,9 +105,14 @@ accumulation, the real-enum constant-existence check, the UNPROVEN
 arms on unestablishable supply, the `topLevelFiles` keying by every
 non-nested top-level type, the on-demand superclass arm, and the
 parseFailed abstention are ALREADY at the branch head (the
-cr-receipts in the #472 loop). This slice's remaining work: the
-acceptance cells pinning them as regression guards, the E5 default
-remainder, and the still-open ledger above.
+cr-receipts in the #472 loop). NOT landed: the INHERITED-static
+arm of A2 — the branch consult matches the holder's OWN
+public-static fields only (`binaryName().equals(holderType)`), so
+an inherited static constant adds no claimant and the p25 AMBIGUOUS
+result is not yet produced. This slice's remaining work: the
+inherited-static arm, the acceptance cells pinning the landed arms
+as regression guards, the E5 default remainder, and the still-open
+ledger above.
 
 ## Acceptance cells
 
@@ -118,7 +123,7 @@ verbatim copy):
 | cell | probe receipt (javac) | pins |
 |------|-----------------------|------|
 | p4/p4b (area-3 order pair) | both wildcard-static import orders ambiguous | A2 accumulation |
-| (A2-inherited) | p25 (ar3): an inherited static constant beside the real enum's wildcard-static claimant → AMBIGUOUS — `both variable TYPE_USE in ElementType and variable TYPE_USE in Parent match`, exit 1 | A2 inherited eligibility (JLS 7.5.4) |
+| (A2-inherited) | p25 (ar3): an inherited static constant beside the real enum's wildcard-static claimant → AMBIGUOUS — `both variable TYPE_USE in ElementType and variable TYPE_USE in Parent match`, exit 1 | A2 inherited eligibility (JLS 7.5.4) — pins NOT-YET-IMPLEMENTED behavior (this slice's work) |
 | p21 (ar3) | nested-of-nested constant does not claim | A2 binaryName guard (7.5.4) |
 | p8 (ar3) | type lane AMBIGUOUS, not real | A3 false-DEFINITE |
 | p8b/p13 (ar3) | sole-supply and qualifier arms resolve | A3 arms |

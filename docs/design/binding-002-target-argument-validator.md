@@ -59,8 +59,11 @@ a07/a08 receipts) — no sixth class is minted.
 - `REJECTED-SHAPE(reason)` — bindings real, argument list
   ill-formed (g05, g06, g09-g14, g17, g18, g20 — g07 is NOT here:
   the empty array is well-formed and adjudicates
-  REJECTED-VALUE-SET; g08 is NOT here: the `value =` assignment is
-  well-formed and PROVEN).
+  REJECTED-VALUE-SET; g08 is NOT here: its full shape
+  `@Target(value = ElementType.TYPE_USE)` is well-formed and
+  PROVEN because it carries TYPE_USE — a `value =` assignment
+  carrying no TYPE_USE (e.g. `@Target(value = FIELD)`) is
+  REJECTED-VALUE-SET, never REJECTED-SHAPE).
 - `REJECTED-VALUE-SET(reason)` — well-formed list licensing no type
   context (g04, g07: no TYPE_USE element).
 
