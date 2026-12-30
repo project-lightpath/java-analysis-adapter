@@ -556,4 +556,36 @@ final class PermitsIndexSiblingMigrationTest {
             + " entry never resolves, and the reverse coverage breaks"
             + " (never a membership fact over an error-typed CU)");
   }
+
+  @Test
+  void cleanPermitsCandidateStillValidatesMembership() throws IOException {
+    // The over-rejection control for the never-admitted pre-check: the
+    // CLEAN twin of neverAdmittedPermitsCandidateDoesNotValidateMembership
+    // — a permitted member whose clauses carry NO never-admitted entry
+    // still validates, completing the reverse coverage: SHADOWED. The
+    // pre-check must reject only the never-admitted shape, never the
+    // legal hierarchy.
+    Path root = root("permits-candidate-clean");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class"
+            + " Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "final class Other extends Base implements I {}\n"
+            + "interface I {}\n"
+            + "sealed class Base permits Usage, Other {\n"
+            + "  public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("permits-candidate-clean", root, "demo.Usage", "Path")
+            .verdict(),
+        "the clean permitted member validates — the never-admitted"
+            + " pre-check must not over-reject the legal hierarchy");
+  }
 }
