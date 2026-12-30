@@ -248,8 +248,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "8bdf10ace0f131e3a9a8f3c6d2e31ebf3d7e4ce418ac6540d677e677fb398ec7",
-        "rationale": "#472 CR1 round (the folded-sentinel withhold, finding F16): the GodClass metric crossed (WMC 103) through the parse-side supply consult (unestablishableSupply, extracted to its own method per the complexity gate) plus the ImportFact record's supplyUnestablishable field and its six-arg test-seam constructor. The class is the single parse-index surface (the fail-closed facts records + the parse hook) - one contract, one surface; a split mid-review is an artificial shard and rides the #462b candidate list."
+        "fingerprint": "1336b2f0eaa0e8de91c69929675b9b0caf38dc414b5967391f8ef773184fdcac",
+        "rationale": "#472 CR1/CR2 rounds + the #471 merge: the GodClass metric crossed through the parse-side supply consult (unestablishableSupply, extracted per the complexity gate), the ImportFact record's supplyUnestablishable field and six-arg test-seam constructor, and #471's never-admitted entry accessors. The class is the single parse-index surface (the fail-closed facts records + the parse hook) - one contract, one surface; a split mid-review is an artificial shard and rides the #462b candidate list. Re-derived at WMC=119 over the #471 merge (supersedes the WMC=103 row; the fingerprint embeds the metric values)."
       }
     ],
     "includeTests": false,

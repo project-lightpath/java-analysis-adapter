@@ -372,13 +372,24 @@ final class TargetBindingSources {
       return null;
     }
     // Prefer the clean extendsEntries spelling (tree-descended,
-    // generics/annotations stripped) over the raw source render. When
-    // no entry exists the RAW clause stays as-is: a generics-carrying
-    // raw render fails the lookup and withholds (the abstain
-    // direction) — the raw render is never regex-parsed (the
-    // never-hand-roll-ruling; javac is the only parser here).
+    // generics/annotations stripped) over the raw source render —
+    // routed through the never-admitted entry accessors: the
+    // name-admissible view only (a never-admitted extends entry —
+    // wildcard-carrying — is INVISIBLE to naming, so an empty
+    // admissible list leaves no resolvable superclass name and the
+    // claim withholds). When no entry exists the RAW clause stays
+    // as-is: a generics-carrying raw render fails the lookup and
+    // withholds (the abstain direction) — the raw render is never
+    // regex-parsed (the never-hand-roll-ruling; javac is the only
+    // parser here).
     if (!ownerType.extendsEntries().isEmpty()) {
-      extendsName = ownerType.extendsEntries().get(0).spelling();
+      List<PermitsAstIndex.SupertypeEntry> admissible =
+          PermitsAstIndex.admissibleEntries(
+              ownerType.extendsEntries());
+      if (admissible.isEmpty()) {
+        return null;
+      }
+      extendsName = admissible.get(0).spelling();
     }
     String fqn;
     if (extendsName.contains(".")) {
