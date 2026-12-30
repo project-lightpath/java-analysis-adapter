@@ -20,7 +20,9 @@ final class TargetBindingSources {
   static TargetBindingResolver.Binding samePackageClaim(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
       String spelling) {
-    Set<String> claimants = packageTopLevelDeclarations(scanner,
+    TargetBindingScanIndex index =
+        TargetBindingScanIndex.indexOf(scanner);
+    Set<String> claimants = packageTopLevelDeclarations(index,
         unit.scope().packageName(), spelling);
     if (claimants.size() == 1) {
       return new TargetBindingResolver.Binding(
@@ -46,6 +48,8 @@ final class TargetBindingSources {
   static TargetBindingResolver.Binding onDemandClaim(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
       String spelling, String realFqn) {
+    TargetBindingScanIndex index =
+        TargetBindingScanIndex.indexOf(scanner);
     boolean anyOnDemand = false;
     Set<String> claimants = new LinkedHashSet<>();
     boolean unwalked = false;
@@ -60,8 +64,8 @@ final class TargetBindingSources {
         claimants.add(realFqn);
       } else if ("java.lang".equals(importedPackage)) {
         continue;
-      } else if (packageWalked(scanner, importedPackage)) {
-        claimants.addAll(packageTopLevelDeclarations(scanner,
+      } else if (packageWalked(index, importedPackage)) {
+        claimants.addAll(packageTopLevelDeclarations(index,
             importedPackage, spelling));
       } else {
         unwalked = true;
@@ -113,7 +117,8 @@ final class TargetBindingSources {
                 + identity);
       }
       SourceMetadataScannerState.SourceFile supplier =
-          topLevelFileOf(scanner, supplierType);
+          TargetBindingScanIndex.indexOf(scanner).topLevelFiles
+              .get(supplierType);
       if (supplier == null) {
         return new TargetBindingResolver.Binding(
             TargetBindingResolver.Outcome.UNPROVEN, null, false,
@@ -121,7 +126,8 @@ final class TargetBindingSources {
                 + " is not walked — the supply is unestablishable");
       }
       for (TargetScopeFacts.TypeParamsAndFields type
-          : PermitsAstIndex.parse(supplier.source()).scope().types()) {
+          : TargetBindingScanIndex.indexOf(scanner)
+              .unitFactsOf(supplier).scope().types()) {
         if (type.fieldNames().contains(spelling)) {
           return new TargetBindingResolver.Binding(
               TargetBindingResolver.Outcome.RESOLVED, identity, false,
@@ -148,7 +154,8 @@ final class TargetBindingSources {
         continue;
       }
       SuperclassFacts superclass =
-          superclassFactsOf(scanner, unit, ownerType);
+          superclassFactsOf(
+              TargetBindingScanIndex.indexOf(scanner), unit, ownerType);
       if (superclass == null) {
         continue;
       }
@@ -177,7 +184,8 @@ final class TargetBindingSources {
         continue;
       }
       SuperclassFacts superclass =
-          superclassFactsOf(scanner, unit, ownerType);
+          superclassFactsOf(
+              TargetBindingScanIndex.indexOf(scanner), unit, ownerType);
       if (superclass == null) {
         continue;
       }
@@ -209,7 +217,7 @@ final class TargetBindingSources {
    * unit's own package.
    */
   private static SuperclassFacts superclassFactsOf(
-      SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
+      TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
       PermitsAstIndex.TypeFacts ownerType) {
     String extendsName = ownerType.extendsClause();
     if (extendsName == null || extendsName.isEmpty()) {
@@ -236,21 +244,20 @@ final class TargetBindingSources {
       }
     }
     SourceMetadataScannerState.SourceFile file =
-        topLevelFileOf(scanner, fqn);
+        index.topLevelFiles.get(fqn);
     if (file == null) {
       return null;
     }
     String binaryPrefix = file.packageName().isEmpty()
         ? file.simpleTypeName()
         : file.packageName() + "." + file.simpleTypeName();
-    return new SuperclassFacts(PermitsAstIndex.parse(file.source()),
-        binaryPrefix);
+    return new SuperclassFacts(index.unitFactsOf(file), binaryPrefix);
   }
 
-  private static boolean packageWalked(SourceMetadataScanner scanner,
+  private static boolean packageWalked(TargetBindingScanIndex index,
       String packageName) {
     for (SourceMetadataScannerState.SourceFile file
-        : WildcardBindingUniverse.walkedSources(scanner)) {
+        : index.walkedFiles) {
       if (file.packageName().equals(packageName)) {
         return true;
       }
@@ -259,16 +266,16 @@ final class TargetBindingSources {
   }
 
   private static Set<String> packageTopLevelDeclarations(
-      SourceMetadataScanner scanner, String packageName,
+      TargetBindingScanIndex index, String packageName,
       String spelling) {
     Set<String> declarations = new LinkedHashSet<>();
     for (SourceMetadataScannerState.SourceFile file
-        : WildcardBindingUniverse.walkedSources(scanner)) {
+        : index.walkedFiles) {
       if (!file.packageName().equals(packageName)) {
         continue;
       }
       for (SourceMetadataScannerState.TypeInfo type
-          : SourceMetadataScanner.typeDeclarations(file)) {
+          : index.typeDeclarations.get(file)) {
         if (spelling.equals(type.name())
             && !WildcardBindingUniverse.isNested(file, type)) {
           declarations.add(SourceMetadataScanner.typeContaining(
@@ -277,21 +284,6 @@ final class TargetBindingSources {
       }
     }
     return declarations;
-  }
-
-  private static SourceMetadataScannerState.SourceFile
-      topLevelFileOf(SourceMetadataScanner scanner, String fqn) {
-    String simpleName = trailingSegment(fqn);
-    String packageName = fqn.equals(simpleName)
-        ? "" : fqn.substring(0, fqn.length() - simpleName.length() - 1);
-    for (SourceMetadataScannerState.SourceFile file
-        : WildcardBindingUniverse.walkedSources(scanner)) {
-      if (file.packageName().equals(packageName)
-          && file.simpleTypeName().equals(simpleName)) {
-        return file;
-      }
-    }
-    return null;
   }
 
   static List<String> enclosingChain(String binaryName) {
