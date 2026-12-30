@@ -132,7 +132,8 @@ final class TargetBindingSources {
     for (TargetScopeFacts.TypeParamsAndFields type
         : holderFacts.scope().types()) {
       if (type.binaryName().equals(holderType)
-          && type.publicStaticFieldNames().contains(spelling)) {
+          && type.staticImportableFieldNames(false)
+              .contains(spelling)) {
         return MemberSupply.DECLARES;
       }
     }
@@ -382,18 +383,21 @@ final class TargetBindingSources {
 
   /**
    * The per-owner single-level inherited MEMBER-TYPE claim: the
-   * owner's extends-clause superclass's direct member types — the
-   * FLPATH-5124 bounds (single level only). An unestablishable
-   * superclass supply WITHHOLDS (UNPROVEN) — the innermost scope's
-   * inherited member beats the imports, so an undecidable
-   * inheritance poisons the resolution.
+   * direct member types of the owner's supertype (its extends-clause
+   * superclass, or an interface's first superinterface) that are
+   * INHERITED — never private, package-private only within the
+   * package (JLS 8.2) — the FLPATH-5124 bounds (single level only).
+   * An unestablishable supertype supply WITHHOLDS (UNPROVEN) — the
+   * innermost scope's inherited member beats the imports, so an
+   * undecidable inheritance poisons the resolution.
    */
+
   static TargetBindingResolver.Binding inheritedMemberTypeClaimForOwner(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
       String owner, String spelling) {
     PermitsAstIndex.TypeFacts ownerType = typeDeclarationOf(
         unit.types(), owner);
-    if (ownerType == null || ownerType.extendsClause() == null) {
+    if (ownerType == null || supertypeNameOf(ownerType) == null) {
       return null;
     }
     SuperclassResolution superclass =
@@ -410,7 +414,11 @@ final class TargetBindingSources {
       return null;
     }
     String member = superclass.facts().binaryPrefix() + "." + spelling;
-    if (declaresType(superclass.facts().facts().types(), member)) {
+    PermitsAstIndex.TypeFacts memberType = typeDeclarationOf(
+        superclass.facts().facts().types(), member);
+    if (memberType != null
+        && inheritableMemberType(superclass.facts().facts().types(),
+            memberType, samePackage(unit, superclass))) {
       return new TargetBindingResolver.Binding(
           TargetBindingResolver.Outcome.RESOLVED, member, false,
           "the single-level inherited member type " + member
@@ -421,17 +429,19 @@ final class TargetBindingSources {
 
   /**
    * The per-owner single-level inherited FIELD claim (m09/e12): the
-   * owner's extends-clause superclass's accessible fields (private
-   * members are never inherited — cr5). The declaring @interface
-   * never reaches here (an @interface has no extends clause). An
-   * unestablishable superclass supply WITHHOLDS (UNPROVEN).
+   * INHERITED fields of the owner's supertype — never private
+   * (cr5), package-private only within the package (JLS 8.2). The
+   * declaring @interface never reaches here (an @interface has no
+   * extends clause). An unestablishable supertype supply WITHHOLDS
+   * (UNPROVEN).
    */
+
   static TargetBindingResolver.Binding inheritedFieldClaimForOwner(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
       String owner, String spelling) {
     PermitsAstIndex.TypeFacts ownerType = typeDeclarationOf(
         unit.types(), owner);
-    if (ownerType == null || ownerType.extendsClause() == null) {
+    if (ownerType == null || supertypeNameOf(ownerType) == null) {
       return null;
     }
     SuperclassResolution superclass =
@@ -447,11 +457,13 @@ final class TargetBindingSources {
     if (superclass.facts() == null) {
       return null;
     }
+    boolean samePackage = samePackage(unit, superclass);
     for (TargetScopeFacts.TypeParamsAndFields type
         : superclass.facts().facts().scope().types()) {
       if (type.binaryName()
           .equals(superclass.facts().binaryPrefix())
-          && type.accessibleFieldNames().contains(spelling)) {
+          && type.inheritableFieldNames(samePackage)
+              .contains(spelling)) {
         return new TargetBindingResolver.Binding(
             TargetBindingResolver.Outcome.RESOLVED,
             "field " + superclass.facts().binaryPrefix() + "."
@@ -471,9 +483,10 @@ final class TargetBindingSources {
 
   /**
    * The superclass resolution's three states: RESOLVED (walked
-   * facts), NONE (no superclass or an unresolvable name), or
-   * UNESTABLISHABLE — an on-demand package import could carry the
-   * superclass but the scan cannot decide. The inherited rungs
+   * facts), NONE (no supertype, or a simple name no scope supplies),
+   * or UNESTABLISHABLE — the supertype is named but the scan cannot
+   * decide it (an unwalked explicit or on-demand supplier, a poisoned
+   * or conflicting name, a static-import supplier). The inherited rungs
    * WITHHOLD on unestablishable (UNPROVEN), never fall through to a
    * weaker rung: the innermost scope's inherited member beats the
    * imports, so an undecidable inheritance poisons the resolution
@@ -492,97 +505,165 @@ final class TargetBindingSources {
   }
 
   /**
-   * The enclosing type's superclass: the extends-clause reference
-   * resolved per the AGENTS site filter — the CLEAN entry name
-   * (tree-descended, generics/annotations stripped), then
-   * package-qualified directly, a simple name via the declaring
-   * unit's single-type imports, the unit's own package, or a walked
-   * on-demand package import (an unwalked user package's supply is
-   * UNESTABLISHABLE; the JDK's java.lang is known a priori to
-   * declare no superclass whose members name the three provability
-   * spellings). The binaryPrefix is derived from the RESOLVED type
+   * The enclosing type's supertype: a package-qualified name resolves
+   * directly; a simple name resolves per JLS 6.4.1 precedence — a
+   * member type of an enclosing class (or a same-CU top-level type),
+   * a single-type/single-static import, the unit's own package, then
+   * the on-demand imports. The binaryPrefix is the RESOLVED type
    * name (the file's primary name is wrong for a secondary top-level
    * type).
    */
+
   private static SuperclassResolution superclassFactsOf(
       TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
       PermitsAstIndex.TypeFacts ownerType) {
-    String extendsName = ownerType.extendsClause();
-    if (extendsName == null || extendsName.isEmpty()) {
+    String name = supertypeNameOf(ownerType);
+    if (name == null) {
       return SuperclassResolution.NONE;
     }
-    extendsName = entryExtendsName(ownerType, extendsName);
-    if (extendsName == null) {
-      return SuperclassResolution.NONE;
+    if (name.contains(".")) {
+      return resolvedByFqn(index, name, true);
     }
-    if (extendsName.contains(".")) {
-      return resolvedByFqn(index, extendsName);
+    SuperclassResolution resolution =
+        lexicalSuperclass(unit, ownerType, name);
+    if (resolution == SuperclassResolution.NONE) {
+      resolution = importedSuperclass(index, unit, name);
     }
-    String fqn = singleTypeImportOf(unit, extendsName);
-    if (fqn != null) {
-      return resolvedByFqn(index, fqn);
+    if (resolution == SuperclassResolution.NONE) {
+      String packageName = unit.scope().packageName();
+      resolution = resolvedByFqn(index,
+          packageName.isEmpty() ? name : packageName + "." + name,
+          false);
     }
-    String packageName = unit.scope().packageName();
-    String samePackage = packageName.isEmpty()
-        ? extendsName : packageName + "." + extendsName;
-    SuperclassResolution samePackageResolution =
-        resolvedByFqn(index, samePackage);
-    if (samePackageResolution != SuperclassResolution.NONE) {
-      return samePackageResolution;
-    }
-    return onDemandSuperclass(index, unit, extendsName);
+    return resolution == SuperclassResolution.NONE
+        ? onDemandSuperclass(index, unit, name) : resolution;
   }
 
   /**
-   * The entry-derived extends name, routed through the
-   * never-admitted accessors: a WILDCARD-carrying extends entry
-   * still ESTABLISHES the superclass binding (the erasure — member
-   * and field inheritance survive; only the type ARGUMENTS are
-   * unknown), so its clean spelling resolves the name; a
-   * non-wildcard inadmissible entry (error shapes) resolves nothing
-   * (null). When no entry exists the RAW clause stays as-is: a
-   * generics-carrying raw render fails the lookup and withholds
-   * (the abstain direction) — the raw render is never regex-parsed
-   * (the never-hand-roll-ruling; javac is the only parser here).
+   * The type's one FOLLOWED supertype name: a class's extends clause,
+   * an interface's FIRST direct superinterface (javac stores an
+   * interface's extends list in the implements clause); null when
+   * there is none or the entry is inadmissible. Later superinterfaces
+   * and class implements clauses stay outside the model (§2.2's
+   * residual row).
    */
-  private static String entryExtendsName(
-      PermitsAstIndex.TypeFacts ownerType, String rawClause) {
-    if (ownerType.extendsEntries().isEmpty()) {
+  private static String supertypeNameOf(
+      PermitsAstIndex.TypeFacts ownerType) {
+    if (ownerType.kind() == com.sun.source.tree.Tree.Kind.INTERFACE) {
+      return ownerType.implementsEntries().isEmpty() ? null
+          : cleanSupertypeName(
+              ownerType.implementsEntries().subList(0, 1),
+              ownerType.implementsClause().get(0));
+    }
+    String raw = ownerType.extendsClause();
+    return raw == null || raw.isEmpty() ? null
+        : cleanSupertypeName(ownerType.extendsEntries(), raw);
+  }
+
+  /**
+   * The supertype name a member type of an ENCLOSING class (or a
+   * same-CU top-level type) supplies: the strongest scope for a
+   * simple name (JLS 6.4.1 — it shadows every import and the
+   * package). The owner's own members never scope its header.
+   */
+  private static SuperclassResolution lexicalSuperclass(
+      PermitsAstIndex.UnitFacts unit,
+      PermitsAstIndex.TypeFacts ownerType, String name) {
+    List<String> chain = enclosingChain(ownerType.dottedName());
+    String packageName = unit.scope().packageName();
+    for (String enclosing : chain.subList(1, chain.size())) {
+      String member = enclosing + "." + name;
+      if ((enclosing.equals(packageName)
+          || typeDeclarationOf(unit.types(), enclosing) != null)
+          && declaresType(unit.types(), member)) {
+        return SuperclassResolution.resolved(
+            new SuperclassFacts(unit, member));
+      }
+    }
+    return packageName.isEmpty() && declaresType(unit.types(), name)
+        ? SuperclassResolution.resolved(new SuperclassFacts(unit, name))
+        : SuperclassResolution.NONE;
+  }
+
+  /**
+   * The single-type / single-static import supplying the simple name
+   * (JLS 7.5.1/7.5.3): distinct imported FQNs conflict (javac rejects
+   * the pair) and a single-static import names a member type the model
+   * does not follow — both withhold; repeated imports of one FQN are
+   * one supplier.
+   */
+  private static SuperclassResolution importedSuperclass(
+      TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
+      String name) {
+    Set<String> fqns = new LinkedHashSet<>();
+    for (PermitsAstIndex.ImportFact fact : unit.imports()) {
+      if (fact.errorSentinel() || fact.onDemand()
+          || !trailingSegment(fact.qualifiedName()).equals(name)) {
+        continue;
+      }
+      if (fact.staticImport()) {
+        return SuperclassResolution.UNESTABLISHABLE;
+      }
+      fqns.add(fact.qualifiedName());
+    }
+    if (fqns.size() > 1) {
+      return SuperclassResolution.UNESTABLISHABLE;
+    }
+    return fqns.isEmpty() ? SuperclassResolution.NONE
+        : resolvedByFqn(index, fqns.iterator().next(), true);
+  }
+
+  /**
+   * The entry-derived supertype name, routed through the
+   * never-admitted accessors: a WILDCARD-carrying entry still
+   * ESTABLISHES the binding (the erasure — member and field
+   * inheritance survive; only the type ARGUMENTS are unknown), so its
+   * clean spelling resolves the name; a non-wildcard inadmissible
+   * entry (error shapes) resolves nothing (null). When no entry
+   * exists the RAW clause stays as-is: a generics-carrying raw render
+   * fails the lookup and withholds (the abstain direction) — the raw
+   * render is never regex-parsed (javac is the only parser here).
+   */
+
+  private static String cleanSupertypeName(
+      List<PermitsAstIndex.SupertypeEntry> entries, String rawClause) {
+    if (entries.isEmpty()) {
       return rawClause;
     }
-    if (PermitsAstIndex.anyNeverAdmitted(
-        ownerType.extendsEntries())) {
-      return ownerType.extendsEntries().get(0).spelling();
+    if (PermitsAstIndex.anyNeverAdmitted(entries)) {
+      return entries.get(0).spelling();
     }
     List<PermitsAstIndex.SupertypeEntry> admissible =
-        PermitsAstIndex.admissibleEntries(
-            ownerType.extendsEntries());
+        PermitsAstIndex.admissibleEntries(entries);
     return admissible.isEmpty()
         ? null : admissible.get(0).spelling();
   }
 
-  /** The single-type import supplying the simple name, if any. */
-  private static String singleTypeImportOf(
-      PermitsAstIndex.UnitFacts unit, String extendsName) {
-    for (PermitsAstIndex.ImportFact fact : unit.imports()) {
-      if (!fact.staticImport() && !fact.onDemand()
-          && !fact.errorSentinel()
-          && trailingSegment(fact.qualifiedName())
-              .equals(extendsName)) {
-        return fact.qualifiedName();
-      }
-    }
-    return null;
-  }
+  /**
+   * The on-demand supertype supply: a walked package's PUBLIC
+   * top-level declarations resolve (repeated imports of one package
+   * are one supplier; two distinct suppliers are javac-ambiguous); an
+   * unwalked user package, and a static-on-demand supplier that
+   * declares the name or cannot be read, withhold.
+   */
 
-  /** The on-demand-package superclass supply: a walked package's
-   * declarations resolve; an unwalked user package withholds. */
   private static SuperclassResolution onDemandSuperclass(
       TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
       String extendsName) {
-    SuperclassFacts resolved = null;
+    Set<String> claimants = new LinkedHashSet<>();
     for (PermitsAstIndex.ImportFact fact : unit.imports()) {
-      if (!fact.typeOnDemandPackageFact()) {
+      if (fact.errorSentinel() || !fact.onDemand()) {
+        continue;
+      }
+      if (fact.staticImport()) {
+        // A static-on-demand import can supply a member TYPE (JLS
+        // 7.5.4): the supply is not followed, so a supplier that
+        // declares the name — or cannot be read — withholds.
+        Set<String> supplied = new LinkedHashSet<>();
+        if (staticOnDemandTypeSupply(index, fact, extendsName, supplied)
+            == Supply.UNWALKED || !supplied.isEmpty()) {
+          return SuperclassResolution.UNESTABLISHABLE;
+        }
         continue;
       }
       String importedPackage = fact.qualifiedName();
@@ -603,40 +684,81 @@ final class TargetBindingSources {
       if (!packageWalked(index, importedPackage)) {
         return SuperclassResolution.UNESTABLISHABLE;
       }
-      Set<String> declarations = packageTopLevelDeclarations(
-          index, importedPackage, extendsName);
-      if (declarations.isEmpty()) {
-        continue;
-      }
-      if (resolved != null) {
-        // Two walked on-demand suppliers: javac-ambiguous — the
-        // superclass binding is undecidable.
+      PackageSupply supply = packageSupply(index, importedPackage,
+          extendsName, true);
+      if (supply.unestablishable() != null) {
         return SuperclassResolution.UNESTABLISHABLE;
       }
-      String fqn = declarations.iterator().next();
-      SourceMetadataScannerState.SourceFile file =
-          index.topLevelFiles.get(fqn);
-      if (file != null) {
-        SuperclassResolution walked = walkedSuperclass(index, file, fqn);
-        if (walked.unestablishable()) {
-          return walked;
-        }
-        resolved = walked.facts();
-      }
+      claimants.addAll(supply.claimants());
     }
-    return resolved != null
-        ? SuperclassResolution.resolved(resolved)
+    if (claimants.size() > 1) {
+      // Two distinct walked on-demand suppliers: javac-ambiguous —
+      // the superclass binding is undecidable.
+      return SuperclassResolution.UNESTABLISHABLE;
+    }
+    return claimants.isEmpty() ? SuperclassResolution.NONE
+        : resolvedByFqn(index, claimants.iterator().next(), true);
+  }
+
+  /**
+   * The supertype named by a top-level FQN: a poisoned name (declared
+   * in two roots) is unestablishable, a walked file resolves, and an
+   * absent one withholds when the name was EXPLICIT.
+   */
+
+  private static SuperclassResolution resolvedByFqn(
+      TargetBindingScanIndex index, String fqn, boolean explicit) {
+    if (index.poisonedFqns.contains(fqn)) {
+      return SuperclassResolution.UNESTABLISHABLE;
+    }
+    SourceMetadataScannerState.SourceFile file =
+        index.topLevelFiles.get(fqn);
+    if (file != null) {
+      return walkedSuperclass(index, file, fqn);
+    }
+    // An EXPLICIT name (qualified, or supplied by a single-type
+    // import) that no walked file declares is an unfollowed clause —
+    // the external type could declare the member, and javac binds an
+    // inherited member over the import: withhold. The JDK's java.lang
+    // and java.lang.annotation top-level types are known a priori to
+    // declare no such member. A same-package PROBE for a simple name
+    // (not explicit) absent from the scan is simply not a claimant.
+    return explicit && !"java.lang".equals(trailingParent(fqn))
+        && !"java.lang.annotation".equals(trailingParent(fqn))
+        ? SuperclassResolution.UNESTABLISHABLE
         : SuperclassResolution.NONE;
   }
 
-  private static SuperclassResolution resolvedByFqn(
-      TargetBindingScanIndex index, String fqn) {
-    SourceMetadataScannerState.SourceFile file =
-        index.topLevelFiles.get(fqn);
-    if (file == null) {
-      return SuperclassResolution.NONE;
+  /** Whether the owner's unit and its superclass's unit share a package. */
+  private static boolean samePackage(
+      PermitsAstIndex.UnitFacts unit, SuperclassResolution superclass) {
+    return unit.scope().packageName().equals(
+        superclass.facts().facts().scope().packageName());
+  }
+
+  /**
+   * JLS 8.2: a member type is inherited unless private, and a
+   * package-private one only within its own package; the members of an
+   * interface or annotation type are implicitly public.
+   */
+  private static boolean inheritableMemberType(
+      List<PermitsAstIndex.TypeFacts> types,
+      PermitsAstIndex.TypeFacts type, boolean samePackage) {
+    if (type.flags().contains(javax.lang.model.element.Modifier.PRIVATE)) {
+      return false;
     }
-    return walkedSuperclass(index, file, fqn);
+    PermitsAstIndex.TypeFacts enclosing = typeDeclarationOf(types,
+        trailingParent(type.dottedName()));
+    if (enclosing != null
+        && (enclosing.kind() == com.sun.source.tree.Tree.Kind.INTERFACE
+            || enclosing.kind()
+                == com.sun.source.tree.Tree.Kind.ANNOTATION_TYPE)) {
+      return true;
+    }
+    return samePackage
+        || type.flags().contains(javax.lang.model.element.Modifier.PUBLIC)
+        || type.flags()
+            .contains(javax.lang.model.element.Modifier.PROTECTED);
   }
 
   /**
@@ -680,27 +802,6 @@ final class TargetBindingSources {
       }
     }
     return false;
-  }
-
-  private static Set<String> packageTopLevelDeclarations(
-      TargetBindingScanIndex index, String packageName,
-      String spelling) {
-    Set<String> declarations = new LinkedHashSet<>();
-    for (SourceMetadataScannerState.SourceFile file
-        : index.walkedFiles) {
-      if (!file.packageName().equals(packageName)) {
-        continue;
-      }
-      for (SourceMetadataScannerState.TypeInfo type
-          : index.typeDeclarations.get(file)) {
-        if (spelling.equals(type.name())
-            && !WildcardBindingUniverse.isNested(file, type)) {
-          declarations.add(SourceMetadataScanner.typeContaining(
-              file, type.start()));
-        }
-      }
-    }
-    return declarations;
   }
 
   static List<String> enclosingChain(String binaryName) {

@@ -52,20 +52,59 @@ final class TargetScopeCollector {
     static final TargetScopeFacts DEGRADED =
         new TargetScopeFacts("", List.of(), List.of(), true);
 
-    /** One type declaration's scope facts, keyed by binary name.
-     * {@code fieldNames} records ALL fields (the own-scope rung sees
-     * private members); {@code accessibleFieldNames} records
-     * non-private fields (the inherited rung — private members are
-     * never inherited); {@code publicStaticFieldNames} records
-     * PUBLIC STATIC fields (the static-import supply — JLS 7.5.4
-     * imports only accessible static members; enum constants carry
+    /** One type declaration's scope facts, keyed by binary name:
+     * every field with its RAW modifiers (enum constants carry
      * implicit {@code public static final} and probe-confirmed they
-     * report as such). */
+     * report as such; an interface's or annotation type's fields are
+     * implicitly public static — {@code interfaceLike} — which
+     * javac's ModifiersTree does not report). The rungs filter by
+     * access: {@link #fieldNames} is the own-scope view (private
+     * members included), {@link #inheritableFieldNames} the inherited
+     * view (JLS 8.2 — private never, package-private only within the
+     * package), {@link #staticImportableFieldNames} the static-import
+     * supply (JLS 7.5.3/7.5.4 — accessible static members only). */
     record TypeParamsAndFields(
         String binaryName, List<String> typeParameters,
-        List<String> fieldNames,
-        List<String> accessibleFieldNames,
-        List<String> publicStaticFieldNames) {}
+        List<FieldFact> fields, boolean interfaceLike) {
+
+      List<String> fieldNames() {
+        return fields.stream().map(FieldFact::name).toList();
+      }
+
+      List<String> inheritableFieldNames(boolean samePackage) {
+        return fields.stream()
+            .filter(field -> interfaceLike
+                || field.inheritable(samePackage))
+            .map(FieldFact::name).toList();
+      }
+
+      List<String> staticImportableFieldNames(boolean samePackage) {
+        return fields.stream()
+            .filter(field -> interfaceLike
+                || field.staticImportable(samePackage))
+            .map(FieldFact::name).toList();
+      }
+    }
+
+    /** One field: its name and the modifiers the source spells. */
+    record FieldFact(
+        String name, java.util.Set<javax.lang.model.element.Modifier> flags) {
+
+      boolean inheritable(boolean samePackage) {
+        return !flags.contains(javax.lang.model.element.Modifier.PRIVATE)
+            && (samePackage
+                || flags.contains(javax.lang.model.element.Modifier.PUBLIC)
+                || flags.contains(
+                    javax.lang.model.element.Modifier.PROTECTED));
+      }
+
+      boolean staticImportable(boolean samePackage) {
+        return flags.contains(javax.lang.model.element.Modifier.STATIC)
+            && (flags.contains(javax.lang.model.element.Modifier.PUBLIC)
+                || (samePackage && !flags.contains(
+                    javax.lang.model.element.Modifier.PRIVATE)));
+      }
+    }
 
     /**
      * One {@code @interface}'s {@code @Target} use: the declaring
@@ -115,12 +154,15 @@ final class TargetScopeCollector {
     for (var tp : type.getTypeParameters()) {
       typeParams.add(tp.getName().toString());
     }
-    FieldNames fieldNames = fieldNamesOf(type);
+    // Interface fields are implicitly public static final (JLS
+    // 9.3) — javac's ModifiersTree does NOT report the implicit
+    // flags (the field records only what the source spells).
+    boolean interfaceLike =
+        type.getKind() == Tree.Kind.INTERFACE
+            || type.getKind() == Tree.Kind.ANNOTATION_TYPE;
     types.add(new TargetScopeFacts.TypeParamsAndFields(
-        binaryName, List.copyOf(typeParams),
-        List.copyOf(fieldNames.fields()),
-        List.copyOf(fieldNames.accessibleFields()),
-        List.copyOf(fieldNames.publicStaticFields())));
+        binaryName, List.copyOf(typeParams), fieldsOf(type),
+        interfaceLike));
     if (type.getKind() == Tree.Kind.ANNOTATION_TYPE) {
       for (AnnotationTree annotation
           : type.getModifiers().getAnnotations()) {
@@ -145,43 +187,17 @@ final class TargetScopeCollector {
     }
   }
 
-  /** The three field-name lists the rungs filter on (the walk's PMD
-   * forced the extraction — behavior identical). */
-  private record FieldNames(
-      List<String> fields, List<String> accessibleFields,
-      List<String> publicStaticFields) {}
-
-  private static FieldNames fieldNamesOf(ClassTree type) {
-    List<String> fields = new ArrayList<>();
-    List<String> accessibleFields = new ArrayList<>();
-    List<String> publicStaticFields = new ArrayList<>();
-    // Interface fields are implicitly public static final (JLS
-    // 9.3) — javac's ModifiersTree does NOT report the implicit
-    // flags (the field records only what the source spells), so an
-    // interface's fields count as accessible public-static supply.
-    boolean implicitPublicStatic =
-        type.getKind() == Tree.Kind.INTERFACE
-            || type.getKind() == Tree.Kind.ANNOTATION_TYPE;
+  private static List<TargetScopeFacts.FieldFact> fieldsOf(
+      ClassTree type) {
+    List<TargetScopeFacts.FieldFact> fields = new ArrayList<>();
     for (var member : type.getMembers()) {
       if (member instanceof VariableTree variable) {
-        String name = variable.getName().toString();
-        fields.add(name);
-        var flags = variable.getModifiers().getFlags();
-        if (implicitPublicStatic
-            || !flags.contains(
-                javax.lang.model.element.Modifier.PRIVATE)) {
-          accessibleFields.add(name);
-        }
-        if (implicitPublicStatic
-            || (flags.contains(javax.lang.model.element.Modifier.PUBLIC)
-                && flags.contains(
-                    javax.lang.model.element.Modifier.STATIC))) {
-          publicStaticFields.add(name);
-        }
+        fields.add(new TargetScopeFacts.FieldFact(
+            variable.getName().toString(),
+            java.util.Set.copyOf(variable.getModifiers().getFlags())));
       }
     }
-    return new FieldNames(fields, accessibleFields,
-        publicStaticFields);
+    return List.copyOf(fields);
   }
 
   private static List<ClassTree> topLevels(CompilationUnitTree cut) {
