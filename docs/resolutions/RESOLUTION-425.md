@@ -490,6 +490,40 @@ extractor's barrier (round-18) re-cited.
 Filled at GREEN with commands/hashes; every row's probe is a cell or
 a cited fact. Requirement decomposition per finding, both fields:
 
+**Observed results** (RED at `f891f065`, GREEN at `00058fd3`; the
+targeted runs used the pinned JDK 17.0.21.1+2 via
+`spike/scripts/bootstrap-maven.sh`, `-Dtest=` filters):
+
+- RED_05 receipts (all failing at HEAD `23b16c80` exactly as the
+  findings claim): C-Identity cell 1 fact vs 0 expected
+  (`foreignAnnotationNeverBacksAGhostSimpleInjectOccurrence`);
+  C-Anchoring-kind 2 facts vs 1
+  (`ghostFieldNeverBorrowsASameNamedMethodsBacking` — the ghost FIELD
+  borrowed the same-named METHOD's parsed annotation);
+  C-Anchoring-owner 1 ghost fact vs 0
+  (`ghostFieldNeverBorrowsASiblingOwnersBacking` — the ghost in
+  OwnerHosts borrowed RealOwnerBean's live member);
+  C-QueryGhost the FALSE ADMISSION minted
+  `AbstractStringBasedJpaQuery#execute` where the abstention was
+  expected (`foreignQueryAnnotationNeverBacksAGhostCanonicalSpelling`).
+- The method-lane twin
+  (`ghostMethodNeverBorrowsASiblingOwnersBacking`) is BORN-GREEN —
+  the extraction barrier holds the ghost method's block EMPTY
+  (contingency (ii) receipted; the cell stays as the barrier's pin
+  plus defense-in-depth for the owner anchor).
+- C-Vacuity probes, both directions quoted: pre-flip fixtures +
+  BOTH fail-closes sabotaged (`holderSuperclassEscapeBlind` →
+  false, the interface tail's escape veto → dead) — the two main
+  cells STILL PASSED (they pinned nothing; 2/2 green under
+  sabotage); post-flip + same sabotage — both FAIL (2/2 red, the
+  assertions now ride the fail-closes). The controls
+  (`superclassHolderControlAdmits…`,
+  `interfaceHolderControlAdmits…`) MINT their 1 fact each — the
+  fixtures reach the admit path.
+- GREEN run: all 26 round-21 + regression cells green in one
+  filtered run (FEPT 16/16, SDLT 10/10); the WBR seam + DCLD +
+  WQANT suites green in a second run (148/148).
+
 C-Anchoring: R1 kind threading (field sites ↔ field backing, method
 sites ↔ method backing) → EscapeMemberCorrespondence lookup + memo
 keys → cells 2 (field/method pair) and the arming cells' field arm;
@@ -538,7 +572,8 @@ flip): `ghostBesideRealQueryKeepsTheAbstention`,
 `memberAnchoredGhostNeverBorrowsASiblingsParsedAnnotation`,
 `classHeaderGhost*`/`classHeaderLive*`,
 `escapedStaticImportResolvesAtTheSeam`, the SDLT twins 3-5, the
-decline-retention cells (errors-lane, flow-skip, maxerrs).
+decline-retention cells (errors-lane, flow-skip, maxerrs) — ALL GREEN
+in the two filtered runs above and the full-suite gate run.
 
 ### Line economy
 
