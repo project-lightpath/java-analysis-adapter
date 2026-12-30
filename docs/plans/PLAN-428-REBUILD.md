@@ -694,11 +694,7 @@ Budget (RULED; stop-and-escalate on breach, never fix past one):
   ~904 + tests 309 + fixtures 534); the plan-stage and pre-push checks
   are ENFORCED: any drift past the ruled ceiling is stop-and-escalate,
   never a fix through.
-- **BREACH, escalated and ruled (owner, 2026-12-30)**: the measured
-  gross is **3,358** at HEAD (production 1,659 + test Java 791 +
-  fixtures 908), 92% over the ruled ceiling — 2,198 at PR open, then
-  the CodeRabbit rounds (cr1-cr26 cells, the ladder/sources fixes, the
-  contract table: +221 in the CR4-CR6 batch alone, net +1 production).
+- **BREACH, escalated and ruled (owner, 2026-12-30)**: the measured\n  gross is **3,413** at f8c8b60b (production 1,679 + test Java 810 +\n  fixtures 924), 95% over the ruled ceiling — 2,198 at PR open, then\n  the CodeRabbit rounds (cr1-cr28 cells, the ladder/sources fixes, the\n  contract table: +244 gross across the CR4-CR7 batches, production\n  +25).
   The estimate's production figure (~904) is superseded by the
   measured 1,659. Owner ruling: PROCEED and record the overage here
   — no further split mid-review (AGENTS: never
