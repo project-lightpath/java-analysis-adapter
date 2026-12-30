@@ -488,7 +488,7 @@ final class PermitsAstIndex {
   }
 
   /**
-   * #448: true when ANY entry is never-admitted (wildcard- or
+   * true when ANY entry is never-admitted (wildcard- or
    * array-bearing — javac attribution-rejects both in every supertype
    * position, parse-clean). The MARK-class consumers' single detection
    * point; each consumer keeps its own fail-closed DECISION local
@@ -506,7 +506,7 @@ final class PermitsAstIndex {
   }
 
   /**
-   * #448: the EXCLUDE-class consumers' entry view — the
+   * the EXCLUDE-class consumers' entry view — the
    * name-admissible entries only: extractable and non-wildcard
    * (arrays are never extractable, so extractability alone excludes
    * them; the wildcard conjunct is load-bearing — a wildcard entry IS

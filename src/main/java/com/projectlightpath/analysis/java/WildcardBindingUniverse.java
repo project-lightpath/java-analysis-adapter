@@ -624,7 +624,7 @@ final class WildcardBindingUniverse {
     PermitsAstIndex.TypeFacts superFacts = parsedFactsAt(resolved.file(),
         resolved.declarationStart());
     if (superFacts != null) {
-      // RAW presence reads (#448 PRESENCE polarity): the entry lists
+      // RAW presence reads (PRESENCE polarity): the entry lists
       // are read for PRESENCE, never for names — `class C implements
       // int` parses clean with the entry carrying NO wildcard and NO
       // array flag (probe P1, pinned 17.0.21.1+2), so an admissibility
@@ -1764,7 +1764,7 @@ final class WildcardBindingUniverse {
       return new ExtendsClause(true, true, List.of());
     }
     boolean isInterface = "interface".equals(kind);
-    // #448: a never-admitted entry in the class-kind implements list
+    // A never-admitted entry in the class-kind implements list
     // makes the whole clause javac error-typed — the clause reads
     // present with NO names (the parse-error shape), so both consumers
     // abstain and the error-typed CU never flows a hierarchy clear.
@@ -2626,7 +2626,7 @@ final class WildcardBindingUniverse {
       if (facts.parseErrorsInHeader() > 0) {
         return false;
       }
-      // #448: a never-admitted entry (anyNeverAdmitted) makes the
+      // A never-admitted entry (anyNeverAdmitted) makes the
       // whole clause javac error-typed — the gate fails CLOSED, never
       // silently drops the entry and validates the live sibling alone
       // (a dropped rejector fabricates a sealed-superinterface fact
@@ -2750,7 +2750,7 @@ final class WildcardBindingUniverse {
   }
 
   /**
-   * #448: true when the sibling's supertype clause — EITHER entry list
+   * true when the sibling's supertype clause — EITHER entry list
    * — carries a never-admitted entry (wildcard or array;
    * {@code PermitsAstIndex.anyNeverAdmitted} is the single detection
    * point). BOTH lists because the naming consult
@@ -2820,7 +2820,7 @@ final class WildcardBindingUniverse {
         // caller's own gate).
         continue;
       }
-      // #448: a sibling whose supertype clause — EITHER entry list —
+      // A sibling whose supertype clause — EITHER entry list —
       // carries a never-admitted entry is javac error-typed
       // (attribution-time, parse-clean) and must REJECT the sweep,
       // never be silently excluded from it (the naming gate below
@@ -2913,7 +2913,7 @@ final class WildcardBindingUniverse {
     List<String> names;
     if (facts != null) {
       names = new ArrayList<>();
-      // #448: admissibleEntries — a never-admitted entry is
+      // admissibleEntries — a never-admitted entry is
       // javac-rejected source; it never names a live supertype (the
       // never-admitted pre-check ahead of this gate has already
       // rejected the shape, so this view only extracts the names).
@@ -3036,7 +3036,7 @@ final class WildcardBindingUniverse {
       String clause = "interface".equals(kind)
           ? "extends" : (superIsInterface ? "implements" : "extends");
       List<PermitsAstIndex.SupertypeEntry> entries =
-          // #448: admissibleEntries — a never-admitted entry never
+          // admissibleEntries — a never-admitted entry never
           // supplies the matched token (its clean spelling names the
           // RAW type, not the javac-rejected shape).
           PermitsAstIndex.admissibleEntries(
@@ -3212,7 +3212,7 @@ final class WildcardBindingUniverse {
       PermitsAstIndex.TypeFacts facts, boolean superIsInterface,
       String superSimpleName, String superDotted,
       String packageRelative) {
-    // #448: admissibleEntries — a never-admitted entry never names
+    // admissibleEntries — a never-admitted entry never names
     // the sealed declaration.
     if (entriesName(
         PermitsAstIndex.admissibleEntries(facts.implementsEntries()),
@@ -3231,7 +3231,7 @@ final class WildcardBindingUniverse {
       PermitsAstIndex.TypeFacts facts, boolean superIsInterface,
       boolean implicitFinal, String superSimpleName, String superDotted,
       String packageRelative) {
-    // #448: admissibleEntries at every list read — the class arm
+    // admissibleEntries at every list read — the class arm
     // consults extendsEntries in BOTH kind arms (over an interface
     // superclass the extends naming is the ILLEGAL one; over a class
     // superclass the LEGAL one), so both spellings read the
@@ -3263,7 +3263,7 @@ final class WildcardBindingUniverse {
    * The #368 item-4 facts-first spelling check — the structural mirror
    * of {@link #namesInClauseSpelling}: the entry's clean spelling
    * equals the simple, dotted, or (guarded) package-relative spelling.
-   * Input contract (#448): every caller passes the ADMISSIBLE entry
+   * Input contract: every caller passes the ADMISSIBLE entry
    * view ({@code PermitsAstIndex.admissibleEntries}) — the routing
    * cell enforces the same-method co-occurrence at each raw
    * {@code implementsEntries()}/{@code extendsEntries()} read.
@@ -3881,7 +3881,7 @@ final class WildcardBindingUniverse {
    * candidate: NULL for the javac error-typed pairings (the
    * {@link #supertypeClauseKeyword} semantics of record); the javac
    * representation fact applies — an interface candidate's extends
-   * naming rides the implements entries. #448: the returned list is
+   * naming rides the implements entries. The returned list is
    * the ADMISSIBLE view ({@code admissibleEntries}) — the raw list
    * never crosses into {@code permitsEntryValidatedIdentity} or the
    * list-receiver helpers.
@@ -3903,7 +3903,7 @@ final class WildcardBindingUniverse {
   /**
    * The #368 item-5 facts-first spelling gate — the structural mirror
    * of {@link #entrySupertypeNamesHeader}'s namesInClauseAny: any
-   * entry equals any spelling. Input contract (#448): the entries are
+   * entry equals any spelling. Input contract: the entries are
    * the ADMISSIBLE view (a pure delegate of
    * {@link #matchedEntrySpelling} — no conjuncts of its own).
    */
@@ -3917,7 +3917,7 @@ final class WildcardBindingUniverse {
    * The #368 item-5 facts-first matched-token extract — the structural
    * mirror of {@link #entryMatchedClauseToken}: the entry spelling that
    * matched, or NULL (the callers' defensive simple-name fallback
-   * preserved). Input contract (#448): every caller passes the
+   * preserved). Input contract: every caller passes the
    * ADMISSIBLE entry view.
    */
   private static String matchedEntrySpelling(
@@ -4529,7 +4529,7 @@ final class WildcardBindingUniverse {
       if (superFacts.parseErrorsInHeader() > 0) {
         return null;
       }
-      // #448: a never-admitted back-edge entry (anyNeverAdmitted) can
+      // A never-admitted back-edge entry (anyNeverAdmitted) can
       // never be admitted by name (the clean spelling names the RAW
       // type, not the javac-rejected shape) — the back-edge identity
       // is UNESTABLISHABLE, so the read takes the malformed-header

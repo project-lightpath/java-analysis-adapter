@@ -32,7 +32,7 @@ import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
 
 /**
- * The #448 routing invariant, mechanically enforced: any method in
+ * The routing invariant, mechanically enforced: any method in
  * {@code src/main/java} OUTSIDE {@code PermitsAstIndex} that reads a
  * supertype entry list RAW ({@code implementsEntries()} /
  * {@code extendsEntries()}) must, in the SAME method body, route through
@@ -41,7 +41,7 @@ import org.junit.jupiter.api.Test;
  * PRESENCE allowlist below. Detection is centralized in the accessors;
  * each consumer keeps its own fail-closed DECISION local; this cell is
  * what makes an ungated consumer unable to land silently (the
- * enumeration-by-memory root cause #448 closes).
+ * enumeration-by-memory root cause this cell closes).
  *
  * <p>Allowlist — the PRESENCE-class reader (the raw list is the point
  * there: {@code class C implements int} parses CLEAN, is
@@ -51,7 +51,7 @@ import org.junit.jupiter.api.Test;
  * the fail-open direction; probe receipt, pinned 17.0.21.1+2):
  * {@code deeperHierarchyAbstains} (Universe).
  *
- * <p>Granularity limit (the receipted design): co-occurrence is
+ * <p>Granularity limit (by design): co-occurrence is
  * METHOD-granular — a raw read inside a lambda or anonymous-class method
  * in a rerouted body passes on the strength of the accessor call in the
  * enclosing method. A raw read with NO enclosing method (field or
