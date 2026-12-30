@@ -112,6 +112,11 @@ final class TargetBindingMatrixTest {
       cr66|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the static-on-demand import supplies
       cr67|Target|-|the owner p.Decl has an unestablishable superclass supply — the inherited member types are undecidable
       cr68|Target|-|the owner p.Decl has an unestablishable superclass supply — the inherited member types are undecidable
+      cr69|Target|p2.Base.Target|the single-level inherited member type
+      cr70|TYPE_USE|field p2.Base.TYPE_USE|the single-level inherited field
+      cr71|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the static-on-demand import supplies
+      cr72|Target|Base.Target|the single-level inherited member type
+      cr73|Target|bases.Base.Target|the single-level inherited member type
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1103,6 +1108,44 @@ final class TargetBindingMatrixTest {
       throws IOException {
     assertBinding("cr66", "TYPE_USE", RESOLVED, true,
         probe("cr66", "TYPE_USE"));
+  }
+
+  /** CR69 (control): a PROTECTED member type of a superclass in another package IS inherited (JLS 8.2) — it claims over the on-demand real annotation. */
+  @Test
+  void cr69ProtectedMemberTypeAcrossPackagesIsInherited()
+      throws IOException {
+    assertBinding("cr69", "Target", RESOLVED, false,
+        probe("cr69", "Target"));
+  }
+
+  /** CR70 (control): a PROTECTED field of a superclass in another package IS inherited — it captures the member name over the static import (javac: an int cannot be an ElementType). */
+  @Test
+  void cr70ProtectedFieldAcrossPackagesIsInherited() throws IOException {
+    assertBinding("cr70", "TYPE_USE", RESOLVED, false,
+        probe("cr70", "TYPE_USE"));
+  }
+
+  /** CR71 (control): a PRIVATE static field of a same-package holder is inaccessible — it supplies nothing, the real constant binds. */
+  @Test
+  void cr71PrivateStaticFieldInSamePackageSuppliesNothing()
+      throws IOException {
+    assertBinding("cr71", "TYPE_USE", RESOLVED, true,
+        probe("cr71", "TYPE_USE"));
+  }
+
+  /** CR72: a DEFAULT-package same-CU top-level superclass resolves lexically — its member type binds over the on-demand real annotation. */
+  @Test
+  void cr72DefaultPackageLexicalSuperclassResolves() throws IOException {
+    assertBinding("cr72", "Target", RESOLVED, false,
+        probe("cr72", "Target"));
+  }
+
+  /** CR73: a repeated single-type import of one superclass is one supplier. */
+  @Test
+  void cr73RepeatedSingleTypeImportsCollapseToOneSupplier()
+      throws IOException {
+    assertBinding("cr73", "Target", RESOLVED, false,
+        probe("cr73", "Target"));
   }
 
   // ------------------------------------------------------------------
