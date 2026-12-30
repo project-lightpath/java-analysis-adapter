@@ -447,4 +447,145 @@ final class PermitsIndexSiblingMigrationTest {
             + " member flows (the text layer kept the whole @Deprecated"
             + " slice and over-declined)");
   }
+
+  @Test
+  void extendsArraySiblingRejectsTheInferredSweep() throws IOException {
+    // Probe P6 (pinned 17.0.21.1+2): `class Sib extends Base[]
+    // implements SI` parses CLEAN and javac attribution-rejects the CU
+    // ("unexpected type / found: p.Base[]") — the never-admitted extends
+    // entry beside a clean implements. Today the array entry is
+    // non-extractable, the naming consult reads NONE and the sibling is
+    // silently SKIPPED — the sweep admits over the error-typed CU
+    // (SHADOWED). The sibling pre-check must REJECT, never silently
+    // exclude: UNPROVABLE.
+    Path root = root("sibling-extends-array");
+    write(root, "demo/Usage.java",
+        inferredOver("sealed class Base",
+            "interface SI {}",
+            "class Sib extends Base[] implements SI {}"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("sibling-extends-array", root, "demo.Usage", "Path")
+            .verdict(),
+        "a sibling whose extends clause carries an ARRAY is"
+            + " attribution-rejected source — the sweep must reject,"
+            + " never silently skip the rejector");
+  }
+
+  @Test
+  void wildcardImplementsSiblingRejectsTheInferredSweep() throws IOException {
+    // The wildcard lane of the same pre-check: `class Sib implements
+    // I<?>` is attribution-rejected (P3 — the entry is extractable, so
+    // today the naming consult SEES `I`, reads NONE and skips; after the
+    // EXCLUDE reroute it would be INVISIBLE, still skipped). Either way
+    // a silently skipped rejector admits the sweep over error-typed
+    // source — the pre-check must REJECT: UNPROVABLE.
+    Path root = root("sibling-wildcard-implements");
+    write(root, "demo/Usage.java",
+        inferredOver("sealed class Base",
+            "interface I {}",
+            "class Sib implements I<?> {}"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("sibling-wildcard-implements", root, "demo.Usage", "Path")
+            .verdict(),
+        "a sibling whose implements clause carries a WILDCARD is"
+            + " attribution-rejected source — the sweep must reject,"
+            + " never silently skip the rejector");
+  }
+
+  @Test
+  void wildcardImplementsNamingAClassKeepsRejecting() throws IOException {
+    // The EXCLUDE-reroute regression control: `implements Base<?>` names
+    // the sealed CLASS where an interface is required. The clause-kind
+    // gate never sees the entry (admissibleEntries drops it) — the
+    // rejector is the never-admitted PRE-CHECK; an EXCLUDE reroute
+    // without it would read the sibling kind-clean and admit over
+    // error-typed source. UNPROVABLE throughout.
+    Path root = root("sibling-wildcard-kind-gate");
+    write(root, "demo/Usage.java",
+        inferredOver("sealed class Base",
+            "final class Sib extends Base implements Base<?> {}"));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("sibling-wildcard-kind-gate", root, "demo.Usage", "Path")
+            .verdict(),
+        "the wildcard entry naming a CLASS keeps the rejection — the"
+            + " never-admitted pre-check fires before the naming"
+            + " consult can see the entry (the EXCLUDE reroute alone"
+            + " would make it invisible and read kind-clean — the"
+            + " fail-open this control pins)");
+  }
+
+  @Test
+  void neverAdmittedPermitsCandidateDoesNotValidateMembership()
+      throws IOException {
+    // The permits-lane pin: a permitted member whose NON-PAIRED clause
+    // carries a NEVER-ADMITTED entry (`final class Other extends Base
+    // implements I<?>` — parse-clean, attribution-rejected whole-CU)
+    // never validates as a member of the sealed hierarchy: the entry
+    // reads UNRESOLVABLE and the reverse coverage breaks (UNPROVABLE;
+    // the clean twin mints SHADOWED). The abstention flows through the
+    // entry-validation consult's gated clause prologue
+    // (extendsClauseOfFacts' class-kind implements gate) plus the
+    // candidate's own never-admitted pre-check — the permits lane must
+    // stay fail-closed like its four sibling lanes.
+    Path root = root("permits-candidate-never-admitted");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class"
+            + " Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "final class Other extends Base implements I<?> {}\n"
+            + "interface I {}\n"
+            + "sealed class Base permits Usage, Other {\n"
+            + "  public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("permits-candidate-never-admitted", root, "demo.Usage",
+            "Path").verdict(),
+        "a permitted member whose non-paired clause carries a"
+            + " never-admitted entry is attribution-rejected source —"
+            + " its membership identity is unestablishable, the permits"
+            + " entry never resolves, and the reverse coverage breaks"
+            + " (never a membership fact over an error-typed CU)");
+  }
+
+  @Test
+  void cleanPermitsCandidateStillValidatesMembership() throws IOException {
+    // The over-rejection control for the never-admitted pre-check: the
+    // CLEAN twin of neverAdmittedPermitsCandidateDoesNotValidateMembership
+    // — a permitted member whose clauses carry NO never-admitted entry
+    // still validates, completing the reverse coverage: SHADOWED. The
+    // pre-check must reject only the never-admitted shape, never the
+    // legal hierarchy.
+    Path root = root("permits-candidate-clean");
+    write(root, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class"
+            + " Usage extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "}\n"
+            + "final class Other extends Base implements I {}\n"
+            + "interface I {}\n"
+            + "sealed class Base permits Usage, Other {\n"
+            + "  public @interface Path"
+            + " { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("permits-candidate-clean", root, "demo.Usage", "Path")
+            .verdict(),
+        "the clean permitted member validates — the never-admitted"
+            + " pre-check must not over-reject the legal hierarchy");
+  }
 }
