@@ -154,7 +154,7 @@ final class TargetBindingSources {
    * {@code types}. A LOCAL or anonymous-enclosed class is no member
    * at all. Same-package package-private and protected members, and
    * members inherited through the holder, are NOT followed — the
-   * access/inheritance rules are #470's (plan §7).
+   * access/inheritance rules are a registered follow-up (plan §7).
    */
   static boolean accessibleStaticMemberType(
       List<PermitsAstIndex.TypeFacts> types,
