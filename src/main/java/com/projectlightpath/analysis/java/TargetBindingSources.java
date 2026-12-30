@@ -7,12 +7,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The {@code @Target} binding ladder's scan-side consults (#462): the
+ * The {@code @Target} binding ladder's scan-side consults: the
  * rungs that consult the scanner's walked sources — the same-package,
  * on-demand, static-on-demand, and single-level inherited consults —
- * plus the shared name helpers. The PMD-forced Form A split's
- * scan-side half; behavior-identical to GREEN_01a's single-class
- * form.
+ * plus the shared name helpers.
  */
 final class TargetBindingSources {
 

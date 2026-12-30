@@ -13,17 +13,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The {@code @Target} scope-facts collector (#462, PLAN-428-REBUILD
- * §3.1): one pass over the parsed compilation unit recording the RAW
- * facts the binding-resolution ladder consumes — no pre-digested
- * booleans. The collection lives HERE, not in {@code PermitsAstIndex}
- * method growth (the ruled NEW-class placement; the reference tree's
- * PAI GodClass history is the receipt).
+ * The {@code @Target} scope-facts collector: one pass over the parsed
+ * compilation unit recording the RAW facts the binding-resolution
+ * ladder consumes — no pre-digested booleans. The collection lives
+ * HERE, not in {@code PermitsAstIndex} method growth.
  *
- * <p>Degrade the fact, never the unit (the CR 5090501674 lesson): the
- * collector catches its own walk exceptions and records an EMPTY
- * scope — one missing fact, never a unit-wide withhold through
- * {@code parse()}'s catch.
+ * <p>Degrade the fact, never the unit: the collector catches its own
+ * walk exceptions and records a DEGRADED scope — one missing fact,
+ * never a unit-wide withhold through {@code parse()}'s catch.
  *
  * <p>Facts per unit: the package name; every type's type-parameter
  * names and field names (keyed by binary name); each {@code @interface}
@@ -35,7 +32,7 @@ import java.util.List;
  */
 final class TargetScopeCollector {
 
-  /** The raw scope facts of one compilation unit (§3.1's slot). */
+  /** The raw scope facts of one compilation unit. */
   record TargetScopeFacts(
       String packageName,
       List<TypeParamsAndFields> types,
@@ -61,9 +58,9 @@ final class TargetScopeCollector {
      * anchor), the annotation's own spelling as written, the value
      * expression's leading (qualifier) name — null when the value is
      * a bare identifier — its trailing (member) identifier, and the
-     * ANNOTATION TREE verbatim (§3.1's "TREES verbatim": #463's
-     * whole-argument-list validator walks this tree — the derived
-     * strings are conveniences, never the validator's input).
+     * ANNOTATION TREE verbatim: the whole-argument-list validator
+     * walks this tree — the derived strings are conveniences, never
+     * the validator's input.
      */
     record TargetUse(
         String declaringInterface, String targetSpelling,
@@ -86,9 +83,8 @@ final class TargetScopeCollector {
           List.copyOf(uses), false);
     } catch (RuntimeException | StackOverflowError e) {
       // Degrade the fact, never the unit: parse()'s own catch covers
-      // the whole unit — the collector's failure must not reach it
-      // (the CR 5090501674 lesson; SOE is javac's named overflow
-      // class for deep nesting, PAI parse()'s own catch list).
+      // the whole unit — the collector's failure must not reach it.
+      // SOE is javac's named overflow class for deep nesting.
       return TargetScopeFacts.DEGRADED;
     }
   }

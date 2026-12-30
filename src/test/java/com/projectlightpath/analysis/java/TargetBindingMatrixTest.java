@@ -19,12 +19,12 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * The {@code @Target} binding-resolution truth table (#462): the 22
+ * The {@code @Target} binding-resolution truth table: the 22
  * named discriminating cells plus the 39-row agreeing lane — one row
  * per battery cell, fixtures transcribed VERBATIM (mechanical copies
  * of the battery's Decl/Use/aux sources under
  * {@code src/test/resources/target-matrix/<id>/}, resolved from the
- * source tree per the #231 rule). PLAN-428-REBUILD §2/§4.
+ * source tree per the repo's fixture convention).
  *
  * <p>RED discipline: {@link TargetBindingResolver}'s stub resolves
  * every name to the real binding — the closed loop's false-DEFINITE
@@ -237,7 +237,7 @@ final class TargetBindingMatrixTest {
         probe("e13", "ElementType"));
   }
 
-  /** Extension (e14): a type parameter named ElementType captures the qualifier's type-fallback — resolves NOT-real (round 10's HIGH). */
+  /** Extension (e14): a type parameter named ElementType captures the qualifier's type-fallback — resolves NOT-real. */
   @Test
   void e14TypeParameterElementTypeCapturesFallback() throws IOException {
     assertBinding("e14", "ElementType", RESOLVED, false,
@@ -252,8 +252,7 @@ final class TargetBindingMatrixTest {
   }
 
   // ------------------------------------------------------------------
-  // The synthesis fix-batch cells (the owner-ruled #462 batch; every
-  // probe receipt under the battery at probes/matrix/<id>/).
+  // The synthesis fix-batch cells.
   // ------------------------------------------------------------------
 
   /** A1 (t30): an unwalked on-demand competitor makes the supply UNPROVEN — never a walked-claimant real. */

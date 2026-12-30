@@ -6,12 +6,12 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The {@code @Target} meta-annotation binding-resolution pass (#462):
+ * The {@code @Target} meta-annotation binding-resolution pass:
  * resolves one provability name — {@code Target}, the {@code ElementType}
  * qualifier's leading name, or the {@code TYPE_USE} member, each AS
  * SPELLED at the {@code @Target} use site — in one compilation unit's
- * context, through the two-lane JLS 6.4.1/6.5 ladder
- * (PLAN-428-REBUILD §3.2). The lane rungs live in
+ * context, through the two-lane JLS 6.4.1/6.5 ladder. The lane rungs
+ * live in
  * {@link TargetBindingLadder} (the unit-facts consults) and
  * {@link TargetBindingSources} (the scan-side consults); this class is
  * the model's entry and dispatch (the PMD-forced Form A split — the
@@ -88,12 +88,13 @@ final class TargetBindingResolver {
   /**
    * The consumer contract (the use-site keying): resolves
    * {@code spelling} at the GIVEN use's scope context — the signature
-   * #463/#464/#465 mint against. Spellings are use-scoped; a unit
+   * the consumer slices mint against. Spellings are use-scoped; a unit
    * with two uses sharing a spelling resolves each against its own
    * chain. WITHIN a use, a spelling that matches multiple roles
    * resolves in the priority order target &gt; qualifier &gt; member —
    * a lower-priority role's question is unaskable through this seam
-   * (#463's validator walks the verbatim tree keyed by position).
+   * (the whole-argument-list validator walks the verbatim tree keyed
+   * by position).
    */
   static Binding resolve(SourceMetadataScanner scanner,
       PermitsAstIndex.UnitFacts unit, TargetUse use, String spelling) {

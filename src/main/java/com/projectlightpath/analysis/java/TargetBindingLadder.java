@@ -7,12 +7,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The {@code @Target} binding ladder's unit-facts rungs (#462): the
+ * The {@code @Target} binding ladder's unit-facts rungs: the
  * type-position lane and the expression-position lane's consults over
- * the DECLARING unit's own facts — the PMD-forced Form A split's
- * unit-side half (the scan-side consults live in
- * {@link TargetBindingSources}). Behavior-identical to the pre-split
- * TargetBindingResolver (GREEN_01a's single-class form).
+ * the DECLARING unit's own facts — the scan-side consults live in
+ * {@link TargetBindingSources}.
  */
 final class TargetBindingLadder {
 

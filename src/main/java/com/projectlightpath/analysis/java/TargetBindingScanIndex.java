@@ -8,11 +8,11 @@ import java.util.Set;
 import java.util.WeakHashMap;
 
 /**
- * The per-scanner memoized scan index (#462, the §3.2 WeakHashMap
- * transplant): the walked files, their type declarations, and their
- * parsed unit facts are computed once per scanner — the
- * {@link TargetBindingSources} consults read the index, never
- * re-walk. Weak-keyed so a discarded scanner releases its index.
+ * The per-scanner memoized scan index (the WeakHashMap transplant):
+ * the walked files, their type declarations, and their parsed unit
+ * facts are computed once per scanner — the {@link TargetBindingSources}
+ * consults read the index, never re-walk. Weak-keyed so a discarded
+ * scanner releases its index.
  */
 final class TargetBindingScanIndex {
 
@@ -70,7 +70,7 @@ final class TargetBindingScanIndex {
     }
   }
 
-  /** The file's parsed unit facts, parsed once per scanner (under the file's own unit name — the #368 item-6 phantom-wrapper receipt). */
+  /** The file's parsed unit facts, parsed once per scanner under the file's OWN unit name — a compact unit's wrapper must never be phantom-named. */
   PermitsAstIndex.UnitFacts unitFactsOf(
       SourceMetadataScannerState.SourceFile file) {
     return unitFacts.computeIfAbsent(file.path(),
