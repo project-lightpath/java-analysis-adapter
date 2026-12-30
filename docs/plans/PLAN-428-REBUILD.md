@@ -589,6 +589,56 @@ cells for it.
 - g13's crash receipt (§2.4) rides its row verbatim — exit 4 is the
   observed result, never laundered to a clean rejection.
 
+### 5.1 The delivered map (#462's 61 t/e/m cells — locations + observed)
+
+All 61 cells live in `TargetBindingMatrixTest` and were observed
+green at the rebased HEAD `49b83230` (the cells run 61/61, zero
+failures; `make adapter-test` BUILD SUCCESS across all lanes;
+`make java-lint` PASS under the pinned JDK 17.0.21.1):
+
+- **The 22 named discriminating cells** (§2.1's N1-N12 +
+  §2.1b's t/e/m extension rows): `n1UserEnumElementTypeImportResolvesNotReal`,
+  `n2UserClassElementTypeAliasResolvesNotReal`,
+  `n3SameCuUserEnumElementTypeResolvesNotReal`,
+  `n4SamePackageUserEnumElementTypeResolvesNotReal`,
+  `n5ElementTypeAbsentResolvesUnresolved`,
+  `n11SameCuMemberTargetBeatsOnDemand`,
+  `n12EnclosingFieldTypeUseShadowsStaticImport`,
+  `n13WildcardStaticImportSuppliesReal`,
+  `t21SameCuTopLevelTargetBeatsImport`,
+  `t22SameCuMemberTargetBeatsImport`,
+  `t23InheritedMemberTargetBeatsImport`,
+  `t26TypeParameterTargetShadowsImport`,
+  `t28EnclosingMemberTargetBeatsImport`,
+  `e08InheritedMemberElementTypeBeatsImport`,
+  `e09OnDemandUserPackageElementTypeNotReal`,
+  `e09bBothOnDemandsElementTypeAmbiguous`,
+  `e10SameCuMemberElementTypeBeatsOnDemand`,
+  `e11InScopeFieldElementTypeCapturesQualifier`,
+  `e12InheritedFieldElementTypeCapturesQualifier`,
+  `e13SingleStaticMemberTypeElementTypeNotReal`,
+  `e14TypeParameterElementTypeCapturesFallback`,
+  `m09InheritedFieldTypeUseShadowsStaticImport`.
+- **The 39 agreeing pins**: the `agreeingPin` parameterized lane
+  (`@MethodSource("agreeingRows")`), rows t01-t20/t24/t25/t27/t29,
+  e06, m01-m16 minus the named — each row's (id, spelling, outcome,
+  real) tuple is its observed expectation, all green.
+- **The fixtures**: `src/test/resources/target-matrix/<id>/` —
+  mechanical verbatim copies of the battery's Decl/Use/aux sources
+  (area 5 verified all 61 byte-identical, both directions); the
+  battery's aux subdirectories (e.g. `p2/`) are FLATTENED to the
+  cell root — safe because `SourceFile.packageName` is parsed from
+  the declared `package` statement, not the path (the receipt for
+  the layout decision).
+- **The 28 g/a cells** (§2.2b + §2.4) ride #463's map; their javac
+  receipts are §2's tables.
+- **t09's javac receipt** (the promised citation): battery cell
+  `t09/` — Decl `import p3.*;` with the classpath-only
+  `p3.Target`; javac (with the lib) rejects at the use site
+  (`annotation @Mark not applicable in this type context`, exit 1);
+  the source scan cannot establish p3's contents → UNPROVEN, the
+  sole scan-vs-javac divergence cell.
+
 ## 6. Sequence, gates, budget
 
 0. THIS plan's adversarial review loop: fresh-context subagent, full
