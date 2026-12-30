@@ -107,6 +107,9 @@ final class TargetBindingMatrixTest {
       cr61|Target|-|the owner p.Decl has an unestablishable superclass supply — the inherited member types are undecidable
       cr62|Target|java.lang.annotation.Target|the single-type/single-static import supplies
       cr63|Target|-|the owner p.Decl has an unestablishable superclass supply — the inherited member types are undecidable
+      cr64|TYPE_USE|-|distinct static-on-demand claimants: [java.lang.annotation.ElementType.TYPE_USE, p.Holder.TYPE_USE]
+      cr65|Target|p.Holder.Target|the single-type/single-static import supplies
+      cr66|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the static-on-demand import supplies
       cr67|Target|-|the owner p.Decl has an unestablishable superclass supply — the inherited member types are undecidable
       cr68|Target|-|the owner p.Decl has an unestablishable superclass supply — the inherited member types are undecidable
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
@@ -1076,6 +1079,30 @@ final class TargetBindingMatrixTest {
       throws IOException {
     assertBinding("cr68", "Target", UNPROVEN, false,
         probe("cr68", "Target"));
+  }
+
+  /** CR64: a package-private static field of a SAME-package holder is accessible to the static-on-demand import (JLS 7.5.4/6.6.1) — it competes with the real enum's constant: javac AMBIGUOUS. */
+  @Test
+  void cr64SamePackagePackagePrivateStaticFieldSupplies()
+      throws IOException {
+    assertBinding("cr64", "TYPE_USE", AMBIGUOUS, false,
+        probe("cr64", "TYPE_USE"));
+  }
+
+  /** CR65: a package-private static member type of a SAME-package holder supplies a single-static import — it shadows the on-demand real annotation. */
+  @Test
+  void cr65SamePackagePackagePrivateStaticMemberTypeSupplies()
+      throws IOException {
+    assertBinding("cr65", "Target", RESOLVED, false,
+        probe("cr65", "Target"));
+  }
+
+  /** CR66 (control): a package-private static field of ANOTHER package's holder is inaccessible — it supplies nothing, the real constant binds. */
+  @Test
+  void cr66PackagePrivateStaticFieldAcrossPackagesSuppliesNothing()
+      throws IOException {
+    assertBinding("cr66", "TYPE_USE", RESOLVED, true,
+        probe("cr66", "TYPE_USE"));
   }
 
   // ------------------------------------------------------------------
