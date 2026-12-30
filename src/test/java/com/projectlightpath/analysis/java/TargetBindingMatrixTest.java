@@ -1,0 +1,309 @@
+package com.projectlightpath.analysis.java;
+
+import static com.projectlightpath.analysis.java.TargetBindingResolver.Outcome.AMBIGUOUS;
+import static com.projectlightpath.analysis.java.TargetBindingResolver.Outcome.RESOLVED;
+import static com.projectlightpath.analysis.java.TargetBindingResolver.Outcome.UNPROVEN;
+import static com.projectlightpath.analysis.java.TargetBindingResolver.Outcome.UNRESOLVED;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+/**
+ * The {@code @Target} binding-resolution truth table (#462): the 22
+ * named discriminating cells plus the 39-row agreeing lane — one row
+ * per battery cell, fixtures transcribed VERBATIM (mechanical copies
+ * of the battery's Decl/Use/aux sources under
+ * {@code src/test/resources/target-matrix/<id>/}, resolved from the
+ * source tree per the #231 rule). PLAN-428-REBUILD §2/§4.
+ *
+ * <p>RED discipline: {@link TargetBindingResolver}'s stub resolves
+ * every name to the real binding — the closed loop's false-DEFINITE
+ * mirror — so every cell asserting a not-real / ambiguous / unproven
+ * / absent outcome FAILS at RED, and the real-binding controls pass.
+ */
+final class TargetBindingMatrixTest {
+
+  @TempDir
+  Path temp;
+
+  private static Path resource(String id) {
+    return Path.of("src/test/resources/target-matrix").resolve(id);
+  }
+
+  private SourceMetadataScanner scanner(String id, Path sourceRoot) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id(id + "-binding")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-428-binding")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve(id + "-binding/absent-classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    return new SourceMetadataScanner(builder.build());
+  }
+
+  private TargetBindingResolver.Binding probe(String id, String spelling)
+      throws IOException {
+    Path sourceRoot = temp.resolve(id + "-binding/src/main/java");
+    try (Stream<Path> walk = Files.walk(resource(id))) {
+      walk.filter(f -> f.toString().endsWith(".java")).forEach(f -> {
+        try {
+          Path dest = sourceRoot.resolve(resource(id).relativize(f));
+          Files.createDirectories(dest.getParent());
+          Files.copy(f, dest, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+          throw new UncheckedIOException(e);
+        }
+      });
+    }
+    SourceMetadataScanner scan = scanner(id, sourceRoot);
+    String decl = Files.readString(resource(id).resolve("Decl.java"));
+    return TargetBindingResolver.resolve(scan,
+        PermitsAstIndex.parse(decl), spelling);
+  }
+
+  private static void assertBinding(String id, String spelling,
+      TargetBindingResolver.Outcome outcome, boolean real,
+      TargetBindingResolver.Binding binding) {
+    Assertions.assertEquals(outcome, binding.outcome(),
+        id + " (" + spelling + "): expected outcome " + outcome);
+    Assertions.assertEquals(real, binding.real(),
+        id + " (" + spelling + "): expected real=" + real);
+  }
+
+  // ------------------------------------------------------------------
+  // The 22 discriminating cells (the disagree census — every
+  // current-side classification probe-confirmed at 2b3992c3).
+  // ------------------------------------------------------------------
+
+  /** N1 (e02): a single-type import of a user-enum ElementType resolves NOT-real — the qualifier is binding-blind no longer. */
+  @Test
+  void n1UserEnumElementTypeImportResolvesNotReal() throws IOException {
+    assertBinding("e02", "ElementType", RESOLVED, false,
+        probe("e02", "ElementType"));
+  }
+
+  /** N2 (e02b): a user-class ElementType with a field alias resolves NOT-real. */
+  @Test
+  void n2UserClassElementTypeAliasResolvesNotReal() throws IOException {
+    assertBinding("e02b", "ElementType", RESOLVED, false,
+        probe("e02b", "ElementType"));
+  }
+
+  /** N3 (e03): a same-CU user enum ElementType resolves NOT-real. */
+  @Test
+  void n3SameCuUserEnumElementTypeResolvesNotReal() throws IOException {
+    assertBinding("e03", "ElementType", RESOLVED, false,
+        probe("e03", "ElementType"));
+  }
+
+  /** N4 (e04): a same-package user enum ElementType (another CU) resolves NOT-real. */
+  @Test
+  void n4SamePackageUserEnumElementTypeResolvesNotReal()
+      throws IOException {
+    assertBinding("e04", "ElementType", RESOLVED, false,
+        probe("e04", "ElementType"));
+  }
+
+  /** N5 (e07): an absent ElementType binding is UNRESOLVED — never a vacuous real. */
+  @Test
+  void n5ElementTypeAbsentResolvesUnresolved() throws IOException {
+    assertBinding("e07", "ElementType", UNRESOLVED, false,
+        probe("e07", "ElementType"));
+  }
+
+  /** N11 (t17): a same-CU member class Target beats the on-demand supply — resolves NOT-real. */
+  @Test
+  void n11SameCuMemberTargetBeatsOnDemand() throws IOException {
+    assertBinding("t17", "Target", RESOLVED, false,
+        probe("t17", "Target"));
+  }
+
+  /** N12 (m08): an enclosing-class field TYPE_USE shadows the single-static import — resolves NOT-real. */
+  @Test
+  void n12EnclosingFieldTypeUseShadowsStaticImport() throws IOException {
+    assertBinding("m08", "TYPE_USE", RESOLVED, false,
+        probe("m08", "TYPE_USE"));
+  }
+
+  /** N13 (m03): the wildcard static import of the real enum supplies the real constant — the false retain closes. */
+  @Test
+  void n13WildcardStaticImportSuppliesReal() throws IOException {
+    assertBinding("m03", "TYPE_USE", RESOLVED, true,
+        probe("m03", "TYPE_USE"));
+  }
+
+  /** Extension (t21): a same-CU top-level Target beats the single-type import — resolves NOT-real. */
+  @Test
+  void t21SameCuTopLevelTargetBeatsImport() throws IOException {
+    assertBinding("t21", "Target", RESOLVED, false,
+        probe("t21", "Target"));
+  }
+
+  /** Extension (t22): a same-CU member Target beats the single-type import — resolves NOT-real. */
+  @Test
+  void t22SameCuMemberTargetBeatsImport() throws IOException {
+    assertBinding("t22", "Target", RESOLVED, false,
+        probe("t22", "Target"));
+  }
+
+  /** Extension (t23): a single-level inherited member Target beats the single-type import — resolves NOT-real. */
+  @Test
+  void t23InheritedMemberTargetBeatsImport() throws IOException {
+    assertBinding("t23", "Target", RESOLVED, false,
+        probe("t23", "Target"));
+  }
+
+  /** Extension (t26): a type parameter named Target shadows the single-type import — resolves NOT-real. */
+  @Test
+  void t26TypeParameterTargetShadowsImport() throws IOException {
+    assertBinding("t26", "Target", RESOLVED, false,
+        probe("t26", "Target"));
+  }
+
+  /** Extension (t28): the scope-chain middle link — an enclosing class's member Target beats the import — resolves NOT-real. */
+  @Test
+  void t28EnclosingMemberTargetBeatsImport() throws IOException {
+    assertBinding("t28", "Target", RESOLVED, false,
+        probe("t28", "Target"));
+  }
+
+  /** Extension (e08): a single-level inherited member ElementType beats the real import — resolves NOT-real. */
+  @Test
+  void e08InheritedMemberElementTypeBeatsImport() throws IOException {
+    assertBinding("e08", "ElementType", RESOLVED, false,
+        probe("e08", "ElementType"));
+  }
+
+  /** Extension (e09): an on-demand USER package supplying the qualifier resolves NOT-real. */
+  @Test
+  void e09OnDemandUserPackageElementTypeNotReal() throws IOException {
+    assertBinding("e09", "ElementType", RESOLVED, false,
+        probe("e09", "ElementType"));
+  }
+
+  /** Extension (e09b): both on-demands supplying the qualifier is AMBIGUOUS. */
+  @Test
+  void e09bBothOnDemandsElementTypeAmbiguous() throws IOException {
+    assertBinding("e09b", "ElementType", AMBIGUOUS, false,
+        probe("e09b", "ElementType"));
+  }
+
+  /** Extension (e10): a same-CU member ElementType beats the on-demand supply — resolves NOT-real. */
+  @Test
+  void e10SameCuMemberElementTypeBeatsOnDemand() throws IOException {
+    assertBinding("e10", "ElementType", RESOLVED, false,
+        probe("e10", "ElementType"));
+  }
+
+  /** Extension (e11): an in-scope field named ElementType captures the qualifier's expression position — resolves NOT-real. */
+  @Test
+  void e11InScopeFieldElementTypeCapturesQualifier() throws IOException {
+    assertBinding("e11", "ElementType", RESOLVED, false,
+        probe("e11", "ElementType"));
+  }
+
+  /** Extension (e12): an inherited field named ElementType captures the qualifier — resolves NOT-real. */
+  @Test
+  void e12InheritedFieldElementTypeCapturesQualifier()
+      throws IOException {
+    assertBinding("e12", "ElementType", RESOLVED, false,
+        probe("e12", "ElementType"));
+  }
+
+  /** Extension (e13): the crossed arm — a single-STATIC member-type ElementType import resolves NOT-real (the 7.5.3 collapse). */
+  @Test
+  void e13SingleStaticMemberTypeElementTypeNotReal() throws IOException {
+    assertBinding("e13", "ElementType", RESOLVED, false,
+        probe("e13", "ElementType"));
+  }
+
+  /** Extension (e14): a type parameter named ElementType captures the qualifier's type-fallback — resolves NOT-real (round 10's HIGH). */
+  @Test
+  void e14TypeParameterElementTypeCapturesFallback() throws IOException {
+    assertBinding("e14", "ElementType", RESOLVED, false,
+        probe("e14", "ElementType"));
+  }
+
+  /** Extension (m09): a single-level inherited field TYPE_USE shadows the single-static import — resolves NOT-real. */
+  @Test
+  void m09InheritedFieldTypeUseShadowsStaticImport() throws IOException {
+    assertBinding("m09", "TYPE_USE", RESOLVED, false,
+        probe("m09", "TYPE_USE"));
+  }
+
+  // ------------------------------------------------------------------
+  // The 39-row agreeing lane (the parameterized pins).
+  // ------------------------------------------------------------------
+
+  /** The agreeing pins: one parameterized row per battery cell — (id, spelling, outcome, real). */
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("agreeingRows")
+  void agreeingPin(String id, String spelling,
+      TargetBindingResolver.Outcome outcome, boolean real)
+      throws IOException {
+    assertBinding(id, spelling, outcome, real, probe(id, spelling));
+  }
+
+  static Stream<Arguments> agreeingRows() {
+    return Stream.of(
+        Arguments.of("t01", "Target", RESOLVED, false),
+        Arguments.of("t02", "Target", RESOLVED, false),
+        Arguments.of("t03", "Target", RESOLVED, true),
+        Arguments.of("t04", "Target", RESOLVED, false),
+        Arguments.of("t05", "Target", RESOLVED, false),
+        Arguments.of("t06a", "Target", RESOLVED, false),
+        Arguments.of("t06b", "Target", RESOLVED, false),
+        Arguments.of("t07", "Target", RESOLVED, true),
+        Arguments.of("t08a", "Target", RESOLVED, false),
+        Arguments.of("t08b", "Target", AMBIGUOUS, false),
+        Arguments.of("t09", "Target", UNPROVEN, false),
+        Arguments.of("t10", "Target", UNRESOLVED, false),
+        Arguments.of("t11", "java.lang.annotation.Target", RESOLVED, true),
+        Arguments.of("t12", "java.lang.annotation.Target", RESOLVED, true),
+        Arguments.of("t13", "Target", RESOLVED, true),
+        Arguments.of("t14", "Target", RESOLVED, true),
+        Arguments.of("t15", "Target", AMBIGUOUS, false),
+        Arguments.of("t16", "Target", RESOLVED, true),
+        Arguments.of("t18", "Target", RESOLVED, false),
+        Arguments.of("t19", "Target", RESOLVED, true),
+        Arguments.of("t20", "Target", RESOLVED, false),
+        Arguments.of("t24", "Target", RESOLVED, true),
+        Arguments.of("t25", "Target", RESOLVED, true),
+        Arguments.of("t27", "Target", RESOLVED, false),
+        Arguments.of("t29", "Target", RESOLVED, false),
+        Arguments.of("e06", "java.lang.annotation.ElementType", RESOLVED, true),
+        Arguments.of("m01", "TYPE_USE", RESOLVED, true),
+        Arguments.of("m02", "TYPE_USE", RESOLVED, false),
+        Arguments.of("m04", "TYPE_USE", RESOLVED, false),
+        Arguments.of("m05", "TYPE_USE", UNRESOLVED, false),
+        Arguments.of("m06", "TYPE_USE", AMBIGUOUS, false),
+        Arguments.of("m07", "TYPE_USE", RESOLVED, true),
+        Arguments.of("m10", "TYPE_USE", RESOLVED, true),
+        Arguments.of("m11", "TYPE_USE", RESOLVED, true),
+        Arguments.of("m12", "TYPE_USE", RESOLVED, true),
+        Arguments.of("m13", "TYPE_USE", RESOLVED, true),
+        Arguments.of("m14", "TYPE_USE", RESOLVED, false),
+        Arguments.of("m15", "TYPE_USE", RESOLVED, false),
+        Arguments.of("m16", "TYPE_USE", RESOLVED, true));
+  }
+}
