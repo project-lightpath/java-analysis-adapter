@@ -90,14 +90,17 @@ slice's work.
   classified.
 - Import-rung KIND blindness — LANDED (a single-static FIELD
   import never supplies a type-position claim;
-  `singleStaticTypeSupply`).
+  `TargetBindingLadder.singleStaticTypeSupply`).
 - The qualified-spelling bypass's real-flag — LANDED (the bypass
   gates on full-spelling equality; a non-TYPE_USE constant yields
   real=false).
-- Thread safety — LANDED (`unitFacts` is a ConcurrentHashMap;
-  `computeIfAbsent` is atomic).
+- Thread safety — LANDED (`TargetBindingScanIndex.unitFacts` is a
+  ConcurrentHashMap; `unitFactsOf`'s `computeIfAbsent` is atomic).
 
-**Landed status of the A2/A4/A5 arms**: the claimant
+**Landed status of the A2/A4/A5 arms**: LANDED everywhere below
+means AT THE BINDING-MODEL BRANCH HEAD (the predecessor PR,
+unmerged at this writing — the reviewed main does not yet contain
+these symbols); the claimant
 accumulation, the real-enum constant-existence check, the UNPROVEN
 arms on unestablishable supply, the `topLevelFiles` keying by every
 non-nested top-level type, the on-demand superclass arm, and the
@@ -116,13 +119,13 @@ verbatim copy):
 |------|-----------------------|------|
 | p4/p4b (area-3 order pair) | both wildcard-static import orders ambiguous | A2 accumulation |
 | (A2-inherited) | p25 (ar3): an inherited static constant beside the real enum's wildcard-static claimant → AMBIGUOUS — `both variable TYPE_USE in ElementType and variable TYPE_USE in Parent match`, exit 1 | A2 inherited eligibility (JLS 7.5.4) |
-| p21 | nested-of-nested constant does not claim | A2 binaryName guard (7.5.4) |
-| p8 | type lane AMBIGUOUS, not real | A3 false-DEFINITE |
-| p8b/p13 | sole-supply and qualifier arms resolve | A3 arms |
-| p5 | `extends Base<String>` resolves `p.Base` | A4 clean name |
-| p6b | `extends @Ann Base` resolves `p.Base` | A4 clean name |
-| p7 | the on-demand arm of superclass resolution | A4 site filter |
-| p15b | secondary top-level superclass keys its own FQN | A4 index |
+| p21 (ar3) | nested-of-nested constant does not claim | A2 binaryName guard (7.5.4) |
+| p8 (ar3) | type lane AMBIGUOUS, not real | A3 false-DEFINITE |
+| p8b/p13 (ar3) | sole-supply and qualifier arms resolve | A3 arms |
+| p5 (ar3) | `extends Base<String>` resolves `p.Base` | A4 clean name |
+| p6b (ar3) | `extends @Ann Base` resolves `p.Base` | A4 clean name |
+| p7 (ar3) | the on-demand arm of superclass resolution | A4 site filter |
+| p15b (ar3) | secondary top-level superclass keys its own FQN | A4 index |
 | p3/p4/p14/p24 (ar3 battery) | unfollowed clause → UNPROVEN, never fall-through | A4 E5 default |
 | (A5) | parse-failed supplier/superclass → UNPROVEN | A5 |
 
