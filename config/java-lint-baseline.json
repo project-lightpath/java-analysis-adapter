@@ -43,8 +43,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "86af3073e514a0397be4f33cc4488901b238c55c5a9b09ace6b5e28ed8cacf01",
-        "rationale": "The WBR GodClass entry re-derived at WMC=126, ATFD=12 over the round-18 comment-ghost guard (the head gate's parse-backed backing conjunct) - the all-static ladder seam at the identity-collapse metrics; the degenerate TCC class (0.000%) unchanged in kind. Supersedes the WMC=121 row."
+        "fingerprint": "2d87eab7f61d5f6ba5f3efba1eb97c130bd25716e443695db2976adf4110493b",
+        "rationale": "The WBR GodClass entry re-derived at WMC=127, ATFD=12 over the round-21 count correspondence (the widened simple-name occurrence count and the kind/owner anchor threading at the head gate's ghost conjunct) - the all-static ladder seam at the identity-collapse metrics; the degenerate TCC class (0.000%) unchanged in kind. Supersedes the WMC=126 row."
       },
       {
         "classification": "maintainability",
@@ -73,8 +73,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "783f8788bd9295fa17260d4b538f484c72552c8c36a0441fd8493469a36177bf",
-        "rationale": "adjudicateRaw's NPath re-derived at 103973 over the round-18 comment-ghost guard (the head gate's parse-backed backing conjunct and the simple-occurrence count) - the ladder's composition matrix over the merged import views, the same re-derivation chain the swap-era row receipts. Supersedes the swap-era row."
+        "fingerprint": "5a993e35661dd1fbbcb69896a1a13d284fc502947e5c9d3822d108cd31868458",
+        "rationale": "adjudicateRaw's NPath re-derived at 153125 over the round-21 count correspondence (the widened simple-name occurrence count and the kind anchor at the head gate's ghost conjunct) - the ladder's composition matrix over the merged import views, the same re-derivation chain the 103973-row receipts. Supersedes the 103973 row."
       },
       {
         "classification": "maintainability",
@@ -123,13 +123,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "cfc184f1f55a43c95f097251eb736535a5e43bf4d1ab2ce99423a4d40bdc7d29",
-        "rationale": "adjudicateRaw's cognitive complexity re-derived at 45 over the round-18 comment-ghost guard (the head gate's parse-backed backing conjunct) - the ladder's reviewable rungs, the same re-derivation chain the 40-row receipts. Supersedes the 40 row."
+        "fingerprint": "3af11ec8f55d08f28ff22421e6fad769efd32f9f74794d9bcf9285fe85516591",
+        "rationale": "adjudicateRaw's cognitive complexity re-derived at 47 over the round-21 count correspondence (the widened simple-name occurrence count and the kind anchor at the head gate's ghost conjunct) - the ladder's reviewable rungs, the same re-derivation chain the 45-row receipts. Supersedes the 45 row."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "ee7449f9ab0d4d5d1d5c7968223dd28e473995df0a8e44f70db34fb6aa142ba3",
-        "rationale": "The WBR class-level cyclomatic entry re-derived at 126 over the round-18 comment-ghost guard - the same all-static ladder seam the GodClass row receipts; the method-level rows carry the per-method detail. Supersedes the 121 row."
+        "fingerprint": "ff27424d98d7d66b58264fccfbbe942e6cb99f8a52d67539f673c8999781dfd3",
+        "rationale": "The WBR class-level cyclomatic entry re-derived at 127 over the round-21 count correspondence - the same all-static ladder seam the GodClass row receipts; the method-level rows carry the per-method detail. Supersedes the 126 row."
       },
       {
         "classification": "maintainability",
@@ -183,8 +183,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "e3f67b85ec6fc07427d9a226bb9a26525d6517952c4fcf6150e456f0ea59467f",
-        "rationale": "adjudicateRaw's cyclomatic re-derived at 33 over the round-18 comment-ghost guard (the head gate's parse-backed backing conjunct) - same shape as the cognitive entry, the same re-derivation chain the swap-era row receipts. Supersedes the swap-era row."
+        "fingerprint": "dfc51145a02280bd12e48203819083711a3a6253a6de79d57b53f2e4e2b1aea7",
+        "rationale": "adjudicateRaw's cyclomatic re-derived at 34 over the round-21 count correspondence (the widened simple-name occurrence count and the kind anchor at the head gate's ghost conjunct) - same shape as the cognitive entry, the same re-derivation chain the 33-row receipts. Supersedes the 33 row."
       },
       {
         "classification": "maintainability",
