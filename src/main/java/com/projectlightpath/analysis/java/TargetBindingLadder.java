@@ -312,8 +312,8 @@ final class TargetBindingLadder {
     }
     for (PermitsAstIndex.TypeFacts type : holderFacts.types()) {
       if (fact.qualifiedName().equals(type.dottedName())
-          && TargetBindingSources
-              .accessibleStaticMemberType(type)) {
+          && TargetBindingSources.accessibleStaticMemberType(
+              holderFacts.types(), type)) {
         return TargetBindingSources.MemberSupply.DECLARES;
       }
     }

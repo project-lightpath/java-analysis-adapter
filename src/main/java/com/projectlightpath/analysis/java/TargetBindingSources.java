@@ -149,10 +149,22 @@ final class TargetBindingSources {
    * must be public, and either explicitly static or of an
    * implicitly-static kind (member interfaces, annotation types,
    * enums, and records are implicitly static — javac's ModifiersTree
-   * does not report implicit flags).
+   * does not report implicit flags). A member of an INTERFACE or
+   * annotation type is implicitly public static (JLS 9.5), also
+   * unreported — the enclosing declaration is looked up in
+   * {@code types}.
    */
   static boolean accessibleStaticMemberType(
+      List<PermitsAstIndex.TypeFacts> types,
       PermitsAstIndex.TypeFacts type) {
+    PermitsAstIndex.TypeFacts enclosing = typeDeclarationOf(types,
+        trailingParent(type.dottedName()));
+    if (enclosing != null
+        && (enclosing.kind() == com.sun.source.tree.Tree.Kind.INTERFACE
+            || enclosing.kind()
+                == com.sun.source.tree.Tree.Kind.ANNOTATION_TYPE)) {
+      return true;
+    }
     if (!type.flags()
         .contains(javax.lang.model.element.Modifier.PUBLIC)) {
       return false;
@@ -197,7 +209,7 @@ final class TargetBindingSources {
       if (type.dottedName() != null
           && type.dottedName().equals(
               supplierType + "." + spelling)
-          && accessibleStaticMemberType(type)) {
+          && accessibleStaticMemberType(supplierFacts.types(), type)) {
         claimants.add(type.dottedName());
       }
     }

@@ -154,9 +154,10 @@ final class TargetBindingResolver {
    * not a real flag: a qualifier resolving to any other java.lang
    * type declares no member binding — t36); a USER type qualifier
    * carries not-real through to the member (m18); a FIELD or
-   * type-parameter qualifier has no member namespace at all —
-   * UNRESOLVED (m23); the qualifier's AMBIGUOUS/UNPROVEN/UNRESOLVED
-   * outcomes inherit.
+   * type-parameter qualifier is a variable, never an enum constant
+   * reference (an annotation value accepts only enum constants, so
+   * the argument-list verdict rejects it) — UNRESOLVED (m23); the
+   * qualifier's AMBIGUOUS/UNPROVEN/UNRESOLVED outcomes inherit.
    */
   private static Binding memberThroughQualifier(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
@@ -188,6 +189,13 @@ final class TargetBindingResolver {
               identity + "." + memberSpelling, false,
               "the qualified member binds through its"
                   + " not-real qualifier");
+        }
+        if (identity.startsWith("field ")
+            || identity.startsWith("type-parameter ")) {
+          yield new Binding(Outcome.UNRESOLVED, null, false,
+              "the qualifier " + identity + " is a variable or type"
+                  + " parameter, not an enum constant reference — an"
+                  + " annotation value accepts only enum constants");
         }
         yield new Binding(Outcome.UNRESOLVED, null, false,
             "the qualifier " + identity + " declares no member"

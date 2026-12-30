@@ -19,17 +19,18 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * The {@code @Target} binding-resolution truth table: the 22
- * named discriminating cells plus the 39-row agreeing lane — one row
- * per battery cell, fixtures transcribed VERBATIM (mechanical copies
- * of the battery's Decl/Use/aux sources under
+ * The {@code @Target} binding-resolution truth table: the named
+ * discriminating cells (the disagree census plus the review-round
+ * regression cells) plus the agreeing lane — one parameterized row per
+ * battery cell and spelling. Fixtures are mechanical copies of the
+ * battery's Decl/Use/aux sources under
  * {@code src/test/resources/target-matrix/<id>/}, resolved from the
- * source tree per the repo's fixture convention).
+ * source tree per the repo's fixture convention.
  *
- * <p>RED discipline: {@link TargetBindingResolver}'s stub resolves
- * every name to the real binding — the closed loop's false-DEFINITE
- * mirror — so every cell asserting a not-real / ambiguous / unproven
- * / absent outcome FAILS at RED, and the real-binding controls pass.
+ * <p>Every asserted binding also has a row in {@link #CONTRACT}: the
+ * identity it must carry and the deciding-rung phrase its evidence
+ * must contain, so a wrong claimant or an empty reason cannot pass on
+ * outcome and real alone.
  */
 final class TargetBindingMatrixTest {
 
@@ -749,11 +750,12 @@ final class TargetBindingMatrixTest {
   }
 
   // ------------------------------------------------------------------
-  // The 39-row agreeing lane (the parameterized pins).
+  // The agreeing lane (the parameterized pins), one row per battery
+  // cell and spelling.
   // ------------------------------------------------------------------
 
   /** The agreeing pins: one parameterized row per battery cell — (id, spelling, outcome, real). */
-  @ParameterizedTest(name = "{0}")
+  @ParameterizedTest(name = "{0} ({1})")
   @MethodSource("agreeingRows")
   void agreeingPin(String id, String spelling,
       TargetBindingResolver.Outcome outcome, boolean real)
