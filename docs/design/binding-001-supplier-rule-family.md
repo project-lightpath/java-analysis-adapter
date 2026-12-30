@@ -21,8 +21,12 @@ vocabulary, and the consumer seams are FROZEN (they ride
 ### A2 — staticOnDemandClaim accumulates
 
 Claimants across ALL wildcard-static imports: ≥2 distinct →
-AMBIGUOUS (javac p4/p4b — both import orders ambiguous today); the
-binaryName guard (JLS 7.5.4 — DIRECT members only; p21: a
+AMBIGUOUS (javac p4/p4b — the wildcard-static order pair, both
+import orders ambiguous today); the binaryName guard (JLS 7.5.4: a
+static-import-on-demand makes accessible the named type's static
+members — declared AND inherited, so an inherited static constant
+REMAINS an eligible claimant; the rule never imports members
+NESTED BELOW a member type of the named type — p21: a
 nested-of-nested constant must not claim); unwalked supplier →
 UNPROVEN; the real-enum branch checks constant existence (a BOGUS
 spelling must not mint a real identity); failed supply → UNPROVEN,
@@ -90,7 +94,8 @@ verbatim copy):
 
 | cell | probe receipt (javac) | pins |
 |------|-----------------------|------|
-| p4/p4b | both wildcard-static import orders ambiguous | A2 accumulation |
+| p4/p4b (area-3 order pair) | both wildcard-static import orders ambiguous | A2 accumulation |
+| (A2-inherited) | an inherited static constant beside a second wildcard-static claimant → AMBIGUOUS | A2 inherited eligibility (JLS 7.5.4; new battery cell at RED) |
 | p21 | nested-of-nested constant does not claim | A2 binaryName guard (7.5.4) |
 | p8 | type lane AMBIGUOUS, not real | A3 false-DEFINITE |
 | p8b/p13 | sole-supply and qualifier arms resolve | A3 arms |
@@ -98,8 +103,16 @@ verbatim copy):
 | p6b | `extends @Ann Base` resolves `p.Base` | A4 clean name |
 | p7 | the on-demand arm of superclass resolution | A4 site filter |
 | p15b | secondary top-level superclass keys its own FQN | A4 index |
-| p3/p4/p14/p24 | unfollowed clause → UNPROVEN, never fall-through | A4 E5 default |
+| p3/p4/p14/p24 (ar3 battery) | unfollowed clause → UNPROVEN, never fall-through | A4 E5 default |
 | (A5) | parse-failed supplier/superclass → UNPROVEN | A5 |
+
+The two batteries' ID spaces are disjoint and COLLIDE at p4: the
+area-3 order pair (A2's p4/p4b — the wildcard-static accumulation
+cells) and the ar3 battery's p4 (the two-level extends cell:
+`Child extends Mid extends Grand`, Grand declaring the member
+`Target`; javac rejects via the inherited member, single-level
+cannot follow — E5's honest abstention). Each row names its
+battery; a bare id never spans both.
 
 Discriminating cells are named `@Test` methods; agreeing pins are
 parameterized rows (the ruled shape). Regression risks cross-checked
