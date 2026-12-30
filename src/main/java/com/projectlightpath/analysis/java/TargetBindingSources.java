@@ -2,8 +2,10 @@ package com.projectlightpath.analysis.java;
 
 import com.projectlightpath.analysis.java.TargetScopeCollector.TargetScopeFacts;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -351,7 +353,9 @@ final class TargetBindingSources {
    * cannot be decided (null when it can).
    */
   private record PackageSupply(
-      Set<String> claimants, String unestablishable) {}
+      Set<String> claimants,
+      Map<String, SourceMetadataScannerState.SourceFile> files,
+      String unestablishable) {}
 
   /**
    * The package's top-level declarations of {@code spelling}, read
@@ -362,11 +366,14 @@ final class TargetBindingSources {
    * imports only accessible types, and a top-level type is accessible
    * outside its package only when declared {@code public} (JLS 7.5.2,
    * 6.6.1); the same-package view sees package-private types too. A
-   * name declared in more than one file is POISONED (a duplicate
-   * class), and a sibling that textually declares the name but whose
-   * unit does not parse cleanly is unreadable — both are
-   * unestablishable, never a single claimant. Reads each of the
-   * package's files once per scanner (the unit facts are memoized).
+   * name declared in more than one top-level position is POISONED (a
+   * duplicate class), and a sibling whose unit does not parse cleanly
+   * is unreadable when its source mentions the name or carries a
+   * unicode escape (a conservative substring test, never a parse of
+   * Java syntax) — both are unestablishable, never a single claimant.
+   * The package's files are placed by {@code filesInPackage} (javac
+   * facts for a package clause the scanner's text capture misses) and
+   * each is read once per scanner (the unit facts are memoized).
    */
   private static PackageSupply packageSupply(
       TargetBindingScanIndex index, String packageName,
@@ -375,15 +382,15 @@ final class TargetBindingSources {
         ? spelling : packageName + "." + spelling;
     int declarations = 0;
     String unestablishable = null;
+    Map<String, SourceMetadataScannerState.SourceFile> files =
+        new LinkedHashMap<>();
     for (SourceMetadataScannerState.SourceFile file
-        : index.walkedFiles) {
-      if (!file.packageName().equals(packageName)) {
-        continue;
-      }
+        : index.filesInPackage(packageName)) {
       PermitsAstIndex.UnitFacts facts = index.unitFactsOf(file);
       if (untrusted(facts)) {
-        if (declaresTextually(index, file, spelling)) {
-          unestablishable = "a sibling unit declaring " + fqn
+        if (file.source().contains(spelling)
+            || file.source().contains("\\u")) {
+          unestablishable = "a sibling unit that may declare " + fqn
               + " does not parse cleanly";
         }
         continue;
@@ -394,6 +401,7 @@ final class TargetBindingSources {
             && (!publicOnly || type.flags().contains(
                 javax.lang.model.element.Modifier.PUBLIC))) {
           declarations++;
+          files.put(fqn, file);
         }
       }
     }
@@ -401,21 +409,9 @@ final class TargetBindingSources {
       unestablishable = fqn + " is declared in more than one file"
           + " (poisoned)";
     }
-    return new PackageSupply(
-        declarations == 1 ? Set.of(fqn) : Set.of(), unestablishable);
-  }
-
-  private static boolean declaresTextually(
-      TargetBindingScanIndex index,
-      SourceMetadataScannerState.SourceFile file, String spelling) {
-    for (SourceMetadataScannerState.TypeInfo type
-        : index.typeDeclarations.get(file)) {
-      if (spelling.equals(type.name())
-          && !WildcardBindingUniverse.isNested(file, type)) {
-        return true;
-      }
-    }
-    return false;
+    return declarations == 1
+        ? new PackageSupply(Set.of(fqn), files, unestablishable)
+        : new PackageSupply(Set.of(), Map.of(), unestablishable);
   }
 
   /**
@@ -533,6 +529,9 @@ final class TargetBindingSources {
         new SuperclassResolution(null, false);
     static final SuperclassResolution UNESTABLISHABLE =
         new SuperclassResolution(null, true);
+    /** An explicit JDK name: no supply, and the weaker suppliers it shadows are skipped (compared by identity, like NONE). */
+    static final SuperclassResolution JDK =
+        new SuperclassResolution(null, false);
 
     static SuperclassResolution resolved(SuperclassFacts facts) {
       return new SuperclassResolution(facts, false);
@@ -556,21 +555,52 @@ final class TargetBindingSources {
       return SuperclassResolution.NONE;
     }
     if (name.contains(".")) {
-      return resolvedByFqn(index, name, true);
+      return noneForJdk(resolvedByFqn(index, name));
     }
     SuperclassResolution resolution =
         lexicalSuperclass(unit, ownerType, name);
     if (resolution == SuperclassResolution.NONE) {
       resolution = importedSuperclass(index, unit, name);
     }
+    if (resolution == SuperclassResolution.JDK) {
+      // The import names a JDK type: it shadows the package's and the
+      // on-demand imports' types of that name (JLS 6.4.1) and supplies
+      // no member the spellings name.
+      return SuperclassResolution.NONE;
+    }
     if (resolution == SuperclassResolution.NONE) {
-      String packageName = unit.scope().packageName();
-      resolution = resolvedByFqn(index,
-          packageName.isEmpty() ? name : packageName + "." + name,
-          false);
+      resolution = samePackageSuperclass(index,
+          unit.scope().packageName(), name);
     }
     return resolution == SuperclassResolution.NONE
         ? onDemandSuperclass(index, unit, name) : resolution;
+  }
+
+  private static SuperclassResolution noneForJdk(
+      SuperclassResolution resolution) {
+    return resolution == SuperclassResolution.JDK
+        ? SuperclassResolution.NONE : resolution;
+  }
+
+  /**
+   * The unit's own package's top-level type of the simple name, read
+   * from the javac facts of the package's files (never the scanner's
+   * textual type keys — a unicode-escaped name or package clause folds):
+   * a poisoned or unreadable supply is unestablishable, no declaration
+   * is NONE.
+   */
+  private static SuperclassResolution samePackageSuperclass(
+      TargetBindingScanIndex index, String packageName, String name) {
+    PackageSupply supply = packageSupply(index, packageName, name, false);
+    if (supply.unestablishable() != null) {
+      return SuperclassResolution.UNESTABLISHABLE;
+    }
+    if (supply.files().isEmpty()) {
+      return SuperclassResolution.NONE;
+    }
+    Map.Entry<String, SourceMetadataScannerState.SourceFile> only =
+        supply.files().entrySet().iterator().next();
+    return walkedSuperclass(index, only.getValue(), only.getKey());
   }
 
   /**
@@ -598,7 +628,9 @@ final class TargetBindingSources {
    * The supertype name a member type of an ENCLOSING class (or a
    * same-CU top-level type) supplies: the strongest scope for a
    * simple name (JLS 6.4.1 — it shadows every import and the
-   * package). The owner's own members never scope its header.
+   * package). Only DECLARED members are followed: an enclosing class
+   * that names a supertype and does not declare the name may inherit
+   * it, and withholds. The owner's own members never scope its header.
    */
   private static SuperclassResolution lexicalSuperclass(
       PermitsAstIndex.UnitFacts unit,
@@ -606,12 +638,19 @@ final class TargetBindingSources {
     List<String> chain = enclosingChain(ownerType.dottedName());
     String packageName = unit.scope().packageName();
     for (String enclosing : chain.subList(1, chain.size())) {
+      PermitsAstIndex.TypeFacts enclosingType =
+          typeDeclarationOf(unit.types(), enclosing);
       String member = enclosing + "." + name;
-      if ((enclosing.equals(packageName)
-          || typeDeclarationOf(unit.types(), enclosing) != null)
+      if ((enclosing.equals(packageName) || enclosingType != null)
           && declaresType(unit.types(), member)) {
         return SuperclassResolution.resolved(
             new SuperclassFacts(unit, member));
+      }
+      if (enclosingType != null && namesSupertype(enclosingType)) {
+        // An enclosing class that names a supertype INHERITS its
+        // member types (JLS 8.5): one of them may supply the name, and
+        // the supply is not followed — withhold.
+        return SuperclassResolution.UNESTABLISHABLE;
       }
     }
     return packageName.isEmpty() && declaresType(unit.types(), name)
@@ -644,7 +683,7 @@ final class TargetBindingSources {
       return SuperclassResolution.UNESTABLISHABLE;
     }
     return fqns.isEmpty() ? SuperclassResolution.NONE
-        : resolvedByFqn(index, fqns.iterator().next(), true);
+        : resolvedByFqn(index, fqns.iterator().next());
   }
 
   /**
@@ -682,7 +721,8 @@ final class TargetBindingSources {
   private static SuperclassResolution onDemandSuperclass(
       TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
       String extendsName) {
-    Set<String> claimants = new LinkedHashSet<>();
+    Map<String, SourceMetadataScannerState.SourceFile> claimants =
+        new LinkedHashMap<>();
     for (PermitsAstIndex.ImportFact fact : unit.imports()) {
       if (!fact.errorSentinel() && fact.onDemand()
           && onDemandSupplierWithholds(index, unit, fact, extendsName,
@@ -695,8 +735,12 @@ final class TargetBindingSources {
       // the superclass binding is undecidable.
       return SuperclassResolution.UNESTABLISHABLE;
     }
-    return claimants.isEmpty() ? SuperclassResolution.NONE
-        : resolvedByFqn(index, claimants.iterator().next(), true);
+    if (claimants.isEmpty()) {
+      return SuperclassResolution.NONE;
+    }
+    Map.Entry<String, SourceMetadataScannerState.SourceFile> only =
+        claimants.entrySet().iterator().next();
+    return walkedSuperclass(index, only.getValue(), only.getKey());
   }
 
   /**
@@ -707,7 +751,7 @@ final class TargetBindingSources {
   private static boolean onDemandSupplierWithholds(
       TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
       PermitsAstIndex.ImportFact fact, String extendsName,
-      Set<String> claimants) {
+      Map<String, SourceMetadataScannerState.SourceFile> claimants) {
     if (fact.staticImport()) {
       // A static-on-demand import can supply a member TYPE (JLS
       // 7.5.4): the supply is not followed, so a supplier that
@@ -736,17 +780,22 @@ final class TargetBindingSources {
     }
     PackageSupply supply = packageSupply(index, importedPackage,
         extendsName, true);
-    claimants.addAll(supply.claimants());
+    claimants.putAll(supply.files());
     return supply.unestablishable() != null;
   }
 
   /**
-   * The supertype named by a top-level FQN: a poisoned name (declared
-   * in two roots) is unestablishable, a walked file resolves, and an
-   * absent one withholds when the name was EXPLICIT.
+   * The supertype named by an EXPLICIT top-level FQN (package-qualified,
+   * or supplied by a single-type import): a poisoned name (declared in
+   * two roots) is unestablishable, a walked file resolves, and a name no
+   * walked file declares is an unfollowed clause — the external type
+   * could declare the member, and javac binds an inherited member over
+   * the import: withhold. The JDK's java.lang and java.lang.annotation
+   * top-level types are known a priori to declare no such member
+   * (JDK: no supply, and no fall-through to a weaker supplier).
    */
   private static SuperclassResolution resolvedByFqn(
-      TargetBindingScanIndex index, String fqn, boolean explicit) {
+      TargetBindingScanIndex index, String fqn) {
     if (index.poisonedFqns.contains(fqn)) {
       return SuperclassResolution.UNESTABLISHABLE;
     }
@@ -755,17 +804,10 @@ final class TargetBindingSources {
     if (file != null) {
       return walkedSuperclass(index, file, fqn);
     }
-    // An EXPLICIT name (qualified, or supplied by a single-type
-    // import) that no walked file declares is an unfollowed clause —
-    // the external type could declare the member, and javac binds an
-    // inherited member over the import: withhold. The JDK's java.lang
-    // and java.lang.annotation top-level types are known a priori to
-    // declare no such member. A same-package PROBE for a simple name
-    // (not explicit) absent from the scan is simply not a claimant.
-    return explicit && !"java.lang".equals(trailingParent(fqn))
-        && !"java.lang.annotation".equals(trailingParent(fqn))
-        ? SuperclassResolution.UNESTABLISHABLE
-        : SuperclassResolution.NONE;
+    return "java.lang".equals(trailingParent(fqn))
+        || "java.lang.annotation".equals(trailingParent(fqn))
+        ? SuperclassResolution.JDK
+        : SuperclassResolution.UNESTABLISHABLE;
   }
 
   /** Whether the owner's unit and its superclass's unit share a package. */
@@ -834,13 +876,7 @@ final class TargetBindingSources {
 
   private static boolean packageWalked(TargetBindingScanIndex index,
       String packageName) {
-    for (SourceMetadataScannerState.SourceFile file
-        : index.walkedFiles) {
-      if (file.packageName().equals(packageName)) {
-        return true;
-      }
-    }
-    return false;
+    return !index.filesInPackage(packageName).isEmpty();
   }
 
   static List<String> enclosingChain(String binaryName) {

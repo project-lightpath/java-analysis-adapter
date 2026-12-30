@@ -1,5 +1,6 @@
 package com.projectlightpath.analysis.java;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -30,6 +31,8 @@ final class TargetBindingScanIndex {
   final Set<String> poisonedFqns = new HashSet<>();
   final Map<java.nio.file.Path, PermitsAstIndex.UnitFacts> unitFacts =
       new ConcurrentHashMap<>();
+  private final Map<String, List<SourceMetadataScannerState.SourceFile>>
+      packageFiles = new ConcurrentHashMap<>();
 
   private TargetBindingScanIndex(SourceMetadataScanner scanner) {
     walkedFiles = WildcardBindingUniverse.walkedSources(scanner);
@@ -57,6 +60,54 @@ final class TargetBindingScanIndex {
         }
       }
     }
+  }
+
+  /**
+   * The walked files javac places in the package. The scanner's package
+   * is a textual capture that misses a unicode-escaped package clause or
+   * keyword (JLS 3.3) and an identifier-ignorable character, so a file
+   * whose textual package is not a plain ASCII dotted path — or is empty
+   * while the package is not — is placed by its javac facts instead. A
+   * candidate that does not parse cleanly is not placed: its package is
+   * unknowable, and javac rejects the unit.
+   */
+  List<SourceMetadataScannerState.SourceFile> filesInPackage(
+      String packageName) {
+    return packageFiles.computeIfAbsent(packageName, name -> {
+      List<SourceMetadataScannerState.SourceFile> files =
+          new ArrayList<>();
+      for (SourceMetadataScannerState.SourceFile file : walkedFiles) {
+        String textual = file.packageName();
+        if (textual.equals(name)
+            || (textualMayMisplace(textual, name)
+                && placedByFacts(file, name))) {
+          files.add(file);
+        }
+      }
+      return List.copyOf(files);
+    });
+  }
+
+  private static boolean textualMayMisplace(
+      String textual, String packageName) {
+    if (textual.isEmpty()) {
+      return !packageName.isEmpty();
+    }
+    for (int i = 0; i < textual.length(); i++) {
+      char c = textual.charAt(i);
+      if (c >= 128 || !(Character.isLetterOrDigit(c)
+          || c == '_' || c == '$' || c == '.')) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private boolean placedByFacts(
+      SourceMetadataScannerState.SourceFile file, String packageName) {
+    PermitsAstIndex.UnitFacts facts = unitFactsOf(file);
+    return !TargetBindingSources.untrusted(facts)
+        && facts.scope().packageName().equals(packageName);
   }
 
   /** The scanner's index, built once and cached (weak-keyed). */
