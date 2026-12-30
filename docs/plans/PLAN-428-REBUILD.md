@@ -1,16 +1,14 @@
 # PLAN-428-REBUILD — the S2a rebuild: the re-split + the @Target binding-resolution model (#462/#463)
 
 Spec of record for the S2a model slice; the re-split proposal for the
-whole slice. Rev 7 — the round-6 findings: the resolve() vocabulary
-gains UNPROVEN (t09's binding-layer outcome), the census is FULLY
-probe-confirmed (four TargetCensusProbeTest runs covering every
-disagree classification and the t27/t29/m15 agreeing confirmations —
-t29's RETAIN receipt exposed the closed loop's @interface-only safety
-net), the three pairwise gaps pinned (t28/t29/m15), run.sh now authors
-libsrc (self-containment true), the budgets stated honestly for both
-PRs, and the #462/#463/#466 bodies amended to match. The battery holds
-87 self-contained cells. The closed loop's history lives in PR #459
-and the reference tree; this plan carries rules and requirements only.
+whole slice. Rev 8 — the round-7 findings: the §1 verdict-line count
+aligned to 59, e13 joined its family, the #462 budget arithmetic
+stated honestly (the midpoint sums ~75 past the proposed ceiling —
+the ratification gate decides), the block-scoped rungs' structural
+premise stated, and g20 re-homed to #463's discriminating list. The
+battery holds 87 self-contained cells; the census is fully
+probe-confirmed. The closed loop's history lives in PR #459 and the
+reference tree; this plan carries rules and requirements only.
 
 ## 0. Rulings this plan executes
 
@@ -58,7 +56,7 @@ seam, 2 PRs):
 | sub-issue | content | cells | est. gross | deps |
 |-----------|---------|-------|-----------|------|
 | #462 S2a-1a — the @Target binding-resolution pass | parse-side scope facts (new collector class), the two-lane ladder + kind filter + per-scanner memoized index; API resolve(name) → RESOLVED/AMBIGUOUS/UNRESOLVED/UNPROVEN + evidence chain | the 59 t/e/m cells (assert binding outcomes) | ~1.9k | none |
-| #463 S2a-1b — the whole-argument-list validator + verdict | the F1 validator + the five-class verdict vocabulary + the entry-facing API; verdict assertions on the 56 + the g/a cells | the 28 g/a cells (incl. g20) + verdict lines | ~1.1k | #462 merged |
+| #463 S2a-1b — the whole-argument-list validator + verdict | the F1 validator + the five-class verdict vocabulary + the entry-facing API; verdict assertions on the 59 + the g/a cells | the 28 g/a cells (incl. g20) + verdict lines | ~1.1k | #462 merged |
 | #464 S2a-2 — Universe sealed-admission core + permits | Universe core + permits machinery + its ODSR sealed cells + the 7 Universe consumer sites + wildcardPresent with its Universe consumers + the kind-matrix cells | its own DD | est. at DD | #463 merged |
 | #465 S2a-3 — the Suppliers supplier-lane predicate | hierarchyEdgesValid, direct-member arms, inherited gates + the 3 Suppliers consumer sites + wildcardPresent's Suppliers consumers + the Suppliers-predicate ODSR cells | its own DD | est. at DD | #464 merged |
 | #466 S2a-4 — TL12 + spelling/migration | TL12 rowEscapeDeclined + the spelling/migration cells + the stranded-hunk cross-check | its own DD | est. at DD | #464, #465 |
@@ -201,6 +199,14 @@ UNCOVERED. Cell lists are the battery's own ids:
   AGENTS ladder omits this rung — flagged for the owner as an AGENTS
   note candidate (the kind filter makes it inert for expression
   positions).
+- The AGENTS ladder's block-scoped rungs (local class, lambda
+  parameter, catch parameter, instanceof pattern variable) are
+  structurally unreachable for this model's contract and therefore
+  carry no rows: a `Mark` consumable at an entry site must be
+  package-nameable, so no block scope can sit on the `@Target` fact's
+  enclosing chain, and the argument expressions sit at
+  type-declaration level. "Zero UNCOVERED" stands against the full
+  JLS/AGENTS derivation under that premise.
 
 Decided-absent receipts: t10 `cannot find symbol` — `symbol: class
 Target`; m05 `cannot find symbol` — `symbol: variable TYPE_USE`; e07
@@ -255,9 +261,10 @@ is §2.1's N5.
   javac-rejected source (g07), and at-least-one alone admits the
   ill-formed lists (g05, g06, g09-g14, g17, g18, g20).
 - **F2 the bare `ElementType` qualifier is binding-blind (N1-N5,
-  e08-e10)**: the same JLS 6.4.1 ladder already built for `Target`,
-  applied to `ElementType` — at every rung (inherited member e08,
-  on-demand user package e09/e09b, same-CU member e10).
+  e08-e10, e13)**: the same JLS 6.4.1 ladder already built for
+  `Target`, applied to `ElementType` — at every rung (inherited member
+  e08, on-demand user package e09/e09b, same-CU member e10, the
+  single-static member-type crossed arm e13).
 - **F3 in-scope declarations shadow the consulted import (N11, N12,
   t21, t22, t23, t26, t28, m09, m15)**: the ladder IS JLS 6.4.1
   precedence — at every rung (same-CU top-level t21, same-CU member
@@ -555,11 +562,13 @@ past one):
 
 - **#462 ceiling PROPOSED ~1.95k gross** (production ~800-900 incl.
   the collector class and the lint-baseline re-derivations; tests
-  ~1,100-1,250 for 59 cells + helpers). The midpoint sums AT the
-  ceiling (850 + 1,175 = 2,025 — re-derived at the ratification gate)
-  and the upper ends can breach it; the stop-and-escalate rule
-  governs any breach, and the tightness is receipted: the 59 binding
-  cells are the ladder's entire truth table.
+  ~1,100-1,250 for 59 cells + helpers). HONEST ARITHMETIC: the
+  component midpoint (850 + 1,175 = 2,025) already sums ~75 PAST the
+  proposed ceiling, and the upper ends reach 2,150 — the ratification
+  gate decides: raise the ceiling (the owner's call — it exceeds the
+  ~2k confidence bound) or hold 1.95k and let stop-and-escalate fire
+  at RED if the estimate holds. The tightness is receipted: the 59
+  binding cells are the ladder's entire truth table.
 - **#463 ceiling PROPOSED ~1.1k gross** (production ~350-450; tests
   ~550-700 for 28 cells — 17 g-cells plus g20 plus the 10 a-cells —
   plus the verdict lines on the 59). The midpoint sums UNDER the
