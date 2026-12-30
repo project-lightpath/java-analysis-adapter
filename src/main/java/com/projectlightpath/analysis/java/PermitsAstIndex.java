@@ -299,7 +299,7 @@ final class PermitsAstIndex {
       scope = collector.getDiagnostics().stream().anyMatch(
           d -> d.getKind() == Diagnostic.Kind.ERROR)
           ? TargetScopeCollector.TargetScopeFacts.DEGRADED
-          : TargetScopeCollector.collect(cut, source);
+          : TargetScopeCollector.collect(cut);
     }
     return new UnitFacts(List.copyOf(types), List.copyOf(imports),
         !anyTree, scope);

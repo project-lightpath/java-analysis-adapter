@@ -544,7 +544,11 @@ final class TargetBindingSources {
       SourceMetadataScannerState.SourceFile file =
           index.topLevelFiles.get(fqn);
       if (file != null) {
-        resolved = new SuperclassFacts(index.unitFactsOf(file), fqn);
+        SuperclassResolution walked = walkedSuperclass(index, file, fqn);
+        if (walked.unestablishable()) {
+          return walked;
+        }
+        resolved = walked.facts();
       }
     }
     return resolved != null
@@ -559,10 +563,26 @@ final class TargetBindingSources {
     if (file == null) {
       return SuperclassResolution.NONE;
     }
-    // The binaryPrefix is the RESOLVED FQN (the file's primary
-    // simpleTypeName is wrong for a secondary top-level superclass).
-    return SuperclassResolution.resolved(
-        new SuperclassFacts(index.unitFactsOf(file), fqn));
+    return walkedSuperclass(index, file, fqn);
+  }
+
+  /**
+   * A walked superclass file: its parsed facts when the unit parsed
+   * and its scope facts are intact; a failed parse or a degraded scope
+   * (a failed walk, or any javac syntax error in the unit) makes its
+   * inherited members unestablishable — the inherited rungs WITHHOLD,
+   * never read the emptied facts. The binaryPrefix is the RESOLVED
+   * FQN (the file's primary simpleTypeName is wrong for a secondary
+   * top-level superclass).
+   */
+  private static SuperclassResolution walkedSuperclass(
+      TargetBindingScanIndex index,
+      SourceMetadataScannerState.SourceFile file, String fqn) {
+    PermitsAstIndex.UnitFacts facts = index.unitFactsOf(file);
+    if (facts.parseFailed() || facts.scope().degraded()) {
+      return SuperclassResolution.UNESTABLISHABLE;
+    }
+    return SuperclassResolution.resolved(new SuperclassFacts(facts, fqn));
   }
 
   private static boolean packageWalked(TargetBindingScanIndex index,

@@ -28,26 +28,26 @@ final class TargetBindingLadder {
         TargetBindingSources.enclosingChain(use.declaringInterface());
     TargetBindingResolver.Binding claim = null;
     // The per-owner interleave: each enclosing scope completes (its
-    // declared members, then its type parameter, then its inherited
-    // members) before moving outward — javac binds the inner owner's
-    // MEMBER TYPE over the outer owner's TYPE PARAMETER, and within
-    // one scope the DECLARED member type shadows the type parameter
-    // (javac's findType: the immediate member type beats the type
-    // variable — cr29 compiles; JLS 6.4.1). A type parameter still
-    // beats an INHERITED member type. chain[0] is the declaring
-    // @interface: its own members are never in scope at the header
-    // (t33/e17/m21), and an @interface cannot declare type
-    // parameters.
+    // declared members, then its inherited members, then its type
+    // parameter) before moving outward — javac binds the inner
+    // owner's MEMBER TYPE over the outer owner's TYPE PARAMETER, and
+    // within one scope a member type, declared (cr29) or inherited
+    // (cr42), beats the type parameter — both compile and bind the
+    // member (javap on the annotated type). A type-parameter win is
+    // always a compile error: a type variable is never an annotation
+    // type. chain[0] is the declaring @interface: its own members are
+    // never in scope at the header (t33/e17/m21), and an @interface
+    // cannot declare type parameters.
     for (String owner : chain.subList(1, chain.size())) {
       claim = scopeChainClaimForOwner(unit, owner, spelling);
-      if (claim == null) {
-        claim = typeParameterClaimForOwner(unit.scope(), owner,
-            spelling);
-      }
       if (claim == null) {
         claim = TargetBindingSources
             .inheritedMemberTypeClaimForOwner(scanner, unit, owner,
                 spelling);
+      }
+      if (claim == null) {
+        claim = typeParameterClaimForOwner(unit.scope(), owner,
+            spelling);
       }
       if (claim != null) {
         return claim;
@@ -114,9 +114,9 @@ final class TargetBindingLadder {
     return claim;
   }
 
-  /** One owner's type-parameter rung — beats the owner's INHERITED
-   * member types but not its DECLARED ones (the per-owner interleave
-   * walks the declared members first). */
+  /** One owner's type-parameter rung — the weakest claimant within
+   * its scope: the per-owner interleave walks the owner's declared
+   * and inherited member types first. */
   private static TargetBindingResolver.Binding typeParameterClaimForOwner(
       TargetScopeFacts scope, String owner, String spelling) {
     TargetScopeFacts.TypeParamsAndFields facts =

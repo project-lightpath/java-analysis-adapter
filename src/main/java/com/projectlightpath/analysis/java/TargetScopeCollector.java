@@ -22,7 +22,9 @@ import java.util.List;
  * its own walk exceptions and records a DEGRADED scope — the unit's
  * {@code @Target} binding withholds (UNPROVEN) while its parse facts
  * survive, never a unit-wide parse withhold through {@code parse()}'s
- * catch.
+ * catch. {@code PermitsAstIndex.parseUnit} records the same DEGRADED
+ * scope, without running this walk, when javac reports ANY syntax
+ * error on the unit.
  *
  * <p>Facts per unit: the package name; every type's type-parameter
  * names and field names (keyed by binary name); each {@code @interface}
@@ -46,7 +48,7 @@ final class TargetScopeCollector {
     static final TargetScopeFacts EMPTY =
         new TargetScopeFacts("", List.of(), List.of(), false);
 
-    /** The walk failed — the fact degrades to UNPROVEN, never decided-absent. */
+    /** The walk failed or javac reported a syntax error on the unit — the fact degrades to UNPROVEN, never decided-absent. */
     static final TargetScopeFacts DEGRADED =
         new TargetScopeFacts("", List.of(), List.of(), true);
 
@@ -83,8 +85,7 @@ final class TargetScopeCollector {
 
   /** Collects the scope facts; a walk failure degrades the SCOPE facts. */
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
-  static TargetScopeFacts collect(
-      CompilationUnitTree cut, String source) {
+  static TargetScopeFacts collect(CompilationUnitTree cut) {
     try {
       List<TargetScopeFacts.TypeParamsAndFields> types = new ArrayList<>();
       List<TargetScopeFacts.TargetUse> uses = new ArrayList<>();
