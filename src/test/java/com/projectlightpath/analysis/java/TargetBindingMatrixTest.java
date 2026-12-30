@@ -117,6 +117,9 @@ final class TargetBindingMatrixTest {
       cr71|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the static-on-demand import supplies
       cr72|Target|Base.Target|the single-level inherited member type
       cr73|Target|bases.Base.Target|the single-level inherited member type
+      cr74|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr75|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr76|Target|Base.Target|the single-level inherited member type
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1146,6 +1149,30 @@ final class TargetBindingMatrixTest {
       throws IOException {
     assertBinding("cr73", "Target", RESOLVED, false,
         probe("cr73", "Target"));
+  }
+
+  /** CR74 (control): a package-qualified JDK superclass in java.lang declares no member the spellings name — the on-demand real annotation binds. */
+  @Test
+  void cr74QualifiedJavaLangSuperclassSuppliesNothing()
+      throws IOException {
+    assertBinding("cr74", "Target", RESOLVED, true,
+        probe("cr74", "Target"));
+  }
+
+  /** CR75 (control): a single-type-imported java.lang superclass supplies nothing — the on-demand real annotation binds. */
+  @Test
+  void cr75ImportedJavaLangSuperclassSuppliesNothing()
+      throws IOException {
+    assertBinding("cr75", "Target", RESOLVED, true,
+        probe("cr75", "Target"));
+  }
+
+  /** CR76: a unicode-escaped same-CU secondary top-level superclass (javac folds the escape) resolves lexically — its member type binds over the on-demand real annotation. */
+  @Test
+  void cr76FoldedSameCompilationUnitSuperclassResolves()
+      throws IOException {
+    assertBinding("cr76", "Target", RESOLVED, false,
+        probe("cr76", "Target"));
   }
 
   // ------------------------------------------------------------------
