@@ -1,0 +1,74 @@
+# Design-Document Conventions
+
+Status: ACCEPTED (owner ruling, 2026-12-30 — the naming chain ruled
+in the #462 slice session: area prefixes over a global kind prefix,
+per-area sequence numbers, issue linkage internal to the header)
+Deciders: @jordigilh
+References: DD-001, DD-002 (the pre-existing root docs, names
+retained), the #462/#470/#463 slice chain, docs/design/binding-001
+and binding-002 (the first docs named under this convention)
+
+## The format
+
+A design document lives at:
+
+    docs/design/<area>-<NNN>-<slug>.md
+
+- **`<area>`** — the prefix names the subsystem or domain the design
+  governs. It must capture the essence of the design, never a
+  generic kind label: `binding` (the @Target binding model),
+  `admission` (the sealed-admission / supplier-predicate lane),
+  `conventions` (this document's domain). A new area is minted when
+  a design genuinely fits no existing one — never one area per
+  document.
+- **`<NNN>`** — sequential WITHIN the area, zero-padded to three
+  digits (`001`, `002`, …). The sequence is allocated at the
+  document's creation and never reused; a superseding document takes
+  the next number, it does not renumber its predecessor.
+- **`<slug>`** — kebab-case, names the design (what it decides or
+  specifies), not the issue that commissioned it.
+
+## Issue linkage
+
+The commissioning issue lives in the document's header
+(`References:`), never in the filename — unless the owner rules a
+specific reason to promote it (e.g. two competing designs for one
+issue). Issue numbers in filenames are the exception, not the
+default.
+
+## The header shape
+
+Every design document opens with:
+
+    # <Title>
+    Status: <DRAFT | ACCEPTED> (who ruled it, when)
+    Deciders: <@owner>
+    References: <issues, PRs, prior docs, receipts>
+
+`DRAFT` flips to `ACCEPTED` when the owner ratifies (on the
+commissioning issue, or in chat for cross-cutting docs). A ratified
+document is amended IN PLACE; an amendment of a ratified spec posts
+to its ratifying venue.
+
+## Content rules
+
+Requirements, design, acceptance cells, probes, gates, residuals —
+and NOTHING else. Sequencing prose, round ledgers, and per-cell
+execution inventories are process artifacts: they live in commit
+messages and the working session's ephemeral documents, never here.
+A design document is bounded to its slice; a cross-slice decision is
+its own document.
+
+## Legacy
+
+`DD-001-javac-first-resolution.md` and
+`DD-002-fallback-lane-declines-on-blindness.md` predate this
+convention and keep their names; retroactive renaming is out of
+scope. They count as the root's cross-cutting decisions; their
+successors follow this format.
+
+## Where the numbering stands
+
+- `binding`: 001 (the supplier rule family), 002 (the
+  whole-argument-list validator + verdict).
+- `conventions`: 001 (this document).
