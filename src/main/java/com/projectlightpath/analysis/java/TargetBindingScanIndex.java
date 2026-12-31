@@ -68,6 +68,35 @@ final class TargetBindingScanIndex {
   }
 
   /**
+   * The walked file whose javac facts declare the dotted type, top-level
+   * or nested: the longest keyed prefix names the containing file, and
+   * the key is the scanner's textual capture, so the file is accepted
+   * only when its facts declare the FULL name. A duplicated key is
+   * absent (poisoned), so it never resolves.
+   */
+  SourceMetadataScannerState.SourceFile fileDeclaring(String dotted) {
+    for (String name = dotted; !name.isEmpty();
+        name = TargetBindingSources.trailingParent(name)) {
+      SourceMetadataScannerState.SourceFile file = topLevelFiles.get(name);
+      if (file != null) {
+        return TargetBindingSources.declaresType(
+            unitFactsOf(file).types(), dotted) ? file : null;
+      }
+    }
+    return null;
+  }
+
+  /** The facts of the file declaring the dotted type, null when it is unwalked or its unit does not parse cleanly. */
+  PermitsAstIndex.UnitFacts holderFacts(String dotted) {
+    SourceMetadataScannerState.SourceFile file = fileDeclaring(dotted);
+    if (file == null) {
+      return null;
+    }
+    PermitsAstIndex.UnitFacts facts = unitFactsOf(file);
+    return TargetBindingSources.untrusted(facts) ? null : facts;
+  }
+
+  /**
    * The walked files javac places in the package. The scanner's package
    * is a textual capture that never decodes a unicode escape (JLS 3.3):
    * it misses an escaped package clause or keyword, an identifier-

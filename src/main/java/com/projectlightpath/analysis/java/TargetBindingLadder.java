@@ -315,14 +315,8 @@ final class TargetBindingLadder {
     }
     TargetBindingScanIndex index =
         TargetBindingScanIndex.indexOf(scanner);
-    SourceMetadataScannerState.SourceFile holder =
-        index.topLevelFiles.get(holderType);
-    if (holder == null) {
-      return TargetBindingSources.MemberSupply.UNWALKED;
-    }
-    PermitsAstIndex.UnitFacts holderFacts =
-        index.unitFactsOf(holder);
-    if (TargetBindingSources.untrusted(holderFacts)) {
+    PermitsAstIndex.UnitFacts holderFacts = index.holderFacts(holderType);
+    if (holderFacts == null) {
       return TargetBindingSources.MemberSupply.UNWALKED;
     }
     boolean samePackage =

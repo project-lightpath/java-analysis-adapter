@@ -128,14 +128,8 @@ final class TargetBindingSources {
           .contains(spelling)
               ? MemberSupply.DECLARES : MemberSupply.NO_CLAIM;
     }
-    SourceMetadataScannerState.SourceFile holder =
-        index.topLevelFiles.get(holderType);
-    if (holder == null) {
-      return MemberSupply.UNWALKED;
-    }
-    PermitsAstIndex.UnitFacts holderFacts =
-        index.unitFactsOf(holder);
-    if (untrusted(holderFacts)) {
+    PermitsAstIndex.UnitFacts holderFacts = index.holderFacts(holderType);
+    if (holderFacts == null) {
       return MemberSupply.UNWALKED;
     }
     boolean samePackage =
@@ -265,14 +259,9 @@ final class TargetBindingSources {
     if (TargetBindingResolver.REAL_ELEMENT_TYPE.equals(supplierType)) {
       return Supply.WALKED;
     }
-    SourceMetadataScannerState.SourceFile supplier =
-        index.topLevelFiles.get(supplierType);
-    if (supplier == null) {
-      return Supply.UNWALKED;
-    }
     PermitsAstIndex.UnitFacts supplierFacts =
-        index.unitFactsOf(supplier);
-    if (untrusted(supplierFacts)) {
+        index.holderFacts(supplierType);
+    if (supplierFacts == null) {
       return Supply.UNWALKED;
     }
     boolean samePackage =
@@ -874,8 +863,9 @@ final class TargetBindingSources {
   }
 
   /**
-   * The supertype named by an EXPLICIT top-level FQN (package-qualified,
-   * or supplied by a single-type import): a poisoned name (declared in
+   * The supertype named by an EXPLICIT FQN (top-level or nested;
+   * package-qualified, or supplied by a single-type import): a
+   * poisoned name (declared in
    * two roots) is unestablishable, a walked file resolves, and a name no
    * walked file declares is an unfollowed clause — the external type
    * could declare the member, and javac binds an inherited member over
@@ -888,8 +878,7 @@ final class TargetBindingSources {
     if (index.poisonedFqns.contains(fqn)) {
       return SuperclassResolution.UNESTABLISHABLE;
     }
-    SourceMetadataScannerState.SourceFile file =
-        index.topLevelFiles.get(fqn);
+    SourceMetadataScannerState.SourceFile file = index.fileDeclaring(fqn);
     if (file != null) {
       return walkedSuperclass(index, file, fqn);
     }
