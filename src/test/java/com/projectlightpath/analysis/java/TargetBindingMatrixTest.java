@@ -164,6 +164,7 @@ final class TargetBindingMatrixTest {
       cr118|Target|p.Target|the same-package top-level declaration claims
       cr119|Target|java.lang.annotation.Target|the on-demand import supplies
       cr120|Target|-|the same-package supply is unestablishable: a sibling unit that may declare p.Target does not parse cleanly
+      cr121|Target|-|an on-demand package's supply is unestablishable (unwalked)
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1549,6 +1550,14 @@ final class TargetBindingMatrixTest {
   void cr120UnparseableEscapedDecoySiblingWithholds() throws IOException {
     assertBinding("cr120", "Target", UNPROVEN, false,
         probe("cr120", "Target"));
+  }
+
+  /** CR121: the only walked file the scanner captures as package p is javac's package q (an escaped comment hides its clause) — p is not walked, so an on-demand import of p is an unwalked import and withholds, never an empty walked supply beside the real annotation. */
+  @Test
+  void cr121EscapedCommentSiblingDoesNotWalkTheCapturedPackage()
+      throws IOException {
+    assertBinding("cr121", "Target", UNPROVEN, false,
+        probe("cr121", "Target"));
   }
 
   // ------------------------------------------------------------------
