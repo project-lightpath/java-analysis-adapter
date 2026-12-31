@@ -13,7 +13,25 @@ Spec: docs/design/admission-001-universe-sealed-admission.md
   rounds, or rounds that never reach zero findings: STOP and propose
   the split to the owner).
 
+- **Gate placement (2026-12-30, in-session).** The `PermitsAstIndex`
+  accessors take the entry-annotation proof as a parameter.
+- **No hand-rolled text reads (2026-12-30, in-session).** A blind
+  declaration retains; no textual reader is added. The textual
+  helpers of the reference tree (`clauseNames`, the textual
+  `implementsNames`, `textualWildcardInClauses`,
+  `sliceContainsWildcard`, `nearestPreKeywordTokenIsAt`, the
+  permits-slice helpers, the textual arms of `declaresNonSealed`
+  and `isAnnotationType`, `preparedHeaderOf`) are NOT ported.
+- **Input assumption (2026-12-30, in-session).** The analyzed
+  source is production code that already compiles; malformed
+  shapes are edge cases handled by retaining.
+
 ## Size estimate
+
+The table below is the reference-tree measurement BEFORE the
+no-text ruling; the clause-reader and kind-gate rows and part of
+the consult rows shrink. Re-measure at cut.
+
 
 Reference-tree measurements of the forward-port hunks (raw = with
 javadoc, code = non-blank non-comment); re-measure at cut.

@@ -20,8 +20,22 @@ on blindness)
   (the issue bodies and comment-recorded rulings, the rebuild plan,
   binding-001/002, the measured reference tree) — owner direction
   in-session; fresh draft, no prior text carried.
+- rev 2 (2026-12-30): owner rulings — (a) the entry gate takes the
+  annotation proof as an accessor parameter; (b) no hand-rolled
+  text reads: a declaration without parsed facts retains; (c) the
+  input is production code that already compiles, so malformed
+  shapes are edge cases — D4–D12 rewritten facts-only, the textual
+  readers and their residuals removed, no open questions remain.
 
 ## Context
+
+The adapter answers one question for a Java application deployed in
+production: given the public symbols of a dependency that are paths
+to CVE-impacted code, does the application have public entry points
+that consume them? Its value is the accuracy of that confirmation,
+stated with explicit certainty. A retained edge downgrades a fact to
+POSSIBLE; it never drops the path, so a retain costs confirmation
+strength, never visibility of exposure.
 
 The wildcard-binding Universe decides, for one resolved prefix type,
 whether its supertype hierarchy is a legal Java hierarchy: the
@@ -36,17 +50,27 @@ the Universe cannot prove valid must RETAIN the supplier
 The adapter's primary bug class is the false DEFINITE. A false
 admission here fabricates a provider fact over source javac
 rejects. The decision therefore leans on abstention at every
-doubt: an unparsed header, an unresolvable target, an entry javac
-would error-type, an unprovable annotation, a duplicate or
-cross-package permits entry — each retains.
+doubt: a declaration without facts, an unresolvable target, an
+entry javac would error-type, an unprovable annotation, a duplicate
+or cross-package permits entry — each retains.
 
-Two lanes read the same source. The FACTS lane reads the parsed
-index (`PermitsAstIndex.TypeFacts`, javac's AST over the header
-window); the TEXTUAL lane reads the comment-stripped,
-literal-masked header string. The facts lane is authoritative
-where the index owns the file (it sees unicode-escaped keywords
-and modifiers, JLS 3.3); the textual lane is the fallback and
-carries registered residuals (below).
+The authority is javac (DD-001; AGENTS.md parser-selection ruling).
+`PermitsAstIndex` is javac's parse of each file; its
+`TypeFacts` carry kind, modifiers, the sealed and non-sealed flags,
+the permits entries, the supertype-clause entries, and the header
+parse-error count. The design reads ONLY those facts. A declaration
+for which the index holds no facts (the parse threw, the file is a
+compact source file, or the index and the text extraction disagree
+on the file's declarations) is BLIND. A blind declaration retains
+(DD-002: decline on blindness); no text is read to decide a sealed
+edge.
+
+The analyzed input is production code that already compiles.
+Malformed shapes — parse errors, wildcard/array/primitive
+supertype entries, unproven annotations, duplicate or
+cross-package permits entries, blind files — are edge cases. The
+design handles each by retaining, never by interpreting the
+malformed text.
 
 The Universe's existing sealed machinery covers the occurrence
 and sibling lanes (the same-file `permits` occurrence, the
@@ -67,19 +91,17 @@ battery exposed.
   prefix carries a legal modifier.
 - **Retain** — the fail-closed verdict (`false`): the supplier
   stays POSSIBLE. The safe direction; never an error.
-- **Facts lane / textual lane** — see Context.
+- **Facts** — the `TypeFacts` the index holds for one declaration.
+- **Blind declaration** — a declaration with no facts. Every
+  consult over it retains.
 - **Never-admitted entry** — a supertype-clause entry javac
   attribution-rejects regardless of what it names: a direct
   type-argument wildcard, an array, a primitive, or an annotation
   that cannot be proven legal at type-use position. The whole
-  clause is error-typed; every consumer that would clear retains
-  (D10).
+  clause is error-typed; every consumer retains (D10).
 - **Entry-annotation proof** — the binding-model verdict (binding-002)
   that a supertype-entry annotation is a provably legal TYPE_USE
   annotation. Consumed here, never re-derived.
-- **Header threading** — building the prepared header (stripped,
-  masked) once per prefix and passing it down, never rebuilt per
-  consult.
 - **Permits-omitted inference** — a same-compilation-unit sealed
   type that omits `permits` permits every direct subtype in the
   unit (JLS 8.1.6); not valid across files.
@@ -93,16 +115,16 @@ battery exposed.
 
 Every ADMISSION predicate (D3–D7) returns `true` only when it can
 PROVE the edge legal. `false` means retain. No admission predicate
-returns `true` because a check was skipped; a skipped check (parse
-error in a supertype or target header, missing declaration,
-unreadable header) returns `false`. The gate predicates (D9, D10)
+returns `true` because a check was skipped: a blind declaration, a
+parse error in the header window, a missing declaration, or an
+unreadable fact returns `false`. The gate predicates (D9, D10)
 invert the polarity where noted: `true` there means retain
-(`declaresNonSealed`, `textualWildcardInClauses`), and the
-back-edge reader returns `null` for abstain (D12). A new gate may
-only add retains, never admissions. The PREFIX header's parse-error
-gate lives in the supplier-lane predicate that calls these
-consults; here the parse-error gate covers the SUPERTYPE and
-target headers (D4, D6a) and `declaresNonSealed` (D9).
+(`declaresNonSealed` on a blind declaration or a header with parse
+errors), and the back-edge reader returns `null` for abstain (D12).
+A new gate may only add retains, never admissions. A consult that
+reads a declaration's facts and finds none (blind) or finds header
+parse errors retains; this holds for the prefix as well as the
+supertype and target.
 
 ### D2. The per-kind modifier matrix
 
@@ -117,7 +139,7 @@ returns `false` before the kind check when it fails:
 | interface | `sealed`, `non-sealed` | explicit; `final` is not a legal interface modifier |
 | record | implicit final | `true` |
 | enum | implicit final | `true` |
-| unknown / not uniquely declared | — | `false` |
+| unknown / not uniquely declared / blind | — | `false` |
 
 `final` is accepted for classes only. The reader is shared with the
 occurrence and sibling lanes, so the matrix is a main-shared
@@ -147,24 +169,22 @@ supplier side of the seam; they are not decided here.
 
 Decision procedure, in order:
 
-1. An annotation-type (`@interface`) prefix retains. `@interface`
+1. A blind prefix or blind supertype retains.
+2. An annotation-type (`@interface`) prefix retains. `@interface`
    with a supertype clause is javac-rejected; the guard sits at
    the consult's entry so the supplier lane cannot clear over what
-   the facts lane rejects.
-2. Same physical file → the same-file arm (D5).
-3. Cross-file arm, FACTS-FIRST:
-   a. Read the supertype's facts. If the index does not own the
-      file, build the prepared header and retain on a malformed
-      permits shape. If it owns the file, retain on any parse error
-      in the header window (a recovered header can parse `permits`
-      back empty or drop the sealed flag — both fail-open).
-   b. Supertype NOT sealed: a `permits` clause on it retains
+   the predicate rejects.
+3. Same physical file → the same-file arm (D5).
+4. Cross-file arm. Retain on any parse error in the supertype's
+   header window (a recovered header can parse `permits` back
+   empty or drop the sealed flag — both fail-open).
+   a. Supertype NOT sealed: a `permits` clause on it retains
       (`permits` without `sealed` is invalid); otherwise the
       prefix is judged by the superinterface consult (D6) with
       `sealedSuperclassPresent=false` — a sealed direct
       SUPERINTERFACE is a valid sealed direct supertype
       (JLS 8.1.1.2).
-   c. Supertype sealed: the extending declaration must carry the
+   b. Supertype sealed: the extending declaration must carry the
       D2 modifier, AND the permits admission (D7) must admit,
       AND the superinterface consult (D6) with
       `sealedSuperclassPresent=true` must admit. Both halves pass
@@ -177,13 +197,12 @@ inference is a same-compilation-unit rule only.
 
 ### D5. The same-file arm (`sameFileSealedEdgeAdmits`)
 
-- Supertype NOT sealed: facts-first read of `permits` presence
-  (a parse error in the header retains; a non-empty permits
-  retains; textual fallback gates malformed THEN positional
-  presence). Then, if the prefix has an implements list, the
-  superinterface consult (D6, `sealedSuperclassPresent=false`);
-  with no implements list, the non-sealed rule over an ordinary
-  superclass: a `non-sealed` prefix retains, a plain prefix clears.
+- Supertype NOT sealed: a parse error in its header retains; a
+  non-empty permits retains. Then, if the prefix has an implements
+  list, the superinterface consult (D6,
+  `sealedSuperclassPresent=false`); with no implements list, the
+  non-sealed rule over an ordinary superclass: a `non-sealed`
+  prefix retains, a plain prefix clears.
 - Supertype sealed: the occurrence admission
   (`sealedPermitsOccurrence`) AND the superinterface consult
   (`sealedSuperclassPresent=true`) must both pass.
@@ -194,12 +213,12 @@ javac-rejected ("sealed, non-sealed or final modifiers expected").
 
 ### D6. The superinterface admission (`sealedSuperinterfaceAdmits`)
 
-Input: the prefix, its supertype-clause names (D8), the in-progress
-set, `sealedSuperclassPresent`, the shared resolved-identity set,
-the threaded header. Procedure:
+Input: the prefix, the in-progress set, `sealedSuperclassPresent`,
+and the shared resolved-identity set. Procedure:
 
-1. A direct wildcard in the prefix's clause slice retains (the
-   textual lane's counterpart of the facts lane's wildcard flag).
+1. The prefix's supertype names come from the clause reader (D8);
+   an abstaining reader (blind prefix, parse error, never-admitted
+   entry) retains.
 2. The prefix has a legal modifier iff the D2 matrix reads `true`
    OR it is a record or enum.
 3. For each name: resolve in the IMPLEMENTS context (the kind
@@ -224,11 +243,11 @@ three-valued verdict SKIP / ADMIT / REJECT, in this order:
 1. Repeated supertype: the target's identity (file, declaration
    start) already in the shared identity set, or already in the
    list of resolved supertypes → REJECT ("repeated interface").
-2. Pre-gates (`implementsTargetPreGateRejects`) → REJECT when the
-   target's header has parse errors, the target's OWN supertype
-   clause (kind-paired: an interface's rides the implements
-   entries, a class's the extends entries) carries a never-admitted
-   entry, or the target carries `permits` without being sealed.
+2. Pre-gates → REJECT when the target is blind, its header has
+   parse errors, its OWN supertype clause (kind-paired: an
+   interface's rides the implements entries, a class's the extends
+   entries) carries a never-admitted entry (D10), or it carries
+   `permits` without being sealed.
 3. The target must be INTERFACE kind; a class target REJECTs. An
    annotation interface IS a valid supertype (javac checks only the
    interface flag) and never rejects here.
@@ -243,28 +262,26 @@ three-valued verdict SKIP / ADMIT / REJECT, in this order:
    retains.
 
 `unresolvableImplementsRetains(name)`: any NON-interface prefix
-(class, record, enum) always retains on an unresolved name (a dangling implements name beside an
-admitting sealed one must retain). An INTERFACE prefix retains when
-the name traces to a type parameter in scope
-(`scopedAbstentionTracesTypeParameter`, D11) or when any scanned
-source declares that simple name; otherwise (a binary-only name the
-extends half already validated) it does not retain. The interface
-exemption exists because an interface prefix's implements read IS its
-extends list.
+(class, record, enum) always retains on an unresolved name (a
+dangling implements name beside an admitting sealed one must
+retain). An INTERFACE prefix retains when the name traces to a type
+parameter in scope (`scopedAbstentionTracesTypeParameter`, D11) or
+when any scanned source declares that simple name; otherwise (a
+binary-only name the extends half already validated) it does not
+retain. The interface exemption exists because an interface
+prefix's implements read IS its extends list.
 
 ### D7. The permits admission (`permitsEntryAdmitsSupertype`)
 
 The shared cross-file/same-file admission of ONE sealed supertype
-against the prefix:
+against the prefix, over the supertype's parsed permits entries:
 
-1. Facts-owned file: skip the textual malformed gate; otherwise a
-   malformed permits shape retains.
+1. A blind supertype retains.
 2. Same physical file AND the supertype's permits is omitted:
    the answer is the same-unit inference (`inferredPermitsAdmit`,
    the occurrence-and-sibling sweep; a plain sibling flips the
    whole unit). An explicit clause on the same file proceeds to 3.
-3. No permits clause, an empty one, or a direct type-argument
-   wildcard in it → retain.
+3. No permits entries, or any entry marked malformed → retain.
 4. The prefix's own identifier comes from its DECLARATION
    (`declarationInfoOf`); a missing declaration retains. A naive
    split of the declared name is never used: a literal `$` inside
@@ -281,48 +298,35 @@ against the prefix:
    simple name, dotted form, package-relative form. The
    `$`-render forms and package+simple recombinations are DROPPED.
 
-### D8. Clause readers
+### D8. Clause reader
 
-- `implementsNames(prefix, preparedHeader)` — the prefix's
-  supertype-clause names from the masked header. Interface prefix:
-  its EXTENDS list (an interface with only an `implements` clause
-  reads that slice); an interface with BOTH clauses (javac-illegal)
-  reads both so the entries reach the gates that reject the shape.
-  Class prefix with both clauses: the IMPLEMENTS slice only (the
-  extends half owns the superclass edge). It reports the RAW list;
-  the annotation-type reject lives with the caller.
-- `implementsNamesFactsFirst(scanner, prefix, header)` — class
-  family on a facts-owned file: the kind-paired parsed entries
-  that are extractable AND whose annotations are proven
-  (entry-annotation proof); an unproven-annotation entry is
-  DROPPED here, and the upstream shape gates (the supertype's own
-  gate in D6a step 2, and the supplier predicate's whole-edge
-  gate) retain on it. This reader applies no wildcard, array, or
-  primitive disjunct itself. Interface
-  prefixes and unowned files fall back to the textual reader.
-- `clauseNames(header, index, length)` — a slice ends at the first
-  top-level `{` or at a positional `permits`; an EXTENDS slice ALSO
-  ends at the top-level `implements` keyword
-  (`interface I extends A implements B` must not collapse into one
-  comma-free token).
-- `preparedHeaderOf(prefix)` — the comment-stripped,
-  literal-masked header, built once and threaded.
+`implementsNames(scanner, prefix)` — the prefix's supertype-clause
+names, read from the parsed kind-paired entries: an interface
+prefix's supertypes ride its extends entries (javac's
+representation puts them in the implements list; the reader
+follows the facts' own pairing), a class-family prefix's ride its
+implements entries (the extends half owns the superclass edge).
+The reader ABSTAINS (the caller retains) when the prefix is blind,
+its header has parse errors (this covers an interface declaring
+both clauses, which javac rejects at parse), or any kind-paired
+entry is never-admitted (D10). Otherwise it returns the
+extractable entries' spellings.
 
 ### D9. Declaration-kind gates
 
-- `declaresRecordOrEnum(file, start)` — kind read at the
-  declaration offset (implicitly final: JLS 8.9/8.10).
-- `isAnnotationType(file, start)` — facts-first (javac's
-  `Tree.Kind.ANNOTATION_TYPE` is authoritative and sees an escaped
-  `\u0040interface`); textual fallback reads the `@` immediately
-  before the keyword, then the nearest non-whitespace token of the
-  comment-stripped prefix (`nearestPreKeywordTokenIsAt`;
-  `@` and `interface` are separate tokens, JLS 9.6.1).
-- `declaresNonSealed(file, start)` — facts-first: a parse error in
-  the header reads `true` (retain; a misread `false` would clear the
+All three read the declaration's facts; a blind declaration
+retains (`false` for the admission gates, `true` for
+`declaresNonSealed`).
+
+- `declaresRecordOrEnum(file, start)` — the parsed kind is
+  RECORD or ENUM (implicitly final: JLS 8.9/8.10).
+- `isAnnotationType(file, start)` — the parsed kind is
+  ANNOTATION_TYPE (javac's `Tree.Kind` is authoritative and sees an
+  escaped `\u0040interface`).
+- `declaresNonSealed(file, start)` — a parse error in the header
+  reads `true` (retain; a misread `false` would clear the
   non-sealed rule over rejected source); otherwise the parsed
-  `non-sealed` flag. Textual fallback matches the `non-sealed`
-  word over the comment-stripped prefix.
+  `non-sealed` flag.
 
 ### D10. The never-admitted-entry gate
 
@@ -330,45 +334,40 @@ A supertype-clause entry is never admitted when ANY of:
 `wildcardPresent`, `arrayPresent`, `primitivePresent`, or its
 annotations are not proven (entry-annotation proof). The whole
 clause is then error-typed and the consumer retains: a consumer
-that would CLEAR never drops the entry and validates the live
-siblings alone (a dropped rejector fabricates a sealed fact over
-rejected source). The one list-producing reader that does drop an
-entry (site 6) is paired with the upstream gate that retains.
+never drops the entry and validates the live siblings alone (a
+dropped rejector fabricates a sealed fact over rejected source).
 
-The gate applies at every site that reads supertype entries and
-would otherwise clear (a list-producing site pairs with an
-upstream gate, as noted). The seven sites in the Universe:
+**The gate is the accessors' contract.** `PermitsAstIndex`'s
+`anyNeverAdmitted` and `admissibleEntries` take the annotation
+proof as a parameter: a predicate over an entry's annotations that
+the caller builds from the scanner and the entry's file. The index
+stays scanner-free (the predicate is a functional argument), and
+never-admitted detection stays in one place. A call site cannot
+compile without supplying the proof, so no site can omit the
+annotation disjunct. The raw `implementsEntries()` /
+`extendsEntries()` reads keep the existing routing rule (see Interfaces):
+each reader outside the index routes through an accessor in the
+same method, or sits on the PRESENCE allowlist.
+
+Entry facts grow to carry `primitivePresent` and the entry's
+annotations.
+
+The sites that read supertype entries and would otherwise clear,
+each routing through the accessor with the proof:
 
 1. the extends-clause reader of a declaration (`extendsClauseOfFacts`);
 2. the occurrence's sealed-superinterface read
    (`occurrenceHasSealedSuperinterface`);
-3. the sibling sweep (`anyEntryNeverAdmitted`);
-4. the candidate-validation helper (`entriesAnnotationSuspect`,
-   feeding `permitsEntryValidatedIdentity`);
+3. the sibling sweep;
+4. the candidate-validation helper feeding
+   `permitsEntryValidatedIdentity`;
 5. the cyclic guard's back-edge reader (`backEdgeNames`; a
    never-admitted entry is the ABSTAIN, a `null` return);
-6. the facts-first implements reader (D8) — annotation disjunct
-   only; the other disjuncts and the retain ride the upstream
-   gates;
+6. the clause reader (D8);
 7. the implements-target pre-gate (D6a step 2).
 
-Entry facts grow to carry `primitivePresent` and the entry's
-annotations. Because the annotation proof needs the scanner and the
-entry's file, the four-disjunct gate cannot live in the static,
-scanner-free `PermitsAstIndex` accessors (whose contract is that
-never-admitted detection lives there, never in per-site scans); it is a Universe-side
-composition that still calls the `PermitsAstIndex` accessors in
-the same method, so the routing invariant keeps holding (Open
-question 1 asks the owner to rule the placement).
-
-The textual lane's counterpart is `textualWildcardInClauses` /
-`sliceContainsWildcard`: a DIRECT type-argument `?` at angle depth
-1 within the clause slice (extends capped at top-level
-`implements`, any slice capped at positional `permits` and the
-top-level `{`; paren-shielded so an annotation argument's ternary
-`?` never reads as a wildcard). Nested wildcards (`G<L<?>>`) are
-legal Java and never flag. The lane has no annotation or primitive
-disjunct: that is a registered residual.
+Nested wildcards (`G<L<?>>`) are legal Java and never flag; only a
+DIRECT type-argument wildcard does.
 
 ### D11. The abstention tracer
 
@@ -387,13 +386,12 @@ cyclic-guard slice.
 ### D12. Back-edge and extends readers
 
 - `backEdgeNames(scanner, supertype)` — the cyclic guard's reader
-  of the supertype's own direct extends names. Facts-first: parse
-  errors in the header → `null` (abstain); an interface supertype's
-  extends rides its IMPLEMENTS entries (javac's representation); a
-  never-admitted entry → `null`; extractable entries yield names.
-  Textual fallback: a direct wildcard in the extends slice →
-  `null`. `null` is the guard's fail-closed polarity; the signature
-  grows the scanner.
+  of the supertype's own direct extends names, over its facts.
+  Blind or a parse error in the header → `null` (abstain); an
+  interface supertype's extends rides its IMPLEMENTS entries
+  (javac's representation); a never-admitted entry → `null`;
+  otherwise the extractable entries' names. `null` is the guard's
+  fail-closed polarity; the signature grows the scanner.
 - `extendsClauseOfFacts` and its caller `extendsClauseOfDeclaration`
   grow `scanner` + `file` for the same gate.
 
@@ -407,6 +405,9 @@ package-visible, visibility-only (no body change):
 
 ## Non-goals
 
+- Reading Java syntax from text. The design adds no textual
+  reader; the Universe's existing textual fallbacks on the
+  occurrence and sibling lanes are untouched.
 - The supplier-lane PREDICATES (`hierarchyEdgesValid`, the
   accessibility/`final`/kind gates, the resolution rung): the
   Universe consults are the seam; the predicate wiring is the
@@ -426,28 +427,26 @@ package-visible, visibility-only (no body change):
 ## Interfaces
 
 **Exposes** (consumed by the supplier-predicate slice):
-`supplierEdgeValid`, `sealedSuperinterfaceAdmits` (both the
-threaded and the convenience overload), `implementsNames`,
-`implementsNamesFactsFirst`, `preparedHeaderOf`,
+`supplierEdgeValid`, `sealedSuperinterfaceAdmits`, `implementsNames`,
 `declaresNonSealed`, `declaresRecordOrEnum`, `isAnnotationType`,
-`textualWildcardInClauses`, `sliceContainsWildcard`,
-`nearestPreKeywordTokenIsAt`, `scopedAbstentionTracesTypeParameter`,
-and the D13 widened members.
+`scopedAbstentionTracesTypeParameter`, and the D13 widened members.
+The two `PermitsAstIndex` accessors change signature (D10).
 
 **Consumes:**
 - the entry-annotation proof (binding-002's verdict surface) via
-  `entryAnnotationsProven(scanner, file, annotations)`; the
-  gate's four-disjunct composition is D10.
+  `entryAnnotationsProven(scanner, file, annotations)`: true only
+  when every annotation is proven legal at type-use position;
+  false otherwise.
 - the supplier side's `superclassEdgeAccessible` (D6a step 4) and
   `anySourceDeclaration` (D6's unresolvable-implements arm).
-- `PermitsAstIndex.TypeFacts`, `SupertypeEntry`, and the static
-  `anyNeverAdmitted` / `admissibleEntries` accessors.
+- `PermitsAstIndex.TypeFacts`, `SupertypeEntry`, `PermitsEntry`.
 
 **Invariants the consumers pin:**
 - the accessor-routing cell: every raw `implementsEntries()` /
-  `extendsEntries()` read co-occurs, in the same method, with a
-  `PermitsAstIndex.anyNeverAdmitted` or `admissibleEntries` call,
-  or sits on the cell's allowlist — D10's gate must satisfy it.
+  `extendsEntries()` read outside the index co-occurs, in the same
+  method, with a `PermitsAstIndex.anyNeverAdmitted` or
+  `admissibleEntries` call, or sits on the cell's allowlist (the
+  PRESENCE reader, where the raw list is the point).
 - scan-global diagnostics: this design adds NO diagnostics.
   (A diagnostic added here would downgrade certainty for the whole
   scan.)
@@ -457,11 +456,17 @@ and the D13 widened members.
 1. **Re-derive the entry-annotation proof inside the Universe.**
    Rejected: a second proof drifts from the binding model's; the
    verdict is the single decision point.
-2. **Grow the static `PermitsAstIndex` accessors with a scanner
-   parameter.** Rejected as the default: the index is scanner-free
-   parse output, and its contract is that never-admitted detection
-   lives there; coupling it to the scanner crosses the layer. Kept
-   as an owner choice (Open question 1).
+2. **Gate placement.**
+   - A Universe helper wrapping the accessor plus the proof:
+     rejected — the routing cell only requires an accessor call, so
+     a site could call the accessor alone and skip the annotation
+     disjunct silently (the enumeration-by-memory failure the cell
+     exists to stop).
+   - The index depending on the scanner: rejected — it couples
+     parse output to scan context.
+   - Computing the proof at index-build time: rejected — resolving
+     an annotation needs cross-file scan context the parse lacks.
+   - Chosen (D10): the accessor takes the proof as a parameter.
 3. **Keep the all-kind `final` read and add a per-kind guard only on
    the supplier lane.** Rejected: the modifier reader is shared by
    the occurrence and sibling lanes; a lane-local guard leaves the
@@ -476,20 +481,17 @@ and the D13 widened members.
 6. **Match permits entries by `$`-render or package+simple
    recombination.** Rejected: a literal `$` in an identifier
    mis-splits; resolution by declaration identity replaces it (D7).
-7. **Hand-rolled reads for the textual lane's syntax.** The
-   textual lane exists only as the fallback for index-unowned
-   files; where the index owns the file the read is javac's. The
-   textual readers new here (`clauseNames`, `implementsNames`,
-   `textualWildcardInClauses`, `sliceContainsWildcard`,
-   `nearestPreKeywordTokenIsAt`, the permits-slice helpers, and the
-   `non-sealed` word match in `declaresNonSealed`) are hand-rolled
-   header scans. AGENTS.md's parser-selection ruling requires an
-   owner-receipted justification per site (Open question 2).
+7. **A textual fallback reader for blind declarations.** Rejected
+   (owner ruling): hand-rolled reads of Java syntax are a standing
+   bug surface (DD-001; AGENTS.md parser-selection ruling). A blind
+   declaration retains (DD-002). The cost is POSSIBLE instead of
+   DEFINITE on files the index cannot serve, an edge case for
+   production code.
 
 ## Requirements
 
 1. **R1.** No consult returns `true` from a skipped, unreadable, or
-   errored check. A parse error in a consulted SUPERTYPE or target
+   errored check. A blind declaration, a parse error in a consulted
    header window, a missing declaration, or an ambiguous chain
    retains.
 2. **R2.** The modifier read is per kind (D2); an interface is never
@@ -501,19 +503,16 @@ and the D13 widened members.
 4. **R4.** A prefix must be permitted by EVERY resolved sealed
    direct supertype (superclass AND superinterfaces); an undecidable
    name beside an admitting one retains.
-5. **R5.** The never-admitted-entry gate (D10) applies at every
-   supertype-entry reader that could otherwise clear, on both lanes
-   where the lane can see the shape.
+5. **R5.** The never-admitted-entry gate (D10) is reached only
+   through the accessors, which take the annotation proof; every
+   supertype-entry reader that could otherwise clear routes through
+   them.
 6. **R6.** Cross-file permits-omitted retains; same-file
    permits-omitted infers through the sibling sweep.
-7. **R7.** Clause readers cap slices at `permits`, top-level `{`, and
-   (for extends) top-level `implements`.
-8. **R8.** The prepared header is built once per prefix and
-   threaded; a consult called with a prepared header never rebuilds
-   it (the convenience overload builds its own when passed none).
-9. **R9.** The design adds no scan diagnostics; the
-   accessor-routing invariant keeps holding.
-10. **R10.** Visibility widenings (D13) change no body.
+7. **R7.** No consult reads Java syntax from text.
+8. **R8.** The design adds no scan diagnostics; the accessor-routing
+   invariant keeps holding.
+9. **R9.** Visibility widenings (D13) change no body.
 
 ## Acceptance cells
 
@@ -540,50 +539,33 @@ shape the cell's name and verdict describe.
 | `wildcardArgumentBackEdgeRetains` | ODSR | retain (back-edge abstain) |
 | `qualifiedBackEdgeSameFileCycleRetains` | ODSR | retain |
 | `undecidableSuperinterfaceBesideAdmittingRetains` | ODSR | retain (D6 step 5) |
-| `implementsSliceEndsBeforePermitsClause` | ODSR | admit (the slice ends at `permits`, D8) |
+| `implementsSliceEndsBeforePermitsClause` | ODSR | admit (a class with implements then permits-bearing supertype) |
 | `sealedSuperclassAdmittingWithNonAdmittingSuperinterfaceRetains` | ODSR | the superinterface half retains beside an admitting superclass (D6) |
 | `unpermittedSealedSuperclassRetainsSupplier` | ODSR | retain |
 | `sameFileSealedSuperinterfaceShapes` | ODSR | per-shape (D6) |
 | `classTargetInImplementsListRetains` | ODSR | retain (D6a step 3) |
-| `wideSeparatedAtInterfaceWalkPins` | ODSR | per D9 (`@` separate token) |
-| cross-file facts-first arm: the parsed permits presence decides on a facts-owned supertype | ODSR | cell to be authored |
-| `interface I extends A implements B`: the extends slice stops at `implements` | ODSR | Universe-level reader cell to be authored (a cell of the same shape asserting the whole-edge verdict is a supplier-predicate concern, outside this design) |
-| routing: raw `implementsEntries()`/`extendsEntries()` reads co-occur with the gate | NAR | passes with the gate in place |
+| an interface declaring both `extends` and `implements` (javac parse error) | ODSR | retain (D8) — cell to be authored |
+| a blind prefix, and a blind supertype (compact source file) | ODSR | retain (D1, D4) — cells to be authored |
+| a primitive supertype entry; an unproven-annotation entry | ODSR | retain (D10) — cells to be authored |
+| routing: raw `implementsEntries()`/`extendsEntries()` reads route through the proof-taking accessors | NAR | passes; an accessor call without the proof does not compile |
 | PIM `@Deprecated` entry replaced by a TYPE_USE-targeted marker | PIM | the gate retains `@Deprecated` entries; the migration cells keep their intent |
 
 A cell that does not fail without the design pins nothing.
 
 ## Open questions
 
-1. **Where the four-disjunct gate lives.** Compose it Universe-side
-   (the design's default) or grow the accessors? Either must keep
-   the routing cell (NAR) green (it accepts only the
-   `PermitsAstIndex` accessors or an allowlist row, and the
-   allowlist entry for the deeper-hierarchy site is affected). The
-   index's own contract says never-admitted detection lives there.
-2. **Hand-rolled textual readers.** AGENTS.md requires an
-   owner-receipted justification per site that reads Java syntax
-   without the parse. The NEW textual readers (Alternative 7) are
-   the fallback for index-unowned files. Rule per site, or direct
-   that they be replaced by parse-owned reads.
-3. **The entry-annotation seam boundary.** This design consumes
-   the verdict `entryAnnotationsProven(scanner, file, annotations)`.
-   The corpus is ambiguous on which members are the verdict seam
-   (`entryAnnotationsProven`, `entriesAnnotationSuspect`) and which
-   are the name ladder that rides unchanged with the consumer sites
-   (`bareAnnotationProven`, `sentinelOrOneSegmentImportShaped`,
-   `declaresTopLevelName`). The owner rules the boundary; the
-   verdict's exact signature follows binding-002.
+None.
 
 ## Residuals
 
 Each is a deliberate non-coverage, with its reason class.
 
+- **Blind declarations** — a declaration without facts (the parse
+  threw, a compact source file, index/text disagreement) retains;
+  DEFINITE becomes POSSIBLE (safe direction; an edge case for
+  production code).
 - **Named-module cross-package permits** — module status is not
   modeled; a qualified entry retains (safe direction).
-- **Textual-fallback lane** — escaped keywords, annotated and
-  primitive entries on index-unowned files are invisible to the
-  textual reads; the miss can only retain (safe direction).
 - **Class-prefix binary implements over-decline** — a class
   prefix's binary-only implements name retains; a correct DEFINITE
   becomes POSSIBLE (safe direction).
@@ -595,15 +577,6 @@ Each is a deliberate non-coverage, with its reason class.
   cross-lane duplicate stays un-caught there (safe direction).
 - **Cross-clause duplicate via the non-sealed branch** — the fresh
   set there does not dedup a cross-clause duplicate.
-- **Unterminated-comment prefix (FAIL-OPEN)** — `isAnnotationType`'s
-  textual arm and `nearestPreKeywordTokenIsAt` read `false` when the
-  prefix starts inside an unterminated comment; the facts arm owns
-  every parse-recoverable file and mitigates it; pinned by a cell.
-- **Textual permits ENTRY read** — `permitsEntryAdmitsSupertype`
-  reads the entries textually even on facts-owned files; an escaped
-  `permits` keyword is invisible, so the miss can only reject.
-- **Textual interface and fallback arms of `implementsNames`** — an
-  escaped `implements` keyword is invisible on index-unowned files.
 - **Binary sealed superclass admission** — sealed-binary is not
   modeled (scope, D3).
 - **The D19/D20 family** — carried in this slice's residual
