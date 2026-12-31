@@ -16,9 +16,10 @@ and binding-002 (the first docs named under this convention)
   exception (pull 476).
 - rev 3 (2026-12-30): the changelog mandate + the template's
   section list folded into the content rule (pull 476).
-- rev 4 (2026-12-31): the numbering ledger gains `admission` 002
-  (the sealed-admission extension for non-compiling input) — owner
-  direction, in-session.
+- rev 4 (2026-12-30): the numbering ledger gains `admission` 001
+  (the sealed-admission area: the production-code core) (pull 478).
+- rev 5 (2026-12-31): the numbering ledger gains `admission` 002
+  (the sealed-admission extension for non-compiling input) (pull 481).
 
 ## The format
 
@@ -95,7 +96,9 @@ successors follow this format.
 
 ## Where the numbering stands
 
-- `admission`: 002 (the extension for non-compiling input).
+- `admission`: 001 (the Universe's supplier-edge admission, the
+  production-code core), 002 (the extension for non-compiling
+  input).
 - `binding`: 001 (the supplier rule family), 002 (the
   whole-argument-list validator + verdict).
 - `conventions`: 001 (this document), 002 (the design-doc
