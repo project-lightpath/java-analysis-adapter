@@ -69,13 +69,18 @@ final class TargetBindingScanIndex {
 
   /**
    * The walked files javac places in the package. The scanner's package
-   * is a textual capture that misses a unicode-escaped package clause or
-   * keyword (JLS 3.3) and an identifier-ignorable character, so a file
-   * whose textual package is not a plain ASCII dotted path — or is empty
-   * while the package is not — is placed by its javac facts instead. A
-   * candidate that does not parse cleanly is not placed: its package is
-   * unknowable, and javac rejects the unit. It is not dropped either —
-   * {@link #unplaceableSiblings} lists it, so a lookup can withhold.
+   * is a textual capture that never decodes a unicode escape (JLS 3.3):
+   * it misses an escaped package clause or keyword, an identifier-
+   * ignorable character, and an escaped comment delimiter that hides the
+   * real clause behind a decoy (or the decoy behind the real one). A
+   * file whose textual package is not a plain ASCII dotted path — or is
+   * empty while the package is not — or whose source contains a
+   * backslash-u (a conservative substring test, never a parse of Java
+   * syntax) is placed by its javac facts instead, never by its textual
+   * package. A candidate that does not parse cleanly is not placed: its
+   * package is unknowable, and javac rejects the unit. It is not dropped
+   * either — {@link #unplaceableSiblings} lists it, so a lookup can
+   * withhold.
    */
   List<SourceMetadataScannerState.SourceFile> filesInPackage(
       String packageName) {
@@ -83,10 +88,10 @@ final class TargetBindingScanIndex {
   }
 
   /**
-   * The walked files that do not parse cleanly and whose textual package
-   * is not the named one but may be, once javac folds an escape or an
-   * ignorable character: javac may place them in the package, so the
-   * package's supply cannot be read as complete without them.
+   * The walked files that do not parse cleanly and whose package javac
+   * may place in the named one — the textual package may be folded by an
+   * escape or an ignorable character, or the source carries an escape at
+   * all: the package's supply cannot be read as complete without them.
    */
   List<SourceMetadataScannerState.SourceFile> unplaceableSiblings(
       String packageName) {
@@ -101,9 +106,10 @@ final class TargetBindingScanIndex {
           new ArrayList<>();
       for (SourceMetadataScannerState.SourceFile file : walkedFiles) {
         String textual = file.packageName();
-        if (textual.equals(name)) {
+        boolean escaped = file.source().contains("\\u");
+        if (!escaped && textual.equals(name)) {
           files.add(file);
-        } else if (textualMayMisplace(textual, name)) {
+        } else if (escaped || textualMayMisplace(textual, name)) {
           PermitsAstIndex.UnitFacts facts = unitFactsOf(file);
           if (TargetBindingSources.untrusted(facts)) {
             unplaceable.add(file);
