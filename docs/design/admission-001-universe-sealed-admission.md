@@ -20,6 +20,8 @@ on blindness)
   (the issue bodies and comment-recorded rulings, the rebuild plan,
   binding-001/002, the measured reference tree) — owner direction
   in-session; fresh draft, no prior text carried.
+- rev 2 (2026-12-30): the split question ruled — no split, one
+  PR — owner ruling, in-session.
 
 ## Context
 
@@ -438,7 +440,7 @@ threaded and the convenience overload), `implementsNames`,
 and the D13 widened members.
 
 **Consumes** (the landing owner of each helper is Open questions
-4 and 5):
+3 and 4):
 - the entry-annotation proof (binding-002's verdict surface) via
   `entryAnnotationsProven(scanner, file, annotations)`; the
   gate's four-disjunct composition is D10.
@@ -465,7 +467,7 @@ and the D13 widened members.
    parameter.** Rejected as the default: the index is scanner-free
    parse output, and its contract is that never-admitted detection
    lives there; coupling it to the scanner crosses the layer. Kept
-   as an owner choice (Open question 3).
+   as an owner choice (Open question 2).
 3. **Keep the all-kind `final` read and add a per-kind guard only on
    the supplier lane.** Rejected: the modifier reader is shared by
    the occurrence and sibling lanes; a lane-local guard leaves the
@@ -488,7 +490,7 @@ and the D13 widened members.
    `nearestPreKeywordTokenIsAt`, the permits-slice helpers, and the
    `non-sealed` word match in `declaresNonSealed`) are hand-rolled
    header scans. AGENTS.md's parser-selection ruling requires an
-   owner-receipted justification per site (Open question 8).
+   owner-receipted justification per site (Open question 7).
 
 ## Requirements
 
@@ -558,13 +560,7 @@ A cell that does not fail on the pre-change tree pins nothing.
 
 ## Open questions
 
-1. **Size and split.** The measured estimate (Budget) exceeds the
-   ~2k loop-risk threshold on both raw and code lines. The owner
-   rules the split. Candidate seams: (a) the permits/admission
-   machinery (D7, D8, D9, D11) vs the consumer-site wiring (D3–D6,
-   D10, D12) vs the cells; (b) one PR with the overage receipted;
-   (c) another cut. The draft does NOT choose.
-2. **OWNER-VETO FLAG — the partial `WildcardOnDemandSupplierRungTest`
+1. **OWNER-VETO FLAG — the partial `WildcardOnDemandSupplierRungTest`
    carve.** The reference battery is one class of 138 cells. 93 cells
    assert through the supplier-lane predicates (`hierarchyAdmits`,
    `inheritedGatesAdmit`) and belong to the supplier-predicate slice; 39 call the
@@ -573,13 +569,13 @@ A cell that does not fail on the pre-change tree pins nothing.
    Universe-predicate cells and the supplier-predicate slice would EXTEND it. The
    owner may veto the partial class; the alternative is a
    Universe-only class under another name.
-3. **Where the four-disjunct gate lives.** Compose it Universe-side
+2. **Where the four-disjunct gate lives.** Compose it Universe-side
    (this draft's default) or grow the accessors? Either must keep
    the routing cell (NAR) green (it accepts only the
    `PermitsAstIndex` accessors or an allowlist row, and the
    allowlist entry for the deeper-hierarchy site is affected). The
    index's own contract says never-admitted detection lives there.
-4. **The landing list is not closed under calls.** The issue lists
+3. **The landing list is not closed under calls.** The issue lists
    the Tier-1 methods; they call helpers it does not name: the
    per-target gate and its pre-gates, `unresolvableImplementsRetains`,
    the textual wildcard pair, the same-file arm, the qualified
@@ -592,7 +588,7 @@ A cell that does not fail on the pre-change tree pins nothing.
    `qualifiedBackEdgeCycleRetains` to the cyclic-guard slice, while
    `supplierEdgeValid` (D3) needs it: ownership conflicts. The owner
    rules who lands each.
-5. **Who owns the entry-name ladder?** `entryAnnotationsProven`,
+4. **Who owns the entry-name ladder?** `entryAnnotationsProven`,
    `bareAnnotationProven`, `sentinelOrOneSegmentImportShaped`,
    `declaresTopLevelName`, `entriesAnnotationSuspect` (about 150 raw
    lines). The issue body says it carries over unchanged; the
@@ -604,23 +600,23 @@ A cell that does not fail on the pre-change tree pins nothing.
    (`entryAnnotationsProven`, `entriesAnnotationSuspect`) are the
    part still to place.
    The seam's exact signature is a cut-time check.
-6. **Edits to existing tests.** Two migration test classes swap
+5. **Edits to existing tests.** Two migration test classes swap
    `@Deprecated` for a TYPE_USE marker (~57 reference-tree lines) and one rung
    test grows; every main test pinning all-kind `final` is an
    obligation to sweep. The zero-edits rule requires the plan to
    sanction each. Sizes are reference-tree measurements.
-7. **Cell seam: kind-matrix assertions.** KMX's cell asserts through
+6. **Cell seam: kind-matrix assertions.** KMX's cell asserts through
    the supplier-lane predicate at the reference. Here it must
    assert at the Universe consult (or move to the supplier-predicate
    slice). The same holds for the slice-cap cell for an extends
    list followed by `implements`, which asserts through the
    whole-edge predicate at the reference.
-8. **Hand-rolled textual readers.** AGENTS.md requires an
+7. **Hand-rolled textual readers.** AGENTS.md requires an
    owner-receipted justification per site that reads Java syntax
    without the parse. The NEW textual readers (Alternative 7) are
    the fallback for index-unowned files. Rule per site, or direct
    that they be replaced by parse-owned reads.
-9. **Signature ripple.** `extendsClauseOfFacts` and `backEdgeNames`
+8. **Signature ripple.** `extendsClauseOfFacts` and `backEdgeNames`
    gain `scanner`, forcing one-line caller edits in methods other
    slices own. Accept as in-scope or sequence behind them?
 
@@ -684,8 +680,9 @@ non-comment; estimates, re-measured at cut):
 | **Total** | **~3.3–3.5k** | **~2.3k** |
 
 Both columns exceed the ~2k threshold (AGENTS.md); sibling slices
-were budgeted at ~1.75k and ~1.1k. See Open question 1. The
-loop-shape stop applies: past ~10 CodeRabbit rounds, or rounds that
+were budgeted at ~1.75k and ~1.1k. Owner ruling: NO split — the
+slice lands as one PR and the overage is receipted in the PR body.
+The loop-shape stop still applies: past ~10 CodeRabbit rounds, or rounds that
 never reach zero findings, STOP and propose the split to the owner.
 
 **Gates** — at the slice's own hash, each exits 0 and is
