@@ -108,7 +108,8 @@ The same-package and cross-package variants of cr151 and cr152 are rows of one p
 
 - The first-level supertype's own `implements` clauses withhold (R1) instead of being followed; following them is the FLPATH-5124 policy family.
 - Any unwalked clause (a JDK type outside `java.lang` and `java.lang.annotation`, a third-party interface) withholds; recall cost is limited to `@interface` declarations nested in an owner that names such a clause.
-- The field rung withholds where only javac-invalid input reaches it; the recall cost is an owner that implements a clause and spells a static-imported constant.
+- Valid input reaches the field rung's withhold: an owner with an unestablishable sibling clause (e.g. `implements java.io.Serializable`) beside a static-imported constant (`@Target(TYPE_USE)` with `import static ...ElementType.TYPE_USE`) yields UNPROVEN before the import supplies the constant. This is a recall cost, not a false DEFINITE.
+- The inherited-field fixtures cr161 and cr162 are javac-invalid pins (an inherited field is never an enum constant), separate from the valid-input recall cost above.
 - The p25 shape (inherited constant beside the real enum's wildcard-static import) is javac-invalid; the code withholds.
 - Multi-element `@Target({A, B})` keeps only the first element in `TargetUse`; the consumer decides the use shape in #464.
 - A spelling that matches none of a use's roles is classified UNRESOLVED at the use-explicit seam; no legal-Java path reaches it (the resolver has no caller until #464 wires the sites), so the guard lands with that caller.
