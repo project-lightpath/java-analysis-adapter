@@ -117,8 +117,10 @@ to the three names). The resolved type keys its own FQN — a
 secondary top-level superclass is never keyed by its file's
 primary type (p15b). Only the first-level supertype (the
 extends-clause superclass, or an interface's first superinterface)
-is followed; every other clause withholds (the E5 default) unless
-it provably supplies nothing:
+is followed. A first-level claim returns before any withholding
+check (cr165); only when no first-level claim exists does every
+other clause withhold (the E5 default) unless it provably supplies
+nothing:
 
 - a first-level supertype that names its own supertype and does
   not declare the spelling in the rung's namespace (hiding is per
