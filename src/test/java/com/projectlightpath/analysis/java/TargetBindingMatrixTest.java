@@ -154,6 +154,7 @@ final class TargetBindingMatrixTest {
       cr108|Target|-|has an unestablishable superclass supply
       cr109|Target|-|has an unestablishable superclass supply
       cr110|Target|bases.AnnotationFormatError.Target|the single-level inherited member type
+      cr111|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the single-static import supplies
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1458,6 +1459,13 @@ final class TargetBindingMatrixTest {
     Assertions.assertEquals("bases.AnnotationFormatError.Target",
         binding.identity(),
         "the sole on-demand supplier's member type claims");
+  }
+
+  /** CR111: a PRIVATE field of a SAME-package superclass is never inherited (JLS 8.2) — the single-static import's real constant binds (cr5 pins the private exclusion only across packages, where non-public fields are not inherited anyway). */
+  @Test
+  void cr111SamePackagePrivateFieldIsNotInherited() throws IOException {
+    assertBinding("cr111", "TYPE_USE", RESOLVED, true,
+        probe("cr111", "TYPE_USE"));
   }
 
   // ------------------------------------------------------------------
