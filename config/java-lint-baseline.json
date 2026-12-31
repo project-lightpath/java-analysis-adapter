@@ -253,8 +253,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "28c62d76365cfe40e684b94f69c47b8bc7666e206b2442b18269d0be533fa02a",
-        "rationale": "#470 extraction: the TargetBindingInheritedRungs GodClass entry at WMC=100, ATFD=15 - the moved per-owner inherited rungs and the JLS 6.4.1 superclass resolution, one consult surface over the walked-facts index (all-static, TCC 0.000%). Behavior-identical move; the metrics are the moved methods' share of the former TargetBindingSources entry. The fingerprint embeds the metric values."
+        "fingerprint": "bcb4c3c40e39f53765fbd0970f8990b629857ae7c40265ae425d00abb9f737a8",
+        "rationale": "#470: the TargetBindingInheritedRungs GodClass entry at WMC=113, ATFD=17 - the per-owner inherited rungs (one claimForOwner entry for the member-type and field namespaces), the sibling-clause and first-level-chain withhold, and the JLS 6.4.1 superclass resolution: one consult surface over the walked-facts index (all-static, TCC 0.000%). The class was split out of TargetBindingSources; the withhold decision adds the growth over the moved metrics (WMC=100, ATFD=15). The fingerprint embeds the metric values."
       }
     ],
     "includeTests": false,
