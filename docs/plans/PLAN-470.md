@@ -63,6 +63,15 @@ Every javac-proved fixture carries a negative control with the decoy removed.
 | cr172 | `class Decl implements p2.Empty<?>` (javac-invalid pin), walked empty `Empty` | UNPROVEN |
 | cr173 | `class Decl implements p2.I`, `I extends J`, `Target` in `J` | UNPROVEN |
 | cr174 | `interface Decl extends A, C`, `C extends J`, `Target` in `J` | UNPROVEN |
+| cr175 | `class Decl implements I`, `I` an unscanned same-package type | UNPROVEN |
+| cr176 | `class Decl extends I`, `I` an unscanned same-package type | UNPROVEN |
+| cr177 | `interface Decl extends I`, `I` an unscanned same-package type | UNPROVEN |
+| cr178 | `interface Decl extends Runnable, I`, `I` an unscanned same-package type | UNPROVEN |
+| cr179 | `Decl extends p2.Outer.Mid`, nested `Mid extends Base2` declares `Target` | RESOLVED `Outer.Mid.Target` |
+| cr180 | the same shape, `Mid` declares a PRIVATE `Target`, `Base2` declares one | RESOLVED real |
+| cr181 | `Decl implements Runnable`, single-type `Target` import, unwalked on-demand `java.util.*` | RESOLVED real |
+| cr182 | `Decl extends Thread`, single-type `Target` import, unwalked on-demand `q.*` | RESOLVED real |
+| cr183 | `Decl<Target> implements Runnable` (the type-parameter guard) | UNPROVEN |
 
 cr161/cr162 are javac-invalid by nature (an inherited field is never an enum constant); they follow the cr103 precedent.
 Each cell needs a CONTRACT row (identity, evidence phrase).
@@ -95,6 +104,11 @@ The same-package and cross-package variants of cr151 and cr152 are rows of one p
 | walked empty clause withholds | cr159, cr168 |
 | field rung not wired | cr161, cr162 |
 | never-admitted sibling entry ignored | cr172 |
+| unscanned same-package name read as no supply | cr175, cr176, cr177, cr178 |
+| `java.lang` clause name always withholds | cr158, cr181 |
+| nested first-level supertype that names a supertype withholds | cr179, cr180 |
+| unwalked on-demand package always withholds | cr181, cr182 |
+| type-parameter guard removed | cr183 |
 
 ## Gates
 
@@ -112,5 +126,7 @@ The same-package and cross-package variants of cr151 and cr152 are rows of one p
 - The inherited-field fixtures cr161 and cr162 are javac-invalid pins (an inherited field is never an enum constant), separate from the valid-input recall cost above.
 - The p25 shape (inherited constant beside the real enum's wildcard-static import) is javac-invalid; the code withholds.
 - Multi-element `@Target({A, B})` keeps only the first element in `TargetUse`; the consumer decides the use shape in #464.
+- An unscanned same-package type that shares a `java.lang` (or on-demand `java.lang.annotation`) simple name is read as the JDK type (#483).
+- `jdkSuppliesOnDemand` reads the running JDK: a name added after the input's release reads as JDK-supplied on a newer JDK. Supported releases: 17 and above.
 - A spelling that matches none of a use's roles is classified UNRESOLVED at the use-explicit seam; no legal-Java path reaches it (the resolver has no caller until #464 wires the sites), so the guard lands with that caller.
 - A Java 25 `import module X;` is read as an ordinary single-type import; module imports are not modeled.
