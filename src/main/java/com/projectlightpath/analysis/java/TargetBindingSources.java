@@ -116,9 +116,10 @@ final class TargetBindingSources {
    * supplies exactly its declared constants; a walked user holder
    * supplies only its NAMED type's own ACCESSIBLE STATIC fields —
    * public, or non-private when the importing unit shares the
-   * holder's package (JLS 6.6.1) — (an unwalked, poisoned, or
-   * degraded holder's supply is unestablishable — the t09 abstain
-   * discipline).
+   * holder's package (JLS 6.6.1) — and a field of the name it declares
+   * but that is not importable still HIDES the inherited ones (JLS
+   * 8.3): NO_CLAIM (an unwalked, poisoned, or degraded holder's supply
+   * is unestablishable — the t09 abstain discipline).
    */
   static MemberSupply staticFieldSupply(
       TargetBindingScanIndex index, String holderType,
@@ -190,8 +191,8 @@ final class TargetBindingSources {
    * unreported — the enclosing declaration is looked up in
    * {@code types}. A LOCAL or anonymous-enclosed class is no member
    * at all. Members inherited through the holder are NOT followed — a
-   * holder that names a supertype and does not declare the name
-   * itself withholds (see inheritsUnfollowed).
+   * holder that names a supertype and declares no member of the name
+   * (any access) withholds (see inheritsUnfollowed).
    */
   static boolean accessibleStaticMemberType(
       List<PermitsAstIndex.TypeFacts> types,
@@ -247,8 +248,9 @@ final class TargetBindingSources {
    * non-static on-demand import that names a TYPE rather than a
    * package (JLS 7.5.2: every accessible member type): the walked
    * supplier's own nested type matching the spelling claims, and a
-   * supplier that names a supertype and does not declare the name
-   * withholds (the inherited member types are not followed). The REAL
+   * supplier that names a supertype and declares no member type of the
+   * name at all (any access: a declaration hides the inherited ones,
+   * JLS 8.5) withholds (the inherited member types are not followed). The REAL
    * enum is known a priori — an enum that declares no nested types, its
    * member-type supply is decisively EMPTY, never unestablishable; an
    * unwalked, parse-failed, or degraded supplier's supply is

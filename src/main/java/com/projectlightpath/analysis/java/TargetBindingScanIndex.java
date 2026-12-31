@@ -26,6 +26,7 @@ final class TargetBindingScanIndex {
   final Map<SourceMetadataScannerState.SourceFile,
       List<SourceMetadataScannerState.TypeInfo>> typeDeclarations =
           new HashMap<>();
+  /** The scanner's TEXTUAL top-level keys: read a holder through fileDeclaring/holderFacts, never directly. */
   final Map<String, SourceMetadataScannerState.SourceFile>
       topLevelFiles = new HashMap<>();
   final Set<String> poisonedFqns = new HashSet<>();

@@ -334,7 +334,12 @@ ladder, weakest to strongest):
    (cr118–cr121); a non-static on-demand import of a walked TYPE
    imports its accessible member types (JLS 7.5.2), which compete as
    claimants, and a holder with an unfollowed supertype withholds
-   (cr112–cr117); ≥2 distinct walked claimants
+   (cr112–cr117) — unless it declares the name at all (any access, any
+   staticness: a declaration hides the inherited members of that name,
+   per namespace, JLS 8.3/8.5; cr122–cr126, cr150); a dotted holder
+   (nested included) resolves to the walked file whose javac facts
+   declare the full name, a textual key being accepted only on that
+   membership (cr127–cr129, cr132, cr148–cr149); ≥2 distinct walked claimants
    across the consult = AMBIGUOUS (t08b);
 2. same-package top-level types (another CU), read from the javac
    facts (a unicode-escaped declaration folds, cr51; a name declared
@@ -360,7 +365,14 @@ ladder, weakest to strongest):
    JDK `java.lang` type of the same simple name — implicit — or a
    public `java.lang.annotation` type under an explicit import is
    javac-ambiguous = unestablishable, cr107–cr109; cr110 the
-   unimported control). Only members javac INHERITS
+   unimported control). A QUALIFIED supertype name resolves by its
+   leading identifier (JLS 6.5.2): a type of that simple name in scope
+   — by the same chain — is the lead (it obscures a same-named
+   package, cr134, cr136–cr138; a JDK lead or an inherited, unfollowed
+   one withholds, cr140–cr142), else a package name; each further
+   segment is a DECLARED member type (cr133, cr135, cr139, cr145,
+   cr146), and a nested superclass that itself names a supertype
+   withholds (cr143, cr144, cr147). Only members javac INHERITS
    (JLS 8.2) claim: never private (cr58), package-private only
    within the supertype's package (cr57, cr59), protected and public
    always (cr69). An unestablishable supertype withholds (UNPROVEN)
@@ -585,9 +597,7 @@ the inherited member-type and field rungs falls through to the weaker
 rungs where javac binds the inherited member — a multi-level chain
 (the superclass itself extends another type), a class owner's
 `implements` clauses, an interface owner's superinterfaces after the
-first, a superclass reference qualified by a nested type (including a
-package-looking qualifier that a type in scope obscures: `extends
-q.Base` beside a class `p.q`, JLS 6.4.2). A4's E5 default (UNPROVEN on
+first. A4's E5 default (UNPROVEN on
 any unfollowed clause) is the routed policy; the static-import holders
 (cr77-cr81) and the type-parameter rung (cr82) already follow it, the
 inherited member-type and field rungs do not yet.
