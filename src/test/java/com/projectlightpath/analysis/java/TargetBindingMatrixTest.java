@@ -148,6 +148,10 @@ final class TargetBindingMatrixTest {
       cr102|TYPE_USE|field p.Base.TYPE_USE|the single-level inherited field
       cr103|TYPE_USE|field p2.Iface.TYPE_USE|the single-level inherited field
       cr104|Target|p2.Iface.Target|the single-level inherited member type
+      cr105|Target|-|the same-package supply is unestablishable: a sibling unit that may declare p.Target does not parse cleanly
+      cr106|Target|-|the same-package supply is unestablishable: a sibling unit that may declare p.Target does not parse cleanly
+      cr107|Target|-|has an unestablishable superclass supply
+      cr108|Target|-|has an unestablishable superclass supply
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1404,6 +1408,35 @@ final class TargetBindingMatrixTest {
   void cr104InterfaceMemberTypeInheritedAcrossPackages() throws IOException {
     assertBinding("cr104", "Target", RESOLVED, false,
         probe("cr104", "Target"));
+  }
+
+  /** CR105: a sibling that does not parse and spells its package name with a unicode escape (JLS 3.3) may be in the unit's package — the same-package supply withholds, never the on-demand real annotation. */
+  @Test
+  void cr105UnparseableEscapedPackageSiblingWithholds() throws IOException {
+    assertBinding("cr105", "Target", UNPROVEN, false,
+        probe("cr105", "Target"));
+  }
+
+  /** CR106: the escaped-keyword twin (the `package` keyword itself spelled with an escape) — the scanner sees no package clause at all. */
+  @Test
+  void cr106UnparseableEscapedKeywordSiblingWithholds() throws IOException {
+    assertBinding("cr106", "Target", UNPROVEN, false,
+        probe("cr106", "Target"));
+  }
+
+  /** CR107: a walked on-demand superclass competes with the implicit java.lang import (javac: "reference to Thread is ambiguous") — the superclass is undecidable, never the walked type's member. */
+  @Test
+  void cr107OnDemandSuperclassCompetesWithJavaLang() throws IOException {
+    assertBinding("cr107", "Target", UNPROVEN, false,
+        probe("cr107", "Target"));
+  }
+
+  /** CR108: the java.lang.annotation twin — an explicit on-demand java.lang.annotation import supplies AnnotationFormatError beside the walked package's. */
+  @Test
+  void cr108OnDemandSuperclassCompetesWithJavaLangAnnotation()
+      throws IOException {
+    assertBinding("cr108", "Target", UNPROVEN, false,
+        probe("cr108", "Target"));
   }
 
   // ------------------------------------------------------------------
