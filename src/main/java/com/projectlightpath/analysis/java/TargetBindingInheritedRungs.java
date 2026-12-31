@@ -247,7 +247,13 @@ final class TargetBindingInheritedRungs {
     if (name.contains(".")) {
       return qualifiedSuperclass(index, unit, ownerType, name);
     }
-    return noneForJdk(simpleSuperclass(index, unit, ownerType, name));
+    SuperclassResolution resolution =
+        simpleSuperclass(index, unit, ownerType, name);
+    if (resolution == SuperclassResolution.NONE
+        && !jdkSuppliesOnDemand(unit, name)) {
+      return SuperclassResolution.UNESTABLISHABLE;
+    }
+    return noneForJdk(resolution);
   }
 
   /**
@@ -292,8 +298,7 @@ final class TargetBindingInheritedRungs {
   private static SuperclassResolution resolvedMember(
       PermitsAstIndex.UnitFacts facts, String fqn) {
     PermitsAstIndex.TypeFacts type = TargetBindingSources.typeDeclarationOf(facts.types(), fqn);
-    if (type == null || (type.nesting() != PermitsAstIndex.Nesting.TOP_LEVEL
-        && TargetBindingSources.namesSupertype(type))) {
+    if (type == null) {
       return SuperclassResolution.UNESTABLISHABLE;
     }
     return SuperclassResolution.resolved(new SuperclassFacts(facts, fqn));
@@ -530,7 +535,7 @@ final class TargetBindingInheritedRungs {
       return false;
     }
     if (!walked) {
-      return true;
+      return !jdkSuppliesOnDemand(unit, extendsName);
     }
     TargetBindingSources.PackageSupply supply = TargetBindingSources.packageSupply(index, importedPackage,
         extendsName, true);
