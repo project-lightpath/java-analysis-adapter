@@ -44,7 +44,8 @@ Spec: docs/design/admission-002-sealed-admission-non-compiling-input.md
   Exactly: the mechanical signature updates in `PermitsAstIndexTest`,
   `NeverAdmittedEntryRoutingTest` and
   `PermitsIndexSiblingMigrationTest`; the `@Deprecated` to TYPE_USE
-  marker swap in the two migration classes; and any existing test
+  marker swap in the two migration classes; the growth of the rung
+  test class (test partition, below); and any existing test
   that pins the all-kind `final` read and fails under the D2 matrix,
   each named in its RED commit message. No assertion is weakened.
 - **Signature ripple is in scope, one PR (2026-12-31, in-session).**
@@ -59,6 +60,32 @@ Spec: docs/design/admission-002-sealed-admission-non-compiling-input.md
   semantics unchanged); a JDK type is read from `jrt:/`; the
   `PermittedSubclasses` attribute is read with the ASM `ClassReader`
   already on the classpath; an unreadable class file retains.
+- **Landing order (2026-12-31, in-session).** Core implementation
+  (PLAN-464), then the binding-model slice (#463), then the
+  supplier-predicate slice (#465), then this extension. The core's
+  Milestone 1 is production code that compiles, so the
+  supplier-predicate slice is the critical path and this extension
+  is deferred behind it.
+- **Test partition (2026-12-31, in-session).** #465 creates
+  `WildcardOnDemandSupplierRungTest` with its supplier-predicate
+  cells; this extension EXTENDS it with the Universe-predicate cells
+  (the ODSR rows of admission-002). The partial-class veto is not
+  exercised. The kind-matrix cell asserts at the Universe consult,
+  not through the supplier-lane predicate; the extends-then-
+  `implements` cell is a javac parse-error retain cell at the clause
+  reader. Growing the rung test is a sanctioned edit of an existing
+  test.
+- **Landing list closed under calls (2026-12-31, in-session).**
+  #465 lands `anySourceDeclaration` and `superclassEdgeAccessible`
+  with its four helpers (`importQualifierPathAdmits`,
+  `sameTopLevelBody`, `topLevelBodyOf`,
+  `protectedAccessThroughSubclass`); the extension consumes them
+  (admission-002 Consumes). The extension lands every other
+  helper its D3–D13 methods call that is not on main: the
+  per-target gate and its pre-gates, `unresolvableImplementsRetains`,
+  the same-file arm, the permits-admission helpers, and
+  `qualifiedBackEdgeCycleRetains` (D3 item 2; no open issue owns it).
+  A helper is never duplicated across the two slices.
 - **Input scope (2026-12-30, in-session).** This extension drops the
   core's compiling-input assumption: source that javac rejects is in
   scope, and each malformed shape is handled by retaining, never by
@@ -70,65 +97,33 @@ Reference-tree measurements of the forward-port hunks (raw = with
 javadoc, code = non-blank non-comment), taken BEFORE the no-text
 ruling: the clause-reader and kind-gate rows and part of the consult
 rows shrink. Re-measure at cut. The entry-name ladder (~150 raw, ~100 code) is
-the model slice's and is excluded.
+the model slice's, and the Suppliers-side accessibility and
+any-source helpers (~200 raw, ~130 code) are #465's; both are excluded.
 
 | Component | Raw | Code |
 |---|---|---|
 | Permits machinery (D7) | ~250 | ~150 |
 | Classpath-supertype rule + class-bytes seam (D6; ASM `ClassReader`, `jrt:/`, archive/directory entries) | ~120 | ~80 |
 | Sealed-edge and superinterface consults (D3–D6, D11) | ~730 | ~375 |
-| Suppliers-side accessibility + any-source helpers | ~200 | ~130 |
 | Clause readers and kind gates (D8, D9) | ~240 | ~135 |
 | Changed existing methods (D2, D10, D12) | ~250 | ~160 |
 | Entry facts growth (`PermitsAstIndex`) | ~30–50 | ~15–30 |
-| **Production total** | **~1.75k** | **~1.0k** |
+| **Production total** | **~1.55k** | **~0.9k** |
 | Tests (39+1 Universe cells and helpers, the matrix file, test edits) | ~1.4–1.6k | ~1.2k |
-| **Total** | **~3.15–3.35k** | **~2.2k** |
+| **Total** | **~2.95–3.15k** | **~2.1k** |
 
 Both columns exceed the ~2k threshold; sibling slices were budgeted at
 ~1.75k and ~1.1k.
 
 ## Items the plan must settle
 
-Settled by the owner rulings above: the entry-annotation seam, the
-existing-test edits, the signature ripple, the class-bytes seam.
-Items 1 and 2 below assume the extension lands AFTER the
-supplier-predicate slice (#465): the core's Milestone 1 is
-production code that compiles, so the supplier-predicate slice is
-the critical path and this extension is deferred behind it. Under
-that order #465 creates the rung test class and lands
-`anySourceDeclaration`; items 1 and 2 are re-opened for the owner on
-that basis.
-
-1. **Test partition.** The reference `WildcardOnDemandSupplierRungTest`
-   is one class of 138 cells: 93 assert through the supplier-lane
-   predicates (`hierarchyAdmits`, `inheritedGatesAdmit`), 39 call the
-   Universe consults directly, one is pure Universe, five are seam
-   cells. OWNER-VETO FLAG: this slice would CREATE the class with only
-   the Universe-predicate cells and the supplier-predicate slice would
-   EXTEND it. The owner may veto the partial class (alternative: a
-   Universe-only class under another name).
-2. **Landing list is not closed under calls.** The issue lists the
-   Tier-1 methods; they call helpers it does not name (the per-target
-   gate and its pre-gates, `unresolvableImplementsRetains`, the
-   same-file arm, the permits-admission helpers), plus
-   two Suppliers-side helpers: `superclassEdgeAccessible` (with
-   `importQualifierPathAdmits`, `sameTopLevelBody`, `topLevelBodyOf`,
-   `protectedAccessThroughSubclass`) and `anySourceDeclaration`. The
-   supplier-predicate slice's issue lists `anySourceDeclaration` as its
-   own landing, and the parent issue assigns
-   `qualifiedBackEdgeCycleRetains` to the cyclic-guard slice while
-   `supplierEdgeValid` needs it. Owner rules who lands each.
-3. **Cell seam.** The kind-matrix cell asserts through the
-   supplier-lane predicate at the reference. Here it asserts at the
-   Universe consult, or moves to the supplier-predicate slice. The
-   extends-then-`implements` cell becomes a javac parse-error retain
-   cell at the clause reader.
-4. **Cut-time checks.** The binding-model verdict signature; the
+1. **Cut-time checks.** The binding-model verdict signature; the
    consumer of each D13 widened member (`isDirectMemberOf` and
-   `samePhysicalFile` trace only to the reference diff). Corpus
-   findings for the class-bytes seam: ASM `ClassReader` is already in use (`ServiceLoaderProviderClassfile`
-   reads zip and directory entries of `applicationClasses()` and
+   `samePhysicalFile` trace only to the reference diff); whether
+   `qualifiedBackEdgeCycleRetains` has gained an owner by the cut.
+   Corpus findings for the class-bytes seam: ASM `ClassReader` is
+   already in use (`ServiceLoaderProviderClassfile` reads zip and
+   directory entries of `applicationClasses()` and
    `dependencyClasspath()`), and the Universe reaches the same
    `AnalysisContext` through `scanner.context`; but its lookup
    (`WildcardBinaryLookup.binaryEntryState`) returns only
