@@ -134,12 +134,14 @@ final class TargetBindingSources {
     }
     boolean samePackage =
         importerPackage.equals(holderFacts.scope().packageName());
-    for (TargetScopeFacts.TypeParamsAndFields type
-        : holderFacts.scope().types()) {
-      if (type.binaryName().equals(holderType)
-          && type.staticImportableFieldNames(samePackage)
-              .contains(spelling)) {
+    TargetScopeFacts.TypeParamsAndFields type =
+        typeFactsOf(holderFacts.scope(), holderType);
+    if (type != null) {
+      if (type.staticImportableFieldNames(samePackage).contains(spelling)) {
         return MemberSupply.DECLARES;
+      }
+      if (type.fieldNames().contains(spelling)) {
+        return MemberSupply.NO_CLAIM;
       }
     }
     return inheritsUnfollowed(holderFacts, holderType)
@@ -149,9 +151,10 @@ final class TargetBindingSources {
   /**
    * True when the walked holder names a supertype: a static import
    * through it also imports the members it INHERITS (JLS 7.5.3/7.5.4),
-   * which the supply does not follow — a holder that does not declare
-   * the name itself cannot be decided (the E5 default: unfollowed
-   * clauses withhold).
+   * which the supply does not follow — a holder that declares no member
+   * of the name (any access, any staticness: a declaration hides the
+   * inherited ones, JLS 8.3/8.5) cannot be decided (the E5 default:
+   * unfollowed clauses withhold).
    */
   static boolean inheritsUnfollowed(
       PermitsAstIndex.UnitFacts holderFacts, String holderType) {
@@ -277,7 +280,10 @@ final class TargetBindingSources {
         declares = true;
       }
     }
-    return !declares && inheritsUnfollowed(supplierFacts, supplierType)
+    return !declares
+        && !declaresType(supplierFacts.types(),
+            supplierType + "." + spelling)
+        && inheritsUnfollowed(supplierFacts, supplierType)
         ? Supply.UNWALKED : Supply.WALKED;
   }
 

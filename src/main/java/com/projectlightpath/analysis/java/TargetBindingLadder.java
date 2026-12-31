@@ -328,7 +328,9 @@ final class TargetBindingLadder {
         return TargetBindingSources.MemberSupply.DECLARES;
       }
     }
-    return TargetBindingSources.inheritsUnfollowed(holderFacts, holderType)
+    return !TargetBindingSources.declaresType(holderFacts.types(),
+            fact.qualifiedName())
+        && TargetBindingSources.inheritsUnfollowed(holderFacts, holderType)
         ? TargetBindingSources.MemberSupply.UNWALKED
         : TargetBindingSources.MemberSupply.NO_CLAIM;
   }
