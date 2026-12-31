@@ -10,8 +10,10 @@ import java.util.Map;
  * (never inside the consult or any memo lambda: error files that never
  * reach a wildcard consult must still emit, and the consult runs inside
  * two {@code computeIfAbsent} memo lambdas where side effects are
- * forbidden). Gated by the R4 usable gates the consult shares (mirror
- * present, {@code !buildFailed}, {@code !releaseClamped}); flag-off /
+ * forbidden). The mirror is built-or-fetched through
+ * {@code JavacSourceSymbolIndex.of} and gated by the usable gates the
+ * consult shares ({@code !buildFailed}, {@code !releaseClamped});
+ * flag-off /
  * scanner-free shapes produce no rows (the adapter's null-scanner
  * guard). NON-BLOCKING: the rows ride their own conditional JSON
  * section ({@code javacCompileErrorDegradedFiles}), never

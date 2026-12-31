@@ -80,24 +80,6 @@ final class MirrorCompileErrorDegradationFlagOffTest {
     Files.writeString(path, source);
   }
 
-  /**
-   * The P0a fixture-local jakarta stubs (the
-   * FrameworkEntrypointFactsTest.writeJakartaStubs discipline, copied
-   * DELIBERATELY: a pin helper that drifts with the flag-on class's
-   * knobs changes what the pins measure silently — the duplication is
-   * the guard, the scannerFor precedent).
-   */
-  private static void writeJakartaStubs(Path root) throws IOException {
-    write(root, "jakarta/inject/Inject.java", """
-        package jakarta.inject;
-        public \u0040interface Inject { }
-        """);
-    write(root, "jakarta/enterprise/context/ApplicationScoped.java", """
-        package jakarta.enterprise.context;
-        public \u0040interface ApplicationScoped { }
-        """);
-  }
-
   private SemanticCallFacts analyzeQuarkus(Path sourceRoot) {
     AnalysisContext context = AnalysisContext.builder()
         .id("quarkus-production")
@@ -142,7 +124,6 @@ final class MirrorCompileErrorDegradationFlagOffTest {
   @Test
   void k421DegradationBareMarkerImportBoundaries() throws IOException {
     Path root = temp.resolve("quarkus-k421/src/main/java");
-    writeJakartaStubs(root);
     write(root, "p/Widget421.java", """
         package p;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -221,7 +202,6 @@ final class MirrorCompileErrorDegradationFlagOffTest {
   @Test
   void k429DegradationP3AtDollarLevelNoTopLevelFallThrough() throws IOException {
     Path root = temp.resolve("quarkus-k429/src/main/java");
-    writeJakartaStubs(root);
     write(root, "demo/Widget429.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -276,7 +256,6 @@ final class MirrorCompileErrorDegradationFlagOffTest {
   @Test
   void k430DegradationP3AtDollarFreeLevelNoTopLevelFallThrough() throws IOException {
     Path root = temp.resolve("quarkus-k430/src/main/java");
-    writeJakartaStubs(root);
     write(root, "demo/Widget430.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
