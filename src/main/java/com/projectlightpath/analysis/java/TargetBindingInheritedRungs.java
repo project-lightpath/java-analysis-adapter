@@ -62,9 +62,7 @@ final class TargetBindingInheritedRungs {
       if (claim != null) {
         return claim;
       }
-      if (superclass.facts() != null
-          && namesSupertype(superclass.facts())
-          && !declares(rung, superclass.facts(), spelling)) {
+      if (chainUnfollowed(rung, superclass, spelling)) {
         return withheld(owner, rung, "an unfollowed supertype clause");
       }
     }
@@ -169,19 +167,30 @@ final class TargetBindingInheritedRungs {
       entries = entries.subList(1, entries.size());
     }
     for (PermitsAstIndex.SupertypeEntry entry : entries) {
-      if (!entry.extractable()) {
-        return true;
-      }
-      SuperclassResolution clause =
-          superclassFactsOf(index, unit, ownerType, entry.spelling());
-      if (clause.unestablishable()
-          || (clause.facts() != null
-              && (declares(rung, clause.facts(), spelling)
-                  || namesSupertype(clause.facts())))) {
+      if (!entry.extractable()
+          || clauseUnfollowed(rung, superclassFactsOf(index, unit,
+              ownerType, entry.spelling()), spelling)) {
         return true;
       }
     }
     return false;
+  }
+
+  /** A first-level supertype that names its own supertype and does not declare the spelling leaves the deeper inherited members unfollowed. */
+  private static boolean chainUnfollowed(Rung rung,
+      SuperclassResolution superclass, String spelling) {
+    return superclass.facts() != null
+        && namesSupertype(superclass.facts())
+        && !declares(rung, superclass.facts(), spelling);
+  }
+
+  /** A sibling clause is unfollowed when it is unestablishable, or walked and declaring the spelling or naming a supertype. */
+  private static boolean clauseUnfollowed(Rung rung,
+      SuperclassResolution clause, String spelling) {
+    return clause.unestablishable()
+        || (clause.facts() != null
+            && (declares(rung, clause.facts(), spelling)
+                || namesSupertype(clause.facts())));
   }
 
   /** The superclass's parsed facts plus its binary prefix. */
