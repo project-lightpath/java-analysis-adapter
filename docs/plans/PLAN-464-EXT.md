@@ -94,7 +94,11 @@ Both columns exceed the ~2k threshold; sibling slices were budgeted at
    `PermitsAstIndexTest`. In scope or sequenced behind them?
 7. **Cut-time checks.** The binding-model verdict signature; the
    consumer of each D13 widened member (`isDirectMemberOf` and
-   `samePhysicalFile` trace only to the reference diff).
+   `samePhysicalFile` trace only to the reference diff); which
+   existing class-file parser reads `PermittedSubclasses` for a
+   classpath-resolved supertype (D6), and where the classpath lookup
+   exposes the class bytes. If none is reachable from the Universe,
+   the classpath-supertype rule needs a plumbing item sized here.
 
 ## Sequencing
 

@@ -121,8 +121,7 @@ unreadable fact returns `false`. The gate predicates (D9, D10)
 invert the polarity where noted: `true` there means retain
 (`declaresNonSealed` and `isAnnotationType` on a blind declaration,
 `declaresNonSealed` also on a header with parse errors), and the back-edge reader returns `null` for abstain (D12).
-The one exception is a classpath-resolved superinterface name
-(D6, Residuals). A new gate may only add retains, never admissions. A consult that
+A new gate may only add retains, never admissions. A consult that
 reads a declaration's facts and finds none (blind) or finds header
 parse errors retains; this holds for the prefix as well as the
 supertype and target.
@@ -164,10 +163,12 @@ edge. It is valid iff ALL of:
 0. the core's `supplierEdgeValid` holds;
 1. no direct cyclic pair with the occurrence (`cyclicPairWithOccurrence`);
 2. no qualified back-edge cycle (`qualifiedBackEdgeCycleRetains`);
-3. the sealed-edge admission (D4) admits.
+3. the sealed-edge admission (D4) admits;
+4. a classpath-resolved superclass passes the classpath-supertype
+   rule (D6).
 
-Scope: SOURCE-resolved superclasses. A binary (classpath)
-sealed superclass is out of scope (Residuals).
+Scope: SOURCE-resolved superclasses are judged by items 1–3; a
+classpath-resolved superclass only by item 4.
 Accessibility, `final`-superclass, and edge-kind gates stay on the
 supplier side of the seam; they are not decided here.
 
@@ -279,15 +280,26 @@ scope (`scopedAbstentionTracesTypeParameter`, D11); any scanned
 source declares that simple name (the resolution failed over a name
 the sources do declare); or it resolves to neither a source
 declaration nor a classpath type (the existing binary probe; a
-dangling name, or a partial scan). A name that resolves on the
-classpath (the JDK or a dependency archive) is skipped with no vote:
-sealed admission of a classpath-resolved supertype is not modeled.
-That is the one declared exception to D1 (Residuals): an admitting
-sealed source supertype beside a classpath-resolved name clears the
-prefix, fail-open and scoped to a classpath-resolved sealed
-supertype. Retaining on every classpath-resolved name was rejected:
-it over-declines every type that extends or implements a library
-interface such as `java.io.Serializable`.
+dangling name, or a partial scan).
+
+The classpath-supertype rule applies to every supertype name that
+resolves on the classpath (the JDK or a dependency archive), whether
+a superclass or a superinterface. The supertype's class file is read
+for its `PermittedSubclasses` attribute by an existing class-file
+parser (the parser-selection ruling: no hand-rolled read). The
+supertype is:
+
+- not sealed (no attribute) → skipped; it contributes nothing, as an
+  ordinary supertype does at D6a step 5;
+- sealed (attribute present) → RETAINS: admitting a prefix against a
+  classpath sealed supertype's permitted set is not modeled;
+- unreadable (the class file cannot be read or parsed) → RETAINS.
+
+An admitting sealed source supertype therefore never clears a prefix
+beside an unproven classpath supertype. Retaining on every
+classpath-resolved name was rejected: it over-declines every type
+that extends or implements a library interface such as
+`java.io.Serializable`, which carries no `PermittedSubclasses`.
 
 ### D7. The permits admission (`permitsEntryAdmitsSupertype`)
 
@@ -438,8 +450,8 @@ absent, so a blind declaration retains first.
   supplier-predicate slice's.
 - The binding model and the annotation-target proof itself:
   consumed (binding-001/002), not re-derived.
-- A binary (classpath) sealed superclass: sealed-binary admission
-  is not modeled.
+- Admitting a prefix against a classpath sealed supertype: such a
+  supertype retains (D6); its permitted set is not modeled.
 - Named-module admission: a qualified cross-package permits entry
   retains (D7).
 - The cyclic/retry callers of the abstention tracer (D11 adds the
@@ -464,6 +476,8 @@ The two `PermitsAstIndex` accessors change signature (D10).
 - the supplier side's `superclassEdgeAccessible` (D6a step 4) and
   `anySourceDeclaration` (D6's unresolvable-implements arm).
 - `PermitsAstIndex.TypeFacts`, `SupertypeEntry`, `PermitsEntry`.
+- an existing class-file parser, for the `PermittedSubclasses`
+  attribute of a classpath-resolved supertype (D6).
 
 **Invariants the consumers pin:**
 - the accessor-routing cell: every raw `implementsEntries()` /
@@ -581,7 +595,10 @@ shape the cell's name and verdict describe.
 | routing: raw `implementsEntries()`/`extendsEntries()` reads route through the proof-taking accessors | NAR | passes; an accessor call without the proof does not compile |
 | a `@Deprecated` supertype entry; a TYPE_USE-targeted marker entry | PIM | the `@Deprecated` entry retains; the marker entry is proven and admits |
 | `interface D extends S, MissingBinary` (S sealed, permits D; the name resolves nowhere) | ODSR | retain (D6) |
-| `interface D extends S, java.io.Serializable` (S sealed, permits D) | ODSR | admit (D6) |
+| `interface D extends S, java.io.Serializable` (S sealed, permits D) | ODSR | admit (no `PermittedSubclasses`, D6) |
+| `interface D extends S, LibSealedI` (S sealed, permits D; `LibSealedI` a classpath sealed interface) | ODSR | retain (D6) |
+| `class C extends LibSealedBase` (a classpath sealed superclass) | ODSR | retain (D3 item 4, D6) |
+| `interface D extends S, LibBroken` (S sealed, permits D; `LibBroken`'s class file is unreadable) | ODSR | retain (D6) |
 | `class C extends SrcBase implements java.io.Serializable` | ODSR | admit (one rule for every prefix kind) |
 
 A cell that does not fail without the design pins nothing.
@@ -604,10 +621,10 @@ Each is a deliberate non-coverage, with its reason class.
   delegations mint FRESH identity sets; threading the caller's set
   would false-retain a legal `interface D extends A, B`. A
   cross-lane duplicate stays un-caught there (safe direction).
-- **Classpath sealed superclass or superinterface** — not modeled;
-  a classpath-resolved name is skipped with no vote, so an admitting
-  sealed source supertype beside it clears the prefix (fail-open,
-  scoped to a classpath-resolved sealed supertype).
+- **Classpath sealed supertypes always retain** — a prefix with a
+  sealed classpath superclass or superinterface is never admitted,
+  even when it is a legal permitted subtype; a correct DEFINITE
+  becomes POSSIBLE (safe direction), scoped to sealed library types.
 - **Pre-existing textual fallbacks** — the occurrence and sibling
   lanes (and the reused `superclassIsSealed`, `superclassIsFinal`,
   `extendingDeclarationHasSealedModifier` bodies) read a
