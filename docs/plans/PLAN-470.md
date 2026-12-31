@@ -60,6 +60,7 @@ Every javac-proved fixture carries a negative control with the decoy removed.
 | cr169 | `Decl<T> implements I`, `Target` in `I` | UNPROVEN |
 | cr170 | `Decl extends Mid`, `Mid implements Runnable` | UNPROVEN |
 | cr171 | `class Decl implements A, B`, `Target` in `B` | UNPROVEN |
+| cr172 | `class Decl implements p2.Empty<?>` (javac-invalid pin), walked empty `Empty` | UNPROVEN |
 
 cr161/cr162 are javac-invalid by nature (an inherited field is never an enum constant); they follow the cr103 precedent.
 Each cell needs a CONTRACT row (identity, evidence phrase).
@@ -68,7 +69,7 @@ The same-package and cross-package variants of cr151 and cr152 are rows of one p
 ## Probes (run before the push, never by inspection)
 
 1. javac 17.0.21.1 `--release 17 -proc:none -Xlint:none` on every type-lane fixture, with the negative control for each.
-2. Resolver run of cr151-cr171 on the extraction commit: the UNPROVEN cells return `RESOLVED real=true` or fall through (the red state).
+2. Resolver run of cr151-cr172 on the extraction commit: the UNPROVEN cells return `RESOLVED real=true` or fall through (the red state).
 3. Boundary probes: interface with exactly one vs two vs three superinterfaces; class with `extends` and zero `implements`; `extends @Ann Base`; a nested-of-nested constant (p6b/p21 closure).
 4. The pinned matrix before and after the extraction and after GREEN: any flip of an existing cell becomes a RED cell in its own batch.
 5. `make java-lint` before and after the extraction: record the WMC/ATFD/CC of `TargetBindingSources` and the new class.
@@ -90,6 +91,7 @@ The same-package and cross-package variants of cr151 and cr152 are rows of one p
 | `java.lang` clause withholds | cr158 |
 | walked empty clause withholds | cr159, cr168 |
 | field rung not wired | cr161, cr162 |
+| never-admitted sibling entry ignored | cr172 |
 
 ## Gates
 
