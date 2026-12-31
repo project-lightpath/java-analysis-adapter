@@ -20,9 +20,9 @@ import org.junit.jupiter.api.parallel.Isolated;
  * ADMIT arms fail flag-on because their pinned shapes ARE
  * non-compiling fixtures; deleting without re-adding strands the pins,
  * so the delete/re-add pair is one atomic unit — the FEFT deletions and
- * these re-additions land together. b2/b4/b5Off/b6Off ride the
- * slice-2b flag-off lane; c3-FlagOff/m2Off ride 3b; d2-FlagOff rides
- * 4 — never here.
+ * these re-additions land together. The remaining flag-off twins
+ * (b2/b4/b5Off/b6Off) are LATER slices' cells and never join this file;
+ * the c3/m2 flag-off twins ride 3b; d2-FlagOff rides 4 — never here.
  *
  * <p>The suite's test methods run CONCURRENTLY (junit-platform.properties),
  * so a {@code flpath.java.symbolindex} flip is safe only inside an

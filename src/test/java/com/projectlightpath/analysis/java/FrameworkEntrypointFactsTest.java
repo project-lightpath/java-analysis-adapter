@@ -23181,85 +23181,6 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K421 (CodeRabbit thread 5026561209): a BARE marker import
-   * ({@code import Inject} — no qualifier, no terminator) is a
-   * dropped relevant line the suffix check missed: the body has no
-   * dot, endsWith(".Inject") is false, and the wildcard admitted a
-   * field whose import block provably mentions the marker — the
-   * #353 fail-closed requirement (a dropped relevant line is never
-   * proof the marker is unshadowed). The exact-equals arm catches
-   * the bare body. Control: an XInject-shaped bare body stays
-   * irrelevant; the legal cross-line terminator still returns null
-   * (no veto).
-   */
-  @Test
-  void k421BareMarkerImportVetoes() throws IOException {
-    Path root = quarkusRoot("quarkus-k421/src/main/java");
-    write(root, "p/Widget421.java", """
-        package p;
-        import jakarta.enterprise.context.ApplicationScoped;
-        @ApplicationScoped
-        public class Widget421 { }
-        """);
-    write(root, "p/Host421.java", """
-        package p;
-        import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.inject.*;
-        import Inject
-        @ApplicationScoped
-        public class Host421 {
-          @Inject Widget421 widget;
-        }
-        """);
-    write(root, "p/Host421b.java", """
-        package p;
-        import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.inject.*;
-        import XInject
-        @ApplicationScoped
-        public class Host421b {
-          @Inject Widget421 control;
-        }
-        """);
-    write(root, "p/Host421c.java", """
-        package p;
-        import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.inject.*;
-        import p.Other
-        ;
-        @ApplicationScoped
-        public class Host421c {
-          @Inject Widget421 legal;
-        }
-        """);
-    write(root, "p/Other.java", """
-        package p;
-        public class Other { }
-        """);
-    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
-        List.of(metadata("quarkus-cdi-annotations")));
-    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
-        .filter(item -> item.relationshipType().equals("dependency_injection"))
-        .toList();
-    assertEquals(0, injections.stream()
-            .filter(item -> item.caller().contains("Host421#widget"))
-            .count(),
-        "the bare unterminated marker import is a dropped relevant "
-            + "line — the exact-equals arm vetoes — DECLINE; facts: "
-            + injections);
-    assertEquals(1, injections.stream()
-            .filter(item -> item.caller().contains("Host421b#control"))
-            .count(),
-        "control: an XInject-shaped bare body stays irrelevant — the "
-            + "unshadowed wildcard admit stands; facts: " + injections);
-    assertEquals(1, injections.stream()
-            .filter(item -> item.caller().contains("Host421c#legal"))
-            .count(),
-        "control: the legal cross-line terminator returns null — no "
-            + "veto, the unshadowed admit stands; facts: " + injections);
-  }
-
-  /**
    * K422 (CodeRabbit thread 5027411556): a dotted same-unit
    * spelling's FIRST QUALIFIER resolves in the holder's LEXICAL
    * SCOPE (JLS 6.3/6.4.1; javac-probed: the holder's own member
@@ -23629,122 +23550,6 @@ final class FrameworkEntrypointFactsTest {
             + "rule at a $-bearing level) — no fall-through, the "
             + "unshadowed wildcard admit stands; facts: "
             + injections);
-  }
-
-  /**
-   * K429 (fresh-eyes re-review finding 2 — the P3 arm at a
-   * {@code $}-bearing level): the k428 fix made the k422 P3
-   * early-return newly LIVE at {@code $}-bearing levels (the
-   * mixed-form qualifier check never fired there). The shape: a
-   * nested holder's in-scope qualifier ({@code Host.Outer})
-   * declares NO full spelling ({@code Host.Outer.Markers} does not
-   * exist — a compile error) while a MEMBER-BEARING top-level
-   * {@code Outer.Markers} namesake sits beside it. The walk must
-   * return EMPTY at the {@code $}-bearing level (qualifier
-   * declared, expected unresolvable — the k422 P3 receipt) and the
-   * top-level fallback must NOT run: the owner-side consult skips
-   * and the wildcard ADMIT stands (the receipted P3 policy,
-   * javac-probed). A fall-through bug resolves the top-level
-   * member-bearing namesake and its {@code Inject} vetoes — the
-   * discriminator (0 under the mixed-form pre-k428 code, probed).
-   */
-  @Test
-  void k429P3AtDollarLevelReturnsEmptyNoTopLevelFallThrough() throws IOException {
-    Path root = quarkusRoot("quarkus-k429/src/main/java");
-    write(root, "demo/Widget429.java", """
-        package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
-        @ApplicationScoped
-        public class Widget429 { }
-        """);
-    write(root, "demo/All.java", """
-        package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.inject.*;
-        class Outer {
-          interface Markers {
-            @interface Inject { }
-          }
-        }
-        class Container {
-          static class Host {
-            static class Outer { }
-            @ApplicationScoped
-            static class H implements Outer.Markers {
-              @Inject Widget429 widget;
-            }
-          }
-        }
-        """);
-    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
-        List.of(metadata("quarkus-cdi-annotations")));
-    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
-        .filter(item -> item.relationshipType().equals("dependency_injection"))
-        .toList();
-    assertEquals(1, injections.stream()
-            .filter(item -> item.caller().contains("H#widget"))
-            .count(),
-        "the $-bearing level's declared qualifier with no full "
-            + "spelling returns EMPTY (the k422 P3 receipt, now live "
-            + "at $-bearing levels) — NO top-level fall-through to "
-            + "the member-bearing namesake; the owner-side consult "
-            + "skips and the wildcard admit stands; facts: "
-            + injections);
-  }
-
-  /**
-   * K430 (delta-review finding 2 — the \$-free P3 sibling): the
-   * same owner-side-skip ADMIT as k429, but the declared
-   * qualifier lives at a \$-FREE level ({@code demo.Container} —
-   * the original k422 residual shape). The holder's own level
-   * (dotted {@code demo.Container.Host}) declares no member
-   * {@code Outer}; the enclosing {@code Container} does (with no
-   * {@code Markers} member — a compile error), while a
-   * MEMBER-BEARING top-level {@code Outer.Markers} namesake sits
-   * beside it. The walk returns EMPTY at the Container level —
-   * no top-level fall-through — and the admit stands. A
-   * fall-through bug resolves the member-bearing namesake and
-   * vetoes (the discriminator).
-   */
-  @Test
-  void k430P3AtDollarFreeLevelReturnsEmptyNoTopLevelFallThrough() throws IOException {
-    Path root = quarkusRoot("quarkus-k430/src/main/java");
-    write(root, "demo/Widget430.java", """
-        package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
-        @ApplicationScoped
-        public class Widget430 { }
-        """);
-    write(root, "demo/All.java", """
-        package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.inject.*;
-        class Outer {
-          interface Markers {
-            @interface Inject { }
-          }
-        }
-        class Container {
-          static class Outer { }
-          @ApplicationScoped
-          static class Host implements Outer.Markers {
-            @Inject Widget430 widget;
-          }
-        }
-        """);
-    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
-        List.of(metadata("quarkus-cdi-annotations")));
-    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
-        .filter(item -> item.relationshipType().equals("dependency_injection"))
-        .toList();
-    assertEquals(1, injections.stream()
-            .filter(item -> item.caller().contains("Host#widget"))
-            .count(),
-        "the $-free level's declared qualifier with no full spelling "
-            + "returns EMPTY (the original k422 P3 shape) — NO "
-            + "top-level fall-through to the member-bearing namesake; "
-            + "the owner-side consult skips and the admit stands; "
-            + "facts: " + injections);
   }
 
   /**
@@ -25898,12 +25703,12 @@ final class FrameworkEntrypointFactsTest {
           int broken() { return undefinedSymbol(); }
         }
         """);
-    JavacSourceSymbolIndex mirror = mirrorFor(root);
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
     assertFalse(mirror.errorCodesFor(demoFile(root, "ProducerB8.java")).isEmpty(),
         "mirror pin: the producer file is COMPILED_ERRORS; codes: "
             + mirror.errorCodesFor(demoFile(root, "ProducerB8.java")));
     SourceMetadataScanner scanner = scannerFor(
-        root, "quarkus-b8veto-stays-armed-pins", 21);
+        root, "quarkus-b8veto-stays-armed-pins", 17);
     SourceMetadataScannerState.SourceFile file = scanner.files().stream()
         .filter(f -> f.path().getFileName().toString().equals("ProducerB8.java"))
         .findFirst().orElseThrow();
@@ -26036,6 +25841,13 @@ final class FrameworkEntrypointFactsTest {
         }
         """);
     JavacSourceSymbolIndex mirror = mirrorFor(root);
+    assertEquals(JavacSourceSymbolIndex.CompiledState.COMPILED_CLEAN,
+        mirror.compiledStateOf(demoFile(root, "package-info.java"),
+            Files.readString(demoFile(root, "package-info.java"))),
+        "the DISCRIMINATOR pin: a clean TYPE-LESS unit classifies from "
+            + "the compiled-unit set — COMPILED_CLEAN, never conflated "
+            + "with NOT_COMPILED (the empty errorCodesFor/typesIn "
+            + "lookups above cannot answer the classification)");
     assertTrue(mirror.errorCodesFor(demoFile(root, "package-info.java")).isEmpty()
             && mirror.typesIn(demoFile(root, "package-info.java")).isEmpty(),
         "the R3 conflation receipt: a clean type-less unit is EMPTY both "
@@ -26117,6 +25929,22 @@ final class FrameworkEntrypointFactsTest {
     assertTrue(mirror.errorCodesFor(demoFile(root, "HostB10.java")).isEmpty(),
         "mirror pin: the clamp never poisons per-file error codes — a "
             + "legal file stays clean under a clamped index");
+    // The CLAMP-DEGRADE discrimination arm: a COMPILED_ERRORS host in
+    // the same clamped estate KEEPS its textual admit — the clamp
+    // routes the consult to the textual guards, never to a wholesale
+    // decline (a usable mirror WOULD decline this shape flag-on; the
+    // b1 class). A stashed clamp gate turns this arm RED — the
+    // usable-filter is the only path that can.
+    write(root, "demo/BrokenB10.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class BrokenB10 {
+          \u0040Inject WidgetB10 broken;
+          int fail() { return undefinedSymbol(); }
+        }
+        """);
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")), clampedRelease);
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
@@ -26127,6 +25955,12 @@ final class FrameworkEntrypointFactsTest {
         "a clamped index DEGRADES to the textual path — the legal "
             + "wildcard host keeps its admit, never an estate-wide "
             + "decline; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("BrokenB10#broken")).count(),
+        "the clamp-degrade is ESTATE-WIDE: even a COMPILED_ERRORS file "
+            + "keeps its textual admit under a clamped index — the "
+            + "wholesale decline is a usable-mirror behavior only; "
+            + "facts: " + injections);
   }
 
   /**
@@ -26768,6 +26602,10 @@ final class FrameworkEntrypointFactsTest {
         }
         """);
     JavacSourceSymbolIndex mirror = mirrorGuarded(scanner.context);
+    assertEquals(JavacSourceSymbolIndex.CompiledState.NOT_COMPILED,
+        mirror.compiledStateOf(demoFile(root, "WidgetF.java"), null),
+        "a NULL capture cannot be proven identical to the mirror's "
+            + "content and degrades to NOT_COMPILED (fail-closed)");
     assertFalse(mirror.errorCodesFor(demoFile(root, "HostFence.java")).isEmpty(),
         "the mirror's build read C2 and recorded the error under the "
             + "NORMALIZED-PATH key — the in-memory units keep today's "

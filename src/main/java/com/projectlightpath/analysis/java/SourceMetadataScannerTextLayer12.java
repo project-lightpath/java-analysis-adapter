@@ -509,8 +509,10 @@ static boolean hasModifier(String block, String modifier) {
                 // escape-free files (the memoized guard short-circuits
                 // before the explicit check; the arm's pre-existing
                 // conjuncts — importsCdiProducer, unparsedImportMentions
-                // — still run per occurrence exactly as before, and the
-                // explicit check follows that same per-occurrence
+                // — run per occurrence as before on non-clean verdicts;
+                // the unparsed probe is SKIPPED on a clean mirror
+                // verdict (the skip-set), and the explicit check
+                // follows that same per-occurrence
                 // shape, running only on escape-bearing files — the
                 // rare lane); an explicit
                 // canonical import is provable textually and stays
