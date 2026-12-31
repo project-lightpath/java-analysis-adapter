@@ -27,6 +27,10 @@ discipline to supplier facts)
   stale-claim split (pull 476).
 - rev 3 (2026-12-30): rewritten as a design document — the status
   ledger removed; requirements restated as consequences (pull 476).
+- rev 4 (2026-12-31): superclass resolution restated for the
+  sibling-clause and first-level-chain withhold; the p25 row marked
+  javac-invalid; the `import java.lang.*` sentence corrected; the
+  residuals updated (issue #470).
 
 ## Context
 
@@ -111,8 +115,23 @@ package, then walked on-demand packages (an unwalked user package
 withholds; the JDK's `java.lang` declares no superclass relevant
 to the three names). The resolved type keys its own FQN — a
 secondary top-level superclass is never keyed by its file's
-primary type (p15b). Single level only; multi-level chains
-withhold via the E5 default.
+primary type (p15b). Only the first-level supertype (the
+extends-clause superclass, or an interface's first superinterface)
+is followed; every other clause withholds (the E5 default) unless
+it provably supplies nothing:
+
+- a first-level supertype that names its own supertype and does
+  not declare the spelling in the rung's namespace (hiding is per
+  namespace: a field never hides a member type, nor the reverse);
+- a sibling clause — a class, enum, or record `implements` entry,
+  an interface's entry after the first — that is unestablishable
+  (any JDK type outside `java.lang` and `java.lang.annotation`
+  included), or walked and declaring the spelling or naming a
+  supertype.
+
+A `java.lang` or `java.lang.annotation` type, and a walked type
+that declares nothing and names no supertype, supply nothing. The
+member-type and field rungs share this decision (cells cr151-cr171).
 
 ### The index contract
 
@@ -135,9 +154,10 @@ absence.
 - **A5**: parse-failed suppliers and superclasses abstain.
 - The same-package rung applies the duplicate-abstain discipline
   to its claimants and withholds on an unwalked competitor;
-  `import java.lang.*` marks its supply unestablishable, never a
-  silent drop; a spelling reaching the use-explicit seam matches
-  one of the use's roles, or the seam says so.
+  `import java.lang.*` supplies none of the three names (`java.lang`
+  declares no such type), a decided absence; a spelling reaching the
+  use-explicit seam matches one of the use's roles, or the seam says
+  so (the seam's guard lands with its first caller, #464).
 
 ## Acceptance cells
 
@@ -148,7 +168,7 @@ fixture is a verbatim copy):
 | cell | probe receipt (javac) | pins |
 |------|-----------------------|------|
 | p4/p4b (area-3 order pair) | both wildcard-static import orders ambiguous | the AMBIGUOUS rank |
-| p25 (ar3) | an inherited static constant beside the real enum's wildcard-static claimant → AMBIGUOUS — `both variable TYPE_USE in ElementType and variable TYPE_USE in Parent match`, exit 1 | inherited-member eligibility |
+| p25 (ar3) | an inherited static constant beside the real enum's wildcard-static claimant → AMBIGUOUS — `both variable TYPE_USE in ElementType and variable TYPE_USE in Parent match`, exit 1 (javac-invalid input; the holder's unfollowed supertype withholds UNPROVEN) | inherited-member eligibility |
 | p21 (ar3) | nested-of-nested constant does not claim | members-of-members exclusion |
 | p8 (ar3) | type lane AMBIGUOUS, not real | A3 false-DEFINITE |
 | p8b/p13 (ar3) | sole-supply and qualifier arms resolve | A3 arms |
@@ -156,7 +176,7 @@ fixture is a verbatim copy):
 | p6b (ar3) | `extends @Ann Base` resolves `p.Base` | the clean entry name |
 | p7 (ar3) | the on-demand arm of superclass resolution | the precedence |
 | p15b (ar3) | secondary top-level superclass keys its own FQN | the index contract |
-| p3/p4/p14/p24 (ar3 battery) | unfollowed clause → UNPROVEN, never fall-through | the E5 default |
+| p3/p4/p14/p24 (ar3 battery) | unfollowed clause → UNPROVEN, never fall-through (repo cells cr151-cr171) | the E5 default |
 | (A5) | parse-failed supplier/superclass → UNPROVEN | abstention |
 
 The two batteries' ID spaces OVERLAP WIDELY (p3, p4, p5, p6, p7,
@@ -177,8 +197,16 @@ never a silent expectation change.
 
 ## Residuals (slice register)
 
-- Multi-level inherited rungs beyond the E5 default stay unpinned
-  (the FLPATH-5124 policy family).
+- Following clauses beyond the first level (instead of withholding
+  on them) stays the FLPATH-5124 policy family; the withhold is
+  pinned by cells cr151-cr171.
+- A clause naming a JDK type outside `java.lang` and
+  `java.lang.annotation` withholds; the recall cost is limited to
+  an `@interface` nested in an owner that names such a clause.
+- A multi-element `@Target({A, B})` keeps only its first element
+  in the use facts; the consumer (#464) owns the use shape.
+- A Java 25 `import module X;` is read as an ordinary single-type
+  import; module imports are not modeled.
 - The class-`p` DECL-side twin (qualified-spelling bypass vs
   in-scope class shadowing) stays with the model slice's register.
 - Binary `@Target` annotations (jakarta et al.) remain unprovable —
