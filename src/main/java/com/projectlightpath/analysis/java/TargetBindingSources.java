@@ -161,12 +161,16 @@ final class TargetBindingSources {
     return type != null && namesSupertype(type);
   }
 
-  /** True when the declaration spells any extends/implements entry. */
+  /**
+   * True when the declaration spells any extends/implements clause. A
+   * PRESENCE read of the rendered clauses — the entry lists are built
+   * from the same clause expressions, so a raw entry-list read adds
+   * nothing here.
+   */
   static boolean namesSupertype(PermitsAstIndex.TypeFacts type) {
     return (type.extendsClause() != null
         && !type.extendsClause().isEmpty())
-        || !type.implementsClause().isEmpty()
-        || !type.implementsEntries().isEmpty();
+        || !type.implementsClause().isEmpty();
   }
 
   /** A supplier's supply state: walked (establishable) or not. */
@@ -610,18 +614,43 @@ final class TargetBindingSources {
    * there is none or the entry is inadmissible. Later superinterfaces
    * and class implements clauses stay outside the model (§2.2's
    * residual row).
+   *
+   * <p>The entry is routed through the never-admitted accessors: a
+   * WILDCARD-carrying entry still ESTABLISHES the binding (the
+   * erasure — member and field inheritance survive; only the type
+   * ARGUMENTS are unknown), so its clean spelling resolves the name; a
+   * non-wildcard inadmissible entry (error shapes) resolves nothing
+   * (null). When no entry exists the RAW clause stays as-is: a
+   * generics-carrying raw render fails the lookup and withholds (the
+   * abstain direction) — the raw render is never regex-parsed (javac
+   * is the only parser here).
    */
   private static String supertypeNameOf(
       PermitsAstIndex.TypeFacts ownerType) {
+    String raw;
+    List<PermitsAstIndex.SupertypeEntry> entries;
     if (ownerType.kind() == com.sun.source.tree.Tree.Kind.INTERFACE) {
-      return ownerType.implementsEntries().isEmpty() ? null
-          : cleanSupertypeName(
-              ownerType.implementsEntries().subList(0, 1),
-              ownerType.implementsClause().get(0));
+      if (ownerType.implementsEntries().isEmpty()) {
+        return null;
+      }
+      raw = ownerType.implementsClause().get(0);
+      entries = ownerType.implementsEntries().subList(0, 1);
+    } else {
+      raw = ownerType.extendsClause();
+      if (raw == null || raw.isEmpty()) {
+        return null;
+      }
+      entries = ownerType.extendsEntries();
     }
-    String raw = ownerType.extendsClause();
-    return raw == null || raw.isEmpty() ? null
-        : cleanSupertypeName(ownerType.extendsEntries(), raw);
+    if (entries.isEmpty()) {
+      return raw;
+    }
+    if (PermitsAstIndex.anyNeverAdmitted(entries)) {
+      return entries.get(0).spelling();
+    }
+    List<PermitsAstIndex.SupertypeEntry> admissible =
+        PermitsAstIndex.admissibleEntries(entries);
+    return admissible.isEmpty() ? null : admissible.get(0).spelling();
   }
 
   /**
@@ -684,31 +713,6 @@ final class TargetBindingSources {
     }
     return fqns.isEmpty() ? SuperclassResolution.NONE
         : resolvedByFqn(index, fqns.iterator().next());
-  }
-
-  /**
-   * The entry-derived supertype name, routed through the
-   * never-admitted accessors: a WILDCARD-carrying entry still
-   * ESTABLISHES the binding (the erasure — member and field
-   * inheritance survive; only the type ARGUMENTS are unknown), so its
-   * clean spelling resolves the name; a non-wildcard inadmissible
-   * entry (error shapes) resolves nothing (null). When no entry
-   * exists the RAW clause stays as-is: a generics-carrying raw render
-   * fails the lookup and withholds (the abstain direction) — the raw
-   * render is never regex-parsed (javac is the only parser here).
-   */
-  private static String cleanSupertypeName(
-      List<PermitsAstIndex.SupertypeEntry> entries, String rawClause) {
-    if (entries.isEmpty()) {
-      return rawClause;
-    }
-    if (PermitsAstIndex.anyNeverAdmitted(entries)) {
-      return entries.get(0).spelling();
-    }
-    List<PermitsAstIndex.SupertypeEntry> admissible =
-        PermitsAstIndex.admissibleEntries(entries);
-    return admissible.isEmpty()
-        ? null : admissible.get(0).spelling();
   }
 
   /**
