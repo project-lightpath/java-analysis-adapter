@@ -165,6 +165,13 @@ final class TargetBindingMatrixTest {
       cr119|Target|java.lang.annotation.Target|the on-demand import supplies
       cr120|Target|-|the same-package supply is unestablishable: a sibling unit that may declare p.Target does not parse cleanly
       cr121|Target|-|an on-demand package's supply is unestablishable (unwalked)
+      cr127|Target|p2.Outer.Inner.Target|the on-demand import supplies
+      cr128|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the static-on-demand import supplies
+      cr129|Target|p2.Outer.Inner.Target|the single-type/single-static import supplies
+      cr130|Target|-|an on-demand package's supply is unestablishable
+      cr132|Target|-|an on-demand package's supply is unestablishable
+      cr148|Target|-|an on-demand package's supply is unestablishable
+      cr149|Target|p2.Outer.Mid.Inner.Target|the on-demand import supplies
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1558,6 +1565,58 @@ final class TargetBindingMatrixTest {
       throws IOException {
     assertBinding("cr121", "Target", UNPROVEN, false,
         probe("cr121", "Target"));
+  }
+
+  /** CR127: an on-demand import of a walked NESTED type resolves to the declaring file — the nested holder's member type supplies, never an unwalked withhold. */
+  @Test
+  void cr127OnDemandImportOfAWalkedNestedTypeSuppliesItsMemberType()
+      throws IOException {
+    assertBinding("cr127", "Target", RESOLVED, false,
+        probe("cr127", "Target"));
+  }
+
+  /** CR128: a static-on-demand import of a walked nested type that declares no such constant leaves the real constant the only claimant. */
+  @Test
+  void cr128StaticOnDemandOfAWalkedNestedTypeWithoutTheNameYieldsTheReal()
+      throws IOException {
+    assertBinding("cr128", "TYPE_USE", RESOLVED, true,
+        probe("cr128", "TYPE_USE"));
+  }
+
+  /** CR129: a single-static import of a member type of a walked nested type resolves through the nested holder. */
+  @Test
+  void cr129SingleStaticImportOfANestedHolderMemberTypeResolves()
+      throws IOException {
+    assertBinding("cr129", "Target", RESOLVED, false,
+        probe("cr129", "Target"));
+  }
+
+  /** CR130 (pin): a nested holder whose declaring file does not parse cleanly stays unwalked — the lookup never trusts a degraded unit. */
+  @Test
+  void cr130DegradedNestedHolderFileStaysUnwalked() throws IOException {
+    assertBinding("cr130", "Target", UNPROVEN, false,
+        probe("cr130", "Target"));
+  }
+
+  /** CR132: a walked file whose textual package key says p2 but whose javac package is q is no holder of p2.H — the import is unwalked, never an empty supply beside a real p2.H. */
+  @Test
+  void cr132SkewedTopLevelKeyIsNoHolder() throws IOException {
+    assertBinding("cr132", "Target", UNPROVEN, false,
+        probe("cr132", "Target"));
+  }
+
+  /** CR148 (pin): a nested holder whose containing top-level name is declared by two files is a duplicate — unwalked, never first-file-wins. */
+  @Test
+  void cr148DuplicatedContainingTypeStaysUnwalked() throws IOException {
+    assertBinding("cr148", "Target", UNPROVEN, false,
+        probe("cr148", "Target"));
+  }
+
+  /** CR149: the containing-file lookup walks every nesting level, not one parent step. */
+  @Test
+  void cr149TwoLevelNestedHolderResolves() throws IOException {
+    assertBinding("cr149", "Target", RESOLVED, false,
+        probe("cr149", "Target"));
   }
 
   // ------------------------------------------------------------------
