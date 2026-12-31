@@ -325,7 +325,9 @@ ladder, weakest to strongest):
    their files, admitting only PUBLIC top-level types (a
    package-private type of another package is no claimant, cr49); an
    unwalked package, or a sibling that textually declares the name but
-   does not parse, = unproven (cr50); ≥2 distinct walked claimants
+   does not parse, = unproven (cr50) — including a sibling whose
+   package clause or keyword is unicode-escaped and so cannot be placed
+   in the package (cr105, cr106); ≥2 distinct walked claimants
    across the consult = AMBIGUOUS (t08b);
 2. same-package top-level types (another CU), read from the javac
    facts (a unicode-escaped declaration folds, cr51; a name declared
@@ -347,7 +349,11 @@ ladder, weakest to strongest):
    top-level type (cr55, cr72), a single-type import (repeated
    imports of one FQN are one supplier, cr73), the owner's package,
    then the on-demand imports (public types only; a repeated
-   wildcard is one supplier, cr54). Only members javac INHERITS
+   wildcard is one supplier, cr54; a walked supplier beside a public
+   JDK `java.lang` type of the same simple name — implicit — or a
+   public `java.lang.annotation` type under an explicit import is
+   javac-ambiguous = unestablishable, cr107–cr109; cr110 the
+   unimported control). Only members javac INHERITS
    (JLS 8.2) claim: never private (cr58), package-private only
    within the supertype's package (cr57, cr59), protected and public
    always (cr69). An unestablishable supertype withholds (UNPROVEN)
