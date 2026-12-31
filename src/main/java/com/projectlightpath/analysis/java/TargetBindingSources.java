@@ -43,8 +43,10 @@ final class TargetBindingSources {
    * binding directly (t07/t16); a walked scan-owned package supplies
    * its own PUBLIC top-level declarations (t08a/e09), a
    * static-on-demand import its holder's accessible static member
-   * types, ≥2 claimants AMBIGUOUS (t08b/e09b); an unwalked package's
-   * supply is UNPROVEN (t09 — the sole scan-vs-javac divergence cell).
+   * types and a type-on-demand import (JLS 7.5.2) its holder's
+   * accessible member types, ≥2 claimants AMBIGUOUS (t08b/e09b); an
+   * unwalked package's or type's supply is UNPROVEN (t09 — the sole
+   * scan-vs-javac divergence cell).
    */
   static TargetBindingResolver.Binding onDemandClaim(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
@@ -63,8 +65,9 @@ final class TargetBindingSources {
         // 7.5.4): `import static p2.Outer.*;` makes Outer's accessible
         // static nested types visible as on-demand claimants.
         anyOnDemand = true;
-        if (staticOnDemandTypeSupply(index, fact, spelling,
-            unit.scope().packageName(), claimants) == Supply.UNWALKED) {
+        if (typeOnDemandSupply(index, fact, spelling,
+            unit.scope().packageName(), claimants, true)
+            == Supply.UNWALKED) {
           unwalked = true;
         }
         continue;
@@ -73,7 +76,8 @@ final class TargetBindingSources {
         continue;
       }
       anyOnDemand = true;
-      if (plainOnDemandSupply(index, fact, spelling, claimants)) {
+      if (plainOnDemandSupply(index, fact, spelling,
+          unit.scope().packageName(), claimants)) {
         unwalked = true;
       }
     }
@@ -195,6 +199,19 @@ final class TargetBindingSources {
   static boolean accessibleStaticMemberType(
       List<PermitsAstIndex.TypeFacts> types,
       PermitsAstIndex.TypeFacts type, boolean samePackage) {
+    return accessibleMemberType(types, type, samePackage, true);
+  }
+
+  /**
+   * The accessible member type, static or not ({@code requireStatic}
+   * false: the type-import-on-demand view, JLS 7.5.2 — it imports
+   * every accessible member type of the named type, non-static member
+   * classes included).
+   */
+  private static boolean accessibleMemberType(
+      List<PermitsAstIndex.TypeFacts> types,
+      PermitsAstIndex.TypeFacts type, boolean samePackage,
+      boolean requireStatic) {
     if (type.locallyEnclosed()) {
       return false;
     }
@@ -213,6 +230,9 @@ final class TargetBindingSources {
     if (!accessible) {
       return false;
     }
+    if (!requireStatic) {
+      return true;
+    }
     if (type.flags()
         .contains(javax.lang.model.element.Modifier.STATIC)) {
       return true;
@@ -224,18 +244,23 @@ final class TargetBindingSources {
   }
 
   /**
-   * The static-on-demand TYPE supply arm of the on-demand rung: the
-   * walked supplier's own nested type matching the spelling claims
-   * (only an ACCESSIBLE STATIC member type — see
-   * accessibleStaticMemberType);
-   * the REAL enum is known a priori — an enum that declares no
-   * nested types, its member-type supply is decisively EMPTY, never
-   * unestablishable; an unwalked, parse-failed, or degraded
-   * supplier's supply is unestablishable.
+   * The member-TYPE supply arm of the on-demand rung, for a
+   * static-on-demand import ({@code requireStatic}: only an ACCESSIBLE
+   * STATIC member type — see accessibleStaticMemberType) and for a
+   * non-static on-demand import that names a TYPE rather than a
+   * package (JLS 7.5.2: every accessible member type): the walked
+   * supplier's own nested type matching the spelling claims, and a
+   * supplier that names a supertype and does not declare the name
+   * withholds (the inherited member types are not followed). The REAL
+   * enum is known a priori — an enum that declares no nested types, its
+   * member-type supply is decisively EMPTY, never unestablishable; an
+   * unwalked, parse-failed, or degraded supplier's supply is
+   * unestablishable.
    */
-  private static Supply staticOnDemandTypeSupply(
+  private static Supply typeOnDemandSupply(
       TargetBindingScanIndex index, PermitsAstIndex.ImportFact fact,
-      String spelling, String importerPackage, Set<String> claimants) {
+      String spelling, String importerPackage, Set<String> claimants,
+      boolean requireStatic) {
     String supplierType = fact.qualifiedName();
     if (TargetBindingResolver.REAL_ELEMENT_TYPE.equals(supplierType)) {
       return Supply.WALKED;
@@ -257,8 +282,8 @@ final class TargetBindingSources {
       if (type.dottedName() != null
           && type.dottedName().equals(
               supplierType + "." + spelling)
-          && accessibleStaticMemberType(supplierFacts.types(), type,
-              samePackage)) {
+          && accessibleMemberType(supplierFacts.types(), type,
+              samePackage, requireStatic)) {
         claimants.add(type.dottedName());
         declares = true;
       }
@@ -319,13 +344,15 @@ final class TargetBindingSources {
   }
 
   /**
-   * The plain on-demand PACKAGE supply arm of the on-demand rung.
-   * Returns true when the package's supply is unestablishable
-   * (unwalked) — the caller converts that to UNPROVEN.
+   * The plain (non-static) on-demand supply arm of the on-demand
+   * rung: the import names a PACKAGE, or — JLS 7.5.2 — a TYPE whose
+   * accessible member types it imports. Returns true when the supply
+   * is unestablishable (an unwalked package, or an unwalked type) —
+   * the caller converts that to UNPROVEN.
    */
   private static boolean plainOnDemandSupply(
       TargetBindingScanIndex index, PermitsAstIndex.ImportFact fact,
-      String spelling, Set<String> claimants) {
+      String spelling, String importerPackage, Set<String> claimants) {
     String importedPackage = fact.qualifiedName();
     if ("java.lang.annotation".equals(importedPackage)) {
       // The package supplies the name only if it declares it —
@@ -350,7 +377,8 @@ final class TargetBindingSources {
       claimants.addAll(supply.claimants());
       return supply.unestablishable() != null;
     }
-    return true;
+    return typeOnDemandSupply(index, fact, spelling, importerPackage,
+        claimants, false) == Supply.UNWALKED;
   }
 
   /**
@@ -784,8 +812,8 @@ final class TargetBindingSources {
       // 7.5.4): the supply is not followed, so a supplier that
       // declares the name — or cannot be read — withholds.
       Set<String> supplied = new LinkedHashSet<>();
-      return staticOnDemandTypeSupply(index, fact, extendsName,
-          unit.scope().packageName(), supplied) == Supply.UNWALKED
+      return typeOnDemandSupply(index, fact, extendsName,
+          unit.scope().packageName(), supplied, true) == Supply.UNWALKED
           || !supplied.isEmpty();
     }
     String importedPackage = fact.qualifiedName();
