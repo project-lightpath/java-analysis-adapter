@@ -214,6 +214,7 @@ final class TargetBindingMatrixTest {
       cr169|Target|-|an unfollowed supertype clause
       cr170|Target|-|an unfollowed supertype clause
       cr171|Target|-|an unfollowed supertype clause
+      cr172|Target|-|an unfollowed supertype clause
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1925,6 +1926,13 @@ final class TargetBindingMatrixTest {
   void cr171SecondImplementsEntryWithholds() throws IOException {
     assertBinding("cr171", "Target", UNPROVEN, false,
         probe("cr171", "Target"));
+  }
+
+  /** CR172 (pin, javac-invalid by nature): a wildcard-carrying `implements` entry is never admitted — the sibling clauses withhold, never read it by erasure as a decided-empty supplier. */
+  @Test
+  void cr172NeverAdmittedImplementsEntryWithholds() throws IOException {
+    assertBinding("cr172", "Target", UNPROVEN, false,
+        probe("cr172", "Target"));
   }
 
   // ------------------------------------------------------------------
