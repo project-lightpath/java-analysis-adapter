@@ -17,7 +17,8 @@ and binding-002 (the first docs named under this convention)
 - rev 3 (2026-12-30): the changelog mandate + the template's
   section list folded into the content rule (pull 476).
 - rev 4 (2026-12-30): the numbering ledger gains `admission` 001
-  (the first document in the sealed-admission area).
+  and 002 (the sealed-admission area: the production-code core and
+  its extension) (pull 478).
 
 ## The format
 
@@ -94,7 +95,9 @@ successors follow this format.
 
 ## Where the numbering stands
 
-- `admission`: 001 (the Universe's sealed-hierarchy admission).
+- `admission`: 001 (the Universe's supplier-edge admission, the
+  production-code core), 002 (the extension for non-compiling
+  input).
 - `binding`: 001 (the supplier rule family), 002 (the
   whole-argument-list validator + verdict).
 - `conventions`: 001 (this document), 002 (the design-doc

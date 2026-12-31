@@ -1,94 +1,42 @@
-# PLAN-464 — the Universe's sealed-hierarchy admission (implementation plan)
+# PLAN-464 — the Universe's supplier-edge admission, production-code core (implementation plan)
 
 Status: DRAFT (pending ratification of docs/design/admission-001; the
 design is the spec of record, this plan only sequences it)
 Deciders: @jordigilh
 Spec: docs/design/admission-001-universe-sealed-admission.md
+Deferred extension: docs/plans/PLAN-464-EXT.md
 
 ## Owner rulings
 
-- **No split (2026-12-30, in-session).** The slice lands as ONE PR.
-  The overage against the ~2k threshold is receipted in the PR body.
-  The AGENTS.md loop-shape stop still applies (past ~10 CodeRabbit
-  rounds, or rounds that never reach zero findings: STOP and propose
-  the split to the owner).
-
-- **Gate placement (2026-12-30, in-session).** The `PermitsAstIndex`
-  accessors take the entry-annotation proof as a parameter.
+- **Milestone 1 targets production code (2026-12-30, in-session).**
+  The analyzed input compiles; the per-shape admission machinery is
+  the extension (admission-002), implemented later.
+- **No split (2026-12-30, in-session).** The core lands as ONE PR.
+  The AGENTS.md loop-shape stop applies (past ~10 CodeRabbit rounds,
+  or rounds that never reach zero findings: STOP and propose a split
+  to the owner).
 - **No hand-rolled text reads (2026-12-30, in-session).** A blind
-  declaration retains; no textual reader is added. The textual
-  helpers of the reference tree (`clauseNames`, the textual
-  `implementsNames`, `textualWildcardInClauses`,
-  `sliceContainsWildcard`, `nearestPreKeywordTokenIsAt`, the
-  permits-slice helpers, the textual arms of `declaresNonSealed`
-  and `isAnnotationType`, `preparedHeaderOf`) are NOT ported.
-- **Input assumption (2026-12-30, in-session).** The analyzed
-  source is production code that already compiles; malformed
-  shapes are edge cases handled by retaining.
+  declaration retains; no textual reader is added.
 
 ## Size estimate
 
-The table below is the reference-tree measurement BEFORE the
-no-text ruling; the clause-reader and kind-gate rows and part of
-the consult rows shrink. Re-measure at cut.
-
-
-Reference-tree measurements of the forward-port hunks (raw = with
-javadoc, code = non-blank non-comment); re-measure at cut.
-
-| Component | Raw | Code |
-|---|---|---|
-| Permits machinery (D7 + header/slice helpers) | ~250 | ~150 |
-| Sealed-edge and superinterface consults (D3–D6, D11) | ~730 | ~375 |
-| Suppliers-side accessibility + any-source helpers | ~200 | ~130 |
-| Clause readers and kind gates (D8, D9) | ~240 | ~135 |
-| Entry-name ladder | ~150 | ~100 |
-| Changed existing methods (D2, D10, D12) | ~250 | ~160 |
-| Entry facts growth (`PermitsAstIndex`) | ~30–50 | ~15–30 |
-| **Production total** | **~1.9k** | **~1.1k** |
-| Tests (39+1 Universe cells and helpers, the matrix file, test edits) | ~1.4–1.6k | ~1.2k |
-| **Total** | **~3.3–3.5k** | **~2.3k** |
-
-Both columns exceed the ~2k threshold; sibling slices were budgeted at
-~1.75k and ~1.1k.
+An estimate from the design, not a measurement: production is the
+guard plus two consults (tens of lines); tests are the nine UNV/NAR
+cells. Far below the ~2k loop-risk threshold; re-measure at cut.
 
 ## Items the plan must settle
 
-1. **Test partition.** The reference `WildcardOnDemandSupplierRungTest`
-   is one class of 138 cells: 93 assert through the supplier-lane
-   predicates (`hierarchyAdmits`, `inheritedGatesAdmit`), 39 call the
-   Universe consults directly, one is pure Universe, five are seam
-   cells. OWNER-VETO FLAG: this slice would CREATE the class with only
-   the Universe-predicate cells and the supplier-predicate slice would
-   EXTEND it. The owner may veto the partial class (alternative: a
-   Universe-only class under another name).
-2. **Landing list is not closed under calls.** The issue lists the
-   Tier-1 methods; they call helpers it does not name (the per-target
-   gate and its pre-gates, `unresolvableImplementsRetains`, the textual
-   wildcard pair, the same-file arm, the permits slice helpers), plus
-   two Suppliers-side helpers: `superclassEdgeAccessible` (with
-   `importQualifierPathAdmits`, `sameTopLevelBody`, `topLevelBodyOf`,
-   `protectedAccessThroughSubclass`) and `anySourceDeclaration`. The
-   supplier-predicate slice's issue lists `anySourceDeclaration` as its
-   own landing, and the parent issue assigns
-   `qualifiedBackEdgeCycleRetains` to the cyclic-guard slice while
-   `supplierEdgeValid` needs it. Owner rules who lands each.
-3. **Entry ladder size.** If the binding-model slices own the ladder
-   (design Open question 3), ~150 raw lines drop from this slice.
-4. **Edits to existing tests** (the zero-edits rule needs each
-   sanctioned): two migration test classes swap `@Deprecated` for a
-   TYPE_USE marker (~57 reference-tree lines); one rung test grows;
-   every main test pinning all-kind `final` is swept.
-5. **Cell seam.** The kind-matrix cell and the extends-then-`implements`
-   slice-cap cell assert through the supplier-lane predicate at the
-   reference. Here each asserts at the Universe consult, or moves to
-   the supplier-predicate slice.
-6. **Signature ripple.** `extendsClauseOfFacts` and `backEdgeNames`
-   gain `scanner`, forcing one-line caller edits in methods other
-   slices own. In scope or sequenced behind them?
-7. **Cut-time checks.** The binding-model verdict signature; the
-   consumer of each D13 widened member (`isDirectMemberOf` and
-   `samePhysicalFile` trace only to the reference diff).
+1. **Consumer fit.** Confirm against the supplier-predicate slice's
+   issue that `supplierEdgeValid`, `superinterfaceEdgesValid`, and
+   `declarationReadable` are all it needs from this slice (its
+   issue lists `sealedSuperclassPresent`, `hierarchyEdgesValid`,
+   `anySourceDeclaration`, none of which the core provides).
+2. **Issue re-mapping.** The design's Open question 1: #399, #400,
+   #404 and the kind-matrix cells map to the extension.
+3. **Existing tests.** The core edits no existing test; confirm by
+   running the accessor-routing cell and the permits-index suites.
+4. **Cut-time checks.** The exact resolution call that classifies an
+   entry name as source or binary (D4).
 
 ## Sequencing
 
