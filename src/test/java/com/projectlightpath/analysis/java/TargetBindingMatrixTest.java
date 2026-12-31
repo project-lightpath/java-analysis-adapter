@@ -152,6 +152,8 @@ final class TargetBindingMatrixTest {
       cr106|Target|-|the same-package supply is unestablishable: a sibling unit that may declare p.Target does not parse cleanly
       cr107|Target|-|has an unestablishable superclass supply
       cr108|Target|-|has an unestablishable superclass supply
+      cr109|Target|-|has an unestablishable superclass supply
+      cr110|Target|bases.AnnotationFormatError.Target|the single-level inherited member type
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1437,6 +1439,25 @@ final class TargetBindingMatrixTest {
       throws IOException {
     assertBinding("cr108", "Target", UNPROVEN, false,
         probe("cr108", "Target"));
+  }
+
+  /** CR109: the java.lang competitor is the JDK's public java.lang supply, not a short list — Error is javac-ambiguous beside the walked package's Error. */
+  @Test
+  void cr109OnDemandSuperclassCompetesWithAnyJavaLangType()
+      throws IOException {
+    assertBinding("cr109", "Target", UNPROVEN, false,
+        probe("cr109", "Target"));
+  }
+
+  /** CR110: java.lang.annotation competes only when imported — without it the walked AnnotationFormatError is the sole supplier and its member type binds. */
+  @Test
+  void cr110JavaLangAnnotationNotImportedIsNoCompetitor()
+      throws IOException {
+    TargetBindingResolver.Binding binding = probe("cr110", "Target");
+    assertBinding("cr110", "Target", RESOLVED, false, binding);
+    Assertions.assertEquals("bases.AnnotationFormatError.Target",
+        binding.identity(),
+        "the sole on-demand supplier's member type claims");
   }
 
   // ------------------------------------------------------------------
