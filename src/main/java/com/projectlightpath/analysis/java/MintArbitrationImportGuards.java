@@ -367,7 +367,7 @@ final class MintArbitrationImportGuards {
    * body positions (rejected-shape timing probed linear,
    * rev-11 rev-2).
    *
-   * <p>DEGRADATION LAYER (PLAN-420 §1.1 row 2 — the Phase-B consult
+   * <p>DEGRADATION LAYER (the Phase-B consult
    * landed): the arbiter consults the mirror's per-file compiled-state
    * verdict before its import conjuncts, and a COMPILED_CLEAN verdict
    * skips this whole malformed-import guard family (javac parsed the

@@ -19822,7 +19822,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k344WildcardResourceKeepsDefaultName() throws IOException {
     Path root = temp.resolve("spring-k344/src/main/java");
-    // PLAN-420 §2.4 bucket (a) surgery: the Phase-B consult declines
+    // Phase-B surgery: the consult declines
     // wildcard admits on COMPILED_ERRORS files, so the fixture's
     // jakarta/Spring imports must resolve — the stubs turn the
     // empty-classpath dependency gap into COMPILED_CLEAN and the
@@ -20186,10 +20186,10 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k355MixedMarkerResourceKeepsDefaultName() throws IOException {
     Path root = temp.resolve("spring-k355/src/main/java");
-    // PLAN-420 §2.4 bucket (a) surgery — writeSpringJakartaStubs
-    // (k344's receipt): the Phase-B consult declines wildcard admits
-    // on COMPILED_ERRORS files; the stubs restore COMPILED_CLEAN and
-    // the pinned ADMIT verdicts keep their pre-Phase-B meaning.
+    // Phase-B surgery (the k344 discipline): the consult declines
+    // wildcard admits on COMPILED_ERRORS files; the stubs restore
+    // COMPILED_CLEAN and the pinned ADMIT verdicts keep their
+    // pre-Phase-B meaning.
     writeSpringJakartaStubs(root);
     write(root, "demo/Store355.java", """
         package demo;
@@ -20280,9 +20280,9 @@ final class FrameworkEntrypointFactsTest {
     // the default name drops while the point still mints through
     // @Inject.
     Path shadowRoot = temp.resolve("spring-k355s/src/main/java");
-    // PLAN-420 §2.4 bucket (a) surgery — same receipt as the primary
-    // root: the shadow control's @Inject mint is itself a wildcard
-    // admit, so the shadow root must be COMPILED_CLEAN too.
+    // Phase-B surgery (the k344 discipline) on the shadow root too:
+    // the shadow control's @Inject mint is itself a wildcard
+    // admit, so the shadow root must be COMPILED_CLEAN.
     writeSpringJakartaStubs(shadowRoot);
     write(shadowRoot, "demo/Store355s.java", """
         package demo;
@@ -23430,11 +23430,11 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k424DollarNameNestedConstructorStaysRegistryOnly() throws IOException {
     Path root = temp.resolve("spring-k424/src/main/java");
-    // PLAN-420 §2.4 bucket (a) surgery — writeSpringJakartaStubs
-    // (k344's receipt): the CONTROL arm's admit is wildcard-bound
-    // (@Autowired via the beans.factory.annotation wildcard), so the
-    // fixture must be COMPILED_CLEAN for the control to keep pinning
-    // the ADMIT; the $-name constructor's no-mint pin is unchanged.
+    // Phase-B surgery (the k344 discipline): the CONTROL arm's admit
+    // is wildcard-bound (@Autowired via the beans.factory.annotation
+    // wildcard), so the fixture must be COMPILED_CLEAN for the
+    // control to keep pinning the ADMIT; the $-name constructor's
+    // no-mint pin is unchanged.
     writeSpringJakartaStubs(root);
     write(root, "demo/Store424.java", """
         package demo;
@@ -23845,12 +23845,12 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k432ShadowedMemberResourceAddsNoDefaultName() throws IOException {
     Path root = springRoot("spring-k432/src/main/java");
-    // PLAN-420 §2.4 bucket (a) surgery — writeSpringJakartaStubs
-    // (k344's receipt): the three beans' @Inject admits ride the
-    // jakarta.inject wildcard, so the root must be COMPILED_CLEAN;
-    // the member-declared @interface Resource still shadows the
-    // canonical import (JLS 6.4.1 — same-CU beats single-type import
-    // regardless of resolvability), so the shadow pins are unchanged.
+    // Phase-B surgery (the k344 discipline): the three beans' @Inject
+    // admits ride the jakarta.inject wildcard, so the root must be
+    // COMPILED_CLEAN; the member-declared @interface Resource still
+    // shadows the canonical import (JLS 6.4.1 — same-CU beats
+    // single-type import regardless of resolvability), so the shadow
+    // pins are unchanged.
     writeSpringJakartaStubs(root);
     write(root, "demo/Store432.java", """
         package demo;
@@ -25448,7 +25448,7 @@ final class FrameworkEntrypointFactsTest {
    * orElseThrow would otherwise FAIL the cell under a process-wide
    * {@code flpath.java.symbolindex=false} instead of skipping it. The
    * dedicated flag-off cells (K122's partition) do not route through
-   * this helper and stay active. Receipts: PLAN-420 §2.3.
+   * this helper and stay active.
    */
   private static JavacSourceSymbolIndex mirrorGuarded(AnalysisContext context) {
     Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
@@ -25536,7 +25536,7 @@ final class FrameworkEntrypointFactsTest {
    * ability to see the imports), so the escape-bearing file declines
    * the whole wildcard path. The over-decline is the S2a
    * residual (a) class; the proper closure is the javac-first
-   * import-resolution consult (the filed follow-up, #403). NOTE (the b3
+   * import-resolution consult (a filed follow-up). NOTE (the b3
    * harness convention): the text block's {@code \u0040} sequences
    * decode in the TEST's own source, so the fixture carries REAL
    * @ApplicationScoped/@Inject occurrences — only the IMPORT line is
@@ -25598,8 +25598,8 @@ final class FrameworkEntrypointFactsTest {
    * holds for benign escapes too, so the file's wildcard admit now
    * DECLINES. The over-decline is the S2a residual (a)
    * class: a missed wildcard admit, never a false DEFINITE; the
-   * proper closure is the javac-first import-resolution consult (the
-   * filed follow-up, #403). The cell pins the DIRECTION CHANGE.
+   * proper closure is the javac-first import-resolution consult (a
+   * filed follow-up). The cell pins the DIRECTION CHANGE.
    *
    * <p>The occurrence is
    * a REAL {@code @Inject} (decoded at test-compile time) with only
@@ -25650,9 +25650,9 @@ final class FrameworkEntrypointFactsTest {
    * SemanticCallFacts' section builders / the k156b writer-surface pattern:
    * NEVER in diagnostics(), rendered ONLY when non-empty, one row
    * per mirror error file). The CLEAN
-   * root's document must keep the key ABSENT (the #108
-   * byte-identity class: no output may gain a key). The flag-off
-   * absence arm (b5-off) rides 2b (#421).
+   * root's document must keep the key ABSENT (the byte-identity
+   * class: no output may gain a key). The flag-off absence arm
+   * (b5-off) rides the slice-2b flag-off lane.
    */
   @Test
   void b5CompileErrorDegradationRowRendersOnTheFactsOutput() throws IOException {
@@ -25735,9 +25735,8 @@ final class FrameworkEntrypointFactsTest {
    * guard in degradation). The mirror-level pin makes the
    * transition observable: the error state exists NOW, so the
    * post-fix decline has mirror authority rather than vacuously
-   * passing. The flag-off arm (guards still armed, b6-off) rides 2b
-   * (#421). Fixture provenance:
-   * PLAN-354.
+   * passing. The flag-off arm (guards still armed, b6-off) rides
+   * the slice-2b flag-off lane.
    */
   @Test
   void b6EscapeBatteryDeclinesCarryMirrorErrors() throws IOException {
@@ -25871,9 +25870,9 @@ final class FrameworkEntrypointFactsTest {
    * wildcard-dependent producer fact on an un-compilable file). The
    * veto site calls the compiled-state consult ITSELF. INTERIM-DEADNESS: {@code isArcVetoedProducerMethod} has NO production
    * caller in this tree — its consumer (the member gate's
-   * producer-evidence arm) rides S3a (#356) — so the end-to-end arm
+   * producer-evidence arm) is a later slice — so the end-to-end arm
    * CANNOT be exercised here; this cell pins the semantics at the
-   * predicate level and #356's plan inherits the e2e arm. Probe
+   * predicate level and the consumer's plan inherits the e2e arm. Probe
    * receipt: veto=TRUE on the error file with
    * errorCodesFor=[compiler.err.cant.resolve.location.args] and the
    * wildcard arm admitting the marker.
@@ -25942,8 +25941,8 @@ final class FrameworkEntrypointFactsTest {
    * whose own strict mirror consult and scanner-armed conjuncts
    * carry a NON-null contract — the shape stays out of contract
    * (an NPE, as on main, which threw in the same call for the same
-   * out-of-contract input), never a silent wrong answer; #356's
-   * consumer wiring owns any wrapper shape it needs. The guard
+   * out-of-contract input), never a silent wrong answer; a consumer
+   * that needs a wrapper shape owns it. The guard
    * restores exactly main's per-shape tolerance, never widens it
    * (the shared seam {@code mirrorCompiledStateOf} itself stays
    * STRICT so the non-null-contract callers keep failing FAST at the
@@ -26351,8 +26350,8 @@ final class FrameworkEntrypointFactsTest {
    * applies; without the consult the unparsed-import
    * conjunct is the arm's only degradation guard). Pinned at the
    * {@code cdiProducerAnnotation} seam (the b8 predicate-level
-   * precedent); the e2e consumer (producerEvidenceOwners) rides S3a
-   * (#356).
+   * precedent); the e2e consumer (producerEvidenceOwners) is a
+   * later slice.
    */
   @Test
   void m2aWildcardProducesOnCompileErrorFileDeclinesTheAdmit()
@@ -26643,16 +26642,16 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * B16 (2a-original — the SKIP-SET VACUITY RECEIPT, PLAN-420 §2.1):
+   * B16 (2a-original — the skip-set vacuity tripwire):
    * {@code unparsedImportMentions} is provably silent on COMPILED_CLEAN
    * files — comments are stripped before the matchers (TextLayer07),
    * string literals AND text blocks are masked (the LiteralMasker),
    * BOTH bounded matchers are total over legal Java (the historical
-   * {0,64} ws-join bound was removed, TL06's in-tree receipt), and
+   * {0,64} ws-join bound was removed, TL06's in-tree note), and
    * every guard-firing shape is illegal Java; the vacuity probe
-   * receipted both firing candidates NON-firing (a 66-ws-join
-   * static-FIELD import, a text-block-carried import — PLAN-420 §4
-   * probe 2). The cell pins the TOTILITY INVARIANT the vacuity rests
+   * pinned both firing candidates NON-firing (a 66-ws-join
+   * static-FIELD import, a text-block-carried import). The cell
+   * pins the TOTILITY INVARIANT the vacuity rests
    * on: a clean stub'd file whose wildcard {@code @Inject} admit
    * carries two LEGAL relevant-adjacent import spellings — a
    * 66-ws-join static-FIELD import (the budget-exhaustion

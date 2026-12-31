@@ -5,9 +5,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The scan-level compile-error degradation sweep (PLAN-420 §1.1 row 8).
- *
- * <p>ONE pass over the mirror's per-file error map AFTER the mint pass
+ * The scan-level compile-error degradation sweep: ONE pass over the
+ * mirror's per-file error map AFTER the mint pass
  * (never inside the consult or any memo lambda: error files that never
  * reach a wildcard consult must still emit, and the consult runs inside
  * two {@code computeIfAbsent} memo lambdas where side effects are
@@ -17,8 +16,7 @@ import java.util.Map;
  * guard). NON-BLOCKING: the rows ride their own conditional JSON
  * section ({@code javacCompileErrorDegradedFiles}), never
  * {@code diagnostics()} — the declinedDeclarations discipline, so the
- * ServiceLoader isUnique blast radius stays nil (PLAN-420 §1.1's
- * stated blast radius).
+ * ServiceLoader isUnique blast radius stays nil.
  */
 final class JavacCompileErrorDegradation {
   private JavacCompileErrorDegradation() {}

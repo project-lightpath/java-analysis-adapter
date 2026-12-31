@@ -241,14 +241,14 @@ final class JavacSourceSymbolIndex {
    * consulting (the R4 usable gate); this accessor never encodes
    * unusability itself.
    *
-   * <p>The #410 TOCTOU fence: the verdict is valid ONLY for the bytes
+   * <p>The TOCTOU snapshot fence: the verdict is valid ONLY for the bytes
    * the mirror actually compiled. The mirror reads each unit ONCE at
    * build time (serving javac in-memory content, digest recorded), so
    * a {@code scanCapturedContent} whose digest differs from the
    * recorded one is NOT the mirror's content — the verdict degrades
    * to NOT_COMPILED (fail-closed toward the textual layer, which IS
    * the scan's view). A null capture cannot be proven identical and
-   * degrades the same way. Receipts: PLAN-420 §1.2; closure: #410.
+   * degrades the same way.
    */
   CompiledState compiledStateOf(Path sourceFile, String scanCapturedContent) {
     CompiledState state =
@@ -301,7 +301,7 @@ final class JavacSourceSymbolIndex {
     }
   }
 
-  /** The content digest behind the #410 fence (SHA-256 over the decoded string's UTF-8 bytes). */
+  /** The content digest behind the snapshot fence (SHA-256 over the decoded string's UTF-8 bytes). */
   private static String contentDigest(String content) {
     return java.util.HexFormat.of().formatHex(
         sha256().digest(content.getBytes(StandardCharsets.UTF_8)));
@@ -400,7 +400,7 @@ final class JavacSourceSymbolIndex {
     DiagnosticCollector<JavaFileObject> collector = new DiagnosticCollector<>();
     try (StandardJavaFileManager manager =
         compiler.getStandardFileManager(collector, Locale.ROOT, StandardCharsets.UTF_8)) {
-      // The #410 snapshot fence: each unit is read ONCE here — the
+      // The snapshot fence: each unit is read ONCE here — the
       // scanner's own read discipline (one decode contract, drift-free
       // by construction) — and served to javac as in-memory content,
       // so the recorded digest is exactly the digest of what javac
@@ -455,13 +455,13 @@ final class JavacSourceSymbolIndex {
   }
 
   /**
-   * One in-memory compilation unit (#410): javac consumes EXACTLY the
+   * One in-memory compilation unit: javac consumes EXACTLY the
    * build-time read — never a second disk fetch — so the recorded
    * digest is the digest of what javac compiled, and the diagnostic
    * keying keeps today's path spellings ({@code IndexRenderer
    * .sourcePath} round-trips the real-path URI; {@code getName()} is
    * overridden to the path spelling so rendered diagnostic MESSAGES
-   * keep their pre-fence form). Receipts: PLAN-420 §1.2.
+   * keep their pre-fence form).
    */
   private static final class InMemorySourceFile extends SimpleJavaFileObject {
     private final Path path;

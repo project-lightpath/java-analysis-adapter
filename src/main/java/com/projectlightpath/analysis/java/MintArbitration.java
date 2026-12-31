@@ -361,7 +361,7 @@ final class MintArbitration {
     if (!simplePresent) {
       return false;
     }
-    // The mirror compiled-state consult (PLAN-420 §1.1 row 2): placed
+    // The mirror compiled-state consult: placed
     // AFTER the occurrence short-circuit and BEFORE every import
     // conjunct. COMPILED_ERRORS declines the admit WHOLESALE (the
     // import set of a non-compiling file is unprovable); COMPILED_CLEAN
@@ -370,12 +370,11 @@ final class MintArbitration {
     // the file, so those parser-limit fail-closes are moot; the
     // UNICODE-ESCAPE guard is NEVER skipped — the always-run conjunct
     // at the tail); NOT_COMPILED / an unusable mirror (buildFailed,
-    // releaseClamped — the R4 usable gate inside mirrorCompiledStateOf)
+    // releaseClamped — the usable gate inside mirrorCompiledStateOf)
     // DEGRADES to the textual guards, exactly today's behavior.
     // Per-FILE, never scan-global (a clean sibling file keeps its
-    // admit). The #410 fence rides compiledStateOf: a verdict whose
+    // admit). The snapshot fence rides compiledStateOf: a verdict whose
     // scan capture is not the mirror's content degrades to NOT_COMPILED.
-    // Receipts: PLAN-420 §1.1; closure: #410.
     JavacSourceSymbolIndex.CompiledState state =
         mirrorCompiledStateOf(scanner, file);
     if (state == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS) {
@@ -458,7 +457,7 @@ final class MintArbitration {
     // DROPPED is never proof the marker is unshadowed (an unparsable
     // import mentions the marker and ends in `;`). Decline, never
     // admit (the receipted over-approximation: any relevant dropped
-    // line vetoes). DEGRADATION LAYER (PLAN-420 §1.1 row 2): skipped
+    // line vetoes). DEGRADATION LAYER: skipped
     // on a COMPILED_CLEAN mirror verdict — javac parsed the file, so
     // the parser-limit fail-close is moot; consulted only when that
     // verdict is unavailable (flag-off, mirror-unavailable,
@@ -486,10 +485,9 @@ final class MintArbitration {
    * {@code @VetoedProducer} veto site (ArcVetoScanning — ONE seam, no
    * tri-state fork). Memo-safe: {@code JSSI.of} is the per-context
    * memoized build; this adds no state to the WILDCARD_ADMIT_MEMO key
-   * (same scanner ⇒ same mirror state). The #410 fence rides
+   * (same scanner ⇒ same mirror state). The snapshot fence rides
    * compiledStateOf (the scan capture vs the mirror's recorded
    * digest; a mismatch degrades to NOT_COMPILED).
-   * Receipts: PLAN-420 §1.1; closure: #410.
    */
   static JavacSourceSymbolIndex.CompiledState mirrorCompiledStateOf(
       SourceMetadataScanner scanner,

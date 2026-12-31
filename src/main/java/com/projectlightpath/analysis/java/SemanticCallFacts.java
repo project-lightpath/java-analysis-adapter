@@ -620,7 +620,7 @@ public final class SemanticCallFacts {
    * non-blocking {@code javacCompileErrorDegradedFiles} section
    * following the {@code declinedDeclarations} discipline exactly
    * (never in {@link #diagnostics()}, never affecting certification,
-   * its own conditional JSON section). Receipts: PLAN-420 §1.1 row 5.
+   * its own conditional JSON section).
    */
   public SemanticCallFacts(
       AnalysisContext context,
@@ -652,8 +652,9 @@ public final class SemanticCallFacts {
    * {@code javacCompileErrorDegradedFiles}): null-tolerant, sorted by
    * (code, path, detail), distinct — each section must be
    * deterministic for the JSON writer and identical rows must
-   * collapse (#246 §CR1 P10 round-2 fold 5b: generatedMethods() is
-   * invoked twice; PLAN-420 §1.1 row 5).
+   * collapse (generatedMethods() is invoked twice — the bounded-model
+   * facts pass and the generated-fact-id short-circuit — so identical
+   * records arrive twice and must collapse).
    */
   private static List<Diagnostic> deterministicRows(List<Diagnostic> rows) {
     return (rows == null ? List.<Diagnostic>of() : rows).stream()
@@ -700,7 +701,7 @@ public final class SemanticCallFacts {
    * declinedDeclarations discipline: NEVER in {@link #diagnostics()}
    * (the isUnique gate consults that list scan-globally), never
    * affecting certification, riding their own conditional JSON
-   * section. Receipts: PLAN-420 §1.1 row 5.
+   * section.
    */
   public List<Diagnostic> javacCompileErrorDegradedFiles() {
     return javacCompileErrorDegradedFiles;

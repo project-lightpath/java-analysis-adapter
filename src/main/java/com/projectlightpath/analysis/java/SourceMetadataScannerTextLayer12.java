@@ -425,7 +425,7 @@ static boolean hasModifier(String block, String modifier) {
         || (scanner != null && ownerTypeName != null
             && InheritedMemberNames.inheritedMemberTypeNames(
                 scanner, file, ownerTypeName, true).contains("Produces"));
-    // The wildcard arm's compiled-state consult (PLAN-420 §1.1 row 4):
+    // The wildcard arm's compiled-state consult:
     // a simple @Produces bound through the ON-DEMAND import is
     // wildcard-dependent evidence, so a COMPILED_ERRORS file declines
     // the admit wholesale (the same DD-001 decline the injection mint
@@ -434,10 +434,10 @@ static boolean hasModifier(String block, String modifier) {
     // the same reason). COMPILED_CLEAN skips ONLY the malformed-import
     // guard conjunct (the arbiter's R1 skip-set); NOT_COMPILED
     // (flag-off, mirror-unavailable, buildFailed, releaseClamped — the
-    // R4 usable gate via mirrorCompiledStateOf) degrades to today's
+    // usable gate via mirrorCompiledStateOf) degrades to today's
     // textual behavior. Per-FILE, never scan-global. A null scanner
     // (the degradation call shape) maps to NOT_COMPILED and skips the
-    // consult entirely. Receipts: PLAN-420 §1.1.
+    // consult entirely.
     JavacSourceSymbolIndex.CompiledState mirrorState =
         scanner == null
             ? JavacSourceSymbolIndex.CompiledState.NOT_COMPILED
@@ -486,8 +486,8 @@ static boolean hasModifier(String block, String modifier) {
                 // bounded parsers DROPPED (a malformed body, or an
                 // unterminated line at EOF) is never proof the simple
                 // Produces is unshadowed — decline the admit.
-                // DEGRADATION LAYER (the arbiter's R1 skip-set,
-                // PLAN-420 §1.1 row 4): skipped on a COMPILED_CLEAN
+                // DEGRADATION LAYER (the arbiter's
+                // skip-set): skipped on a COMPILED_CLEAN
                 // mirror verdict — javac parsed the file; consulted
                 // only when that verdict is unavailable (flag-off,
                 // mirror-unavailable, NOT_COMPILED).

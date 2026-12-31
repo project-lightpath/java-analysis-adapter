@@ -77,7 +77,7 @@ public final class SemanticCallFactsJsonWriter {
     // The javac compile-error degradation section — rendered ONLY when
     // non-empty, exactly the declinedDeclarations discipline (no
     // existing output may gain a key; the neighboring sections render
-    // unconditionally). Receipts: PLAN-420 §1.1 row 6.
+    // unconditionally).
     if (!facts.javacCompileErrorDegradedFiles().isEmpty()) {
       result.put("javacCompileErrorDegradedFiles",
           facts.javacCompileErrorDegradedFiles().stream()

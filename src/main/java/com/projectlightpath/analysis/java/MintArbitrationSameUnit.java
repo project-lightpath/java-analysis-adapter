@@ -85,7 +85,7 @@ final class MintArbitrationSameUnit {
    * IMMEDIATE ownership — deeper member chains are the house
    * residual). Consulted at the same precedence point as the
    * top-level helper (JLS 6.4.1: same-CU types beat imports).
-   * DEGRADATION LAYER (PLAN-420 §1.1 row 9 — the Phase-B consult
+   * DEGRADATION LAYER (the Phase-B consult
    * landed): the arbiter consults the mirror's per-file compiled-state
    * verdict BEFORE its import conjuncts — a COMPILED_ERRORS file
    * declines its wildcard admits wholesale, and a COMPILED_CLEAN

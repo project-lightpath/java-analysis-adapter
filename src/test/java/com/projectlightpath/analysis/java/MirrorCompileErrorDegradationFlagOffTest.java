@@ -16,20 +16,21 @@ import org.junit.jupiter.api.parallel.Isolated;
 
 /**
  * The k421/k429/k430 RELOCATION arms — the degradation-layer pins whose
- * flag-on originals Phase B retires (2a, PLAN-420 §1.3: post-Phase-B the
- * three cells' ADMIT arms fail flag-on because their pinned shapes ARE
+ * flag-on originals Phase B retires: post-Phase-B the three cells'
+ * ADMIT arms fail flag-on because their pinned shapes ARE
  * non-compiling fixtures; deleting without re-adding strands the pins,
  * so the delete/re-add pair is one atomic unit — the FEFT deletions and
- * these re-additions land together). b2/b4/b5Off/b6Off ride 2b (#421);
- * c3-FlagOff/m2Off → 3b (#423); d2-FlagOff → 4 (#424) — never here.
+ * these re-additions land together. b2/b4/b5Off/b6Off ride the
+ * slice-2b flag-off lane; c3-FlagOff/m2Off ride 3b; d2-FlagOff rides
+ * 4 — never here.
  *
  * <p>The suite's test methods run CONCURRENTLY (junit-platform.properties),
  * so a {@code flpath.java.symbolindex} flip is safe only inside an
  * {@code @Isolated} + {@code SAME_THREAD} class — the
  * Jep512LaunchProtocolFlagOffTest precedent; the flag-ON cells live in
  * FrameworkEntrypointFactsTest (b1/b3/b5/b6/b7/b8/b8b/b9/b10/b11/b12/
- * b13/b14/b15/b16 + the m2 family). Fixture provenance: the reference
- * tree's relocated arms (PLAN-354 §5.1.2), re-derived against main.
+ * b13/b14/b15/b16 + the m2 family). The fixtures re-derive the
+ * reference tree's relocated arms against main.
  *
  * <p>Flag hygiene: a FRESH root and context per cell, the property
  * saved and restored around the run ({@code JSSI.of} reads the
@@ -134,7 +135,7 @@ final class MirrorCompileErrorDegradationFlagOffTest {
    * veto, the admit stands. FLAG-OFF: these are the ARMED textual
    * guard's boundaries; flag-on the mirror declines every
    * non-compiling file wholesale (b12), which is why the cell lives
-   * here. Relocation record: PLAN-420 §1.3.
+   * here.
    */
   @Test
   void k421DegradationBareMarkerImportBoundaries() throws IOException {
@@ -213,8 +214,7 @@ final class MirrorCompileErrorDegradationFlagOffTest {
    * fallback must NOT run: the owner-side consult skips and the
    * wildcard ADMIT stands. FLAG-OFF: the P3 owner-side-skip policy
    * is degradation-layer machinery; flag-on the mirror declines the
-   * un-compilable file wholesale (b13). Relocation record: PLAN-420
-   * §1.3.
+   * un-compilable file wholesale (b13).
    */
   @Test
   void k429DegradationP3AtDollarLevelNoTopLevelFallThrough() throws IOException {
@@ -269,8 +269,7 @@ final class MirrorCompileErrorDegradationFlagOffTest {
    * beside it. The walk returns EMPTY at the Container level — no
    * top-level fall-through — and the admit stands. FLAG-OFF: the P3
    * policy is degradation-layer machinery; flag-on the mirror
-   * declines the un-compilable file wholesale (b14). Relocation
-   * record: PLAN-420 §1.3.
+   * declines the un-compilable file wholesale (b14).
    */
   @Test
   void k430DegradationP3AtDollarFreeLevelNoTopLevelFallThrough() throws IOException {

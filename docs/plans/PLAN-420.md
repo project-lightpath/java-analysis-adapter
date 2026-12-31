@@ -108,7 +108,7 @@ whole cell keeps today's textual verdicts.
 
 ### 2.1 FEFT b-matrix (b1–b16) + the m2 producer-seam family (m2a–m2e), reference-shaped, re-derived
 
-**Release discipline (round-2 finding 1 — load-bearing):** the default and
+**Release discipline (the lane-clamp rule — load-bearing):** the default and
 coverage lanes run the pinned JDK 17; a fixture at release 21 CLAMPS the
 mirror (`release_clamped` → unusable → NOT_COMPILED → degradation), which
 would void every flag-on decline pin on those lanes. Every mirror-DEPENDENT
@@ -126,7 +126,7 @@ clean-totality). The m2 family (m2a/b/c/d) runs at 17 — the four
 mirror-pinned cells; m2e rides at 17 for family uniformity alone (its
 arms never touch the mirror — both ride the always-run escape guard).
 
-**Mirror-pin scope (round-3 finding 4):** the 17-release mirror-pinned
+**Mirror-pin scope (the clamp-neutral pin rule):** the 17-release mirror-pinned
 cells (b1/b3/b5/b11–b15/b16/m2a–m2d) carry mirror-level pins receipting
 the COMPILED state their fact-level asserts ride on; the framework-default
 cells (b6/b7/b8/b9) pin `errorCodesFor`

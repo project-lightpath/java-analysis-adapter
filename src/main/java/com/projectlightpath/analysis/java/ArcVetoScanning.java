@@ -205,14 +205,12 @@ final class ArcVetoScanning {
     // NON-null contract. RESIDUAL: the WILDCARD-occurrence shape with
     // a null scanner falls through to the shared predicate, whose own
     // consult carries a NON-null contract — the shape stays out of
-    // contract, never a silent wrong answer; #356's consumer wiring
-    // owns any wrapper shape it needs. This arm sits BEFORE any
+    // contract, never a silent wrong answer. This arm sits BEFORE any
     // occurrence check, so a COMPILED_ERRORS file with NO
     // @VetoedProducer occurrence ALSO vetoes (over-veto — the safe
     // direction: an armed veto abstains evidence, never fabricates a
-    // DEFINITE); #356's consumer must keep any no-occurrence
-    // short-circuit AHEAD of this consult.
-    // Receipts: PLAN-420 §1.1; closure: #356 for the e2e arm.
+    // DEFINITE); a caller with a no-occurrence short-circuit must keep
+    // it AHEAD of this consult.
     JavacSourceSymbolIndex.CompiledState mirrorState =
         scanner == null
             ? JavacSourceSymbolIndex.CompiledState.NOT_COMPILED
