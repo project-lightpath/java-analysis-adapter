@@ -171,6 +171,21 @@ final class TargetBindingMatrixTest {
       cr125|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the static-on-demand import supplies
       cr126|Target|java.lang.annotation.Target|the on-demand import supplies
       cr150|Target|-|a single-static import's holder is unestablishable
+      cr133|Target|p2.Outer.Inner.Target|the single-level inherited member type
+      cr134|Target|p.q.Base.Target|the single-level inherited member type
+      cr135|Target|p2.Outer.Inner.Target|the single-level inherited member type
+      cr136|Target|p.Decl.q.Base.Target|the single-level inherited member type
+      cr137|Target|p3.Outer.Inner.Target|the single-level inherited member type
+      cr138|Target|p2.Outer.Inner.Target|the single-level inherited member type
+      cr139|Target|p.Outer.Mid.Inner.Target|the single-level inherited member type
+      cr140|Target|-|has an unestablishable superclass supply
+      cr141|Target|-|has an unestablishable superclass supply
+      cr142|Target|-|has an unestablishable superclass supply
+      cr143|Target|-|has an unestablishable superclass supply
+      cr144|Target|-|has an unestablishable superclass supply
+      cr145|Target|-|has an unestablishable superclass supply
+      cr146|Target|-|has an unestablishable superclass supply
+      cr147|Target|-|has an unestablishable superclass supply
       cr127|Target|p2.Outer.Inner.Target|the on-demand import supplies
       cr128|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the static-on-demand import supplies
       cr129|Target|p2.Outer.Inner.Target|the single-type/single-static import supplies
@@ -1619,6 +1634,119 @@ final class TargetBindingMatrixTest {
       throws IOException {
     assertBinding("cr150", "Target", UNPROVEN, false,
         probe("cr150", "Target"));
+  }
+
+  /** CR133: a package-qualified superclass naming a NESTED type resolves; its declared member type binds. */
+  @Test
+  void cr133PackageQualifiedNestedSuperclassResolves() throws IOException {
+    assertBinding("cr133", "Target", RESOLVED, false,
+        probe("cr133", "Target"));
+  }
+
+  /** CR134: a type in scope obscures a same-named package in a qualified name (JLS 6.4.2/6.5.2) — {@code q.Base} is the member of the same-package class q, not the package q. */
+  @Test
+  void cr134SamePackageTypeObscuresTheQualifierPackage() throws IOException {
+    assertBinding("cr134", "Target", RESOLVED, false,
+        probe("cr134", "Target"));
+  }
+
+  /** CR135: a single-type import of a nested type supplies the superclass. */
+  @Test
+  void cr135SingleTypeImportOfANestedSuperclassResolves()
+      throws IOException {
+    assertBinding("cr135", "Target", RESOLVED, false,
+        probe("cr135", "Target"));
+  }
+
+  /** CR136: a member type of an enclosing class obscures the qualifier package. */
+  @Test
+  void cr136LexicalTypeObscuresTheQualifierPackage() throws IOException {
+    assertBinding("cr136", "Target", RESOLVED, false,
+        probe("cr136", "Target"));
+  }
+
+  /** CR137: a type supplied by an on-demand import is the qualifier's leading type. */
+  @Test
+  void cr137OnDemandTypeIsTheQualifierLead() throws IOException {
+    assertBinding("cr137", "Target", RESOLVED, false,
+        probe("cr137", "Target"));
+  }
+
+  /** CR138: a single-type-imported type is the qualifier's leading type. */
+  @Test
+  void cr138SingleTypeImportIsTheQualifierLead() throws IOException {
+    assertBinding("cr138", "Target", RESOLVED, false,
+        probe("cr138", "Target"));
+  }
+
+  /** CR139: every further segment of a type-qualified name is a declared member type. */
+  @Test
+  void cr139TwoSegmentTypeQualifiedSuperclassResolves() throws IOException {
+    assertBinding("cr139", "Target", RESOLVED, false,
+        probe("cr139", "Target"));
+  }
+
+  /** CR140: a JDK type in scope obscures a same-named walked package — the supply cannot be read from that package. */
+  @Test
+  void cr140JdkTypeObscuresTheQualifierPackage() throws IOException {
+    assertBinding("cr140", "Target", UNPROVEN, false,
+        probe("cr140", "Target"));
+  }
+
+  /** CR141: the same, the JDK type imported explicitly. */
+  @Test
+  void cr141ExplicitJdkImportObscuresTheQualifierPackage()
+      throws IOException {
+    assertBinding("cr141", "Target", UNPROVEN, false,
+        probe("cr141", "Target"));
+  }
+
+  /** CR142: a member type the enclosing class INHERITS (not declares) obscures the qualifier package — unfollowed, so it withholds. */
+  @Test
+  void cr142InheritedLexicalTypeObscuringTheQualifierWithholds()
+      throws IOException {
+    assertBinding("cr142", "Target", UNPROVEN, false,
+        probe("cr142", "Target"));
+  }
+
+  /** CR143 (pin): a resolved NESTED superclass that itself names a supertype withholds (the inherited member types are not followed) — never the weaker rung's claim. */
+  @Test
+  void cr143NestedPackageQualifiedSuperclassNamingASupertypeWithholds()
+      throws IOException {
+    assertBinding("cr143", "Target", UNPROVEN, false,
+        probe("cr143", "Target"));
+  }
+
+  /** CR144 (pin): the same through a type-qualified path. */
+  @Test
+  void cr144NestedTypeQualifiedSuperclassNamingASupertypeWithholds()
+      throws IOException {
+    assertBinding("cr144", "Target", UNPROVEN, false,
+        probe("cr144", "Target"));
+  }
+
+  /** CR145 (pin): a segment the walked type only INHERITS is no declared member. */
+  @Test
+  void cr145InheritedSegmentOfAQualifiedSuperclassWithholds()
+      throws IOException {
+    assertBinding("cr145", "Target", UNPROVEN, false,
+        probe("cr145", "Target"));
+  }
+
+  /** CR146 (pin): the same through a package-qualified path. */
+  @Test
+  void cr146InheritedSegmentOfAPackageQualifiedSuperclassWithholds()
+      throws IOException {
+    assertBinding("cr146", "Target", UNPROVEN, false,
+        probe("cr146", "Target"));
+  }
+
+  /** CR147 (pin): a nested INTERFACE naming a superinterface withholds like a class naming a superclass. */
+  @Test
+  void cr147NestedInterfaceNamingASuperinterfaceWithholds()
+      throws IOException {
+    assertBinding("cr147", "Target", UNPROVEN, false,
+        probe("cr147", "Target"));
   }
 
   /** CR127: an on-demand import of a walked NESTED type resolves to the declaring file — the nested holder's member type supplies, never an unwalked withhold. */
