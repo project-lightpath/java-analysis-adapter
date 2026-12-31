@@ -203,13 +203,14 @@ final class TargetBindingInheritedRungs {
 
   /**
    * The superclass resolution's states: RESOLVED (walked facts), NONE
-   * (no supertype, or a simple name no scope supplies), or
+   * (no supertype, or a simple name only the JDK supplies), or
    * UNESTABLISHABLE — the supertype is named but the scan cannot
-   * decide it (an unwalked explicit or on-demand supplier, a poisoned
-   * or conflicting name, a static-import supplier, a walked on-demand
-   * supplier that competes with a JDK type of the same name; in a
-   * qualified name, a JDK or unfollowed leading type, an undeclared
-   * segment, or a nested superclass that names a supertype). The
+   * decide it (an unwalked explicit or on-demand supplier, a simple
+   * name that no walked scope and not the JDK supplies — an unscanned
+   * same-package type — a poisoned or conflicting name, a
+   * static-import supplier, a walked on-demand supplier that competes
+   * with a JDK type of the same name; in a qualified name, a JDK or
+   * unfollowed leading type, or an undeclared segment). The
    * inherited rungs WITHHOLD on unestablishable (UNPROVEN), never fall
    * through to a weaker rung: the innermost scope's inherited member
    * beats the imports, so an undecidable inheritance poisons the
@@ -237,9 +238,10 @@ final class TargetBindingInheritedRungs {
    * per JLS 6.4.1 precedence — a
    * member type of an enclosing class (or a same-CU top-level type),
    * a single-type/single-static import, the unit's own package, then
-   * the on-demand imports. The binaryPrefix is the RESOLVED type
-   * name (the file's primary name is wrong for a secondary top-level
-   * type).
+   * the on-demand imports. A simple name that none of those supplies
+   * and the JDK does not supply is an unscanned same-package type:
+   * unestablishable. The binaryPrefix is the RESOLVED type name (the
+   * file's primary name is wrong for a secondary top-level type).
    */
   private static SuperclassResolution superclassFactsOf(
       TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
@@ -291,9 +293,10 @@ final class TargetBindingInheritedRungs {
   }
 
   /**
-   * A walked type as a superclass: a NESTED type that itself names a
-   * supertype inherits member types the supply does not follow, so it
-   * withholds rather than fall through to a weaker rung.
+   * A walked type as a superclass. A type that names a supertype
+   * inherits member types the supply does not follow: claimForOwner
+   * withholds on it through chainUnfollowed and clauseUnfollowed unless
+   * the type declares the spelling itself.
    */
   private static SuperclassResolution resolvedMember(
       PermitsAstIndex.UnitFacts facts, String fqn) {
@@ -466,9 +469,11 @@ final class TargetBindingInheritedRungs {
    * The on-demand supertype supply: a walked package's PUBLIC
    * top-level declarations resolve (repeated imports of one package
    * are one supplier; two distinct suppliers are javac-ambiguous); an
-   * unwalked user package, a static-on-demand supplier that
-   * declares the name or cannot be read, and a walked supplier beside
-   * a JDK supplier of the same simple name (javac-ambiguous), withhold.
+   * unwalked package (unless the JDK supplies the name: a second
+   * on-demand supplier would be javac-ambiguous), a static-on-demand
+   * supplier that declares the name or cannot be read, and a walked
+   * supplier beside a JDK supplier of the same simple name
+   * (javac-ambiguous), withhold.
    */
   private static SuperclassResolution onDemandSuperclass(
       TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
@@ -530,8 +535,8 @@ final class TargetBindingInheritedRungs {
       // supplier of the same simple name (jdkSuppliesOnDemand,
       // consulted by onDemandSuperclass). A WALKED user file in those
       // packages rides the walked arm below (the split-package
-      // policy stays a documented residual); other JDK/third-party
-      // packages withhold conservatively.
+      // policy stays a documented residual); other unwalked packages
+      // withhold unless the JDK supplies the name (below).
       return false;
     }
     if (!walked) {
@@ -640,8 +645,7 @@ final class TargetBindingInheritedRungs {
    * inherited members unestablishable — the inherited rungs WITHHOLD,
    * never read the emptied facts. The binaryPrefix is the RESOLVED
    * FQN (the file's primary simpleTypeName is wrong for a secondary
-   * top-level superclass). It resolves through resolvedMember: a
-   * NESTED superclass that itself names a supertype withholds.
+   * top-level superclass). It resolves through resolvedMember.
    */
   private static SuperclassResolution walkedSuperclass(
       TargetBindingScanIndex index,
