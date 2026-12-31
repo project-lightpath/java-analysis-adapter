@@ -1,6 +1,6 @@
 # PLAN-464-EXT — the sealed-admission extension (implementation plan, deferred)
 
-Status: DRAFT — DEFERRED (the extension to milestone 1; pending
+Status: DRAFT — DEFERRED (the extension to the core; pending
 ratification of docs/design/admission-002, the spec of record;
 this plan only sequences it)
 Deciders: @jordigilh
@@ -8,11 +8,16 @@ Spec: docs/design/admission-002-sealed-admission-non-compiling-input.md
 
 ## Owner rulings
 
-- **No split (2026-12-30, in-session).** The slice lands as ONE PR.
-  The overage against the ~2k threshold is receipted in the PR body.
-  The AGENTS.md loop-shape stop still applies (past ~10 CodeRabbit
-  rounds, or rounds that never reach zero findings: STOP and propose
-  the split to the owner).
+- **Own PR, split from the core (2026-12-31, in-session).** The
+  extension's design and plan land in a PR of their own, apart from
+  the core's, so the core's review can reach zero findings. The
+  extension implementation lands as ONE PR; the overage against the
+  ~2k threshold is receipted in its PR body. The AGENTS.md loop-shape
+  stop still applies (past ~10 CodeRabbit rounds, or rounds that
+  never reach zero findings: STOP and propose a split to the owner).
+- **JDK class bytes from `jrt:/` (2026-12-31, in-session).** The
+  classpath-supertype rule (D6) reads a JDK type's class file from
+  the analysis JVM's `jrt:/` file system.
 
 - **Gate placement (2026-12-30, in-session).** The `PermitsAstIndex`
   accessors take the entry-annotation proof as a parameter.
@@ -23,9 +28,10 @@ Spec: docs/design/admission-002-sealed-admission-non-compiling-input.md
   `sliceContainsWildcard`, `nearestPreKeywordTokenIsAt`, the
   permits-slice helpers, the textual arms of `declaresNonSealed`
   and `isAnnotationType`, `preparedHeaderOf`) are NOT ported.
-- **Input assumption (2026-12-30, in-session).** The analyzed
-  source is production code that already compiles; malformed
-  shapes are edge cases handled by retaining.
+- **Input scope (2026-12-30, in-session).** This extension drops the
+  core's compiling-input assumption: source that javac rejects is in
+  scope, and each malformed shape is handled by retaining, never by
+  interpreting the malformed text.
 
 ## Size estimate
 
@@ -36,7 +42,8 @@ rows shrink. Re-measure at cut.
 
 | Component | Raw | Code |
 |---|---|---|
-| Permits machinery (D7 + header/slice helpers) | ~250 | ~150 |
+| Permits machinery (D7) | ~250 | ~150 |
+| Classpath-supertype rule + class-bytes seam (D6; ASM `ClassReader`, `jrt:/`, archive/directory entries) | ~120 | ~80 |
 | Sealed-edge and superinterface consults (D3–D6, D11) | ~730 | ~375 |
 | Suppliers-side accessibility + any-source helpers | ~200 | ~130 |
 | Clause readers and kind gates (D8, D9) | ~240 | ~135 |
@@ -96,9 +103,17 @@ Both columns exceed the ~2k threshold; sibling slices were budgeted at
    consumer of each D13 widened member (`isDirectMemberOf` and
    `samePhysicalFile` trace only to the reference diff); which
    existing class-file parser reads `PermittedSubclasses` for a
-   classpath-resolved supertype (D6), and where the classpath lookup
-   exposes the class bytes. If none is reachable from the Universe,
-   the classpath-supertype rule needs a plumbing item sized here.
+   classpath-resolved supertype (D6). Corpus findings: ASM
+   `ClassReader` is already in use (`ServiceLoaderProviderClassfile`
+   reads zip and directory entries of `applicationClasses()` and
+   `dependencyClasspath()`), and the Universe reaches the same
+   `AnalysisContext` through `scanner.context`; but its lookup
+   (`WildcardBinaryLookup.binaryEntryState`) returns only
+   FOUND/ABSENT/UNREADABLE, never bytes, so a bytes-returning seam is
+   a plumbing item sized in the table above. JDK types
+   (`Serializable`, `Object`) are in neither medium; they are read
+   through `jrt:/` (owner ruling), so an unreadable JDK class file is
+   the only JDK case that retains.
 
 ## Sequencing
 

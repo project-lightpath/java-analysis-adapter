@@ -13,6 +13,12 @@ fallback lane declines on blindness)
 
 ## Changelog
 
+- rev 2 (2026-12-31): D2 requires exactly one legal modifier (record and
+  enum rows included); D3 item 4 and D6 step 4 route classpath
+  supertypes through the classpath-supertype rule (class bytes of a
+  JDK type from `jrt:/`); D7 step 5 checks every permits entry's
+  modifier and blindness; cell fixtures isolate the cited condition —
+  CodeRabbit review findings and owner ruling in-session.
 - rev 1 (2026-12-30): split out of admission-001 rev 2 — the full
   per-shape design (modifier matrix, per-target gates,
   never-admitted entries, permits admission), kept as the extension
@@ -133,21 +139,22 @@ the PREFIX's (extending declaration's) sealed-hierarchy modifier per
 declaration kind; the unique-declaration lookup on the declared name
 returns `false` before the kind check when it fails:
 
-| Kind | Legal modifier (any of) | Read |
+| Kind | Legal modifier (exactly one of) | Read |
 |---|---|---|
-| class | `final`, `sealed`, `non-sealed` | explicit |
-| interface | `sealed`, `non-sealed` | explicit; `final` is not a legal interface modifier |
-| record | implicit final | `true` |
-| enum | implicit final | `true` |
+| class | `final`, `sealed`, `non-sealed` | explicit; a header carrying two or more of them (`final non-sealed`, `sealed final`) reads `false` |
+| interface | `sealed`, `non-sealed` | explicit; `final` is not a legal interface modifier, so a header carrying `final`, or both `sealed` and `non-sealed`, reads `false` |
+| record | implicit final (an explicit `final` is legal) | `true` when it carries neither `sealed` nor `non-sealed`; otherwise `false` |
+| enum | implicit final | `true` when it carries none of `final`, `sealed`, `non-sealed`; otherwise `false` |
 | unknown / not uniquely declared | — | `false` |
 
 A blind declaration never reaches this read: the consults retain
-first (D4 step 1, D6a step 2), so the reader's own textual arm is
-unreachable from the supplier lane.
+first (D4 step 1, D6a step 2, D7 step 5), so the reader's own
+textual arm is unreachable from the supplier lane.
 
-`final` is accepted for classes only. The reader is shared with the
-occurrence and sibling lanes, so the matrix is a main-shared
-behaviour: `final` is not a legal modifier for an interface.
+`final` is accepted for classes and records only. The reader is
+shared with the occurrence and sibling lanes, so the matrix is a
+main-shared behaviour: `final` is not a legal modifier for an
+interface or an enum.
 The prefix-side modifier requirement in `sealedSuperinterfaceAdmits`
 ORs the matrix with `declaresRecordOrEnum` (a declaration-start
 read) because the matrix reads by declared name and returns `false`
@@ -163,12 +170,16 @@ edge. It is valid iff ALL of:
 0. the core's `supplierEdgeValid` holds;
 1. no direct cyclic pair with the occurrence (`cyclicPairWithOccurrence`);
 2. no qualified back-edge cycle (`qualifiedBackEdgeCycleRetains`);
-3. the sealed-edge admission (D4) admits;
-4. a classpath-resolved superclass passes the classpath-supertype
-   rule (D6).
+3. for a SOURCE-resolved superclass: the sealed-edge admission (D4)
+   admits;
+4. for a CLASSPATH-resolved superclass: the classpath-supertype rule
+   (D6: not sealed → skip; sealed or unreadable → retain) holds AND
+   the superinterface consult (D6, `sealedSuperclassPresent=false`)
+   admits, so a `non-sealed` prefix retains (an ordinary classpath
+   superclass is no sealed direct supertype, D6 step 5) and a plain
+   prefix over a sealed superinterface is rejected (D6a step 6).
 
-Scope: SOURCE-resolved superclasses are judged by items 1–3; a
-classpath-resolved superclass only by item 4.
+Items 1–3 judge a SOURCE superclass; item 4 judges a classpath one.
 Accessibility, `final`-superclass, and edge-kind gates stay on the
 supplier side of the seam; they are not decided here.
 
@@ -211,7 +222,8 @@ inference is a same-compilation-unit rule only.
   non-sealed rule over an ordinary superclass: a `non-sealed`
   prefix retains, a plain prefix clears.
 - Supertype sealed: the occurrence admission
-  (`sealedPermitsOccurrence`) AND the superinterface consult
+  (`sealedPermitsOccurrence`: the prefix reads legal by D2, and D7
+  steps 2–6 admit) AND the superinterface consult
   (`sealedSuperclassPresent=true`) must both pass.
 
 The superinterface consult runs for plain (modifier-less)
@@ -228,14 +240,19 @@ and the shared resolved-identity set. The core's
    an abstaining reader (blind prefix, parse error, never-admitted
    entry) retains.
 2. The prefix has a legal modifier iff the D2 matrix reads `true`
-   OR it is a record or enum.
+   (its record and enum rows included). The `declaresRecordOrEnum`
+   read only covers a prefix whose unique-declaration lookup failed,
+   and then still defers to the matrix's modifier checks.
 3. For each name: resolve in the IMPLEMENTS context (the kind
    gate skipped — an interface target in the extends context
    abstains at the rung's kind guard, a probe-verified divergence).
    An unresolved or abstaining name: if
    `unresolvableImplementsRetains` says retain, record
    `sawUndecidable` and continue.
-4. A resolved name is judged by the per-target gate (D6a).
+4. A name resolved to a SOURCE declaration is judged by the
+   per-target gate (D6a). A name resolved on the classpath is judged
+   by the classpath-supertype rule below: not sealed → SKIP; sealed
+   or unreadable → REJECT.
 5. Verdicts combine: any REJECT retains; `sawUndecidable` retains
    BEFORE any admitting sealed supertype is credited (an admitting
    supertype beside an undecidable one does not validate past it);
@@ -287,6 +304,9 @@ resolves on the classpath (the JDK or a dependency archive), whether
 a superclass or a superinterface. The supertype's class file is read
 for its `PermittedSubclasses` attribute by an existing class-file
 parser (the parser-selection ruling: no hand-rolled read). The
+bytes of a JDK type come from the analysis JVM's `jrt:/` file system;
+those of any other classpath type from the application-class
+directory or dependency archive entry that holds it. The
 supertype is:
 
 - not sealed (no attribute) → skipped; it contributes nothing, as an
@@ -310,8 +330,9 @@ against the prefix, over the supertype's parsed permits entries:
    retains.
 2. Same physical file AND the supertype's permits is omitted:
    the answer is the same-unit inference (`inferredPermitsAdmit`,
-   the occurrence-and-sibling sweep; a plain sibling flips the
-   whole unit). An explicit clause on the same file proceeds to 3.
+   the occurrence-and-sibling sweep; a sibling whose header does not
+   read legal by D2 — plain, more than one of `final`/`sealed`/
+   `non-sealed`, an interface `final` — flips the whole unit). An explicit clause on the same file proceeds to 3.
 3. No permits entries, or any entry marked malformed → retain.
 4. The prefix's own identifier comes from its DECLARATION
    (`declarationInfoOf`); a missing declaration retains. A naive
@@ -321,7 +342,13 @@ against the prefix, over the supertype's parsed permits entries:
    distinct direct subtype in the sealed declaration's
    same-package universe. An unresolvable, cross-package, or
    duplicate entry invalidates the WHOLE clause (javac rejects the
-   list) — never a definite over it.
+   list) — never a definite over it. Each resolved entry's
+   declaration must also carry a legal modifier for its kind (the D2
+   matrix): a plain or otherwise illegal entry invalidates the WHOLE
+   clause, as the same-unit inference does at step 2. A resolved
+   entry whose declaration is blind, or whose header has parse
+   errors, invalidates the WHOLE clause too; this retain precedes
+   the D2 read.
 6. The prefix is admitted iff the entry that matches one of its
    admissible spellings RESOLVES to the prefix's own declaration
    (a same-simple-name nested sibling matching `permits Child` is
@@ -532,12 +559,15 @@ The two `PermitsAstIndex` accessors change signature (D10).
    errored check. A blind declaration, a parse error in a consulted
    header window, a missing declaration, or an ambiguous chain
    retains.
-2. **R2.** The modifier read is per kind (D2); an interface is never
-   admitted on `final`; a class is admitted on `final`/`sealed`/
-   `non-sealed`; record/enum are implicitly admitted.
+2. **R2.** The modifier read is per kind (D2) and requires exactly
+   one legal modifier; an interface is never admitted on `final`; a
+   class is admitted on exactly one of `final`/`sealed`/`non-sealed`;
+   a record or enum is implicitly admitted unless it carries an
+   illegal explicit modifier.
 3. **R3.** An edge to a sealed supertype admits only when the
    prefix is a permitted subtype by DECLARATION IDENTITY, with every
-   permits entry valid and distinct; the whole clause is judged
+   permits entry valid, distinct, and legal-modified; the whole
+   clause is judged
    (or, same-file with permits omitted, by the inferred set, R6).
 4. **R4.** A prefix must be permitted by EVERY resolved sealed
    direct supertype (superclass AND superinterfaces); an undecidable
@@ -550,7 +580,7 @@ The two `PermitsAstIndex` accessors change signature (D10).
    permits-omitted infers through the sibling sweep.
 7. **R7.** No NEW consult reads Java syntax from text; the
    consults retain before any reused reader can reach its textual
-   arm (D4 step 1, D6a step 2).
+   arm (D4 step 1, D6a step 2, D7 step 5).
 8. **R8.** The design adds no scan diagnostics; the accessor-routing
    invariant keeps holding.
 9. **R9.** Visibility widenings (D13) change no body.
@@ -594,12 +624,21 @@ shape the cell's name and verdict describe.
 | a primitive supertype entry; an unproven-annotation entry | ODSR | retain (D10) |
 | routing: raw `implementsEntries()`/`extendsEntries()` reads route through the proof-taking accessors | NAR | passes; an accessor call without the proof does not compile |
 | a `@Deprecated` supertype entry; a TYPE_USE-targeted marker entry | PIM | the `@Deprecated` entry retains; the marker entry is proven and admits |
-| `interface D extends S, MissingBinary` (S sealed, permits D; the name resolves nowhere) | ODSR | retain (D6) |
-| `interface D extends S, java.io.Serializable` (S sealed, permits D) | ODSR | admit (no `PermittedSubclasses`, D6) |
-| `interface D extends S, LibSealedI` (S sealed, permits D; `LibSealedI` a classpath sealed interface) | ODSR | retain (D6) |
+| `non-sealed interface D extends S, MissingBinary` (S sealed, permits D; the name resolves nowhere) | ODSR | retain (D6 step 3, `unresolvableImplementsRetains`) |
+| `non-sealed interface D extends S, java.io.Serializable` (S sealed, permits D) | ODSR | admit (no `PermittedSubclasses`, D6 step 4) |
+| `non-sealed interface D extends S, LibSealedI` (S sealed, permits D; `LibSealedI` a classpath sealed interface) | ODSR | retain (D6 step 4) |
+| `final non-sealed class C extends SrcSealed` (cross-file, SrcSealed sealed and permits C) | ODSR | retain (D2: two modifiers) |
+| `sealed non-sealed interface D extends S` (cross-file, S sealed and permits D) | KMX | retain (D2: two modifiers) |
+| `non-sealed record R() implements S` (S sealed, permits R) | KMX | retain (D2 record row; javac also reports a parse error) |
+| `final enum E implements S` (S sealed, permits E) | KMX | retain (D2 enum row) |
+| `non-sealed class C extends java.lang.Object` | ODSR | retain (D3 item 4, D6 step 5 fallback) |
+| `S permits A, B` across files; A `final`, B a plain class extending S; prefix A | ODSR | retain (D7 step 5, legal modifier) |
+| `S permits A, B` across files; A `final` and readable, B `final` and blind; prefix A | ODSR | retain (D7 step 5, blind entry) |
+| `S permits A, B` in one file with permits omitted; A `final`, B `final non-sealed`; prefix A | ODSR | retain (D7 step 2: the illegal sibling flips the unit) |
 | `class C extends LibSealedBase` (a classpath sealed superclass) | ODSR | retain (D3 item 4, D6) |
-| `interface D extends S, LibBroken` (S sealed, permits D; `LibBroken`'s class file is unreadable) | ODSR | retain (D6) |
-| `class C extends SrcBase implements java.io.Serializable` | ODSR | admit (one rule for every prefix kind) |
+| `non-sealed interface D extends S, LibBroken` (S sealed, permits D; `LibBroken`'s class file is unreadable) | ODSR | retain (D6 step 4) |
+| `class C extends SrcBase implements java.io.Serializable` | ODSR | admit (D6 step 4: no `PermittedSubclasses`) |
+| a JDK sealed supertype read through `jrt:/` (e.g. `java.lang.constant.ConstantDesc`), prefix a class implementing it | ODSR | retain (D6 step 4) |
 
 A cell that does not fail without the design pins nothing.
 
@@ -625,6 +664,15 @@ Each is a deliberate non-coverage, with its reason class.
   sealed classpath superclass or superinterface is never admitted,
   even when it is a legal permitted subtype; a correct DEFINITE
   becomes POSSIBLE (safe direction), scoped to sealed library types.
+- **Classpath names in a supertype clause** — judged only for sealed
+  status (D6 step 4); a repeated classpath interface, a classpath
+  class in an `implements` clause, and classpath accessibility are not
+  adjudicated, so a false DEFINITE is possible over such
+  non-compiling source.
+- **JDK version skew** — a JDK type's sealed status is read from the
+  analysis JVM's runtime image; a type sealed only in a newer JDK
+  than the analysis JVM reads as not sealed (fail-open, scoped to
+  newer-JDK sealed types).
 - **Pre-existing textual fallbacks** — the occurrence and sibling
   lanes (and the reused `superclassIsSealed`, `superclassIsFinal`,
   `extendingDeclarationHasSealedModifier` bodies) read a

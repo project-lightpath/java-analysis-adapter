@@ -4,25 +4,27 @@ Status: DRAFT (pending ratification of docs/design/admission-001; the
 design is the spec of record, this plan only sequences it)
 Deciders: @jordigilh
 Spec: docs/design/admission-001-universe-supplier-edge-admission.md
-Deferred extension: docs/plans/PLAN-464-EXT.md
+Extension (its own PR): docs/plans/PLAN-464-EXT.md
 
 ## Owner rulings
 
 - **Milestone 1 targets production code (2026-12-30, in-session).**
   The analyzed input compiles; the per-shape admission machinery is
   the extension (admission-002), implemented later.
-- **No split (2026-12-30, in-session).** The core lands as ONE PR.
-  The AGENTS.md loop-shape stop applies (past ~10 CodeRabbit rounds,
-  or rounds that never reach zero findings: STOP and propose a split
-  to the owner).
+- **Core and extension in separate PRs (2026-12-31, in-session).**
+  The extension (admission-002, PLAN-464-EXT) lands in a PR of its
+  own; this PR carries the core only, and the core implementation
+  lands as ONE PR. The AGENTS.md loop-shape stop applies (past ~10
+  CodeRabbit rounds, or rounds that never reach zero findings: STOP
+  and propose a split to the owner).
 - **No hand-rolled text reads (2026-12-30, in-session).** A blind
   declaration retains; no textual reader is added.
 
 ## Size estimate
 
 An estimate from the design, not a measurement: production is the
-guard plus two consults (tens of lines); tests are the nine UNV/NAR
-cells. Far below the ~2k loop-risk threshold; re-measure at cut.
+guard plus two consults (tens of lines); tests are the design's 13 UNV
+rows and one NAR row. Far below the ~2k loop-risk threshold; re-measure at cut.
 
 ## Items the plan must settle
 
@@ -31,8 +33,9 @@ cells. Far below the ~2k loop-risk threshold; re-measure at cut.
    `declarationReadable` are all it needs from this slice (its
    issue lists `sealedSuperclassPresent`, `hierarchyEdgesValid`,
    `anySourceDeclaration`, none of which the core provides).
-2. **Issue re-mapping.** The design's Open question 1: #399, #400,
-   #404 and the kind-matrix cells map to the extension.
+2. **Issue re-mapping.** The design maps #399, #400, #404 and the
+   kind-matrix cells to the extension (admission-002); the owner
+   re-labels those issues on the tracker.
 3. **Existing tests.** The core edits no existing test; confirm by
    running the accessor-routing cell and the permits-index suites.
 4. **Cut-time checks.** The exact resolution call that classifies an
