@@ -133,6 +133,21 @@ final class TargetBindingMatrixTest {
       cr87|Target|-|has an unestablishable superclass supply
       cr88|Target|java.lang.annotation.Target|the on-demand import supplies
       cr89|Target|-|an on-demand package's supply is unestablishable
+      cr90|Target|-|a sibling unit that may declare p.Target does not parse cleanly
+      cr91|Target|-|distinct on-demand claimants: [java.lang.annotation.Target, p.Holder.Target]
+      cr92|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr93|TYPE_USE|p.Holder.TYPE_USE|the single-static import supplies
+      cr94|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr95|Target|p2.Holder.Target|the single-type/single-static import supplies
+      cr96|Target|p2.Holder.Target|the single-type/single-static import supplies
+      cr97|Target|Target|the same-package top-level declaration claims
+      cr98|Target|-|has an unestablishable superclass supply
+      cr99|Target|-|has an unestablishable superclass supply
+      cr100|Target|-|has an unestablishable superclass supply
+      cr101|Target|other.Base.Target|the single-level inherited member type
+      cr102|TYPE_USE|field p.Base.TYPE_USE|the single-level inherited field
+      cr103|TYPE_USE|field p2.Iface.TYPE_USE|the single-level inherited field
+      cr104|Target|p2.Iface.Target|the single-level inherited member type
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1284,6 +1299,111 @@ final class TargetBindingMatrixTest {
   void cr89UnterminatedOnDemandSiblingWithholds() throws IOException {
     assertBinding("cr89", "Target", UNPROVEN, false,
         probe("cr89", "Target"));
+  }
+
+  /** CR90: an unreadable same-package sibling that may declare the name withholds (the broken body defeats the parse) — never the on-demand real annotation alone. */
+  @Test
+  void cr90UnreadableSamePackageSiblingWithholds() throws IOException {
+    assertBinding("cr90", "Target", UNPROVEN, false,
+        probe("cr90", "Target"));
+  }
+
+  /** CR91: a package-private static member type of a SAME-package holder supplies a static-on-demand import (JLS 7.5.4/6.6.1) — it competes with the on-demand real annotation (javac: reference is ambiguous). */
+  @Test
+  void cr91SamePackageStaticOnDemandTypeCompetes() throws IOException {
+    assertBinding("cr91", "Target", AMBIGUOUS, false,
+        probe("cr91", "Target"));
+  }
+
+  /** CR92: a package-private static member type of ANOTHER package's holder is inaccessible — the static-on-demand import supplies nothing, the on-demand real annotation binds. */
+  @Test
+  void cr92CrossPackagePrivateStaticOnDemandTypeSuppliesNothing() throws IOException {
+    assertBinding("cr92", "Target", RESOLVED, true,
+        probe("cr92", "Target"));
+  }
+
+  /** CR93: a package-private static field of a SAME-package holder is accessible to the single-static import (javac rejects the non-enum value; the binding is the field). */
+  @Test
+  void cr93SamePackageSingleStaticFieldAccessible() throws IOException {
+    assertBinding("cr93", "TYPE_USE", RESOLVED, false,
+        probe("cr93", "TYPE_USE"));
+  }
+
+  /** CR94: a PRIVATE static member type of a same-package holder is inaccessible — the static-on-demand import supplies nothing, the on-demand real annotation binds. */
+  @Test
+  void cr94PrivateStaticOnDemandTypeSuppliesNothing() throws IOException {
+    assertBinding("cr94", "Target", RESOLVED, true,
+        probe("cr94", "Target"));
+  }
+
+  /** CR95: a member RECORD of the single-static import's holder is a static member type. */
+  @Test
+  void cr95SingleStaticRecordMemberTypeSupplies() throws IOException {
+    assertBinding("cr95", "Target", RESOLVED, false,
+        probe("cr95", "Target"));
+  }
+
+  /** CR96: a member INTERFACE of the single-static import's holder is a static member type. */
+  @Test
+  void cr96SingleStaticInterfaceMemberTypeSupplies() throws IOException {
+    assertBinding("cr96", "Target", RESOLVED, false,
+        probe("cr96", "Target"));
+  }
+
+  /** CR97: a DEFAULT-package same-package sibling top-level type claims over the on-demand real annotation. */
+  @Test
+  void cr97DefaultPackageSiblingClaims() throws IOException {
+    assertBinding("cr97", "Target", RESOLVED, false,
+        probe("cr97", "Target"));
+  }
+
+  /** CR98: an unwalked on-demand package could supply the superclass name (the JDK package is not walked) — the superclass is unestablishable, so the inherited rungs withhold. */
+  @Test
+  void cr98UnwalkedOnDemandSuperclassPackageWithholds() throws IOException {
+    assertBinding("cr98", "Target", UNPROVEN, false,
+        probe("cr98", "Target"));
+  }
+
+  /** CR99: an unwalked package-qualified superclass could declare the member (javac binds its inherited ext.Base.Target) — withhold. */
+  @Test
+  void cr99UnwalkedQualifiedSuperclassWithholds() throws IOException {
+    assertBinding("cr99", "Target", UNPROVEN, false,
+        probe("cr99", "Target"));
+  }
+
+  /** CR100: two walked on-demand packages both supplying the superclass name are javac-ambiguous — the superclass is unestablishable, so the inherited rungs withhold. */
+  @Test
+  void cr100TwoOnDemandSuperclassSuppliersWithhold() throws IOException {
+    assertBinding("cr100", "Target", UNPROVEN, false,
+        probe("cr100", "Target"));
+  }
+
+  /** CR101: a package-private top-level type of one on-demand package is no supplier of the superclass name — the other package's public Base is, and its member type binds. */
+  @Test
+  void cr101PackagePrivateOnDemandSuperclassIsNoSupplier() throws IOException {
+    assertBinding("cr101", "Target", RESOLVED, false,
+        probe("cr101", "Target"));
+  }
+
+  /** CR102: a package-private field of a SAME-package superclass IS inherited (javac rejects the non-enum value; the binding is the field). */
+  @Test
+  void cr102SamePackagePackagePrivateFieldIsInherited() throws IOException {
+    assertBinding("cr102", "TYPE_USE", RESOLVED, false,
+        probe("cr102", "TYPE_USE"));
+  }
+
+  /** CR103: an interface owner inherits its superinterface's constant across packages (implicitly public; javac rejects the non-enum value). */
+  @Test
+  void cr103InterfaceConstantInheritedAcrossPackages() throws IOException {
+    assertBinding("cr103", "TYPE_USE", RESOLVED, false,
+        probe("cr103", "TYPE_USE"));
+  }
+
+  /** CR104: an interface owner inherits its superinterface's member type across packages (implicitly public). */
+  @Test
+  void cr104InterfaceMemberTypeInheritedAcrossPackages() throws IOException {
+    assertBinding("cr104", "Target", RESOLVED, false,
+        probe("cr104", "Target"));
   }
 
   // ------------------------------------------------------------------
