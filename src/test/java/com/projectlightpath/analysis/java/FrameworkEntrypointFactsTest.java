@@ -26035,10 +26035,10 @@ final class FrameworkEntrypointFactsTest {
    * would have called irrelevant (DD-001: the import set of a
    * non-compiling file is unprovable — never a wildcard-dependent
    * DEFINITE; the b1 decline class, per-file never scan-global).
-   * Keep-behavior pin (the k353c/WsQ precedent): the production
-   * consult is already staged in this tree; the cell pins the NEW
-   * mirror-primary behavior; pre-Phase-B the
-   * file admitted through the armed guard (the k421 decline class).
+   * Direction-change pin: pre-Phase-B the file ADMITTED through the
+   * armed guard (the bare irrelevant body was the k421 control's
+   * ADMIT class) — the cell was RED against the pre-consult tree and
+   * pins the NEW mirror-primary decline.
    */
   @Test
   void b12BareUnterminatedImportDeclinesFlagOn() throws IOException {
@@ -26086,10 +26086,10 @@ final class FrameworkEntrypointFactsTest {
    * {@code Markers} — the P3 arm's own compile error) is
    * reported by the mirror on the requesting file — flag-on the
    * compiled-state consult declines the wildcard admit (DD-001; the
-   * b1 decline class). Keep-behavior pin (the k353c/WsQ
-   * precedent): the production consult is already
-   * staged; pre-Phase-B the owner-side-skip policy admitted the
-   * file (the k429 decline class).
+   * b1 decline class). Direction-change pin: pre-Phase-B the
+   * owner-side-skip policy ADMITTED the file (the k429 decline
+   * class) — the cell was RED against the pre-consult tree and pins
+   * the NEW mirror-primary decline.
    */
   @Test
   void b13UnresolvableImplementsDeclinesFlagOn() throws IOException {
@@ -26138,10 +26138,10 @@ final class FrameworkEntrypointFactsTest {
    * strengthening): the \$-free twin of b13 — the unresolvable-
    * implements shape of relocated k430 ({@code demo.Container}'s
    * declared {@code Outer} with no {@code Markers} member) —
-   * declines flag-on (DD-001; the b1 decline class). Keep-behavior
-   * pin (the k353c/WsQ precedent): the
-   * production consult is already staged; pre-Phase-B the
-   * owner-side-skip policy admitted the file (the k430 decline class).
+   * declines flag-on (DD-001; the b1 decline class). Direction-change
+   * pin: pre-Phase-B the owner-side-skip policy ADMITTED the file (the
+   * k430 decline class) — the cell was RED against the pre-consult
+   * tree and pins the NEW mirror-primary decline.
    */
   @Test
   void b14UnresolvableImplementsDollarFreeDeclinesFlagOn() throws IOException {

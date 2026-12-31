@@ -12,9 +12,12 @@ import javax.tools.SimpleJavaFileObject;
 /**
  * The compiled-state support machinery extracted from
  * {@link JavacSourceSymbolIndex} (the lint gate's GodClass threshold
- * forced the placement change; behavior identical to the inline forms
- * it replaces — the {@code JavacMemberDiagnostics} placement
- * precedent): the per-file verdict branch logic, the snapshot-fence
+ * forced the placement change; the EXTRACTION is behavior-identical to
+ * the inline forms it replaces — the {@code JavacMemberDiagnostics}
+ * placement precedent. The snapshot fence itself — in-memory units,
+ * build-time reads, the recorded digest — is this slice's deliberate
+ * behavior change, receipted at the compile loop): the per-file
+ * verdict branch logic, the snapshot-fence
  * digest, and the in-memory compilation unit.
  *
  * <p>The per-file verdict: NOT_COMPILED for a path never handed to

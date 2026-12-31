@@ -31,7 +31,7 @@ import org.junit.jupiter.api.parallel.Isolated;
  * {@code @Isolated} + {@code SAME_THREAD} class — the
  * Jep512LaunchProtocolFlagOffTest precedent; the flag-ON cells live in
  * FrameworkEntrypointFactsTest (b1/b3/b5/b6/b7/b8/b8b/b9/b10/b11/b12/
- * b13/b14/b15/b16 + the m2 family). The fixtures re-derive the
+ * b13/b14/b15/b16/b17 + the m2 family). The fixtures re-derive the
  * reference tree's relocated arms against main.
  *
  * <p>Flag hygiene: a FRESH root and context per cell, the property

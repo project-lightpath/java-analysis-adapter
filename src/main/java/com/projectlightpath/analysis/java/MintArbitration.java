@@ -67,7 +67,10 @@ final class MintArbitration {
    * scanner instance (the InheritedMemberNames memo precedent; JUnit
    * parallel scheduling) — no cross-test state. The verdict depends
    * ONLY on (scanner, file, owner, masked block, marker): the
-   * canonical FQN set derives deterministically from the marker.
+   * canonical FQN set derives deterministically from the marker, and
+   * the mirror compiled-state consult is a deterministic function of
+   * the scanner's context (same key ⇒ same scanner ⇒ same mirror
+   * state — the consult adds no memo-key state; memo-safe).
    */
   private static final Map<SourceMetadataScanner,
       Map<MemoKey, Boolean>> WILDCARD_ADMIT_MEMO =
@@ -481,10 +484,11 @@ final class MintArbitration {
    * helper — buildFailed and releaseClamped make the WHOLE index
    * unusable (every verdict from it degrades to the textual path,
    * never to fact loss), and an absent/disabled mirror is the same
-   * degradation. Shared by the admit consult here and the
-   * {@code @VetoedProducer} veto site (ArcVetoScanning — ONE seam, no
+   * degradation. Shared by the admit consult here, the
+   * {@code @VetoedProducer} veto site (ArcVetoScanning), and the
+   * TL12 producer arm (cdiProducerAnnotation) — ONE seam, no
    * tri-state fork at the verdict itself; the call sites guard their
-   * own null degradation shapes BEFORE the seam). Memo-safe: {@code JSSI.of} is the per-context
+   * own null degradation shapes BEFORE the seam. Memo-safe: {@code JSSI.of} is the per-context
    * memoized build; this adds no state to the WILDCARD_ADMIT_MEMO key
    * (same scanner ⇒ same mirror state). The snapshot fence rides
    * compiledStateOf (the scan capture vs the mirror's recorded
