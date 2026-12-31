@@ -25231,7 +25231,7 @@ final class FrameworkEntrypointFactsTest {
         .id("quarkus-production")
         .framework(AnalysisContext.Framework.QUARKUS)
         .frameworkVersion("3.40.1")
-        .fixtureId("java21-quarkus")
+        .fixtureId("quarkus-mirror-pin")
         .javaRelease(release)
         .repositoryRoot(temp)
         .applicationClasses(temp.resolve("classes"))
@@ -25461,6 +25461,11 @@ final class FrameworkEntrypointFactsTest {
    */
   @Test
   void b5CompileErrorDegradationRowRendersOnTheFactsOutput() throws IOException {
+    // The K116 opt-out partition: this cell asserts MIRROR-derived
+    // behavior (the degradation row), so it SKIPS (never fails) under
+    // a process-wide index opt-out — the mirrorFor/mirrorGuarded
+    // discipline.
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     Path root = quarkusRoot("quarkus-b5degradation-channel/src/main/java");
     writeJakartaStubs(root);
     write(root, "demo/WidgetB5.java", """
@@ -25500,8 +25505,7 @@ final class FrameworkEntrypointFactsTest {
         "the rows NEVER enter diagnostics() — the scan-global "
             + "isUnique blast-radius claim, PINNED (the #246 §CR1 P10 "
             + "discipline); diagnostics: " + errorFacts.diagnostics());
-    java.nio.file.Path errorOut =
-        java.nio.file.Files.createTempFile("b5-error", ".json");
+    java.nio.file.Path errorOut = temp.resolve("b5-error.json");
     SemanticCallFactsJsonWriter.write(errorFacts, null, errorOut);
     String errorJson = java.nio.file.Files.readString(errorOut);
     assertTrue(errorJson.contains("javacCompileErrorDegradedFiles")
@@ -25517,8 +25521,7 @@ final class FrameworkEntrypointFactsTest {
             diagnostic -> diagnostic.code().equals("javac_compile_error_degraded")),
         "the clean root's diagnostics carry no degradation code either; "
             + "diagnostics: " + cleanFacts.diagnostics());
-    java.nio.file.Path cleanOut =
-        java.nio.file.Files.createTempFile("b5-clean", ".json");
+    java.nio.file.Path cleanOut = temp.resolve("b5-clean.json");
     SemanticCallFactsJsonWriter.write(cleanFacts, null, cleanOut);
     String cleanJson = java.nio.file.Files.readString(cleanOut);
     assertFalse(cleanJson.contains("javacCompileErrorDegradedFiles"),
@@ -25920,21 +25923,6 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject WidgetB10 widget;
         }
         """);
-    int clampedRelease = Runtime.version().feature() + 5;
-    JavacSourceSymbolIndex mirror = mirrorFor(clampedRelease, root);
-    assertTrue(mirror.releaseClamped(),
-        "mirror pin: release " + clampedRelease + " exceeds the runtime "
-            + "feature " + Runtime.version().feature() + " — the index is "
-            + "clamped (#211 discipline)");
-    assertTrue(mirror.errorCodesFor(demoFile(root, "HostB10.java")).isEmpty(),
-        "mirror pin: the clamp never poisons per-file error codes — a "
-            + "legal file stays clean under a clamped index");
-    // The CLAMP-DEGRADE discrimination arm: a COMPILED_ERRORS host in
-    // the same clamped estate KEEPS its textual admit — the clamp
-    // routes the consult to the textual guards, never to a wholesale
-    // decline (a usable mirror WOULD decline this shape flag-on; the
-    // b1 class). A stashed clamp gate turns this arm RED — the
-    // usable-filter is the only path that can.
     write(root, "demo/BrokenB10.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -25945,6 +25933,26 @@ final class FrameworkEntrypointFactsTest {
           int fail() { return undefinedSymbol(); }
         }
         """);
+    int clampedRelease = Runtime.version().feature() + 5;
+    JavacSourceSymbolIndex mirror = mirrorFor(clampedRelease, root);
+    assertTrue(mirror.releaseClamped(),
+        "mirror pin: release " + clampedRelease + " exceeds the runtime "
+            + "feature " + Runtime.version().feature() + " — the index is "
+            + "clamped (#211 discipline)");
+    assertTrue(mirror.errorCodesFor(demoFile(root, "HostB10.java")).isEmpty(),
+        "mirror pin: the clamp never poisons per-file error codes — a "
+            + "legal file stays clean under a clamped index");
+    assertFalse(mirror.errorCodesFor(demoFile(root, "BrokenB10.java")).isEmpty(),
+        "mirror pin: the COMPILED_ERRORS file's codes survive the clamp "
+            + "(per-file codes, clamp-tolerant — the classification input "
+            + "the consult would see if the gate were stashed); codes: "
+            + mirror.errorCodesFor(demoFile(root, "BrokenB10.java")));
+    // The CLAMP-DEGRADE discrimination arm: a COMPILED_ERRORS host in
+    // the same clamped estate KEEPS its textual admit — the clamp
+    // routes the consult to the textual guards, never to a wholesale
+    // decline (a usable mirror WOULD decline this shape flag-on; the
+    // b1 class). A stashed clamp gate turns this arm RED — the
+    // usable-filter is the only path that can.
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")), clampedRelease);
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
@@ -26006,8 +26014,7 @@ final class FrameworkEntrypointFactsTest {
         "a dependency-gap file's wildcard admit declines — the "
             + "RECEIPTED over-decline direction (R9: never a false "
             + "DEFINITE on unprovable bindings); facts: " + injections);
-    java.nio.file.Path out =
-        java.nio.file.Files.createTempFile("b11-row", ".json");
+    java.nio.file.Path out = temp.resolve("b11-row.json");
     SemanticCallFactsJsonWriter.write(facts, null, out);
     String json = java.nio.file.Files.readString(out);
     assertTrue(json.contains("javacCompileErrorDegradedFiles")
@@ -26191,11 +26198,7 @@ final class FrameworkEntrypointFactsTest {
   void m2aWildcardProducesOnCompileErrorFileDeclinesTheAdmit()
       throws IOException {
     Path root = quarkusRoot("quarkus-m2a-producer-declines/src/main/java");
-    writeJakartaStubs(root);
-    write(root, "jakarta/enterprise/inject/Produces.java", """
-        package jakarta.enterprise.inject;
-        public \u0040interface Produces { }
-        """);
+    writeCdiProducerStubs(root);
     write(root, "demo/WidgetM2.java", """
         package demo;
         public class WidgetM2 { }
@@ -26216,7 +26219,7 @@ final class FrameworkEntrypointFactsTest {
     SourceMetadataScannerState.SourceFile file =
         scanner.sourceFile("demo.ProducerM2").orElseThrow();
     JavacSourceSymbolIndex mirror = mirrorGuarded(scanner.context);
-    assertTrue(!mirror.errorCodesFor(
+    assertFalse(mirror.errorCodesFor(
             file.path().toAbsolutePath().normalize()).isEmpty(),
         "mirror pin: the producer file is COMPILED_ERRORS; codes: "
             + mirror.errorCodesFor(file.path().toAbsolutePath().normalize()));
@@ -26242,11 +26245,7 @@ final class FrameworkEntrypointFactsTest {
   void m2bExplicitImportProducerAdmitStaysUngatedOnCompileErrorFile()
       throws IOException {
     Path root = quarkusRoot("quarkus-m2b-explicit-ungated/src/main/java");
-    writeJakartaStubs(root);
-    write(root, "jakarta/enterprise/inject/Produces.java", """
-        package jakarta.enterprise.inject;
-        public \u0040interface Produces { }
-        """);
+    writeCdiProducerStubs(root);
     write(root, "demo/WidgetM2.java", """
         package demo;
         public class WidgetM2 { }
@@ -26267,7 +26266,7 @@ final class FrameworkEntrypointFactsTest {
     SourceMetadataScannerState.SourceFile file =
         scanner.sourceFile("demo.ProducerM2b").orElseThrow();
     JavacSourceSymbolIndex mirror = mirrorGuarded(scanner.context);
-    assertTrue(!mirror.errorCodesFor(
+    assertFalse(mirror.errorCodesFor(
             file.path().toAbsolutePath().normalize()).isEmpty(),
         "mirror pin: the producer file is COMPILED_ERRORS (the same "
             + "shape as m2a); codes: "
@@ -26299,11 +26298,7 @@ final class FrameworkEntrypointFactsTest {
   void m2cWildcardProducesOnEscapeBearingFileDeclinesTheAdmit()
       throws IOException {
     Path root = quarkusRoot("quarkus-m2c-producer-escape-declines/src/main/java");
-    writeJakartaStubs(root);
-    write(root, "jakarta/enterprise/inject/Produces.java", """
-        package jakarta.enterprise.inject;
-        public \u0040interface Produces { }
-        """);
+    writeCdiProducerStubs(root);
     write(root, "demo/WidgetM2c.java", """
         package demo;
         public class WidgetM2c { }
@@ -26436,11 +26431,7 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void m2eNullScannerEscapeBearingProducerAdmitDeclines() throws IOException {
     Path root = quarkusRoot("quarkus-m2e-null-scanner-escape/src/main/java");
-    writeJakartaStubs(root);
-    write(root, "jakarta/enterprise/inject/Produces.java", """
-        package jakarta.enterprise.inject;
-        public \u0040interface Produces { }
-        """);
+    writeCdiProducerStubs(root);
     write(root, "demo/WidgetM2e.java", """
         package demo;
         public class WidgetM2e { }
@@ -26485,7 +26476,7 @@ final class FrameworkEntrypointFactsTest {
    * every guard-firing shape is illegal Java; the vacuity probe
    * pinned both firing candidates NON-firing (a 66-ws-join
    * static-FIELD import, a text-block-carried import). The cell
-   * pins the TOTILITY INVARIANT the vacuity rests
+   * pins the TOTALITY INVARIANT the vacuity rests
    * on: a clean stub'd file whose wildcard {@code @Inject} admit
    * carries two LEGAL relevant-adjacent import spellings — a
    * 66-ws-join static-FIELD import and a cross-line-terminated

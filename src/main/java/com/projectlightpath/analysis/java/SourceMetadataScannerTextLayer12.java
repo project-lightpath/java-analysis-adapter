@@ -428,7 +428,7 @@ static boolean hasModifier(String block, String modifier) {
     // The wildcard arm's compiled-state consult:
     // a simple @Produces bound through the ON-DEMAND import is
     // wildcard-dependent evidence, so a COMPILED_ERRORS file declines
-    // the admit wholesale (the same DD-001 decline the injection mint
+    // the WILDCARD arm wholesale (the same DD-001 decline the injection mint
     // applies); an EXPLICIT canonical import is provable textually and
     // stays UNGATED (the QUALIFIED contains arm above is ungated for
     // the same reason). COMPILED_CLEAN skips ONLY the malformed-import

@@ -40,10 +40,8 @@ final class JavacCompileErrorDegradation {
           scanRelativePath(context, entry.getKey()),
           String.join(", ", entry.getValue())));
     }
-    // Deterministic order for the writer (the constructor re-sorts;
-    // this keeps the row list stable regardless of map iteration).
-    rows.sort(java.util.Comparator.comparing(SemanticCallFacts.Diagnostic::path)
-        .thenComparing(SemanticCallFacts.Diagnostic::detail));
+    // The row list feeds SemanticCallFacts' deterministicRows (sorted
+    // and distinct in the constructor) — no pre-sort needed here.
     return rows;
   }
 

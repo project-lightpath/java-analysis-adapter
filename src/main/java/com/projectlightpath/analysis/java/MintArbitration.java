@@ -483,7 +483,8 @@ final class MintArbitration {
    * never to fact loss), and an absent/disabled mirror is the same
    * degradation. Shared by the admit consult here and the
    * {@code @VetoedProducer} veto site (ArcVetoScanning — ONE seam, no
-   * tri-state fork). Memo-safe: {@code JSSI.of} is the per-context
+   * tri-state fork at the verdict itself; the call sites guard their
+   * own null degradation shapes BEFORE the seam). Memo-safe: {@code JSSI.of} is the per-context
    * memoized build; this adds no state to the WILDCARD_ADMIT_MEMO key
    * (same scanner ⇒ same mirror state). The snapshot fence rides
    * compiledStateOf (the scan capture vs the mirror's recorded
