@@ -248,13 +248,13 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "c2858a6d02adfe6c272606fdcf36c36bc04d750dfa3f1895dfb121735ea3930e",
-        "rationale": "#472 review rounds: the TargetBindingSources GodClass entry at WMC=173, ATFD=20 - the class-level metrics crossed through the review-round growth (the javac-facts package supply and file placement, the static-import accessibility and unfollowed-holder consults, the per-owner inherited rungs, the superclass resolution by JLS 6.4.1 precedence, and the single untrusted-unit predicate the consult sites share - one consult surface over the walked-facts index, every method an index consult for the two lanes). The GodClass fires on the degenerate TCC term (all-static consults share no instance state, TCC 0.000%). The method-level complexity findings cleared by extraction (onDemandSupplierWithholds); the class split is an artificial shard mid-review and rides the #462b candidate list alongside the supplier-rule family that already owns this class's territory. The fingerprint embeds the metric values."
+        "fingerprint": "d99d8d18f7207d305782562eb1d2b80ac4f160075332bc67594901e40bc5095f",
+        "rationale": "#472 review rounds: the TargetBindingSources GodClass entry at WMC=172, ATFD=19 - the class-level metrics crossed through the review-round growth (the javac-facts package supply and file placement, the static-import accessibility and unfollowed-holder consults, the per-owner inherited rungs, the superclass resolution by JLS 6.4.1 precedence, and the single untrusted-unit predicate the consult sites share - one consult surface over the walked-facts index, every method an index consult for the two lanes). The GodClass fires on the degenerate TCC term (all-static consults share no instance state, TCC 0.000%). The method-level complexity findings cleared by extraction (onDemandSupplierWithholds); the class split is an artificial shard mid-review and rides the #462b candidate list alongside the supplier-rule family that already owns this class's territory. The fingerprint embeds the metric values."
       },
       {
         "classification": "maintainability",
-        "fingerprint": "f0d656f52aff3966674df4e9ba065125198ce1606df9a5c11feaae35fe7dcf60",
-        "rationale": "#472 review rounds: the TargetBindingSources class-level cyclomatic complexity entry at a total of 173 (highest method 13) - the same consult-surface growth as the GodClass row (the sum over the all-static consult methods; no single method above 13, the method-level findings cleared by extraction). The class split rides the #462b candidate list. The fingerprint embeds the metric values."
+        "fingerprint": "17e0cbc7afe59b4ccfe1d65bc24dda00e985a3a942032568f8d3a10da9f9d960",
+        "rationale": "#472 review rounds: the TargetBindingSources class-level cyclomatic complexity entry at a total of 172 (highest method 13) - the same consult-surface growth as the GodClass row (the sum over the all-static consult methods; no single method above 13, the method-level findings cleared by extraction). The class split rides the #462b candidate list. The fingerprint embeds the metric values."
       }
     ],
     "includeTests": false,
