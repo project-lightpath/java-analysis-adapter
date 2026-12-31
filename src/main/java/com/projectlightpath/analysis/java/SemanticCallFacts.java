@@ -600,8 +600,10 @@ public final class SemanticCallFacts {
   }
 
   /**
-   * #246 §CR1 P10: the full form — the declined-declaration visibility
-   * list rides beside (never inside) the scan-global diagnostics.
+   * The seven-argument form delegating to the eight-argument full form
+   * (the declined-declaration visibility list rides beside — never
+   * inside — the scan-global diagnostics; the degradation rows
+   * default to {@code List.of()}).
    */
   public SemanticCallFacts(
       AnalysisContext context,

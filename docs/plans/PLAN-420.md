@@ -85,6 +85,18 @@ coverage-shifting. k421's OTHER arms (the Host421 decline, the Host421c
 legal-terminator admit) survive relocation intact — under flag-off the
 whole cell keeps today's textual verdicts.
 
+- **Landing receipt (post-review):** the deletions did NOT land
+  atomically in the GREEN batch — the first implementation pass missed
+  them, and the fresh-eyes review caught the half-landed relocation.
+  The premise "post-Phase-B the ADMIT arms fail flag-on" is TRUE only
+  with a USABLE mirror: on the pinned JDK-17 lanes the FEFT originals
+  (release 21) CLAMPED and kept passing through the textual
+  fall-through — an invisible lane dependence (any JDK >= 21 runtime
+  would have flipped all three). That lane dependence is exactly why
+  the originals cannot stay: b12/b13/b14 pin the flag-on DECLINES at
+  release 17, and the flag-off lane pins the textual ADMITs — the
+  delete/re-add pair landed as one commit, receipts in its message.
+
 ### 1.4 Boundaries (NOT in this slice)
 
 - b2/b4/b5Off/b6Off flag-off cells → 2b (#421); c3-FlagOff/m2Off → 3b
@@ -336,5 +348,25 @@ overage is receipted in the PR body, the harness-family precedent). JDK
   import-resolution consult (#403, the same family the b15 javadoc cites).
 - The fence's scanner-less consumers (the sweep) make no cross-content
   claim — the digest comparison applies only at the consult.
+- **The sibling admission class (implementation-review finding 6):** the
+  consult covers exactly the three admission sites this slice wires
+  (wildcardSimpleNameAdmitted, the TL12 producer wildcard arm, the veto
+  pre-check). The SAME bug class — on-demand-import-dependent DEFINITEs
+  minting on COMPILED_ERRORS files — remains live at the other
+  1b-family admission surfaces MintArbitration.java:326-337 names: the
+  TextLayer09/14/21 on-demand admits, the QCR contains-arm, and the
+  repository-layer wildcard @Query admission. Not covered here, not
+  silently dropped: the follow-up ticket inherits them (Phase C/D
+  wiring or a dedicated sweep); the consult seam
+  (mirrorCompiledStateOf) is the one-call fix at each site.
+- **Probe 6's message-spelling arm is a NEGATIVE PROXY:** the plan
+  promised a pre/post-fence rendered-message comparison; b17 asserts the
+  diagnostic rows carry the display path and NO URI form instead (a
+  pre-fence comparison is impossible post-GREEN — the fence is in).
+- **Conjunct-order deviation (implementation-review finding 7):** plan
+  row 4 places the TL12 mirror conjunct BEFORE the 1b escape conjunct;
+  it landed AFTER (cost-favorable: the memoized escape guard
+  short-circuits first on escape-free files). Pure &&-commutation, no
+  behavior delta.
 - Cross-file declaration blindness — pre-existing, tree-wide, #302's owner
   decision (unchanged by this slice).

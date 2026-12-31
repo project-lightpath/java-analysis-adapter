@@ -47,7 +47,6 @@ import javax.tools.Diagnostic;
 import javax.tools.DiagnosticCollector;
 import javax.tools.JavaCompiler;
 import javax.tools.JavaFileObject;
-import javax.tools.SimpleJavaFileObject;
 import javax.tools.StandardJavaFileManager;
 import javax.tools.ToolProvider;
 
@@ -229,39 +228,18 @@ final class JavacSourceSymbolIndex {
   }
 
   /**
-   * The per-file compiled-state verdict: NOT_COMPILED for a path never
-   * handed to javac (the {@code compiledUnits} membership set — a
-   * CLEAN-but-type-less unit such as package-info.java is EMPTY from
-   * both {@link #errorCodesFor} and {@link #typesIn}, so membership is
-   * the ONLY clean-vs-absent discriminator); COMPILED_ERRORS for a
-   * compiled unit with recorded error codes; COMPILED_CLEAN for a
-   * compiled unit with none. A buildFailed index serves this verdict
-   * from EMPTY maps (everything NOT_COMPILED) — consult callers gate
-   * on {@link #buildFailed()} and {@link #releaseClamped()} BEFORE
-   * consulting (the R4 usable gate); this accessor never encodes
-   * unusability itself.
-   *
-   * <p>The TOCTOU snapshot fence: the verdict is valid ONLY for the bytes
-   * the mirror actually compiled. The mirror reads each unit ONCE at
-   * build time (serving javac in-memory content, digest recorded), so
-   * a {@code scanCapturedContent} whose digest differs from the
-   * recorded one is NOT the mirror's content — the verdict degrades
-   * to NOT_COMPILED (fail-closed toward the textual layer, which IS
-   * the scan's view). A null capture cannot be proven identical and
-   * degrades the same way.
+   * The per-file compiled-state verdict (NOT_COMPILED /
+   * COMPILED_ERRORS / COMPILED_CLEAN) with the snapshot fence
+   * applied — the branch logic and digest live in
+   * {@link JavacSnapshotSupport} (the placement-forced extraction).
+   * Consult callers gate on {@link #buildFailed()} and
+   * {@link #releaseClamped()} BEFORE consulting; this accessor never
+   * encodes unusability itself.
    */
   CompiledState compiledStateOf(Path sourceFile, String scanCapturedContent) {
-    CompiledState state =
-        CompiledStates.stateOf(compiledUnits, errorCodesByFile, sourceFile);
-    if (state == CompiledState.NOT_COMPILED || scanCapturedContent == null) {
-      return CompiledState.NOT_COMPILED;
-    }
-    String recorded = contentDigestsByUnit.get(
-        sourceFile.toAbsolutePath().normalize());
-    if (recorded == null || !recorded.equals(contentDigest(scanCapturedContent))) {
-      return CompiledState.NOT_COMPILED;
-    }
-    return state;
+    return JavacSnapshotSupport.stateOf(
+        compiledUnits, errorCodesByFile, contentDigestsByUnit,
+        sourceFile, scanCapturedContent);
   }
 
   /**
@@ -275,45 +253,6 @@ final class JavacSourceSymbolIndex {
 
   /** The per-file compiled-state verdict: the units javac saw vs the errors recorded. */
   enum CompiledState { NOT_COMPILED, COMPILED_ERRORS, COMPILED_CLEAN }
-
-  /**
-   * The compiled-state branch logic, extracted as a PMD-forced
-   * placement change (the {@code JavacMemberDiagnostics} precedent;
-   * behavior identical).
-   */
-  static final class CompiledStates {
-    private CompiledStates() {}
-
-    static CompiledState stateOf(
-        java.util.Set<Path> compiledUnits,
-        Map<Path, List<String>> errorCodesByFile,
-        Path sourceFile) {
-      if (sourceFile == null) {
-        return CompiledState.NOT_COMPILED;
-      }
-      Path key = sourceFile.toAbsolutePath().normalize();
-      if (!compiledUnits.contains(key)) {
-        return CompiledState.NOT_COMPILED;
-      }
-      return errorCodesByFile.getOrDefault(key, List.of()).isEmpty()
-          ? CompiledState.COMPILED_CLEAN
-          : CompiledState.COMPILED_ERRORS;
-    }
-  }
-
-  /** The content digest behind the snapshot fence (SHA-256 over the decoded string's UTF-8 bytes). */
-  private static String contentDigest(String content) {
-    return java.util.HexFormat.of().formatHex(
-        sha256().digest(content.getBytes(StandardCharsets.UTF_8)));
-  }
-
-  private static java.security.MessageDigest sha256() {
-    try {
-      return java.security.MessageDigest.getInstance("SHA-256");
-    } catch (java.security.NoSuchAlgorithmException error) {
-      throw new IllegalStateException("SHA-256 unavailable", error);
-    }
-  }
 
   /**
    * The member-scoped javac error codes (#76): the codes of the rows
@@ -412,7 +351,7 @@ final class JavacSourceSymbolIndex {
       for (Path unitFile : unitFiles) {
         String content = SourceMetadataScannerTextLayer02.readSource(unitFile);
         unitContent.put(unitFile.toAbsolutePath().normalize(), content);
-        unitObjects.add(new InMemorySourceFile(unitFile, content));
+        unitObjects.add(JavacSnapshotSupport.inMemoryUnit(unitFile, content));
       }
       Iterable<? extends JavaFileObject> units = unitObjects;
       JavacTask task = (JavacTask) compiler.getTask(
@@ -435,7 +374,7 @@ final class JavacSourceSymbolIndex {
       IndexRenderer.recordErrorCodesByFile(captured, errorCodesByFile, errorLinesByFile);
       Map<Path, String> contentDigestsByUnit = new LinkedHashMap<>();
       unitContent.forEach((path, content) ->
-          contentDigestsByUnit.put(path, contentDigest(content)));
+          contentDigestsByUnit.put(path, JavacSnapshotSupport.contentDigest(content)));
       Extractor extractor = new Extractor(
           Trees.instance(task), task.getElements(), task.getTypes());
       for (CompilationUnitTree unit : parsed) {
@@ -451,36 +390,6 @@ final class JavacSourceSymbolIndex {
     } finally {
       deleteRecursively(sourcepathDir);
       deleteRecursively(classesDir);
-    }
-  }
-
-  /**
-   * One in-memory compilation unit: javac consumes EXACTLY the
-   * build-time read — never a second disk fetch — so the recorded
-   * digest is the digest of what javac compiled, and the diagnostic
-   * keying keeps today's path spellings ({@code IndexRenderer
-   * .sourcePath} round-trips the real-path URI; {@code getName()} is
-   * overridden to the path spelling so rendered diagnostic MESSAGES
-   * keep their pre-fence form).
-   */
-  private static final class InMemorySourceFile extends SimpleJavaFileObject {
-    private final Path path;
-    private final String content;
-
-    InMemorySourceFile(Path path, String content) {
-      super(path.toUri(), Kind.SOURCE);
-      this.path = path;
-      this.content = content;
-    }
-
-    @Override
-    public String getName() {
-      return path.toString();
-    }
-
-    @Override
-    public CharSequence getCharContent(boolean ignoreEncodingErrors) {
-      return content;
     }
   }
 

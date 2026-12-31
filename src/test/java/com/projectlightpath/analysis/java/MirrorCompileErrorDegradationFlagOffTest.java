@@ -16,11 +16,13 @@ import org.junit.jupiter.api.parallel.Isolated;
 
 /**
  * The k421/k429/k430 RELOCATION arms — the degradation-layer pins whose
- * flag-on originals Phase B retires: post-Phase-B the three cells'
- * ADMIT arms fail flag-on because their pinned shapes ARE
- * non-compiling fixtures; deleting without re-adding strands the pins,
- * so the delete/re-add pair is one atomic unit — the FEFT deletions and
- * these re-additions land together. The remaining flag-off twins
+ * flag-on originals Phase B retires: with a USABLE mirror the three
+ * cells' ADMIT arms fail flag-on (their pinned shapes ARE
+ * non-compiling fixtures); on clamped lanes they kept passing through
+ * the textual fall-through — that lane dependence is exactly why the
+ * FEFT originals are deleted and the pins live on HERE, under the
+ * flag-off lane where the textual verdicts are the contract. The
+ * remaining flag-off twins
  * (b2/b4/b5Off/b6Off) are LATER slices' cells and never join this file;
  * the c3/m2 flag-off twins ride 3b; d2-FlagOff rides 4 — never here.
  *
