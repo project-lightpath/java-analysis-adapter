@@ -155,6 +155,11 @@ final class TargetBindingMatrixTest {
       cr109|Target|-|has an unestablishable superclass supply
       cr110|Target|bases.AnnotationFormatError.Target|the single-level inherited member type
       cr111|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the single-static import supplies
+      cr112|Target|p2.Holder.Target|the on-demand import supplies
+      cr113|Target|-|distinct on-demand claimants: [p2.Holder.Target, java.lang.annotation.Target]
+      cr114|Target|-|an on-demand package's supply is unestablishable
+      cr115|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr116|Target|java.lang.annotation.Target|the on-demand import supplies
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1466,6 +1471,49 @@ final class TargetBindingMatrixTest {
   void cr111SamePackagePrivateFieldIsNotInherited() throws IOException {
     assertBinding("cr111", "TYPE_USE", RESOLVED, true,
         probe("cr111", "TYPE_USE"));
+  }
+
+  /** CR112: a non-static on-demand import may name a TYPE (JLS 7.5.2) — its accessible member types supply the name, never an unwalked-package withhold. */
+  @Test
+  void cr112OnDemandImportOfAWalkedTypeSuppliesItsMemberType()
+      throws IOException {
+    TargetBindingResolver.Binding binding = probe("cr112", "Target");
+    assertBinding("cr112", "Target", RESOLVED, false, binding);
+    Assertions.assertEquals("p2.Holder.Target", binding.identity(),
+        "the imported type's member type claims — never the real"
+            + " java.lang.annotation.Target");
+  }
+
+  /** CR113: the type-on-demand member competes with the real annotation's on-demand supply (javac: reference is ambiguous). */
+  @Test
+  void cr113OnDemandTypeImportCompetesWithJavaLangAnnotation()
+      throws IOException {
+    assertBinding("cr113", "Target", AMBIGUOUS, false,
+        probe("cr113", "Target"));
+  }
+
+  /** CR114: a type-on-demand holder that names a supertype and does not declare the name withholds — the supply of inherited member types is not followed. */
+  @Test
+  void cr114OnDemandTypeImportOfASubtypeHolderWithholds()
+      throws IOException {
+    assertBinding("cr114", "Target", UNPROVEN, false,
+        probe("cr114", "Target"));
+  }
+
+  /** CR115: a package-private member type of another package's holder is inaccessible — the type-on-demand import supplies nothing, the real annotation binds. */
+  @Test
+  void cr115OnDemandTypeImportOfAnInaccessibleMemberSuppliesNothing()
+      throws IOException {
+    assertBinding("cr115", "Target", RESOLVED, true,
+        probe("cr115", "Target"));
+  }
+
+  /** CR116: the real enum is a known type-on-demand holder that declares no member types — its supply is decisively empty, never unestablishable. */
+  @Test
+  void cr116OnDemandImportOfTheRealEnumSuppliesNothing()
+      throws IOException {
+    assertBinding("cr116", "Target", RESOLVED, true,
+        probe("cr116", "Target"));
   }
 
   // ------------------------------------------------------------------
