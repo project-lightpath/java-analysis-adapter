@@ -215,6 +215,8 @@ final class TargetBindingMatrixTest {
       cr170|Target|-|an unfollowed supertype clause
       cr171|Target|-|an unfollowed supertype clause
       cr172|Target|-|an unfollowed supertype clause
+      cr173|Target|-|an unfollowed supertype clause
+      cr174|Target|-|an unfollowed supertype clause
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1933,6 +1935,20 @@ final class TargetBindingMatrixTest {
   void cr172NeverAdmittedImplementsEntryWithholds() throws IOException {
     assertBinding("cr172", "Target", UNPROVEN, false,
         probe("cr172", "Target"));
+  }
+
+  /** CR173: a class owner's walked `implements` entry that declares nothing but names a supertype is unfollowed (javac binds J.Target). */
+  @Test
+  void cr173ClassSiblingNamingASupertypeWithholds() throws IOException {
+    assertBinding("cr173", "Target", UNPROVEN, false,
+        probe("cr173", "Target"));
+  }
+
+  /** CR174: an interface owner's later superinterface that declares nothing but names a supertype is unfollowed (javac binds J.Target). */
+  @Test
+  void cr174InterfaceSiblingNamingASupertypeWithholds() throws IOException {
+    assertBinding("cr174", "Target", UNPROVEN, false,
+        probe("cr174", "Target"));
   }
 
   // ------------------------------------------------------------------
