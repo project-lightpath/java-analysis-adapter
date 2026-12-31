@@ -151,9 +151,10 @@ final class TargetBindingInheritedRungs {
 
   /**
    * Whether a clause beyond the first-level supertype can supply the
-   * spelling undecidably: an entry that names no type, an
-   * unestablishable one, or a walked one that declares the spelling or
-   * names a supertype. A JDK type of java.lang or java.lang.annotation,
+   * spelling undecidably: a never-admitted entry (the whole list
+   * withholds), an entry that names no type, an unestablishable one,
+   * or a walked one that declares the spelling or names a supertype.
+   * A JDK type of java.lang or java.lang.annotation,
    * and a walked type that declares nothing and names no supertype,
    * supply nothing.
    */
@@ -356,17 +357,15 @@ final class TargetBindingInheritedRungs {
    * interface's extends list in the implements clause); null when
    * there is none or the entry is inadmissible. Later superinterfaces
    * and class implements clauses stay outside the model (§2.2's
-   * residual row).
+   * residual row); siblingClauseUnfollowed withholds on them.
    *
    * <p>The entry is routed through the never-admitted accessors: a
    * WILDCARD-carrying entry still ESTABLISHES the binding (the
    * erasure — member and field inheritance survive; only the type
    * ARGUMENTS are unknown), so its clean spelling resolves the name; a
    * non-wildcard inadmissible entry (error shapes) resolves nothing
-   * (null). When no entry exists the RAW clause stays as-is: a
-   * generics-carrying raw render fails the lookup and withholds (the
-   * abstain direction) — the raw render is never regex-parsed (javac
-   * is the only parser here).
+   * (null). When no entry exists the RAW clause stays as-is — the raw
+   * render is never regex-parsed (javac is the only parser here).
    */
   private static String supertypeNameOf(
       PermitsAstIndex.TypeFacts ownerType) {

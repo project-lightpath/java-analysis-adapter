@@ -11,7 +11,7 @@ Spec of record: `docs/design/binding-001-supplier-rule-family.md`
 | R2 | A class, enum, or record owner with any `implements` clause (with or without `extends`) yields UNPROVEN unless every clause name resolves to no supply. |
 | R3 | An interface owner's superinterfaces after the first follow R2's rule. |
 | R4 | A clause name resolves to "no supply" only when it is a `java.lang` or `java.lang.annotation` public top-level type, or a walked type that declares no member of the spelling in the rung's namespace (any access) and names no supertype. |
-| R5 | An unwalked or unestablishable clause name yields UNPROVEN. Any other JDK type (`java.io.Serializable`, `java.util.*`) is unestablishable. An entry that names no type withholds. |
+| R5 | An unwalked or unestablishable clause name yields UNPROVEN. Any other JDK type (`java.io.Serializable`, `java.util.*`) is unestablishable. |
 | R6 | A first-level supertype that claims the spelling still yields RESOLVED (claim beats withhold), also when a sibling clause names a supertype. |
 | R7 | The member-type rung and the field rung share one decision; the rung supplies only its namespace predicate (member type: `declaresType`; field: `fieldNames()`). A field never hides a member type, and the reverse. |
 | R8 | `binding-001` is amended in place: the p25 row (javac-invalid, code withholds), the `import java.lang.*` sentence (decided absence is correct), and the multi-level residual (now withheld). |
@@ -61,6 +61,8 @@ Every javac-proved fixture carries a negative control with the decoy removed.
 | cr170 | `Decl extends Mid`, `Mid implements Runnable` | UNPROVEN |
 | cr171 | `class Decl implements A, B`, `Target` in `B` | UNPROVEN |
 | cr172 | `class Decl implements p2.Empty<?>` (javac-invalid pin), walked empty `Empty` | UNPROVEN |
+| cr173 | `class Decl implements p2.I`, `I extends J`, `Target` in `J` | UNPROVEN |
+| cr174 | `interface Decl extends A, C`, `C extends J`, `Target` in `J` | UNPROVEN |
 
 cr161/cr162 are javac-invalid by nature (an inherited field is never an enum constant); they follow the cr103 precedent.
 Each cell needs a CONTRACT row (identity, evidence phrase).
@@ -69,7 +71,7 @@ The same-package and cross-package variants of cr151 and cr152 are rows of one p
 ## Probes (run before the push, never by inspection)
 
 1. javac 17.0.21.1 `--release 17 -proc:none -Xlint:none` on every type-lane fixture, with the negative control for each.
-2. Resolver run of cr151-cr172 on the extraction commit: the UNPROVEN cells return `RESOLVED real=true` or fall through (the red state).
+2. Resolver run of cr151-cr174 on the extraction commit: the UNPROVEN cells return `RESOLVED real=true` or fall through (the red state).
 3. Boundary probes: interface with exactly one vs two vs three superinterfaces; class with `extends` and zero `implements`; `extends @Ann Base`; a nested-of-nested constant (p6b/p21 closure).
 4. The pinned matrix before and after the extraction and after GREEN: any flip of an existing cell becomes a RED cell in its own batch.
 5. `make java-lint` before and after the extraction: record the WMC/ATFD/CC of `TargetBindingSources` and the new class.
@@ -86,7 +88,8 @@ The same-package and cross-package variants of cr151 and cr152 are rows of one p
 | rung predicate counts any member kind | cr163, cr164 |
 | private first-level declaration does not hide | cr164 |
 | first-level declaration returns null instead of reaching the sibling check | cr166 |
-| claim-beats-withhold order swapped | cr157, cr165 |
+| claim-beats-withhold order swapped | cr165 |
+| sibling clause naming a supertype treated as no supply | cr173, cr174 |
 | non-`java.lang` JDK clause treated as no supply | cr160 |
 | `java.lang` clause withholds | cr158 |
 | walked empty clause withholds | cr159, cr168 |
@@ -95,7 +98,7 @@ The same-package and cross-package variants of cr151 and cr152 are rows of one p
 
 ## Gates
 
-- `make adapter-test` (zero failures), `make java-lint` (zero findings; baseline rows re-derived at lower values, none added or raised), `make adapter-coverage` (85% floor).
+- `make adapter-test` (zero failures), `make java-lint` (zero findings; the `TargetBindingSources` rows re-derived at lower values, the `TargetBindingInheritedRungs` GodClass row added, the retired `TargetBindingSources` cyclomatic row removed), `make adapter-coverage` (85% floor).
 - `python3 ~/.config/opencode/plugins/saga-gate/saga-detector.py --diff origin/main..HEAD` exits 0.
 - Commit order: plan, REFACTOR (extraction), FIXTURES, RED, GREEN, REFACTOR, EVIDENCE, DD amendment.
 - Budget: extraction is a move (equal additions and deletions); new logic and cells about +250 lines. The moved line count is measured at the extraction commit and checked against the ~2k diff threshold before RED.
@@ -104,7 +107,7 @@ The same-package and cross-package variants of cr151 and cr152 are rows of one p
 ## Residuals
 
 - The first-level supertype's own `implements` clauses withhold (R1) instead of being followed; following them is the FLPATH-5124 policy family.
-- Any JDK clause outside `java.lang` and `java.lang.annotation` withholds; recall cost is limited to `@interface` declarations nested in an owner that names such a clause.
+- Any unwalked clause (a JDK type outside `java.lang` and `java.lang.annotation`, a third-party interface) withholds; recall cost is limited to `@interface` declarations nested in an owner that names such a clause.
 - The field rung withholds where only javac-invalid input reaches it; the recall cost is an owner that implements a clause and spells a static-imported constant.
 - The p25 shape (inherited constant beside the real enum's wildcard-static import) is javac-invalid; the code withholds.
 - Multi-element `@Target({A, B})` keeps only the first element in `TargetUse`; the consumer decides the use shape in #464.

@@ -131,7 +131,7 @@ it provably supplies nothing:
 
 A `java.lang` or `java.lang.annotation` type, and a walked type
 that declares nothing and names no supertype, supply nothing. The
-member-type and field rungs share this decision (cells cr151-cr171).
+member-type and field rungs share this decision (cells cr151-cr174).
 
 ### The index contract
 
@@ -176,7 +176,7 @@ fixture is a verbatim copy):
 | p6b (ar3) | `extends @Ann Base` resolves `p.Base` | the clean entry name |
 | p7 (ar3) | the on-demand arm of superclass resolution | the precedence |
 | p15b (ar3) | secondary top-level superclass keys its own FQN | the index contract |
-| p3/p4/p14/p24 (ar3 battery) | unfollowed clause → UNPROVEN, never fall-through (repo cells cr151-cr171) | the E5 default |
+| p3/p4/p14/p24 (ar3 battery) | unfollowed clause → UNPROVEN, never fall-through (repo cells cr151-cr174) | the E5 default |
 | (A5) | parse-failed supplier/superclass → UNPROVEN | abstention |
 
 The two batteries' ID spaces OVERLAP WIDELY (p3, p4, p5, p6, p7,
@@ -199,9 +199,10 @@ never a silent expectation change.
 
 - Following clauses beyond the first level (instead of withholding
   on them) stays the FLPATH-5124 policy family; the withhold is
-  pinned by cells cr151-cr171.
-- A clause naming a JDK type outside `java.lang` and
-  `java.lang.annotation` withholds; the recall cost is limited to
+  pinned by cells cr151-cr174.
+- A clause naming an unwalked type (a JDK type outside `java.lang`
+  and `java.lang.annotation`, a third-party interface) withholds;
+  the recall cost is limited to
   an `@interface` nested in an owner that names such a clause.
 - A multi-element `@Target({A, B})` keeps only its first element
   in the use facts; the consumer (#464) owns the use shape.

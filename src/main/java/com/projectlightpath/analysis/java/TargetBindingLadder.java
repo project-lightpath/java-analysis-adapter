@@ -10,7 +10,8 @@ import java.util.Set;
  * The {@code @Target} binding ladder's unit-facts rungs: the
  * type-position lane and the expression-position lane's consults over
  * the DECLARING unit's own facts — the scan-side consults live in
- * {@link TargetBindingSources}.
+ * {@link TargetBindingSources} and, for the inherited rungs,
+ * {@link TargetBindingInheritedRungs}.
  */
 final class TargetBindingLadder {
 
@@ -126,8 +127,8 @@ final class TargetBindingLadder {
       if (ownerType != null
           && TargetBindingSources.namesSupertype(ownerType)) {
         // A member type the owner inherits through a supertype the
-        // model does not follow (an implements clause, a deeper
-        // chain) shadows the type parameter — javac binds it.
+        // model does not follow shadows the type parameter — javac
+        // binds it.
         return new TargetBindingResolver.Binding(
             TargetBindingResolver.Outcome.UNPROVEN, null, false,
             "the type parameter of " + owner + " is unestablishable"
