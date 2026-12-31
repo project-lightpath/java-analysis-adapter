@@ -31,8 +31,13 @@ final class TargetBindingScanIndex {
   final Set<String> poisonedFqns = new HashSet<>();
   final Map<java.nio.file.Path, PermitsAstIndex.UnitFacts> unitFacts =
       new ConcurrentHashMap<>();
-  private final Map<String, List<SourceMetadataScannerState.SourceFile>>
-      packageFiles = new ConcurrentHashMap<>();
+  private final Map<String, Placement> placements =
+      new ConcurrentHashMap<>();
+
+  /** One package's walked files: the placed ones, and the candidates javac may place there that cannot be read. */
+  private record Placement(
+      List<SourceMetadataScannerState.SourceFile> files,
+      List<SourceMetadataScannerState.SourceFile> unplaceable) {}
 
   private TargetBindingScanIndex(SourceMetadataScanner scanner) {
     walkedFiles = WildcardBindingUniverse.walkedSources(scanner);
@@ -69,22 +74,45 @@ final class TargetBindingScanIndex {
    * whose textual package is not a plain ASCII dotted path — or is empty
    * while the package is not — is placed by its javac facts instead. A
    * candidate that does not parse cleanly is not placed: its package is
-   * unknowable, and javac rejects the unit.
+   * unknowable, and javac rejects the unit. It is not dropped either —
+   * {@link #unplaceableSiblings} lists it, so a lookup can withhold.
    */
   List<SourceMetadataScannerState.SourceFile> filesInPackage(
       String packageName) {
-    return packageFiles.computeIfAbsent(packageName, name -> {
+    return placementOf(packageName).files();
+  }
+
+  /**
+   * The walked files that do not parse cleanly and whose textual package
+   * is not the named one but may be, once javac folds an escape or an
+   * ignorable character: javac may place them in the package, so the
+   * package's supply cannot be read as complete without them.
+   */
+  List<SourceMetadataScannerState.SourceFile> unplaceableSiblings(
+      String packageName) {
+    return placementOf(packageName).unplaceable();
+  }
+
+  private Placement placementOf(String packageName) {
+    return placements.computeIfAbsent(packageName, name -> {
       List<SourceMetadataScannerState.SourceFile> files =
+          new ArrayList<>();
+      List<SourceMetadataScannerState.SourceFile> unplaceable =
           new ArrayList<>();
       for (SourceMetadataScannerState.SourceFile file : walkedFiles) {
         String textual = file.packageName();
-        if (textual.equals(name)
-            || (textualMayMisplace(textual, name)
-                && placedByFacts(file, name))) {
+        if (textual.equals(name)) {
           files.add(file);
+        } else if (textualMayMisplace(textual, name)) {
+          PermitsAstIndex.UnitFacts facts = unitFactsOf(file);
+          if (TargetBindingSources.untrusted(facts)) {
+            unplaceable.add(file);
+          } else if (facts.scope().packageName().equals(name)) {
+            files.add(file);
+          }
         }
       }
-      return List.copyOf(files);
+      return new Placement(List.copyOf(files), List.copyOf(unplaceable));
     });
   }
 
@@ -101,13 +129,6 @@ final class TargetBindingScanIndex {
       }
     }
     return false;
-  }
-
-  private boolean placedByFacts(
-      SourceMetadataScannerState.SourceFile file, String packageName) {
-    PermitsAstIndex.UnitFacts facts = unitFactsOf(file);
-    return !TargetBindingSources.untrusted(facts)
-        && facts.scope().packageName().equals(packageName);
   }
 
   /** The scanner's index, built once and cached (weak-keyed). */

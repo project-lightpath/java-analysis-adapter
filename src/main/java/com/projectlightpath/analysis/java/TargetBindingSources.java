@@ -385,6 +385,7 @@ final class TargetBindingSources {
     String fqn = packageName.isEmpty()
         ? spelling : packageName + "." + spelling;
     int declarations = 0;
+    boolean unreadable = false;
     String unestablishable = null;
     Map<String, SourceMetadataScannerState.SourceFile> files =
         new LinkedHashMap<>();
@@ -392,11 +393,7 @@ final class TargetBindingSources {
         : index.filesInPackage(packageName)) {
       PermitsAstIndex.UnitFacts facts = index.unitFactsOf(file);
       if (untrusted(facts)) {
-        if (file.source().contains(spelling)
-            || file.source().contains("\\u")) {
-          unestablishable = "a sibling unit that may declare " + fqn
-              + " does not parse cleanly";
-        }
+        unreadable |= mayDeclare(file, spelling);
         continue;
       }
       for (PermitsAstIndex.TypeFacts type : facts.types()) {
@@ -409,6 +406,12 @@ final class TargetBindingSources {
         }
       }
     }
+    unreadable |= index.unplaceableSiblings(packageName).stream()
+        .anyMatch(file -> mayDeclare(file, spelling));
+    if (unreadable) {
+      unestablishable = "a sibling unit that may declare " + fqn
+          + " does not parse cleanly";
+    }
     if (declarations > 1) {
       unestablishable = fqn + " is declared in more than one file"
           + " (poisoned)";
@@ -416,6 +419,13 @@ final class TargetBindingSources {
     return declarations == 1
         ? new PackageSupply(Set.of(fqn), files, unestablishable)
         : new PackageSupply(Set.of(), Map.of(), unestablishable);
+  }
+
+  /** The conservative substring test for an unreadable unit: it may declare the name when its source spells the name or carries a unicode escape (never a parse of Java syntax). */
+  private static boolean mayDeclare(
+      SourceMetadataScannerState.SourceFile file, String spelling) {
+    return file.source().contains(spelling)
+        || file.source().contains("\\u");
   }
 
   /**
@@ -742,6 +752,11 @@ final class TargetBindingSources {
     if (claimants.isEmpty()) {
       return SuperclassResolution.NONE;
     }
+    if (jdkSuppliesOnDemand(unit, extendsName)) {
+      // The walked supplier competes with the JDK's: javac rejects the
+      // simple name as ambiguous, so no superclass is established.
+      return SuperclassResolution.UNESTABLISHABLE;
+    }
     Map.Entry<String, SourceMetadataScannerState.SourceFile> only =
         claimants.entrySet().iterator().next();
     return walkedSuperclass(index, only.getValue(), only.getKey());
@@ -769,11 +784,13 @@ final class TargetBindingSources {
     boolean walked = packageWalked(index, importedPackage);
     if (!walked && ("java.lang".equals(importedPackage)
         || "java.lang.annotation".equals(importedPackage))) {
-      // A priori: the JDK's java.lang declares no class superclass
-      // whose members name the three provability spellings, and
-      // java.lang.annotation's only two types (the Target @interface
-      // and the ElementType enum) cannot be a class superclass — no
-      // supply for the inherited rungs. A WALKED user file in those
+      // A priori: no type of the JDK's java.lang or java.lang.annotation
+      // declares a member type or field the three provability
+      // spellings name (ElementType's TYPE_USE constant is not
+      // inherited: an enum cannot be extended) — no supply for the
+      // inherited rungs. The JDK type still COMPETES with a walked
+      // supplier of the same simple name (jdkSuppliesOnDemand,
+      // consulted by onDemandSuperclass). A WALKED user file in those
       // packages rides the walked arm below (the split-package
       // policy stays a documented residual); other JDK/third-party
       // packages withhold conservatively.
@@ -786,6 +803,38 @@ final class TargetBindingSources {
         extendsName, true);
     claimants.putAll(supply.files());
     return supply.unestablishable() != null;
+  }
+
+  /**
+   * Whether the JDK also supplies {@code simpleName} on demand: every
+   * unit imports java.lang implicitly (JLS 7.3); java.lang.annotation
+   * competes only through an explicit non-static on-demand import. The
+   * supply is the PUBLIC types of that package in the running JDK's
+   * java.base (the JDK javac runs in), never a fixed name list — an
+   * identifier that only spells a nested JDK type (a {@code $} name) is
+   * over-withheld, the safe direction.
+   */
+  private static boolean jdkSuppliesOnDemand(
+      PermitsAstIndex.UnitFacts unit, String simpleName) {
+    if (publicJdkType("java.lang", simpleName)) {
+      return true;
+    }
+    for (PermitsAstIndex.ImportFact fact : unit.imports()) {
+      if (!fact.errorSentinel() && fact.onDemand() && !fact.staticImport()
+          && "java.lang.annotation".equals(fact.qualifiedName())
+          && publicJdkType("java.lang.annotation", simpleName)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static boolean publicJdkType(
+      String packageName, String simpleName) {
+    Class<?> type = Class.forName(Object.class.getModule(),
+        packageName + "." + simpleName);
+    return type != null
+        && java.lang.reflect.Modifier.isPublic(type.getModifiers());
   }
 
   /**
