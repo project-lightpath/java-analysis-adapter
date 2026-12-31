@@ -26717,4 +26717,78 @@ final class FrameworkEntrypointFactsTest {
             + "through the clean-verdict skip; a parser narrowing flips "
             + "this cell RED; facts: " + injections);
   }
+
+  /**
+   * B17 (2a-original — the snapshot fence): the compiled-state verdict
+   * is valid ONLY for the bytes the mirror actually compiled. The
+   * scanner captures content C1; the file is then MUTATED on disk to
+   * C2; the mirror builds over C2 and records C2's digest. The
+   * consult must answer NOT_COMPILED for the scanner's C1 capture
+   * (digest mismatch — fail-closed toward the textual layer, which IS
+   * the scan's view), while the MATCH control (an unchanged capture)
+   * answers the recorded CLEAN verdict — the scanner's read and the
+   * mirror's build read are the SAME discipline, so an unchanged file
+   * digests identically. The mirror's per-file keying round-trips the
+   * in-memory units (a normalized-path key, never a URI spelling),
+   * and a rendered diagnostic row keeps its pre-fence spellings (the
+   * path field renders the display spelling; the message carries no
+   * URI form — the getName() override).
+   */
+  @Test
+  void b17SnapshotFenceDegradesAMutatedCaptureToNotCompiled() throws IOException {
+    Path root = quarkusRoot("quarkus-b17snapshot-fence/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/WidgetF.java", """
+        package demo;
+        public class WidgetF { }
+        """);
+    write(root, "demo/HostFence.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostFence {
+          \u0040Inject WidgetF widget;
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        root, "quarkus-b17snapshot-fence", 17);
+    SourceMetadataScannerState.SourceFile staleCapture =
+        scanner.sourceFile("demo.HostFence").orElseThrow();
+    // C1 is captured; mutate the file on disk to C2 — a compile error
+    // the mirror's build will record under the same path key.
+    write(root, "demo/HostFence.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostFence {
+          \u0040Inject WidgetF widget;
+          int broken() { return undefinedSymbol(); }
+        }
+        """);
+    JavacSourceSymbolIndex mirror = mirrorGuarded(scanner.context);
+    assertFalse(mirror.errorCodesFor(demoFile(root, "HostFence.java")).isEmpty(),
+        "the mirror's build read C2 and recorded the error under the "
+            + "NORMALIZED-PATH key — the in-memory units keep today's "
+            + "keying; codes: "
+            + mirror.errorCodesFor(demoFile(root, "HostFence.java")));
+    assertEquals(JavacSourceSymbolIndex.CompiledState.NOT_COMPILED,
+        MintArbitration.mirrorCompiledStateOf(scanner, staleCapture),
+        "the scanner's C1 capture is NOT the mirror's content — the "
+            + "digest mismatch degrades the verdict to NOT_COMPILED "
+            + "(fail-closed toward the textual layer)");
+    assertEquals(JavacSourceSymbolIndex.CompiledState.COMPILED_CLEAN,
+        MintArbitration.mirrorCompiledStateOf(scanner,
+            scanner.sourceFile("demo.WidgetF").orElseThrow()),
+        "match control: an unchanged capture answers the recorded "
+            + "CLEAN verdict (the two read disciplines are identical)");
+    assertTrue(mirror.diagnostics().stream()
+            .anyMatch(row -> row.path().endsWith("demo/HostFence.java")
+                && !row.message().contains("file:")
+                && !row.path().contains("file:")),
+        "a rendered diagnostic row keeps its pre-fence spellings (the "
+            + "display path, never a URI form — the getName() "
+            + "override); rows: " + mirror.diagnostics());
+  }
 }
