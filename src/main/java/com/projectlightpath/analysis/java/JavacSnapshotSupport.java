@@ -16,7 +16,7 @@ import javax.tools.SimpleJavaFileObject;
  * the inline forms it replaces — the {@code JavacMemberDiagnostics}
  * placement precedent. The snapshot fence itself — in-memory units,
  * build-time reads, the recorded digest — is this slice's deliberate
- * behavior change, receipted at the compile loop): the per-file
+ * behavior change, documented at the compile loop): the per-file
  * verdict branch logic, the snapshot-fence
  * digest, and the in-memory compilation unit.
  *
