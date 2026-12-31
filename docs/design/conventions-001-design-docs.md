@@ -8,6 +8,15 @@ References: DD-001, DD-002 (the pre-existing root docs, names
 retained), the #462/#470/#463 slice chain, docs/design/binding-001
 and binding-002 (the first docs named under this convention)
 
+## Changelog
+
+- rev 1 (2026-12-30): the format ruled — area prefix, per-area
+  sequence, issue linkage in the header (pull 473).
+- rev 2 (2026-12-30): the DD-first rule + the retroactive
+  exception (pull 476).
+- rev 3 (2026-12-30): the changelog mandate + the template's
+  section list folded into the content rule (pull 476).
+
 ## The format
 
 A design document lives at:
@@ -50,14 +59,28 @@ commissioning issue, or in chat for cross-cutting docs). A ratified
 document is amended IN PLACE; an amendment of a ratified spec posts
 to its ratifying venue.
 
+## DD-first, and the retroactive exception
+
+A design document is written BEFORE its slice's implementation:
+derive → adversarial review → owner ratification → implement
+against the ratified text. A RETROACTIVE DD — back-filled from
+already-decided receipts (owner rulings, probe batteries, a
+predecessor loop) — is a marked exception, never the default: its
+Status line says RETROACTIVE, its verification bar is transcription
+fidelity (every claim traces to a corpus fact), and where the doc
+and the code disagree, the doc is suspect.
+
 ## Content rules
 
 Requirements, design, acceptance cells, probes, gates, residuals —
-and NOTHING else. Sequencing prose, round ledgers, and per-cell
-execution inventories are process artifacts: they live in commit
-messages and the working session's ephemeral documents, never here.
-A design document is bounded to its slice; a cross-slice decision is
-its own document.
+plus the template's sections (conventions-002): the Changelog
+(amendment history, one line per revision), Terminology,
+Non-goals, Interfaces, Alternatives considered, and Open
+questions — and NOTHING else. Sequencing prose, round ledgers,
+and per-cell execution inventories are process artifacts: they
+live in commit messages and the working session's ephemeral
+documents, never here. A design document is bounded to its slice;
+a cross-slice decision is its own document.
 
 ## Legacy
 
@@ -71,4 +94,5 @@ successors follow this format.
 
 - `binding`: 001 (the supplier rule family), 002 (the
   whole-argument-list validator + verdict).
-- `conventions`: 001 (this document).
+- `conventions`: 001 (this document), 002 (the design-doc
+  template).
