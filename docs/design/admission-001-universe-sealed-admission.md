@@ -521,8 +521,9 @@ Batteries: ODSR = `WildcardOnDemandSupplierRungTest` (the
 Universe-predicate cells only); KMX = `WildcardSealedModifierKindMatrixTest`;
 NAR = `NeverAdmittedEntryRoutingTest`; PIM =
 `PermitsIndexSiblingMigrationTest` and
-`PermitsIndexQualifiedMigrationTest`. Cell names are the reference
-battery's; each fixture is derived from the cited cell.
+`PermitsIndexQualifiedMigrationTest`. The cell names below identify
+the cells the design requires; each fixture is derived from the
+shape the cell's name and verdict describe.
 
 | Cell | Battery | Expected verdict |
 |---|---|---|
@@ -546,7 +547,7 @@ battery's; each fixture is derived from the cited cell.
 | `classTargetInImplementsListRetains` | ODSR | retain (D6a step 3) |
 | `wideSeparatedAtInterfaceWalkPins` | ODSR | per D9 (`@` separate token) |
 | cross-file facts-first arm: the parsed permits presence decides on a facts-owned supertype | ODSR | cell to be authored |
-| `interface I extends A implements B`: the extends slice stops at `implements` | ODSR | Universe-level reader cell to be authored (the reference cell asserts the whole-edge predicate, a supplier-predicate concern) |
+| `interface I extends A implements B`: the extends slice stops at `implements` | ODSR | Universe-level reader cell to be authored (a cell of the same shape asserting the whole-edge verdict is a supplier-predicate concern, outside this design) |
 | routing: raw `implementsEntries()`/`extendsEntries()` reads co-occur with the gate | NAR | passes with the gate in place |
 | PIM `@Deprecated` entry replaced by a TYPE_USE-targeted marker | PIM | the gate retains `@Deprecated` entries; the migration cells keep their intent |
 
@@ -555,7 +556,7 @@ A cell that does not fail without the design pins nothing.
 ## Open questions
 
 1. **Where the four-disjunct gate lives.** Compose it Universe-side
-   (this draft's default) or grow the accessors? Either must keep
+   (the design's default) or grow the accessors? Either must keep
    the routing cell (NAR) green (it accepts only the
    `PermitsAstIndex` accessors or an allowlist row, and the
    allowlist entry for the deeper-hierarchy site is affected). The
