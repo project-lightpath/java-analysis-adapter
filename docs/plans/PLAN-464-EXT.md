@@ -32,6 +32,33 @@ Spec: docs/design/admission-002-sealed-admission-non-compiling-input.md
   in-session).** The issue's landing list names the predicate; the
   design reads modifier legality through the D2 matrix alone, which
   leaves it no consumer, so it does not land.
+- **Entry-annotation seam is the binding-model slice's
+  (2026-12-31, in-session).** The model slice (#463) builds the
+  verdict members (`entryAnnotationsProven`,
+  `entriesAnnotationSuspect`) and the name ladder
+  (`bareAnnotationProven`, `sentinelOrOneSegmentImportShaped`,
+  `declaresTopLevelName`). The extension only consumes the verdict
+  and is sequenced behind that slice's merge; the ~150 raw lines
+  leave this estimate.
+- **Sanctioned edits to existing tests (2026-12-31, in-session).**
+  Exactly: the mechanical signature updates in `PermitsAstIndexTest`,
+  `NeverAdmittedEntryRoutingTest` and
+  `PermitsIndexSiblingMigrationTest`; the `@Deprecated` to TYPE_USE
+  marker swap in the two migration classes; and any existing test
+  that pins the all-kind `final` read and fails under the D2 matrix,
+  each named in its RED commit message. No assertion is weakened.
+- **Signature ripple is in scope, one PR (2026-12-31, in-session).**
+  The accessor proof parameter and the `scanner` parameter on
+  `extendsClauseOfFacts` and `backEdgeNames` land with their callers
+  (the Universe sites, `TargetBindingSources`, and the three test
+  files above) as the first behavior-neutral commit, after the
+  model slice merges.
+- **Class-bytes seam (2026-12-31, in-session).** A new
+  `WildcardBinaryLookup` method returns the class bytes, reusing the
+  existing directory and archive lookup (FOUND/ABSENT/UNREADABLE
+  semantics unchanged); a JDK type is read from `jrt:/`; the
+  `PermittedSubclasses` attribute is read with the ASM `ClassReader`
+  already on the classpath; an unreadable class file retains.
 - **Input scope (2026-12-30, in-session).** This extension drops the
   core's compiling-input assumption: source that javac rejects is in
   scope, and each malformed shape is handled by retaining, never by
@@ -42,7 +69,8 @@ Spec: docs/design/admission-002-sealed-admission-non-compiling-input.md
 Reference-tree measurements of the forward-port hunks (raw = with
 javadoc, code = non-blank non-comment), taken BEFORE the no-text
 ruling: the clause-reader and kind-gate rows and part of the consult
-rows shrink. Re-measure at cut.
+rows shrink. Re-measure at cut. The entry-name ladder (~150 raw, ~100 code) is
+the model slice's and is excluded.
 
 | Component | Raw | Code |
 |---|---|---|
@@ -51,17 +79,26 @@ rows shrink. Re-measure at cut.
 | Sealed-edge and superinterface consults (D3–D6, D11) | ~730 | ~375 |
 | Suppliers-side accessibility + any-source helpers | ~200 | ~130 |
 | Clause readers and kind gates (D8, D9) | ~240 | ~135 |
-| Entry-name ladder | ~150 | ~100 |
 | Changed existing methods (D2, D10, D12) | ~250 | ~160 |
 | Entry facts growth (`PermitsAstIndex`) | ~30–50 | ~15–30 |
-| **Production total** | **~1.9k** | **~1.1k** |
+| **Production total** | **~1.75k** | **~1.0k** |
 | Tests (39+1 Universe cells and helpers, the matrix file, test edits) | ~1.4–1.6k | ~1.2k |
-| **Total** | **~3.3–3.5k** | **~2.3k** |
+| **Total** | **~3.15–3.35k** | **~2.2k** |
 
 Both columns exceed the ~2k threshold; sibling slices were budgeted at
 ~1.75k and ~1.1k.
 
 ## Items the plan must settle
+
+Settled by the owner rulings above: the entry-annotation seam, the
+existing-test edits, the signature ripple, the class-bytes seam.
+Items 1 and 2 below assume the extension lands AFTER the
+supplier-predicate slice (#465): the core's Milestone 1 is
+production code that compiles, so the supplier-predicate slice is
+the critical path and this extension is deferred behind it. Under
+that order #465 creates the rung test class and lands
+`anySourceDeclaration`; items 1 and 2 are re-opened for the owner on
+that basis.
 
 1. **Test partition.** The reference `WildcardOnDemandSupplierRungTest`
    is one class of 138 cells: 93 assert through the supplier-lane
@@ -82,33 +119,15 @@ Both columns exceed the ~2k threshold; sibling slices were budgeted at
    own landing, and the parent issue assigns
    `qualifiedBackEdgeCycleRetains` to the cyclic-guard slice while
    `supplierEdgeValid` needs it. Owner rules who lands each.
-3. **Entry-annotation seam ownership.** The design consumes the
-   verdict `entryAnnotationsProven`. Which slice builds the verdict
-   members (`entryAnnotationsProven`, `entriesAnnotationSuspect`) and
-   which the name ladder (`bareAnnotationProven`,
-   `sentinelOrOneSegmentImportShaped`, `declaresTopLevelName`) is
-   UNRESOLVED (no owner ruling is recorded); the ~150 raw-line drop
-   if the binding-model slices own them is likewise unresolved.
-4. **Edits to existing tests** (the zero-edits rule needs each
-   sanctioned): two migration test classes swap `@Deprecated` for a
-   TYPE_USE marker (~57 reference-tree lines); one rung test grows;
-   every main test pinning all-kind `final` is swept.
-5. **Cell seam.** The kind-matrix cell asserts through the
+3. **Cell seam.** The kind-matrix cell asserts through the
    supplier-lane predicate at the reference. Here it asserts at the
    Universe consult, or moves to the supplier-predicate slice. The
    extends-then-`implements` cell becomes a javac parse-error retain
    cell at the clause reader.
-6. **Signature ripple.** `extendsClauseOfFacts` and `backEdgeNames`
-   gain `scanner`, forcing one-line caller edits in methods other
-   slices own; the two `PermitsAstIndex` accessors take the proof
-   parameter, forcing edits at every caller and in
-   `PermitsAstIndexTest`. In scope or sequenced behind them?
-7. **Cut-time checks.** The binding-model verdict signature; the
+4. **Cut-time checks.** The binding-model verdict signature; the
    consumer of each D13 widened member (`isDirectMemberOf` and
-   `samePhysicalFile` trace only to the reference diff); which
-   existing class-file parser reads `PermittedSubclasses` for a
-   classpath-resolved supertype (D6). Corpus findings: ASM
-   `ClassReader` is already in use (`ServiceLoaderProviderClassfile`
+   `samePhysicalFile` trace only to the reference diff). Corpus
+   findings for the class-bytes seam: ASM `ClassReader` is already in use (`ServiceLoaderProviderClassfile`
    reads zip and directory entries of `applicationClasses()` and
    `dependencyClasspath()`), and the Universe reaches the same
    `AnalysisContext` through `scanner.context`; but its lookup
