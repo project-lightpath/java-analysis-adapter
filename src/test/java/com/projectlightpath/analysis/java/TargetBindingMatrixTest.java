@@ -160,6 +160,7 @@ final class TargetBindingMatrixTest {
       cr114|Target|-|an on-demand package's supply is unestablishable
       cr115|Target|java.lang.annotation.Target|the on-demand import supplies
       cr116|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr117|Target|-|distinct on-demand claimants: [p2.Holder.Target, java.lang.annotation.Target]
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1514,6 +1515,14 @@ final class TargetBindingMatrixTest {
       throws IOException {
     assertBinding("cr116", "Target", RESOLVED, true,
         probe("cr116", "Target"));
+  }
+
+  /** CR117: a NON-static member class of the type-on-demand holder is a claimant too (JLS 7.5.2 imports every accessible member type) — javac: reference is ambiguous. */
+  @Test
+  void cr117NonStaticMemberClassOfTheHolderStillCompetes()
+      throws IOException {
+    assertBinding("cr117", "Target", AMBIGUOUS, false,
+        probe("cr117", "Target"));
   }
 
   // ------------------------------------------------------------------
