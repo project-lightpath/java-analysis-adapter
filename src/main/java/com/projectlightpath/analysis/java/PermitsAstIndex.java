@@ -140,7 +140,15 @@ final class PermitsAstIndex {
 
   /** The parsed facts of one compilation unit. */
   record UnitFacts(
-      List<TypeFacts> types, List<ImportFact> imports, boolean parseFailed) {
+      List<TypeFacts> types, List<ImportFact> imports, boolean parseFailed,
+      TargetScopeCollector.TargetScopeFacts scope) {
+    /** The three-arg shape (the test seams). */
+    UnitFacts(List<TypeFacts> types, List<ImportFact> imports,
+        boolean parseFailed) {
+      this(types, imports, parseFailed,
+          TargetScopeCollector.TargetScopeFacts.EMPTY);
+    }
+
     /** The two-arg shape (the test seams). */
     UnitFacts(List<TypeFacts> types, boolean parseFailed) {
       this(types, List.of(), parseFailed);
@@ -275,14 +283,26 @@ final class PermitsAstIndex {
     List<TypeFacts> types = new ArrayList<>();
     List<ImportFact> imports = new ArrayList<>();
     boolean anyTree = false;
+    TargetScopeCollector.TargetScopeFacts scope =
+        TargetScopeCollector.TargetScopeFacts.EMPTY;
     for (CompilationUnitTree cut : parsed) {
       anyTree = true;
       collect(cut, trees, source, collector, types);
       for (ImportTree imp : cut.getImports()) {
         imports.add(importFact(imp, trees, cut, collector, source));
       }
+      // Any javac ERROR diagnostic degrades the scope facts: a unit
+      // that does not parse cleanly was reshaped by javac's recovery
+      // (imports dropped after a stray statement or a type, an
+      // erroneous package clause, a BOM) in ways no per-shape sentinel
+      // can enumerate — the @Target binding abstains, never decides.
+      scope = collector.getDiagnostics().stream().anyMatch(
+          d -> d.getKind() == Diagnostic.Kind.ERROR)
+          ? TargetScopeCollector.TargetScopeFacts.DEGRADED
+          : TargetScopeCollector.collect(cut);
     }
-    return new UnitFacts(List.copyOf(types), List.copyOf(imports), !anyTree);
+    return new UnitFacts(List.copyOf(types), List.copyOf(imports),
+        !anyTree, scope);
   }
 
   /**
