@@ -583,8 +583,9 @@ final class TargetBindingSources {
   }
 
   /**
-   * The enclosing type's supertype: a package-qualified name resolves
-   * directly; a simple name resolves per JLS 6.4.1 precedence — a
+   * The enclosing type's supertype: a qualified name resolves by its
+   * leading identifier (qualifiedSuperclass); a simple name resolves
+   * per JLS 6.4.1 precedence — a
    * member type of an enclosing class (or a same-CU top-level type),
    * a single-type/single-static import, the unit's own package, then
    * the on-demand imports. The binaryPrefix is the RESOLVED type
@@ -599,9 +600,58 @@ final class TargetBindingSources {
       return SuperclassResolution.NONE;
     }
     if (name.contains(".")) {
-      return noneForJdk(resolvedByFqn(index, name));
+      return qualifiedSuperclass(index, unit, ownerType, name);
     }
     return noneForJdk(simpleSuperclass(index, unit, ownerType, name));
+  }
+
+  /**
+   * A qualified supertype name (JLS 6.5.2): its leading identifier is a
+   * TYPE when a type of that simple name is in scope (the simple-name
+   * chain; a JDK type in scope obscures a same-named package and is
+   * undecidable here), else a package name, so the whole name is a
+   * package-qualified FQN. Every further segment is a DECLARED member
+   * type of the one before; a miss withholds.
+   */
+  private static SuperclassResolution qualifiedSuperclass(
+      TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
+      PermitsAstIndex.TypeFacts ownerType, String name) {
+    int dot = name.indexOf('.');
+    String lead = name.substring(0, dot);
+    SuperclassResolution scope =
+        simpleSuperclass(index, unit, ownerType, lead);
+    if (scope == SuperclassResolution.NONE) {
+      return jdkSuppliesOnDemand(unit, lead)
+          ? SuperclassResolution.UNESTABLISHABLE
+          : noneForJdk(resolvedByFqn(index, name));
+    }
+    if (scope.facts() == null) {
+      return SuperclassResolution.UNESTABLISHABLE;
+    }
+    PermitsAstIndex.UnitFacts facts = scope.facts().facts();
+    String path = scope.facts().binaryPrefix();
+    for (String segment : name.substring(dot + 1).split("\\.", -1)) {
+      path = path + "." + segment;
+      if (!declaresType(facts.types(), path)) {
+        return SuperclassResolution.UNESTABLISHABLE;
+      }
+    }
+    return resolvedMember(facts, path);
+  }
+
+  /**
+   * A walked type as a superclass: a NESTED type that itself names a
+   * supertype inherits member types the supply does not follow, so it
+   * withholds rather than fall through to a weaker rung.
+   */
+  private static SuperclassResolution resolvedMember(
+      PermitsAstIndex.UnitFacts facts, String fqn) {
+    PermitsAstIndex.TypeFacts type = typeDeclarationOf(facts.types(), fqn);
+    if (type == null || (type.nesting() != PermitsAstIndex.Nesting.TOP_LEVEL
+        && namesSupertype(type))) {
+      return SuperclassResolution.UNESTABLISHABLE;
+    }
+    return SuperclassResolution.resolved(new SuperclassFacts(facts, fqn));
   }
 
   /**
@@ -951,7 +1001,7 @@ final class TargetBindingSources {
     if (untrusted(facts)) {
       return SuperclassResolution.UNESTABLISHABLE;
     }
-    return SuperclassResolution.resolved(new SuperclassFacts(facts, fqn));
+    return resolvedMember(facts, fqn);
   }
 
   /**
