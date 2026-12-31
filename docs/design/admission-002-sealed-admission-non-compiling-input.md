@@ -31,8 +31,11 @@ fallback lane declines on blindness)
   step 2 reads the matrix on siblings and retains on any unreadable
   declaration of the unit; the inference fixture states a sealed type with no
   permits clause; the record and enum cells rewritten. The drop of
-  the `declaresRecordOrEnum` predicate (formerly in D9 and Interfaces) is Open
-  question 1 — CodeRabbit review findings.
+  the `declaresRecordOrEnum` predicate (formerly in D9 and Interfaces) is dropped
+  (rev 4) — CodeRabbit review findings.
+- rev 4 (2026-12-31): the `declaresRecordOrEnum` predicate, named in the
+  issue's landing list, is dropped — it has no consumer: owner ruling
+  in-session.
 
 ## Context
 
@@ -700,11 +703,7 @@ A cell that does not fail without the design pins nothing.
 
 ## Open questions
 
-1. Whether the `declaresRecordOrEnum` predicate named in the issue's
-   landing list still lands. The design reads modifier legality
-   through the D2 matrix alone, which leaves it no consumer;
-   landing it with no consumer is declined unless the owner rules
-   otherwise or the supplier-predicate slice cites a consumer.
+None.
 
 ## Residuals
 

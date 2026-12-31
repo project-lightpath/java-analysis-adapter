@@ -28,6 +28,10 @@ Spec: docs/design/admission-002-sealed-admission-non-compiling-input.md
   `sliceContainsWildcard`, `nearestPreKeywordTokenIsAt`, the
   permits-slice helpers, the textual arms of `declaresNonSealed`
   and `isAnnotationType`, `preparedHeaderOf`) are NOT ported.
+- **`declaresRecordOrEnum` dropped, no consumer (2026-12-31,
+  in-session).** The issue's landing list names the predicate; the
+  design reads modifier legality through the D2 matrix alone, which
+  leaves it no consumer, so it does not land.
 - **Input scope (2026-12-30, in-session).** This extension drops the
   core's compiling-input assumption: source that javac rejects is in
   scope, and each malformed shape is handled by retaining, never by
@@ -99,12 +103,7 @@ Both columns exceed the ~2k threshold; sibling slices were budgeted at
    slices own; the two `PermitsAstIndex` accessors take the proof
    parameter, forcing edits at every caller and in
    `PermitsAstIndexTest`. In scope or sequenced behind them?
-7. **`declaresRecordOrEnum` dropped (owner decision pending).** The
-   design reads modifier legality through the D2 matrix alone, which
-   leaves the predicate no consumer; the issue's landing list names
-   it. Landing it with no consumer is declined unless the owner
-   rules otherwise or the supplier-predicate slice cites one.
-8. **Cut-time checks.** The binding-model verdict signature; the
+7. **Cut-time checks.** The binding-model verdict signature; the
    consumer of each D13 widened member (`isDirectMemberOf` and
    `samePhysicalFile` trace only to the reference diff); which
    existing class-file parser reads `PermittedSubclasses` for a
