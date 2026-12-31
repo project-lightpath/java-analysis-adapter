@@ -578,10 +578,12 @@ the inherited member-type and field rungs falls through to the weaker
 rungs where javac binds the inherited member — a multi-level chain
 (the superclass itself extends another type), a class owner's
 `implements` clauses, an interface owner's superinterfaces after the
-first, a superclass reference qualified by a nested type. A4's E5
-default (UNPROVEN on any unfollowed clause) is the routed policy; the
-static-import holders (cr77-cr81) and the type-parameter rung (cr82)
-already follow it.
+first, a superclass reference qualified by a nested type (including a
+package-looking qualifier that a type in scope obscures: `extends
+q.Base` beside a class `p.q`, JLS 6.4.2). A4's E5 default (UNPROVEN on
+any unfollowed clause) is the routed policy; the static-import holders
+(cr77-cr81) and the type-parameter rung (cr82) already follow it, the
+inherited member-type and field rungs do not yet.
 
 Accepted limits:
 

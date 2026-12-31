@@ -41,9 +41,10 @@ final class TargetBindingSources {
   /**
    * The on-demand rung: {@code java.lang.annotation} supplies the real
    * binding directly (t07/t16); a walked scan-owned package supplies
-   * its own declarations (t08a/e09), ≥2 claimants AMBIGUOUS
-   * (t08b/e09b); an unwalked package's supply is UNPROVEN (t09 — the
-   * sole scan-vs-javac divergence cell).
+   * its own PUBLIC top-level declarations (t08a/e09), a
+   * static-on-demand import its holder's accessible static member
+   * types, ≥2 claimants AMBIGUOUS (t08b/e09b); an unwalked package's
+   * supply is UNPROVEN (t09 — the sole scan-vs-javac divergence cell).
    */
   static TargetBindingResolver.Binding onDemandClaim(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
@@ -59,7 +60,7 @@ final class TargetBindingSources {
       }
       if (fact.staticImport() && fact.onDemand()) {
         // A static-on-demand import supplies member TYPES (JLS
-        // 7.5.4): `import static p2.Outer.*;` makes Outer's public
+        // 7.5.4): `import static p2.Outer.*;` makes Outer's accessible
         // static nested types visible as on-demand claimants.
         anyOnDemand = true;
         if (staticOnDemandTypeSupply(index, fact, spelling,
@@ -102,7 +103,7 @@ final class TargetBindingSources {
         "no claimant in any rung");
   }
 
-  /** A holder's public-static member supply state. */
+  /** A holder's accessible-static member supply state. */
   enum MemberSupply { DECLARES, NO_CLAIM, UNWALKED }
 
   /**
@@ -225,7 +226,8 @@ final class TargetBindingSources {
   /**
    * The static-on-demand TYPE supply arm of the on-demand rung: the
    * walked supplier's own nested type matching the spelling claims
-   * (only when PUBLIC and STATIC — see accessibleStaticMemberType);
+   * (only an ACCESSIBLE STATIC member type — see
+   * accessibleStaticMemberType);
    * the REAL enum is known a priori — an enum that declares no
    * nested types, its member-type supply is decisively EMPTY, never
    * unestablishable; an unwalked, parse-failed, or degraded
@@ -269,7 +271,7 @@ final class TargetBindingSources {
    * The static-on-demand rung: the imported TYPE's members supply the
    * name — the real enum directly (only for constants it declares), a
    * walked user type against its parsed members (only the NAMED type's
-   * own public-static fields); claimants are ACCUMULATED across
+   * own accessible static fields); claimants are ACCUMULATED across
    * all static-on-demand imports (≥2 distinct → AMBIGUOUS); an
    * unwalked, parse-failed, or degraded supplier makes the supply
    * UNPROVEN.
@@ -377,7 +379,10 @@ final class TargetBindingSources {
    * Java syntax) — both are unestablishable, never a single claimant.
    * The package's files are placed by {@code filesInPackage} (javac
    * facts for a package clause the scanner's text capture misses) and
-   * each is read once per scanner (the unit facts are memoized).
+   * each is read once per scanner (the unit facts are memoized); an
+   * unparseable file that javac may place in the package but the
+   * scanner cannot ({@code unplaceableSiblings}) is read by the same
+   * unreadable test.
    */
   private static PackageSupply packageSupply(
       TargetBindingScanIndex index, String packageName,
@@ -527,15 +532,17 @@ final class TargetBindingSources {
       PermitsAstIndex.UnitFacts facts, String binaryPrefix) {}
 
   /**
-   * The superclass resolution's three states: RESOLVED (walked
-   * facts), NONE (no supertype, or a simple name no scope supplies),
-   * or UNESTABLISHABLE — the supertype is named but the scan cannot
+   * The superclass resolution's states: RESOLVED (walked facts), NONE
+   * (no supertype, or a simple name no scope supplies), or
+   * UNESTABLISHABLE — the supertype is named but the scan cannot
    * decide it (an unwalked explicit or on-demand supplier, a poisoned
-   * or conflicting name, a static-import supplier). The inherited rungs
-   * WITHHOLD on unestablishable (UNPROVEN), never fall through to a
-   * weaker rung: the innermost scope's inherited member beats the
-   * imports, so an undecidable inheritance poisons the resolution
-   * (the t30 discipline).
+   * or conflicting name, a static-import supplier, a walked on-demand
+   * supplier that competes with a JDK type of the same name). The
+   * inherited rungs WITHHOLD on unestablishable (UNPROVEN), never fall
+   * through to a weaker rung: the innermost scope's inherited member
+   * beats the imports, so an undecidable inheritance poisons the
+   * resolution (the t30 discipline). JDK is the internal marker of an
+   * explicit JDK name; it never leaves superclassFactsOf.
    */
   private record SuperclassResolution(
       SuperclassFacts facts, boolean unestablishable) {
@@ -729,8 +736,9 @@ final class TargetBindingSources {
    * The on-demand supertype supply: a walked package's PUBLIC
    * top-level declarations resolve (repeated imports of one package
    * are one supplier; two distinct suppliers are javac-ambiguous); an
-   * unwalked user package, and a static-on-demand supplier that
-   * declares the name or cannot be read, withhold.
+   * unwalked user package, a static-on-demand supplier that
+   * declares the name or cannot be read, and a walked supplier beside
+   * a JDK supplier of the same simple name (javac-ambiguous), withhold.
    */
   private static SuperclassResolution onDemandSuperclass(
       TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
@@ -918,8 +926,9 @@ final class TargetBindingSources {
    * Whether a unit's scope facts cannot be trusted: its parse failed
    * (no tree at all) or its scope collection degraded (a failed walk or
    * any javac syntax error). The single predicate the unit gate, the
-   * static-import holder and supplier arms, and the walked-superclass
-   * arms withhold on; the qualifier walk ({@code typeWalked}) reads
+   * package placement and supply, the static-import holder and
+   * supplier arms, and the walked-superclass arms withhold on; the
+   * qualifier walk ({@code typeWalked}) reads
    * {@code types()} without it, which can only yield a not-real claim
    * for a qualifier shape javac rejects (plan §7).
    */
