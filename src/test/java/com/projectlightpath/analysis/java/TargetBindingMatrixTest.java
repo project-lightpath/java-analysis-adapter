@@ -125,7 +125,7 @@ final class TargetBindingMatrixTest {
       cr79|Target|-|an on-demand package's supply is unestablishable
       cr80|TYPE_USE|-|a static-on-demand supplier's supply is unestablishable
       cr81|Target|p2.Sub.Target|the on-demand import supplies
-      cr82|Target|-|the type parameter of p.MarkHolder is unestablishable
+      cr82|Target|-|the owner p.MarkHolder has an unfollowed supertype clause
       cr83|Target|p.Target|the same-package top-level declaration claims
       cr84|Target|p.Target|the same-package top-level declaration claims
       cr85|Target|p.Base.Target|the single-level inherited member type

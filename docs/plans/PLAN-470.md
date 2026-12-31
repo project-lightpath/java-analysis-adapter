@@ -11,7 +11,7 @@ Spec of record: `docs/design/binding-001-supplier-rule-family.md`
 | R2 | A class, enum, or record owner with any `implements` clause (with or without `extends`) yields UNPROVEN unless every clause name resolves to no supply. |
 | R3 | An interface owner's superinterfaces after the first follow R2's rule. |
 | R4 | A clause name resolves to "no supply" only when it is a `java.lang` or `java.lang.annotation` public top-level type, or a walked type that declares no member of the spelling in the rung's namespace (any access) and names no supertype. |
-| R5 | An unwalked or unestablishable clause name yields UNPROVEN. Any other JDK type (`java.io.Serializable`, `java.util.*`) is unestablishable. The presence of a first clause is read through `namesSupertype`, never through the derived name. |
+| R5 | An unwalked or unestablishable clause name yields UNPROVEN. Any other JDK type (`java.io.Serializable`, `java.util.*`) is unestablishable. An entry that names no type withholds. |
 | R6 | A first-level supertype that claims the spelling still yields RESOLVED (claim beats withhold), also when a sibling clause names a supertype. |
 | R7 | The member-type rung and the field rung share one decision; the rung supplies only its namespace predicate (member type: `declaresType`; field: `fieldNames()`). A field never hides a member type, and the reverse. |
 | R8 | `binding-001` is amended in place: the p25 row (javac-invalid, code withholds), the `import java.lang.*` sentence (decided absence is correct), and the multi-level residual (now withheld). |
@@ -23,7 +23,8 @@ Spec of record: `docs/design/binding-001-supplier-rule-family.md`
   Helpers shared with other rungs (`packageSupply`, `typeDeclarationOf`, `declaresType`, `enclosingChain`) widen to package-private and stay in place.
   The move is behavior-identical and lands as its own REFACTOR commit before RED.
 - One entry point replaces the two `...ForOwner` methods: `claimForOwner(scanner, unit, owner, spelling, Rung)` with `Rung {MEMBER_TYPE, FIELD}`. `TargetBindingLadder` has two call sites to update.
-- `superclassFactsOf` takes the clause name as a parameter. A sibling accessor lists the remaining clause spellings through the same never-admitted accessors.
+- `superclassFactsOf` takes the clause name as a parameter. The sibling clauses are the owner's `implements` entries (an interface owner: the entries after the first); each resolves through the same precedence chain as the first-level name.
+- The `cr82` CONTRACT evidence phrase changes to the new withhold's phrase: the outcome stays UNPROVEN, and the unfollowed `implements` clause is now the first reason (an inherited member type beats a type parameter, cr42). This one edit to an existing row is sanctioned by this plan.
 - Decision order at the rung: unestablishable first-level supply → first-level claim → sibling clauses and first-level chain (R1-R5) → null.
 - Lint: the extraction lowers the `TargetBindingSources` WMC/ATFD/CC. The two baseline rows are re-derived at the measured lower values (the fingerprint embeds the metrics); the new class is measured and baselined only if a rule fires.
 
@@ -76,7 +77,7 @@ The same-package and cross-package variants of cr151 and cr152 are rows of one p
 
 | mutant | killed by |
 |--------|-----------|
-| sibling check skipped | cr152, cr154 |
+| sibling check skipped | cr152, cr154, cr167 |
 | sibling scan stops at index 1 | cr153 |
 | only the first `implements` entry checked | cr171 |
 | kind guard limited to CLASS | cr155, cr156 |
@@ -87,9 +88,7 @@ The same-package and cross-package variants of cr151 and cr152 are rows of one p
 | claim-beats-withhold order swapped | cr157, cr165 |
 | non-`java.lang` JDK clause treated as no supply | cr160 |
 | `java.lang` clause withholds | cr158 |
-| walked empty clause withholds | cr159 |
-| enclosing declared claim wins over the owner's inherited rung | cr167 |
-| outer claim withheld without a sibling clause | cr168 |
+| walked empty clause withholds | cr159, cr168 |
 | field rung not wired | cr161, cr162 |
 
 ## Gates

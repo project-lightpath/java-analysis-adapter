@@ -41,9 +41,8 @@ final class TargetBindingLadder {
     for (String owner : chain.subList(1, chain.size())) {
       claim = scopeChainClaimForOwner(unit, owner, spelling);
       if (claim == null) {
-        claim = TargetBindingInheritedRungs
-            .inheritedMemberTypeClaimForOwner(scanner, unit, owner,
-                spelling);
+        claim = TargetBindingInheritedRungs.claimForOwner(scanner, unit, owner,
+            spelling, TargetBindingInheritedRungs.Rung.MEMBER_TYPE);
       }
       if (claim == null) {
         claim = typeParameterClaimForOwner(unit, owner, spelling);
@@ -98,8 +97,9 @@ final class TargetBindingLadder {
       if (claim != null) {
         return claim;
       }
-      claim = TargetBindingInheritedRungs.inheritedFieldClaimForOwner(
-          scanner, unit, owner, spelling);
+      claim = TargetBindingInheritedRungs.claimForOwner(
+          scanner, unit, owner, spelling,
+          TargetBindingInheritedRungs.Rung.FIELD);
       if (claim != null) {
         return claim;
       }

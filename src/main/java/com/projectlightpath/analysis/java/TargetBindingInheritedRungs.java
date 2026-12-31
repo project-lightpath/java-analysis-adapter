@@ -15,40 +15,82 @@ import java.util.Set;
  */
 final class TargetBindingInheritedRungs {
 
+  /** The namespace an inherited consult claims in; hiding is per namespace (JLS 8.3, 8.5). */
+  enum Rung {
+    MEMBER_TYPE("member types"),
+    FIELD("fields");
+
+    private final String noun;
+
+    Rung(String noun) {
+      this.noun = noun;
+    }
+  }
+
   /**
-   * The per-owner single-level inherited MEMBER-TYPE claim: the
-   * direct member types of the owner's supertype (its extends-clause
-   * superclass, or an interface's first superinterface) that are
-   * INHERITED — never private, package-private only within the
-   * package (JLS 8.2) — the FLPATH-5124 bounds (single level only).
-   * An unestablishable supertype supply WITHHOLDS (UNPROVEN) — the
-   * innermost scope's inherited member beats the imports, so an
-   * undecidable inheritance poisons the resolution.
+   * The per-owner inherited claim in one namespace. The first-level
+   * supertype (an extends-clause superclass, or an interface's first
+   * superinterface) is followed: its INHERITED members claim — never
+   * private, package-private only within the package (JLS 8.2). Every
+   * clause beyond it is NOT followed — a sibling clause (an implements
+   * entry, a later superinterface) and a first-level supertype that
+   * names its own supertype — so such a clause WITHHOLDS (UNPROVEN)
+   * unless it provably supplies nothing: the innermost scope's
+   * inherited member beats the imports, so an undecidable inheritance
+   * poisons the resolution. An unestablishable supertype supply
+   * withholds the same way.
    */
-  static TargetBindingResolver.Binding inheritedMemberTypeClaimForOwner(
+  static TargetBindingResolver.Binding claimForOwner(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
-      String owner, String spelling) {
-    PermitsAstIndex.TypeFacts ownerType = TargetBindingSources.typeDeclarationOf(
-        unit.types(), owner);
-    if (ownerType == null || supertypeNameOf(ownerType) == null) {
+      String owner, String spelling, Rung rung) {
+    PermitsAstIndex.TypeFacts ownerType =
+        TargetBindingSources.typeDeclarationOf(unit.types(), owner);
+    if (ownerType == null) {
       return null;
     }
-    SuperclassResolution superclass =
-        superclassFactsOf(
-            TargetBindingScanIndex.indexOf(scanner), unit, ownerType);
-    if (superclass.unestablishable()) {
-      return new TargetBindingResolver.Binding(
-          TargetBindingResolver.Outcome.UNPROVEN, null, false,
-          "the owner " + owner + " has an unestablishable"
-              + " superclass supply — the inherited member types"
-              + " are undecidable");
+    TargetBindingScanIndex index = TargetBindingScanIndex.indexOf(scanner);
+    String first = supertypeNameOf(ownerType);
+    if (first != null) {
+      SuperclassResolution superclass =
+          superclassFactsOf(index, unit, ownerType, first);
+      if (superclass.unestablishable()) {
+        return withheld(owner, rung, "an unestablishable superclass supply");
+      }
+      TargetBindingResolver.Binding claim = rung == Rung.FIELD
+          ? fieldClaim(unit, superclass, spelling)
+          : memberTypeClaim(unit, superclass, spelling);
+      if (claim != null) {
+        return claim;
+      }
+      if (superclass.facts() != null
+          && namesSupertype(superclass.facts())
+          && !declares(rung, superclass.facts(), spelling)) {
+        return withheld(owner, rung, "an unfollowed supertype clause");
+      }
     }
+    return siblingClauseUnfollowed(index, unit, ownerType, rung, spelling)
+        ? withheld(owner, rung, "an unfollowed supertype clause") : null;
+  }
+
+  private static TargetBindingResolver.Binding withheld(String owner,
+      Rung rung, String reason) {
+    return new TargetBindingResolver.Binding(
+        TargetBindingResolver.Outcome.UNPROVEN, null, false,
+        "the owner " + owner + " has " + reason + " — the inherited "
+            + rung.noun + " are undecidable");
+  }
+
+  /** The member types of the first-level supertype that the owner inherits (JLS 6.5.5.1). */
+  private static TargetBindingResolver.Binding memberTypeClaim(
+      PermitsAstIndex.UnitFacts unit, SuperclassResolution superclass,
+      String spelling) {
     if (superclass.facts() == null) {
       return null;
     }
     String member = superclass.facts().binaryPrefix() + "." + spelling;
-    PermitsAstIndex.TypeFacts memberType = TargetBindingSources.typeDeclarationOf(
-        superclass.facts().facts().types(), member);
+    PermitsAstIndex.TypeFacts memberType =
+        TargetBindingSources.typeDeclarationOf(
+            superclass.facts().facts().types(), member);
     if (memberType != null
         && inheritableMemberType(superclass.facts().facts().types(),
             memberType, samePackage(unit, superclass))) {
@@ -60,32 +102,10 @@ final class TargetBindingInheritedRungs {
     return null;
   }
 
-  /**
-   * The per-owner single-level inherited FIELD claim (m09/e12): the
-   * INHERITED fields of the owner's supertype — never private
-   * (cr5), package-private only within the package (JLS 8.2). The
-   * declaring @interface never reaches here (an @interface has no
-   * extends clause). An unestablishable supertype supply WITHHOLDS
-   * (UNPROVEN).
-   */
-  static TargetBindingResolver.Binding inheritedFieldClaimForOwner(
-      SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
-      String owner, String spelling) {
-    PermitsAstIndex.TypeFacts ownerType = TargetBindingSources.typeDeclarationOf(
-        unit.types(), owner);
-    if (ownerType == null || supertypeNameOf(ownerType) == null) {
-      return null;
-    }
-    SuperclassResolution superclass =
-        superclassFactsOf(
-            TargetBindingScanIndex.indexOf(scanner), unit, ownerType);
-    if (superclass.unestablishable()) {
-      return new TargetBindingResolver.Binding(
-          TargetBindingResolver.Outcome.UNPROVEN, null, false,
-          "the owner " + owner + " has an unestablishable"
-              + " superclass supply — the inherited fields are"
-              + " undecidable");
-    }
+  /** The fields of the first-level supertype that the owner inherits (m09/e12). */
+  private static TargetBindingResolver.Binding fieldClaim(
+      PermitsAstIndex.UnitFacts unit, SuperclassResolution superclass,
+      String spelling) {
     if (superclass.facts() == null) {
       return null;
     }
@@ -107,6 +127,61 @@ final class TargetBindingInheritedRungs {
       }
     }
     return null;
+  }
+
+  /** Whether the walked type declares the spelling in the rung's namespace, any access: a declaration hides the inherited members of that name. */
+  private static boolean declares(Rung rung, SuperclassFacts type,
+      String spelling) {
+    if (rung == Rung.MEMBER_TYPE) {
+      return TargetBindingSources.declaresType(type.facts().types(),
+          type.binaryPrefix() + "." + spelling);
+    }
+    TargetScopeFacts.TypeParamsAndFields fields =
+        TargetBindingSources.typeFactsOf(type.facts().scope(),
+            type.binaryPrefix());
+    return fields != null && fields.fieldNames().contains(spelling);
+  }
+
+  /** Whether the walked type's declaration spells any extends/implements clause. */
+  private static boolean namesSupertype(SuperclassFacts type) {
+    PermitsAstIndex.TypeFacts declaration =
+        TargetBindingSources.typeDeclarationOf(type.facts().types(),
+            type.binaryPrefix());
+    return declaration != null
+        && TargetBindingSources.namesSupertype(declaration);
+  }
+
+  /**
+   * Whether a clause beyond the first-level supertype can supply the
+   * spelling undecidably: an entry that names no type, an
+   * unestablishable one, or a walked one that declares the spelling or
+   * names a supertype. A JDK type of java.lang or java.lang.annotation,
+   * and a walked type that declares nothing and names no supertype,
+   * supply nothing.
+   */
+  private static boolean siblingClauseUnfollowed(
+      TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
+      PermitsAstIndex.TypeFacts ownerType, Rung rung, String spelling) {
+    List<PermitsAstIndex.SupertypeEntry> entries =
+        ownerType.implementsEntries();
+    if (ownerType.kind() == com.sun.source.tree.Tree.Kind.INTERFACE
+        && !entries.isEmpty()) {
+      entries = entries.subList(1, entries.size());
+    }
+    for (PermitsAstIndex.SupertypeEntry entry : entries) {
+      if (!entry.extractable()) {
+        return true;
+      }
+      SuperclassResolution clause =
+          superclassFactsOf(index, unit, ownerType, entry.spelling());
+      if (clause.unestablishable()
+          || (clause.facts() != null
+              && (declares(rung, clause.facts(), spelling)
+                  || namesSupertype(clause.facts())))) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** The superclass's parsed facts plus its binary prefix. */
@@ -155,11 +230,7 @@ final class TargetBindingInheritedRungs {
    */
   private static SuperclassResolution superclassFactsOf(
       TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
-      PermitsAstIndex.TypeFacts ownerType) {
-    String name = supertypeNameOf(ownerType);
-    if (name == null) {
-      return SuperclassResolution.NONE;
-    }
+      PermitsAstIndex.TypeFacts ownerType, String name) {
     if (name.contains(".")) {
       return qualifiedSuperclass(index, unit, ownerType, name);
     }
