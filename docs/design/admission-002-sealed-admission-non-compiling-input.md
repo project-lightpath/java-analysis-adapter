@@ -1,7 +1,6 @@
 # The Universe's Sealed-Hierarchy Admission — Non-Compiling-Input Extension (#464)
 
-Status: DRAFT — the extension to admission-001
-(owner ratification pending on issue #464)
+Status: DRAFT (owner ratification pending on issue #464)
 Deciders: @jordigilh
 References: admission-001 (the core this extends), issue
 #464, issue #428 (the parent; its comment-recorded owner rulings),
@@ -13,18 +12,27 @@ fallback lane declines on blindness)
 
 ## Changelog
 
-- rev 2 (2026-12-31): D2 requires exactly one legal modifier (record and
-  enum rows included); D3 item 4 and D6 step 4 route classpath
-  supertypes through the classpath-supertype rule (class bytes of a
-  JDK type from `jrt:/`); D7 step 5 checks every permits entry's
-  modifier and blindness; cell fixtures isolate the cited condition —
-  CodeRabbit review findings and owner ruling in-session.
 - rev 1 (2026-12-30): split out of admission-001 rev 2 — the full
   per-shape design (modifier matrix, per-target gates,
   never-admitted entries, permits admission), kept as the extension
   for input that does not compile or is not production-shaped;
   the fresh-eyes review's findings applied — owner direction
   in-session.
+- rev 2 (2026-12-31): D2 requires exactly one legal modifier (a record or
+  enum: none illegal); D3 item 4 and D6 step 4 route classpath
+  supertypes through the classpath-supertype rule (class bytes of a
+  JDK type from `jrt:/`); D7 step 5 checks every permits entry's
+  modifier and blindness; cell fixtures isolate the cited condition —
+  CodeRabbit review findings and owner ruling in-session.
+- rev 3 (2026-12-31): one modifier rule — the prefix's legality is
+  read through the D2 matrix alone (no `declaresRecordOrEnum`
+  disjunct); D2 gains the receipt that the rule loses a correct
+  DEFINITE on compiling input only on a render collision; D6 step 2 and D6a step 6 aligned; D7
+  step 2 reads the matrix on siblings and retains on any unreadable
+  declaration of the unit; the inference fixture states a sealed type with no
+  permits clause; the record and enum cells rewritten. The drop of
+  the `declaresRecordOrEnum` predicate (formerly in D9 and Interfaces) is Open
+  question 1 — CodeRabbit review findings.
 
 ## Context
 
@@ -71,7 +79,7 @@ compact source file, or the index and the text extraction disagree
 on the file's declarations) is BLIND. A blind declaration retains
 (DD-002: decline on blindness). The extension adds no text
 read; reused bodies that carry a textual arm are reached only after
-the blind retain (D4 step 1, D6a step 2).
+the blind retain (D4 step 1, D6 step 1, D6a step 2, D7 steps 2 and 5).
 
 The core assumes production code that already compiles. This
 extension drops that assumption and handles each malformed shape —
@@ -92,9 +100,10 @@ modifier read per-kind.
 - **Supertype** — a resolved type named by the prefix's extends or
   implements clause.
 - **Edge** — one prefix→supertype link.
-- **Admission** — the verdict that an edge is legal: the supertype
-  is sealed, the prefix is a permitted subtype of it, and the
-  prefix carries a legal modifier.
+- **Admission** — the verdict that an edge is legal: over a sealed
+  supertype, the prefix is a permitted subtype of it and carries a
+  legal modifier; over any other supertype, no sealed rule is
+  violated.
 - **Retain** — the fail-closed verdict (`false`): the supplier
   stays POSSIBLE. The safe direction; never an error.
 - **Facts** — the `TypeFacts` the index holds for one declaration.
@@ -108,19 +117,24 @@ modifier read per-kind.
 - **Entry-annotation proof** — the binding-model verdict (binding-002)
   that a supertype-entry annotation is a provably legal TYPE_USE
   annotation. Consumed here, never re-derived.
+- **Sibling** — a declaration in the sealed type's file whose
+  supertype clause names and resolves to it (a direct subtype).
+- **Flip** — the same-unit inference returns retain for the whole
+  file.
 - **Permits-omitted inference** — a same-compilation-unit sealed
   type that omits `permits` permits every direct subtype in the
   unit (JLS 8.1.6); not valid across files.
-- **Directional consult** — an admission asked from the SUBTYPE's
-  side only (the supplier lane never walks the supertype's
-  permitted list outward).
+- **Directional consult** — an admission that decides ONE prefix:
+  the supertype's permitted list is read only to validate the clause
+  and locate the prefix, never to admit a different subtype.
 
 ## The design
 
 ### D1. Verdict polarity
 
 Every ADMISSION predicate (D3–D7) returns `true` only when it can
-PROVE the edge legal. `false` means retain. No admission predicate
+PROVE the edge legal, by the checks this design specifies (the
+Residuals list what it does not cover). `false` means retain. No admission predicate
 returns `true` because a check was skipped: a blind declaration, a
 parse error in the header window, a missing declaration, or an
 unreadable fact returns `false`. The gate predicates (D9, D10)
@@ -130,7 +144,7 @@ invert the polarity where noted: `true` there means retain
 A new gate may only add retains, never admissions. A consult that
 reads a declaration's facts and finds none (blind) or finds header
 parse errors retains; this holds for the prefix as well as the
-supertype and target.
+supertype, the target, and every sibling and permits entry it reads.
 
 ### D2. The per-kind modifier matrix
 
@@ -148,23 +162,49 @@ returns `false` before the kind check when it fails:
 | unknown / not uniquely declared | — | `false` |
 
 A blind declaration never reaches this read: the consults retain
-first (D4 step 1, D6a step 2, D7 step 5), so the reader's own
+first (D4 step 1, D6 step 1, D6a step 2, D7 steps 2 and 5), so the reader's own
 textual arm is unreachable from the supplier lane.
 
 `final` is accepted for classes and records only. The reader is
-shared with the occurrence and sibling lanes, so the matrix is a
-main-shared behaviour: `final` is not a legal modifier for an
-interface or an enum.
-The prefix-side modifier requirement in `sealedSuperinterfaceAdmits`
-ORs the matrix with `declaresRecordOrEnum` (a declaration-start
-read) because the matrix reads by declared name and returns `false`
-when the unique-declaration lookup fails; the two are not
-redundant.
+shared with the occurrence and sibling lanes: `final` is not a legal
+modifier for an interface or an enum.
+
+Modifier legality is read through this matrix alone — for the
+prefix at D4 step 4b, D5, D6 step 2 and D6a step 6, and for a
+sibling or permits entry at D7 steps 2 and 5 — with no disjunct that
+could turn a `false` into a `true`. A failed unique-declaration
+lookup reads `false`, which retains wherever the modifier is
+consulted (D1).
+
+That loses a correct DEFINITE on compiling input only on a render
+collision (javac 17.0.21.1 probes). The matrix result is consumed only against a sealed target.
+javac rejects every local type that extends a sealed type — a local
+class, record or interface ("local classes must not extend sealed
+classes"), a local enum ("class is not allowed to extend sealed
+class … not listed in its permits clause") — so the prefix is not
+local. The lookup is keyed by the declared name (the binary-style
+render), so for a non-local declaration it fails over a duplicate of
+that name, which javac rejects (`duplicate class: p.R`; nested:
+`record R is already defined in class A`; a nested `A.B` beside a
+top-level `A$B`: `duplicate class: A.B`), or over a render
+collision: a local type's `$`-ordinal render can equal a
+literal-`$` top-level name (top-level `A$1B` beside a local `B` in
+`A`) and still compile. The colliding non-local type can be a legal
+prefix; it retains. That is the only correct DEFINITE this rule
+loses on compiling input (Residuals). For a sibling or permits entry
+the declaration is in hand: the same rows apply without a lookup.
+
+`sealed` or `non-sealed` on a record is a javac parse error
+(`JavacTask.parse()` reports it with no attribution), so the
+header-parse-error retain (D1) catches it first and the record row's
+`false` is defense in depth. `final` on an enum is rejected only at
+attribution, so the enum row is the sole catch.
 
 ### D3. The supplier-edge consult
 
-`supplierEdgeValid(scanner, prefix, supertype, inProgress)` is the
-single entry the supplier lane calls for the prefix's SUPERCLASS
+`supplierEdgeValid(scanner, prefix, supertype, inProgress)` (the
+four-argument form of the core's three-argument consult, which it
+calls first) is the single entry the supplier lane calls for the prefix's SUPERCLASS
 edge. It is valid iff ALL of:
 
 0. the core's `supplierEdgeValid` holds;
@@ -202,8 +242,8 @@ Decision procedure, in order:
       `sealedSuperclassPresent=false` — a sealed direct
       SUPERINTERFACE is a valid sealed direct supertype
       (JLS 8.1.1.2).
-   b. Supertype sealed: the extending declaration must carry the
-      D2 modifier, AND the permits admission (D7) must admit,
+   b. Supertype sealed: the extending declaration must read legal by
+      the D2 matrix, AND the permits admission (D7) must admit,
       AND the superinterface consult (D6) with
       `sealedSuperclassPresent=true` must admit. Both halves pass
       or the edge retains.
@@ -223,7 +263,7 @@ inference is a same-compilation-unit rule only.
   prefix retains, a plain prefix clears.
 - Supertype sealed: the occurrence admission
   (`sealedPermitsOccurrence`: the prefix reads legal by D2, and D7
-  steps 2–6 admit) AND the superinterface consult
+  steps 1–6 admit) AND the superinterface consult
   (`sealedSuperclassPresent=true`) must both pass.
 
 The superinterface consult runs for plain (modifier-less)
@@ -239,10 +279,11 @@ and the shared resolved-identity set. The core's
 1. The prefix's supertype names come from the clause reader (D8);
    an abstaining reader (blind prefix, parse error, never-admitted
    entry) retains.
-2. The prefix has a legal modifier iff the D2 matrix reads `true`
-   (its record and enum rows included). The `declaresRecordOrEnum`
-   read only covers a prefix whose unique-declaration lookup failed,
-   and then still defers to the matrix's modifier checks.
+2. Compute the prefix's `modifierLegal`: the D2 matrix reads `true`
+   (its record and enum rows included); a failed unique-declaration
+   lookup reads `false`. It is consumed only at D6a step 6 (a sealed
+   target); a prefix with no sealed target is not retained for its
+   modifier here.
 3. For each name: resolve in the IMPLEMENTS context (the kind
    gate skipped — an interface target in the extends context
    abstains at the rung's kind guard, a probe-verified divergence).
@@ -257,8 +298,8 @@ and the shared resolved-identity set. The core's
    BEFORE any admitting sealed supertype is credited (an admitting
    supertype beside an undecidable one does not validate past it);
    any ADMIT clears; with a sealed superclass present the
-   superinterface half clears (the modifier rule rides the
-   superclass admission and must not be re-applied); otherwise the
+   superinterface half clears (the non-sealed fallback rides the
+   superclass admission and is not re-applied); otherwise the
    fallback is the non-sealed rule — a `non-sealed` prefix with no
    sealed direct supertype retains.
 
@@ -284,8 +325,8 @@ three-valued verdict SKIP / ADMIT / REJECT, in this order:
    (step 2 rejects it), so a keyword the parse sees (an escaped
    `\u0073ealed` included) is never read as ordinary by this
    consult.
-6. Target sealed: the prefix must carry a modifier (else REJECT),
-   and the permits admission (D7) must admit (else REJECT).
+6. Target sealed: the prefix's `modifierLegal` must hold (else
+   REJECT), and the permits admission (D7) must admit (else REJECT).
    Otherwise ADMIT. The prefix must be a permitted subtype of EVERY
    resolved sealed direct supertype: a single non-admitting one
    retains.
@@ -330,9 +371,18 @@ against the prefix, over the supertype's parsed permits entries:
    retains.
 2. Same physical file AND the supertype's permits is omitted:
    the answer is the same-unit inference (`inferredPermitsAdmit`,
-   the occurrence-and-sibling sweep; a sibling whose header does not
-   read legal by D2 — plain, more than one of `final`/`sealed`/
-   `non-sealed`, an interface `final` — flips the whole unit). An explicit clause on the same file proceeds to 3.
+   the occurrence-and-sibling sweep). Before any sibling is
+   classified, every declaration of the unit other than the
+   supertype and the prefix that is not readable (core D2), or whose
+   supertype clause carries a never-admitted entry (D10 item 3),
+   flips the whole unit: a recovered header can drop the clause entry
+   that would mark it a sibling, and a blind declaration must not
+   reach a textual arm. Then a sibling whose header reads `false` by
+   the D2 matrix — a plain class or interface, more than one of
+   `final`/`sealed`/`non-sealed`, an interface `final`, an enum or
+   record carrying an illegal modifier — flips the whole unit; a
+   declaration that does not name the sealed type is not classified.
+   An explicit clause on the same file proceeds to 3.
 3. No permits entries, or any entry marked malformed → retain.
 4. The prefix's own identifier comes from its DECLARATION
    (`declarationInfoOf`); a missing declaration retains. A naive
@@ -372,12 +422,9 @@ extractable entries' spellings.
 
 ### D9. Declaration-kind gates
 
-All three read the declaration's facts. A blind declaration reads
-retain: `false` for `declaresRecordOrEnum`, `true` for
-`isAnnotationType` and `declaresNonSealed`.
+Both read the declaration's facts. A blind declaration reads
+retain: `true` for `isAnnotationType` and `declaresNonSealed`.
 
-- `declaresRecordOrEnum(file, start)` — the parsed kind is
-  RECORD or ENUM (implicitly final: JLS 8.9/8.10).
 - `isAnnotationType(file, start)` — the parsed kind is
   ANNOTATION_TYPE (javac's `Tree.Kind` is authoritative and sees an
   escaped `\u0040interface`).
@@ -425,8 +472,7 @@ each routing through the accessor with the proof:
 7. the implements-target pre-gate (D6a step 2);
 8. the core's superinterface-edge consult
    (`superinterfaceEdgesValid`), which reads entries through
-   `admissibleEntries` and takes the proof once the signature
-   carries it.
+   `admissibleEntries` and takes the proof.
 
 Nested wildcards (`G<L<?>>`) are legal Java and never flag; only a
 DIRECT type-argument wildcard does.
@@ -491,7 +537,7 @@ absent, so a blind declaration retains first.
 
 **Exposes** (consumed by the supplier-predicate slice):
 `supplierEdgeValid`, `sealedSuperinterfaceAdmits`, `implementsNames`,
-`declaresNonSealed`, `declaresRecordOrEnum`, `isAnnotationType`,
+`declaresNonSealed`, `isAnnotationType`,
 `scopedAbstentionTracesTypeParameter`, and the D13 widened members.
 The two `PermitsAstIndex` accessors change signature (D10).
 
@@ -552,23 +598,30 @@ The two `PermitsAstIndex` accessors change signature (D10).
    declaration retains (DD-002). The cost is POSSIBLE instead of
    DEFINITE on files the index cannot serve, an edge case for
    production code.
+8. **OR the matrix with a record-or-enum kind read.** Rejected:
+   `final enum E` would be admitted over javac-rejected source; the
+   matrix alone reads the explicit modifiers (D2). The cost is the
+   failed-lookup rescue the disjunct gave a record or enum prefix
+   (Residuals).
 
 ## Requirements
 
 1. **R1.** No consult returns `true` from a skipped, unreadable, or
    errored check. A blind declaration, a parse error in a consulted
    header window, a missing declaration, or an ambiguous chain
-   retains.
-2. **R2.** The modifier read is per kind (D2) and requires exactly
-   one legal modifier; an interface is never admitted on `final`; a
-   class is admitted on exactly one of `final`/`sealed`/`non-sealed`;
-   a record or enum is implicitly admitted unless it carries an
-   illegal explicit modifier.
+   retains (the Residual classes aside).
+2. **R2.** The prefix's modifier legality is read per kind (D2)
+   through the matrix alone, with no kind-only disjunct. A class
+   needs exactly one of `final`/`sealed`/`non-sealed`; an interface
+   exactly one of `sealed`/`non-sealed` (never `final`); a record or
+   enum needs none and is admitted unless it carries an illegal
+   explicit modifier. A failed unique-declaration lookup reads
+   `false`.
 3. **R3.** An edge to a sealed supertype admits only when the
    prefix is a permitted subtype by DECLARATION IDENTITY, with every
-   permits entry valid, distinct, and legal-modified; the whole
-   clause is judged
-   (or, same-file with permits omitted, by the inferred set, R6).
+   permits entry valid, distinct, and legal-modified, so that any
+   invalid entry invalidates the whole clause (or, same-file with
+   permits omitted, the inferred set decides, R6).
 4. **R4.** A prefix must be permitted by EVERY resolved sealed
    direct supertype (superclass AND superinterfaces); an undecidable
    name beside an admitting one retains.
@@ -580,7 +633,7 @@ The two `PermitsAstIndex` accessors change signature (D10).
    permits-omitted infers through the sibling sweep.
 7. **R7.** No NEW consult reads Java syntax from text; the
    consults retain before any reused reader can reach its textual
-   arm (D4 step 1, D6a step 2, D7 step 5).
+   arm (D4 step 1, D6 step 1, D6a step 2, D7 steps 2 and 5).
 8. **R8.** The design adds no scan diagnostics; the accessor-routing
    invariant keeps holding.
 9. **R9.** Visibility widenings (D13) change no body.
@@ -606,7 +659,7 @@ shape the cell's name and verdict describe.
 | `literalDollarPermittedEntryMisSplitRetains` | ODSR | retain (no naive split) |
 | `dottedPermittedEntryAdmits` | ODSR | admit |
 | `sameFilePermitsOmittedPlainSiblingRetains` | ODSR | retain (plain sibling flips the unit) |
-| `sameFilePermitsOmittedArraySiblingRetains` | ODSR | retain |
+| `sameFilePermitsOmittedArraySiblingRetains` | ODSR | retain (D10 item 3) |
 | `wildcardArgumentBackEdgeRetains` | ODSR | retain (back-edge abstain) |
 | `qualifiedBackEdgeSameFileCycleRetains` | ODSR | retain |
 | `undecidableSuperinterfaceBesideAdmittingRetains` | ODSR | retain (D6 step 5) |
@@ -615,8 +668,8 @@ shape the cell's name and verdict describe.
 | `unpermittedSealedSuperclassRetainsSupplier` | ODSR | retain |
 | `sameFileSealedSuperinterfaceShapes` | ODSR | per-shape (D6) |
 | `classTargetInImplementsListRetains` | ODSR | retain (D6a step 3) |
-| an INTERFACE whose `sealed` keyword is unicode-escaped, an unpermitted `final` class implementing it from another file | ODSR | retain (the parsed sealed flag drives D6a step 6; D7 step 3 rejects) |
-| a CLASS whose `sealed` keyword is unicode-escaped, an unpermitted `final` subclass extending it from another file | ODSR | retain (D4 step 4b) |
+| an INTERFACE whose `sealed` keyword is unicode-escaped, a `final` class implementing it from another file; no `permits` clause (a misread "not sealed" would SKIP and admit) | ODSR | retain (the parsed sealed flag drives D6a step 6; D7 step 3 rejects) |
+| a CLASS whose `sealed` keyword is unicode-escaped, a `final` subclass extending it from another file; no `permits` clause | ODSR | retain (D4 step 4b; D7 step 3) |
 | the interface shape in a blind file | ODSR | retain (D6a step 2) |
 | the class shape in a blind file | ODSR | retain (D4 step 1) |
 | an interface declaring both `extends` and `implements` (javac parse error) | ODSR | retain (D8) |
@@ -629,12 +682,15 @@ shape the cell's name and verdict describe.
 | `non-sealed interface D extends S, LibSealedI` (S sealed, permits D; `LibSealedI` a classpath sealed interface) | ODSR | retain (D6 step 4) |
 | `final non-sealed class C extends SrcSealed` (cross-file, SrcSealed sealed and permits C) | ODSR | retain (D2: two modifiers) |
 | `sealed non-sealed interface D extends S` (cross-file, S sealed and permits D) | KMX | retain (D2: two modifiers) |
-| `non-sealed record R() implements S` (S sealed, permits R) | KMX | retain (D2 record row; javac also reports a parse error) |
-| `final enum E implements S` (S sealed, permits E) | KMX | retain (D2 enum row) |
+| `non-sealed record R() implements S` (S sealed, permits R) | KMX | retain (header parse error, D1); the D2 record row is unreachable on parsed input and is not pinned |
+| `final enum E implements S` (S sealed, permits E) | KMX | retain (D2 enum row; no kind-only disjunct may rescue it) |
 | `non-sealed class C extends java.lang.Object` | ODSR | retain (D3 item 4, D6 step 5 fallback) |
-| `S permits A, B` across files; A `final`, B a plain class extending S; prefix A | ODSR | retain (D7 step 5, legal modifier) |
-| `S permits A, B` across files; A `final` and readable, B `final` and blind; prefix A | ODSR | retain (D7 step 5, blind entry) |
-| `S permits A, B` in one file with permits omitted; A `final`, B `final non-sealed`; prefix A | ODSR | retain (D7 step 2: the illegal sibling flips the unit) |
+| `sealed class S permits A, B` across files; A `final`, B a plain class extending S; prefix A | ODSR | retain (D7 step 5, legal modifier) |
+| `sealed class S permits A, B` across files; A `final` and readable, B `final` and blind; prefix A | ODSR | retain (D7 step 5, blind entry) |
+| `sealed interface S` with no permits clause, `final class A implements S` and `final non-sealed class B implements S`, all in one file; prefix A | ODSR | retain (D7 step 2: B reads `false` by the D2 class row, flipping the unit) |
+| the same file with `final class B implements S`; prefix A | ODSR | admit (D7 step 2 inference) |
+| the same file with `final class B implements S extends Object {}` (a javac parse error: `'{' expected`); prefix A | ODSR | retain (D7 step 2: an unreadable declaration flips the unit) |
+| the same file with `final class B implements {}` (a javac parse error, `illegal start of type`; the recovered header has no `S` entry, so B is never classified as a sibling); prefix A | ODSR | retain (D7 step 2: the unreadable-declaration check runs before any sibling is classified) |
 | `class C extends LibSealedBase` (a classpath sealed superclass) | ODSR | retain (D3 item 4, D6) |
 | `non-sealed interface D extends S, LibBroken` (S sealed, permits D; `LibBroken`'s class file is unreadable) | ODSR | retain (D6 step 4) |
 | `class C extends SrcBase implements java.io.Serializable` | ODSR | admit (D6 step 4: no `PermittedSubclasses`) |
@@ -644,7 +700,11 @@ A cell that does not fail without the design pins nothing.
 
 ## Open questions
 
-None.
+1. Whether the `declaresRecordOrEnum` predicate named in the issue's
+   landing list still lands. The design reads modifier legality
+   through the D2 matrix alone, which leaves it no consumer;
+   landing it with no consumer is declined unless the owner rules
+   otherwise or the supplier-predicate slice cites a consumer.
 
 ## Residuals
 
@@ -673,6 +733,13 @@ Each is a deliberate non-coverage, with its reason class.
   analysis JVM's runtime image; a type sealed only in a newer JDK
   than the analysis JVM reads as not sealed (fail-open, scoped to
   newer-JDK sealed types).
+- **Render-collision prefix** — a prefix whose declared name
+  collides with a local type's `$`-ordinal render reads `false` at
+  the D2 lookup and retains; a correct DEFINITE becomes POSSIBLE
+  (safe direction).
+- **Unrelated unreadable declarations** — D7 step 2 retains when any
+  other declaration of the unit is not readable, even one unrelated
+  to the sealed type (safe direction).
 - **Pre-existing textual fallbacks** — the occurrence and sibling
   lanes (and the reused `superclassIsSealed`, `superclassIsFinal`,
   `extendingDeclarationHasSealedModifier` bodies) read a

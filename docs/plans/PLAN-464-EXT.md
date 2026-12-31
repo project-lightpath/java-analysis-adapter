@@ -99,7 +99,12 @@ Both columns exceed the ~2k threshold; sibling slices were budgeted at
    slices own; the two `PermitsAstIndex` accessors take the proof
    parameter, forcing edits at every caller and in
    `PermitsAstIndexTest`. In scope or sequenced behind them?
-7. **Cut-time checks.** The binding-model verdict signature; the
+7. **`declaresRecordOrEnum` dropped (owner decision pending).** The
+   design reads modifier legality through the D2 matrix alone, which
+   leaves the predicate no consumer; the issue's landing list names
+   it. Landing it with no consumer is declined unless the owner
+   rules otherwise or the supplier-predicate slice cites one.
+8. **Cut-time checks.** The binding-model verdict signature; the
    consumer of each D13 widened member (`isDirectMemberOf` and
    `samePhysicalFile` trace only to the reference diff); which
    existing class-file parser reads `PermittedSubclasses` for a
@@ -112,8 +117,8 @@ Both columns exceed the ~2k threshold; sibling slices were budgeted at
    FOUND/ABSENT/UNREADABLE, never bytes, so a bytes-returning seam is
    a plumbing item sized in the table above. JDK types
    (`Serializable`, `Object`) are in neither medium; they are read
-   through `jrt:/` (owner ruling), so an unreadable JDK class file is
-   the only JDK case that retains.
+   through `jrt:/` (owner ruling), so an unreadable or sealed JDK type is
+   the JDK case that retains.
 
 ## Sequencing
 
