@@ -71,13 +71,33 @@ A pull request cannot be a blocker (the mutation rejects it). A PR that gates
 an issue is documented in that issue's receipt comment (the #478 precedent),
 and the dispatching session checks it manually.
 
-Gate before dispatching work on issue N: refuse if any blocker is not CLOSED
-(set `N`; the query follows every page):
+Gate before dispatching work on issue N. The command prints `dispatch OK`
+or refuses, printing every reason that applies: N is a pull request rather
+than an issue, the issue is not OPEN, its milestone is not `v1.0 — MVP`, it
+carries `size:XL` (split it first), a blocker is not CLOSED (the query
+follows every page), its labels reach the query cap or it cannot be found
+(check manually), or the query fails or its output cannot be parsed. It does
+not check PR
+gates: a PR that gates an issue is recorded in that issue's receipt comment;
+check that by hand (the #478 precedent). Set `N`; the example, #464,
+currently refuses (it is `size:XL` and blocked by #463):
 
 ```bash
 ( N=464
-  out=$(gh api graphql --paginate --slurp -F n=$N -f query='query($n:Int!,$endCursor:String){repository(owner:"project-lightpath",name:"java-analysis-adapter"){issue(number:$n){blockedBy(first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{number state}}}}}') &&
-    [ -n "$out" ] || { echo "REFUSE #$N: blocker query failed"; exit 1; }
-  jq -e '[.[].data.repository.issue.blockedBy.nodes[]|select(.state!="CLOSED")]|length==0' <<<"$out" >/dev/null ||
-    { echo "REFUSE #$N: open blockers"; exit 1; } )
+  out=$(gh api graphql --paginate --slurp -F n=$N -f query='query($n:Int!,$endCursor:String){repository(owner:"project-lightpath",name:"java-analysis-adapter"){issue(number:$n){__typename state milestone{title} labels(first:100){nodes{name}} blockedBy(first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{number state}}}}}') &&
+    [ -n "$out" ] || { echo "REFUSE #$N: query failed"; exit 1; }
+  why=$(jq -r '.[0].data.repository.issue as $i
+      | if $i == null then ["check manually: issue not found"]
+        else ($i.milestone.title // "none") as $ms
+          | [ ($i.__typename != "Issue") | select(.) | "N is a pull request, not an issue" ]
+            + [ ($i.state != "OPEN") | select(.) | "issue is \($i.state)" ]
+            + [ ($ms != "v1.0 — MVP") | select(.) | "milestone is \($ms)" ]
+            + [ ([$i.labels.nodes[].name | select(. == "size:XL")] | length > 0) | select(.) | "size:XL, split it first" ]
+            + [ (($i.labels.nodes | length) >= 100) | select(.) | "labels at the 100 cap, check manually" ]
+            + [ .[].data.repository.issue.blockedBy.nodes[] | select(.state != "CLOSED") | "open blocker #\(.number)" ]
+        end
+      | if length == 0 then empty else .[] end' <<<"$out") ||
+    { echo "REFUSE #$N: parse failed"; exit 1; }
+  if [ -n "$why" ]; then echo "REFUSE #$N:"; echo "$why"; exit 1; fi
+  echo "dispatch OK #$N" )
 ```
