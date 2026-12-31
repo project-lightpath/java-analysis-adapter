@@ -47,7 +47,10 @@ eligibility rules, and the index that feeds them.
 Every supplier lookup returns a three-state supply:
 
 - `DECLARES` — the named supplier provably supplies the spelling
-  (a walked declaration, a known enum constant);
+  (a walked declaration, a known enum constant); the result
+  carries the CLAIMANT'S DECLARED IDENTITY — identical
+  identities collapse (m07: repeated imports of one declaration
+  resolve), distinct identities accumulate toward AMBIGUOUS;
 - `NO_CLAIM` — the supplier provably does not supply it (walked,
   and the member is absent or ineligible);
 - `UNWALKED` — the scan cannot establish the supply (the file is
@@ -63,18 +66,22 @@ false-DEFINITE direction this design exists to prevent.
 Across every consult that participates in one name's resolution:
 
 1. ≥2 distinct `DECLARES` → **AMBIGUOUS** (scan-decidable, javac
-   rejects the source as ambiguous — the p4/p4b order pair, p8).
+   rejects the source as ambiguous — the p4/p4b order pair
+   (area-3), p8 (ar3)); identical identities collapse instead
+   (m07).
 2. Any `UNWALKED` → **UNPROVEN** — ranked BELOW ambiguity
    (scan-decidable beats unestablishable) and ABOVE a sole
    `DECLARES` (an invisible competitor can always be the one javac
-   binds — the t30 rule, p25).
+   binds — the t30 rule: a walked claimant beside an unwalked
+   competitor withholds).
 3. A sole `DECLARES` → **RESOLVED**, with the real-identity flag
    exactly when the claimant IS the real `java.lang.annotation`
    binding.
 4. All `NO_CLAIM` → the next rung proceeds; no rung ever falls
    through past an UNRESOLVED consult — an unfollowed
    extends/implements clause withholds the inherited rung (the E5
-   default: the p3/p4/p14/p24 family becomes honest abstention),
+   default: the p3/p4/p14/p24 family (ar3) becomes honest
+   abstention),
    and an unestablishable import supply withholds the unit.
 
 The real-enum branch consults declared constants — a BOGUS

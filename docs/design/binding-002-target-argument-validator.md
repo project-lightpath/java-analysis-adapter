@@ -90,9 +90,11 @@ A decision table over (binding outcome × list form × value set):
   here: the empty array is well-formed and adjudicates
   REJECTED-VALUE-SET; g08 is NOT here: its full shape
   `@Target(value = ElementType.TYPE_USE)` is well-formed and
-  PROVEN because it carries TYPE_USE — a `value =` assignment
-  carrying no TYPE_USE, e.g. `@Target(value = FIELD)`, is
-  REJECTED-VALUE-SET, never REJECTED-SHAPE).
+  PROVEN because it carries TYPE_USE — a WELL-FORMED `value =`
+  assignment carrying no TYPE_USE (e.g. `@Target(value = FIELD)`)
+  is REJECTED-VALUE-SET, never REJECTED-SHAPE; an ill-formed one
+  (`@Target(value = 1)`, the g11 literal) is REJECTED-SHAPE —
+  well-formedness is decided before the value set).
 - `REJECTED-VALUE-SET(reason)` — a well-formed list licensing no
   type context (g04, g07: no TYPE_USE element).
 
