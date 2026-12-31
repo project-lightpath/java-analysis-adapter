@@ -26488,13 +26488,17 @@ final class FrameworkEntrypointFactsTest {
    * pins the TOTILITY INVARIANT the vacuity rests
    * on: a clean stub'd file whose wildcard {@code @Inject} admit
    * carries two LEGAL relevant-adjacent import spellings — a
-   * 66-ws-join static-FIELD import (the budget-exhaustion
-   * discriminator: a ws-join budget re-introduced drops it, fires the
-   * guard, flips this cell) and a cross-line-terminated static-FIELD
-   * import (the tail-tolerance discriminator: a tail narrowing does
-   * the same) — ADMITS at HEAD through the textual guards and
-   * post-GREEN through the clean-verdict skip (the same admit under
-   * both authorities). A static-FIELD import never shadows the
+   * 66-ws-join static-FIELD import and a cross-line-terminated
+   * static-FIELD import — ADMITS at HEAD through the textual
+   * guards and post-GREEN through the clean-verdict skip (the
+   * same admit under both authorities). The totality surface is
+   * the AST import extractor FIRST (importFacts — javac's own
+   * parser, total by construction); the textual matchers are the
+   * DEGRADED-path fallback (a narrowing there is dead code for
+   * AST-parsed files — probed: breaking the static-import REGEX
+   * leaves this cell green). A narrowing in the AST extractor, or
+   * any narrowing that makes a battery line a RELEVANT dropped
+   * line, flips this cell RED. A static-FIELD import never shadows the
    * annotation type (JLS 6.5.2 — the arbiter's own resolved-field
    * receipt), so the admit is javac-truth; the mirror pin receipts
    * the CLEAN verdict.

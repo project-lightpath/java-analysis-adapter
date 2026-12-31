@@ -370,3 +370,18 @@ overage is receipted in the PR body, the harness-family precedent). JDK
   behavior delta.
 - Cross-file declaration blindness — pre-existing, tree-wide, #302's owner
   decision (unchanged by this slice).
+- **The escape-battery over-determination (sabotage receipts, batch 2):**
+  b6's declines hold under EVERY single-guard stash — four independent
+  arms fire: the mirror consult, the always-run escape guard, the
+  unparsed-import guard, and the AST-backed static-import arm (importFacts
+  — javac's own parse DECODES escapes by construction; its
+  FALSE/unresolved verdict is decline-direction). b15 is likewise
+  doubly-guarded (the escape guard + canonicalAmbiguity's
+  explicit-import arm, AST-decoded). The 1b-era premise "every textual
+  import arm is blind to escapes" holds only for the REGEX arms; the
+  AST-backed arms see through escapes. All declines, safe direction;
+  the pins hold under every single-arm removal — over-determined, never
+  vacuous. Corollary receipt: breaking the static-import REGEX is dead
+  code for AST-parsed files (the regex is the parse-collapsed
+  fallback); b16's javadoc names the AST extractor as the totality
+  surface.
