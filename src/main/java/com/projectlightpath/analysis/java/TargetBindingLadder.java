@@ -301,7 +301,8 @@ final class TargetBindingLadder {
    * distinguish. The REAL enum is known a priori: it is an enum and
    * declares no nested types (NO_CLAIM). A walked holder decides
    * (the named member claims only when it IS an accessible static
-   * member type — see accessibleStaticMemberType; any declared one hides the inherited, JLS 8.5); an unwalked or
+   * member type — see accessibleStaticMemberType; any declared one
+    * hides the inherited, JLS 8.5); an unwalked or
    * degraded holder's supply is unestablishable.
    */
   private static TargetBindingSources.MemberSupply

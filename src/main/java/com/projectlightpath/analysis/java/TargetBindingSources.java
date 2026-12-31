@@ -562,7 +562,9 @@ final class TargetBindingSources {
    * UNESTABLISHABLE — the supertype is named but the scan cannot
    * decide it (an unwalked explicit or on-demand supplier, a poisoned
    * or conflicting name, a static-import supplier, a walked on-demand
-   * supplier that competes with a JDK type of the same name). The
+   * supplier that competes with a JDK type of the same name; in a
+   * qualified name, a JDK or unfollowed leading type, an undeclared
+   * segment, or a nested superclass that names a supertype). The
    * inherited rungs WITHHOLD on unestablishable (UNPROVEN), never fall
    * through to a weaker rung: the innermost scope's inherited member
    * beats the imports, so an undecidable inheritance poisons the
@@ -994,7 +996,8 @@ final class TargetBindingSources {
    * inherited members unestablishable — the inherited rungs WITHHOLD,
    * never read the emptied facts. The binaryPrefix is the RESOLVED
    * FQN (the file's primary simpleTypeName is wrong for a secondary
-   * top-level superclass).
+   * top-level superclass). It resolves through resolvedMember: a
+   * NESTED superclass that itself names a supertype withholds.
    */
   private static SuperclassResolution walkedSuperclass(
       TargetBindingScanIndex index,

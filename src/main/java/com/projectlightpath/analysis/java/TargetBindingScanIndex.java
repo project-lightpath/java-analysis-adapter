@@ -14,7 +14,10 @@ import java.util.concurrent.ConcurrentHashMap;
  * the walked files, their type declarations, and their parsed unit
  * facts are computed once per scanner — the {@link TargetBindingSources}
  * consults read the index, never re-walk. Weak-keyed so a discarded
- * scanner releases its index.
+ * scanner releases its index. A dotted holder (nested included) is
+ * found through {@link #fileDeclaring}: the textual top-level keys name
+ * the containing file, and only the file's javac facts decide that it
+ * declares the name.
  */
 final class TargetBindingScanIndex {
 
@@ -26,7 +29,10 @@ final class TargetBindingScanIndex {
   final Map<SourceMetadataScannerState.SourceFile,
       List<SourceMetadataScannerState.TypeInfo>> typeDeclarations =
           new HashMap<>();
-  /** The scanner's TEXTUAL top-level keys: read a holder through fileDeclaring/holderFacts, never directly. */
+  /**
+   * The scanner's TEXTUAL top-level keys: read a holder through
+   * fileDeclaring/holderFacts, never directly.
+   */
   final Map<String, SourceMetadataScannerState.SourceFile>
       topLevelFiles = new HashMap<>();
   final Set<String> poisonedFqns = new HashSet<>();
@@ -87,7 +93,10 @@ final class TargetBindingScanIndex {
     return null;
   }
 
-  /** The facts of the file declaring the dotted type, null when it is unwalked or its unit does not parse cleanly. */
+  /**
+   * The facts of the file declaring the dotted type; null when it is
+   * unwalked or its unit does not parse cleanly.
+   */
   PermitsAstIndex.UnitFacts holderFacts(String dotted) {
     SourceMetadataScannerState.SourceFile file = fileDeclaring(dotted);
     if (file == null) {

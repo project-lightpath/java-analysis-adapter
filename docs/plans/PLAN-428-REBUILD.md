@@ -582,7 +582,9 @@ The model slice's register (#462/#463):
 - The class-`p` shape, registered twice: the DECL-side twin in THIS
   register (the qualified-spelling bypass of §3.2 resolves
   package-qualified spellings that in-scope class shadowing makes
-  javac reject), and the ENTRY-side instance in S2a-2/3's register
+  javac reject — or bind to the shadowing type: nested classes named
+  `java`/`lang`/`annotation` obscure `@java.lang.annotation.Target`),
+  and the ENTRY-side instance in S2a-2/3's register
   below (it rides §3.4's unchanged entry-name-ladder transplant).
   Routed to the cross-package/name-resolution policy follow-up; the
   FLPATH-5124 family.
