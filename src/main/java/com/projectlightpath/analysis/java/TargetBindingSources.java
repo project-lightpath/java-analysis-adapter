@@ -601,16 +601,25 @@ final class TargetBindingSources {
     if (name.contains(".")) {
       return noneForJdk(resolvedByFqn(index, name));
     }
+    return noneForJdk(simpleSuperclass(index, unit, ownerType, name));
+  }
+
+  /**
+   * The JLS 6.4.1 chain for a simple name; the JDK marker is kept (an
+   * import names a JDK type: it shadows the package's and the
+   * on-demand imports' types of that name and supplies no member the
+   * spellings name).
+   */
+  private static SuperclassResolution simpleSuperclass(
+      TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
+      PermitsAstIndex.TypeFacts ownerType, String name) {
     SuperclassResolution resolution =
         lexicalSuperclass(unit, ownerType, name);
     if (resolution == SuperclassResolution.NONE) {
       resolution = importedSuperclass(index, unit, name);
     }
     if (resolution == SuperclassResolution.JDK) {
-      // The import names a JDK type: it shadows the package's and the
-      // on-demand imports' types of that name (JLS 6.4.1) and supplies
-      // no member the spellings name.
-      return SuperclassResolution.NONE;
+      return resolution;
     }
     if (resolution == SuperclassResolution.NONE) {
       resolution = samePackageSuperclass(index,
