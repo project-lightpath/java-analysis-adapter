@@ -62,11 +62,12 @@ file is a compact source file, or the index and the text extraction
 disagree on the file's declarations) is BLIND.
 
 **What the premise needs checking against.** The premise can be false
-in practice without the source being wrong: a file written for a
-newer language level than the analysis JVM's parse surfaces as parse
-errors in the header window, a Java 25 compact source file is blind,
-and a mis-scan can present a partial source tree. The core's single
-guard (D2) turns each of those into a retain.
+in practice without the source being wrong: a file whose header uses
+syntax newer than the analysis JVM's parse surfaces as parse errors
+in the header window, a Java 25 compact source file is blind, and a
+mis-scan can present a partial source tree. The core's guard (D2)
+and the unresolved-name rule (D4) turn each of those into a
+retain.
 
 ## Terminology
 
@@ -78,6 +79,7 @@ guard (D2) turns each of those into a retain.
 - **Blind declaration** — a declaration with no facts.
 - **Readable declaration** — a declaration with facts and no parse
   error in its header window.
+- **Admit** — a consult returns `true`.
 - **Retain** — the fail-closed verdict (`false`): the supplier stays
   POSSIBLE. The safe direction; never an error.
 
@@ -85,12 +87,12 @@ guard (D2) turns each of those into a retain.
 
 ### D1. Verdict polarity
 
-Every consult returns `true` only when both its premise guard (D2)
-holds and nothing else it checks says retain. `false` means retain.
-No consult returns `true` because a check was skipped: a blind or
-parse-erroneous declaration returns `false`. The core adds no other
-retain source and no admission source: it never makes an edge valid
-that the premise did not already make valid.
+A consult returns `true` only when its premise guard (D2) holds for
+every declaration it reads. `false` means retain. A blind or
+parse-erroneous declaration returns `false`; no check is skipped
+into `true`. A classpath-resolved name is outside the consult and
+neither admits nor retains (D4). Over non-compiling input the
+consult returns `true` for any readable declaration (Residuals).
 
 ### D2. The premise guard
 
@@ -105,11 +107,12 @@ retains in these cases:
 | a Java 25 compact source file | no facts (the index falls back to text) |
 | the index and the text extraction disagree on the file's declarations | no facts (the containment guard) |
 | a header the parse recovered with errors | a recovered header can read `permits`, modifiers, or clause entries wrongly |
-| a file written for a newer language level than the analysis parse | surfaces as header parse errors |
+| a file written for a newer language level than the analysis parse | surfaces as header parse errors when the newer syntax touches the header |
+| a supertype name that resolves to neither a source declaration nor a classpath type, or resolves ambiguously | the premise failed (a partial scan): D4 |
 
 ### D3. The superclass-edge consult
 
-`supplierEdgeValid(scanner, prefix, supertype, inProgress)` — the
+`supplierEdgeValid(scanner, prefix, supertype)` — the
 single entry the supplier lane calls for the prefix's SUPERCLASS
 edge. It returns `declarationReadable(prefix) &&
 declarationReadable(supertype)`. It does not check sealed status,
@@ -120,16 +123,24 @@ is not judged here.
 
 ### D4. The superinterface-edge consult
 
-`superinterfaceEdgesValid(scanner, prefix, inProgress)` — for the
+`superinterfaceEdgesValid(scanner, prefix)` — for the
 prefix's supertype-clause entries (the facts' kind-paired entries:
 an interface prefix's `extends` list rides the implements entries,
 javac's representation; a class-family prefix's `implements` list),
 it returns `true` iff `declarationReadable(prefix)` and, for every
-entry name that resolves to a SOURCE declaration,
-`declarationReadable(target)`. An entry name that resolves to binary
-(classpath-only) is not judged: it neither admits nor retains. The
-name list is read through the existing `PermitsAstIndex.admissibleEntries`
-accessor, so the accessor-routing invariant holds unchanged.
+entry name: a name that resolves to a SOURCE declaration needs
+`declarationReadable(target)`; a name that resolves to a classpath
+type (the JDK or a dependency archive) is not judged — it neither
+admits nor retains; a name that resolves to neither, or ambiguously,
+retains (the premise failed: a partial scan).
+
+The name list is read through the existing
+`PermitsAstIndex.admissibleEntries` accessor, so the accessor-routing
+invariant holds unchanged. That accessor keeps only extractable
+entries without a wildcard; wildcard, array, primitive, and other
+non-extractable entries are not judged. The premise makes them
+compile errors, and a recovered entry comes with header parse errors,
+which D2 retains on (Residuals).
 
 ### D5. Seams
 
@@ -149,8 +160,7 @@ side may call.
   slice's.
 - The binding model and the entry-annotation proof: consumed by the
   extension only; the core does not use it.
-- A binary (classpath) sealed supertype: sealed-binary admission is
-  not modeled.
+- Cyclic hierarchies: javac rejects them (admission-002).
 
 ## Interfaces
 
@@ -175,10 +185,9 @@ declaration resolution for entry names.
 
 1. **The full per-shape design** (sealed admission, modifier matrix,
    per-target gates, never-admitted entries, permits admission).
-   Deferred, not rejected: it guards non-compiling input, which
-   milestone 1 does not target. It is specified in admission-002 and
-   layers on the core without changing it: every gate there only
-   adds retains.
+   Specified in admission-002 instead: it guards non-compiling input,
+   which the core does not target. It layers on the core without
+   changing it: every gate there only adds retains.
 2. **No guard at all** (treat every edge as valid). Rejected: the
    premise can fail without the source being wrong (newer language
    level, compact source file, partial scan), and an unreadable
@@ -197,7 +206,8 @@ declaration resolution for entry names.
 
 1. **R1.** A blind declaration, or one whose header window has a
    parse error, retains on every consult, for the prefix and for
-   every resolved source supertype.
+   every resolved, admissible source supertype. A supertype name that
+   resolves to neither source nor classpath, or ambiguously, retains.
 2. **R2.** The core does not re-adjudicate sealed admission,
    modifiers, permits validity, or supertype-clause validity.
 3. **R3.** A binary-only supertype is neither admitted nor
@@ -216,24 +226,24 @@ describe.
 |---|---|---|
 | a legal sealed hierarchy: sealed supertype, permitted `final` subtype, both in readable files | UNV | admit |
 | a legal sealed superinterface: sealed interface, permitted `non-sealed` interface | UNV | admit |
-| a blind prefix (compact source file) | UNV | retain |
-| a blind source supertype | UNV | retain |
+| a blind prefix (compact source file), superclass edge (D3) | UNV | retain |
+| a blind source supertype, superclass edge (D3) | UNV | retain |
+| a blind source superinterface target (D4) | UNV | retain |
 | a prefix whose header has a parse error | UNV | retain |
 | a source supertype whose header has a parse error | UNV | retain |
-| a class implementing a binary-only interface | UNV | admit (binary is not judged) |
-| an interface extending a readable source interface and a binary-only interface | UNV | admit |
+| a file whose parse threw; an index/text disagreement | UNV | retain (D2) |
+| a class implementing a classpath-resolved interface (`java.io.Serializable`) | UNV | admit (classpath names are not judged) |
+| an interface extending a readable source interface and a classpath interface | UNV | admit |
+| an interface extending a readable source interface and a name that resolves nowhere | UNV | retain (D4) |
+| an unpermitted subtype of a sealed source supertype, both files readable | UNV | admit (not adjudicated: non-compiling input, Residuals) |
+| a readable prefix extending a source interface and `Gen<?>` | UNV | admit (the accessor drops the entry; non-compiling input, Residuals) |
 | routing: raw `implementsEntries()`/`extendsEntries()` reads route through the accessors | NAR | passes |
 
 A cell that does not fail without the design pins nothing.
 
 ## Open questions
 
-1. **Milestone mapping.** The three sealed-lane defect issues in the
-   References header (a wildcard supertype entry, an
-   original-fixture regression, `permits` on an ordinary interface)
-   and the kind-matrix cells concern shapes javac rejects, so they
-   map to admission-002. The owner confirms the re-mapping and
-   re-labels the issues.
+None.
 
 ## Residuals
 
@@ -241,16 +251,12 @@ Each is a deliberate non-coverage, with its reason class.
 
 - **Non-compiling source** — every shape listed in Context (and
   admission-002) that parses cleanly yet is javac-rejected is not
-  adjudicated; a false DEFINITE is possible over such source. Bounded
-  by the premise (production code compiles).
-- **Binary sealed supertypes** — sealed-binary admission is not
-  modeled; binary supertypes are never judged.
-- **Named-module cross-package permits** — module status is not
-  modeled.
-- **The occurrence-lane cross-file permits skip**, the
-  **`cyclicPairWithOccurrence` naive split and implicit-class
-  top-level body** — owned by the supplier-predicate slice's
-  register and follow-up lanes.
+  adjudicated, including the entries `admissibleEntries` drops and
+  cyclic hierarchies; a false DEFINITE is possible over such source.
+  Bounded by the premise (production code compiles).
+- **Classpath sealed supertypes** — sealed admission of a
+  classpath-resolved supertype is not modeled; such names are never
+  judged.
 
 ## Budget, gates
 

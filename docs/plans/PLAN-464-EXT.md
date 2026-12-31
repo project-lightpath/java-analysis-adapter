@@ -4,7 +4,7 @@ Status: DRAFT — DEFERRED (the extension to milestone 1; pending
 ratification of docs/design/admission-002, the spec of record;
 this plan only sequences it)
 Deciders: @jordigilh
-Spec: docs/design/admission-002-sealed-admission-hostile-input.md
+Spec: docs/design/admission-002-sealed-admission-non-compiling-input.md
 
 ## Owner rulings
 

@@ -3,7 +3,7 @@
 Status: DRAFT (pending ratification of docs/design/admission-001; the
 design is the spec of record, this plan only sequences it)
 Deciders: @jordigilh
-Spec: docs/design/admission-001-universe-sealed-admission.md
+Spec: docs/design/admission-001-universe-supplier-edge-admission.md
 Deferred extension: docs/plans/PLAN-464-EXT.md
 
 ## Owner rulings

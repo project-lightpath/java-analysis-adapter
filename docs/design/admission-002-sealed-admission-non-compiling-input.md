@@ -1,9 +1,9 @@
 # The Universe's Sealed-Hierarchy Admission — Non-Compiling-Input Extension (#464)
 
-Status: DRAFT — the EXTENSION to admission-001, not milestone 1
+Status: DRAFT — the extension to admission-001
 (owner ratification pending on issue #464)
 Deciders: @jordigilh
-References: admission-001 (the milestone-1 core this extends), issue
+References: admission-001 (the core this extends), issue
 #464, issue #428 (the parent; its comment-recorded owner rulings),
 issues #399, #400, #404 (the sealed-lane defects whose cells this
 extension closes), issues #429, #430, issue #448, PLAN-428-REBUILD
@@ -22,10 +22,13 @@ fallback lane declines on blindness)
 
 ## Context
 
-This extension covers what the milestone-1 core (admission-001)
-deliberately does not: source that javac rejects, or legal shapes no
-production code uses. It is additive: every gate here only adds
-retains on top of the core's verdicts.
+This extension covers what the core (admission-001) deliberately
+does not: source that javac rejects, or legal shapes no
+production code uses. It is additive: every consult here holds only when the core's
+consult holds (`supplierEdgeValid` for the superclass edge,
+`superinterfaceEdgesValid` for the superinterface edges,
+`declarationReadable` for every declaration it reads) AND its own
+checks pass, so every gate here only adds retains.
 
 The adapter answers one question for a Java application deployed in
 production: given the public symbols of a dependency that are paths
@@ -60,7 +63,7 @@ parse-error count. The design reads ONLY those facts. A declaration
 for which the index holds no facts (the parse threw, the file is a
 compact source file, or the index and the text extraction disagree
 on the file's declarations) is BLIND. A blind declaration retains
-(DD-002: decline on blindness). The extension adds no NEW text
+(DD-002: decline on blindness). The extension adds no text
 read; reused bodies that carry a textual arm are reached only after
 the blind retain (D4 step 1, D6a step 2).
 
@@ -74,8 +77,7 @@ The Universe's existing sealed machinery covers the occurrence
 and sibling lanes (the same-file `permits` occurrence, the
 sibling sweep, the parsed modifier read). This design adds the
 SUPPLIER-LANE sealed admission on top of it and makes the
-modifier read per-kind, closing the defects the supplier
-battery exposed.
+modifier read per-kind.
 
 ## Terminology
 
@@ -119,7 +121,7 @@ unreadable fact returns `false`. The gate predicates (D9, D10)
 invert the polarity where noted: `true` there means retain
 (`declaresNonSealed` and `isAnnotationType` on a blind declaration,
 `declaresNonSealed` also on a header with parse errors), and the back-edge reader returns `null` for abstain (D12).
-The one exception is the binary-only superinterface name
+The one exception is a classpath-resolved superinterface name
 (D6, Residuals). A new gate may only add retains, never admissions. A consult that
 reads a declaration's facts and finds none (blind) or finds header
 parse errors retains; this holds for the prefix as well as the
@@ -146,7 +148,7 @@ unreachable from the supplier lane.
 
 `final` is accepted for classes only. The reader is shared with the
 occurrence and sibling lanes, so the matrix is a main-shared
-behaviour change: the prior all-kind `final` acceptance is removed.
+behaviour: `final` is not a legal modifier for an interface.
 The prefix-side modifier requirement in `sealedSuperinterfaceAdmits`
 ORs the matrix with `declaresRecordOrEnum` (a declaration-start
 read) because the matrix reads by declared name and returns `false`
@@ -159,6 +161,7 @@ redundant.
 single entry the supplier lane calls for the prefix's SUPERCLASS
 edge. It is valid iff ALL of:
 
+0. the core's `supplierEdgeValid` holds;
 1. no direct cyclic pair with the occurrence (`cyclicPairWithOccurrence`);
 2. no qualified back-edge cycle (`qualifiedBackEdgeCycleRetains`);
 3. the sealed-edge admission (D4) admits.
@@ -217,7 +220,8 @@ javac-rejected ("sealed, non-sealed or final modifiers expected").
 ### D6. The superinterface admission (`sealedSuperinterfaceAdmits`)
 
 Input: the prefix, the in-progress set, `sealedSuperclassPresent`,
-and the shared resolved-identity set. Procedure:
+and the shared resolved-identity set. The core's
+`superinterfaceEdgesValid` must hold first. Procedure:
 
 1. The prefix's supertype names come from the clause reader (D8);
    an abstaining reader (blind prefix, parse error, never-admitted
@@ -268,22 +272,22 @@ three-valued verdict SKIP / ADMIT / REJECT, in this order:
    resolved sealed direct supertype: a single non-admitting one
    retains.
 
-`unresolvableImplementsRetains(name)`: any NON-interface prefix
-(class, record, enum) always retains on an unresolved name (a
-dangling implements name beside an admitting sealed one must
-retain). An INTERFACE prefix retains when the name traces to a type
-parameter in scope (`scopedAbstentionTracesTypeParameter`, D11) or
-when any scanned source declares that simple name; otherwise (a
-binary-only name) it does not retain. A binary-only name is NOT
-adjudicated: sealed-binary admission is not modeled, so the name
-neither admits nor retains, and an admitting sealed source
-supertype beside it clears the prefix. This is the one declared
-exception to D1, fail-open and scoped to a binary-only sealed
-supertype (Residuals). Retaining on every binary-only name was
-rejected: it over-declines every interface that extends a library
-interface such as `java.io.Serializable`. The exemption is limited
-to INTERFACE prefixes because an interface prefix's implements read
-IS its extends list.
+`unresolvableImplementsRetains(name)` — one rule for every prefix
+kind (class, record, enum, interface). A name that the resolution
+cannot place retains when ANY of: it traces to a type parameter in
+scope (`scopedAbstentionTracesTypeParameter`, D11); any scanned
+source declares that simple name (the resolution failed over a name
+the sources do declare); or it resolves to neither a source
+declaration nor a classpath type (the existing binary probe; a
+dangling name, or a partial scan). A name that resolves on the
+classpath (the JDK or a dependency archive) is skipped with no vote:
+sealed admission of a classpath-resolved supertype is not modeled.
+That is the one declared exception to D1 (Residuals): an admitting
+sealed source supertype beside a classpath-resolved name clears the
+prefix, fail-open and scoped to a classpath-resolved sealed
+supertype. Retaining on every classpath-resolved name was rejected:
+it over-declines every type that extends or implements a library
+interface such as `java.io.Serializable`.
 
 ### D7. The permits admission (`permitsEntryAdmitsSupertype`)
 
@@ -364,7 +368,7 @@ annotation disjunct. The raw `implementsEntries()` /
 each reader outside the index routes through an accessor in the
 same method, or sits on the PRESENCE allowlist.
 
-Entry facts grow to carry `primitivePresent` and the entry's
+Entry facts carry `primitivePresent` and the entry's
 annotations.
 
 The sites that read supertype entries and would otherwise clear,
@@ -379,7 +383,11 @@ each routing through the accessor with the proof:
 5. the cyclic guard's back-edge reader (`backEdgeNames`; a
    never-admitted entry is the ABSTAIN, a `null` return);
 6. the clause reader (D8);
-7. the implements-target pre-gate (D6a step 2).
+7. the implements-target pre-gate (D6a step 2);
+8. the core's superinterface-edge consult
+   (`superinterfaceEdgesValid`), which reads entries through
+   `admissibleEntries` and takes the proof once the signature
+   carries it.
 
 Nested wildcards (`G<L<?>>`) are legal Java and never flag; only a
 DIRECT type-argument wildcard does.
@@ -394,9 +402,7 @@ method type parameter in scope at the occurrence (the transition
 band) retains; a level's own or enclosing type-parameter clause
 retains; an AMBIGUOUS declaration chain retains. It may only
 over-retain, never falsely clear. Package-private: the supplier
-side's binary-miss carve-outs share the predicate. The method is
-added here (body only); its cyclic and retry callers belong to the
-cyclic-guard slice.
+side's binary-miss carve-outs share the predicate. Its cyclic and retry callers belong to the cyclic-guard slice.
 
 ### D12. Back-edge and extends readers
 
@@ -406,14 +412,14 @@ cyclic-guard slice.
   interface supertype's extends rides its IMPLEMENTS entries
   (javac's representation); a never-admitted entry → `null`;
   otherwise the extractable entries' names. `null` is the guard's
-  fail-closed polarity; the signature grows the scanner.
+  fail-closed polarity; the signature takes the scanner.
 - `extendsClauseOfFacts` and its caller `extendsClauseOfDeclaration`
-  grow `scanner` + `file` for the same gate.
+  take `scanner` + `file` for the same gate.
 
 ### D13. Visibility seams
 
-The supplier side consumes seven Universe members that become
-package-visible, visibility-only (no body change):
+The supplier side consumes seven Universe members that are
+package-visible (visibility only; no body differs):
 `parsedFactsAt`, `typeKind`, `superclassIsSealed`,
 `superclassIsFinal`, `compatibleSuperclassKind`, `isDirectMemberOf`,
 `samePhysicalFile`. The supplier side must not call
@@ -573,7 +579,10 @@ shape the cell's name and verdict describe.
 | a blind prefix, and a blind supertype (compact source file) | ODSR | retain (D1, D4) |
 | a primitive supertype entry; an unproven-annotation entry | ODSR | retain (D10) |
 | routing: raw `implementsEntries()`/`extendsEntries()` reads route through the proof-taking accessors | NAR | passes; an accessor call without the proof does not compile |
-| PIM `@Deprecated` entry replaced by a TYPE_USE-targeted marker | PIM | the gate retains `@Deprecated` entries; the migration cells keep their intent |
+| a `@Deprecated` supertype entry; a TYPE_USE-targeted marker entry | PIM | the `@Deprecated` entry retains; the marker entry is proven and admits |
+| `interface D extends S, MissingBinary` (S sealed, permits D; the name resolves nowhere) | ODSR | retain (D6) |
+| `interface D extends S, java.io.Serializable` (S sealed, permits D) | ODSR | admit (D6) |
+| `class C extends SrcBase implements java.io.Serializable` | ODSR | admit (one rule for every prefix kind) |
 
 A cell that does not fail without the design pins nothing.
 
@@ -591,21 +600,19 @@ Each is a deliberate non-coverage, with its reason class.
   production code).
 - **Named-module cross-package permits** — module status is not
   modeled; a qualified entry retains (safe direction).
-- **Class-prefix binary implements over-decline** — a class
-  prefix's binary-only implements name retains; a correct DEFINITE
-  becomes POSSIBLE (safe direction).
 - **Supplier-lane duplicate-identity scope** — the supplier
   delegations mint FRESH identity sets; threading the caller's set
   would false-retain a legal `interface D extends A, B`. A
   cross-lane duplicate stays un-caught there (safe direction).
-- **Binary sealed superclass or superinterface** — not modeled; an
-  interface prefix over a binary-only name clears unproven
-  (fail-open, scoped to binary-only sealed types).
+- **Classpath sealed superclass or superinterface** — not modeled;
+  a classpath-resolved name is skipped with no vote, so an admitting
+  sealed source supertype beside it clears the prefix (fail-open,
+  scoped to a classpath-resolved sealed supertype).
 - **Pre-existing textual fallbacks** — the occurrence and sibling
   lanes (and the reused `superclassIsSealed`, `superclassIsFinal`,
   `extendingDeclarationHasSealedModifier` bodies) read a
   unicode-escaped `sealed`/`final` as absent on blind files;
-  fail-open, unchanged here.
+  fail-open.
 - **The occurrence-lane cross-file permits skip**, the
   **`cyclicPairWithOccurrence` naive split and implicit-class
   top-level body** — owned by the supplier-predicate slice's
