@@ -117,8 +117,9 @@ render is never regex-parsed), then package-qualified directly,
 then the declaring unit's single-type imports, then the unit's own
 package, then walked on-demand packages (an unwalked package
 withholds unless the JDK supplies the name — a second on-demand
-supplier would be javac-ambiguous; the JDK's `java.lang` declares
-no superclass relevant to the three names). A simple name that no
+supplier would be javac-ambiguous; the JDK's `java.lang` and
+`java.lang.annotation` declare no superclass relevant to the three
+names). A simple name that no
 walked scope supplies and the JDK does not supply is an unscanned
 same-package type: it withholds, never a silent "no supply". The
 resolved type keys its own FQN — a
@@ -221,9 +222,10 @@ never a silent expectation change.
   the package's full membership. The same gap lets a qualified
   clause whose lead names an unscanned same-package type read the
   lead as a package (#483).
-- The JDK-supplied test reads the running JDK's `java.lang`: a name
-  added after the input's release reads as JDK-supplied when the
-  adapter runs on a newer JDK. Supported releases: 17 and above.
+- The JDK-supplied test reads the running JDK's `java.lang` and
+  `java.lang.annotation`: a name added after the input's release
+  reads as JDK-supplied when the adapter runs on a newer JDK.
+  Supported releases: 17 and above.
 - A multi-element `@Target({A, B})` keeps only its first element
   in the use facts; the consumer (#464) owns the use shape.
 - A Java 25 `import module X;` is read as an ordinary single-type

@@ -35,7 +35,7 @@ A cell where the decoy must bind uses `@Target(value = ElementType.TYPE_USE, nee
 Each fixture compiles under javac 17 only if the expected supplier binds.
 Every javac-proved fixture carries a negative control with the decoy removed.
 
-## Cells (next free id cr151)
+## Cells (next free id cr186)
 
 | cell | shape | expected |
 |------|-------|----------|
@@ -72,6 +72,8 @@ Every javac-proved fixture carries a negative control with the decoy removed.
 | cr181 | `Decl implements Runnable`, single-type `Target` import, unwalked on-demand `java.util.*` | RESOLVED real |
 | cr182 | `Decl extends Thread`, single-type `Target` import, unwalked on-demand `q.*` | RESOLVED real |
 | cr183 | `Decl<Target> implements Runnable` (the type-parameter guard) | UNPROVEN |
+| cr184 | `interface Decl extends Annotation`, unwalked on-demand `q.*` beside an explicit `java.lang.annotation.*` | RESOLVED real |
+| cr185 | `interface Decl extends Annotation`, the same without `q.*` | RESOLVED real |
 
 cr161/cr162 are javac-invalid by nature (an inherited field is never an enum constant); they follow the cr103 precedent.
 Each cell needs a CONTRACT row (identity, evidence phrase).
@@ -80,7 +82,7 @@ The same-package and cross-package variants of cr151 and cr152 are rows of one p
 ## Probes (run before the push, never by inspection)
 
 1. javac 17.0.21.1 `--release 17 -proc:none -Xlint:none` on every type-lane fixture, with the negative control for each.
-2. Resolver run of cr151-cr174 on the extraction commit: the UNPROVEN cells return `RESOLVED real=true` or fall through (the red state).
+2. Resolver run of cr151-cr185 on the extraction commit: the UNPROVEN cells return `RESOLVED real=true` or fall through (the red state).
 3. Boundary probes: interface with exactly one vs two vs three superinterfaces; class with `extends` and zero `implements`; `extends @Ann Base`; a nested-of-nested constant (p6b/p21 closure).
 4. The pinned matrix before and after the extraction and after GREEN: any flip of an existing cell becomes a RED cell in its own batch.
 5. `make java-lint` before and after the extraction: record the WMC/ATFD/CC of `TargetBindingSources` and the new class.
@@ -109,6 +111,7 @@ The same-package and cross-package variants of cr151 and cr152 are rows of one p
 | nested first-level supertype that names a supertype withholds | cr179, cr180 |
 | unwalked on-demand package always withholds | cr181, cr182 |
 | type-parameter guard removed | cr183 |
+| `jdkSuppliesOnDemand` reduced to the `java.lang`-only test | cr184, cr185, cr108 |
 
 ## Gates
 
