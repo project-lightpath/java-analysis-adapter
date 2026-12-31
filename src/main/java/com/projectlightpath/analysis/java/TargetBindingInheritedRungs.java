@@ -166,6 +166,9 @@ final class TargetBindingInheritedRungs {
         && !entries.isEmpty()) {
       entries = entries.subList(1, entries.size());
     }
+    if (PermitsAstIndex.anyNeverAdmitted(entries)) {
+      return true;
+    }
     for (PermitsAstIndex.SupertypeEntry entry : entries) {
       if (!entry.extractable()
           || clauseUnfollowed(rung, superclassFactsOf(index, unit,
