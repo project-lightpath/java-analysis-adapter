@@ -226,6 +226,8 @@ final class TargetBindingMatrixTest {
       cr181|Target|java.lang.annotation.Target|the single-type/single-static import supplies
       cr182|Target|java.lang.annotation.Target|the single-type/single-static import supplies
       cr183|Target|-|the type parameter of p.Decl is unestablishable
+      cr184|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      cr185|Target|java.lang.annotation.Target|the single-type/single-static import supplies
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1988,7 +1990,7 @@ final class TargetBindingMatrixTest {
         probe("cr178", "Target"));
   }
 
-  /** CR183: a type parameter beside an unscanned same-package type that shadows the java.lang clause name — the guard abstains (javac binds p.Runnable.Target). */
+  /** CR183: a type parameter beside an unscanned same-package Runnable (javac binds p.Runnable.Target before the type parameter) — the guard abstains, never the type parameter. */
   @Test
   void cr183TypeParameterBesideUnscannedShadowingClauseWithholds() throws IOException {
     assertBinding("cr183", "Target", UNPROVEN, false,
@@ -2060,6 +2062,8 @@ final class TargetBindingMatrixTest {
         Arguments.of("cr180", "Target", RESOLVED, true),
         Arguments.of("cr181", "Target", RESOLVED, true),
         Arguments.of("cr182", "Target", RESOLVED, true),
+        Arguments.of("cr184", "Target", RESOLVED, true),
+        Arguments.of("cr185", "Target", RESOLVED, true),
         Arguments.of("t03", "TYPE_USE", RESOLVED, true),
         Arguments.of("t11", "TYPE_USE", RESOLVED, true));
   }
