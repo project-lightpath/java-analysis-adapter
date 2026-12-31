@@ -181,11 +181,11 @@ final class TargetBindingMatrixTest {
       cr140|Target|-|has an unestablishable superclass supply
       cr141|Target|-|has an unestablishable superclass supply
       cr142|Target|-|has an unestablishable superclass supply
-      cr143|Target|-|has an unestablishable superclass supply
-      cr144|Target|-|has an unestablishable superclass supply
+      cr143|Target|-|has an unfollowed supertype clause
+      cr144|Target|-|has an unfollowed supertype clause
       cr145|Target|-|has an unestablishable superclass supply
       cr146|Target|-|has an unestablishable superclass supply
-      cr147|Target|-|has an unestablishable superclass supply
+      cr147|Target|-|has an unfollowed supertype clause
       cr127|Target|p2.Outer.Inner.Target|the on-demand import supplies
       cr128|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the static-on-demand import supplies
       cr129|Target|p2.Outer.Inner.Target|the single-type/single-static import supplies
@@ -217,6 +217,15 @@ final class TargetBindingMatrixTest {
       cr172|Target|-|an unfollowed supertype clause
       cr173|Target|-|an unfollowed supertype clause
       cr174|Target|-|an unfollowed supertype clause
+      cr175|Target|-|an unfollowed supertype clause
+      cr176|Target|-|an unestablishable superclass supply
+      cr177|Target|-|an unestablishable superclass supply
+      cr178|Target|-|an unfollowed supertype clause
+      cr179|Target|p2.Outer.Mid.Target|the single-level inherited member type
+      cr180|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr181|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      cr182|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      cr183|Target|-|the type parameter of p.Decl is unestablishable
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1951,6 +1960,41 @@ final class TargetBindingMatrixTest {
         probe("cr174", "Target"));
   }
 
+  /** CR175: an unscanned same-package interface in an `implements` clause could declare Target — never read as no supply (javac binds I.Target). */
+  @Test
+  void cr175UnscannedSamePackageImplementsClauseWithholds() throws IOException {
+    assertBinding("cr175", "Target", UNPROVEN, false,
+        probe("cr175", "Target"));
+  }
+
+  /** CR176: an unscanned same-package superclass could declare Target — the first level withholds (javac binds I.Target). */
+  @Test
+  void cr176UnscannedSamePackageSuperclassWithholds() throws IOException {
+    assertBinding("cr176", "Target", UNPROVEN, false,
+        probe("cr176", "Target"));
+  }
+
+  /** CR177: an interface owner's first superinterface that no scanned file declares withholds (javac binds I.Target). */
+  @Test
+  void cr177UnscannedSamePackageFirstSuperinterfaceWithholds() throws IOException {
+    assertBinding("cr177", "Target", UNPROVEN, false,
+        probe("cr177", "Target"));
+  }
+
+  /** CR178: an interface owner's second superinterface that no scanned file declares withholds (javac binds I.Target). */
+  @Test
+  void cr178UnscannedSamePackageSecondSuperinterfaceWithholds() throws IOException {
+    assertBinding("cr178", "Target", UNPROVEN, false,
+        probe("cr178", "Target"));
+  }
+
+  /** CR183: a type parameter beside an unscanned same-package type that shadows the java.lang clause name — the guard abstains (javac binds p.Runnable.Target). */
+  @Test
+  void cr183TypeParameterBesideUnscannedShadowingClauseWithholds() throws IOException {
+    assertBinding("cr183", "Target", UNPROVEN, false,
+        probe("cr183", "Target"));
+  }
+
   // ------------------------------------------------------------------
   // The agreeing lane (the parameterized pins), one row per battery
   // cell and spelling.
@@ -2012,6 +2056,10 @@ final class TargetBindingMatrixTest {
         Arguments.of("cr164", "Target", RESOLVED, true),
         Arguments.of("cr165", "Target", RESOLVED, false),
         Arguments.of("cr168", "Target", RESOLVED, false),
+        Arguments.of("cr179", "Target", RESOLVED, false),
+        Arguments.of("cr180", "Target", RESOLVED, true),
+        Arguments.of("cr181", "Target", RESOLVED, true),
+        Arguments.of("cr182", "Target", RESOLVED, true),
         Arguments.of("t03", "TYPE_USE", RESOLVED, true),
         Arguments.of("t11", "TYPE_USE", RESOLVED, true));
   }
