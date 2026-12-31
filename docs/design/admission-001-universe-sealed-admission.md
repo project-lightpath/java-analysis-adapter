@@ -20,8 +20,6 @@ on blindness)
   (the issue bodies and comment-recorded rulings, the rebuild plan,
   binding-001/002, the measured reference tree) — owner direction
   in-session; fresh draft, no prior text carried.
-- rev 2 (2026-12-30): the split question ruled — no split, one
-  PR — owner ruling, in-session.
 
 ## Context
 
@@ -361,7 +359,7 @@ scanner-free `PermitsAstIndex` accessors (whose contract is that
 never-admitted detection lives there, never in per-site scans); it is a Universe-side
 composition that still calls the `PermitsAstIndex` accessors in
 the same method, so the routing invariant keeps holding (Open
-question 3 asks the owner to rule the placement).
+question 1 asks the owner to rule the placement).
 
 The textual lane's counterpart is `textualWildcardInClauses` /
 `sliceContainsWildcard`: a DIRECT type-argument `?` at angle depth
@@ -405,10 +403,7 @@ The supplier side consumes seven Universe members that become
 package-visible, visibility-only (no body change):
 `parsedFactsAt`, `typeKind`, `superclassIsSealed`,
 `superclassIsFinal`, `compatibleSuperclassKind`, `isDirectMemberOf`,
-`samePhysicalFile`. (The first five serve this design's consults;
-`isDirectMemberOf` and `samePhysicalFile` are consumed by the
-supplier side and the wiring slice — a cut-time check confirms each
-has a consumer.)
+`samePhysicalFile`.
 
 ## Non-goals
 
@@ -439,8 +434,7 @@ threaded and the convenience overload), `implementsNames`,
 `nearestPreKeywordTokenIsAt`, `scopedAbstentionTracesTypeParameter`,
 and the D13 widened members.
 
-**Consumes** (the landing owner of each helper is Open questions
-3 and 4):
+**Consumes:**
 - the entry-annotation proof (binding-002's verdict surface) via
   `entryAnnotationsProven(scanner, file, annotations)`; the
   gate's four-disjunct composition is D10.
@@ -467,7 +461,7 @@ and the D13 widened members.
    parameter.** Rejected as the default: the index is scanner-free
    parse output, and its contract is that never-admitted detection
    lives there; coupling it to the scanner crosses the layer. Kept
-   as an owner choice (Open question 2).
+   as an owner choice (Open question 1).
 3. **Keep the all-kind `final` read and add a per-kind guard only on
    the supplier lane.** Rejected: the modifier reader is shared by
    the occurrence and sibling lanes; a lane-local guard leaves the
@@ -490,7 +484,7 @@ and the D13 widened members.
    `nearestPreKeywordTokenIsAt`, the permits-slice helpers, and the
    `non-sealed` word match in `declaresNonSealed`) are hand-rolled
    header scans. AGENTS.md's parser-selection ruling requires an
-   owner-receipted justification per site (Open question 7).
+   owner-receipted justification per site (Open question 2).
 
 ## Requirements
 
@@ -528,7 +522,7 @@ Universe-predicate cells only); KMX = `WildcardSealedModifierKindMatrixTest`;
 NAR = `NeverAdmittedEntryRoutingTest`; PIM =
 `PermitsIndexSiblingMigrationTest` and
 `PermitsIndexQualifiedMigrationTest`. Cell names are the reference
-battery's; fixtures are re-derived at the red commit.
+battery's; each fixture is derived from the cited cell.
 
 | Cell | Battery | Expected verdict |
 |---|---|---|
@@ -551,74 +545,34 @@ battery's; fixtures are re-derived at the red commit.
 | `sameFileSealedSuperinterfaceShapes` | ODSR | per-shape (D6) |
 | `classTargetInImplementsListRetains` | ODSR | retain (D6a step 3) |
 | `wideSeparatedAtInterfaceWalkPins` | ODSR | per D9 (`@` separate token) |
-| cross-file facts-first arm: the parsed permits presence decides on a facts-owned supertype | ODSR | cell authored at the red commit |
-| `interface I extends A implements B`: the extends slice stops at `implements` | ODSR | Universe-level reader cell authored at the red commit (the reference cell asserts the whole-edge predicate and belongs to the supplier-predicate slice) |
+| cross-file facts-first arm: the parsed permits presence decides on a facts-owned supertype | ODSR | cell to be authored |
+| `interface I extends A implements B`: the extends slice stops at `implements` | ODSR | Universe-level reader cell to be authored (the reference cell asserts the whole-edge predicate, a supplier-predicate concern) |
 | routing: raw `implementsEntries()`/`extendsEntries()` reads co-occur with the gate | NAR | passes with the gate in place |
 | PIM `@Deprecated` entry replaced by a TYPE_USE-targeted marker | PIM | the gate retains `@Deprecated` entries; the migration cells keep their intent |
 
-A cell that does not fail on the pre-change tree pins nothing.
+A cell that does not fail without the design pins nothing.
 
 ## Open questions
 
-1. **OWNER-VETO FLAG — the partial `WildcardOnDemandSupplierRungTest`
-   carve.** The reference battery is one class of 138 cells. 93 cells
-   assert through the supplier-lane predicates (`hierarchyAdmits`,
-   `inheritedGatesAdmit`) and belong to the supplier-predicate slice; 39 call the
-   Universe consults directly; one is pure Universe; five are seam
-   cells. This slice would CREATE the class with only the
-   Universe-predicate cells and the supplier-predicate slice would EXTEND it. The
-   owner may veto the partial class; the alternative is a
-   Universe-only class under another name.
-2. **Where the four-disjunct gate lives.** Compose it Universe-side
+1. **Where the four-disjunct gate lives.** Compose it Universe-side
    (this draft's default) or grow the accessors? Either must keep
    the routing cell (NAR) green (it accepts only the
    `PermitsAstIndex` accessors or an allowlist row, and the
    allowlist entry for the deeper-hierarchy site is affected). The
    index's own contract says never-admitted detection lives there.
-3. **The landing list is not closed under calls.** The issue lists
-   the Tier-1 methods; they call helpers it does not name: the
-   per-target gate and its pre-gates, `unresolvableImplementsRetains`,
-   the textual wildcard pair, the same-file arm, the qualified
-   back-edge cycle consult, and the permits slice helpers; plus two
-   Suppliers-side helpers, `superclassEdgeAccessible` (with
-   `importQualifierPathAdmits`, `sameTopLevelBody`, `topLevelBodyOf`,
-   `protectedAccessThroughSubclass`) and `anySourceDeclaration`.
-   The supplier-predicate slice's issue lists `anySourceDeclaration`
-   as its own landing, and the parent issue assigns
-   `qualifiedBackEdgeCycleRetains` to the cyclic-guard slice, while
-   `supplierEdgeValid` (D3) needs it: ownership conflicts. The owner
-   rules who lands each.
-4. **Who owns the entry-name ladder?** `entryAnnotationsProven`,
-   `bareAnnotationProven`, `sentinelOrOneSegmentImportShaped`,
-   `declaresTopLevelName`, `entriesAnnotationSuspect` (about 150 raw
-   lines). The issue body says it carries over unchanged; the
-   binding-model chain also claims it. If the model slices own it,
-   this design consumes only the verdict seam (and its size drops).
-   The rebuild plan names the name ladder (`sentinelOrOneSegmentImportShaped`,
-   `declaresTopLevelName` and the import helpers) as riding
-   unchanged with the consumer sites; the verdict-seam members
-   (`entryAnnotationsProven`, `entriesAnnotationSuspect`) are the
-   part still to place.
-   The seam's exact signature is a cut-time check.
-5. **Edits to existing tests.** Two migration test classes swap
-   `@Deprecated` for a TYPE_USE marker (~57 reference-tree lines) and one rung
-   test grows; every main test pinning all-kind `final` is an
-   obligation to sweep. The zero-edits rule requires the plan to
-   sanction each. Sizes are reference-tree measurements.
-6. **Cell seam: kind-matrix assertions.** KMX's cell asserts through
-   the supplier-lane predicate at the reference. Here it must
-   assert at the Universe consult (or move to the supplier-predicate
-   slice). The same holds for the slice-cap cell for an extends
-   list followed by `implements`, which asserts through the
-   whole-edge predicate at the reference.
-7. **Hand-rolled textual readers.** AGENTS.md requires an
+2. **Hand-rolled textual readers.** AGENTS.md requires an
    owner-receipted justification per site that reads Java syntax
    without the parse. The NEW textual readers (Alternative 7) are
    the fallback for index-unowned files. Rule per site, or direct
    that they be replaced by parse-owned reads.
-8. **Signature ripple.** `extendsClauseOfFacts` and `backEdgeNames`
-   gain `scanner`, forcing one-line caller edits in methods other
-   slices own. Accept as in-scope or sequence behind them?
+3. **The entry-annotation seam boundary.** This design consumes
+   the verdict `entryAnnotationsProven(scanner, file, annotations)`.
+   The corpus is ambiguous on which members are the verdict seam
+   (`entryAnnotationsProven`, `entriesAnnotationSuspect`) and which
+   are the name ladder that rides unchanged with the consumer sites
+   (`bareAnnotationProven`, `sentinelOrOneSegmentImportShaped`,
+   `declaresTopLevelName`). The owner rules the boundary; the
+   verdict's exact signature follows binding-002.
 
 ## Residuals
 
@@ -662,34 +616,11 @@ Each is a deliberate non-coverage, with its reason class.
 
 ## Budget, gates
 
-**Size estimate** (production, reference tree, the forward-port
-hunks; line counts: raw = with javadoc, code = non-blank
-non-comment; estimates, re-measured at cut):
+**Ceiling.** The review-loop stop condition of AGENTS.md applies:
+past ~10 CodeRabbit rounds, or rounds that never reach zero
+findings, STOP and propose a split to the owner.
 
-| Component | Raw | Code |
-|---|---|---|
-| Permits machinery (D7 + header/slice helpers) | ~250 | ~150 |
-| Sealed-edge and superinterface consults (D3–D6, D11) | ~730 | ~375 |
-| Suppliers-side accessibility + any-source helpers | ~200 | ~130 |
-| Clause readers and kind gates (D8, D9) | ~240 | ~135 |
-| Entry-name ladder | ~150 | ~100 |
-| Changed existing methods (D2, D10, D12) | ~250 | ~160 |
-| Entry facts growth (`PermitsAstIndex`) | ~30–50 | ~15–30 |
-| **Production total** | **~1.9k** | **~1.1k** |
-| Tests (39+1 Universe cells and helpers, the matrix file, test edits) | ~1.4–1.6k | ~1.2k |
-| **Total** | **~3.3–3.5k** | **~2.3k** |
-
-Both columns exceed the ~2k threshold (AGENTS.md); sibling slices
-were budgeted at ~1.75k and ~1.1k. Owner ruling: NO split — the
-slice lands as one PR and the overage is receipted in the PR body.
-The loop-shape stop still applies: past ~10 CodeRabbit rounds, or rounds that
-never reach zero findings, STOP and propose the split to the owner.
-
-**Gates** — at the slice's own hash, each exits 0 and is
+**Gates** — at the implementation's own hash, each exits 0 and is
 OWNER-WAIVABLE ONLY: `make adapter-test` (zero failures),
 `make java-lint` (zero findings), `make adapter-coverage` (85%
 line floor), `make supply-chain-scan`, `make license-inventory`.
-Probes the plan promises run before the push. TDD is
-RED → GREEN → REFACTOR → EVIDENCE per item; the OCR gate and the
-saga detector run before the push; every CodeRabbit finding is
-dispositioned before merge.
