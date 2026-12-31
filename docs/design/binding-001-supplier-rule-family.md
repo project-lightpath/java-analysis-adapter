@@ -186,7 +186,7 @@ fixture is a verbatim copy):
 | p6b (ar3) | `extends @Ann Base` resolves `p.Base` | the clean entry name |
 | p7 (ar3) | the on-demand arm of superclass resolution | the precedence |
 | p15b (ar3) | secondary top-level superclass keys its own FQN | the index contract |
-| p3/p4/p14/p24 (ar3 battery) | unfollowed clause → UNPROVEN, never fall-through (repo cells cr151-cr183) | the E5 default |
+| p3/p4/p14/p24 (ar3 battery) | unfollowed clause → UNPROVEN, never fall-through (repo cells cr151-cr178; cr179-cr182 pin the decided claims beside it, cr183 the type-parameter guard) | the E5 default |
 | (A5) | parse-failed supplier/superclass → UNPROVEN | abstention |
 
 The two batteries' ID spaces OVERLAP WIDELY (p3, p4, p5, p6, p7,
@@ -209,15 +209,18 @@ never a silent expectation change.
 
 - Following clauses beyond the first level (instead of withholding
   on them) stays the FLPATH-5124 policy family; the withhold is
-  pinned by cells cr151-cr183.
+  pinned by cells cr151-cr178.
 - A clause naming an unwalked type (a JDK type outside `java.lang`
   and `java.lang.annotation`, a third-party interface) withholds;
   the recall cost is limited to
   an `@interface` nested in an owner that names such a clause.
 - An unscanned same-package type that shares a `java.lang` simple
-  name is read as the JDK type (javac binds the same-package type
-  first); the scan cannot know the package's full membership
-  (#483).
+  name, or the simple name of a public type of an explicitly
+  on-demand-imported `java.lang.annotation`, is read as the JDK type
+  (javac binds the same-package type first); the scan cannot know
+  the package's full membership. The same gap lets a qualified
+  clause whose lead names an unscanned same-package type read the
+  lead as a package (#483).
 - The JDK-supplied test reads the running JDK's `java.lang`: a name
   added after the input's release reads as JDK-supplied when the
   adapter runs on a newer JDK. Supported releases: 17 and above.

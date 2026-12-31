@@ -553,9 +553,12 @@ final class TargetBindingInheritedRungs {
    * unit imports java.lang implicitly (JLS 7.3); java.lang.annotation
    * competes only through an explicit non-static on-demand import. The
    * supply is the PUBLIC types of that package in the running JDK's
-   * java.base (the JDK javac runs in), never a fixed name list — an
-   * identifier that only spells a nested JDK type (a {@code $} name) is
-   * over-withheld, the safe direction.
+   * java.base (the JDK javac runs in), never a fixed name list. A
+   * {@code $} identifier that spells a nested public JDK type matches
+   * too; where a match removes a withhold (the simple-name and
+   * unwalked-package decisions) such a name is read as JDK-supplied,
+   * the same unscanned same-package shadow as an ordinary java.lang
+   * name.
    */
   private static boolean jdkSuppliesOnDemand(
       PermitsAstIndex.UnitFacts unit, String simpleName) {

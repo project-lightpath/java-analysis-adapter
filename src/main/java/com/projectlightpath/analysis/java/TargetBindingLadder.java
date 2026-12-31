@@ -126,14 +126,15 @@ final class TargetBindingLadder {
           TargetBindingSources.typeDeclarationOf(unit.types(), owner);
       if (ownerType != null
           && TargetBindingSources.namesSupertype(ownerType)) {
-        // A member type the owner inherits through a supertype the
-        // model does not follow shadows the type parameter — javac
-        // binds it.
+        // The inherited rung found no supply, but the scan cannot
+        // rule out a member type inherited through a supertype it
+        // does not hold (an unscanned same-package type of a clause
+        // name); javac binds that member before the type parameter.
         return new TargetBindingResolver.Binding(
             TargetBindingResolver.Outcome.UNPROVEN, null, false,
             "the type parameter of " + owner + " is unestablishable"
-                + " — an inherited member type of an unfollowed"
-                + " supertype would shadow it");
+                + " — a member type inherited through an unscanned"
+                + " supertype could shadow it");
       }
       return new TargetBindingResolver.Binding(
           TargetBindingResolver.Outcome.RESOLVED,
