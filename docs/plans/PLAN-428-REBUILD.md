@@ -327,7 +327,14 @@ ladder, weakest to strongest):
    unwalked package, or a sibling that textually declares the name but
    does not parse, = unproven (cr50) — including a sibling whose
    package clause or keyword is unicode-escaped and so cannot be placed
-   in the package (cr105, cr106); ≥2 distinct walked claimants
+   in the package (cr105, cr106); a file whose source carries a
+   unicode escape is placed in its package by its javac facts, never
+   the scanner's textual capture — an escaped comment delimiter cannot
+   drop a sibling out of its package, or walk a package it is not in
+   (cr118–cr121); a non-static on-demand import of a walked TYPE
+   imports its accessible member types (JLS 7.5.2), which compete as
+   claimants, and a holder with an unfollowed supertype withholds
+   (cr112–cr117); ≥2 distinct walked claimants
    across the consult = AMBIGUOUS (t08b);
 2. same-package top-level types (another CU), read from the javac
    facts (a unicode-escaped declaration folds, cr51; a name declared
