@@ -161,6 +161,9 @@ final class TargetBindingMatrixTest {
       cr115|Target|java.lang.annotation.Target|the on-demand import supplies
       cr116|Target|java.lang.annotation.Target|the on-demand import supplies
       cr117|Target|-|distinct on-demand claimants: [p2.Holder.Target, java.lang.annotation.Target]
+      cr118|Target|p.Target|the same-package top-level declaration claims
+      cr119|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr120|Target|-|the same-package supply is unestablishable: a sibling unit that may declare p.Target does not parse cleanly
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1523,6 +1526,29 @@ final class TargetBindingMatrixTest {
       throws IOException {
     assertBinding("cr117", "Target", AMBIGUOUS, false,
         probe("cr117", "Target"));
+  }
+
+  /** CR118: a sibling whose comment opener is spelled with a unicode escape (JLS 3.3) leaves a decoy package clause as code for the scanner — javac folds the escape, so the sibling is in package p and its Target claims over the on-demand real annotation. */
+  @Test
+  void cr118EscapedCommentOpenerDecoyPackageSiblingClaims()
+      throws IOException {
+    assertBinding("cr118", "Target", RESOLVED, false,
+        probe("cr118", "Target"));
+  }
+
+  /** CR119: the reverse shape — an escaped comment opener hides p's package clause from javac but not from the scanner, so the sibling is in package q and its Target is NOT p's claimant (the real annotation binds). */
+  @Test
+  void cr119EscapedCommentHidesPackageClauseSiblingIsNotInPackage()
+      throws IOException {
+    assertBinding("cr119", "Target", RESOLVED, true,
+        probe("cr119", "Target"));
+  }
+
+  /** CR120: an unparseable sibling whose scanner package is a plain decoy but whose escaped comment opener may fold it into package p cannot be placed — the same-package supply withholds, never the on-demand real annotation. */
+  @Test
+  void cr120UnparseableEscapedDecoySiblingWithholds() throws IOException {
+    assertBinding("cr120", "Target", UNPROVEN, false,
+        probe("cr120", "Target"));
   }
 
   // ------------------------------------------------------------------
