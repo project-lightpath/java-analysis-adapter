@@ -189,6 +189,37 @@ final class ArcVetoScanning {
                         occurrence.source()).equals("VetoedProducer"))))) {
       return true;
     }
+    // The veto site consults the compiled state ITSELF, BEFORE the
+    // shared predicate: the shared boolean DECLINES on a
+    // COMPILED_ERRORS file, and consuming that decline here would
+    // DISARM the veto and keep a wildcard-dependent producer fact on
+    // an un-compilable file (the false-DEFINITE class). At the veto
+    // site COMPILED_ERRORS means the producer fact's wildcard
+    // dependence is UNPROVABLE — the veto stays ARMED; the underlying
+    // producer fact degrades, never keeps the DEFINITE. NOT_COMPILED
+    // / an unusable mirror falls through to the shared predicate
+    // (degradation: today's behavior). A NULL scanner is the
+    // degradation call shape TOO: null maps to NOT_COMPILED and falls
+    // through to the textual path (mirroring the cdiProducerAnnotation
+    // sibling's null guard); the shared seam's own consult keeps the
+    // NON-null contract. RESIDUAL: the WILDCARD-occurrence shape with
+    // a null scanner falls through to the shared predicate, whose own
+    // consult carries a NON-null contract — the shape stays out of
+    // contract, never a silent wrong answer; #356's consumer wiring
+    // owns any wrapper shape it needs. This arm sits BEFORE any
+    // occurrence check, so a COMPILED_ERRORS file with NO
+    // @VetoedProducer occurrence ALSO vetoes (over-veto — the safe
+    // direction: an armed veto abstains evidence, never fabricates a
+    // DEFINITE); #356's consumer must keep any no-occurrence
+    // short-circuit AHEAD of this consult.
+    // Receipts: PLAN-420 §1.1; closure: #356 for the e2e arm.
+    JavacSourceSymbolIndex.CompiledState mirrorState =
+        scanner == null
+            ? JavacSourceSymbolIndex.CompiledState.NOT_COMPILED
+            : MintArbitration.mirrorCompiledStateOf(scanner, file);
+    if (mirrorState == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS) {
+      return true;
+    }
     return MintArbitration.wildcardSimpleNameAdmitted(
         scanner, file, owner, block,
         "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES);

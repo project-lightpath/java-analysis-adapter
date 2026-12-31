@@ -555,6 +555,7 @@ public final class SemanticCallFacts {
   private final RunMetadata runMetadata;
   private final List<Diagnostic> diagnostics;
   private final List<Diagnostic> declinedDeclarations;
+  private final List<Diagnostic> javacCompileErrorDegradedFiles;
 
   /** One scan-global diagnostic carried on the facts output. */
   public record Diagnostic(String code, String path, String detail) {}
@@ -610,6 +611,26 @@ public final class SemanticCallFacts {
       List<Link> links,
       List<Diagnostic> diagnostics,
       List<Diagnostic> declinedDeclarations) {
+    this(context, graph, providerFacts, frameworkFacts, links, diagnostics,
+        declinedDeclarations, List.of());
+  }
+
+  /**
+   * The full form plus the javac compile-error degradation rows — the
+   * non-blocking {@code javacCompileErrorDegradedFiles} section
+   * following the {@code declinedDeclarations} discipline exactly
+   * (never in {@link #diagnostics()}, never affecting certification,
+   * its own conditional JSON section). Receipts: PLAN-420 §1.1 row 5.
+   */
+  public SemanticCallFacts(
+      AnalysisContext context,
+      AnalysisGraph graph,
+      List<Fact> providerFacts,
+      List<Fact> frameworkFacts,
+      List<Link> links,
+      List<Diagnostic> diagnostics,
+      List<Diagnostic> declinedDeclarations,
+      List<Diagnostic> javacCompileErrorDegradedFiles) {
     contextId = context.id();
     framework = context.framework();
     this.providerFacts = immutableFacts(providerFacts, FactSet.PROVIDER);
@@ -617,25 +638,30 @@ public final class SemanticCallFacts {
     this.links = List.copyOf(links == null ? List.of() : links);
     mergePolicy = MergePolicy.contract();
     runMetadata = RunMetadata.from(context, graph);
-    this.diagnostics = (diagnostics == null ? List.<Diagnostic>of() : diagnostics).stream()
+    this.diagnostics = deterministicRows(diagnostics);
+    this.declinedDeclarations = deterministicRows(declinedDeclarations);
+    this.javacCompileErrorDegradedFiles =
+        deterministicRows(javacCompileErrorDegradedFiles);
+    validateLinks();
+  }
+
+  /**
+   * The deterministic-rows discipline shared by the three
+   * {@code Diagnostic} sections ({@code diagnostics},
+   * {@code declinedDeclarations},
+   * {@code javacCompileErrorDegradedFiles}): null-tolerant, sorted by
+   * (code, path, detail), distinct — each section must be
+   * deterministic for the JSON writer and identical rows must
+   * collapse (#246 §CR1 P10 round-2 fold 5b: generatedMethods() is
+   * invoked twice; PLAN-420 §1.1 row 5).
+   */
+  private static List<Diagnostic> deterministicRows(List<Diagnostic> rows) {
+    return (rows == null ? List.<Diagnostic>of() : rows).stream()
         .sorted(java.util.Comparator.comparing(Diagnostic::code)
             .thenComparing(Diagnostic::path)
             .thenComparing(Diagnostic::detail))
         .distinct()
         .toList();
-    // #246 §CR1 P10 (round-2 fold 5b): sort+distinct — the two gates
-    // run once per scan each, but generatedMethods() is invoked twice
-    // (BoundedFrameworkModelGeneratedFacts + generatedFactId under its
-    // short-circuit), so identical records must collapse and the
-    // section must be deterministic for the JSON writer.
-    this.declinedDeclarations =
-        (declinedDeclarations == null ? List.<Diagnostic>of() : declinedDeclarations).stream()
-            .sorted(java.util.Comparator.comparing(Diagnostic::code)
-                .thenComparing(Diagnostic::path)
-                .thenComparing(Diagnostic::detail))
-            .distinct()
-            .toList();
-    validateLinks();
   }
 
   public String contextId() {
@@ -666,6 +692,18 @@ public final class SemanticCallFacts {
    */
   public List<Diagnostic> declinedDeclarations() {
     return declinedDeclarations;
+  }
+
+  /**
+   * The javac compile-error degradation rows — one per mirror error
+   * file (scan-relative path + sanitized error codes), following the
+   * declinedDeclarations discipline: NEVER in {@link #diagnostics()}
+   * (the isUnique gate consults that list scan-globally), never
+   * affecting certification, riding their own conditional JSON
+   * section. Receipts: PLAN-420 §1.1 row 5.
+   */
+  public List<Diagnostic> javacCompileErrorDegradedFiles() {
+    return javacCompileErrorDegradedFiles;
   }
 
   public List<Link> links() {
