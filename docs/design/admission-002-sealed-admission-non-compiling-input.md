@@ -30,12 +30,18 @@ fallback lane declines on blindness)
   DEFINITE on compiling input only on a render collision; D6 step 2 and D6a step 6 aligned; D7
   step 2 reads the matrix on siblings and retains on any unreadable
   declaration of the unit; the inference fixture states a sealed type with no
-  permits clause; the record and enum cells rewritten. The drop of
-  the `declaresRecordOrEnum` predicate (formerly in D9 and Interfaces) is dropped
-  (rev 4) — CodeRabbit review findings.
+  permits clause; the record and enum cells rewritten — CodeRabbit
+  review findings.
 - rev 4 (2026-12-31): the `declaresRecordOrEnum` predicate, named in the
   issue's landing list, is dropped — it has no consumer: owner ruling
   in-session.
+- rev 5 (2026-12-31): the D2 matrix reads `abstract` — a class
+  `abstract final`, an enum or record `abstract` reads `false`; D7
+  step 2 defers its sibling shapes to D2; D2 also reads a modifier
+  outside the kind's set or conflicting access modifiers as `false`
+  and states `abstract` orthogonality; R2, cells and Residuals follow;
+  cells pair the shapes with the admit control — CodeRabbit review
+  findings.
 
 ## Context
 
@@ -156,19 +162,39 @@ the PREFIX's (extending declaration's) sealed-hierarchy modifier per
 declaration kind; the unique-declaration lookup on the declared name
 returns `false` before the kind check when it fails:
 
-| Kind | Legal modifier (exactly one of) | Read |
+| Kind | Sealed-hierarchy modifier | Read |
 |---|---|---|
-| class | `final`, `sealed`, `non-sealed` | explicit; a header carrying two or more of them (`final non-sealed`, `sealed final`) reads `false` |
+| class | `final`, `sealed`, `non-sealed` | explicit; a header carrying two or more of them (`final non-sealed`, `sealed final`), or `abstract` together with `final`, reads `false` |
 | interface | `sealed`, `non-sealed` | explicit; `final` is not a legal interface modifier, so a header carrying `final`, or both `sealed` and `non-sealed`, reads `false` |
-| record | implicit final (an explicit `final` is legal) | `true` when it carries neither `sealed` nor `non-sealed`; otherwise `false` |
-| enum | implicit final | `true` when it carries none of `final`, `sealed`, `non-sealed`; otherwise `false` |
+| record | implicit final (an explicit `final` is legal) | `true` when it carries none of `sealed`, `non-sealed`, `abstract`; otherwise `false` |
+| enum | implicit final | `true` when it carries none of `final`, `sealed`, `non-sealed`, `abstract`; otherwise `false` |
 | unknown / not uniquely declared | — | `false` |
 
-A blind declaration never reaches this read: the consults retain
-first (D4 step 1, D6 step 1, D6a step 2, D7 steps 2 and 5), so the reader's own
-textual arm is unreachable from the supplier lane.
+Every row also applies the allow-list below.
 
-`final` is accepted for classes and records only. The reader is
+The matrix reads the declaration's parsed modifier set (the facts'
+`flags` carry `abstract` and `final`; `sealed` and `non-sealed` are
+facts of their own). javac reports `abstract` with `final` on a class,
+and `abstract` on an enum or record, at class enter, not at parse
+(`JavacTask.parse()` reports no error for them; javac 17.0.21.1
+probes), so the core's `declarationReadable` (admission-001 D2: facts
+present, no header parse error) does not reject them and, against a
+sealed target, the matrix is the only catch.
+
+`abstract` is otherwise orthogonal: `abstract` with exactly one of
+`sealed`/`non-sealed` on a class or interface reads `true`. A
+declaration also reads `false` when its `flags` hold any of
+`synchronized`, `native`, `transient`, `volatile` or `default` (every
+`javax.lang.model` `Modifier` outside public/protected/private/static/
+abstract/final/strictfp), or two of `public`/`protected`/`private`;
+javac rejects each at class enter on every kind and position.
+
+A blind declaration never reaches this read: the consults retain
+first (D4 step 1, D6 step 1, D6a step 2, D7 steps 2 and 5), so the
+reader's own textual arm is unreachable from the supplier lane.
+
+`final` is accepted for classes and records only; `abstract` for
+classes (never with `final`) and interfaces only. The reader is
 shared with the occurrence and sibling lanes: `final` is not a legal
 modifier for an interface or an enum.
 
@@ -200,8 +226,10 @@ the declaration is in hand: the same rows apply without a lookup.
 `sealed` or `non-sealed` on a record is a javac parse error
 (`JavacTask.parse()` reports it with no attribution), so the
 header-parse-error retain (D1) catches it first and the record row's
-`false` is defense in depth. `final` on an enum is rejected only at
-attribution, so the enum row is the sole catch.
+`sealed`/`non-sealed` arm is defense in depth. `final`, `abstract`,
+`sealed` or `non-sealed` on an enum, and `abstract` on a record, parse
+cleanly and are rejected at class enter, so the enum row and the
+record row's `abstract` arm are the sole catch.
 
 ### D3. The supplier-edge consult
 
@@ -381,9 +409,7 @@ against the prefix, over the supertype's parsed permits entries:
    flips the whole unit: a recovered header can drop the clause entry
    that would mark it a sibling, and a blind declaration must not
    reach a textual arm. Then a sibling whose header reads `false` by
-   the D2 matrix — a plain class or interface, more than one of
-   `final`/`sealed`/`non-sealed`, an interface `final`, an enum or
-   record carrying an illegal modifier — flips the whole unit; a
+   the D2 matrix (D2 lists the shapes) flips the whole unit; a
    declaration that does not name the sealed type is not classified.
    An explicit clause on the same file proceeds to 3.
 3. No permits entries, or any entry marked malformed → retain.
@@ -616,10 +642,13 @@ The two `PermitsAstIndex` accessors change signature (D10).
 2. **R2.** The prefix's modifier legality is read per kind (D2)
    through the matrix alone, with no kind-only disjunct. A class
    needs exactly one of `final`/`sealed`/`non-sealed`; an interface
-   exactly one of `sealed`/`non-sealed` (never `final`); a record or
-   enum needs none and is admitted unless it carries an illegal
-   explicit modifier. A failed unique-declaration lookup reads
-   `false`.
+   exactly one of `sealed`/`non-sealed` (never `final`); a class is
+   never `abstract` together with `final`; a record or enum needs
+   none (an explicit `final` on a record is legal) and is admitted unless it carries an illegal explicit
+   modifier (an enum or record is never `abstract`); a modifier
+   outside the type-modifier set (D2), or two access modifiers,
+   reads `false`. A
+   failed unique-declaration lookup reads `false`.
 3. **R3.** An edge to a sealed supertype admits only when the
    prefix is a permitted subtype by DECLARATION IDENTITY, with every
    permits entry valid, distinct, and legal-modified, so that any
@@ -685,13 +714,24 @@ shape the cell's name and verdict describe.
 | `non-sealed interface D extends S, LibSealedI` (S sealed, permits D; `LibSealedI` a classpath sealed interface) | ODSR | retain (D6 step 4) |
 | `final non-sealed class C extends SrcSealed` (cross-file, SrcSealed sealed and permits C) | ODSR | retain (D2: two modifiers) |
 | `sealed non-sealed interface D extends S` (cross-file, S sealed and permits D) | KMX | retain (D2: two modifiers) |
-| `non-sealed record R() implements S` (S sealed, permits R) | KMX | retain (header parse error, D1); the D2 record row is unreachable on parsed input and is not pinned |
+| `non-sealed record R() implements S` (S sealed, permits R) | KMX | retain (header parse error, D1); the D2 record row's `sealed`/`non-sealed` arm is unreachable on parsed input and is not pinned (its `abstract` arm is, below) |
 | `final enum E implements S` (S sealed, permits E) | KMX | retain (D2 enum row; no kind-only disjunct may rescue it) |
 | `non-sealed class C extends java.lang.Object` | ODSR | retain (D3 item 4, D6 step 5 fallback) |
 | `sealed class S permits A, B` across files; A `final`, B a plain class extending S; prefix A | ODSR | retain (D7 step 5, legal modifier) |
 | `sealed class S permits A, B` across files; A `final` and readable, B `final` and blind; prefix A | ODSR | retain (D7 step 5, blind entry) |
 | `sealed interface S` with no permits clause, `final class A implements S` and `final non-sealed class B implements S`, all in one file; prefix A | ODSR | retain (D7 step 2: B reads `false` by the D2 class row, flipping the unit) |
 | the same file with `final class B implements S`; prefix A | ODSR | admit (D7 step 2 inference) |
+| the same file with `abstract final class B implements S`; prefix A | ODSR | retain (D7 step 2: B reads `false` by the D2 class row; differs from the admit control only in `abstract`) |
+| the same file with `abstract non-sealed class B implements S`; prefix A | ODSR | admit (D7 step 2: `abstract` is orthogonal to the D2 class row) |
+| the same file with `final synchronized class B implements S`; prefix A | ODSR | retain (D7 step 2: B reads `false`, a modifier outside the class set; differs from the admit control only in `synchronized`) |
+| the same file with `enum E implements S` (the legal control); prefix A | ODSR | admit (D7 step 2: an enum sibling reads `true`) |
+| the same file with `final enum E implements S`; prefix A | ODSR | retain (D7 step 2: E reads `false` by the D2 enum row; differs from the control only in `final`) |
+| `final class C extends SrcSealed` (cross-file, SrcSealed sealed and permits C) | ODSR | admit (prefix control) |
+| `abstract final class C extends SrcSealed` (the same fixture) | ODSR | retain (D2 class row, prefix site; differs from the control only in `abstract`) |
+| `final synchronized class C extends SrcSealed` (the same fixture) | ODSR | retain (D2 allow-list, prefix site) |
+| `sealed class S permits A, B` across files; A `final`, B `final synchronized`; prefix A | ODSR | retain (D7 step 5, D2 allow-list) |
+| `abstract enum E implements S` (S sealed, permits E) | KMX | retain (D2 enum row) |
+| `abstract record R() implements S` (S sealed, permits R) | KMX | retain (D2 record row) |
 | the same file with `final class B implements S extends Object {}` (a javac parse error: `'{' expected`); prefix A | ODSR | retain (D7 step 2: an unreadable declaration flips the unit) |
 | the same file with `final class B implements {}` (a javac parse error, `illegal start of type`; the recovered header has no `S` entry, so B is never classified as a sibling); prefix A | ODSR | retain (D7 step 2: the unreadable-declaration check runs before any sibling is classified) |
 | `class C extends LibSealedBase` (a classpath sealed superclass) | ODSR | retain (D3 item 4, D6) |
@@ -732,6 +772,21 @@ Each is a deliberate non-coverage, with its reason class.
   analysis JVM's runtime image; a type sealed only in a newer JDK
   than the analysis JVM reads as not sealed (fail-open, scoped to
   newer-JDK sealed types).
+- **Position-dependent modifiers** — access modifiers and `static`
+  on a declaration whose position javac rejects (for example
+  `private` or `static` on a top-level type) are not adjudicated; a
+  false DEFINITE is possible over such non-compiling source.
+- **Declaration-annotation legality** — annotations are not in the
+  facts' `flags`; one javac rejects on a prefix, sibling or permits
+  entry (`@Override` on a class, an inapplicable target, a repeated
+  non-repeatable annotation) is not adjudicated; a false DEFINITE is
+  possible over such non-compiling source.
+- **Modifier legality outside a sealed target** — the D2 matrix is
+  consumed only against a sealed target (D4 step 4b, D6a step 6), and
+  never reads the supertype's own modifiers; an illegal modifier set
+  on a prefix over a non-sealed or skipped supertype, or on the sealed
+  supertype itself (`final sealed interface S`), is not adjudicated; a
+  false DEFINITE is possible over such non-compiling source.
 - **Render-collision prefix** — a prefix whose declared name
   collides with a local type's `$`-ordinal render reads `false` at
   the D2 lookup and retains; a correct DEFINITE becomes POSSIBLE
