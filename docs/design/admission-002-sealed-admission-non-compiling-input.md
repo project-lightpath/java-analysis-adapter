@@ -38,7 +38,8 @@ fallback lane declines on blindness)
 - rev 5 (2026-12-31): the D2 matrix reads `abstract` — a class
   `abstract final`, an enum or record `abstract` reads `false`; D7
   step 2 defers its sibling shapes to D2; D2 also reads a modifier
-  outside the kind's set or conflicting access modifiers as `false`
+  outside the type-modifier set (D2) or conflicting access modifiers as
+  `false`
   and states `abstract` orthogonality; R2, cells and Residuals follow;
   cells pair the shapes with the admit control — CodeRabbit review
   findings.
@@ -186,8 +187,11 @@ sealed target, the matrix is the only catch.
 declaration also reads `false` when its `flags` hold any of
 `synchronized`, `native`, `transient`, `volatile` or `default` (every
 `javax.lang.model` `Modifier` outside public/protected/private/static/
-abstract/final/strictfp), or two of `public`/`protected`/`private`;
-javac rejects each at class enter on every kind and position.
+abstract/final/strictfp/sealed/non-sealed; `sealed` and `non-sealed`
+are read by the rows above, never by this list), or two of
+`public`/`protected`/`private`; javac rejects each at class enter on
+every kind and position. These five modifiers and the access pair
+are the complete allow-list check.
 
 A blind declaration never reaches this read: the consults retain
 first (D4 step 1, D6 step 1, D6a step 2, D7 steps 2 and 5), so the
