@@ -19822,6 +19822,13 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k344WildcardResourceKeepsDefaultName() throws IOException {
     Path root = temp.resolve("spring-k344/src/main/java");
+    // PLAN-420 §2.4 bucket (a) surgery: the Phase-B consult declines
+    // wildcard admits on COMPILED_ERRORS files, so the fixture's
+    // jakarta/Spring imports must resolve — the stubs turn the
+    // empty-classpath dependency gap into COMPILED_CLEAN and the
+    // pinned ADMIT verdicts keep their pre-Phase-B meaning
+    // (assertions unchanged; the degrade arms live flag-off).
+    writeSpringJakartaStubs(root);
     write(root, "demo/Store344.java", """
         package demo;
         public class Store344 { }
@@ -20179,6 +20186,11 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k355MixedMarkerResourceKeepsDefaultName() throws IOException {
     Path root = temp.resolve("spring-k355/src/main/java");
+    // PLAN-420 §2.4 bucket (a) surgery — writeSpringJakartaStubs
+    // (k344's receipt): the Phase-B consult declines wildcard admits
+    // on COMPILED_ERRORS files; the stubs restore COMPILED_CLEAN and
+    // the pinned ADMIT verdicts keep their pre-Phase-B meaning.
+    writeSpringJakartaStubs(root);
     write(root, "demo/Store355.java", """
         package demo;
         public class Store355 { }
@@ -20268,6 +20280,10 @@ final class FrameworkEntrypointFactsTest {
     // the default name drops while the point still mints through
     // @Inject.
     Path shadowRoot = temp.resolve("spring-k355s/src/main/java");
+    // PLAN-420 §2.4 bucket (a) surgery — same receipt as the primary
+    // root: the shadow control's @Inject mint is itself a wildcard
+    // admit, so the shadow root must be COMPILED_CLEAN too.
+    writeSpringJakartaStubs(shadowRoot);
     write(shadowRoot, "demo/Store355s.java", """
         package demo;
         public class Store355s { }
@@ -23414,6 +23430,12 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k424DollarNameNestedConstructorStaysRegistryOnly() throws IOException {
     Path root = temp.resolve("spring-k424/src/main/java");
+    // PLAN-420 §2.4 bucket (a) surgery — writeSpringJakartaStubs
+    // (k344's receipt): the CONTROL arm's admit is wildcard-bound
+    // (@Autowired via the beans.factory.annotation wildcard), so the
+    // fixture must be COMPILED_CLEAN for the control to keep pinning
+    // the ADMIT; the $-name constructor's no-mint pin is unchanged.
+    writeSpringJakartaStubs(root);
     write(root, "demo/Store424.java", """
         package demo;
         public class Store424 { }
@@ -23823,6 +23845,13 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k432ShadowedMemberResourceAddsNoDefaultName() throws IOException {
     Path root = springRoot("spring-k432/src/main/java");
+    // PLAN-420 §2.4 bucket (a) surgery — writeSpringJakartaStubs
+    // (k344's receipt): the three beans' @Inject admits ride the
+    // jakarta.inject wildcard, so the root must be COMPILED_CLEAN;
+    // the member-declared @interface Resource still shadows the
+    // canonical import (JLS 6.4.1 — same-CU beats single-type import
+    // regardless of resolvability), so the shadow pins are unchanged.
+    writeSpringJakartaStubs(root);
     write(root, "demo/Store432.java", """
         package demo;
         public class Store432 { }
