@@ -165,6 +165,12 @@ final class TargetBindingMatrixTest {
       cr119|Target|java.lang.annotation.Target|the on-demand import supplies
       cr120|Target|-|the same-package supply is unestablishable: a sibling unit that may declare p.Target does not parse cleanly
       cr121|Target|-|an on-demand package's supply is unestablishable (unwalked)
+      cr122|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the static-on-demand import supplies
+      cr123|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr124|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr125|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the static-on-demand import supplies
+      cr126|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr150|Target|-|a single-static import's holder is unestablishable
       cr127|Target|p2.Outer.Inner.Target|the on-demand import supplies
       cr128|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the static-on-demand import supplies
       cr129|Target|p2.Outer.Inner.Target|the single-type/single-static import supplies
@@ -1565,6 +1571,54 @@ final class TargetBindingMatrixTest {
       throws IOException {
     assertBinding("cr121", "Target", UNPROVEN, false,
         probe("cr121", "Target"));
+  }
+
+  /** CR122: a holder that declares the constant name hides every inherited one (JLS 8.3) even when its own declaration is not importable — the real constant is then the only claimant. */
+  @Test
+  void cr122PrivateHolderFieldHidesTheInheritedConstant()
+      throws IOException {
+    assertBinding("cr122", "TYPE_USE", RESOLVED, true,
+        probe("cr122", "TYPE_USE"));
+  }
+
+  /** CR123: a static-on-demand holder that declares the type name (not importable) hides the inherited member type (JLS 8.5). */
+  @Test
+  void cr123PrivateHolderTypeHidesTheInheritedMemberType()
+      throws IOException {
+    assertBinding("cr123", "Target", RESOLVED, true,
+        probe("cr123", "Target"));
+  }
+
+  /** CR124: a single-static holder that declares the type name as a non-static member (not importable) hides the inherited member type. */
+  @Test
+  void cr124NonStaticHolderTypeHidesTheInheritedMemberTypeAtTheSingleStatic()
+      throws IOException {
+    assertBinding("cr124", "Target", RESOLVED, true,
+        probe("cr124", "Target"));
+  }
+
+  /** CR125: the hiding field need not be static. */
+  @Test
+  void cr125NonStaticHolderFieldHidesTheInheritedConstant()
+      throws IOException {
+    assertBinding("cr125", "TYPE_USE", RESOLVED, true,
+        probe("cr125", "TYPE_USE"));
+  }
+
+  /** CR126: the plain on-demand type holder that declares the name hides the inherited member type. */
+  @Test
+  void cr126PlainOnDemandHolderTypeHidesTheInheritedMemberType()
+      throws IOException {
+    assertBinding("cr126", "Target", RESOLVED, true,
+        probe("cr126", "Target"));
+  }
+
+  /** CR150 (pin): hiding is per namespace — a holder FIELD named like the type does not hide the inherited member TYPE. */
+  @Test
+  void cr150HolderFieldDoesNotHideTheInheritedMemberType()
+      throws IOException {
+    assertBinding("cr150", "Target", UNPROVEN, false,
+        probe("cr150", "Target"));
   }
 
   /** CR127: an on-demand import of a walked NESTED type resolves to the declaring file — the nested holder's member type supplies, never an unwalked withhold. */
