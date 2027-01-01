@@ -51,6 +51,19 @@ The issue's original §1-§7 text below is the pre-merge derivation against
 `3f49b034` and stands as the historical spec; this amendment governs the
 merged-tree shape.
 
+**Design authority (2026-01-01):** the design decisions this slice
+implemented — the tri-state verdict and fence, the seam's usable
+gate / null mapping / truncation belt, the consumers' fail-closed
+directions, the degradation channel, the canonical-alias association —
+are transcribed RETROACTIVELY in
+`docs/design/mirror-001-compiled-state-consult.md` (conventions-001's
+marked exception; the slice predates the DD-first rule). That document
+is the design AUTHORITY: where its text and this plan's §1-§7 prose
+disagree, the DD governs and this plan is the historical derivation
+plus the implementation and receipt record (hunk tables, cell
+matrices, round receipts — the process artifacts conventions-001
+excludes from a DD live here and in the commit messages).
+
 ## 1. Scope
 
 ### 1.1 Production (~430)
