@@ -26138,10 +26138,11 @@ final class FrameworkEntrypointFactsTest {
    * K352: the wildcard-path arbiter never mints a NESTED CONSTRUCTOR
    * as a method injection point — a constructor-shaped declaration
    * whose name equals its INNERMOST owner's simple name is declined
-   * on the wildcard branch. Controls: a genuine nested method still
-   * mints through the wildcard arbiter (k352b); the REGISTRY path
-   * mints the nested constructor unchanged (k352c — the registry
-   * keep-behavior control). The nested classes carry
+   * on the wildcard branch. Controls (inlined arms of THIS test, not
+   * separate cells): a genuine nested method still mints through the
+   * wildcard arbiter (the setValue arm); the REGISTRY path mints the
+   * nested constructor unchanged, exactly once (the Inner352c arm —
+   * the registry keep-behavior control). The nested classes carry
    * {@code @ApplicationScoped} so the member gate's owner evidence is
    * satisfied — the mint decision under test is the arbiter's, not
    * the gate's.
