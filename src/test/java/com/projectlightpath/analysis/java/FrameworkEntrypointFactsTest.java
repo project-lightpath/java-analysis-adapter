@@ -18950,6 +18950,19 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k222WildcardBoundSimpleMarkerAdmitsPerMarker() throws IOException {
     Path root = quarkusRoot("quarkus-k222/src/main/java");
+    // The in-scan stubs resolve every imported annotation type (the
+    // lane-uniformity fix): the admits hold on the clamped JDK-17
+    // lanes AND on an unclamped runtime — a COMPILED_ERRORS verdict
+    // would decline them through the wholesale-decline consult.
+    writeJakartaStubs(root);
+    write(root, "jakarta/annotation/Resource.java", """
+        package jakarta.annotation;
+        public \u0040interface Resource { }
+        """);
+    write(root, "org/springframework/beans/factory/annotation/Autowired.java", """
+        package org.springframework.beans.factory.annotation;
+        public \u0040interface Autowired { }
+        """);
     write(root, "demo/Widget222.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -21434,6 +21447,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k348SamePackageVetoPackageExactnessAndNesting() throws IOException {
     Path root = quarkusRoot("quarkus-k348/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "p$tools/Inject.java", """
         package p$tools;
         public \u0040interface Inject { }
@@ -21517,6 +21533,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k349InheritedMemberTypeInSingleStaticImportShadows() throws IOException {
     Path root = quarkusRoot("quarkus-k349/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admit must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget349.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -25830,6 +25849,10 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k353cWildcardWithoutNamesakeStillAdmits() throws IOException {
     Path root = quarkusRoot("quarkus-k353c/src/main/java");
+    // The in-scan stubs (lane-uniformity): jakarta + the Produces stub
+    // resolve the wildcard — the admit must hold on an unclamped
+    // runtime too.
+    writeCdiProducerStubs(root);
     write(root, "demo/Widget353c.java", """
         package demo;
         public class Widget353c { }
@@ -26350,6 +26373,18 @@ final class FrameworkEntrypointFactsTest {
   void arcMethodVetoPredicatePinsTheCanonicalAndControlArms()
       throws IOException {
     Path root = quarkusRoot("quarkus-arc-method-veto/src/main/java");
+    // The in-scan stubs (lane-uniformity): without them the fixture
+    // reads COMPILED_ERRORS on an unclamped runtime and the veto
+    // pre-check's ERRORS arm vetoes the no-occurrence control too —
+    // the intentional over-veto covers ERROR files, not this control.
+    write(root, "io/quarkus/arc/VetoedProducer.java", """
+        package io.quarkus.arc;
+        public \u0040interface VetoedProducer { }
+        """);
+    write(root, "jakarta/enterprise/inject/Produces.java", """
+        package jakarta.enterprise.inject;
+        public \u0040interface Produces { }
+        """);
     write(root, "demo/WidgetVeto.java", """
         package demo;
         public class WidgetVeto { }
@@ -28275,6 +28310,30 @@ final class FrameworkEntrypointFactsTest {
             + "its real file compiled — the spelling never "
             + "manufactures its own verdict; codes: "
             + diffMirror.errorCodesFor(barAlias));
+    // The PACKAGE-INFO alias: a symlinked package-info spelling
+    // returns the SAME annotations as the compiled path (one result
+    // per unit, every spelling).
+    Path pkgRoot =
+        quarkusRoot("quarkus-b20-package-info-alias/src/main/java");
+    write(pkgRoot, "com/example/Marker.java", """
+        package com.example;
+        public \u0040interface Marker { }
+        """);
+    Path pkgReal = pkgRoot.resolve("a/package-info.java");
+    java.nio.file.Files.createDirectories(pkgReal.getParent());
+    java.nio.file.Files.writeString(
+        pkgReal, "@com.example.Marker\npackage a;\n");
+    Path pkgAlias = pkgRoot.resolve("b/package-info.java");
+    java.nio.file.Files.createDirectories(pkgAlias.getParent());
+    java.nio.file.Files.createSymbolicLink(pkgAlias, pkgReal);
+    JavacSourceSymbolIndex pkgMirror = mirrorFor(17, pkgRoot);
+    assertFalse(pkgMirror.packageAnnotations(pkgReal).isEmpty(),
+        "premise: the compiled path carries the package annotations; "
+            + "annotations: " + pkgMirror.packageAnnotations(pkgReal));
+    assertEquals(pkgMirror.packageAnnotations(pkgReal),
+        pkgMirror.packageAnnotations(pkgAlias),
+        "the symlinked package-info alias returns the compiled "
+            + "path's annotations");
     // The DISTINCT-FILES control: two real files declaring the SAME
     // class still parse twice and produce the duplicate-class error.
     Path dupRoot =

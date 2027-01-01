@@ -862,11 +862,21 @@ final class JavacSourceSymbolIndex {
           continue;
         }
         List<TypeInfo> unitTypes = typesByPath.get(keys.get(0));
-        if (unitTypes == null) {
-          continue;
+        if (unitTypes != null) {
+          for (int index = 1; index < keys.size(); index++) {
+            typesByPath.put(keys.get(index), withFileOf(unitTypes, keys.get(index)));
+          }
         }
-        for (int index = 1; index < keys.size(); index++) {
-          typesByPath.put(keys.get(index), withFileOf(unitTypes, keys.get(index)));
+        // The ALIAS PACKAGE-ANNOTATION ASSOCIATION: a symlinked
+        // package-info alias returns the SAME annotations as the
+        // compiled path — one result per package-info unit, every
+        // spelling.
+        List<AnnotationInfo> unitAnnotations =
+            packageAnnotationsByFile.get(keys.get(0));
+        if (unitAnnotations != null) {
+          for (int index = 1; index < keys.size(); index++) {
+            packageAnnotationsByFile.putIfAbsent(keys.get(index), unitAnnotations);
+          }
         }
       }
       return new JavacSourceSymbolIndex(
