@@ -10,8 +10,14 @@ import java.util.Optional;
  * degradation lanes (mirror-unavailable, failed index, unseen file,
  * null facts, COMPILED_ERRORS (any recorded
  * error — the capture is complete by the raised reporting bound and
- * the forced flow stop), truncated diagnostics (the belt), null
- * scanner). NO DECODER: javac's
+ * the forced flow stop), truncated diagnostics (the belt), a
+ * snapshot-fence mismatch (the scan capture is not the mirror's
+ * compiled content — the TOCTOU fence degrades it to
+ * NOT_COMPILED), null
+ * scanner). CLAMP-TOLERANT: the lift never consults
+ * {@code releaseClamped} — the decoded views are release-independent
+ * and the JDK-17 lanes clamp every harness-default compile (the
+ * clamp lane stays on the DECLINE consults only). NO DECODER: javac's
  * own two views — the parse facts (imports, already consumed by the
  * facts-first arms) and the compiled elements (declarations, member
  * annotations) — are the consult's only inputs; a textual JLS 3.3
@@ -44,7 +50,10 @@ final class EscapeResolutionConsult {
    * (flag-on); the index build did not fail (a failed build serves
    * present-with-empty-maps and would read as "clean"); the file IS
    * one of the mirror's compiled units (positive membership — an
-   * unseen file's errorCodesFor also reads empty); the compile's
+   * unseen file's errorCodesFor also reads empty); the scan capture
+   * matches the mirror's compiled content (the snapshot fence — a
+   * mismatch degrades the verdict to NOT_COMPILED, fail-closed
+   * toward the decline); the compile's
    * captured diagnostics did not reach the reporting bound (past it
    * the per-file capture is truncated and emptiness proves nothing); the
    * unit compiled CLEAN — every error recorded, flow included (the
@@ -72,7 +81,20 @@ final class EscapeResolutionConsult {
       return false;
     }
     JavacSourceSymbolIndex index = mirror.get();
-    if (index.buildFailed() || !index.compiledUnit(file.path())) {
+    if (index.buildFailed()) {
+      return false;
+    }
+    // The rebase contract's gate re-point: the compiled-state verdict
+    // (unit membership + per-file error codes + the snapshot fence — a
+    // scan capture that is not the mirror's content degrades to
+    // NOT_COMPILED) owns the lift's cleanliness predicate.
+    // CLAMP-TOLERANT by the consult's own design: the decoded views
+    // are release-independent, and the releaseClamped lane belongs to
+    // the DECLINE consults only (never to the lift — the pinned lanes
+    // run the harness at release 21 under a JDK-17 lane JVM; a clamp
+    // gate here would kill every earned admit on those lanes).
+    if (index.compiledStateOf(file.path(), file.source())
+            != JavacSourceSymbolIndex.CompiledState.COMPILED_CLEAN) {
       return false;
     }
     // the truncation belt — a
@@ -80,10 +102,6 @@ final class EscapeResolutionConsult {
     // incomplete per-file diagnostics again; emptiness no longer
     // proves the unit clean.
     if (index.diagnosticsTruncated()) {
-      return false;
-    }
-    if (!index.errorCodesFor(
-            file.path().toAbsolutePath().normalize()).isEmpty()) {
       return false;
     }
     return SourceMetadataScannerFileExtracts.importFacts(file) != null;

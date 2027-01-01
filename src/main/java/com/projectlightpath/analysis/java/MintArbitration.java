@@ -71,7 +71,10 @@ final class MintArbitration {
    * from the marker, and the member plus its kind are the ghost
    * guard's anchor (two sibling members can carry IDENTICAL masked
    * blocks, and a same-named field and method are DIFFERENT sites
-   * — the kind-partitioned anchor).
+   * — the kind-partitioned anchor). The mirror compiled-state
+   * consult is a deterministic function of
+   * the scanner's context (same key ⇒ same scanner ⇒ same mirror
+   * state — the consult adds no memo-key state; memo-safe).
    */
   private static final Map<SourceMetadataScanner,
       Map<MemoKey, Boolean>> WILDCARD_ADMIT_MEMO =
@@ -362,7 +365,13 @@ final class MintArbitration {
    * (an import-position escape is javac-grounded and admits
    * there) with the cross-file reach under the closure-rule
    * gates. An escape-bearing requesting file resolves or declines
-   * by the decoded evidence at each, under its own entry. The
+   * by the decoded evidence at each, under its own entry. THE
+   * COMPILED_CLEAN SKIP SET is ONLY the malformed-import
+   * predicates (the terminated/unterminated passes behind
+   * {@code unparsedImportMentions}): a clean mirror verdict proves
+   * javac parsed the file, so the parser-limit fail-closes are
+   * moot; the shadowing conjuncts and the decoded-view resolution
+   * are NEVER skipped. The
    * mirror-member table's wholesale escape decline will join the
    * family (3a's slice — not yet in this tree).
    */
@@ -371,6 +380,16 @@ final class MintArbitration {
       SourceMetadataScannerState.SourceFile file,
       String owner, String memberName, String memberKind, String masked,
       String simpleName, java.util.Set<String> canonicalFqns) {
+    // The NULL-scanner degradation lane declines the admit WHOLESALE
+    // (the m2e twin's contract): the namesake arms below PROVE
+    // shadows through the scanner, and a null scanner can prove
+    // NOTHING — fail-closed for the admit sites, never the fail-open
+    // window an unprovable admit would be. The veto site guards its
+    // own fall-through AHEAD of this contract (its fail-closed
+    // direction is the ARMED veto, never this decline).
+    if (scanner == null) {
+      return false;
+    }
     // The occurrence short-circuit (k230): FIRST conjunct, before any
     // import machinery — no simple occurrence of THIS name, no admit.
     boolean simplePresent =
@@ -380,6 +399,27 @@ final class MintArbitration {
     if (!simplePresent) {
       return false;
     }
+    // The mirror compiled-state consult: placed
+    // AFTER the occurrence short-circuit and BEFORE every import
+    // conjunct. COMPILED_ERRORS declines the admit WHOLESALE (the
+    // import set of a non-compiling file is unprovable); COMPILED_CLEAN
+    // skips ONLY the malformed-import guard family (the terminated/
+    // unterminated passes behind unparsedImportMentions — javac parsed
+    // the file, so those parser-limit fail-closes are moot; the
+    // UNICODE-ESCAPE guard is NEVER skipped — the always-run conjunct
+    // at the tail); NOT_COMPILED / an unusable mirror (buildFailed,
+    // releaseClamped — the usable gate inside mirrorCompiledStateOf)
+    // DEGRADES to the textual guards, exactly today's behavior.
+    // Per-FILE, never scan-global (a clean sibling file keeps its
+    // admit). The snapshot fence rides compiledStateOf: a verdict whose
+    // scan capture is not the mirror's content degrades to NOT_COMPILED.
+    JavacSourceSymbolIndex.CompiledState state =
+        mirrorCompiledStateOf(scanner, file);
+    if (state == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS) {
+      return false;
+    }
+    boolean mirrorClean =
+        state == JavacSourceSymbolIndex.CompiledState.COMPILED_CLEAN;
     // The base probe's arms: on-demand membership, (f) explicit
     // import, (b) same-CU top-level, (a) enclosing-chain member
     // shadow — consulted directly, never transcribed.
@@ -387,67 +427,10 @@ final class MintArbitration {
             scanner, simpleName, canonicalFqns, false, file, owner, masked)) {
       return false;
     }
-    // (c) the inherited member namesake, BODY/IncludingSelf (see the
-    // class javadoc's subsumption note — defense-in-depth). OCR
-    // round 3 (finding 1): member types inherited from IMPLEMENTED
-    // INTERFACES of the requesting owner also provably win the
-    // binding over the on-demand import (JLS 8.1.5/6.4.1) — the
-    // superclass-chain walk cannot see them, so the SAME
-    // direct-superinterface machinery the holder family uses runs
-    // for the owner (same-compilation-unit owners; an owner declared
-    // elsewhere stays the receipted house residual). CodeRabbit
-    // reply 5018916905 (thread 5010699464): the consult CHAIN-WALKS
-    // the owner's positionally-enclosing $-levels — a member type an
-    // ENCLOSING class inherits from its superinterfaces is in scope
-    // in the nested owner's body (JLS 6.3) and wins the same way.
-    if (InheritedMemberNames.inheritedMemberTypeNames(
-            scanner, file, owner, true).contains(simpleName)
-        || MintArbitrationInterfaces.ownerChainSuperinterfaceMemberTypeBinds(
-            scanner, file, owner, simpleName)) {
-      return false;
-    }
-    // (d) the same-package namesake in another SCANNED CU (the walk
-    // includes the requesting CU's own top-level type — already
-    // declined by (b); compact units are missed vacuously, k225).
-    if (MintArbitrationImportGuards.fileScoped(scanner, file, simpleName,
-        "samePackage",
-        () -> !scanner.samePackageTypeCandidates(simpleName, file).isEmpty())) {
-      return false;
-    }
-    // (e) the single-static TYPE-form import (file-scoped — the
-    // whole-file matcher pass is memoized under (file, simpleName)).
-    if (MintArbitrationImportGuards.fileScoped(scanner, file, simpleName,
-        "staticImport",
-        () -> staticImportShadowsSimpleName(scanner, file, simpleName))) {
-      return false;
-    }
-    // (g) the COMPETING WILDCARD SUPPLIER (CodeRabbit round 1, thread
-    // 5001512333 — MAJOR): a NON-canonical on-demand import (type or
-    // static form) whose package/holder SUPPLIES an accessible type of
-    // the simple name makes the binding ambiguous (JLS 6.5.5.1: two
-    // on-demand suppliers of one simple name at a use site is a
-    // compile error) — the file does not compile, bindings
-    // unprovable, decline (PLAN-302 :513-521). Inert wildcards (no
-    // in-scan same-named supplier) do not veto; the canonical
-    // packages are EXCLUDED from the TYPE-on-demand candidate set
-    // (k222/k230/k202/k202b/k203b guards; the static holders arm is
-    // unfiltered). Open-world residual: a wildcard
-    // whose package/holder is not in the scan cannot be proven to
-    // supply — the marker stays (tracker #302, the scan-coverage
-    // class). Canonical-vs-canonical double supply
-    // (jakarta.inject.* + javax.inject.*) is the same ambiguity class
-    // and is NOT caught here — receipted under the PLAN-302 :513-521
-    // policy, out of the round-1 ask.
-    // OCR round 8 (finding 3): the memo key is the SORTED JOINED
-    // canonical set — collision-free for distinct sets (a hashCode
-    // key could silently cross-wire two consumers' verdicts, e.g.
-    // the jakarta+javax injection row vs a jakarta-only consult).
-    String supplierKey = canonicalFqns.stream().sorted()
-        .collect(java.util.stream.Collectors.joining("|"));
-    if (MintArbitrationImportGuards.fileScoped(
-            scanner, file, simpleName, "supplier:" + supplierKey,
-            () -> MintArbitrationSuppliers.competingWildcardSupplierPresent(
-                scanner, file, simpleName, canonicalFqns))) {
+    // The NAMESAKE SHADOW arms (c)/(d)/(e)/(g) live in one helper
+    // (the lint gate's CyclomaticComplexity threshold forced the
+    // split — behavior-identical, same arm order).
+    if (namesakeShadowPresent(scanner, file, owner, simpleName, canonicalFqns)) {
       return false;
     }
     // #340 CR1 (thread 4980952571): the parser-limit fail-closed — a
@@ -455,8 +438,16 @@ final class MintArbitration {
     // DROPPED is never proof the marker is unshadowed (an unparsable
     // import mentions the marker and ends in `;`). Decline, never
     // admit (the receipted over-approximation: any relevant dropped
-    // line vetoes).
-    if (unparsedImportMentions(scanner, file, simpleName)) {
+    // line vetoes). DEGRADATION LAYER: skipped
+    // on a COMPILED_CLEAN mirror verdict — javac parsed the file, so
+    // the parser-limit fail-close is moot; consulted only when that
+    // verdict is unavailable (flag-off, mirror-unavailable,
+    // NOT_COMPILED). The guard is PROVABLY silent on clean files
+    // today (the b16 vacuity receipt: the matchers are total over
+    // legal Java, and every firing shape is a compile error) — the
+    // skip-set documents the contract against a future parser
+    // narrowing.
+    if (!mirrorClean && unparsedImportMentions(scanner, file, simpleName)) {
       return false;
     }
     // An escape-bearing requesting file declines the whole wildcard
@@ -492,6 +483,89 @@ final class MintArbitration {
   }
 
   /**
+   * The NAMESAKE SHADOW arms of the wildcard admit, one helper (the
+   * lint gate's CyclomaticComplexity threshold forced the split out
+   * of {@link #wildcardSimpleNameAdmitted} — behavior-identical,
+   * same arm order, same memoized probes): (c) the inherited member
+   * namesake (BODY/IncludingSelf; member types inherited from
+   * IMPLEMENTED INTERFACES of the requesting owner also provably win
+   * the binding over the on-demand import, JLS 8.1.5/6.4.1 — the
+   * consult CHAIN-WALKS the owner's positionally-enclosing
+   * $-levels, JLS 6.3); (d) the same-package namesake in another
+   * SCANNED CU (compact units are missed vacuously, k225); (e) the
+   * single-static TYPE-form import; (g) the COMPETING WILDCARD
+   * SUPPLIER — a NON-canonical on-demand import whose package/holder
+   * SUPPLIES an accessible type of the simple name makes the binding
+   * ambiguous (JLS 6.5.5.1) — the file does not compile, bindings
+   * unprovable, decline. The memo key is the
+   * SORTED JOINED canonical set — collision-free for distinct sets.
+   */
+  private static boolean namesakeShadowPresent(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner, String simpleName, java.util.Set<String> canonicalFqns) {
+    if (InheritedMemberNames.inheritedMemberTypeNames(
+            scanner, file, owner, true).contains(simpleName)
+        || MintArbitrationInterfaces.ownerChainSuperinterfaceMemberTypeBinds(
+            scanner, file, owner, simpleName)) {
+      return true;
+    }
+    if (MintArbitrationImportGuards.fileScoped(scanner, file, simpleName,
+        "samePackage",
+        () -> !scanner.samePackageTypeCandidates(simpleName, file).isEmpty())) {
+      return true;
+    }
+    if (MintArbitrationImportGuards.fileScoped(scanner, file, simpleName,
+        "staticImport",
+        () -> staticImportShadowsSimpleName(scanner, file, simpleName))) {
+      return true;
+    }
+    String supplierKey = canonicalFqns.stream().sorted()
+        .collect(java.util.stream.Collectors.joining("|"));
+    return MintArbitrationImportGuards.fileScoped(
+        scanner, file, simpleName, "supplier:" + supplierKey,
+        () -> MintArbitrationSuppliers.competingWildcardSupplierPresent(
+            scanner, file, simpleName, canonicalFqns));
+  }
+
+  /**
+   * TRUE when an explicit single-type import resolves the simple name
+   * to a FOREIGN type — a binding provable from the file's own text
+   * through the SAME loose terminated-import grammar the guard family
+   * uses (spacing-tolerant, identifier-class-anchored; JLS 6.4.1: a
+   * single-type import beats the on-demand import for the simple
+   * name), so the occurrence is provably NOT the canonical annotation
+   * and an armed null-fallback must not fire: a different type with
+   * the same simple name must not veto the producer. The CANONICAL
+   * single-type import does not count — it IS the canonical binding.
+   *
+   * <p>RESIDUALS (both armed-direction, the safe decline): single-
+   * STATIC imports are excluded — a static FIELD import never shadows
+   * a type name and type-vs-field is unprovable from the file's own
+   * text; escape-formed import spellings are invisible to the textual
+   * layer (the decoder Non-goal class) — such files arm the escape
+   * family's own earlier arm regardless.
+   */
+  static boolean explicitForeignImportPresent(
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName, java.util.Set<String> canonicalFqns) {
+    String source = SourceMetadataScannerFileExtracts.of(file)
+        .literalMaskedSource();
+    java.util.regex.Matcher lines = LOOSE_TERMINATED_IMPORT.matcher(source);
+    while (lines.find()) {
+      if (lines.group(0).matches("(?s)import\\s++static\\b.*")) {
+        continue;
+      }
+      String body = SourceMetadataScannerState.normalizeAnnotationText(
+          lines.group(1));
+      if (body.endsWith("." + simpleName) && !canonicalFqns.contains(body)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * The raw occurrences of the simple name in the block — the ghost
    * guard's coverage count (the count correspondence,
    * r5092670701: EVERY occurrence whose simple name matches counts,
@@ -508,6 +582,69 @@ final class MintArbitration {
                 SourceMetadataScanner.annotationType(occurrence.source()))
             .equals(simpleName))
         .count();
+  }
+
+  /**
+   * The mirror compiled-state consult behind the shared seam: the
+   * USABLE gate plus the per-file verdict in one package-visible
+   * helper — buildFailed and releaseClamped make the WHOLE index
+   * unusable (every verdict from it degrades to the textual path,
+   * never to fact loss), and an absent/disabled mirror is the same
+   * degradation. Shared by the admit consult here, the
+   * {@code @VetoedProducer} veto site (ArcVetoScanning), and the
+   * TL12 producer arm (cdiProducerAnnotation) — ONE seam, no
+   * tri-state fork at the verdict itself; the NULL degradation shape
+   * maps to NOT_COMPILED at the seam itself — the admit-family
+   * callers (the veto site's wildcard-occurrence fall-through, the
+   * producer arm) pass the degradation shape straight through, and
+   * the shared predicate's own top guard declines null BEFORE the
+   * arms (one mapping per depth, each documented at its site). Memo-safe: {@code JSSI.of} is the per-context
+   * memoized build; this adds no state to the WILDCARD_ADMIT_MEMO key
+   * (same scanner ⇒ same mirror state). The snapshot fence rides
+   * compiledStateOf (the scan capture vs the mirror's recorded
+   * digest; a mismatch degrades to NOT_COMPILED). The TRUNCATION
+   * BELT is fail-closed for the admit sites: a capture past the
+   * reporting bound degrades every verdict to the wholesale-decline
+   * arm (an unprovable clean must never admit through the
+   * wildcard-dependent arms).
+   */
+  static JavacSourceSymbolIndex.CompiledState mirrorCompiledStateOf(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file) {
+    // The null-scanner degradation lane maps to NOT_COMPILED AT THE
+    // SEAM: the veto site guards its OWN consult against null but
+    // its shared-predicate fall-through does not (the
+    // wildcard-occurrence residual its javadoc names). The
+    // documented mapping holds INSIDE the seam, never as an NPE on a
+    // lane the callers describe as valid.
+    if (scanner == null) {
+      return JavacSourceSymbolIndex.CompiledState.NOT_COMPILED;
+    }
+    java.util.Optional<JavacSourceSymbolIndex> mirror =
+        JavacSourceSymbolIndex.of(scanner.context);
+    if (mirror.isEmpty()) {
+      return JavacSourceSymbolIndex.CompiledState.NOT_COMPILED;
+    }
+    JavacSourceSymbolIndex index = mirror.get();
+    if (index.buildFailed() || index.releaseClamped()) {
+      return JavacSourceSymbolIndex.CompiledState.NOT_COMPILED;
+    }
+    // The truncation belt (the escape lift's own belt, fail-closed
+    // here for the ADMIT sites): past the reporting bound the
+    // per-file capture was cut at the tail — a no-error file's CLEAN
+    // verdict is UNPROVABLE (its own errors may sit past the bound)
+    // and would bypass BOTH the wholesale decline and the skip-set's
+    // premise (the pre-Phase-B mint window reopened through the
+    // false clean). Every verdict degrades to the wholesale-decline
+    // arm: captured errors are real (the decline is already right),
+    // and an unknowable file never admits through the
+    // wildcard-dependent arms. Over-decline is the safe direction on
+    // this pathological lane (10k+ errors; never a realistic scan
+    // per the MAXERRS receipt).
+    if (index.diagnosticsTruncated()) {
+      return JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS;
+    }
+    return index.compiledStateOf(file.path(), file.source());
   }
 
   /**
