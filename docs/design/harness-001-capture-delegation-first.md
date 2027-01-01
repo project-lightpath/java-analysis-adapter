@@ -87,6 +87,12 @@ javac-first precedent this doctrine generalizes), PR #269's ~18 review rounds
   empty-from-ambiguity path named, and the candidacy path's own
   init-allowing lookups (the singleton-holder arm and the qualifier
   fallback) made pre-conditions (pull 500).
+- rev 14 (2027-01-01): synthesis restatement — the Optional arm's
+  ambiguity outcome corrected: a genuine empty Optional arises only
+  from the no-candidates path; ambiguity THROWS
+  NoUniqueBeanDefinitionException (after eager singleton resolution);
+  the ambiguity→empty path belongs to the optional Collection/Map
+  arms (pull 500).
 
 ## Context
 
@@ -238,10 +244,15 @@ reflective delegation preserves the reflection-only contract.
     singleton — `allowEagerInit || containsSingleton(beanName)` — and
     the ancestor scan re-runs the parent's own eager scan); then an
     `Optional<T>` resolution resolves the nested dependency BEFORE
-    constructing the Optional (`createOptionalDependency` — an EMPTY
-    result avoids NEW initialization, but emptiness can also arise
-    AFTER existing-singleton candidates were eagerly resolved
-    (ambiguity → `resolveNotUnique` → empty)); and creating a NON-lazy
+    constructing the Optional (`createOptionalDependency`); a genuine
+    EMPTY Optional arises only from the no-candidates path — under
+    ambiguity the nested resolution THROWS
+    `NoUniqueBeanDefinitionException` (the nested descriptor overrides
+    `isRequired` but not `resolveNotUnique`), and it throws only AFTER
+    existing-singleton candidates were eagerly resolved, so
+    init-before-failure is real; the ambiguity→null→empty path exists
+    only for an OPTIONAL Collection/Map in the collection arms); and
+    creating a NON-lazy
     candidate still initializes whatever that candidate's own
     dependencies are (a non-lazy prototype can require a lazy
     singleton in its constructor). The harness therefore uses
