@@ -116,7 +116,7 @@ The same-package and cross-package variants of cr151 and cr152 are rows of one p
 | unwalked on-demand package always withholds | cr181, cr182 |
 | type-parameter guard removed | cr183 |
 | `jdkSuppliesOnDemand` reduced to the `java.lang`-only test | cr184, cr185, cr108 |
-| JDK nested binary name treated as a top-level JDK supply | cr186, cr187, cr188, cr189 |
+| JDK nested binary name treated as a top-level JDK supply | cr186, cr187, cr188 (outcome), cr189 (evidence only) |
 
 ## Gates
 

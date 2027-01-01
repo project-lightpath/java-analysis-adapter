@@ -203,7 +203,8 @@ final class TargetBindingInheritedRungs {
 
   /**
    * The superclass resolution's states: RESOLVED (walked facts), NONE
-   * (no supertype, or a simple name only the JDK supplies), or
+   * (no supertype, or a simple name only the JDK supplies — a
+   * top-level JDK type), or
    * UNESTABLISHABLE — the supertype is named but the scan cannot
    * decide it (an unwalked explicit or on-demand supplier, a simple
    * name that no walked scope and not the JDK supplies — an unscanned
@@ -366,16 +367,18 @@ final class TargetBindingInheritedRungs {
    * The type's one FOLLOWED supertype name: a class's extends clause,
    * an interface's FIRST direct superinterface (javac stores an
    * interface's extends list in the implements clause); null when
-   * there is none or the entry is inadmissible. Later superinterfaces
+   * there is none. Later superinterfaces
    * and class implements clauses stay outside the model (§2.2's
    * residual row); siblingClauseUnfollowed withholds on them.
    *
    * <p>The entry is routed through the never-admitted accessors: a
-   * WILDCARD-carrying entry still ESTABLISHES the binding (the
-   * erasure — member and field inheritance survive; only the type
-   * ARGUMENTS are unknown), so its clean spelling resolves the name; a
-   * non-wildcard inadmissible entry (error shapes) resolves nothing
-   * (null). When no entry exists the RAW clause stays as-is — the raw
+   * WILDCARD-carrying or ARRAY-bearing entry still ESTABLISHES the
+   * binding (the erasure — member and field inheritance survive;
+   * only the type ARGUMENTS are unknown; javac attribution-rejects
+   * both kinds in every supertype position, so both are error-only
+   * shapes), so its clean spelling resolves the name; an entry that
+   * is neither, but not name-admissible, resolves nothing (null).
+   * When no entry exists the RAW clause stays as-is — the raw
    * render is never regex-parsed (javac is the only parser here).
    */
   private static String supertypeNameOf(
