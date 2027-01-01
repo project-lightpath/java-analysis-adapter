@@ -20888,6 +20888,15 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject Widget203 widget;
         }
         """);
+    write(root, "demo/Control203.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Control203 {
+          \u0040Inject Widget203 widget;
+        }
+        """);
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")));
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
@@ -20907,6 +20916,12 @@ final class FrameworkEntrypointFactsTest {
             + "like the compact form (the family's inter-segment "
             + "alternation — REVIEW_302_3 finding 3); facts: "
             + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Control203#widget"))
+            .count(),
+        "the control (no static import) still admits — the arbiter is "
+            + "healthy and the zeros above are the veto's, never a "
+            + "failed scan or a total-veto path; facts: " + injections);
   }
 
   /**
@@ -20978,15 +20993,24 @@ final class FrameworkEntrypointFactsTest {
    * published seam's per-form semantics, asserted directly — the
    * member-static form (imports the NAME REGION, JLS 7.5.3) and the
    * on-demand-static form (JLS 6.4.1: never shadows) do NOT shadow;
-   * the TYPE-form (compact AND spaced) and the UNRESOLVED holder
-   * (textually indistinguishable from the type form — the
-   * decline-direction residual) DO shadow; the RESOLVED holder with a
+   * the TYPE-form with an UNRESOLVED holder (compact AND spaced —
+   * textually indistinguishable from the type form, the
+   * decline-direction residual) and the RESOLVED holder declaring the
+   * member type (the PROVEN form — the tri-state's TRUE branch,
+   * asserted directly because the boolean seam folds TRUE and
+   * unresolved identically) DO shadow; the RESOLVED holder with a
    * FIELD named Inject (JLS 6.5.2: a field import never binds the
    * type context) does NOT shadow — the k210 semantics at unit level.
    */
   @Test
   void k203uUnitPinsStaticImportShadowsHarness() throws IOException {
     Path memberStatic = quarkusRoot("quarkus-k203u-member/src/main/java");
+    write(memberStatic, "x/Inject.java", """
+        package x;
+        public class Inject {
+          public static final String REGION = "r";
+        }
+        """);
     write(memberStatic, "demo/Host.java", """
         package demo;
         import static x.Inject.REGION;
@@ -20997,6 +21021,12 @@ final class FrameworkEntrypointFactsTest {
             + "shadows the type name (the k202 unit pin)");
 
     Path onDemandStatic = quarkusRoot("quarkus-k203u-ondemand/src/main/java");
+    write(onDemandStatic, "x/Inject.java", """
+        package x;
+        public class Inject {
+          public static final String REGION = "r";
+        }
+        """);
     write(onDemandStatic, "demo/Host.java", """
         package demo;
         import static x.Inject.*;
@@ -21017,6 +21047,33 @@ final class FrameworkEntrypointFactsTest {
             + "pin; the holder is UNRESOLVED — textually "
             + "indistinguishable from the type form, the receipted "
             + "decline-direction residual)");
+
+    Path typeFormResolved = quarkusRoot(
+        "quarkus-k203u-type-resolved/src/main/java");
+    write(typeFormResolved, "x/Outer.java", """
+        package x;
+        public class Outer {
+          public static class Inject { }
+        }
+        """);
+    write(typeFormResolved, "demo/Host.java", """
+        package demo;
+        import static x.Outer.Inject;
+        public class Host { }
+        """);
+    SourceMetadataScanner resolvedScanner = scannerFor(
+        typeFormResolved, "quarkus-k203u-type-resolved", 21);
+    SourceMetadataScannerState.SourceFile resolvedHost =
+        resolvedScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.Host"))
+            .findFirst().orElseThrow();
+    assertEquals(Boolean.TRUE, MintArbitration.staticImportTriState(
+            resolvedScanner, resolvedHost, "Inject"),
+        "the RESOLVED holder declaring the member type is the PROVEN "
+            + "type form — the tri-state's TRUE branch (the k203 "
+            + "end-to-end shape at unit level; the boolean seam folds "
+            + "TRUE and the unresolved holder identically, so only "
+            + "this assertion discriminates the branches)");
 
     Path spaced = quarkusRoot("quarkus-k203u-spaced/src/main/java");
     write(spaced, "demo/Host.java", """
@@ -26127,10 +26184,12 @@ final class FrameworkEntrypointFactsTest {
         "a genuine nested METHOD still mints through the wildcard "
             + "arbiter; facts: " + injections);
     assertTrue(injections.stream()
-            .filter(item -> item.caller().contains("Inner352c#Inner352c")).count() >= 1,
-        "the REGISTRY path mints the nested constructor unchanged "
-            + "(explicit import; the K119 registry-only ruling and the "
-            + "round-1 k345 double-mint receipt). #340 CR3 probe "
+            .filter(item -> item.caller().contains("Inner352c#Inner352c")).count() == 1,
+        "the REGISTRY path mints the nested constructor unchanged, "
+            + "exactly once (explicit import; the K119 registry-only "
+            + "ruling and the round-1 k345 double-mint receipt). A "
+            + "second Inner352c#Inner352c fact is the double-mint "
+            + "regression this exact count catches. #340 CR3 probe "
             + "receipt (thread 4982254453): a nested class has NO "
             + "`<init>`-shaped fact today — the mint keys on "
             + "file.simpleTypeName() — so the bot's `#<init>` assertion "
@@ -26476,7 +26535,11 @@ final class FrameworkEntrypointFactsTest {
    * interface is implicitly static (JLS §9) with no static token. Each
    * arms the single-static TYPE-form veto; the cross-package
    * package-private control stays inaccessible (the field-form
-   * reading, the k350 family).
+   * reading, the k350 family). The fixture set compile-probes exit 0
+   * under the pinned Temurin 17.0.21.1 (the k357 precedent): the
+   * single-static import of a FIELD never binds the type context
+   * (JLS 6.5.2), so the annotation position resolves through the
+   * on-demand supply on the cross-package host.
    */
   @Test
   void k356ImplicitAccessAndStaticArmTheStaticVeto() throws IOException {
@@ -26592,7 +26655,11 @@ final class FrameworkEntrypointFactsTest {
    * bind; an explicit CANONICAL import cannot self-shadow. The shadowed
    * owners keep reference fidelity — their e2e zero-asserts are
    * vacuous until that wiring lands; the predicate pins below
-   * discriminate.
+   * discriminate. The method also carries the REGISTRY lane's twin:
+   * a qualified {@code @jakarta.inject.Inject} field mint declines
+   * under the same imported root while the out-of-scope control keeps
+   * minting (one cell, both lanes — the slice's cell-ownership
+   * contract).
    */
   @Test
   void k357ImportedRootShadowsQualifiedCanonical() throws IOException {
