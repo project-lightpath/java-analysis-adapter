@@ -20904,13 +20904,13 @@ final class FrameworkEntrypointFactsTest {
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();
     assertEquals(0, injections.stream()
-            .filter(item -> item.caller().contains("Host203#widget"))
+            .filter(item -> item.caller().contains("demo.Host203#widget"))
             .count(),
         "the single-static TYPE-form import shadows the on-demand import "
             + "(JLS 6.4.1) — the simple @Inject declines; facts: "
             + injections);
     assertEquals(0, injections.stream()
-            .filter(item -> item.caller().contains("SpacedHost203#widget"))
+            .filter(item -> item.caller().contains("demo.SpacedHost203#widget"))
             .count(),
         "the SPACED single-static TYPE-form spelling (import static x . "
             + "Outer203 . Inject ;) is legal Java and declines exactly "
@@ -20918,7 +20918,7 @@ final class FrameworkEntrypointFactsTest {
             + "alternation — REVIEW_302_3 finding 3); facts: "
             + injections);
     assertEquals(1, injections.stream()
-            .filter(item -> item.caller().contains("Control203#widget"))
+            .filter(item -> item.caller().contains("demo.Control203#widget"))
             .count(),
         "the control (no static import) still admits — the arbiter is "
             + "healthy and the zeros above are the veto's, never a "
