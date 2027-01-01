@@ -2001,7 +2001,7 @@ final class TargetBindingMatrixTest {
         probe("cr183", "Target"));
   }
 
-  /** CR186: an unscanned same-package supertype whose name is the binary spelling of a JDK nested type (javac binds p.Thread$State, JLS 6.4.1) withholds — never the import fall-through. */
+  /** CR186: an unscanned same-package supertype whose name is the binary spelling of a JDK nested type (javac binds p.Thread$State — its binary-name fallback loses to the same-package supplier) withholds — never the import fall-through. */
   @Test
   void cr186UnscannedSamePackageBinaryNamedSuperclassWithholds() throws IOException {
     assertBinding("cr186", "Target", UNPROVEN, false,
