@@ -92,9 +92,12 @@ GodClass pressure — Form A split like the ladder):
    - `ParenthesizedTree` transparent (g15 proven).
    - Positional elements implicitly name `value` (JLS 9.7.1): a
      positional-×-named mix (`@Target(TYPE_USE, value = FIELD)`) is
-     a duplicate-`value` ill-formed list → REJECTED-SHAPE (vr3's
-     `duplicate element 'value'` receipt), as is
-     positional-after-named.
+     an ill-formed list (repeated implicit `value`) → REJECTED-SHAPE,
+      as is positional-after-named. vr3's javac receipt is
+      `annotation values must be of the form 'name=value'`
+      (attribution-phase — probed: the mixed-list tree SURVIVES the
+      parse-only pass, degraded=false, so the validator adjudicates
+      it, never the degrade lane).
    - `NewArrayTree` discriminator (probed empirically at RECEIPTS
      time, never by inspection): a `new`-expression form —
      `getType() != null`, i.e. the dims-form `new ElementType[0]`
@@ -159,8 +162,9 @@ seam stays UNCHANGED for #462's pinned cells.
   control).
 - **vr1** (review finding 1, the false-PROVEN hazard):
   `@Target({ElementType.TYPE_USE, TYPE_USE})` with an enclosing
-  field `TYPE_USE` — javac rejects the bare-later element (the field
-  is not an enum constant); the model must adjudicate
+  field `TYPE_USE` — javac rejects the bare-later element (receipt:
+  `incompatible types: Object cannot be converted to ElementType`,
+  the field capture — exit 1); the model must adjudicate
   REJECTED-BINDING (the member decided not-real through the
   expression lane), never PROVEN. Pins the
   qualified-first-×-bare-later dispatch (grammar × binding, the
