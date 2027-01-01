@@ -17,6 +17,7 @@ import static com.projectlightpath.analysis.java.TargetUseValidator.VerdictClass
 import static com.projectlightpath.analysis.java.TargetUseValidator.VerdictClass.REJECTED_BINDING;
 import static com.projectlightpath.analysis.java.TargetUseValidator.VerdictClass.REJECTED_SHAPE;
 import static com.projectlightpath.analysis.java.TargetUseValidator.VerdictClass.REJECTED_VALUE_SET;
+import static com.projectlightpath.analysis.java.TargetUseValidator.VerdictClass.UNPROVEN_BINDING;
 
 /**
  * The whole-argument-list validator's verdict truth table: the named
@@ -248,5 +249,150 @@ final class TargetVerdictMatrixTest {
         Arguments.of("a07", REJECTED_BINDING, "no @Target fact"),
         Arguments.of("a08", REJECTED_BINDING, "no @Target fact"),
         Arguments.of("a09", PROVEN, "TYPE_USE-proven"));
+  }
+
+  // ------------------------------------------------------------------
+  // The derived-verdict lane over the binding fixtures (the on-disk
+  // census, PLAN-463 §0.4/§3): one verdict line per t/e/m cell. The
+  // expected-verdict table is DERIVED per cell from the pinned
+  // binding outcomes (TargetBindingMatrixTest's CONTRACT) plus the
+  // fixture source — provenance on the non-obvious cells only, per
+  // the owner's SLIM ruling; every displaced receipt rides the
+  // RED/GREEN_463_2b commit message.
+  // ------------------------------------------------------------------
+
+  /**
+   * One census row: {@code id|class|reason phrase}. t09 asserts
+   * UNPROVEN-BINDING — the sole scan-vs-javac divergence cell (its
+   * javac receipt: with the classpath-only p3.Target, `import p3.*;`
+   * makes javac reject at the use site, but the external on-demand
+   * package's contents are unestablishable from the source scan).
+   */
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("derivedRows")
+  void derivedVerdictPin(String id, String declaring,
+      TargetUseValidator.VerdictClass expected, String phrase)
+      throws IOException {
+    Path sourceRoot = temp.resolve(id + "-derived/src/main/java");
+    try (Stream<Path> walk = Files.walk(resource(id))) {
+      walk.filter(f -> f.toString().endsWith(".java")).forEach(f -> {
+        try {
+          Path dest = sourceRoot.resolve(resource(id).relativize(f));
+          Files.createDirectories(dest.getParent());
+          Files.copy(f, dest, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+          throw new UncheckedIOException(e);
+        }
+      });
+    }
+    SourceMetadataScanner scan = scanner(id, sourceRoot);
+    String decl = Files.readString(resource(id).resolve("Decl.java"));
+    PermitsAstIndex.UnitFacts unit = PermitsAstIndex.parse(decl);
+    String declaringName = declaring;
+    if (declaringName == null) {
+      Assertions.assertEquals(1, unit.scope().targetUses().size(),
+          id + ": the census lane adjudicates the single-use"
+              + " fixtures");
+      declaringName =
+          unit.scope().targetUses().get(0).declaringInterface();
+    }
+    assertVerdict(id, expected, phrase,
+        TargetUseValidator.verdict(scan, unit, declaringName));
+  }
+
+  static Stream<Arguments> derivedRows() {
+    return Stream.of(
+        // PROVEN — every binding real with a TYPE_USE element.
+        Arguments.of("t03", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("t07", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("t11", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("t12", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("t13", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("t14", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("t16", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("t19", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("t24", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("t25", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("t31", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("t33", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("t34", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("t35", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("m01", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("m03", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("m07", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("m10", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("m11", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("m12", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("m13", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("m16", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("m17", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("m21", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("e06", null, PROVEN, "TYPE_USE-proven"),
+        Arguments.of("e17", null, PROVEN, "TYPE_USE-proven"),
+        // UNPROVEN-BINDING — the unestablishable-supply lane.
+        Arguments.of("t09", null, UNPROVEN_BINDING, "unestablishable"),
+        Arguments.of("t30", null, UNPROVEN_BINDING, "unestablishable"),
+        Arguments.of("m22", null, UNPROVEN_BINDING, "unestablishable"),
+        // REJECTED-BINDING — the Target/member decided not-real.
+        Arguments.of("e02", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("e02b", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("e03", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("e04", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("e08", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("e09", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("e10", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("e13", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("e18", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("m02", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("m04", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("m08", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("m09", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("m14", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("m15", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("m18", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("t01", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("t02", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("t04", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("t05", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("t06a", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("t06b", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("t08a", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("t17", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("t18", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("t20", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("t21", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("t22", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("t23", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("t26", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("t27", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("t28", null, REJECTED_BINDING, "decided not-real"),
+        Arguments.of("t29", null, REJECTED_BINDING, "decided not-real"),
+        // REJECTED-BINDING — decided-absent (no claimant anywhere, or
+        // a qualifier/member namespace that declares no binding).
+        Arguments.of("e07", null, REJECTED_BINDING, "decided-absent"),
+        Arguments.of("e11", null, REJECTED_BINDING, "decided-absent"),
+        Arguments.of("e12", null, REJECTED_BINDING, "decided-absent"),
+        Arguments.of("e14", null, REJECTED_BINDING, "decided-absent"),
+        Arguments.of("m05", null, REJECTED_BINDING, "decided-absent"),
+        Arguments.of("m20", null, REJECTED_BINDING, "decided-absent"),
+        Arguments.of("m23", null, REJECTED_BINDING, "decided-absent"),
+        Arguments.of("t10", null, REJECTED_BINDING, "decided-absent"),
+        Arguments.of("t36", null, REJECTED_BINDING, "decided-absent"),
+        Arguments.of("t37", null, REJECTED_BINDING, "decided-absent"),
+        // REJECTED-BINDING — scan-decidable ambiguity.
+        Arguments.of("t08b", null, REJECTED_BINDING,
+            "scan-decidably ambiguous"),
+        Arguments.of("t15", null, REJECTED_BINDING,
+            "scan-decidably ambiguous"),
+        Arguments.of("e09b", null, REJECTED_BINDING,
+            "scan-decidably ambiguous"),
+        Arguments.of("m06", null, REJECTED_BINDING,
+            "scan-decidably ambiguous"),
+        // REJECTED-BINDING — the no-fact shape (a @MyTarget-only
+        // unit mints no use).
+        // t32's row names p.Mark explicitly: a @MyTarget-only unit
+        // mints ZERO uses, and that emptiness IS the pin.
+        Arguments.of("t32", "p.Mark", REJECTED_BINDING,
+            "no @Target fact"));
   }
 }
