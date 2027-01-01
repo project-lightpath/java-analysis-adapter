@@ -41,6 +41,12 @@ javac-first precedent this doctrine generalizes), PR #269's ~18 review rounds
   the nested factory-method chain (instance-factory-method type
   prediction resolves the factory bean via the one-arg `getType`,
   which enables initialization) (pull 500).
+- rev 7 (2027-01-01): round-6 restatements — the ownership check uses
+  the non-dereference name (`containsLocalBean` on a dereference name
+  calls `isFactoryBean`), the attribute guard validates the VALUE (a
+  `ResolvableType.NONE` value falls through to initialization), and
+  CDI candidate discovery is separated from final selection
+  (`BeanManager.resolve`; empty/ambiguous abstains) (pull 500).
 
 ## Context
 
@@ -78,15 +84,20 @@ reflective delegation preserves the reflection-only contract.
   non-initializing lookup forms (Spring 5.3.31: `getType(beanName,
   allowFactoryInit=false)`, public on `ConfigurableBeanFactory`) and ABSTAINS
   BEFORE calling any API that could initialize a lazy bean; an API that
-  cannot be queried without initialization abstains. Three 5.3.31 facts
+  cannot be queried without initialization abstains. Four 5.3.31 facts
   shape the pre-call conditions:
   - **Local ownership first** (`containsLocalBean(name)`, public on
     `HierarchicalBeanFactory`): with no local singleton or bean
     definition, `getType(name, allowFactoryInit=false)` delegates to
     `parentBeanFactory.getType(name)` — the ONE-ARG overload, which
-    enables FactoryBean initialization. A non-local name is therefore
-    delegated to the OWNING factory with the non-initializing flag
-    preserved (`getType(name, false)` on the owning factory's
+    enables FactoryBean initialization. The ownership check itself
+    uses the NON-DEREFERENCE name (the `&`-stripped transformed name):
+    `containsLocalBean` on a dereference name calls `isFactoryBean`
+    (verified 5.3.31), which is dereference-sensitive and can run the
+    unguarded factory-method chain — the chain validation below
+    therefore precedes ANY dereference-sensitive call. A non-local
+    name is delegated to the OWNING factory with the non-initializing
+    flag preserved (`getType(name, false)` on the owning factory's
     `ConfigurableBeanFactory` surface); where the owning factory does
     not expose the non-initializing form, the harness abstains and
     records a limitation.
@@ -95,17 +106,22 @@ reflective delegation preserves the reflection-only contract.
     FactoryBean-scoped, because the hazard is specific to FactoryBean
     product resolution. In 5.3.31 `getTypeForFactoryBean` checks the
     bean definition's `FactoryBean.OBJECT_TYPE_ATTRIBUTE` FIRST and
-    returns it without initialization; only when the attribute is
-    ABSENT does it initialize the factory (`doGetBean(
+    returns it without initialization — but only when the attribute's
+    VALUE is a Spring-recognized type (a `ResolvableType` other than
+    `ResolvableType.NONE`, or a `Class`; a `NONE` or unrecognized
+    value falls through, verified `getTypeForFactoryBeanFromAttributes`);
+    only when no recognized value is present does it initialize the
+    factory (`doGetBean(
     FACTORY_BEAN_PREFIX + beanName, ..., true)`), after which the
     factory's own `getObjectType()` answers, with the generic
-    declaration as the final fallback — so the attribute's PRESENCE is
-    what makes the call safe, and a `getType` result alone proves
-    nothing. The pre-call discriminator is `isFactoryBean(name)`
+    declaration as the final fallback — so a recognized attribute
+    VALUE is what makes the call safe, and a `getType` result alone
+    proves nothing. The pre-call discriminator is `isFactoryBean(name)`
     (public on `ConfigurableBeanFactory`, non-initializing — it
     predicts the bean class): where the bean IS a FactoryBean,
-    `isTypeMatch` is called only when the definition carries
-    `OBJECT_TYPE_ATTRIBUTE`; where it is an ORDINARY bean, the
+    `isTypeMatch` is called only when the definition carries a
+    recognized `OBJECT_TYPE_ATTRIBUTE` value; where it is an ORDINARY
+    bean, the
     pre-call condition is local ownership plus a non-initializing
     `getType(name, false)` returning a non-FactoryBean class; where
     the factory identity cannot be established without initialization,
@@ -242,7 +258,12 @@ because CDI's key surfaces are public standard APIs:
   TypeLiteral, qualifiers)` (on `jakarta.enterprise.inject.Instance`;
   `InstanceHandle` itself exposes only get/getBean/destroy/close —
   handles come via the returned `Instance`'s `getHandle()`/`handles()`)
-  — ArC's own candidate resolution.
+  — ArC's own candidate discovery. Candidates are NOT the final
+  selection: the set can contain an ordinary bean and an enabled
+  alternative that CDI would select, so `BeanManager.resolve(Set<Bean<?>>)`
+  applies the ambiguity/alternative rules before a selected owner is
+  recorded; an empty result or an ambiguous resolution
+  (`AmbiguousResolutionException`) abstains and records a limitation.
 - Injection-point metadata → `jakarta.enterprise.inject.spi.InjectionPoint`
   (a PUBLIC standard API, unlike Spring's internal cache).
 - Build-time vs runtime split → ArC resolves beans at build time
