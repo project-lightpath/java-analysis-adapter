@@ -26552,10 +26552,12 @@ final class FrameworkEntrypointFactsTest {
    * interface is implicitly static (JLS §9) with no static token. Each
    * arms the single-static TYPE-form veto; the cross-package
    * package-private control stays inaccessible (the field-form
-   * reading, the k350 family). The fixture set compile-probes exit 0 —
-   * the in-tree arm below (the host's system compiler at --release 17)
-   * and the Temurin 17.0.21.1 scratch probe twin: the single-static
-   * import of a FIELD never binds the type context
+   * reading, the k350 family). The CONTESTED shapes compile-probe exit
+   * 0 twice: the Temurin 17.0.21.1 scratch probe compiles the FULL
+   * fixture set, and the in-tree arm below pins the three contested
+   * shapes minimally (the doubly-named holder, the annotation-position
+   * use, the cross-package bare import) with no classpath dependency.
+   * The single-static import of a FIELD never binds the type context
    * (JLS 6.5.2), so the annotation position resolves through the
    * on-demand supply on the cross-package host.
    */
