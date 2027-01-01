@@ -18,6 +18,14 @@ conventions-001, conventions-002
 - rev 1 (2026-01-01): the retroactive transcription — the slice's
   design decisions extracted from PLAN-420, the CR round receipts,
   and the pushed cells (PR #486).
+- rev 2 (2026-01-01): the CR 15:04 round's design deltas, per the
+  amendment flow — the alias association gains the
+  package-annotations clause (a symlinked package-info alias returns
+  the same annotations as the compiled path); the acceptance
+  condition gains lane-uniformity (every expected fact holds on the
+  pinned JDK 17 lanes AND on an unclamped JDK 21+ runtime); the
+  acceptance table gains the veto no-occurrence control, the k-family
+  lane-uniform rows, and the package-info alias arm.
 
 ## Context
 
@@ -144,7 +152,10 @@ the name-keyed maps (an alias spelling never reads a false CLEAN
 and never loses a shadow the first spelling sees — b20). Distinct
 files declaring the same class still parse twice and produce the
 duplicate-class error, attributed at the redeclaration site (b20's
-control).
+control). A symlinked `package-info.java` alias returns the SAME
+package annotations as the compiled path — one result per
+package-info unit, every spelling (rev 2: the association covers
+the package-annotation map the type-copy loop originally missed).
 
 ## Non-goals
 
@@ -212,11 +223,16 @@ control).
 6. The escape guard is never skipped by a clean verdict (b16's
    totality tripwire).
 7. A scan capture of an alias spelling receives the group's
-   compiled verdict (b20's alias, error-alias, and
-   different-basename arms).
+   compiled verdict — state, types, AND package annotations (b20's
+   alias, error-alias, different-basename, and package-info arms).
 8. Distinct files declaring the same class still error (b20's
    control).
 9. Degradation rows never enter `diagnostics()` (b5).
+10. Lane-uniformity: every expected fact holds on the pinned JDK-17
+    lanes AND on an unclamped JDK 21+ runtime — a fixture whose
+    verdict depends on the release clamp is a defect of its cell,
+    not a lane property (the veto no-occurrence control and the
+    k222/k348/k349/k353c cells hold their admits on both).
 
 ## Acceptance cells
 
@@ -240,7 +256,9 @@ unless a row names its own battery.
 | b17 | the fence degrades a mutated capture to `NOT_COMPILED` |
 | b18 | the truncated capture fail-closes both hosts |
 | b19 | the delegated `isNameCompatible` accepts the macOS NFD/NFC pair; the mismatch control rejects (`FrameworkEntrypointFactsTest`, OS-gated arm) |
-| b20 | clean alias, error-alias inheritance, divergent-capture fence, different-basename association, distinct-duplicates-still-error |
+| b20 | clean alias, error-alias inheritance, divergent-capture fence, different-basename association, distinct-duplicates-still-error, and the package-info alias returning the compiled path's annotations |
+| k222/k348/k349/k353c | the wildcard-positive admits hold on BOTH the clamped JDK-17 lane and an unclamped runtime (in-scan stubs for every imported annotation type; the intentional dependency-gap and flag-off fixtures unchanged) |
+| veto no-occurrence control | the no-occurrence assertFalse holds on an unclamped runtime (fixture gains the VetoedProducer/Produces stubs; the intentional compile-error over-veto unchanged) |
 | m2a/m2b | the producer wildcard arm declines on errors; the explicit-import admit stays ungated |
 | m2e | the null-lane discriminator (decline) vs the lifted twin (admit) |
 | producerVetoReArms… | the unresolved root re-arms (release 21, clamped lane); the proven root keeps the decline through a live mirror (release 17, stub-surgered fixture) |

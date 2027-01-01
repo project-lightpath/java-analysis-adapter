@@ -47,38 +47,40 @@ the execution (commits MERGE_420_13 through GREEN_420_15):
   on the degradation lanes (mirror-off, build-failed, unseen, null
   scanner, COMPILED_ERRORS), which was always the safe direction.
 
-The issue's original §1-§7 text below is the pre-merge derivation against
-`3f49b034` and stands as the historical spec; this amendment governs the
-merged-tree shape.
-
-**Design authority (2026-01-01):** the design decisions this slice
-implemented — the tri-state verdict and fence, the seam's usable
-gate / null mapping / truncation belt, the consumers' fail-closed
-directions, the degradation channel, the canonical-alias association —
-are transcribed RETROACTIVELY in
-`docs/design/mirror-001-compiled-state-consult.md` (conventions-001's
-marked exception; the slice predates the DD-first rule). That document
-is the design AUTHORITY: where its text and this plan's §1-§7 prose
-disagree, the DD governs and this plan is the historical derivation
-plus the implementation and receipt record (hunk tables, cell
-matrices, round receipts — the process artifacts conventions-001
-excludes from a DD live here and in the commit messages).
+**READ `docs/design/mirror-001-compiled-state-consult.md` FIRST (2026-01-01).**
+That RETROACTIVE DD is the design this slice implemented — the
+tri-state verdict and fence, the seam's usable gate / null mapping /
+truncation belt, the consumers' fail-closed directions, the
+degradation channel, the canonical-alias association — and it is the
+AUTHORITY: where the two documents disagree, the DD governs. This
+plan DERIVES from it and holds only what a DD excludes
+(conventions-001): the implementation record and the receipts —
+§1's hunks implement the DD's design; §2's cells execute the DD's
+acceptance table; §4's probes verify the DD's requirements; §7's
+residuals are the DD's residuals at receipt granularity. The issue's
+original scope text is updated IN PLACE to the AS-BUILT shape: the
+sections describe what LANDED (the merged-tree composition, the
+CR-round corrections), and the amendment receipts above remain as
+the record of how the shape converged — where a receipt below
+describes a superseded plan step, the receipt stands and the
+superseding delta is stated beside it.
 
 ## 1. Scope
 
-### 1.1 Production (~430)
+### 1.1 Production (~430 planned; as-built ~640 with the contract's convergence cost)
 
-| # | File | Hunk (re-derived against main) |
+| # | File | Hunk (AS-BUILT) |
 |---|------|-------------------------------|
-| 1 | `JavacSourceSymbolIndex` | `CompiledState` enum {NOT_COMPILED, COMPILED_ERRORS, COMPILED_CLEAN}; `CompiledStates.stateOf` branch logic; `compiledUnits` membership set threaded from `compile()` (`Set.copyOf(unitFiles)`) through `finish`; `compiledStateOf(Path, String)` accessor; `errorCodesByFile()` accessor (the sweep's input); the #410 fence (§1.2) |
-| 2 | `MintArbitration` | `mirrorCompiledStateOf(scanner, file)` (usable gate + per-file verdict, ONE seam); the consult in `wildcardSimpleNameAdmitted` AFTER the occurrence short-circuit, BEFORE `canonicalAmbiguity`: COMPILED_ERRORS → wholesale decline, COMPILED_CLEAN → skip-set, NOT_COMPILED/unusable → degrade; the skip-set = `unparsedImportMentions` ONLY (the terminated/unterminated passes); the escape guard NEVER enters it (1b's DECLINE CORRECTION — the b15 receipt); the skip-set javadoc sentence 1b deferred here; the `unparsedImportMentions` conjunct's comment flips to DEGRADATION LAYER |
-| 3 | `ArcVetoScanning` | the veto-site consult AFTER the 1a/1b fail-armed arms, BEFORE the shared-predicate fall-through: `scanner == null → NOT_COMPILED` (the b8b degradation call shape), COMPILED_ERRORS → veto stays ARMED (R2); javadoc |
-| 4 | `SourceMetadataScannerTextLayer12` | `mirrorState` (null-scanner → NOT_COMPILED) + `mirrorClean`; the `unparsedImportMentions` conjunct gated `(mirrorClean \|\| !…)`; the new conjunct `!(wildcardDependentAdmit && mirrorState == COMPILED_ERRORS)` BEFORE the 1b escape conjunct; javadoc |
-| 5 | `SemanticCallFacts` | `javacCompileErrorDegradedFiles` field; the 8-arg full-form constructor (main's 7-arg form delegates with `List.of()`); the accessor; `deterministicRows` (shared sort+distinct) — only if PMD forces, else the existing inline discipline extends to the third section |
-| 6 | `SemanticCallFactsJsonWriter` | the conditional `javacCompileErrorDegradedFiles` section (rendered ONLY when non-empty — the declinedDeclarations discipline); the re-wrap forwards the rows |
-| 7 | `JavaAnalysisAdapter` | the scanner-gated sweep wiring at the facts construction (`sharedScanner == null ? List.of() : JavacCompileErrorDegradation.files(context)`) + the re-wrap forwarding |
-| 8 | `JavacCompileErrorDegradation` | NEW class: ONE pass over the mirror's per-file error map AFTER the mint pass, R4-gated, rows = `javac_compile_error_degraded` + scan-relative path (displayPath/repositoryRelative, the AdvisoryDiagnosticScrubber host-path discipline) + sanitized joined codes |
-| 9 | `MintArbitrationImportGuards` + `MintArbitrationSameUnit` | the "S2b DEFERRAL" javadocs flip to DEGRADATION LAYER (SameUnit: the Phase-B part ONLY — the Phase-D scope-consult deferral stays; no `JavacScopeConsult` reference, the class is absent from this tree) |
+| 1 | `JavacSourceSymbolIndex` | `CompiledState` enum; `compiledUnits` membership (every walk key, aliases included); the #410 fence with the compiled-snapshot digest basis; the canonical-alias dedup in compile()'s loop (ONE `toRealPath()` resolution per walk key BEFORE the parse; the first spelling's single read is the group's snapshot; the name-compatibility delegate built from the walk path); `compiledStateOf(Path, String)`; `errorCodesByFile()`; the truncation-belt field; the consolidated `finish(diagnostics, aggregates, compiledUnits, …)` with the alias TYPE association (path-keyed file-swapped copies AFTER the name-keyed maps) |
+| 2 | `MintArbitration` | `mirrorCompiledStateOf(scanner, file)` — ONE seam: the usable gate (buildFailed/releaseClamped → NOT_COMPILED), the null mapping at the seam, the truncation belt (a truncated capture degrades every verdict to the wholesale-decline arm for the admit sites); the consult in `wildcardSimpleNameAdmitted` AFTER the occurrence short-circuit and the top-level null decline, BEFORE `canonicalAmbiguity`; the namesake-shadow arms (c)/(d)/(e)/(g) extracted to `namesakeShadowPresent` (the lint threshold's forced split, same arm order); the skip-set = `unparsedImportMentions` ONLY |
+| 3 | `ArcVetoScanning` | the veto-site consult BEFORE the shared-predicate fall-through: COMPILED_ERRORS → veto stays ARMED; the occurrence-gated null arm (a wildcard occurrence with a null scanner stays armed — a lost veto fabricates a bean; the no-occurrence and canonical/qualified shapes keep their textual answers) |
+| 4 | `CdiProducerAdmission` (extracted from TL12 by the merge) | `mirrorState`/`mirrorClean` through the seam (null → NOT_COMPILED at the seam); the `unparsedImportMentions` conjunct gated on mirrorClean; the COMPILED_ERRORS wholesale-decline conjunct (explicit-import admits ungated) |
+| 5 | `SemanticCallFacts` | `javacCompileErrorDegradedFiles` field; the 8-arg constructor + the 7-arg delegating form; the accessor; `deterministicRows` |
+| 6 | `SemanticCallFactsJsonWriter` | the conditional `javacCompileErrorDegradedFiles` section (rendered ONLY when non-empty); the re-wrap forwards the rows |
+| 7 | `JavaAnalysisAdapter` | the scanner-gated sweep wiring (`sharedScanner == null ? List.of() : JavacCompileErrorDegradation.files(context)`) + the re-wrap forwarding |
+| 8 | `JavacCompileErrorDegradation` | NEW class: ONE pass over the mirror's per-file error map AFTER the mint pass; rows in their own conditional section, never `diagnostics()`; deliberately runs under truncation |
+| 9 | `JavacSnapshotSupport` | NEW class (the GodClass-threshold extractions, each placement receipted in its commit): the verdict branch logic (`stateOf`/`branchOf`), the fence digest, the in-memory unit + the name-compatibility delegate, `canonicalFileOf` (the catch-and-fallback), the post-compile aggregation (error tables + digests + the belt flag + the alias error association), the build-environment helpers |
+| 10 | `EscapeResolutionConsult` | the §9 re-plumb: the lift consults `compiledStateOf` directly, CLAMP-TOLERANT by its own design, with main's truncation belt composed unchanged |
 
 **Emission point (R8):** the sweep runs AFTER the mint pass, NEVER inside the
 consult — error files that never reach a wildcard consult must still emit,
@@ -90,25 +92,33 @@ rows ride their own conditional JSON section and NEVER enter
 `diagnostics()` — the ServiceLoader `isUnique` DEFINITE-promotion gate is
 untouched; the degradation channel adds ZERO scan-global diagnostics.
 
-### 1.2 The #410 TOCTOU snapshot fence (in scope; the reference predates it)
+### 1.2 The #410 TOCTOU snapshot fence (AS-BUILT; the CR rounds' shape)
 
-The mirror reads units from DISK at build while the textual scanner holds the
+The mirror reads each unit ONCE at build while the textual scanner holds the
 scan-time capture — a mid-scan edit makes the mirror's verdict answer for
-bytes the textual arms never saw. The fence (the issue's content-identity
-option — REUSE over ADD: `of()`'s signature is unchanged):
+bytes the textual arms never saw. The fence as built:
 
-- At build, each unit is read ONCE via `SourceMetadataScannerTextLayer02
-  .readSource` (the scanner's own read discipline — one decode contract,
-  drift-free by construction), served to javac as in-memory
-  `SimpleJavaFileObject`s (URI = the real path, so `errorCodesByFile` keys
-  are unchanged; `getName()` OVERRIDDEN to the path spelling so
-  javac-rendered diagnostic MESSAGES keep today's plain-path rendering —
-  round-2 finding 3), and digested (SHA-256 over the decoded string).
+- At build, each CANONICAL group is read ONCE (the first walk spelling's
+  `readSource` IS the compiled snapshot — an alias's own second read does
+  not exist), served to javac as an in-memory
+  `SimpleJavaFileObject` whose `isNameCompatible` DELEGATES to the file
+  manager's own object built from the walk path (URI = the real path, so
+  `errorCodesByFile` keys are unchanged; `getName()` overridden to the path
+  spelling so rendered diagnostic messages keep their plain-path form; a
+  source the file manager compiled clean classifies identically through
+  the fence — b19), and digested (SHA-256 over the decoded string). Every
+  alias key records the GROUP's digest — the compiled snapshot is every
+  spelling's fence basis.
 - `compiledStateOf(Path, String scanCapturedContent)`: the verdict from
-  `CompiledStates.stateOf`, then ANY state ≠ NOT_COMPILED with a digest
-  mismatch against the recorded per-unit digest degrades to NOT_COMPILED —
-  the mirror must never answer for bytes the scanner did not capture
-  (fail-closed toward the textual layer, which IS the scan's view).
+  membership + per-file errors, then ANY state ≠ NOT_COMPILED with a digest
+  mismatch degrades to NOT_COMPILED — the mirror never answers for bytes
+  the scanner did not capture (fail-closed toward the textual layer, which
+  IS the scan's view).
+- The alias association: ONE canonical resolution per walk key BEFORE the
+  parse (the sole grouping input); the unit's error rows copied to every
+  alias; file-swapped TypeInfo copies added after the name-keyed maps; the
+  package-annotation map aliased the same way (rev-2 delta, the open
+  round). Distinct same-class files still parse twice and error.
 - Consumers without a scanner capture (the degradation sweep,
   correlation lanes) make no cross-content claim — no comparison applies.
 
@@ -171,6 +181,18 @@ whole cell keeps today's textual verdicts.
   census paragraph stays forward-looking to 3a (#422).
 
 ## 2. Cells (~1,190 + the §1.3 relocation)
+
+**AS-BUILT cell set (the merged-tree + CR-round deltas; the rows below
+are the derivations):** RETIRED at the merge — b3, m2c, m2d (their
+interim-decline pins superseded by #425's earned lift; §0 receipts the
+re-derivation run). ADDED — b8c (the null-scanner wildcard-occurrence
+residual, closed fail-closed), b18 (the truncation belt at the seam),
+b19 (the name-compatibility delegation), b20 (the canonical-alias
+association). RE-DERIVED — m2e (the null-lane discriminator), the r14
+proven-root arm (stub surgery + release 17, lane-uniform). The open
+CR round (rev 2 of the DD) adds: the k222/k348/k349/k353c lane-uniform
+stubs, the veto no-occurrence control's stubs, and b20's package-info
+alias arm.
 
 ### 2.1 FEFT b-matrix (b1–b16) + the m2 producer-seam family (m2a–m2e), reference-shaped, re-derived
 
