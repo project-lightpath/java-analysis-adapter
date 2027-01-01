@@ -1,7 +1,8 @@
 # PLAN-463 — S2a-1b: the whole-argument-list validator + the verdict
 
-Status: DRAFT rev 2 (owner approval pending — implementation gated on
-approval; rev 2 folds the adversarial plan-review findings 1-11)
+Status: DRAFT rev 3 (owner approval pending — implementation gated on
+approval; rev 2 folded round-1 findings 1-11, rev 3 folds the
+confirmation round's findings 1-4)
 References: issue #463 (rev-13 body), docs/design/binding-002 (the
 DD, spec of record), PLAN-428-REBUILD §2.2b/§2.4/§3.3, #462's merged
 model (TargetBindingResolver/ladder/sources/index, #477), AGENTS.md
@@ -17,8 +18,10 @@ model (TargetBindingResolver/ladder/sources/index, #477), AGENTS.md
    false-retain receipt, g21) + 21 agreeing parameterized rows**
    (g02, g03, g04, g07, g08, g10, g11, g12, g13, g17, g19 + a01,
    a02, a03a, a03b, a04, a05, a06, a07, a08, a09). The
-   plan-review's two interaction cells (vr1/vr2, §1.1) and three
-   cr-fixture reuses (§3) grow the NAMED set beyond the DD's —
+   plan-review's interaction cells (vr1-vr3, §1.1/§1 step 5), g07's
+   promotion into the named set (confirmation round finding 1 —
+   REJECTED-VALUE-SET otherwise uncovered in the named cells), and
+   three cr-fixture reuses (§3) grow the NAMED set to 15 —
    review-born cells in the crNN/t36 lineage, budgeted in §5.
 2. **DD status line.** The DD on origin/main still reads `Status:
    DRAFT (owner ratification pending on issue #463)`; the dispatch
@@ -82,6 +85,11 @@ GodClass pressure — Form A split like the ladder):
      unwrapped (g08 proven; `value=FIELD` well-formed → falls to the
      value-set rule, never REJECTED-SHAPE — the DD's boundary rule).
    - `ParenthesizedTree` transparent (g15 proven).
+   - Positional elements implicitly name `value` (JLS 9.7.1): a
+     positional-×-named mix (`@Target(TYPE_USE, value = FIELD)`) is
+     a duplicate-`value` ill-formed list → REJECTED-SHAPE (vr3's
+     `duplicate element 'value'` receipt), as is
+     positional-after-named.
    - `NewArrayTree` discriminator (probed empirically at RECEIPTS
      time, never by inspection): a `new`-expression form —
      `getType() != null`, i.e. the dims-form `new ElementType[0]`
@@ -131,7 +139,7 @@ resolved qualifier (the `memberThroughQualifier` derivation, opened
 to this entry). The existing single-name `resolve(use, spelling)`
 seam stays UNCHANGED for #462's pinned cells.
 
-## 2. Fixtures (31 dirs: 29 g/a + 2 review-born interaction cells)
+## 2. Fixtures (32 dirs: 29 g/a + 3 review-born interaction cells)
 
 - `g02`..`g21` minus never-allocated `g16` (19) + `a01, a02, a03a,
   a03b, a04, a05, a06, a07, a08, a09` (10). Each = `Decl.java` +
@@ -151,13 +159,29 @@ seam stays UNCHANGED for #462's pinned cells.
   REJECTED-BINDING (the member decided not-real through the
   expression lane), never PROVEN. Pins the
   qualified-first-×-bare-later dispatch (grammar × binding, the
-  AGENTS pairwise rule).
+  AGENTS pairwise rule). Import set pinned (the witness premise —
+  a bare-later element's field capture and the qualified first
+  element both need their supplies): `import
+  java.lang.annotation.Target; import java.lang.annotation.ElementType;`
+  plus the enclosing field; exact exit + stderr receipted verbatim.
 - **vr2** (review finding 1, the false-reject mirror):
   `@Target({TYPE_USE, ElementType.ANNOTATION_TYPE})` — javac LEGAL
   (exit 0); the model must adjudicate PROVEN via the explicit
   per-element qualifier resolution (the qualified non-first element
   reaches the type lane through `resolveElement`, never
-  UNRESOLVED).
+  UNRESOLVED). Import set pinned (the witness premise — the BARE
+  first element needs a STATIC import, which a type import never
+  supplies): `import static java.lang.annotation.ElementType.TYPE_USE;`
+  AND `import java.lang.annotation.ElementType;` (+ the Target
+  import); exact exit + stderr receipted verbatim.
+- **vr3** (confirmation round finding 4, the positional-×-named
+  composition): `@Target(TYPE_USE, value = FIELD)` — javac
+  `duplicate element 'value'` (exit 1); the model must adjudicate
+  REJECTED-SHAPE via the implicit-`value` rule (§1 step 5). Import
+  set pinned to the real supplies (`import
+  java.lang.annotation.Target; import static
+  java.lang.annotation.ElementType.*;`); exact exit + stderr
+  receipted verbatim.
 - **Probe pass (pre-RED, mandatory):** every fixture compiled under
   the pinned JDK; exit + stderr recorded verbatim per cell (r1/r3:
   every binding claim carries its compile-truth premise — the
@@ -167,7 +191,9 @@ seam stays UNCHANGED for #462's pinned cells.
   while their Decl-side verdicts are PROVEN/REJECTED-VALUE-SET —
   the verdict is asserted, the receipt does not witness it; §2.4
   pins them for scope honesty). g13's exit-4 crash receipt recorded
-  verbatim, never laundered.
+  verbatim, never laundered. The vr1/vr2/vr3 import-pinned Decls
+  assert their exact exit + stderr (vr2's exit-0 witness premise
+  and vr1/vr3's reject receipts).
 - **Parse-clean probe (review finding 7, load-bearing):** each
   g-reject Decl's scope facts asserted NOT degraded — the g-reject
   errors (g18 not-repeatable, g21 duplicate element, g09 unknown
@@ -175,23 +201,35 @@ seam stays UNCHANGED for #462's pinned cells.
   the parse-only walk must keep the verbatim tree; probed at
   RECEIPTS time for every g fixture, never assumed.
 
-## 3. Tests (~450-600 lines, NEW TargetVerdictMatrixTest)
+## 3. Tests (~650-850 lines, NEW TargetVerdictMatrixTest)
 
 - NEW test class, model-level (same harness shape as
   TargetBindingMatrixTest: temp-dir copy, scanner builder, probe
   helper). **Zero edits to TargetBindingMatrixTest** — the verdict
   lane is its own harness; the plan sanctions no existing-test edit.
-- **13 named `@Test` cells (RED-confirmed):**
-  - 8 g-receipts: g05, g06, g09, g14, g18, g20 (reject), g15
-    (proven — false-retain receipt), g21;
-  - 2 interaction cells: vr1 (REJECTED-BINDING), vr2 (PROVEN);
+- **15 named `@Test` cells (RED-confirmed):**
+  - 9 g-receipts: g05, g06, g09, g14, g18, g20 (reject), g15
+    (proven — false-retain receipt), g21, **g07 (promoted from the
+    agreeing rows — the empty-array REJECTED-VALUE-SET receipt, the
+    DD's quantifier-pair boundary; the confirmation round found the
+    class otherwise uncovered in the named set)**;
+  - 3 interaction cells: vr1 (REJECTED-BINDING), vr2 (PROVEN), vr3
+    (REJECTED-SHAPE);
   - 3 unit-withhold/region reuses of EXISTING cr fixtures (no new
     fixtures): cr12 (error-sentinel import → UNPROVEN-BINDING), cr30
-    (degraded parse → UNPROVEN-BINDING), cr11 (a real non-TYPE_USE
-    constant MODULE → REJECTED-VALUE-SET, the class's only non-g
-    coverage). Without these, step 1's unit-withhold gate has ZERO
-    cells (t09 is the sole UNPROVEN t/e/m cell).
-- **21 agreeing parameterized rows** (the g/a remainder).
+    (degraded parse → UNPROVEN-BINDING), cr11 (**REJECTED-BINDING —
+    CORRECTED by the confirmation round: cr11's Decl imports no
+    `Target` at all (its static on-demand import supplies only
+    members; the real ElementType enum declares no nested types),
+    so the spelling resolves no-claimant → decided-absent, the cr1
+    shape — it covers step 4's decided-absent arm in the verdict
+    lane, NOT REJECTED-VALUE-SET**). Without cr12/cr30, step 1's
+    unit-withhold gate has ZERO cells (t09 is the sole UNPROVEN
+    t/e/m cell); no t/e/m cell derives REJECTED-VALUE-SET (all
+    real-binding cells carry TYPE_USE), which g07's promotion
+    closes.
+- **20 agreeing parameterized rows** (the g/a remainder after g07's
+  promotion).
 - **The derived-verdict lane over the ON-DISK CENSUS (review
   finding 5):** parameterized rows re-running EVERY t/e/m fixture
   dir (77 at cut time; counted and listed in the test's contract)
@@ -216,14 +254,14 @@ seam stays UNCHANGED for #462's pinned cells.
 
 ## 4. Sequencing (TDD; each step gated)
 
-1. **RECEIPTS_463** — author the 31 fixtures + the pinned-JDK probe
+1. **RECEIPTS_463** — author the 32 fixtures + the pinned-JDK probe
    pass + the parse-clean probe; receipts in commit messages.
-2. **RED_463_1** — TargetVerdictMatrixTest's 13 named cells,
+2. **RED_463_1** — TargetVerdictMatrixTest's 15 named cells,
    observed failing (validator absent → compile stub per repo
    convention, documented in the message).
 3. **GREEN_463_1** — minimal validator (+ the `resolveElement` seam)
-   making the 13 named cells pass.
-4. **RED_463_2a / GREEN_463_2a** — the 21 agreeing g/a rows.
+   making the 15 named cells pass.
+4. **RED_463_2a / GREEN_463_2a** — the 20 agreeing g/a rows.
 5. **RED_463_2b / GREEN_463_2b** — the 77-row derived-verdict lane
    (expected-red rows identified in the commit message; rows that
    already pass after GREEN_1/2a are receipted as such, never
@@ -244,10 +282,24 @@ Ruled ceiling ~1.1k gross for production + tests (the issue's own
 arithmetic: production ~350-450 + tests ~450-600 = 800-1,050 — its
 "comfortably under the ceiling" sum EXCLUDES fixtures, the #462
 precedent: the 266 target-matrix fixture dirs landed as mechanical
-transcriptions outside the model's budget). Fixtures (~350-450
-lines across 31 dirs) are itemized separately and receipted in the
-PR body. If the production+test sum alone crosses ~1.1k,
-STOP-and-escalate per AGENTS; total diff stays well under the ~2k
+transcriptions outside the model's budget). Fixtures (~400-500
+lines across 32 dirs) are itemized separately and receipted in the
+PR body.
+
+**Re-estimate surfaced at plan stage (confirmation round finding 3,
+per AGENTS "the batch's line sum is checked at the plan stage"):
+the ~450-600 test figure is not credible against the binding
+precedent (TargetBindingMatrixTest: 2,135 lines; its CONTRACT text
+block alone ~280). The verdict lane carries a 77-row
+expected-verdict table with per-cell provenance, 20 agreeing rows,
+15 named cells with two-layer assertions, plus the harness — a
+realistic estimate is tests ~650-850, making the production+test
+sum ~1.0k-1.3k: the mid-range GRAZES the ~1.1k ceiling and the
+upper range crosses it. This is the plan-stage stop-and-escalate:
+the owner either (a) sanctions the ~1.3k upper bound for this
+slice, or (b) directs slimming (the provenance notes compressed to
+the non-obvious cells only, one line each). Not discovered at
+GREEN.** Total diff still stays well under the ~2k
 PR-granularity threshold.
 
 ## 6. Residuals (the DD's slice register, unchanged)
@@ -263,9 +315,8 @@ PR-granularity threshold.
 
 ## 7. Probes promised (run before push, never dispositioned by inspection)
 
-- The 31-fixture pinned-JDK compile pass (exit + stderr verbatim;
-  g13 exit-4).
-- The parse-clean probe: every g-reject Decl's scope facts NOT
+- The 32-fixture pinned-JDK compile pass (exit + stderr verbatim;
+  g13 exit-4).- The parse-clean probe: every g-reject Decl's scope facts NOT
   degraded, verbatim tree present.
 - Boundary probes on the tree walk: empty array (g07), single-char
   member, `value=` repeated exactly, assignment-nested-parenthesized
@@ -275,7 +326,8 @@ PR-granularity threshold.
   (the g13/g07 boundary).
 - `MemberSelectTree` named `class` (g12) — probed as a tree shape,
   not assumed from the toString.
-- The vr1/vr2 dispatch probes (bare-later × qualified-first;
-  qualified non-first) — javac receipts verbatim.
+- The vr1/vr2/vr3 dispatch probes (bare-later × qualified-first;
+  qualified non-first; positional-×-named) — javac receipts
+  verbatim, import sets pinned.
 - The 77-row verdict lane as the binding×verdict composition probe
   (t/e/m outcomes flow into verdicts unchanged).
