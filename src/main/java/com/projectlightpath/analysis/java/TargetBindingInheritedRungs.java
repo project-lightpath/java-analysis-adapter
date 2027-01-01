@@ -155,8 +155,10 @@ final class TargetBindingInheritedRungs {
    * withholds), an entry that names no type, an unestablishable one,
    * or a walked one that declares the spelling or names a supertype.
    * A QUALIFIED java.lang/java.lang.annotation spelling (and an
-   * explicit single-type-import JDK name), and a walked type that
-   * declares nothing and names no supertype, supply nothing; a
+   * explicit single-type-import JDK name; a lead-obscuring
+   * same-package type stays the qualified-lead residual), and a
+   * walked type that declares nothing and names no supertype,
+   * supply nothing; a
    * SIMPLE JDK-supplied name never reaches a no-supply — it abstains
    * in superclassFactsOf's simple-name arm.
    */
@@ -206,8 +208,9 @@ final class TargetBindingInheritedRungs {
   /**
    * The superclass resolution's states: RESOLVED (walked facts), NONE
    * (no supertype, an explicit single-type-import JDK name, or a
-   * qualified java.lang/java.lang.annotation FQN — the only spellings
-   * whose absence a same-package shadow cannot precede), or
+   * qualified java.lang/java.lang.annotation FQN — spellings whose
+   * reading a same-package shadow cannot change; a lead-obscuring
+   * same-package type stays the qualified-lead residual), or
    * UNESTABLISHABLE — the supertype is named but the scan cannot
    * decide it (an unwalked explicit or on-demand
    * supplier, any simple name that no walked scope supplies —
