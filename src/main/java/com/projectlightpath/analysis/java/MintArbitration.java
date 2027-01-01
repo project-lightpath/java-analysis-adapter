@@ -380,6 +380,16 @@ final class MintArbitration {
       SourceMetadataScannerState.SourceFile file,
       String owner, String memberName, String memberKind, String masked,
       String simpleName, java.util.Set<String> canonicalFqns) {
+    // The NULL-scanner degradation lane declines the admit WHOLESALE
+    // (the m2e twin's contract): the namesake arms below PROVE
+    // shadows through the scanner, and a null scanner can prove
+    // NOTHING — fail-closed for the admit sites, never the fail-open
+    // window an unprovable admit would be. The veto site guards its
+    // own fall-through AHEAD of this contract (its fail-closed
+    // direction is the ARMED veto, never this decline).
+    if (scanner == null) {
+      return false;
+    }
     // The occurrence short-circuit (k230): FIRST conjunct, before any
     // import machinery — no simple occurrence of THIS name, no admit.
     boolean simplePresent =
@@ -557,20 +567,56 @@ final class MintArbitration {
    * degradation. Shared by the admit consult here, the
    * {@code @VetoedProducer} veto site (ArcVetoScanning), and the
    * TL12 producer arm (cdiProducerAnnotation) — ONE seam, no
-   * tri-state fork at the verdict itself; the call sites guard their
-   * own null degradation shapes BEFORE the seam. Memo-safe: {@code JSSI.of} is the per-context
+   * tri-state fork at the verdict itself; the NULL degradation shape
+   * maps to NOT_COMPILED at the seam itself (the veto site's
+   * wildcard-occurrence fall-through is the one caller that reaches
+   * here null). Memo-safe: {@code JSSI.of} is the per-context
    * memoized build; this adds no state to the WILDCARD_ADMIT_MEMO key
    * (same scanner ⇒ same mirror state). The snapshot fence rides
    * compiledStateOf (the scan capture vs the mirror's recorded
-   * digest; a mismatch degrades to NOT_COMPILED).
+   * digest; a mismatch degrades to NOT_COMPILED). The TRUNCATION
+   * BELT is fail-closed for the admit sites: a capture past the
+   * reporting bound degrades every verdict to the wholesale-decline
+   * arm (an unprovable clean must never admit through the
+   * wildcard-dependent arms).
    */
   static JavacSourceSymbolIndex.CompiledState mirrorCompiledStateOf(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file) {
-    return JavacSourceSymbolIndex.of(scanner.context)
-        .filter(mirror -> !mirror.buildFailed() && !mirror.releaseClamped())
-        .map(mirror -> mirror.compiledStateOf(file.path(), file.source()))
-        .orElse(JavacSourceSymbolIndex.CompiledState.NOT_COMPILED);
+    // The null-scanner degradation lane maps to NOT_COMPILED AT THE
+    // SEAM: the veto site guards its OWN consult against null but
+    // its shared-predicate fall-through does not (the
+    // wildcard-occurrence residual its javadoc names). The
+    // documented mapping holds INSIDE the seam, never as an NPE on a
+    // lane the callers describe as valid.
+    if (scanner == null) {
+      return JavacSourceSymbolIndex.CompiledState.NOT_COMPILED;
+    }
+    java.util.Optional<JavacSourceSymbolIndex> mirror =
+        JavacSourceSymbolIndex.of(scanner.context);
+    if (mirror.isEmpty()) {
+      return JavacSourceSymbolIndex.CompiledState.NOT_COMPILED;
+    }
+    JavacSourceSymbolIndex index = mirror.get();
+    if (index.buildFailed() || index.releaseClamped()) {
+      return JavacSourceSymbolIndex.CompiledState.NOT_COMPILED;
+    }
+    // The truncation belt (the escape lift's own belt, fail-closed
+    // here for the ADMIT sites): past the reporting bound the
+    // per-file capture was cut at the tail — a no-error file's CLEAN
+    // verdict is UNPROVABLE (its own errors may sit past the bound)
+    // and would bypass BOTH the wholesale decline and the skip-set's
+    // premise (the pre-Phase-B mint window reopened through the
+    // false clean). Every verdict degrades to the wholesale-decline
+    // arm: captured errors are real (the decline is already right),
+    // and an unknowable file never admits through the
+    // wildcard-dependent arms. Over-decline is the safe direction on
+    // this pathological lane (10k+ errors; never a realistic scan
+    // per the MAXERRS receipt).
+    if (index.diagnosticsTruncated()) {
+      return JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS;
+    }
+    return index.compiledStateOf(file.path(), file.source());
   }
 
   /**

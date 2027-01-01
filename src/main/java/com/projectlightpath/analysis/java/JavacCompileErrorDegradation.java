@@ -15,8 +15,10 @@ import java.util.Map;
  * consult shares ({@code !buildFailed}, {@code !releaseClamped});
  * a flag-off context yields an EMPTY mirror and no rows
  * ({@code JSSI.of} itself reads the {@code flpath.java.symbolindex}
- * property — this sweep is CONTEXT-keyed, never scanner-keyed, so
- * there is no null-scanner shape here). The sweep DELIBERATELY runs
+ * property), and a scanner-free scan skips the sweep at the
+ * ADAPTER's call-site gate ({@code sharedScanner == null} in
+ * JavaAnalysisAdapter) — the sweep's own lookup is context-keyed,
+ * never scanner-keyed. The sweep DELIBERATELY runs
  * under a truncated capture: its rows report exactly what the mirror
  * captured (never less), the belt keeps every lift declined past the
  * bound, and skipping would only REDUCE visibility.

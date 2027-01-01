@@ -199,13 +199,11 @@ final class ArcVetoScanning {
     // producer fact degrades, never keeps the DEFINITE. NOT_COMPILED
     // / an unusable mirror falls through to the shared predicate
     // (degradation: today's behavior). A NULL scanner is the
-    // degradation call shape TOO: null maps to NOT_COMPILED and falls
-    // through to the textual path (mirroring the cdiProducerAnnotation
-    // sibling's null guard); the shared seam's own consult keeps the
-    // NON-null contract. RESIDUAL: the WILDCARD-occurrence shape with
-    // a null scanner falls through to the shared predicate, whose own
-    // consult carries a NON-null contract — the shape stays out of
-    // contract, never a silent wrong answer. This arm sits BEFORE the
+    // degradation call shape TOO: null maps to NOT_COMPILED at the
+    // seam, the canonical/qualified occurrence arms above still run
+    // first (b8b's shapes), and the WILDCARD-occurrence residual is
+    // CLOSED fail-closed below — the ARMED veto, never the shared
+    // predicate's null decline. This arm sits BEFORE the
     // shared predicate's own WILDCARD occurrence short-circuit (the
     // canonical/qualified occurrence arms above it still run first),
     // so a COMPILED_ERRORS file with NO wildcard @VetoedProducer
@@ -218,6 +216,20 @@ final class ArcVetoScanning {
             ? JavacSourceSymbolIndex.CompiledState.NOT_COMPILED
             : MintArbitration.mirrorCompiledStateOf(scanner, file);
     if (mirrorState == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS) {
+      return true;
+    }
+    // A NULL scanner arms the veto ONLY on the wildcard-occurrence
+    // shape (fail-closed: a lost genuine veto fabricates a bean —
+    // the vetoDeclinedByUnresolvedRoot direction). The shared
+    // predicate declines on null (the m2e twin's contract), which
+    // would DISARM a veto whose evidence is merely unprovable; the
+    // no-occurrence and canonical/qualified shapes answered above
+    // (b8b's pins) — this is the b8c pin.
+    if (scanner == null
+        && SourceMetadataScanner.annotationOccurrences(block, "VetoedProducer")
+                .stream()
+                .anyMatch(occurrence -> SourceMetadataScanner.annotationType(
+                    occurrence.source()).equals("VetoedProducer"))) {
       return true;
     }
     return MintArbitration.wildcardSimpleNameAdmitted(

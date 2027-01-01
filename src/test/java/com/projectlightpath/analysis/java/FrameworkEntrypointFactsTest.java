@@ -27286,6 +27286,56 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * B8c (the null-scanner WILDCARD-occurrence residual, closed at
+   * the seam): the veto site guards its OWN consult against null but
+   * its shared-predicate fall-through does not — the wildcard-
+   * occurrence shape with a null scanner is the residual the site's
+   * javadoc names ("out of contract"). The seam's documented mapping
+   * (null maps to NOT_COMPILED) must hold INSIDE
+   * {@code MintArbitration.mirrorCompiledStateOf} — never as an NPE
+   * on the degradation lane — and the shared predicate must answer
+   * the shape textually, the same degradation b8b's shapes pin.
+   */
+  @Test
+  void b8cNullScannerWildcardOccurrenceAnswersTextually() throws IOException {
+    Path root = quarkusRoot("quarkus-b8c-null-wildcard/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "io/quarkus/arc/VetoedProducer.java", """
+        package io.quarkus.arc;
+        public \u0040interface VetoedProducer { }
+        """);
+    write(root, "demo/WidgetB8c.java", """
+        package demo;
+        public class WidgetB8c { }
+        """);
+    write(root, "demo/ProducerB8c.java", """
+        package demo;
+        import io.quarkus.arc.*;
+        public class ProducerB8c {
+          \u0040VetoedProducer
+          WidgetB8c make() { return null; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        root, "quarkus-b8c-null-wildcard-pins", 17);
+    SourceMetadataScannerState.SourceFile file = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("ProducerB8c.java"))
+        .findFirst().orElseThrow();
+    SourceMetadataScannerState.MethodInfo make =
+        SourceMetadataScanner.methods(file).stream()
+            .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
+    // The WILDCARD-occurrence shape: the bare marker reaches the
+    // shared predicate's consult with a NULL scanner (b8b's shapes
+    // completed above it). The pin: the lane ANSWERS — the seam maps
+    // null to NOT_COMPILED (never an NPE) and the textual arms bind
+    // the wildcard import's marker.
+    assertTrue(ArcVetoScanning.isArcVetoedProducerMethod(
+            null, file, "demo.ProducerB8c", "make", make.annotationBlock()),
+        "the null-scanner wildcard-occurrence residual answers "
+            + "textually — the degradation lane never throws");
+  }
+
+  /**
    * B9 (cell b9, keep-behavior PINs — expected PASS
    * pre- and post-fix): the conflation cells. (a) A clean but
    * TYPE-LESS unit — {@code package-info.java} — returns EMPTY from
@@ -27974,5 +28024,98 @@ final class FrameworkEntrypointFactsTest {
         "a rendered diagnostic row keeps its pre-fence spellings (the "
             + "display path, never a URI form — the getName() "
             + "override); rows: " + mirror.diagnostics());
+  }
+
+  /**
+   * B18 (the truncation belt at the shared seam): a compile whose
+   * captured ERROR count reaches the raised reporting bound has an
+   * INCOMPLETE per-file capture — a file whose own error falls past
+   * the bound reads errorCodesFor-EMPTY, the false-CLEAN verdict
+   * that bypasses BOTH the wholesale decline and the skip-set's
+   * premise (the mint's pre-Phase-B window reopened). The seam
+   * fail-closes the whole lane: under a truncated capture every
+   * per-file verdict degrades to the wholesale-decline arm —
+   * captured errors are real, an unknowable file never admits
+   * through the wildcard-dependent arms (the false-DEFINITE
+   * class), and a genuinely-clean sibling over-declines with it
+   * (the safe direction on a pathological lane; the MAXERRS
+   * receipt: never a realistic scan). The escape lift keeps its OWN
+   * belt (unchanged); the mass file must precede the hosts in the
+   * discovery walk (the SpringData maxerrs cell's ordering recipe;
+   * the premise assertions self-guard the ordering).
+   */
+  @Test
+  void b18TruncatedCaptureFailClosesTheMintSeam() throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    Path root = quarkusRoot("quarkus-b18-truncation-belt/src/main/java");
+    writeJakartaStubs(root);
+    StringBuilder mass = new StringBuilder("""
+        package demo;
+        public class AaaaMassB18 {
+        """);
+    for (int index = 0; index < 10_005; index++) {
+      mass.append("  int f").append(index)
+          .append(" = undefinedThing").append(index).append(";\n");
+    }
+    mass.append("}\n");
+    write(root, "demo/AaaaMassB18.java", mass.toString());
+    write(root, "demo/WidgetB18.java", """
+        package demo;
+        public class WidgetB18 { }
+        """);
+    // The FALSE-CLEAN host: its own attribution error sits past the
+    // bound (the mass's 10,005 errors fill the capture first), so
+    // errorCodesFor reads EMPTY while the file genuinely does not
+    // compile.
+    write(root, "demo/ZzzzHostB18.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class ZzzzHostB18 {
+          \u0040Inject WidgetB18 widget;
+          int broken() { return undefinedSymbol(); }
+        }
+        """);
+    // The genuinely-CLEAN sibling: its admit dies WITH the belt (the
+    // over-decline receipt — unprovable under truncation, never a
+    // false DEFINITE).
+    write(root, "demo/ZzzzCleanB18.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class ZzzzCleanB18 {
+          \u0040Inject WidgetB18 widget;
+        }
+        """);
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
+    assertTrue(mirror.diagnosticsTruncated(),
+        "premise: the captured ERROR count reached the reporting "
+            + "bound — the belt's own trigger");
+    assertTrue(mirror.errorCodesFor(demoFile(root, "ZzzzHostB18.java")).isEmpty(),
+        "premise: the host's own error fell PAST the bound — the "
+            + "false-CLEAN verdict the belt exists to fail-close; "
+            + "codes: "
+            + mirror.errorCodesFor(demoFile(root, "ZzzzHostB18.java")));
+    assertTrue(mirror.compiledUnit(demoFile(root, "ZzzzHostB18.java")),
+        "premise: the host IS one of the compiled units — the "
+            + "false-clean is a membership-clean, not an absent file");
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")), 17);
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("ZzzzHostB18#widget")).count(),
+        "the false-clean host NEVER admits under a truncated capture "
+            + "— the seam degrades every verdict to the "
+            + "wholesale-decline arm (pre-fix RED receipt: the mint "
+            + "stood on the unprovable clean); facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("ZzzzCleanB18#widget")).count(),
+        "the genuinely-clean sibling over-declines with the lane (the "
+            + "safe direction; unprovable under truncation); facts: "
+            + injections);
   }
 }
