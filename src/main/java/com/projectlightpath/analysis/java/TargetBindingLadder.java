@@ -10,7 +10,8 @@ import java.util.Set;
  * The {@code @Target} binding ladder's unit-facts rungs: the
  * type-position lane and the expression-position lane's consults over
  * the DECLARING unit's own facts — the scan-side consults live in
- * {@link TargetBindingSources}.
+ * {@link TargetBindingSources} and, for the inherited rungs,
+ * {@link TargetBindingInheritedRungs}.
  */
 final class TargetBindingLadder {
 
@@ -41,9 +42,8 @@ final class TargetBindingLadder {
     for (String owner : chain.subList(1, chain.size())) {
       claim = scopeChainClaimForOwner(unit, owner, spelling);
       if (claim == null) {
-        claim = TargetBindingSources
-            .inheritedMemberTypeClaimForOwner(scanner, unit, owner,
-                spelling);
+        claim = TargetBindingInheritedRungs.claimForOwner(scanner, unit, owner,
+            spelling, TargetBindingInheritedRungs.Rung.MEMBER_TYPE);
       }
       if (claim == null) {
         claim = typeParameterClaimForOwner(unit, owner, spelling);
@@ -98,8 +98,9 @@ final class TargetBindingLadder {
       if (claim != null) {
         return claim;
       }
-      claim = TargetBindingSources.inheritedFieldClaimForOwner(
-          scanner, unit, owner, spelling);
+      claim = TargetBindingInheritedRungs.claimForOwner(
+          scanner, unit, owner, spelling,
+          TargetBindingInheritedRungs.Rung.FIELD);
       if (claim != null) {
         return claim;
       }
@@ -125,14 +126,15 @@ final class TargetBindingLadder {
           TargetBindingSources.typeDeclarationOf(unit.types(), owner);
       if (ownerType != null
           && TargetBindingSources.namesSupertype(ownerType)) {
-        // A member type the owner inherits through a supertype the
-        // model does not follow (an implements clause, a deeper
-        // chain) shadows the type parameter — javac binds it.
+        // The inherited rung found no supply, but the scan cannot
+        // rule out a member type inherited through a supertype it
+        // does not hold (an unscanned same-package type of a clause
+        // name); javac binds that member before the type parameter.
         return new TargetBindingResolver.Binding(
             TargetBindingResolver.Outcome.UNPROVEN, null, false,
             "the type parameter of " + owner + " is unestablishable"
-                + " — an inherited member type of an unfollowed"
-                + " supertype would shadow it");
+                + " — a member type inherited through an unscanned"
+                + " supertype could shadow it");
       }
       return new TargetBindingResolver.Binding(
           TargetBindingResolver.Outcome.RESOLVED,

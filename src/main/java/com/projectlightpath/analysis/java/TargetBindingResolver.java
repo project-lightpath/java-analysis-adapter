@@ -13,7 +13,8 @@ import java.util.Set;
  * context, through the two-lane JLS 6.4.1/6.5 ladder. The lane rungs
  * live in
  * {@link TargetBindingLadder} (the unit-facts consults) and
- * {@link TargetBindingSources} (the scan-side consults); this class is
+ * {@link TargetBindingSources} and {@link TargetBindingInheritedRungs}
+ * (the scan-side consults); this class is
  * the model's entry and dispatch (the PMD-forced Form A split — the
  * lanes' WMC cannot mint a baseline entry).
  *

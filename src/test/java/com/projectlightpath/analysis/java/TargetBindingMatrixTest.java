@@ -125,7 +125,7 @@ final class TargetBindingMatrixTest {
       cr79|Target|-|an on-demand package's supply is unestablishable
       cr80|TYPE_USE|-|a static-on-demand supplier's supply is unestablishable
       cr81|Target|p2.Sub.Target|the on-demand import supplies
-      cr82|Target|-|the type parameter of p.MarkHolder is unestablishable
+      cr82|Target|-|the owner p.MarkHolder has an unfollowed supertype clause
       cr83|Target|p.Target|the same-package top-level declaration claims
       cr84|Target|p.Target|the same-package top-level declaration claims
       cr85|Target|p.Base.Target|the single-level inherited member type
@@ -181,11 +181,11 @@ final class TargetBindingMatrixTest {
       cr140|Target|-|has an unestablishable superclass supply
       cr141|Target|-|has an unestablishable superclass supply
       cr142|Target|-|has an unestablishable superclass supply
-      cr143|Target|-|has an unestablishable superclass supply
-      cr144|Target|-|has an unestablishable superclass supply
+      cr143|Target|-|has an unfollowed supertype clause
+      cr144|Target|-|has an unfollowed supertype clause
       cr145|Target|-|has an unestablishable superclass supply
       cr146|Target|-|has an unestablishable superclass supply
-      cr147|Target|-|has an unestablishable superclass supply
+      cr147|Target|-|has an unfollowed supertype clause
       cr127|Target|p2.Outer.Inner.Target|the on-demand import supplies
       cr128|TYPE_USE|java.lang.annotation.ElementType.TYPE_USE|the static-on-demand import supplies
       cr129|Target|p2.Outer.Inner.Target|the single-type/single-static import supplies
@@ -193,6 +193,45 @@ final class TargetBindingMatrixTest {
       cr132|Target|-|an on-demand package's supply is unestablishable
       cr148|Target|-|an on-demand package's supply is unestablishable
       cr149|Target|p2.Outer.Mid.Inner.Target|the on-demand import supplies
+      cr151|Target|-|an unfollowed supertype clause
+      cr152|Target|-|an unfollowed supertype clause
+      cr153|Target|-|an unfollowed supertype clause
+      cr154|Target|-|an unfollowed supertype clause
+      cr155|Target|-|an unfollowed supertype clause
+      cr156|Target|-|an unfollowed supertype clause
+      cr157|Target|p2.Mid.Target|the single-level inherited member type
+      cr158|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr159|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr160|Target|-|an unfollowed supertype clause
+      cr161|TYPE_USE|-|an unfollowed supertype clause
+      cr162|TYPE_USE|-|an unfollowed supertype clause
+      cr163|Target|-|an unfollowed supertype clause
+      cr164|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr165|Target|p2.Base.Target|the single-level inherited member type
+      cr166|Target|-|an unfollowed supertype clause
+      cr167|Target|-|an unfollowed supertype clause
+      cr168|Target|p.Outer.Target|the same-CU member type
+      cr169|Target|-|an unfollowed supertype clause
+      cr170|Target|-|an unfollowed supertype clause
+      cr171|Target|-|an unfollowed supertype clause
+      cr172|Target|-|an unfollowed supertype clause
+      cr173|Target|-|an unfollowed supertype clause
+      cr174|Target|-|an unfollowed supertype clause
+      cr175|Target|-|an unfollowed supertype clause
+      cr176|Target|-|an unestablishable superclass supply
+      cr177|Target|-|an unestablishable superclass supply
+      cr178|Target|-|an unfollowed supertype clause
+      cr179|Target|p2.Outer.Mid.Target|the single-level inherited member type
+      cr180|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr181|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      cr182|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      cr183|Target|-|the type parameter of p.Decl is unestablishable
+      cr184|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      cr185|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      cr186|Target|-|an unestablishable superclass supply
+      cr187|Target|-|an unfollowed supertype clause
+      cr188|Target|-|an unestablishable superclass supply
+      cr189|Target|-|an unestablishable superclass supply
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1801,6 +1840,195 @@ final class TargetBindingMatrixTest {
         probe("cr149", "Target"));
   }
 
+  /** CR151: a multi-level chain (`Decl extends Mid`, `Mid extends Base2`, `Target` in `Base2`) is unfollowed past the first level — javac binds Base2.Target, so the import rung must never claim. */
+  @Test
+  void cr151MultiLevelChainWithholds() throws IOException {
+    assertBinding("cr151", "Target", UNPROVEN, false,
+        probe("cr151", "Target"));
+  }
+
+  /** CR152: a class owner's `implements` clause beside its `extends` is unfollowed — javac binds the interface's member type. */
+  @Test
+  void cr152ClassImplementsClauseWithholds() throws IOException {
+    assertBinding("cr152", "Target", UNPROVEN, false,
+        probe("cr152", "Target"));
+  }
+
+  /** CR153: an interface owner's superinterfaces after the first are unfollowed — javac binds the third superinterface's member type. */
+  @Test
+  void cr153LaterSuperinterfaceWithholds() throws IOException {
+    assertBinding("cr153", "Target", UNPROVEN, false,
+        probe("cr153", "Target"));
+  }
+
+  /** CR154: a class owner with only an `implements` clause (no `extends`) has an unfollowed clause. */
+  @Test
+  void cr154ImplementsOnlyClassWithholds() throws IOException {
+    assertBinding("cr154", "Target", UNPROVEN, false,
+        probe("cr154", "Target"));
+  }
+
+  /** CR155: an enum owner's `implements` clause is unfollowed. */
+  @Test
+  void cr155EnumImplementsClauseWithholds() throws IOException {
+    assertBinding("cr155", "Target", UNPROVEN, false,
+        probe("cr155", "Target"));
+  }
+
+  /** CR156: a record owner's `implements` clause is unfollowed. */
+  @Test
+  void cr156RecordImplementsClauseWithholds() throws IOException {
+    assertBinding("cr156", "Target", UNPROVEN, false,
+        probe("cr156", "Target"));
+  }
+
+  /** CR160: a clause naming a JDK type outside java.lang and java.lang.annotation is unestablishable — withhold, never the on-demand real annotation. */
+  @Test
+  void cr160NonLangJdkClauseWithholds() throws IOException {
+    assertBinding("cr160", "Target", UNPROVEN, false,
+        probe("cr160", "Target"));
+  }
+
+  /** CR161: (pin, javac-invalid by nature) the field-lane twin of cr151 — an inherited field two levels up withholds. */
+  @Test
+  void cr161MultiLevelChainFieldWithholds() throws IOException {
+    assertBinding("cr161", "TYPE_USE", UNPROVEN, false,
+        probe("cr161", "TYPE_USE"));
+  }
+
+  /** CR162: (pin, javac-invalid by nature) the field-lane twin of cr152 — an interface constant through an `implements` clause withholds. */
+  @Test
+  void cr162ImplementsClauseFieldWithholds() throws IOException {
+    assertBinding("cr162", "TYPE_USE", UNPROVEN, false,
+        probe("cr162", "TYPE_USE"));
+  }
+
+  /** CR163: hiding is per namespace — a first-level FIELD named Target does not hide the second level's member TYPE (javac binds Base2.Target). */
+  @Test
+  void cr163FirstLevelFieldDoesNotHideTheMemberType() throws IOException {
+    assertBinding("cr163", "Target", UNPROVEN, false,
+        probe("cr163", "Target"));
+  }
+
+  /** CR166: a first-level PRIVATE Target hides the chain, but a sibling interface's Target is still unfollowed (javac binds I.Target). */
+  @Test
+  void cr166PrivateFirstLevelDoesNotHideTheSibling() throws IOException {
+    assertBinding("cr166", "Target", UNPROVEN, false,
+        probe("cr166", "Target"));
+  }
+
+  /** CR167: the owner's unfollowed `implements` clause beats the enclosing class's declared Target (javac binds I.Target). */
+  @Test
+  void cr167OwnerClauseBeatsTheEnclosingDeclaration() throws IOException {
+    assertBinding("cr167", "Target", UNPROVEN, false,
+        probe("cr167", "Target"));
+  }
+
+  /** CR169: a generic owner's `implements` clause is unfollowed (the type parameter is unrelated to the spelling). */
+  @Test
+  void cr169GenericOwnerImplementsClauseWithholds() throws IOException {
+    assertBinding("cr169", "Target", UNPROVEN, false,
+        probe("cr169", "Target"));
+  }
+
+  /** CR170: a first-level supertype that names its own supertype is unfollowed even when that supertype is a JDK interface. */
+  @Test
+  void cr170FirstLevelSupertypeNamingASupertypeWithholds() throws IOException {
+    assertBinding("cr170", "Target", UNPROVEN, false,
+        probe("cr170", "Target"));
+  }
+
+  /** CR171: every `implements` entry is checked, not only the first (javac binds B.Target). */
+  @Test
+  void cr171SecondImplementsEntryWithholds() throws IOException {
+    assertBinding("cr171", "Target", UNPROVEN, false,
+        probe("cr171", "Target"));
+  }
+
+  /** CR172 (pin, javac-invalid by nature): a wildcard-carrying `implements` entry is never admitted — the sibling clauses withhold, never read it by erasure as a decided-empty supplier. */
+  @Test
+  void cr172NeverAdmittedImplementsEntryWithholds() throws IOException {
+    assertBinding("cr172", "Target", UNPROVEN, false,
+        probe("cr172", "Target"));
+  }
+
+  /** CR173: a class owner's walked `implements` entry that declares nothing but names a supertype is unfollowed (javac binds J.Target). */
+  @Test
+  void cr173ClassSiblingNamingASupertypeWithholds() throws IOException {
+    assertBinding("cr173", "Target", UNPROVEN, false,
+        probe("cr173", "Target"));
+  }
+
+  /** CR174: an interface owner's later superinterface that declares nothing but names a supertype is unfollowed (javac binds J.Target). */
+  @Test
+  void cr174InterfaceSiblingNamingASupertypeWithholds() throws IOException {
+    assertBinding("cr174", "Target", UNPROVEN, false,
+        probe("cr174", "Target"));
+  }
+
+  /** CR175: an unscanned same-package interface in an `implements` clause could declare Target — never read as no supply (javac binds I.Target). */
+  @Test
+  void cr175UnscannedSamePackageImplementsClauseWithholds() throws IOException {
+    assertBinding("cr175", "Target", UNPROVEN, false,
+        probe("cr175", "Target"));
+  }
+
+  /** CR176: an unscanned same-package superclass could declare Target — the first level withholds (javac binds I.Target). */
+  @Test
+  void cr176UnscannedSamePackageSuperclassWithholds() throws IOException {
+    assertBinding("cr176", "Target", UNPROVEN, false,
+        probe("cr176", "Target"));
+  }
+
+  /** CR177: an interface owner's first superinterface that no scanned file declares withholds (javac binds I.Target). */
+  @Test
+  void cr177UnscannedSamePackageFirstSuperinterfaceWithholds() throws IOException {
+    assertBinding("cr177", "Target", UNPROVEN, false,
+        probe("cr177", "Target"));
+  }
+
+  /** CR178: an interface owner's second superinterface that no scanned file declares withholds (javac binds I.Target). */
+  @Test
+  void cr178UnscannedSamePackageSecondSuperinterfaceWithholds() throws IOException {
+    assertBinding("cr178", "Target", UNPROVEN, false,
+        probe("cr178", "Target"));
+  }
+
+  /** CR183: a type parameter beside an unscanned same-package Runnable (javac binds p.Runnable.Target before the type parameter) — the guard abstains, never the type parameter. */
+  @Test
+  void cr183TypeParameterBesideUnscannedShadowingClauseWithholds() throws IOException {
+    assertBinding("cr183", "Target", UNPROVEN, false,
+        probe("cr183", "Target"));
+  }
+
+  /** CR186: an unscanned same-package supertype whose name is the binary spelling of a JDK nested type (javac binds p.Thread$State — its binary-name fallback loses to the same-package supplier) withholds — never the import fall-through. */
+  @Test
+  void cr186UnscannedSamePackageBinaryNamedSuperclassWithholds() throws IOException {
+    assertBinding("cr186", "Target", UNPROVEN, false,
+        probe("cr186", "Target"));
+  }
+
+  /** CR187: a sibling clause naming a JDK nested type by its binary spelling withholds (an accepted recall loss; javac binds the JDK type, which declares no Target). */
+  @Test
+  void cr187JdkNestedBinaryNamedSiblingClauseWithholds() throws IOException {
+    assertBinding("cr187", "Target", UNPROVEN, false,
+        probe("cr187", "Target"));
+  }
+
+  /** CR188: an interface's first superinterface naming a JDK nested type by its binary spelling withholds (an accepted recall loss, the first-level route). */
+  @Test
+  void cr188JdkNestedBinaryNamedFirstSuperinterfaceWithholds() throws IOException {
+    assertBinding("cr188", "Target", UNPROVEN, false,
+        probe("cr188", "Target"));
+  }
+
+  /** CR189: an unwalked on-demand package beside a JDK nested binary name withholds (javac-ambiguous when the package supplies it; the cr172 precedent). */
+  @Test
+  void cr189UnwalkedPackageBesideJdkNestedBinaryNameWithholds() throws IOException {
+    assertBinding("cr189", "Target", UNPROVEN, false,
+        probe("cr189", "Target"));
+  }
+
   // ------------------------------------------------------------------
   // The agreeing lane (the parameterized pins), one row per battery
   // cell and spelling.
@@ -1856,6 +2084,18 @@ final class TargetBindingMatrixTest {
         Arguments.of("m14", "TYPE_USE", RESOLVED, false),
         Arguments.of("m15", "TYPE_USE", RESOLVED, false),
         Arguments.of("m16", "TYPE_USE", RESOLVED, true),
+        Arguments.of("cr157", "Target", RESOLVED, false),
+        Arguments.of("cr158", "Target", RESOLVED, true),
+        Arguments.of("cr159", "Target", RESOLVED, true),
+        Arguments.of("cr164", "Target", RESOLVED, true),
+        Arguments.of("cr165", "Target", RESOLVED, false),
+        Arguments.of("cr168", "Target", RESOLVED, false),
+        Arguments.of("cr179", "Target", RESOLVED, false),
+        Arguments.of("cr180", "Target", RESOLVED, true),
+        Arguments.of("cr181", "Target", RESOLVED, true),
+        Arguments.of("cr182", "Target", RESOLVED, true),
+        Arguments.of("cr184", "Target", RESOLVED, true),
+        Arguments.of("cr185", "Target", RESOLVED, true),
         Arguments.of("t03", "TYPE_USE", RESOLVED, true),
         Arguments.of("t11", "TYPE_USE", RESOLVED, true));
   }
