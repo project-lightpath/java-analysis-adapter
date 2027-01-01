@@ -84,17 +84,18 @@ currently refuses (it is `size:XL` and blocked by #463):
 
 ```bash
 ( N=464
-  out=$(gh api graphql --paginate --slurp -F n=$N -f query='query($n:Int!,$endCursor:String){repository(owner:"project-lightpath",name:"java-analysis-adapter"){issue(number:$n){__typename state milestone{title} labels(first:100){nodes{name}} blockedBy(first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{number state}}}}}') &&
+  out=$(gh api graphql --paginate --slurp -F n=$N -f query='query($n:Int!,$endCursor:String){repository(owner:"project-lightpath",name:"java-analysis-adapter"){issueOrPullRequest(number:$n){__typename ... on Issue{state milestone{title} labels(first:100){nodes{name}} blockedBy(first:100,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{number state}}}}}}') &&
     [ -n "$out" ] || { echo "REFUSE #$N: query failed"; exit 1; }
-  why=$(jq -r '.[0].data.repository.issue as $i
+  why=$(jq -r '.[0].data.repository.issueOrPullRequest as $i
       | if $i == null then ["check manually: issue not found"]
+        elif $i.__typename != "Issue" then ["N is a pull request, not an issue"]
         else ($i.milestone.title // "none") as $ms
           | [ ($i.__typename != "Issue") | select(.) | "N is a pull request, not an issue" ]
             + [ ($i.state != "OPEN") | select(.) | "issue is \($i.state)" ]
             + [ ($ms != "v1.0 — MVP") | select(.) | "milestone is \($ms)" ]
             + [ ([$i.labels.nodes[].name | select(. == "size:XL")] | length > 0) | select(.) | "size:XL, split it first" ]
             + [ (($i.labels.nodes | length) >= 100) | select(.) | "labels at the 100 cap, check manually" ]
-            + [ .[].data.repository.issue.blockedBy.nodes[] | select(.state != "CLOSED") | "open blocker #\(.number)" ]
+            + [ .[].data.repository.issueOrPullRequest.blockedBy.nodes[] | select(.state != "CLOSED") | "open blocker #\(.number)" ]
         end
       | if length == 0 then empty else .[] end' <<<"$out") ||
     { echo "REFUSE #$N: parse failed"; exit 1; }
