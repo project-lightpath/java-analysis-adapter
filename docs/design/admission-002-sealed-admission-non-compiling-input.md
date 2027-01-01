@@ -1,6 +1,6 @@
 # The Universe's Sealed-Hierarchy Admission — Non-Compiling-Input Extension (#464)
 
-Status: DRAFT (owner ratification pending on issue #464)
+Status: ACCEPTED (owner ratified by merging PR 481 — 2026-12-31)
 Deciders: @jordigilh
 References: admission-001 (the core this extends), issue
 #464, issue #428 (the parent; its comment-recorded owner rulings),
@@ -43,6 +43,10 @@ fallback lane declines on blindness)
   and states `abstract` orthogonality; R2, cells and Residuals follow;
   cells pair the shapes with the admit control — CodeRabbit review
   findings.
+- rev 6 (2027-01-01): status flip DRAFT → ACCEPTED — the owner
+  ratified by merging PR 481 (2026-12-31). ACCEPTED records the
+  design's ratification; the implementation stays deferred
+  (PLAN-464-EXT).
 
 ## Context
 

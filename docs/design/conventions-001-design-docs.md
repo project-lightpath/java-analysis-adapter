@@ -20,10 +20,13 @@ and binding-002 (the first docs named under this convention)
   (the sealed-admission area: the production-code core) (pull 478).
 - rev 5 (2026-12-31): the numbering ledger gains `admission` 002
   (the sealed-admission extension for non-compiling input) (pull 481).
-- rev 6 (2026-01-01): the numbering ledger gains `mirror` 001 (the
+- rev 6 (2027-01-01): the numbering ledger gains `producer` 001 (the
+  producer-evidence admission and qualified-canonical consult — the
+  243-C/D lane).
+- rev 7 (2027-01-01): the numbering ledger gains `mirror` 001 (the
   javac mirror's per-file compiled-state consult — a RETROACTIVE
   DD, the slice predating the DD-first rule) (pull 486).
-- rev 7 (2026-01-01): the amendment flow ruled — design changes
+- rev 8 (2027-01-01): the amendment flow ruled — design changes
   land in the DD first; the plan and code adjust after; the DD is
   never back-filled from a landed implementation change (owner
   ruling in the PR 486 session).
@@ -116,6 +119,8 @@ successors follow this format.
   input).
 - `binding`: 001 (the supplier rule family), 002 (the
   whole-argument-list validator + verdict).
+- `producer`: 001 (the producer-evidence admission and the
+  qualified-canonical consult, the 243-C/D lane).
 - `conventions`: 001 (this document), 002 (the design-doc
   template).
 - `mirror`: 001 (the javac mirror's per-file compiled-state
