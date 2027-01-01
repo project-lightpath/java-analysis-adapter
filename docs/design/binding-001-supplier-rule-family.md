@@ -224,9 +224,10 @@ never a silent expectation change.
   clause whose lead names an unscanned same-package type read the
   lead as a package (#483). A name that only spells a public
   NESTED JDK binary type is not such a name: the clause withholds
-  (a same-package type spelled that way shadows the JDK's, so the
-  JDK-supplied reading would mint a decided absence while the
-  inherited member is bound).
+  (a same-package type spelled that way is the only JLS-visible
+  supplier — javac's binary-name fallback for the nested type loses
+  to it — so the JDK-supplied reading would mint a decided absence
+  while the inherited member is bound).
 - A clause naming a JDK nested type by its binary spelling
   (`Thread$State`) withholds even when javac binds the JDK type and
   the import alone supplies the spelling: a recall cost, the safe

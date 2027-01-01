@@ -204,22 +204,23 @@ final class TargetBindingInheritedRungs {
   /**
    * The superclass resolution's states: RESOLVED (walked facts), NONE
    * (no supertype, or a simple name only the JDK supplies — a
-   * top-level JDK type), or
-   * UNESTABLISHABLE — the supertype is named but the scan cannot
-   * decide it (an unwalked explicit or on-demand supplier, a simple
-   * name that no walked scope and not the JDK supplies — an unscanned
-   * same-package type — a poisoned or conflicting name, a
-   * static-import supplier, a walked on-demand supplier that competes
-   * with a TOP-LEVEL JDK type of the same name (a name that only
-   * spells a nested JDK binary type is no JDK supply: a walked
-   * supplier of it resolves, reachable only on javac-ambiguous
-   * input); in a qualified name, a JDK or
-   * unfollowed leading type, or an undeclared segment). The
-   * inherited rungs WITHHOLD on unestablishable (UNPROVEN), never fall
-   * through to a weaker rung: the innermost scope's inherited member
-   * beats the imports, so an undecidable inheritance poisons the
-   * resolution (the t30 discipline). JDK is the internal marker of an
-   * explicit JDK name; it never leaves superclassFactsOf.
+   * top-level JDK type), or UNESTABLISHABLE — the supertype is named
+   * but the scan cannot decide it (an unwalked explicit or on-demand
+   * supplier, a simple name that no walked scope and not the JDK
+   * supplies — an unscanned same-package type — a poisoned or
+   * conflicting name, a static-import supplier, a walked on-demand
+   * supplier that competes with a TOP-LEVEL JDK type of the same
+   * name (a name that only spells a nested JDK binary type is no
+   * JDK supply: a walked supplier of it resolves, reachable only on
+   * javac-ambiguous input); in a qualified name, a JDK or unfollowed
+   * leading type, an undeclared segment, or a lead that only spells
+   * a nested JDK binary name (read as a package lead — javac-invalid
+   * input). The inherited rungs WITHHOLD on unestablishable
+   * (UNPROVEN), never fall through to a weaker rung: the innermost
+   * scope's inherited member beats the imports, so an undecidable
+   * inheritance poisons the resolution (the t30 discipline). JDK is
+   * the internal marker of an explicit JDK name; it never leaves
+   * superclassFactsOf.
    */
   private record SuperclassResolution(
       SuperclassFacts facts, boolean unestablishable) {
@@ -566,11 +567,12 @@ final class TargetBindingInheritedRungs {
    * supply is the PUBLIC TOP-LEVEL types of that package in the
    * running JDK's java.base (the JDK javac runs in), never a fixed
    * name list. A {@code $} identifier that spells a public NESTED
-   * JDK type is no supply: a same-package type spelled that way
-   * shadows it (JLS 6.4.1), so treating it as supplied would mint a
-   * decided absence while the inherited member is bound — the clause
-   * withholds instead, an over-withhold when javac really binds the
-   * nested JDK type.
+   * JDK type is no supply: a same-package type spelled that way is
+   * the only JLS-visible supplier — javac's binary-name fallback
+   * for the nested type loses to it — so treating it as supplied
+   * would mint a decided absence while the inherited member is
+   * bound — the clause withholds instead, an over-withhold when
+   * javac really binds the nested JDK type.
    */
   private static boolean jdkSuppliesOnDemand(
       PermitsAstIndex.UnitFacts unit, String simpleName) {
