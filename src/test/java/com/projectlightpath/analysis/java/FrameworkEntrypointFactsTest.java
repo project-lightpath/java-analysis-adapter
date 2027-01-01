@@ -21729,12 +21729,14 @@ final class FrameworkEntrypointFactsTest {
 
   /**
    * K347 (the parser-limit fail-closed, under the forward-token
-   * scan): compact and SPACED dots alike are RECOGNIZED (a 65-dot
-   * compact static import vetoes via its unresolved holder; a
-   * 200-spaced-dot ordinary import declines via the explicit-foreign
-   * conjunct), and only a genuinely MALFORMED line (empty segment,
-   * dangling dot) is dropped — never proof the marker is unshadowed:
-   * the unparsedImportMentions guard declines the admit (the
+   * scan): compact and SPACED dot runs alike are RECOGNIZED (a compact
+   * single-static import with 65 {@code .b} segments — 66 dots, past
+   * the removed {0,64} repetition bound — vetoes via its unresolved
+   * holder; a spaced ordinary import with 200 {@code " . c"} segments
+   * — 201 dots — declines via the explicit-foreign conjunct), and only
+   * a genuinely MALFORMED line (empty segment, dangling dot) is
+   * dropped — never proof the marker is unshadowed: the
+   * unparsedImportMentions guard declines the admit (the
    * dot-out-of-TAIL pattern shape keeps the failing match linear).
    */
   @Test
@@ -21746,11 +21748,12 @@ final class FrameworkEntrypointFactsTest {
         \u0040ApplicationScoped
         public class Widget347 { }
         """);
-    // 65 compact dots: recognized by the forward token scan — one
-    // repetition per dot, UNBOUNDED; its unresolved holder vetoes the
-    // wildcard admit, and the helper-level pin below proves the
-    // RECOGNITION (fails if the parser ever drops the line back to
-    // the fail-closed guard).
+    // 65 `.b` segments (66 dots — two past the removed {0,64} bound):
+    // recognized by the forward token scan — one repetition per
+    // segment, UNBOUNDED; its unresolved holder vetoes the wildcard
+    // admit, and the helper-level pin below proves the RECOGNITION
+    // (fails if the parser ever drops the line back to the
+    // fail-closed guard).
     write(root, "demo/Dots347.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -21761,8 +21764,9 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject Widget347 widget;
         }
         """.formatted(".b".repeat(65)));
-    // 200 SPACED dots: also recognized by the forward token scan —
-    // the foreign explicit binding declines the admit directly.
+    // 200 spaced `. c` segments (201 dots): also recognized by the
+    // forward token scan — the foreign explicit binding declines the
+    // admit directly.
     write(root, "demo/Spaced347.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -21805,14 +21809,15 @@ final class FrameworkEntrypointFactsTest {
         .toList();
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Dots347#widget")).count(),
-        "a 65-dot COMPACT single-static import is recognized and its "
-            + "unresolved holder vetoes the wildcard admit; facts: "
-            + injections);
+        "a 66-dot compact single-static import (65 .b segments) is "
+            + "recognized and its unresolved holder vetoes the "
+            + "wildcard admit; facts: " + injections);
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Spaced347#widget")).count(),
-        "a 200-spaced-dot foreign single-type import is RECOGNIZED by "
-            + "the forward token scan — its explicit foreign binding "
-            + "declines the wildcard admit; facts: " + injections);
+        "a 201-dot spaced foreign single-type import (200 . c "
+            + "segments) is RECOGNIZED by the forward token scan — "
+            + "its explicit foreign binding declines the wildcard "
+            + "admit; facts: " + injections);
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Malformed347#widget")).count(),
         "a genuinely MALFORMED relevant import is dropped and the "
@@ -21834,7 +21839,8 @@ final class FrameworkEntrypointFactsTest {
         .findFirst().orElseThrow();
     assertTrue(MintArbitration.staticImportShadowsSimpleName(
             scanner, dots, "Inject"),
-        "the 65-dot COMPACT static import line is RECOGNIZED by the "
+        "the 66-dot compact static import line (65 .b segments) is "
+            + "RECOGNIZED by the "
             + "parser (unresolved holder → veto); false would mean the "
             + "line was dropped");
     SourceMetadataScannerState.SourceFile spaced = scanner.files().stream()
@@ -21842,7 +21848,8 @@ final class FrameworkEntrypointFactsTest {
         .findFirst().orElseThrow();
     assertFalse(MintArbitration.staticImportShadowsSimpleName(
             scanner, spaced, "Inject"),
-        "the 200-spaced-dot ORDINARY import is not a static import — "
+        "the 201-dot spaced ORDINARY import (200 . c segments) is not "
+            + "a static import — "
             + "the static probe stays false (recognized by "
             + "extractImportedNames, declined via the explicit-foreign "
             + "conjunct)");
@@ -21853,7 +21860,7 @@ final class FrameworkEntrypointFactsTest {
     // discriminates.
     assertEquals(List.of("a" + ".c".repeat(200) + ".Inject"),
         SourceMetadataScannerTextLayer06.importedTypes("Inject", spaced),
-        "the parser RECOGNIZES the 200-spaced-dot ordinary import — "
+        "the parser RECOGNIZES the 201-dot spaced ordinary import — "
             + "importedTypes carries the full normalized name");
   }
 
