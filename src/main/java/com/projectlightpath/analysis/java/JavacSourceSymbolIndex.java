@@ -279,9 +279,9 @@ final class JavacSourceSymbolIndex {
    * The DECLINE consults gate on {@link #buildFailed()} and
    * {@link #releaseClamped()} BEFORE consulting; the
    * import-resolution LIFT consult is CLAMP-TOLERANT by its own
-   * design (its decoded views are release-independent — the lane
-   * list is receipted at the consult). This accessor never encodes
-   * unusability itself.
+   * design (its decoded views are release-independent — the
+   * consult's javadoc enumerates the lanes). This accessor never
+   * encodes unusability itself.
    */
   CompiledState compiledStateOf(Path sourceFile, String scanCapturedContent) {
     return JavacSnapshotSupport.stateOf(
@@ -346,7 +346,7 @@ final class JavacSourceSymbolIndex {
   @SuppressWarnings("PMD.AvoidCatchingGenericException")
   private static JavacSourceSymbolIndex build(AnalysisContext context) {
     long startNano = System.nanoTime();
-    long heapBefore = heapUsed();
+    long heapBefore = JavacSnapshotSupport.heapUsed();
     List<IndexDiagnostic> diagnostics = new ArrayList<>();
     try {
       Inputs inputs = new Inputs(context, diagnostics);
@@ -416,34 +416,31 @@ final class JavacSourceSymbolIndex {
       }
       IndexRenderer.addCompilerDiagnostics(
           context, inputs.roots(), java.util.Set.copyOf(unitFiles), captured, diagnostics);
-      Map<Path, List<String>> errorCodesByFile = new LinkedHashMap<>();
-      Map<Path, List<ErrorCodeRow>> errorLinesByFile = new LinkedHashMap<>();
-      IndexRenderer.recordErrorCodesByFile(captured, errorCodesByFile, errorLinesByFile);
-      Map<Path, String> contentDigestsByUnit = new LinkedHashMap<>();
-      unitContent.forEach((path, content) ->
-          contentDigestsByUnit.put(path, JavacSnapshotSupport.contentDigest(content)));
-      // the truncation belt — the
-      // raised reporting bound makes the per-file capture complete up
-      // to it; reaching the bound means the tail was cut again.
-      boolean truncated = captured.stream()
-          .filter(row -> row.getKind() == Diagnostic.Kind.ERROR)
-          .count() >= MAXERRS;
+      // The post-compile aggregation lives in JavacSnapshotSupport
+      // (the second GodClass-threshold extraction — a placement
+      // change, behavior-identical): the per-file
+      // error tables, the snapshot fence's digest map, and the
+      // truncation belt's flag.
+      JavacSnapshotSupport.CompileAggregates aggregates =
+          JavacSnapshotSupport.aggregate(captured, unitContent, MAXERRS);
       Extractor extractor = new Extractor(
           Trees.instance(task), task.getElements(), task.getTypes());
       for (CompilationUnitTree unit : parsed) {
         extractor.scan(unit, null);
       }
       JavacSourceSymbolIndex index =
-          extractor.finish(diagnostics, errorCodesByFile, errorLinesByFile,
-              java.util.Set.copyOf(unitContent.keySet()), contentDigestsByUnit,
-              truncated,
+          extractor.finish(diagnostics, aggregates.errorCodesByFile(),
+              aggregates.errorLinesByFile(),
+              java.util.Set.copyOf(unitContent.keySet()),
+              aggregates.contentDigestsByUnit(),
+              aggregates.diagnosticsTruncated(),
               startNano,
-              Math.max(heapBefore, heapUsed()));
+              Math.max(heapBefore, JavacSnapshotSupport.heapUsed()));
       COMPILATIONS.incrementAndGet();
       return index;
     } finally {
-      deleteRecursively(sourcepathDir);
-      deleteRecursively(classesDir);
+      JavacSnapshotSupport.deleteRecursively(sourcepathDir);
+      JavacSnapshotSupport.deleteRecursively(classesDir);
     }
   }
 
@@ -490,27 +487,8 @@ final class JavacSourceSymbolIndex {
     return new JavacSourceSymbolIndex(
         Map.of(), Map.of(), Map.of(), Map.of(), List.copyOf(diagnostics), Map.of(),
         Map.of(), java.util.Set.of(), Map.of(), true,
-        elapsedMillis(startNano), Math.max(heapBefore, heapUsed()));
-  }
-
-  private static long elapsedMillis(long startNano) {
-    return (System.nanoTime() - startNano) / 1_000_000;
-  }
-
-  private static long heapUsed() {
-    return java.lang.management.ManagementFactory.getMemoryMXBean()
-        .getHeapMemoryUsage().getUsed();
-  }
-
-  private static boolean deleteRecursively(Path directory) {
-    try (Stream<Path> paths = Files.walk(directory)) {
-      for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
-        Files.deleteIfExists(path);
-      }
-      return true;
-    } catch (IOException error) {
-      return false;
-    }
+        JavacSnapshotSupport.elapsedMillis(startNano),
+        Math.max(heapBefore, JavacSnapshotSupport.heapUsed()));
   }
 
   /** Walk-time input checks: units, classpath, and release clamp diagnostics. */
@@ -849,7 +827,7 @@ final class JavacSourceSymbolIndex {
           java.util.Set.copyOf(compiledUnits),
           Map.copyOf(contentDigestsByUnit),
           diagnosticsTruncated,
-          elapsedMillis(startNano), peakHeap);
+          JavacSnapshotSupport.elapsedMillis(startNano), peakHeap);
     }
 
     /** Deep-copies the per-file error-code lists (no live aliases escape). */

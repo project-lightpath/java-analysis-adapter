@@ -12,7 +12,7 @@ import java.util.Optional;
  * error — the capture is complete by the raised reporting bound and
  * the forced flow stop), truncated diagnostics (the belt), a
  * snapshot-fence mismatch (the scan capture is not the mirror's
- * compiled content — the #410 TOCTOU fence degrades it to
+ * compiled content — the TOCTOU fence degrades it to
  * NOT_COMPILED), null
  * scanner). CLAMP-TOLERANT: the lift never consults
  * {@code releaseClamped} — the decoded views are release-independent
@@ -51,7 +51,7 @@ final class EscapeResolutionConsult {
    * present-with-empty-maps and would read as "clean"); the file IS
    * one of the mirror's compiled units (positive membership — an
    * unseen file's errorCodesFor also reads empty); the scan capture
-   * matches the mirror's compiled content (the #410 fence — a
+   * matches the mirror's compiled content (the snapshot fence — a
    * mismatch degrades the verdict to NOT_COMPILED, fail-closed
    * toward the decline); the compile's
    * captured diagnostics did not reach the reporting bound (past it

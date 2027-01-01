@@ -1,11 +1,17 @@
 package com.projectlightpath.analysis.java;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
+import javax.tools.Diagnostic;
 import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
 
@@ -36,6 +42,13 @@ import javax.tools.SimpleJavaFileObject;
  * NOT_COMPILED (fail-closed toward the textual layer, which IS the
  * scan's view). A null capture cannot be proven identical and degrades
  * the same way.
+ *
+ * <p>Three GodClass-threshold extractions live here (each placement
+ * documented in its commit, behavior-identical): the per-file verdict
+ * branch logic, the post-compile aggregation (the error tables, the
+ * fence's digest map, the truncation belt's flag), the snapshot-fence
+ * digest and in-memory compilation unit, and the build-environment
+ * helpers (elapsed time, sampled heap, temp-dir cleanup).
  */
 final class JavacSnapshotSupport {
   private JavacSnapshotSupport() {}
@@ -111,6 +124,72 @@ final class JavacSnapshotSupport {
   static JavaFileObject inMemoryUnit(Path path, String content) {
     return new InMemorySourceFile(path, content);
   }
+
+  /**
+   * The post-compile aggregation (the second GodClass-threshold
+   * extraction from {@link JavacSourceSymbolIndex} — a placement
+   * change documented in the commit; behavior-identical to the
+   * inline forms it replaces, same relative order): the per-file
+   * error-code
+   * tables ({@code IndexRenderer} recording), the per-unit content
+   * digests (the snapshot fence's recorded side), and the truncation
+   * belt's flag — the raised reporting bound makes the per-file
+   * capture complete up to it; reaching the bound means the tail was
+   * cut again.
+   */
+  static CompileAggregates aggregate(
+      List<Diagnostic<? extends JavaFileObject>> captured,
+      Map<Path, String> unitContent,
+      int maxErrs) {
+    Map<Path, List<String>> errorCodesByFile = new LinkedHashMap<>();
+    Map<Path, List<JavacSourceSymbolIndex.ErrorCodeRow>> errorLinesByFile =
+        new LinkedHashMap<>();
+    JavacSourceSymbolIndex.IndexRenderer.recordErrorCodesByFile(
+        captured, errorCodesByFile, errorLinesByFile);
+    Map<Path, String> contentDigestsByUnit = new LinkedHashMap<>();
+    unitContent.forEach((path, content) ->
+        contentDigestsByUnit.put(path, contentDigest(content)));
+    boolean truncated = captured.stream()
+        .filter(row -> row.getKind() == Diagnostic.Kind.ERROR)
+        .count() >= maxErrs;
+    return new CompileAggregates(
+        errorCodesByFile, errorLinesByFile, contentDigestsByUnit, truncated);
+  }
+
+  /**
+   * The build-environment helpers (the third GodClass-threshold
+   * extraction from {@link JavacSourceSymbolIndex} — a placement
+   * change documented in the commit; behavior-identical): elapsed
+   * build time, sampled heap, and the temp-directory cleanup.
+   * sanitizeMessage stays in the index (a test pins it on the index
+   * class itself).
+   */
+  static long elapsedMillis(long startNano) {
+    return (System.nanoTime() - startNano) / 1_000_000;
+  }
+
+  static long heapUsed() {
+    return java.lang.management.ManagementFactory.getMemoryMXBean()
+        .getHeapMemoryUsage().getUsed();
+  }
+
+  static boolean deleteRecursively(Path directory) {
+    try (Stream<Path> paths = Files.walk(directory)) {
+      for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+        Files.deleteIfExists(path);
+      }
+      return true;
+    } catch (IOException error) {
+      return false;
+    }
+  }
+
+  /** The aggregation's outputs: the two error tables, the fence's digest map, the belt's flag. */
+  record CompileAggregates(
+      Map<Path, List<String>> errorCodesByFile,
+      Map<Path, List<JavacSourceSymbolIndex.ErrorCodeRow>> errorLinesByFile,
+      Map<Path, String> contentDigestsByUnit,
+      boolean diagnosticsTruncated) {}
 
   private static final class InMemorySourceFile extends SimpleJavaFileObject {
     private final Path path;
