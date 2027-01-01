@@ -244,8 +244,11 @@ final class TargetBindingInheritedRungs {
    * member type of an enclosing class (or a same-CU top-level type),
    * a single-type/single-static import, the unit's own package, then
    * the on-demand imports. A simple name that none of those supplies
-   * and the JDK does not supply is an unscanned same-package type:
-   * unestablishable. The binaryPrefix is the RESOLVED type name (the
+   * is unestablishable: the unit's own package could still declare it
+   * (a same-package type beats every on-demand supplier, the JDK's
+   * implicit java.lang included), and the scan cannot prove the
+   * package's membership — never a JDK-supplied decided absence. The
+   * binaryPrefix is the RESOLVED type name (the
    * file's primary name is wrong for a secondary top-level type).
    */
   private static SuperclassResolution superclassFactsOf(
@@ -256,8 +259,7 @@ final class TargetBindingInheritedRungs {
     }
     SuperclassResolution resolution =
         simpleSuperclass(index, unit, ownerType, name);
-    if (resolution == SuperclassResolution.NONE
-        && !jdkSuppliesOnDemand(unit, name)) {
+    if (resolution == SuperclassResolution.NONE) {
       return SuperclassResolution.UNESTABLISHABLE;
     }
     return noneForJdk(resolution);
