@@ -73,6 +73,13 @@ javac-first precedent this doctrine generalizes), PR #269's ~18 review rounds
   stream arm's instantiation placed at consumption, eagerly when the
   descriptor is ordered or the candidate is an existing singleton
   (pull 500).
+- rev 12 (2027-01-01): round-8 restatements — the resolveDependency
+  guard widened to the ENTIRE call graph (discovery type matching,
+  @Value SpEL evaluation, nested-Optional resolution, candidate
+  creation including the candidates' own dependencies), and
+  CANDIDACY separated from SELECTION (the tie-break is the
+  framework's; the owner is delegated or abstains, never emulated)
+  (pull 500).
 
 ## Context
 
@@ -110,7 +117,7 @@ reflective delegation preserves the reflection-only contract.
   non-initializing lookup forms (Spring 5.3.31: `getType(beanName,
   allowFactoryInit=false)`, public on `ConfigurableBeanFactory`) and ABSTAINS
   BEFORE calling any API that could initialize a lazy bean; an API that
-  cannot be queried without initialization abstains. Five 5.3.31 facts
+  cannot be queried without initialization abstains. Six 5.3.31 facts
   shape the pre-call conditions:
   - **Local ownership first** (`containsLocalBean(name)`, public on
     `HierarchicalBeanFactory`): with no local singleton or bean
@@ -205,14 +212,39 @@ reflective delegation preserves the reflection-only contract.
     suggested-value/@Value and empty/optional arms return without
     instantiating). The pre-call
     conditions above do not help because they guard type lookups, not
-    the selection. The harness therefore uses
-    the NON-INITIALIZING selection path — `isAutowireCandidate(
+    the selection — and the hazard is not confined to the resolution
+    step: the ENTIRE call graph is initialization-bearing —
+    `findAutowireCandidates` matches candidate types via the one-arg
+    `getType(candidateName)` and the public `isTypeMatch` (both allow
+    factory init — DISCOVERY initializes); the suggested-value path
+    evaluates `@Value` SpEL (`evaluateBeanDefinitionString` — the
+    bean resolver calls `getBean` on referenced beans, with no
+    candidate for the candidate-set guard to inspect); an
+    `Optional<T>` resolution resolves the nested dependency BEFORE
+    constructing the Optional (`createOptionalDependency` — only an
+    EMPTY result avoids candidate creation); and creating a NON-lazy
+    candidate still initializes whatever that candidate's own
+    dependencies are (a non-lazy prototype can require a lazy
+    singleton in its constructor). The harness therefore uses
+    the NON-INITIALIZING CANDIDACY path — `isAutowireCandidate(
     beanName, descriptor)` composed with the type axis, each under
     its own pre-call conditions — and calls `resolveDependency` only
-    where the candidate set provably contains no lazy bean it could
-    select or return as a collection element; where that cannot be
-    established, the harness abstains before the call and records a
-    limitation.
+    where the ENTIRE call graph (discovery, suggested-value
+    evaluation, nested resolution, candidate creation including the
+    candidates' own dependencies) is provably non-initializing; where
+    that cannot be established, the harness abstains before the call
+    and records a limitation.
+  - **Candidacy is not SELECTION**: the composition establishes
+    per-candidate candidacy, not the selected owner — when several
+    candidates match, the framework breaks the tie inside
+    `determineAutowireCandidate` (@Primary, then @Priority, then the
+    dependency name; verified 5.3.31). The harness never hand-mirrors
+    that tie-break (emulation, against the delegation-first rule):
+    the SELECTED OWNER is delegated — under the same
+    provable-non-initialization condition as `resolveDependency` —
+    or abstains with a limitation. Where the tie-break's inputs
+    cannot be observed without initialization, the harness records
+    the candidacy evidence per candidate and abstains on the owner.
   - **`isAutowireCandidate(beanName, descriptor)` follows the same
     pin — and the same local-ownership requirement**: its internal
     type lookups are admitted only under the conditions above, else
@@ -278,13 +310,16 @@ Spring 5.3.31 paths used for what each actually covers:
   descriptor)` — where Spring applies the qualifier checks; where that
   path's own type lookup could initialize a FactoryBean, the
   non-initialization invariant (above) abstains pre-call. And because
-  `resolveDependency` instantiates the candidates it resolves (the
-  invariant's resolveDependency bullet), it is used
-  only where the candidate set provably contains no lazy bean it
-  could select or return as a collection element; otherwise the
-  `isAutowireCandidate` + type-axis composition — each under its own
-  pre-call conditions, and the candidacy check only for
-  locally-owned names — is the non-initializing selection path.
+  `resolveDependency`'s ENTIRE call graph is initialization-bearing
+  (the invariant's resolveDependency bullet — discovery,
+  suggested-value evaluation, nested resolution, candidate creation),
+  it is used only under the provable-non-initialization condition
+  stated there; otherwise the `isAutowireCandidate` + type-axis
+  composition — each under its own pre-call conditions, and the
+  candidacy check only for locally-owned names — is the
+  non-initializing CANDIDACY path: per-candidate evidence, with the
+  SELECTED OWNER delegated under the same condition or abstaining
+  with a limitation (the invariant's candidacy-vs-selection bullet).
 
 Both paths are version-proof: Spring's own semantics answer Spring's
 own questions.
@@ -469,6 +504,12 @@ status itself awaits the owner's ruling.
   `DefaultListableBeanFactory` nor a `ConfigurableListableBeanFactory`
   (the unchecked-TRUE `isAutowireCandidate` arm) — abstains with a
   limitation.
+- The SELECTED OWNER where the framework's tie-break inputs
+  (@Primary/@Priority/name) cannot be observed without initialization,
+  or the resolveDependency call graph is not provably
+  non-initializing — per-candidate candidacy evidence is recorded and
+  the owner abstains with a limitation (the candidacy-vs-selection
+  bullet).
 
 ## Budget, gates
 
