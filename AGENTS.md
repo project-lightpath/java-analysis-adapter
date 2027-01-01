@@ -34,14 +34,25 @@ docs/resolutions/RESOLUTION-280.md, including the 2026-12-17 owner
 exception: the #243 sub-issues (#300-#303) were REBUILT FRESH off main
 rather than sliced from the debt-carrying reference tree.
 
-## Addressing CodeRabbit comments (owner ruling, 2026-12-28)
-Load the `coderabbit-review-loop` skill FIRST and follow it end to end
-before touching any CodeRabbit finding or replying to any thread. Do
-not work from a restated or abbreviated version of its prompt: the
-inline copy that used to live here drifted from the skill and got
-executed instead of it. When the repo also runs the OCR gate
-(ocr-gate-loop), that skill's classification, exit criteria, and
-ensemble-form push gate govern the outer loop.
+## Addressing CodeRabbit comments (owner ruling, 2026-12-28; the R35 amendment, 2026-12-31 — the #482 incident receipt)
+Run `skill({id: "coderabbit-review-loop"})` FIRST and follow it end to
+end before touching any CodeRabbit finding or replying to any thread.
+The skill is deliberately not model-advertised —
+`disable-model-invocation: true` in its frontmatter is why it is
+absent from available_skills; that absence is design, not a harness
+bug. The call by id loads it (verified, first try). If the call
+errors, escalate to the owner — never substitute a restated or
+abbreviated prompt: the inline copy that used to live here drifted
+from the skill and got executed instead of it. This applies to every
+CodeRabbit finding, including doc-only and single-line ones; only an
+explicit owner ruling waives it, recorded via the owner-disposition
+record — no parallel waiver channel. The first line of the session's
+triage reply reads `skill loaded: coderabbit-review-loop` — the ONE
+sanctioned exception to the no-preamble rule (receipted at R35; a
+future compliance pass must not strip it without re-adjudication);
+the line receipts the LOAD, never the application. When the repo also
+runs the OCR gate (ocr-gate-loop), that skill's classification, exit
+criteria, and ensemble-form push gate govern the outer loop.
 
 Written output — thread replies, PR prose, commit messages — is
 shaped with the `i-have-adhd` skill loaded: lead with the action,
