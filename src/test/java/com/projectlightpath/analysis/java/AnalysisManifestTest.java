@@ -403,7 +403,9 @@ class AnalysisManifestTest {
   }
 
   private Path write(String content) throws IOException {
-    Path target = temp.resolve("manifest-" + System.nanoTime() + ".json");
+    // Contract: a fresh, unique file per call (callers may write several
+    // manifests per cell); never the same path twice.
+    Path target = Files.createTempFile(temp, "manifest-", ".json");
     Files.writeString(target, content);
     return target;
   }
