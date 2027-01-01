@@ -1176,7 +1176,7 @@ final class TargetBindingMatrixTest {
         probe("cr61", "Target"));
   }
 
-  /** CR62: a java.lang superclass name the scan cannot decide — an unscanned same-package `Thread` binds first (JLS 6.4.1) and its inherited member could claim — the clause withholds, never the import fall-through. */
+  /** CR62: a java.lang superclass name the scan cannot decide — a same-package `Thread` the scan never saw would bind first (JLS 6.4.1) and its inherited member could claim — the clause withholds, never the import fall-through. */
   @Test
   void cr62JavaLangSuperclassWithholds() throws IOException {
     assertBinding("cr62", "Target", UNPROVEN, false,
@@ -1991,14 +1991,14 @@ final class TargetBindingMatrixTest {
         probe("cr177", "Target"));
   }
 
-  /** CR178: an interface owner whose first superinterface names a JDK-supplied type abstains at the first level (an unscanned same-package `Runnable` binds first, JLS 6.4.1) — the abstention preempts the sibling-clause evidence. */
+  /** CR178: an interface owner whose first superinterface names a JDK-supplied type abstains at the first level (a same-package `Runnable` the scan never saw would bind first, JLS 6.4.1) — the abstention preempts the sibling-clause evidence. */
   @Test
   void cr178JdkSuppliedFirstSuperinterfaceAbstainsPreemptingSiblingClause() throws IOException {
     assertBinding("cr178", "Target", UNPROVEN, false,
         probe("cr178", "Target"));
   }
 
-  /** CR183: a type parameter beside a JDK-supplied `implements` name (javac binds an unscanned same-package `Runnable` and its member before the type parameter) — the inherited rung abstains first, never the type parameter. */
+  /** CR183: a type parameter beside a JDK-supplied `implements` name (a same-package `Runnable` the scan never saw would bind its member before the type parameter, the cr42 pin) — the inherited rung abstains first, never the type parameter. */
   @Test
   void cr183TypeParameterBesideUnscannedShadowingClauseWithholds() throws IOException {
     assertBinding("cr183", "Target", UNPROVEN, false,
@@ -2033,7 +2033,7 @@ final class TargetBindingMatrixTest {
         probe("cr189", "Target"));
   }
 
-  /** CR190: a JDK-supplied simple sibling-clause name (`implements Runnable`) beside an unscanned same-package shadow — javac binds the shadow's inherited member (JLS 6.4.1), so the clause withholds, never the import fall-through. */
+  /** CR190: a JDK-supplied simple sibling-clause name (`implements Runnable`) — a same-package shadow the scan never saw would bind its inherited member first (JLS 6.4.1), so the clause withholds, never the import fall-through. */
   @Test
   void cr190JdkSuppliedSiblingClauseWithUnscannedShadowWithholds()
       throws IOException {
@@ -2041,7 +2041,7 @@ final class TargetBindingMatrixTest {
         probe("cr190", "Target"));
   }
 
-  /** CR191: the java.lang.annotation twin — `implements Retention` beside an explicit on-demand java.lang.annotation import; an unscanned same-package `Retention` binds first, so the clause withholds. */
+  /** CR191: the java.lang.annotation twin — `implements Retention` beside an explicit on-demand java.lang.annotation import; a same-package `Retention` the scan never saw would bind first, so the clause withholds. */
   @Test
   void cr191JdkSuppliedAnnotationNamedClauseWithholds() throws IOException {
     assertBinding("cr191", "Target", UNPROVEN, false,
