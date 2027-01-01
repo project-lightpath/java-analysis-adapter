@@ -26,6 +26,11 @@ javac-first precedent this doctrine generalizes), PR #269's ~18 review rounds
   `OBJECT_TYPE_ATTRIBUTE` condition for `isTypeMatch`), and the
   template's Open questions / Residuals / Budget, gates sections added
   (pull 500).
+- rev 4 (2027-01-01): round-3 restatements — the `OBJECT_TYPE_ATTRIBUTE`
+  condition scoped to FactoryBean product lookups (ordinary beans get
+  the local-ownership + non-FactoryBean condition), and the
+  raw/unresolvable-generic divergence abstains rather than rejects
+  (autowiring's fallback match, `forFallbackMatch`) (pull 500).
 
 ## Context
 
@@ -76,15 +81,19 @@ reflective delegation preserves the reflection-only contract.
     not expose the non-initializing form, the harness abstains and
     records a limitation.
   - **The public `isTypeMatch(name, ResolvableType)` is not made safe by
-    a prior non-initializing `getType`**: the two calls resolve the
-    product type by different paths, and `isTypeMatch`'s own path
-    enables factory initialization (`doGetBean(FACTORY_BEAN_PREFIX +
-    beanName, ..., true)`) before falling back to the attribute.
-    `isTypeMatch` is called only where the product type is known from
-    a non-initializing source — the bean definition's
+    a prior non-initializing `getType`** — and the guard is
+    FactoryBean-scoped, because the hazard is specific to FactoryBean
+    product resolution: `isTypeMatch`'s own path enables factory
+    initialization (`doGetBean(FACTORY_BEAN_PREFIX + beanName, ...,
+    true)`) before falling back to the attribute. For a FactoryBean
+    product type, `isTypeMatch` is called only where the type is known
+    from a non-initializing source — the bean definition's
     `FactoryBean.OBJECT_TYPE_ATTRIBUTE` (the path
-    `getTypeForFactoryBean` checks first, ahead of any initialization);
-    otherwise the harness abstains and records a limitation.
+    `getTypeForFactoryBean` checks first, ahead of any initialization).
+    For an ORDINARY bean, the pre-call condition is local ownership
+    plus a non-initializing `getType(name, false)` returning a
+    non-FactoryBean class. Every other case abstains and records a
+    limitation.
   - **`resolveDependency` and `isAutowireCandidate(beanName, descriptor)`
     follow the same pin**: their internal type lookups are admitted
     only under the two conditions above, else abstain.
@@ -114,10 +123,19 @@ Spring 5.3.31 paths used for what each actually covers:
   to null). The harness therefore determines the type non-initializing
   FIRST (`getType(beanName, allowFactoryInit=false)`, a public 5.3.31
   variant, under the non-initialization invariant's pre-call conditions —
-  local ownership first, and the `OBJECT_TYPE_ATTRIBUTE` condition before
-  any `isTypeMatch` call): where the type IS determinable, a `false` is
-  a confirmed
-  mismatch and rejects; where it is NOT determinable without
+  local ownership first, and the FactoryBean-scoped
+  `OBJECT_TYPE_ATTRIBUTE` condition before any product-type
+  `isTypeMatch` call): where the type IS determinable, a `false` is a
+  confirmed
+  mismatch and rejects — EXCEPT the raw/unresolvable-generic divergence:
+  `isTypeMatch` is stricter than autowiring, which retries a fallback
+  match (`descriptor.forFallbackMatch()` in 5.3.31
+  `doResolveDependency`) that accepts beans with unresolvable generics,
+  so a raw bean Spring actually injects would otherwise be recorded as
+  a false mismatch; that divergence abstains and records a limitation
+  unless the selection outcome can be established without
+  initialization (the acceptance cells' raw-bean-strictness pin).
+  Where the type is NOT determinable without
   initialization, the harness abstains and records a limitation — a
   rejection is never recorded on an undeterminable type.
 - **The selection axis (candidate + qualifier + generics together)** —
