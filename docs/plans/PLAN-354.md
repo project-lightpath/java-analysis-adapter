@@ -196,19 +196,28 @@ P7. k352c prose re-verification: assert main still has no `<init>`-shaped
 
 ## 5. Gates (all exit 0, pinned JDKs; maven in an isolated scratch worktree)
 
-1. `make adapter-test` — zero failures; full execution count across the
-   three report directories.
-2. `make java-lint` — zero findings (digest-verified Temurin 17.0.21.1).
-3. `make adapter-coverage` — BUNDLE LINE COVEREDRATIO >= 0.85 (both JDK
-   digests pinned; java25 lane joins the denominator).
-4. Every §4 probe — run, never dispositioned by inspection.
-5. Saga detector: `python3 ~/.config/opencode/plugins/saga-gate/saga-detector.py
-   --diff origin/main..HEAD` — exit 0 before every push.
-6. OCR loop (`ocr-gate-run.sh`) to 0 undispositioned; preemption charter +
-   area-chartered fixture passes before push; adversarial full-tree sweep
-   pre-push per AGENTS.
-7. `@coderabbitai full review` on the PR after the owner approves the push;
-   every finding dispositioned per the loaded coderabbit-review-loop skill.
+OBSERVED (scratch worktree at the final HEAD 88fb6dd0, 2027-01-01):
+1. `make adapter-test` — EXIT 0: 3481 tests (default + large-archive)
+   and 341 (sootup), zero failures/errors; FrameworkEntrypointFactsTest
+   593 (was 586 — the +7 transplanted cells).
+2. `make java-lint` — EXIT 0, zero findings (the run at fe79d166's
+   comment-only successor; PMD under the digest-verified Temurin
+   17.0.21.1).
+3. `make adapter-coverage` — EXIT 0: the full suite re-executed under
+   JaCoCo (3481 + 341, zero failures; java25 lane in the denominator),
+   `jacoco:check (coverage-floor)` — "All coverage checks have been
+   met" (BUNDLE LINE COVEREDRATIO >= 0.85 enforced natively).
+4. Every §4 probe — the cells themselves ARE P1-P6 (run and observed,
+   §3's table); P7 verified live under mutant M5 (the mint renders
+   `demo.Outer352$Inner352#Inner352`, never `#<init>`).
+5. Saga detector — EXIT 0 after the fix batch (19 inline-comment
+   findings cleaned to contract language, commit 88fb6dd0).
+6. OCR loop (`ocr-gate-run.sh`) to 0 undispositioned; preemption
+   charter + area-chartered fixture passes before push; adversarial
+   full-tree sweep pre-push per AGENTS.
+7. `@coderabbitai full review` on the PR after the owner approves the
+   push; every finding dispositioned per the loaded
+   coderabbit-review-loop skill.
 
 ## 6. Owner rulings (2027-01-01, plan-review gate — all four resolved)
 
