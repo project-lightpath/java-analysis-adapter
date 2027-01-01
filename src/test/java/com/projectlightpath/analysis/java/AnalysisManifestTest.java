@@ -403,7 +403,10 @@ class AnalysisManifestTest {
   }
 
   private Path write(String content) throws IOException {
-    Path target = temp.resolve("manifest-" + System.nanoTime() + ".json");
+    // Unique name without the clock (#491): createTempFile guarantees
+    // uniqueness where the former nanoTime scheme could collide on
+    // coarse clocks (write() runs four times in one cell).
+    Path target = Files.createTempFile(temp, "manifest-", ".json");
     Files.writeString(target, content);
     return target;
   }
