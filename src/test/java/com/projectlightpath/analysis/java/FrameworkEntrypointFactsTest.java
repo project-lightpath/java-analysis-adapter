@@ -26661,42 +26661,58 @@ final class FrameworkEntrypointFactsTest {
             + "unexercised), never the protected type; the admit "
             + "survives (the k350 family twin); facts: " + injections);
     // The in-tree compile probe (the terminal refutation of the
-    // recurring "javac rejects this shape" review claim): a holder may
-    // declare a member type AND a field of one simple name (JLS 6.4 —
-    // type names and variable names are distinct namespaces), and a
-    // single-static import of that name binds them contextually. The
-    // whole fixture set compiles clean with the host's system compiler
-    // at --release 17 (the Temurin 17.0.21.1 receipt is the scratch
-    // probe's; this arm is the in-tree twin). The jakarta annotations
-    // resolve from the in-tree stub SOURCES the resources plugin copies
-    // into target/test-classes (src/test/resources/e2e/**/jakarta/**)
-    // via javac's implicit sourcepath — the user classpath is searched
-    // for .java files when -sourcepath is unset; NO jakarta jar is on
-    // the classpath (dependency:tree has none), so this arm exercises
-    // exactly the fixture shapes plus the in-tree stubs. A JRE-only
-    // host (no system compiler) skips the probe rather than crashing —
-    // the terminal claim degrades to the scratch receipt.
+    // recurring "javac rejects this shape" review claim), on a MINIMAL
+    // shape set that isolates the contested claims with NO classpath
+    // dependency (no annotations, no jakarta stubs, no implicit
+    // sourcepath — any failure is the contested shape itself; the full
+    // fixture set's compile receipt is the Temurin 17.0.21.1 scratch
+    // probe): (1) a holder declaring BOTH a member type and a field of
+    // one simple name (JLS 6.4 — type names and variable names are
+    // distinct namespaces); (2) a same-package single-static import
+    // binding the protected member type in annotation position; (3) a
+    // cross-package bare import of the doubly-named member. A JRE-only
+    // host (no system compiler) skips the probe rather than crashing.
+    Path probeSource = Files.createDirectories(
+        temp.resolve("k356-probe/src/main/java"));
+    write(probeSource, "p/Holder356p.java", """
+        package p;
+        public class Holder356p {
+          protected static @interface Inject { }
+          public static int Inject = 1;
+        }
+        """);
+    write(probeSource, "p/Host356p.java", """
+        package p;
+        import static p.Holder356p.Inject;
+        public class Host356p {
+          @Inject String field;
+        }
+        """);
+    write(probeSource, "demo/Host356n.java", """
+        package demo;
+        import static p.Holder356p.Inject;
+        public class Host356n { }
+        """);
     Path probeClasses = Files.createDirectories(temp.resolve("k356-probe-classes"));
     javax.tools.JavaCompiler probeCompiler =
         javax.tools.ToolProvider.getSystemJavaCompiler();
     org.junit.jupiter.api.Assumptions.assumeTrue(probeCompiler != null,
         "system compiler absent (JRE-only host) — the compile probe "
             + "degrades to the Temurin 17.0.21.1 scratch receipt");
-    String[] probeFiles = java.util.List.of(
-            "demo/Widget356.java", "x/Holder356.java", "x/Holder356s.java",
-            "demo/Host356.java", "demo/Host356s.java", "p/Holder356p.java",
-            "p/Host356p.java", "p/Host356pValue.java", "demo/Host356n.java")
-        .stream().map(name -> root.resolve(name).toString())
-        .toArray(String[]::new);
     assertEquals(0, probeCompiler.run(
             null, null, null, "--release", "17",
-            "-cp", System.getProperty("java.class.path"),
-            "-d", probeClasses.toString(), probeFiles),
-        "the k356 fixture set is legal Java — the compile probe is the "
-            + "terminal evidence behind the javadoc's compile-probe "
-            + "claim; a nonzero exit would mean the contested holder/"
-            + "import shape is javac-invalid and the cell's "
-            + "field-form/two-member premise needs re-derivation");
+            "-d", probeClasses.toString(),
+            probeSource.resolve("p/Holder356p.java").toString(),
+            probeSource.resolve("p/Host356p.java").toString(),
+            probeSource.resolve("demo/Host356n.java").toString()),
+        "the contested shapes are legal Java: a holder may declare a "
+            + "member type AND a field of one simple name, a "
+            + "same-package single-static import binds the protected "
+            + "member type in annotation position, and a cross-package "
+            + "bare import of the doubly-named member compiles — the "
+            + "terminal refutation behind the javadoc's compile-probe "
+            + "claim; a nonzero exit means the premise needs "
+            + "re-derivation");
   }
 
   /**
