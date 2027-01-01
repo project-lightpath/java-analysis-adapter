@@ -26931,64 +26931,6 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * B3 (cell b3): a javac-CLEAN file carrying
-   * a benign unicode escape (an escaped LOCAL VARIABLE spelling that
-   * JLS 3.3 decodes before tokenization — the file compiles). A
-   * skip-set that admits this file on COMPILED_CLEAN misses the
-   * escape guard; the escape guard is NOT in that skip set — the
-   * guard's own premise (an eligible
-   * escape in the REQUESTING file makes its import lines
-   * unmatchable-raw; a clean mirror verdict proves the DECODED
-   * semantics, not the textual layer's ability to see the imports)
-   * holds for benign escapes too, so the file's wildcard admit now
-   * DECLINES. The over-decline is the S2a residual (a)
-   * class: a missed wildcard admit, never a false DEFINITE; the
-   * proper closure is the javac-first import-resolution consult (a
-   * filed follow-up). The cell pins the DIRECTION CHANGE.
-   *
-   * <p>The occurrence is
-   * a REAL {@code @Inject} (decoded at test-compile time) with only
-   * {@code \u0061ux} arming the guard — the b3 harness convention.
-   */
-  @Test
-  void b3BenignEscapeNowDeclinesTheWildcardAdmit() throws IOException {
-    Path root = quarkusRoot("quarkus-b3exotic-escape-declines/src/main/java");
-    writeJakartaStubs(root);
-    write(root, "demo/WidgetB3.java", """
-        package demo;
-        public class WidgetB3 { }
-        """);
-    write(root, "demo/HostB3.java", """
-        package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.inject.*;
-        \u0040ApplicationScoped
-        public class HostB3 {
-          int \\u0061ux = 1;
-          \u0040Inject WidgetB3 widget;
-        }
-        """);
-    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
-    assertTrue(mirror.errorCodesFor(demoFile(root, "HostB3.java")).isEmpty(),
-        "mirror pin: the escaped identifier DECODES (JLS 3.3) — the file "
-            + "compiles CLEAN; codes: "
-            + mirror.errorCodesFor(demoFile(root, "HostB3.java")));
-    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
-        List.of(metadata("quarkus-cdi-annotations")), 17);
-    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
-        .filter(item -> item.relationshipType().equals("dependency_injection"))
-        .toList();
-    assertEquals(0, injections.stream()
-            .filter(item -> item.caller().contains("HostB3#widget")).count(),
-        "the DECLINE pin: the always-run escape guard declines the "
-            + "wildcard admit even on a COMPILED_CLEAN file — the benign "
-            + "local-variable escape now costs the file its admit (the "
-            + "receipted over-decline, the S2a residual (a) class; "
-            + "pre-correction the R1 clean-skip admitted it); facts: "
-            + injections);
-  }
-
-  /**
    * B5 (cell b5): the non-blocking degradation
    * channel — a {@code javacCompileErrorDegradedFiles} section on
    * the facts output (the declinedDeclarations discipline,
@@ -27822,151 +27764,16 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * M2-C: a
-   * CLEAN-compiling, wildcard-importing producer file that carries a
-   * benign eligible escape (an escaped LOCAL VARIABLE spelling — the
-   * S2a over-decline class). The producer admit's
-   * wildcard-dependent arm consults the ALWAYS-RUN
-   * {@code unicodeEscapePresent} guard: an escape-bearing requesting
-   * file declines the wildcard admit (a clean mirror verdict proves
-   * the DECODED semantics, not the textual layer's ability to see the
-   * imports; the raw import arms are blind to escape-spelled
-   * imports). The explicit-import admit stays
-   * ungated (m2b's contract).
-   */
-  @Test
-  void m2cWildcardProducesOnEscapeBearingFileDeclinesTheAdmit()
-      throws IOException {
-    Path root = quarkusRoot("quarkus-m2c-producer-escape-declines/src/main/java");
-    writeCdiProducerStubs(root);
-    write(root, "demo/WidgetM2c.java", """
-        package demo;
-        public class WidgetM2c { }
-        """);
-    write(root, "demo/ProducerM2c.java", """
-        package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
-        import jakarta.enterprise.inject.*;
-        \u0040ApplicationScoped
-        public class ProducerM2c {
-          int \\u0061ux = 1;
-          \u0040Produces
-          WidgetM2c make() { return null; }
-        }
-        """);
-    SourceMetadataScanner scanner = scannerFor(
-        root, "quarkus-m2c-producer-escape-declines-pins", 17);
-    SourceMetadataScannerState.SourceFile file =
-        scanner.sourceFile("demo.ProducerM2c").orElseThrow();
-    JavacSourceSymbolIndex mirror = mirrorGuarded(scanner.context);
-    assertTrue(mirror.errorCodesFor(
-            file.path().toAbsolutePath().normalize()).isEmpty(),
-        "mirror pin: the producer file is COMPILED_CLEAN — the escape "
-            + "DECODES (JLS 3.3) and the stubs close the dependency gap; "
-            + "codes: "
-            + mirror.errorCodesFor(file.path().toAbsolutePath().normalize()));
-    String block = SourceMetadataScanner.methods(file).stream()
-        .filter(method -> method.name().equals("make"))
-        .findFirst().orElseThrow().annotationBlock();
-    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
-            scanner, file, "demo.ProducerM2c", "make", block),
-        "an escape-bearing file's WILDCARD-bound producer admit declines "
-            + "— the always-run escape guard (pre-correction RED receipt: "
-            + "the admit stood on a COMPILED_CLEAN verdict)");
-  }
-
-  /**
-   * M2-D (the ensemble-union round's R1 probe — the TL12 coverage
-   * comment's claim pinned): the DECLINE CORRECTION comment at the
-   * wildcard arm states "the QUALIFIED contains arm is covered by the
-   * same decline inside
-   * QualifiedCanonicalResolution.qualifiedCanonicalRootShadows" —
-   * this cell pins that claim against QCR's ACTUAL arms. A
-   * QUALIFIED canonical {@code @jakarta.enterprise.inject.Produces}
-   * on an escape-bearing COMPILED_CLEAN file (the same benign
-   * escape CLASS as m2c — here the CLASS-HEADER annotation
-   * spelling {@code \u0040ApplicationScoped}, decoding to
-   * {@code @ApplicationScoped}, JLS 3.3; the fixture escapes the
-   * header annotation rather than a local variable so the cell
-   * exercises a DIFFERENT benign carrier than m2c's
-   * {@code \u0061ux}) reaches the contains arm with no wildcard
-   * dependency at all; QCR's always-run escape guard (FIRST
-   * conjunct of the root-shadow consult, before every import arm)
-   * answers shadowed and the contains arm's {@code !} conjunct
-   * declines the producer admit. The over-decline is the S2a
-   * residual (a) class — the explicit-import admit stays ungated per
-   * m2b's contract, but the QUALIFIED spelling declines with the
-   * file. The cell escapes the HEADER annotation (a DIFFERENT
-   * benign carrier than m2c's {@code \u0061ux} local variable); the
-   * coverage claim at SourceMetadataScannerTextLayer12's producer
-   * wildcard-dependent-admit conjunct
-   * (QualifiedCanonicalResolution.qualifiedCanonicalRootShadows)
-   * still holds for this fixture (load-bearing).
-   */
-  @Test
-  void m2dQualifiedProducesOnEscapeBearingFileDeclinesViaQcr()
-      throws IOException {
-    Path root = quarkusRoot("quarkus-m2d-qualified-producer-escape-declines/src/main/java");
-    writeCdiProducerStubs(root);
-    write(root, "demo/WidgetM2d.java", """
-        package demo;
-        public class WidgetM2d { }
-        """);
-    write(root, "demo/ProducerM2d.java", """
-        package demo;
-        import jakarta.enterprise.context.ApplicationScoped;
-        \\u0040ApplicationScoped
-        public class ProducerM2d {
-          int aux = 1;
-          @jakarta.enterprise.inject.Produces
-          WidgetM2d make() { return null; }
-        }
-        """);
-    SourceMetadataScanner scanner = scannerFor(
-        root, "quarkus-m2d-qualified-producer-escape-declines-pins", 17);
-    SourceMetadataScannerState.SourceFile file =
-        scanner.sourceFile("demo.ProducerM2d").orElseThrow();
-    JavacSourceSymbolIndex mirror = mirrorGuarded(scanner.context);
-    assertTrue(mirror.errorCodesFor(
-            file.path().toAbsolutePath().normalize()).isEmpty(),
-        "mirror pin: the escaped ApplicationScoped DECODES (JLS 3.3) "
-            + "and the stubs close the dependency gap — the file is "
-            + "COMPILED_CLEAN; codes: "
-            + mirror.errorCodesFor(file.path().toAbsolutePath().normalize()));
-    String block = SourceMetadataScanner.methods(file).stream()
-        .filter(method -> method.name().equals("make"))
-        .findFirst().orElseThrow().annotationBlock();
-    assertTrue(block.contains("jakarta.enterprise.inject.Produces"),
-        "the textual degradation table keeps the qualified spelling "
-            + "in the annotation block (the whole-file mirror decline); "
-            + "block: " + block);
-    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
-            scanner, file, "demo.ProducerM2d", "make", block),
-        "the QUALIFIED contains arm declines on an escape-bearing file "
-            + "through QCR's always-run guard — the TL12 coverage "
-            + "comment's claim, pinned (a false DEFINITE producer fact "
-            + "is the primary bug class)");
-  }
-
-  /**
    * M2-E (the null-scanner contract of
-   * the producer admit's escape guard): the DECLINE CORRECTION ruling
-   * makes an eligible JLS 3.3 escape fail-close REGARDLESS of scanner
-   * state — the guard's inputs are the FILE's raw source, never the
-   * scanner (the memo's WeakHashMap accepts a null key, so
-   * {@code unicodeEscapePresent(null, file)} runs uncached and
-   * answers). A conjunct that requires {@code scanner != null}
-   * makes the NULL-SCANNER degradation call shape SKIP the fail-close
-   * and admit the escape-bearing file's wildcard producer (a
-   * fail-open window the QCR sibling never had — its always-run guard
-   * passes the scanner through unguarded and the existing
-   * {@code qualifiedCanonicalConsultDeclinesEscapeBearingFiles} cell
-   * already pins the null-scanner fail-close there; probed:
-   * {@code cdiProducerAnnotation(null, ...)} returned TRUE under the
-   * null gate). Sibling-swept: every other unicodeEscapePresent call
-   * site either casts a non-null {@code this} or passes the parameter
-   * through — SourceMetadataScannerTextLayer12.cdiProducerAnnotation's
-   * escape conjunct is the only null-gated one.
+   * the producer admit's escape handling, re-derived under the
+   * merged tree): the earned LIFT requires a scanner (no context, no
+   * mirror — blindnessLifted answers false on null), so the
+   * NULL-SCANNER degradation call shape KEEPS the interim decline on
+   * an eligible escape, while the SAME shape with a scanner ADMITS
+   * under the lift (clean file, no decoded shadow). The pair
+   * discriminates the null lane from the lifted lane at one shape —
+   * the null lane is the last home of the interim decline, never a
+   * fail-open window.
    */
   @Test
   void m2eNullScannerEscapeBearingProducerAdmitDeclines() throws IOException {
@@ -27997,13 +27804,17 @@ final class FrameworkEntrypointFactsTest {
     assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
             null, file, "demo.ProducerM2e", "make", block),
         "the NULL-SCANNER degradation shape still fail-closes on an "
-            + "eligible escape — the guard reads the FILE's raw source "
-            + "(pre-fix RED receipt: the null-scanner conjunct admitted "
-            + "the escape-bearing wildcard producer)");
-    assertFalse(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
+            + "eligible escape — the lift requires a scanner (no "
+            + "context, no mirror), so the interim decline stands on "
+            + "the degradation lane");
+    // The scanner-backed twin ADMITS under the earned lift: the file
+    // compiles clean, the lift fires, and no decoded shadow owns the
+    // binding — the pair discriminates the null lane (decline) from
+    // the lifted lane (admit) at the SAME shape.
+    assertTrue(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
             scanner, file, "demo.ProducerM2e", "make", block),
-        "the scanner-backed twin declines as m2c receipts (the control "
-            + "that the null fix changed only the null shape)");
+        "the scanner-backed twin ADMITS under the earned lift (the "
+            + "control that the null shape alone keeps the decline)");
   }
 
   /**
