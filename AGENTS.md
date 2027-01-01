@@ -261,7 +261,10 @@ green in isolation do not prove their composition.
 - `make deslop` is the ADVISORY structural-lint lane (deslop-please,
   tree-sitter-based, version pinned via DESLOP_VERSION). It prints
   module-cycle / tangle / field-leak / wide-directory / long-file /
-  time-in-test findings and never fails the build; it is NOT one of the
+  time-in-test findings; LINT FINDINGS never fail the target — the
+  lane is advisory — but a missing or mismatched binary, or a tool
+  execution error (exit status other than 0=clean and 1=findings),
+  fails the target with exit 2. It is NOT one of the
   mandatory gates. The existing findings are triaged in issues #487-#491 —
   fix them from first principles, never hide them with --allow/--ignore
   (the tool's own rule). Known Java false-positive classes: builder /

@@ -145,13 +145,18 @@ trivyignore-guard-test:
 	bash tools/gates/test_trivyignore_guard.sh
 
 # deslop: ADVISORY structural-lint lane (deslop-please, tree-sitter-based,
-# no build wiring). NOT a gate: findings are printed and never fail the
-# build — the mandatory gates stay adapter-test and java-lint. The tool
-# version is pinned (DESLOP_VERSION); a mismatched or missing binary fails
-# the target with exit 2 (like supply-chain-scan's trivy check) so the
-# printed findings are always from the pinned version. Existing findings
-# are triaged in issues #487-#491 (tangle, field-leak, wide-directory,
-# long-file, time-in-test); per the tool's own philosophy they must be
+# no build wiring). NOT a gate: LINT FINDINGS are printed and never fail
+# the target — the mandatory gates stay adapter-test and java-lint. The
+# tool version is pinned (DESLOP_VERSION); a mismatched or missing binary
+# fails the target with exit 2 (like supply-chain-scan's trivy check) so
+# the printed findings are always from the pinned version, and a tool
+# EXECUTION error (exit status other than 0=clean and 1=findings — the
+# deslop-please 0.3.0 status contract, kept valid by the version pin)
+# fails the target the same way: a failed scan is not advisory. The
+# tool's own status is named in the message because make normalizes any
+# recipe failure to exit 2. Existing findings are triaged in issues
+# #487-#491 (tangle, field-leak, wide-directory, long-file,
+# time-in-test); per the tool's own philosophy they must be
 # fixed from first principles, not hidden with --allow/--ignore.
 DESLOP_VERSION ?= 0.3.0
 
@@ -159,15 +164,26 @@ deslop:
 	DESLOP_BIN="$${DESLOP_BIN:-deslop-please}" && \
 	command -v "$$DESLOP_BIN" >/dev/null 2>&1 || { \
 	  echo "deslop: deslop-please is not installed (or DESLOP_BIN is wrong); install the pinned version: cargo install deslop-please --version $(DESLOP_VERSION)" >&2; exit 2; } && \
-	INSTALLED="$$("$$DESLOP_BIN" --version | awk '{print $$2}')" && \
+	INSTALLED="$$("$$DESLOP_BIN" --version 2>&1)"; \
+	VERSION_STATUS=$$?; \
+	if [ "$$VERSION_STATUS" -ne 0 ]; then \
+	  echo "deslop: TOOL FAILURE — --version exited $$VERSION_STATUS (output: $$INSTALLED); the pinned-version check could not run" >&2; exit 2; \
+	fi; \
+	INSTALLED="$$(printf '%s\n' "$$INSTALLED" | awk '{print $$2}')" && \
 	if [ "$$INSTALLED" != "$(DESLOP_VERSION)" ]; then \
 	  echo "deslop: version mismatch — installed $$INSTALLED, pinned $(DESLOP_VERSION); reinstall: cargo install deslop-please --version $(DESLOP_VERSION)" >&2; exit 2; \
 	fi; \
 	"$$DESLOP_BIN" --lang java; \
 	STATUS=$$?; \
-	if [ "$$STATUS" -ne 0 ]; then \
+	if [ "$$STATUS" -eq 0 ]; then \
+	  exit 0; \
+	fi; \
+	if [ "$$STATUS" -eq 1 ]; then \
 	  echo 'deslop: ADVISORY lane — the findings above do not fail the build (see AGENTS.md)' >&2; \
-	fi
+	  exit 0; \
+	fi; \
+	echo "deslop: TOOL FAILURE (exit $$STATUS) — the scan did not complete; this is not lint findings, and the target fails" >&2; \
+	exit 2
 
 supply-chain-sbom:
 	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
