@@ -1,6 +1,7 @@
 # Producer-Evidence Admission and the Qualified-Canonical Consult (the 243-C/D lane)
 
-Status: DRAFT (awaiting owner approval; DD-first per conventions-001 rev 2)
+Status: ACCEPTED (owner ratified by merging PR 497, and the
+2027-01-01 dispatch ruling recorded on issue #354; the #498 pattern)
 Deciders: @jordigilh
 References: issues #243 (item 2, C7vvC), #302 (the lane charter and
 hunk-ownership contract), #354 #355 #356 #303 (the lane's slices),
@@ -15,6 +16,9 @@ sealed-admission lane)
 - rev 1 (2027-01-01): initial draft — the lane's design extracted
   from the #302 charter, DD-001/DD-002 rulings, and the frozen
   reference tree's receipted behavior, ahead of the #354 slice.
+- rev 2 (2027-01-01): status flip DRAFT → ACCEPTED — the owner
+  ratified by merging PR 497 and the 2027-01-01 dispatch ruling on
+  the #354 slice (the #498 pattern that flipped admission-001/002).
 
 ## Context
 
