@@ -258,6 +258,16 @@ green in isolation do not prove their composition.
   from the copied tree but name their fixtures directly (no discovery),
   so the phantom arm cannot fire there — re-check at the next
   java25-fixture rename.
+- `make deslop` is the ADVISORY structural-lint lane (deslop-please,
+  tree-sitter-based, version pinned via DESLOP_VERSION). It prints
+  module-cycle / tangle / field-leak / wide-directory / long-file /
+  time-in-test findings and never fails the build; it is NOT one of the
+  mandatory gates. The existing findings are triaged in issues #487-#491 —
+  fix them from first principles, never hide them with --allow/--ignore
+  (the tool's own rule). Known Java false-positive classes: builder /
+  inner-class field access (a class touching its own nested Builder's
+  fields is idiomatic Java, not a leak) and timing probes/harnesses
+  whose purpose IS the clock (time-in-test).
 - Zero edits to existing tests unless the plan sanctions one explicitly.
 - Scripted or bulk-applied edit batches get a per-hunk read-back BEFORE
   commit: the gates prove behavior, not edit integrity — dead parameters,

@@ -1,4 +1,4 @@
-.PHONY: package adapter-test adapter-package java-lint java-lint-report java-lint-test manual-analysis spring-test e2e-test adapter-coverage supply-chain-sbom supply-chain-scan trivyignore-guard-test license-inventory license-inventory-write license-inventory-generate java25-e2e
+.PHONY: package adapter-test adapter-package java-lint java-lint-report java-lint-test manual-analysis spring-test e2e-test adapter-coverage supply-chain-sbom supply-chain-scan trivyignore-guard-test license-inventory license-inventory-write license-inventory-generate java25-e2e deslop
 
 # JUnit runs the tests; this target only sizes the pool and heap from the host.
 # The default lane is lightweight: SootUp scene tests are tagged 'sootup' and
@@ -143,6 +143,31 @@ spring-test:
 # wiring it into CI is an owner decision (no lane added unilaterally).
 trivyignore-guard-test:
 	bash tools/gates/test_trivyignore_guard.sh
+
+# deslop: ADVISORY structural-lint lane (deslop-please, tree-sitter-based,
+# no build wiring). NOT a gate: findings are printed and never fail the
+# build — the mandatory gates stay adapter-test and java-lint. The tool
+# version is pinned (DESLOP_VERSION); a mismatched or missing binary fails
+# the target with exit 2 (like supply-chain-scan's trivy check) so the
+# printed findings are always from the pinned version. Existing findings
+# are triaged in issues #487-#491 (tangle, field-leak, wide-directory,
+# long-file, time-in-test); per the tool's own philosophy they must be
+# fixed from first principles, not hidden with --allow/--ignore.
+DESLOP_VERSION ?= 0.3.0
+
+deslop:
+	DESLOP_BIN="$${DESLOP_BIN:-deslop-please}" && \
+	command -v "$$DESLOP_BIN" >/dev/null 2>&1 || { \
+	  echo "deslop: deslop-please is not installed (or DESLOP_BIN is wrong); install the pinned version: cargo install deslop-please --version $(DESLOP_VERSION)" >&2; exit 2; } && \
+	INSTALLED="$$("$$DESLOP_BIN" --version | awk '{print $$2}')" && \
+	if [ "$$INSTALLED" != "$(DESLOP_VERSION)" ]; then \
+	  echo "deslop: version mismatch — installed $$INSTALLED, pinned $(DESLOP_VERSION); reinstall: cargo install deslop-please --version $(DESLOP_VERSION)" >&2; exit 2; \
+	fi; \
+	"$$DESLOP_BIN" --lang java; \
+	STATUS=$$?; \
+	if [ "$$STATUS" -ne 0 ]; then \
+	  echo 'deslop: ADVISORY lane — the findings above do not fail the build (see AGENTS.md)' >&2; \
+	fi
 
 supply-chain-sbom:
 	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
