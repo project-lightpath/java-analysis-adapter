@@ -53,13 +53,19 @@ javac-first precedent this doctrine generalizes), PR #269's ~18 review rounds
   `isAutowireCandidate` + the type axis unless the candidate set
   provably contains no lazy bean (pull 500).
 - rev 9 (2027-01-01): pre-push-topology restatements — the
-  initialization mechanism described as the DLBF override
-  (non-singleton FactoryBeans early-instantiated too), the
-  resolveDependency guard covers the collection arms and names
+  initialization mechanism described as the AACBF override
+  (non-singleton FactoryBeans early-instantiated too; the generic
+  declaration reached only when the shortcuts produce no instance),
+  the resolveDependency guard covers the collection arms and names
   `DependencyDescriptor.resolveCandidate`, `isFactoryBean` and
   `isAutowireCandidate` gain the local-ownership precondition (the
   parent's unchecked-TRUE arm and parent delegation), and the
   FactoryBean-of-factory-method chain link added (pull 500).
+- rev 10 (2027-01-01): synthesis restatements — the resolution-tree
+  call-site attribution (`resolveMultipleBeans`, `addCandidateEntry`;
+  `forFallbackMatch` in `findAutowireCandidates`), the
+  candidate-returning-arms quantifier, and the override's owning class
+  named (pull 500).
 
 ## Context
 
@@ -126,15 +132,23 @@ reflective delegation preserves the reflection-only contract.
     `ResolvableType.NONE`, or a `Class`; a `NONE` or unrecognized
     value falls through, verified `getTypeForFactoryBeanFromAttributes`);
     only when no recognized value is present does it attempt
-    initialization — and in a `DefaultListableBeanFactory` the executed
-    override early-instantiates BOTH singleton and NON-singleton
-    FactoryBeans (the `getSingletonFactoryBeanForTypeCheck` /
+    initialization — and the executed
+    `AbstractAutowireCapableBeanFactory` override (inherited unchanged
+    by `DefaultListableBeanFactory`) early-instantiates BOTH singleton
+    and NON-singleton FactoryBeans (the
+    `getSingletonFactoryBeanForTypeCheck` /
     `getNonSingletonFactoryBeanForTypeCheck` shortcut, falling back to
     the full `doGetBean(FACTORY_BEAN_PREFIX + beanName, ..., true)`
-    creation), after which the factory's own `getObjectType()` answers,
-    with the generic declaration as the final fallback — so a
-    recognized attribute VALUE is what makes the call safe, and a
-    `getType` result alone proves nothing. The pre-call discriminator
+    creation; when a shortcut instance IS obtained the path returns
+    via its `getObjectType()` and never consults the generic
+    declaration). The generic declaration
+    (`getFactoryBeanGeneric`) is reached only when the shortcuts
+    produce no instance — which includes the entire `allowInit=false`
+    path, so it is what `getType(name, false)` answers for an
+    attribute-less FactoryBean, without initialization — the final
+    statement of the method, not a step after early instantiation. A
+    recognized attribute VALUE is therefore what makes `isTypeMatch`
+    safe, and a `getType` result alone proves nothing. The pre-call discriminator
     is `isFactoryBean(name)` (public on `ConfigurableBeanFactory`;
     non-initializing for a LOCALLY-OWNED name — it predicts the bean
     class, and for a non-local name it delegates to the parent's own
@@ -168,13 +182,16 @@ reflective delegation preserves the reflection-only contract.
     established, the harness abstains and records a limitation.
   - **`resolveDependency` instantiates the candidates it resolves —
     the selection call is itself an initialization
-    hazard**: EVERY resolution arm ends in candidate instantiation —
+    hazard**: every arm that RETURNS a candidate instantiates it —
     `descriptor.resolveCandidate(name, type, beanFactory)` →
     `getBean` (verified 5.3.31 `DependencyDescriptor.resolveCandidate`)
-    at four call sites in `doResolveDependency`, covering BOTH the
+    at four call sites in `doResolveDependency`'s resolution tree
+    (`resolveMultipleBeans`, `addCandidateEntry`), covering BOTH the
     single-candidate arm AND the collection/array/map arm — so a LAZY
     candidate that wins the selection, or a lazy ELEMENT of a resolved
-    collection, is initialized by the call itself — the pre-call
+    collection, is initialized by the call itself (the
+    suggested-value/@Value and empty/optional arms return without
+    instantiating). The pre-call
     conditions above do not help because they guard type lookups, not
     the selection. The harness therefore uses
     the NON-INITIALIZING selection path — `isAutowireCandidate(
@@ -227,7 +244,7 @@ Spring 5.3.31 paths used for what each actually covers:
   mismatch and rejects — EXCEPT the raw/unresolvable-generic divergence:
   `isTypeMatch` is stricter than autowiring, which retries a fallback
   match (`descriptor.forFallbackMatch()` in 5.3.31
-  `doResolveDependency`) that accepts beans with unresolvable generics,
+  `findAutowireCandidates`) that accepts beans with unresolvable generics,
   so a raw bean Spring actually injects would otherwise be recorded as
   a false mismatch; that divergence abstains and records a limitation
   unless the selection outcome can be established without
