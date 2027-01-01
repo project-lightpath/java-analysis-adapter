@@ -1,7 +1,7 @@
 # PLAN-464 — the Universe's supplier-edge admission, production-code core (implementation plan)
 
-Status: DRAFT (pending ratification of docs/design/admission-001; the
-design is the spec of record, this plan only sequences it)
+Status: DRAFT (docs/design/admission-001 is the ratified spec of
+record; this plan only sequences it)
 Deciders: @jordigilh
 Spec: docs/design/admission-001-universe-supplier-edge-admission.md
 Extension (its own PR): docs/plans/PLAN-464-EXT.md
