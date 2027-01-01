@@ -237,11 +237,12 @@ seam stays UNCHANGED for #462's pinned cells.
   from the pinned CONTRACT rows" alone (review finding 6: the
   binding contract pins one row per ASSERTED spelling — m02's
   Target binding is unpinned): the verdict lane carries its OWN
-  expected-verdict table (`id|class|reason phrase`), each row's
-  provenance a per-cell derivation note written at RED time (the
-  unpinned names resolved against the fixture source and recorded
-  in the table). t09 asserts UNPROVEN-BINDING with its javac
-  receipt cited in the cell.
+  expected-verdict table (`id|class|reason phrase`), the SLIM shape
+  per the owner ruling — provenance notes on NON-OBVIOUS cells
+  only (the unpinned-name derivations), every displaced receipt
+  living in the commit messages and the EVIDENCE commit. t09
+  asserts UNPROVEN-BINDING with its javac receipt cited in the
+  cell.
 - **The ten a-cell verdicts enumerated (review finding 8):** a01
   PROVEN, a02 PROVEN (out-of-entry-lane receipt), a03a/a03b PROVEN,
   a04 REJECTED-BINDING (user Target decided not-real), a05
@@ -295,12 +296,17 @@ expected-verdict table with per-cell provenance, 20 agreeing rows,
 15 named cells with two-layer assertions, plus the harness — a
 realistic estimate is tests ~650-850, making the production+test
 sum ~1.0k-1.3k: the mid-range GRAZES the ~1.1k ceiling and the
-upper range crosses it. This is the plan-stage stop-and-escalate:
-the owner either (a) sanctions the ~1.3k upper bound for this
-slice, or (b) directs slimming (the provenance notes compressed to
-the non-obvious cells only, one line each). Not discovered at
-GREEN.** Total diff still stays well under the ~2k
-PR-granularity threshold.
+upper range crosses it.**
+
+**OWNER RULING (2027-01-01, under the standing conditional
+approval): OPTION (B) — SLIM. Provenance notes compress to
+NON-OBVIOUS cells only; every displaced receipt relocates to the
+commit messages and the EVIDENCE commit (inline comments state the
+CONTRACT; receipts live in commit messages/docs). The ruled ~1.1k
+ceiling HOLDS for production+tests; fixtures stay itemized outside
+the sum per the approved rev-2 reading.** Target: production
+~350-450 + tests ~550-650 ≤ 1.1k. Total diff still stays well
+under the ~2k PR-granularity threshold.
 
 ## 6. Residuals (the DD's slice register, unchanged)
 
