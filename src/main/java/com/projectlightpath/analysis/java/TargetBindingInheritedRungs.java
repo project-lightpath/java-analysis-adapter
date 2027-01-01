@@ -555,8 +555,10 @@ final class TargetBindingInheritedRungs {
     }
     if (!walked) {
       // The unwalked package could supply the name — withhold either
-      // way: a JDK-supplied name abstains at superclassFactsOf, and a
-      // walked supplier beside the JDK competitor is javac-ambiguous
+      // way: a JDK-supplied name withholds on both routes that reach
+      // here (the qualified lead at qualifiedSuperclass, the simple
+      // name's NONE abstain at superclassFactsOf), and a walked
+      // supplier beside the JDK competitor is javac-ambiguous
       // (onDemandSuperclass).
       return true;
     }
