@@ -30,6 +30,9 @@ and binding-002 (the first docs named under this convention)
   land in the DD first; the plan and code adjust after; the DD is
   never back-filled from a landed implementation change (owner
   ruling in the PR 486 session).
+- rev 9 (2027-01-01): the numbering ledger gains `harness` 001 (the
+  capture-harness delegation-first design — the Spring/Quarkus harness
+  lane).
 
 ## The format
 
@@ -121,6 +124,8 @@ successors follow this format.
   whole-argument-list validator + verdict).
 - `producer`: 001 (the producer-evidence admission and the
   qualified-canonical consult, the 243-C/D lane).
+- `harness`: 001 (the capture-harness delegation-first design, the
+  Spring/Quarkus harness lane).
 - `conventions`: 001 (this document), 002 (the design-doc
   template).
 - `mirror`: 001 (the javac mirror's per-file compiled-state
