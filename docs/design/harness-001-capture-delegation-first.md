@@ -80,6 +80,13 @@ javac-first precedent this doctrine generalizes), PR #269's ~18 review rounds
   CANDIDACY separated from SELECTION (the tie-break is the
   framework's; the owner is delegated or abstains, never emulated)
   (pull 500).
+- rev 13 (2027-01-01): round-8b restatements — the provider arms and
+  the Optional-before-lazy-proxy dispatch order stated, the SpEL
+  evaluation placed before discovery, the discovery init trigger
+  widened to registered singletons and ancestor scans, the
+  empty-from-ambiguity path named, and the candidacy path's own
+  init-allowing lookups (the singleton-holder arm and the qualifier
+  fallback) made pre-conditions (pull 500).
 
 ## Context
 
@@ -208,21 +215,33 @@ reflective delegation preserves the reflection-only contract.
     (`resolveMultipleBeans`, `addCandidateEntry`), covering BOTH the
     single-candidate arm AND the collection/array/map arm — so a LAZY
     candidate that wins the selection, or a lazy ELEMENT of a resolved
-    collection, is initialized by the call itself (the
-    suggested-value/@Value and empty/optional arms return without
-    instantiating). The pre-call
+    collection, is initialized by the call itself. The provider arms —
+    `ObjectFactory`/`ObjectProvider`, `javax.inject.Provider`, and the
+    `@Lazy` resolution proxy — return WITHOUT instantiating (DLBF
+    checks them before `doResolveDependency`); the `Optional` arm does
+    NOT share that protection: `resolveDependency` dispatches on
+    `Optional.class` BEFORE the lazy-proxy arm, so an `Optional<T>` at
+    a `@Lazy` injection point runs the full nested resolution. The
+    pre-call
     conditions above do not help because they guard type lookups, not
     the selection — and the hazard is not confined to the resolution
-    step: the ENTIRE call graph is initialization-bearing —
+    step: the ENTIRE call graph is initialization-bearing, in this
+    order — the suggested-value path runs FIRST, before any discovery
+    (`getSuggestedValue` → `evaluateBeanDefinitionString` — the
+    SpEL bean resolver calls `getBean` on referenced beans, with no
+    candidate for the candidate-set guard to inspect, so no
+    discovery-side guard can precede it); then
     `findAutowireCandidates` matches candidate types via the one-arg
     `getType(candidateName)` and the public `isTypeMatch` (both allow
-    factory init — DISCOVERY initializes); the suggested-value path
-    evaluates `@Value` SpEL (`evaluateBeanDefinitionString` — the
-    bean resolver calls `getBean` on referenced beans, with no
-    candidate for the candidate-set guard to inspect); an
+    factory init — DISCOVERY initializes; the init is also allowed
+    for a NON-eager descriptor whenever the name is a registered
+    singleton — `allowEagerInit || containsSingleton(beanName)` — and
+    the ancestor scan re-runs the parent's own eager scan); then an
     `Optional<T>` resolution resolves the nested dependency BEFORE
-    constructing the Optional (`createOptionalDependency` — only an
-    EMPTY result avoids candidate creation); and creating a NON-lazy
+    constructing the Optional (`createOptionalDependency` — an EMPTY
+    result avoids NEW initialization, but emptiness can also arise
+    AFTER existing-singleton candidates were eagerly resolved
+    (ambiguity → `resolveNotUnique` → empty)); and creating a NON-lazy
     candidate still initializes whatever that candidate's own
     dependencies are (a non-lazy prototype can require a lazy
     singleton in its constructor). The harness therefore uses
@@ -248,7 +267,16 @@ reflective delegation preserves the reflection-only contract.
   - **`isAutowireCandidate(beanName, descriptor)` follows the same
     pin — and the same local-ownership requirement**: its internal
     type lookups are admitted only under the conditions above, else
-    abstain; and for a non-local name whose parent is neither a
+    abstain — and two of them are INIT-ALLOWING forms that must be
+    pre-conditions, not post-hoc: the singleton-without-definition
+    arm builds its holder via the ONE-ARG `getType(beanName)` (which
+    enables factory init), and the standard resolver's qualifier
+    check falls back to `beanFactory.getType(beanName)` (same
+    one-arg form) when the qualifier annotation is absent from the
+    definition and factory-method metadata — so the check is
+    admitted only where those branches cannot fire on a name whose
+    factory init is unsafe. And for a non-local name whose parent is
+    neither a
     `DefaultListableBeanFactory` nor a
     `ConfigurableListableBeanFactory`, it returns TRUE UNCHECKED
     (verified 5.3.31 — fabricating candidacy), so the candidacy check
