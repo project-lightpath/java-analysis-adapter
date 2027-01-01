@@ -216,6 +216,24 @@ final class TargetVerdictMatrixTest {
         verdict("cr30", "p.Mark"));
   }
 
+  /**
+   * The per-scanner memoization (the DD's retain rule's "memoized
+   * per scanner"): a second adjudication of the SAME unit and
+   * declaring interface returns the MEMOIZED verdict — identity-equal,
+   * never a re-adjudication.
+   */
+  @Test
+  void verdictIsMemoizedPerScanner() throws IOException {
+    SourceMetadataScanner scan = scanOf("t03", "memo");
+    PermitsAstIndex.UnitFacts unit = PermitsAstIndex.parse(
+        Files.readString(resource("t03").resolve("Decl.java")));
+    TargetUseValidator.Verdict first =
+        TargetUseValidator.verdict(scan, unit, "p.Mark");
+    Assertions.assertSame(first,
+        TargetUseValidator.verdict(scan, unit, "p.Mark"),
+        "the second call returns the memoized verdict");
+  }
+
   // ------------------------------------------------------------------
   // The 21 agreeing rows (the g/a remainder, PLAN-463 §3).
   // ------------------------------------------------------------------

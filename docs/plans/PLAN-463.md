@@ -355,11 +355,40 @@ rows and the 77-row lane get their rows at RED_463_2a/2b.)
 | validator decision procedure (§1 steps 1-7) | TargetUseValidator.adjudicate + shapeOf/classify + elementVerdict | mvn -Dtest=TargetVerdictMatrixTest | Tests run 14, Failures 0, Errors 0 — GREEN_463_1 |
 | resolveElement seam (§1.1) | TargetBindingResolver.resolveElement + qualifierBinding + memberThroughResolvedQualifier | vr1/vr2 named cells + mvn -Dtest=TargetBindingMatrixTest (the refactor's behavior-identity proof) | vr1/vr2 green; binding suite Tests run 272, Failures 0, Errors 0 — GREEN_463_1 |
 | unit-withhold gate (step 1) | TargetUseValidator via resolver unitWithhold (made package-visible, reused never re-derived) | cr12/cr30 named cells | green — GREEN_463_1 |
-| no-fact arm (step 2) | TargetUseValidator | a07/a08 agreeing rows | (fills at RED_463_2a) |
-| memoization per scanner | TargetUseValidator MEMO | a repeated-verdict probe cell | (fills at GREEN or RED_2) |
-| entry-facing API consumer-less | TargetUseValidator.verdict | compile-clean unused (javac/lint) | (fills at EVIDENCE) |
-| 21 agreeing rows | TargetVerdictMatrixTest.agreeingPin | mvn lane | (fills at GREEN_463_2a) |
-| 77-row derived lane + own verdict table | TargetVerdictMatrixTest.derivedVerdictPin | mvn lane | (fills at GREEN_463_2b) |
-| five gates at own hash | Makefile lanes | make adapter-test / java-lint / adapter-coverage / supply-chain-scan / license-inventory | (fills at EVIDENCE_463) |
-| ARM-PARITY on resolveElement's declines | this §8 + the pre-push synthesis pass | the decline-census: every declined binding → its verdict class → the entry-site retain (fail-closed, no wrong-but-definitive lane) | (fills before push) |
+| no-fact arm (step 2) | TargetUseValidator.adjudicate | a07/a08 agreeing rows (uses=0 probed) | green — e0a8c1f7 |
+| memoization per scanner | TargetUseValidator.VERDICTS | verdictIsMemoizedPerScanner (identity-same second call) | green — EVIDENCE_463 |
+| entry-facing API consumer-less | TargetUseValidator.verdict | compile-clean under javac + PMD (zero consumers outside the model + its test) | receipted — EVIDENCE_463 |
+| 21 agreeing rows | TargetVerdictMatrixTest.agreeingPin | mvn -Dtest=TargetVerdictMatrixTest | Tests run 35, Failures 0 — e0a8c1f7 |
+| 77-row derived lane + own verdict table | TargetVerdictMatrixTest.derivedVerdictPin | mvn -Dtest=TargetVerdictMatrixTest | Tests run 112, Failures 0 (2 derivation-side RED rows receipted) — 071c20b7 |
+| five gates at own hash | Makefile lanes | make adapter-test / java-lint / adapter-coverage / supply-chain-scan / license-inventory | ALL exit 0 — EVIDENCE_463 |
+| ARM-PARITY on resolveElement's declines | this §8 + the EVIDENCE_463 commit message | the decline-census (below) | receipted — EVIDENCE_463 |
+| pre-push review topology | the fan-out + synthesis subagents | clean round over the cumulative diff | (fills before push) |
+
+ARM-PARITY census (resolveElement is the decline-capable guard;
+its ONLY consumer today is the validator itself — the API is
+consumer-less until #464/#465 wire the ten `entryAnnotationsProven`
+sites, so the census terminates at the verdict class, and every
+non-PROVEN verdict RETAINS fail-closed at those future sites):
+
+- unitWithhold UNPROVEN (sentinel import, degraded parse) →
+  UNPROVEN-BINDING — cr12/cr30 named cells; never a decided claim.
+- bare member, no expression-lane claimant → UNRESOLVED
+  (decided-absent) → REJECTED-BINDING — javac-accurate (e07/m05
+  `cannot find symbol` receipts); the lane's coverage is #462's
+  pinned 61-cell surface.
+- qualified member, WALKED user qualifier → RESOLVED not-real →
+  REJECTED-BINDING (e18/m18 receipts).
+- qualified member, UNWALKED user qualifier → UNPROVEN (the t09
+  abstain discipline) → UNPROVEN-BINDING — cr13's family.
+- field/type-parameter qualifier → member UNRESOLVED →
+  REJECTED-BINDING (m23/e11/e12 `a variable or type parameter, not
+  an enum constant reference`).
+- AMBIGUOUS qualifier/member → REJECTED-BINDING (e09b/t15/t08b/m06
+  javac `ambiguous` receipts — javac rejects, so reject is not a
+  false DEFINITE).
+- the validator's own arms: every REJECTED-* verdict rides a
+  decided javac-accurate receipt; every UNPROVEN verdict abstains;
+  no declined construct falls through to a wrong-but-definitive
+  lane — the only definitive mint (PROVEN) requires every element
+  RESOLVED-real with a TYPE_USE present.
 | pre-push review topology | the fan-out + synthesis subagents | clean round over the cumulative diff | (fills before push) |
