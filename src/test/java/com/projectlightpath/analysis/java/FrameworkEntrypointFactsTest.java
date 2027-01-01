@@ -20860,7 +20860,7 @@ final class FrameworkEntrypointFactsTest {
     write(root, "x/Outer203.java", """
         package x;
         public class Outer203 {
-          public static class Inject { }
+          public static @interface Inject { }
         }
         """);
     write(root, "demo/Widget203.java", """
