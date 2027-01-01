@@ -23,6 +23,9 @@ and binding-002 (the first docs named under this convention)
 - rev 6 (2027-01-01): the numbering ledger gains `producer` 001 (the
   producer-evidence admission and qualified-canonical consult — the
   243-C/D lane).
+- rev 7 (2027-01-01): the numbering ledger gains `harness` 001 (the
+  capture-harness delegation-first design — the Spring/Quarkus harness
+  lane).
 
 ## The format
 
@@ -106,5 +109,7 @@ successors follow this format.
   whole-argument-list validator + verdict).
 - `producer`: 001 (the producer-evidence admission and the
   qualified-canonical consult, the 243-C/D lane).
+- `harness`: 001 (the capture-harness delegation-first design, the
+  Spring/Quarkus harness lane).
 - `conventions`: 001 (this document), 002 (the design-doc
   template).
