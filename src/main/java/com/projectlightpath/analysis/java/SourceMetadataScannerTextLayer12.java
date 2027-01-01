@@ -488,7 +488,7 @@ static boolean hasModifier(String block, String modifier) {
    * decision, its shadow-matrix semantics, and the QCR consults live
    * in {@link CdiProducerAdmission#cdiProducerAnnotation} and
    * {@link QualifiedCanonicalResolution} (the lint budget's TL12
-   * split; PLAN-354 §2.3's relocation re-audit).
+   * split).
    */
   static boolean cdiProducerAnnotation(
       SourceMetadataScanner scanner, SourceFile file,

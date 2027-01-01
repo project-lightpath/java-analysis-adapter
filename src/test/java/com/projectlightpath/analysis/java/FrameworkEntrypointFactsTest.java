@@ -20844,14 +20844,14 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K203 (#302 D1 — the staticImportShadows harness, the TYPE-form
-   * arm): {@code import static x.Outer203.Inject;} imports the TYPE Inject
+   * K203 (the staticImportShadows harness, the TYPE-form arm):
+   * {@code import static x.Outer203.Inject;} imports the TYPE Inject
    * (a single-static import of a member type, JLS 7.5.3/6.4.1) — it
    * shadows the on-demand import, and the simple {@code @Inject} DECLINES.
    * The dedicated probe in MintArbitration (extractImportedNames is
-   * INVISIBLE to every {@code import static} form — the REVIEW_302_2
-   * finding-1 run receipt) carries the family's inter-segment
-   * {@code \s*\.\s*} alternation, so the SPACED spelling declines too.
+   * INVISIBLE to every {@code import static} form) carries the family's
+   * inter-segment {@code \s*\.\s*} alternation, so the SPACED spelling
+   * declines too.
    */
   @Test
   void k203SingleStaticTypeFormImportDeclines() throws IOException {
@@ -20952,18 +20952,15 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * The {@code staticImportShadows} HARNESS (#302 D1 — the issue's
-   * sanctioned FactsTest addition, receipted in the HARNESS commit):
-   * consults the seam this tree publishes —
-   * {@code MintArbitration.staticImportShadowsSimpleName}, whose
-   * tri-state fold ({@code staticImportTriState}) maps BOTH the PROVEN
-   * type form and the UNRESOLVED holder to a veto — so #303 (which
-   * consumes MintArbitration from its first line) inherits PINNED
-   * semantics, not just the end-to-end cells' outcomes. (The reference
-   * tree named a second published seam,
-   * {@code holderMemberTypeCanBind}; that boolean was superseded by the
-   * tri-state during the #418/#425 lanes — #303's body carries the
-   * re-derive note, owner ruling 2027-01-01.)
+   * The {@code staticImportShadows} HARNESS: consults the seam this
+   * tree publishes — {@code MintArbitration.staticImportShadowsSimpleName},
+   * whose tri-state fold ({@code staticImportTriState}) maps BOTH the
+   * PROVEN type form and the UNRESOLVED holder to a veto — so any
+   * downstream slice consuming MintArbitration inherits PINNED
+   * semantics, not just the end-to-end cells' outcomes. (The boolean
+   * {@code holderMemberTypeCanBind} seam this harness's reference
+   * shape named was superseded by the tri-state; the transplant
+   * follows the current seam.)
    */
   private boolean staticImportShadows(Path sourceRoot, String typeName) {
     SourceMetadataScanner scanner =
@@ -20977,12 +20974,12 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K203u (#302 D1 — the harness's unit pin, its OWN root per K191):
-   * the published seam's per-form semantics, asserted directly — the
+   * K203u (the harness's unit pin, its own root per K191): the
+   * published seam's per-form semantics, asserted directly — the
    * member-static form (imports the NAME REGION, JLS 7.5.3) and the
    * on-demand-static form (JLS 6.4.1: never shadows) do NOT shadow;
    * the TYPE-form (compact AND spaced) and the UNRESOLVED holder
-   * (textually indistinguishable from the type form — the receipted
+   * (textually indistinguishable from the type form — the
    * decline-direction residual) DO shadow; the RESOLVED holder with a
    * FIELD named Inject (JLS 6.5.2: a field import never binds the
    * type context) does NOT shadow — the k210 semantics at unit level.
@@ -21598,7 +21595,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K346 (#340 CR1, thread 4980952571): non-ASCII identifiers are
+   * K346: non-ASCII identifiers are
    * visible to BOTH import vetoes — {@code import café.Inject;} and
    * {@code import static café.Outer346.Inject;} each bind the simple
    * {@code @Inject} to a foreign annotation and the wildcard admit DECLINES
@@ -21674,17 +21671,14 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K347 (#340 CR1, thread 4980952571, evolved by the CR3/CR4
-   * forward-token scan): the parser-limit fail-closed — compact and
-   * SPACED dots alike are RECOGNIZED (a 65-dot compact static import
-   * vetoes via its unresolved holder; a 200-spaced-dot ordinary import
-   * declines via the explicit-foreign conjunct), and only a genuinely
-   * MALFORMED line (empty segment, dangling dot) is dropped — never
-   * proof the marker is unshadowed: the unparsedImportMentions guard
-   * declines the admit (the thread's own second sentence; the
-   * dot-out-of-TAIL pattern shape is the probe-receipted cure for the
-   * super-linear failing match, TextLayer05's CDI_PRODUCER_IMPORT
-   * receipt).
+   * K347 (the parser-limit fail-closed, under the forward-token
+   * scan): compact and SPACED dots alike are RECOGNIZED (a 65-dot
+   * compact static import vetoes via its unresolved holder; a
+   * 200-spaced-dot ordinary import declines via the explicit-foreign
+   * conjunct), and only a genuinely MALFORMED line (empty segment,
+   * dangling dot) is dropped — never proof the marker is unshadowed:
+   * the unparsedImportMentions guard declines the admit (the
+   * dot-out-of-TAIL pattern shape keeps the failing match linear).
    */
   @Test
   void k347ParserLimitsFailClosedOnRelevantImports() throws IOException {
@@ -21695,12 +21689,11 @@ final class FrameworkEntrypointFactsTest {
         \u0040ApplicationScoped
         public class Widget347 { }
         """);
-    // 65 compact dots (#340 CR3, thread 4981861896): recognized by the
-    // forward token scan — one repetition per dot, UNBOUNDED (the
-    // {0,64} bound is gone); its unresolved holder vetoes the wildcard
-    // admit, and the helper-level pin below proves the RECOGNITION
-    // (fails if the parser ever drops the line back to the
-    // fail-closed guard).
+    // 65 compact dots: recognized by the forward token scan — one
+    // repetition per dot, UNBOUNDED; its unresolved holder vetoes the
+    // wildcard admit, and the helper-level pin below proves the
+    // RECOGNITION (fails if the parser ever drops the line back to
+    // the fail-closed guard).
     write(root, "demo/Dots347.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -21711,10 +21704,8 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject Widget347 widget;
         }
         """.formatted(".b".repeat(65)));
-    // 200 SPACED dots (#340 CR3, thread 4981861849 sub-finding B): also
-    // recognized by the forward token scan — the former {0,64}
-    // spaced-dot bound no longer drops it; the foreign explicit
-    // binding declines the admit directly.
+    // 200 SPACED dots: also recognized by the forward token scan —
+    // the foreign explicit binding declines the admit directly.
     write(root, "demo/Spaced347.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -21775,10 +21766,10 @@ final class FrameworkEntrypointFactsTest {
         "pins-nothing control: a CLEAN import set admits — the guard "
             + "fires only on a dropped relevant line; facts: "
             + injections);
-    // #340 CR3 (thread 4981861896): the POSITIVE recognition pin — the
-    // parser's own static-import decision, asserted directly. A dropped
-    // line yields false (no capture), so this fails on the dropout
-    // path; the fact-count assertions above cannot discriminate.
+    // The POSITIVE recognition pin — the parser's own static-import
+    // decision, asserted directly. A dropped line yields false (no
+    // capture), so this fails on the dropout path; the fact-count
+    // assertions above cannot discriminate.
     SourceMetadataScanner scanner = scannerFor(
         root, "quarkus-k347-pins", 21);
     SourceMetadataScannerState.SourceFile dots = scanner.files().stream()
@@ -21798,11 +21789,11 @@ final class FrameworkEntrypointFactsTest {
             + "the static probe stays false (recognized by "
             + "extractImportedNames, declined via the explicit-foreign "
             + "conjunct)");
-    // #340 CR4 (thread 4983002794): the parser-RECOGNITION pin at the
-    // importedTypes layer — if the forward token scan ever DROPS the
-    // line, the fact-count assertions above still pass (the
-    // unparsed-import guard declines; the static probe stays false),
-    // so only this assertion discriminates.
+    // The parser-RECOGNITION pin at the importedTypes layer — if the
+    // forward token scan ever DROPS the line, the fact-count
+    // assertions above still pass (the unparsed-import guard declines;
+    // the static probe stays false), so only this assertion
+    // discriminates.
     assertEquals(List.of("a" + ".c".repeat(200) + ".Inject"),
         SourceMetadataScannerTextLayer06.importedTypes("Inject", spaced),
         "the parser RECOGNIZES the 200-spaced-dot ordinary import — "
@@ -26071,17 +26062,16 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K352 (#340 CR2, thread 4981606948): the wildcard-path arbiter
-   * never mints a NESTED CONSTRUCTOR as a method injection point —
-   * a constructor-shaped declaration whose name equals its
-   * INNERMOST owner's simple name is declined on the wildcard
-   * branch. Controls: a genuine nested method still mints through
-   * the wildcard arbiter (k352b); the REGISTRY path mints the
-   * nested constructor unchanged (k352c — the bot's keep-behavior
-   * cell, the round-1 k345 double-mint receipt). The nested classes
-   * carry {@code @ApplicationScoped} so the member gate's owner
-   * evidence is satisfied — the mint decision under test is the
-   * arbiter's, not the gate's.
+   * K352: the wildcard-path arbiter never mints a NESTED CONSTRUCTOR
+   * as a method injection point — a constructor-shaped declaration
+   * whose name equals its INNERMOST owner's simple name is declined
+   * on the wildcard branch. Controls: a genuine nested method still
+   * mints through the wildcard arbiter (k352b); the REGISTRY path
+   * mints the nested constructor unchanged (k352c — the registry
+   * keep-behavior control). The nested classes carry
+   * {@code @ApplicationScoped} so the member gate's owner evidence is
+   * satisfied — the mint decision under test is the arbiter's, not
+   * the gate's.
    */
   @Test
   void k352WildcardAdmitDeclinesNestedConstructorShapes() throws IOException {
@@ -26125,9 +26115,9 @@ final class FrameworkEntrypointFactsTest {
         "a NESTED constructor shape is never minted as a method "
             + "injection point through the wildcard arbiter; facts: "
             + injections);
-    // #340 CR4 (thread 4983002809): BOTH caller forms rejected — a
-    // future constructor mint that renders <init> must not slip past
-    // the method-shaped zero-count above.
+    // BOTH caller forms rejected — a future constructor mint that
+    // renders <init> must not slip past the method-shaped zero-count
+    // above.
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Inner352#<init>")).count(),
         "the NESTED constructor shape is never minted under the "
@@ -26479,8 +26469,7 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * K356 (#340 CR3, threads 4981861818 + 4981861823 + 4981861837 —
-   * the static-import member-kind resolution's access/static
+   * K356 (the static-import member-kind resolution's access/static
    * arithmetic): a member type IMMEDIATELY owned by an interface is
    * implicitly public (JLS §9); a protected member type is accessible
    * within the declaring package (JLS 6.6.1); a nested ANNOTATION
