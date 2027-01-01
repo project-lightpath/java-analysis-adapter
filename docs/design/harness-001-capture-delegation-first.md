@@ -99,6 +99,14 @@ javac-first precedent this doctrine generalizes), PR #269's ~18 review rounds
   lookup without creation, but its callback can initialize other
   lazy beans), and the fallback-match divergence extended to the
   `Properties`-to-Map acceptance (pull 500).
+- rev 16 (2027-01-01): round-9 synthesis — the three-way condition
+  scoped to EXISTING FactoryBean singletons at all three sites (a
+  no-singleton FactoryBean admits the delegated `getType(name,
+  false)`, chain-validated), the attribute-answer named a pinned
+  DIVERGENCE from the live callback (limitation record), the
+  Properties acceptance gated (fallback pass + descriptor qualifier),
+  and the Residuals row split attribute-present/attribute-absent
+  (pull 500).
 
 ## Context
 
@@ -192,8 +200,17 @@ reflective delegation preserves the reflection-only contract.
     provably non-initializing — otherwise the harness answers the
     type question from the bean definition's recognized
     `OBJECT_TYPE_ATTRIBUTE` value WITHOUT issuing the delegated
-    lookup (the harness's own metadata read), or abstains and records
-    a limitation. The generic
+    lookup (the harness's own metadata read — a DIVERGENCE: the
+    framework over an existing singleton returns the live callback's
+    answer and never consults the attribute, so the attribute-answer
+    is pinned as a divergence cell and carries a limitation record),
+    or abstains and records
+    a limitation. A FactoryBean with NO existing singleton is the
+    ordinary case: the delegated `getType(name, false)` is admitted
+    (chain-validated — the attribute answers first, the AACBF
+    shortcuts are gated off under `allowInit=false`, and the generic
+    declaration answers before `NONE`, all without initialization).
+    The generic
     declaration
     (`getFactoryBeanGeneric`) is the last non-initializing fallback of
     the `allowInit=false` path — after the instance-supplier branch
@@ -209,13 +226,16 @@ reflective delegation preserves the reflection-only contract.
     `isFactoryBean`, so the local-ownership condition is a
     precondition of the discriminator, and the chain validation below
     is a precondition of its prediction): where the bean IS a
-    FactoryBean,
-    `isTypeMatch` is issued only where an existing singleton
-    instance's `getObjectType()` is provably non-initializing —
+    FactoryBean WITH an existing singleton,
+    `isTypeMatch` is issued only where the existing instance's
+    `getObjectType()` is provably non-initializing —
     otherwise the harness answers from a recognized
     `OBJECT_TYPE_ATTRIBUTE` value WITHOUT issuing the delegated
-    lookup, or abstains (the three-way condition above); where it is
-    an ORDINARY
+    lookup (a pinned divergence, limitation record), or abstains
+    (the three-way condition above); a FactoryBean with NO existing
+    singleton admits the delegated `getType(name, false)`
+    (chain-validated, non-initializing) and the attribute-scoped
+    `isTypeMatch`; where it is an ORDINARY
     bean, the
     pre-call condition is local ownership plus a non-initializing
     `getType(name, false)` returning a non-FactoryBean class; where
@@ -350,12 +370,14 @@ Spring 5.3.31 paths used for what each actually covers:
   FIRST (`getType(beanName, allowFactoryInit=false)`, a public 5.3.31
   variant, under the non-initialization invariant's pre-call conditions —
   local ownership first, then the `isFactoryBean(name)` discriminator:
-  the FactoryBean-scoped three-way condition (a provably
-  non-initializing existing singleton's `getObjectType()` admits the
-  delegated call; otherwise a recognized `OBJECT_TYPE_ATTRIBUTE`
-  value answers WITHOUT the delegated call; otherwise abstain)
-  before any product-type `isTypeMatch` or `getType(name, false)`
-  call over a FactoryBean, the ordinary-bean condition
+  over an EXISTING FactoryBean singleton, the three-way condition (a
+  provably non-initializing existing singleton's `getObjectType()`
+  admits the delegated call; otherwise a recognized
+  `OBJECT_TYPE_ATTRIBUTE` value answers WITHOUT the delegated call —
+  a pinned divergence; otherwise abstain) gates any product-type
+  `isTypeMatch` or `getType(name, false)` call; a FactoryBean with NO
+  existing singleton admits the delegated `getType(name, false)`
+  (chain-validated, non-initializing); the ordinary-bean condition
   otherwise): where the type IS determinable, a `false` is a
   confirmed
   mismatch and rejects — EXCEPT the divergences autowiring's fallback
@@ -368,7 +390,11 @@ Spring 5.3.31 paths used for what each actually covers:
   `java.util.Properties` for ANY Map descriptor despite its formal
   `Map<Object, Object>` type (verified 5.3.31
   `GenericTypeAwareAutowireCandidateResolver` — "pragmatically also
-  java.util.Properties to any Map"); each divergence abstains and
+  java.util.Properties to any Map"; the acceptance is gated to the
+  fallback pass AND to descriptors carrying a qualifier — the retry
+  runs only when the descriptor is non-multiple or
+  `hasQualifier(descriptor)`, and a Map descriptor is always
+  multiple, so a qualifier is required); each divergence abstains and
   records a limitation unless the selection outcome can be established
   without initialization (the acceptance cells' raw-bean-strictness
   pin, extended to the Properties shape).
@@ -556,7 +582,9 @@ Derived from the design, as consequences:
 
 Rule E's H36–H86 family re-pinned as characterization of delegated behavior;
 the divergence pins (isTypeMatch raw-bean strictness and the
-Properties-to-Map<String, String> acceptance vs the autowiring path
+Properties-to-any-Map fallback acceptance — qualifier-gated —
+vs the autowiring path; the attribute-answer-vs-live-callback
+divergence over existing FactoryBean singletons
 — the abstention direction); the non-initialization pin's positive and
 negative arms; the vacuum-fallback abstention records; the qualifier
 custom-resolver cell; the CGLIB `getUserClass` walk including #391's
@@ -593,8 +621,12 @@ status itself awaits the owner's ruling.
 - Delegated type lookups over an EXISTING application FactoryBean
   singleton whose `getObjectType()` is not provably non-initializing
   and whose definition carries no recognized
-  `OBJECT_TYPE_ATTRIBUTE` value — the harness answers from the
-  attribute or abstains with a limitation (the callback axis, §1).
+  `OBJECT_TYPE_ATTRIBUTE` value — abstains with a limitation (the
+  callback axis, §1); where the definition DOES carry a recognized
+  attribute value, the harness answers from the attribute WITHOUT
+  the delegated call, pinning the answer as a divergence from the
+  live callback the framework would consult (a limitation record
+  rides the divergence pin).
 - The `isTypeMatch`-vs-autowiring divergences (raw/unresolvable
   generics; the `Properties`-to-any-Map fallback acceptance) where
   the selection outcome cannot be established without initialization
