@@ -20848,10 +20848,11 @@ final class FrameworkEntrypointFactsTest {
    * {@code import static x.Outer203.Inject;} imports the TYPE Inject
    * (a single-static import of a member type, JLS 7.5.3/6.4.1) — it
    * shadows the on-demand import, and the simple {@code @Inject} DECLINES.
-   * The dedicated probe in MintArbitration (extractImportedNames is
-   * INVISIBLE to every {@code import static} form) carries the family's
-   * inter-segment {@code \s*\.\s*} alternation, so the SPACED spelling
-   * declines too.
+   * The dedicated probe in MintArbitration (the single-static fold —
+   * extractImportedNames itself has no static exclusion and can capture
+   * a keyword-led body on the degradation lane; the facts lane filters
+   * static imports) carries the family's inter-segment
+   * {@code \s*\.\s*} alternation, so the SPACED spelling declines too.
    */
   @Test
   void k203SingleStaticTypeFormImportDeclines() throws IOException {
@@ -21778,11 +21779,13 @@ final class FrameworkEntrypointFactsTest {
         }
         """.formatted(" . c".repeat(200)));
     // MALFORMED body (empty segment): genuinely dropped by the well-formed
-    // parsers — the decline is DOUBLE-GUARDED: the malformed-visibility
-    // retain (TL06) feeds the raw entry to importedTypes so the
-    // explicit-foreign conjunct declines, and the unparsedImportMentions
-    // fail-closed guard vetoes independently (probed: removing the guard
-    // alone flips nothing on this arm — the retain's decline stands).
+    // parsers — the decline is fail-closed on TWO lanes, with the
+    // malformed-visibility retain SUBSUMING here: the retain (TL06) feeds
+    // the raw entry to importedTypes so the explicit-foreign conjunct
+    // declines, and the unparsedImportMentions guard vetoes on the same
+    // dropped line (probed: removing the guard alone flips nothing on
+    // this arm — the retain's decline suffices; the guard's OWN pin is
+    // k357u's, never this arm's).
     write(root, "demo/Malformed347.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -21822,13 +21825,13 @@ final class FrameworkEntrypointFactsTest {
             + "admit; facts: " + injections);
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Malformed347#widget")).count(),
-        "a genuinely MALFORMED relevant import declines on BOTH lanes — "
+        "a genuinely MALFORMED relevant import declines fail-closed — "
             + "the malformed-visibility retain feeds the raw entry to "
-            + "importedTypes (the explicit-foreign conjunct declines) "
-            + "and the fail-closed unparsed guard vetoes independently "
-            + "(probed: removing the guard alone flips nothing on this "
-            + "arm) — never proof the marker is unshadowed; facts: "
-            + injections);
+            + "importedTypes and the explicit-foreign conjunct declines "
+            + "(probed: removing the unparsed guard alone flips nothing "
+            + "on this arm, so the retain SUFFICES here; the guard's own "
+            + "pin is k357u's) — never proof the marker is unshadowed; "
+            + "facts: " + injections);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("Control347#widget")).count(),
         "pins-nothing control: a CLEAN import set admits — the guard "
@@ -26548,9 +26551,10 @@ final class FrameworkEntrypointFactsTest {
    * interface is implicitly static (JLS §9) with no static token. Each
    * arms the single-static TYPE-form veto; the cross-package
    * package-private control stays inaccessible (the field-form
-   * reading, the k350 family). The fixture set compile-probes exit 0
-   * under the pinned Temurin 17.0.21.1 (the k357 precedent): the
-   * single-static import of a FIELD never binds the type context
+   * reading, the k350 family). The fixture set compile-probes exit 0 —
+   * the in-tree arm below (the host's system compiler at --release 17)
+   * and the Temurin 17.0.21.1 scratch probe twin: the single-static
+   * import of a FIELD never binds the type context
    * (JLS 6.5.2), so the annotation position resolves through the
    * on-demand supply on the cross-package host.
    */
@@ -26661,18 +26665,30 @@ final class FrameworkEntrypointFactsTest {
     // declare a member type AND a field of one simple name (JLS 6.4 —
     // type names and variable names are distinct namespaces), and a
     // single-static import of that name binds them contextually. The
-    // whole fixture set compiles clean with the system compiler at
-    // release 17 over the test classpath (the jakarta APIs supply the
-    // annotations); exit 0 is asserted, matching the scratch probe
-    // under the pinned Temurin 17.0.21.1.
+    // whole fixture set compiles clean with the host's system compiler
+    // at --release 17 (the Temurin 17.0.21.1 receipt is the scratch
+    // probe's; this arm is the in-tree twin). The jakarta annotations
+    // resolve from the in-tree stub SOURCES the resources plugin copies
+    // into target/test-classes (src/test/resources/e2e/**/jakarta/**)
+    // via javac's implicit sourcepath — the user classpath is searched
+    // for .java files when -sourcepath is unset; NO jakarta jar is on
+    // the classpath (dependency:tree has none), so this arm exercises
+    // exactly the fixture shapes plus the in-tree stubs. A JRE-only
+    // host (no system compiler) skips the probe rather than crashing —
+    // the terminal claim degrades to the scratch receipt.
     Path probeClasses = Files.createDirectories(temp.resolve("k356-probe-classes"));
+    javax.tools.JavaCompiler probeCompiler =
+        javax.tools.ToolProvider.getSystemJavaCompiler();
+    org.junit.jupiter.api.Assumptions.assumeTrue(probeCompiler != null,
+        "system compiler absent (JRE-only host) — the compile probe "
+            + "degrades to the Temurin 17.0.21.1 scratch receipt");
     String[] probeFiles = java.util.List.of(
             "demo/Widget356.java", "x/Holder356.java", "x/Holder356s.java",
             "demo/Host356.java", "demo/Host356s.java", "p/Holder356p.java",
             "p/Host356p.java", "p/Host356pValue.java", "demo/Host356n.java")
         .stream().map(name -> root.resolve(name).toString())
         .toArray(String[]::new);
-    assertEquals(0, javax.tools.ToolProvider.getSystemJavaCompiler().run(
+    assertEquals(0, probeCompiler.run(
             null, null, null, "--release", "17",
             "-cp", System.getProperty("java.class.path"),
             "-d", probeClasses.toString(), probeFiles),
