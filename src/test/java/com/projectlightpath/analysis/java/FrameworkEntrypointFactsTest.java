@@ -26702,8 +26702,9 @@ final class FrameworkEntrypointFactsTest {
     org.junit.jupiter.api.Assumptions.assumeTrue(probeCompiler != null,
         "system compiler absent (JRE-only host) — the compile probe "
             + "degrades to the Temurin 17.0.21.1 scratch receipt");
+    java.io.StringWriter probeDiagnostics = new java.io.StringWriter();
     assertEquals(0, probeCompiler.run(
-            null, null, null, "--release", "17",
+            null, probeDiagnostics, probeDiagnostics, "--release", "17",
             "-d", probeClasses.toString(),
             probeSource.resolve("p/Holder356p.java").toString(),
             probeSource.resolve("p/Host356p.java").toString(),
@@ -26715,7 +26716,7 @@ final class FrameworkEntrypointFactsTest {
             + "bare import of the doubly-named member compiles — the "
             + "terminal refutation behind the javadoc's compile-probe "
             + "claim; a nonzero exit means the premise needs "
-            + "re-derivation");
+            + "re-derivation. javac diagnostics: " + probeDiagnostics);
   }
 
   /**
