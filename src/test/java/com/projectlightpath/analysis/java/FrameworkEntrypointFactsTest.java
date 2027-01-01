@@ -13502,10 +13502,25 @@ final class FrameworkEntrypointFactsTest {
         package io.quarkus.arc;
         public @interface VetoedProducer {}
         """);
+    // The stub surgery (CR F5): Constants.io gains the nested
+    // quarkus.arc.VetoedProducer chain so the fixture COMPILES — the
+    // occurrence binds through the member type to the NESTED
+    // annotation (provably not the canonical veto), the mirror reads
+    // the file CLEAN on every runtime, and the cell's subject (the
+    // qualified root binding through the in-scan member type) is
+    // exercised with a live mirror instead of an incidental
+    // COMPILED_ERRORS verdict that the Phase-B veto arm would
+    // (correctly) override.
     write(provenRoot, "lib/Constants.java", """
         package lib;
         public class Constants {
-          public static class io { }
+          public static class io {
+            public static class quarkus {
+              public static class arc {
+                public @interface VetoedProducer { }
+              }
+            }
+          }
         }
         """);
     write(provenRoot, "demo/HostVeto.java", """
@@ -13519,7 +13534,7 @@ final class FrameworkEntrypointFactsTest {
         """);
     write(provenRoot, "demo/Widget.java", "package demo; public class Widget { }");
     SourceMetadataScanner provenScanner =
-        scannerFor(provenRoot, "quarkus-r14-producer-veto-proven", 21);
+        scannerFor(provenRoot, "quarkus-r14-producer-veto-proven", 17);
     SourceMetadataScannerState.SourceFile provenHost = provenScanner.files().stream()
         .filter(f -> f.path().getFileName().toString().equals("HostVeto.java"))
         .findFirst().orElseThrow();
@@ -27855,7 +27870,10 @@ final class FrameworkEntrypointFactsTest {
     // The scanner-backed twin ADMITS under the earned lift: the file
     // compiles clean, the lift fires, and no decoded shadow owns the
     // binding — the pair discriminates the null lane (decline) from
-    // the lifted lane (admit) at the SAME shape.
+    // the lifted lane (admit) at the SAME shape. The lift needs the
+    // mirror, so the arm skips when the symbol index is opted out
+    // (the ~60-cell sibling convention).
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
     assertTrue(SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
             scanner, file, "demo.ProducerM2e", "make", block),
         "the scanner-backed twin ADMITS under the earned lift (the "
@@ -28112,5 +28130,174 @@ final class FrameworkEntrypointFactsTest {
         "the genuinely-clean sibling over-declines with the lane (the "
             + "safe direction; unprovable under truncation); facts: "
             + injections);
+  }
+
+  /**
+   * B19 (the name-compatibility delegation, CR F1): the fence serves
+   * captured CONTENT while preserving the file manager's IDENTITY
+   * semantics. The inherited {@code SimpleJavaFileObject
+   * .isNameCompatible} is plain spelling comparison; the file
+   * manager's own object accepts what it accepted pre-fence — the
+   * macOS NFD/NFC normalization class lives behind javac's own
+   * isMacOS gate, so the normalization arm runs only where javac's
+   * tolerance does (the case-insensitive "mac" gate coincides with
+   * javac's "OS X" token on every conventional os.name; divergence
+   * would fail the arm, never pass it vacuously), and the REJECTION
+   * control runs everywhere.
+   */
+  @Test
+  void b19NameCompatibilityDelegatesToTheFileManager() throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    if (System.getProperty("os.name").toLowerCase().contains("mac")) {
+      // The NORMALIZATION arm: the file NAME is NFD (Cafe + combining
+      // acute), the class is NFC (precomposed) — pre-fence the file
+      // manager compiled this clean; the fence's inherited comparison
+      // rejects it (RED) and the delegated check accepts it (GREEN).
+      Path root = quarkusRoot("quarkus-b19-name-compat/src/main/java");
+      Path nfd = root.resolve("demo/Cafe\u0301.java");
+      java.nio.file.Files.createDirectories(nfd.getParent());
+      java.nio.file.Files.writeString(
+          nfd, "package demo;\npublic class Caf\u00e9 { }\n");
+      JavacSourceSymbolIndex mirror = mirrorFor(17, root);
+      assertEquals(JavacSourceSymbolIndex.CompiledState.COMPILED_CLEAN,
+          mirror.compiledStateOf(nfd, java.nio.file.Files.readString(nfd)),
+          "the delegated isNameCompatible accepts the NFD/NFC pair the "
+              + "file manager accepted pre-fence; codes: "
+              + mirror.errorCodesFor(nfd));
+    }
+    // The REJECTION control (every OS): a genuinely mismatched name
+    // still errors through the delegate — the delegation preserves
+    // javac's rejection, it does not widen acceptance.
+    Path mismatchRoot =
+        quarkusRoot("quarkus-b19-name-compat-mismatch/src/main/java");
+    Path foo = mismatchRoot.resolve("demo/Foo.java");
+    java.nio.file.Files.createDirectories(foo.getParent());
+    java.nio.file.Files.writeString(
+        foo, "package demo;\npublic class Bar { }\n");
+    JavacSourceSymbolIndex mismatchMirror = mirrorFor(17, mismatchRoot);
+    assertEquals(JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS,
+        mismatchMirror.compiledStateOf(foo, java.nio.file.Files.readString(foo)),
+        "the delegate still REJECTS a genuinely mismatched name; codes: "
+            + mismatchMirror.errorCodesFor(foo));
+  }
+
+  /**
+   * B20 (the canonical-identity dedup, CR F2): symlinked aliases of
+   * one real file hand javac ONE unit object — the file manager built
+   * one object PER GIVEN PATH pre-fence (both aliases parsed; javac
+   * reported the duplicate class), and the fence's object-identity
+   * units inherited that parse-twice behavior. Post-dedup: one parse,
+   * every alias keeps its membership and the full snapshot
+   * association — errors AND file-swapped declared types included,
+   * so no alias spelling can read a false CLEAN or lose a shadow the
+   * first spelling sees. The walk order's one load-bearing
+   * consequence: the FIRST spelling's name-compatibility governs the
+   * unit (immaterial for same-basename aliases; pinned by the
+   * different-basename arm below). The DISTINCT-FILES control still
+   * parses twice and errors.
+   */
+  @Test
+  void b20CanonicalAliasesCompileOnceDistinctDuplicatesStillError()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    // The ALIAS arm: same-basename aliases (both walk spellings are
+    // name-compatible; the walk order is immaterial).
+    Path root = quarkusRoot("quarkus-b20-alias-dedup/src/main/java");
+    Path real = root.resolve("a/Widget20.java");
+    java.nio.file.Files.createDirectories(real.getParent());
+    java.nio.file.Files.writeString(
+        real, "package a;\npublic class Widget20 { }\n");
+    Path alias = root.resolve("b/Widget20.java");
+    java.nio.file.Files.createDirectories(alias.getParent());
+    java.nio.file.Files.createSymbolicLink(alias, real);
+    JavacSourceSymbolIndex mirror = mirrorFor(17, root);
+    assertEquals(JavacSourceSymbolIndex.CompiledState.COMPILED_CLEAN,
+        mirror.compiledStateOf(real, java.nio.file.Files.readString(real)),
+        "the real file classifies CLEAN (one parse under the dedup); "
+            + "codes: " + mirror.errorCodesFor(real));
+    assertEquals(JavacSourceSymbolIndex.CompiledState.COMPILED_CLEAN,
+        mirror.compiledStateOf(alias, java.nio.file.Files.readString(alias)),
+        "the ALIAS keeps its membership and the snapshot association — "
+            + "its own capture classifies CLEAN; codes: "
+            + mirror.errorCodesFor(alias));
+    assertEquals(JavacSourceSymbolIndex.CompiledState.NOT_COMPILED,
+        mirror.compiledStateOf(alias,
+            "package a;\npublic class Widget20 { }\n// divergent capture\n"),
+        "the ALIAS's fence validates the COMPILED SNAPSHOT's digest — "
+            + "a divergent capture through any spelling degrades to "
+            + "NOT_COMPILED (fail-closed)");
+    assertFalse(mirror.typesIn(alias).isEmpty(),
+        "the alias's declared types survive the dedup (file-swapped "
+            + "copies) — the ghost-shadow consults cannot admit "
+            + "through an alias spelling the first spelling would "
+            + "decline; types: " + mirror.typesIn(alias));
+    // The ERROR-bearing alias: the alias spelling must INHERIT the
+    // snapshot's error state — an alias of a non-compiling file that
+    // read CLEAN would bypass every COMPILED_ERRORS safety arm
+    // through the alias spelling (the false-DEFINITE class).
+    Path errRoot = quarkusRoot("quarkus-b20-error-alias/src/main/java");
+    Path broken = errRoot.resolve("a/Broken20.java");
+    java.nio.file.Files.createDirectories(broken.getParent());
+    java.nio.file.Files.writeString(broken,
+        "package a;\npublic class Broken20 { int x = undefined; }\n");
+    Path brokenAlias = errRoot.resolve("b/Broken20.java");
+    java.nio.file.Files.createDirectories(brokenAlias.getParent());
+    java.nio.file.Files.createSymbolicLink(brokenAlias, broken);
+    JavacSourceSymbolIndex errMirror = mirrorFor(17, errRoot);
+    assertEquals(JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS,
+        errMirror.compiledStateOf(broken, java.nio.file.Files.readString(broken)),
+        "premise: the real file carries errors; codes: "
+            + errMirror.errorCodesFor(broken));
+    assertEquals(JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS,
+        errMirror.compiledStateOf(brokenAlias,
+            java.nio.file.Files.readString(brokenAlias)),
+        "the ALIAS spelling inherits the error state — never a false "
+            + "CLEAN through the alias; codes: "
+            + errMirror.errorCodesFor(brokenAlias));
+    // The DIFFERENT-BASENAME alias: the first walk spelling's
+    // name-compatibility governs the unit; the differently-spelled
+    // alias associates with the compiled snapshot regardless of its
+    // own spelling (the walk order's one load-bearing consequence,
+    // stated in the javadoc).
+    Path diffRoot = quarkusRoot("quarkus-b20-diff-basename/src/main/java");
+    Path realFoo = diffRoot.resolve("a/Foo20.java");
+    java.nio.file.Files.createDirectories(realFoo.getParent());
+    java.nio.file.Files.writeString(realFoo,
+        "package a;\npublic class Foo20 { }\n");
+    Path barAlias = diffRoot.resolve("b/Bar20.java");
+    java.nio.file.Files.createDirectories(barAlias.getParent());
+    java.nio.file.Files.createSymbolicLink(barAlias, realFoo);
+    JavacSourceSymbolIndex diffMirror = mirrorFor(17, diffRoot);
+    assertEquals(JavacSourceSymbolIndex.CompiledState.COMPILED_CLEAN,
+        diffMirror.compiledStateOf(barAlias,
+            java.nio.file.Files.readString(barAlias)),
+        "the differently-spelled alias associates with the snapshot "
+            + "its real file compiled — the spelling never "
+            + "manufactures its own verdict; codes: "
+            + diffMirror.errorCodesFor(barAlias));
+    // The DISTINCT-FILES control: two real files declaring the SAME
+    // class still parse twice and produce the duplicate-class error.
+    Path dupRoot =
+        quarkusRoot("quarkus-b20-distinct-duplicate/src/main/java");
+    Path first = dupRoot.resolve("a/Widget20.java");
+    java.nio.file.Files.createDirectories(first.getParent());
+    java.nio.file.Files.writeString(
+        first, "package a;\npublic class Widget20 { }\n");
+    Path second = dupRoot.resolve("b/Widget20.java");
+    java.nio.file.Files.createDirectories(second.getParent());
+    java.nio.file.Files.writeString(
+        second, "package a;\npublic class Widget20 { }\n");
+    JavacSourceSymbolIndex dupMirror = mirrorFor(17, dupRoot);
+    assertEquals(JavacSourceSymbolIndex.CompiledState.COMPILED_CLEAN,
+        dupMirror.compiledStateOf(first, java.nio.file.Files.readString(first)),
+        "the FIRST declaration stays clean — javac attributes the "
+            + "duplicate-class error at the REDECLARATION site only; "
+            + "codes: " + dupMirror.errorCodesFor(first));
+    assertEquals(JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS,
+        dupMirror.compiledStateOf(second, java.nio.file.Files.readString(second)),
+        "distinct files declaring the same class still produce the "
+            + "duplicate-class error (javac attributes it at the "
+            + "REDECLARATION site); codes: "
+            + dupMirror.errorCodesFor(second));
   }
 }

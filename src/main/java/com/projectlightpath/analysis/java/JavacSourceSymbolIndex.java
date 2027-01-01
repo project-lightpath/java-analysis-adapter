@@ -393,12 +393,45 @@ final class JavacSourceSymbolIndex {
       // compiled and no later disk read can diverge the verdict. An
       // unreadable unit fails the build (index_build_error, the
       // existing RuntimeException path).
-      Map<Path, String> unitContent = new LinkedHashMap<>();
+      Map<Path, String> digestsByUnitKey = new LinkedHashMap<>();
+      Map<Path, String> digestsByCanonicalFile = new LinkedHashMap<>();
+      Map<Path, List<Path>> keysByCanonical = new LinkedHashMap<>();
       List<JavaFileObject> unitObjects = new ArrayList<>();
+      Map<Path, JavaFileObject> unitByCanonicalFile = new LinkedHashMap<>();
       for (Path unitFile : unitFiles) {
-        String content = SourceMetadataScannerTextLayer02.readSource(unitFile);
-        unitContent.put(unitFile.toAbsolutePath().normalize(), content);
-        unitObjects.add(JavacSnapshotSupport.inMemoryUnit(unitFile, content));
+        Path key = unitFile.toAbsolutePath().normalize();
+        // ONE canonical resolution per walk key, BEFORE the compile:
+        // the alias grouping threaded into the aggregation is provably
+        // the grouping javac compiled under — a mid-compile symlink
+        // race can no longer regroup it after the fact.
+        Path canonicalFile = JavacSnapshotSupport.canonicalFileOf(key);
+        List<Path> group = keysByCanonical.computeIfAbsent(
+            canonicalFile, ignored -> new ArrayList<>());
+        JavaFileObject unit = unitByCanonicalFile.get(canonicalFile);
+        if (unit == null) {
+          // The FIRST walk spelling's read IS the compiled snapshot:
+          // the unit's content and the group's digest both derive from
+          // this ONE read (an alias's own second read — and any
+          // mid-scan-edit divergence it could carry — no longer
+          // exists; the name-compatibility delegate is javac's own
+          // object built from the walk path, and the JDK's own
+          // FSInfo fallback closes the construction window on a
+          // just-deleted path).
+          String content = SourceMetadataScannerTextLayer02.readSource(unitFile);
+          unit = JavacSnapshotSupport.inMemoryUnit(
+              unitFile, content,
+              manager.getJavaFileObjects(unitFile).iterator().next());
+          unitByCanonicalFile.put(canonicalFile, unit);
+          unitObjects.add(unit);
+          digestsByCanonicalFile.put(
+              canonicalFile, JavacSnapshotSupport.contentDigest(content));
+        }
+        group.add(key);
+        // Every alias's fence basis is the COMPILED SNAPSHOT's digest
+        // — a divergent capture through any spelling degrades to
+        // NOT_COMPILED (fail-closed), and the alias's membership is
+        // its walk key in digestsByUnitKey.
+        digestsByUnitKey.put(key, digestsByCanonicalFile.get(canonicalFile));
       }
       Iterable<? extends JavaFileObject> units = unitObjects;
       JavacTask task = (JavacTask) compiler.getTask(
@@ -422,18 +455,16 @@ final class JavacSourceSymbolIndex {
       // error tables, the snapshot fence's digest map, and the
       // truncation belt's flag.
       JavacSnapshotSupport.CompileAggregates aggregates =
-          JavacSnapshotSupport.aggregate(captured, unitContent, MAXERRS);
+          JavacSnapshotSupport.aggregate(
+              captured, digestsByUnitKey, keysByCanonical, MAXERRS);
       Extractor extractor = new Extractor(
           Trees.instance(task), task.getElements(), task.getTypes());
       for (CompilationUnitTree unit : parsed) {
         extractor.scan(unit, null);
       }
       JavacSourceSymbolIndex index =
-          extractor.finish(diagnostics, aggregates.errorCodesByFile(),
-              aggregates.errorLinesByFile(),
-              java.util.Set.copyOf(unitContent.keySet()),
-              aggregates.contentDigestsByUnit(),
-              aggregates.diagnosticsTruncated(),
+          extractor.finish(diagnostics, aggregates,
+              java.util.Set.copyOf(digestsByUnitKey.keySet()),
               startNano,
               Math.max(heapBefore, JavacSnapshotSupport.heapUsed()));
       COMPILATIONS.incrementAndGet();
@@ -805,28 +836,49 @@ final class JavacSourceSymbolIndex {
     }
 
     JavacSourceSymbolIndex finish(
-        List<IndexDiagnostic> diagnostics, Map<Path, List<String>> errorCodesByFile,
-        Map<Path, List<ErrorCodeRow>> errorLinesByFile,
+        List<IndexDiagnostic> diagnostics,
+        JavacSnapshotSupport.CompileAggregates aggregates,
         java.util.Set<Path> compiledUnits,
-        Map<Path, String> contentDigestsByUnit,
-        boolean diagnosticsTruncated,
         long startNano, long peakHeap) {
+      Map<Path, List<String>> errorCodesByFile = aggregates.errorCodesByFile();
+      Map<Path, List<ErrorCodeRow>> errorLinesByFile = aggregates.errorLinesByFile();
+      Map<Path, List<Path>> keysByCanonical = aggregates.keysByCanonical();
       List<TypeInfo> all = typesByFile.values().stream()
           .flatMap(List::stream)
           .toList();      Map<String, List<TypeInfo>> flaggedByBinary = flagDuplicates(all, diagnostics);
       List<TypeInfo> flagged = flaggedByBinary.values().stream()
           .flatMap(List::stream)
           .toList();
+      Map<Path, List<TypeInfo>> typesByPath = groupedByPath(flagged);
+      // The ALIAS TYPE ASSOCIATION: path-keyed ONLY, after the
+      // name-keyed maps (the canonical/binary lookups are
+      // spelling-independent, and the copies must never re-enter the
+      // duplicate detection). Every alias of a real file receives
+      // file-swapped copies of the declared types the ONE parsed unit
+      // produced, so the ghost-shadow consults cannot admit through
+      // an alias spelling the first spelling would decline.
+      for (List<Path> keys : keysByCanonical.values()) {
+        if (keys.size() < 2) {
+          continue;
+        }
+        List<TypeInfo> unitTypes = typesByPath.get(keys.get(0));
+        if (unitTypes == null) {
+          continue;
+        }
+        for (int index = 1; index < keys.size(); index++) {
+          typesByPath.put(keys.get(index), withFileOf(unitTypes, keys.get(index)));
+        }
+      }
       return new JavacSourceSymbolIndex(
-          copyOfLists(groupedByPath(flagged)),
+          copyOfLists(typesByPath),
           copyOfLists(groupedByCanonical(flagged)),
           copyOfLists(flaggedByBinary),
           copyOfLists(packageAnnotationsByFile), List.copyOf(diagnostics),
           copyOfCodeLists(errorCodesByFile),
           JavacMemberDiagnostics.copyOfRows(errorLinesByFile),
           java.util.Set.copyOf(compiledUnits),
-          Map.copyOf(contentDigestsByUnit),
-          diagnosticsTruncated,
+          Map.copyOf(aggregates.contentDigestsByUnit()),
+          aggregates.diagnosticsTruncated(),
           JavacSnapshotSupport.elapsedMillis(startNano), peakHeap);
     }
 
@@ -870,6 +922,23 @@ final class JavacSourceSymbolIndex {
               entry.shape().staticType(), entry.shape().publicType(),
               entry.shape().abstractType()),
           entry.supertypes());
+    }
+
+    /**
+     * File-swapped copies of one unit's declared types for the alias
+     * spellings: the records are immutable, the members are shared
+     * (their positions are content-relative — the alias's capture is
+     * the same content), and only the {@code file} key changes so
+     * same-file comparisons through an alias spelling hold.
+     */
+    private static List<TypeInfo> withFileOf(List<TypeInfo> entries, Path file) {
+      List<TypeInfo> result = new ArrayList<>(entries.size());
+      for (TypeInfo entry : entries) {
+        result.add(new TypeInfo(entry.canonicalName(), entry.binaryName(),
+            entry.nestingKind(), file, entry.annotations(), entry.members(),
+            entry.shape(), entry.supertypes()));
+      }
+      return result;
     }
 
     private static Map<String, List<TypeInfo>> groupedByBinary(List<TypeInfo> entries) {

@@ -375,12 +375,14 @@ overage is receipted in the PR body, the harness-family precedent). JDK
   @VetoedProducer occurrence — safe direction; #356's consumer keeps its
   no-occurrence short-circuit AHEAD of the consult (the in-tree receipt).
 - The b8 interim-deadness: the veto consult's e2e consumer rides #356.
-- The b8b null-wildcard-occurrence NPE: the WILDCARD-occurrence shape with
-  a null scanner stays OUT of contract (the shared seam's strict consult
-  throws, as on main — never a silent wrong answer); the pre-check's
-  null → NOT_COMPILED tolerance covers exactly the shapes main completed
-  without touching the scanner. #356's consumer wiring owns any wrapper
-  shape it needs.
+- The b8b null-wildcard-occurrence case: with a null scanner, a
+  WILDCARD-occurrence `@VetoedProducer` makes `isArcVetoedProducerMethod`
+  return true (the armed veto, ArcVetoScanning.java:226-232). It does
+  not throw. `wildcardSimpleNameAdmitted` returns false for a null scanner
+  (MintArbitration.java:390-392), so its other callers decline without an
+  exception. The pre-check's null → NOT_COMPILED tolerance covers exactly
+  the shapes main completed without touching the scanner. #356's consumer
+  wiring owns any wrapper shape it needs.
 - The clean-skip invariant (b16's complement, CONDITIONAL — vacuous today):
   IF a future parser narrowing ever drops a legal import line, the
   always-run textual shadow conjuncts are as blind to it as the skipped

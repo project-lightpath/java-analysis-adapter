@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -121,8 +122,27 @@ final class JavacSnapshotSupport {
    * overridden to the path spelling so rendered diagnostic MESSAGES
    * keep their pre-fence form).
    */
-  static JavaFileObject inMemoryUnit(Path path, String content) {
-    return new InMemorySourceFile(path, content);
+  static JavaFileObject inMemoryUnit(
+      Path path, String content, JavaFileObject nameDelegate) {
+    return new InMemorySourceFile(path, content, nameDelegate);
+  }
+
+  /**
+   * The canonical file key for the alias dedup: {@code toRealPath()}
+   * when the target is reachable, the normalized walk key otherwise.
+   * Resolved ONCE per walk key BEFORE the compile — the single
+   * grouping input to both alias associations. The fallback keys a
+   * vanishing target with its own walk spelling: the spellings then
+   * parse twice and javac reports the duplicate class — decline-safe,
+   * never a false CLEAN. A first-spelling read that fails entirely
+   * takes the build's fail-visible path (index_build_error).
+   */
+  static Path canonicalFileOf(Path key) {
+    try {
+      return key.toRealPath();
+    } catch (IOException error) {
+      return key;
+    }
   }
 
   /**
@@ -139,21 +159,44 @@ final class JavacSnapshotSupport {
    */
   static CompileAggregates aggregate(
       List<Diagnostic<? extends JavaFileObject>> captured,
-      Map<Path, String> unitContent,
+      Map<Path, String> digestsByUnitKey,
+      Map<Path, List<Path>> keysByCanonical,
       int maxErrs) {
     Map<Path, List<String>> errorCodesByFile = new LinkedHashMap<>();
     Map<Path, List<JavacSourceSymbolIndex.ErrorCodeRow>> errorLinesByFile =
         new LinkedHashMap<>();
     JavacSourceSymbolIndex.IndexRenderer.recordErrorCodesByFile(
         captured, errorCodesByFile, errorLinesByFile);
-    Map<Path, String> contentDigestsByUnit = new LinkedHashMap<>();
-    unitContent.forEach((path, content) ->
-        contentDigestsByUnit.put(path, contentDigest(content)));
     boolean truncated = captured.stream()
         .filter(row -> row.getKind() == Diagnostic.Kind.ERROR)
         .count() >= maxErrs;
+    // The ALIAS ERROR ASSOCIATION over the compile loop's OWN
+    // grouping (never re-resolved here): javac attributes the unit's
+    // diagnostics to the first walk spelling; every other alias
+    // inherits those rows so its compiled-state verdict matches the
+    // snapshot actually compiled — an alias spelling of an
+    // error-bearing file must NEVER read CLEAN (that false clean
+    // would bypass every COMPILED_ERRORS safety arm through the
+    // alias — the false-DEFINITE class).
+    for (List<Path> keys : keysByCanonical.values()) {
+      if (keys.size() < 2) {
+        continue;
+      }
+      List<String> codes = errorCodesByFile.get(keys.get(0));
+      List<JavacSourceSymbolIndex.ErrorCodeRow> lines =
+          errorLinesByFile.get(keys.get(0));
+      for (int index = 1; index < keys.size(); index++) {
+        if (codes != null) {
+          errorCodesByFile.putIfAbsent(keys.get(index), codes);
+        }
+        if (lines != null) {
+          errorLinesByFile.putIfAbsent(keys.get(index), lines);
+        }
+      }
+    }
     return new CompileAggregates(
-        errorCodesByFile, errorLinesByFile, contentDigestsByUnit, truncated);
+        errorCodesByFile, errorLinesByFile, digestsByUnitKey,
+        truncated, keysByCanonical);
   }
 
   /**
@@ -184,21 +227,24 @@ final class JavacSnapshotSupport {
     }
   }
 
-  /** The aggregation's outputs: the two error tables, the fence's digest map, the belt's flag. */
+  /** The aggregation's outputs: the two error tables, the fence's digest map, the belt's flag, the alias groups. */
   record CompileAggregates(
       Map<Path, List<String>> errorCodesByFile,
       Map<Path, List<JavacSourceSymbolIndex.ErrorCodeRow>> errorLinesByFile,
       Map<Path, String> contentDigestsByUnit,
-      boolean diagnosticsTruncated) {}
+      boolean diagnosticsTruncated,
+      Map<Path, List<Path>> keysByCanonical) {}
 
   private static final class InMemorySourceFile extends SimpleJavaFileObject {
     private final Path path;
     private final String content;
+    private final JavaFileObject nameDelegate;
 
-    InMemorySourceFile(Path path, String content) {
+    InMemorySourceFile(Path path, String content, JavaFileObject nameDelegate) {
       super(path.toUri(), Kind.SOURCE);
       this.path = path;
       this.content = content;
+      this.nameDelegate = nameDelegate;
     }
 
     @Override
@@ -209,6 +255,20 @@ final class JavacSnapshotSupport {
     @Override
     public CharSequence getCharContent(boolean ignoreEncodingErrors) {
       return content;
+    }
+
+    /**
+     * javac's own filename-compatibility check: the file manager's
+     * object — built from the WALK path whose user spelling it
+     * compares — accepts what the file manager accepted pre-fence
+     * (the macOS NFD/NFC normalization class lives behind javac's own
+     * isMacOS gate) and still rejects genuinely mismatched names; the
+     * inherited SimpleJavaFileObject spelling comparison is what the
+     * fence had narrowed.
+     */
+    @Override
+    public boolean isNameCompatible(String name, Kind kind) {
+      return nameDelegate.isNameCompatible(name, kind);
     }
   }
 }
