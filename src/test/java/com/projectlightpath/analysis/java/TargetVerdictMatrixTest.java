@@ -1,0 +1,200 @@
+package com.projectlightpath.analysis.java;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * The whole-argument-list validator's verdict truth table: the named
+ * discriminating cells (the g-receipts, the interaction cells, and
+ * the unit-withhold/region reuses) assert the five-class verdict
+ * with its reason phrase — a wrong class or an empty reason cannot
+ * pass on class alone. Fixtures live under
+ * {@code src/test/resources/target-matrix/<id>/} (the battery
+ * convention); every cell's javac receipt rides the RECEIPTS_463
+ * commit, never this file.
+ */
+final class TargetVerdictMatrixTest {
+
+  @TempDir
+  Path temp;
+
+  private static Path resource(String id) {
+    return Path.of("src/test/resources/target-matrix").resolve(id);
+  }
+
+  private SourceMetadataScanner scanner(String id, Path sourceRoot) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id(id + "-verdict")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("wildcard-428-verdict")
+        .javaRelease(21)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve(id + "-verdict/absent-classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-rest-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"));
+    return new SourceMetadataScanner(builder.build());
+  }
+
+  private TargetUseValidator.Verdict verdict(String id, String declaring)
+      throws IOException {
+    Path sourceRoot = temp.resolve(id + "-verdict/src/main/java");
+    try (Stream<Path> walk = Files.walk(resource(id))) {
+      walk.filter(f -> f.toString().endsWith(".java")).forEach(f -> {
+        try {
+          Path dest = sourceRoot.resolve(resource(id).relativize(f));
+          Files.createDirectories(dest.getParent());
+          Files.copy(f, dest, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+          throw new UncheckedIOException(e);
+        }
+      });
+    }
+    SourceMetadataScanner scan = scanner(id, sourceRoot);
+    String decl = Files.readString(resource(id).resolve("Decl.java"));
+    return TargetUseValidator.verdict(scan,
+        PermitsAstIndex.parse(decl), declaring);
+  }
+
+  private static void assertVerdict(String id,
+      TargetUseValidator.VerdictClass expected, String phrase,
+      TargetUseValidator.Verdict verdict) {
+    Assertions.assertEquals(expected, verdict.clazz(),
+        id + ": expected verdict " + expected);
+    Assertions.assertTrue(
+        verdict.reason() != null && verdict.reason().contains(phrase),
+        id + ": reason must contain \"" + phrase + "\" but was "
+            + verdict.reason());
+  }
+
+  // ------------------------------------------------------------------
+  // The 14 named cells (PLAN-463 §3; the g-receipts, the
+  // interaction cells, and the unit-withhold/region reuses).
+  // ------------------------------------------------------------------
+
+  /** N6 (g05): a mixed-type argument list is ill-formed — REJECTED-SHAPE, never a value-set claim. */
+  @Test
+  void g05MixedTypeListIsRejectedShape() throws IOException {
+    assertVerdict("g05",
+        TargetUseValidator.VerdictClass.REJECTED_SHAPE, "mixed-type",
+        verdict("g05", "p.Mark"));
+  }
+
+  /** N7 (g06): a nested array element is ill-formed — REJECTED-SHAPE. */
+  @Test
+  void g06NestedArrayIsRejectedShape() throws IOException {
+    assertVerdict("g06",
+        TargetUseValidator.VerdictClass.REJECTED_SHAPE, "nested array",
+        verdict("g06", "p.Mark"));
+  }
+
+  /** N8 (g09): an element name other than `value` is ill-formed — REJECTED-SHAPE. */
+  @Test
+  void g09UnknownElementNameIsRejectedShape() throws IOException {
+    assertVerdict("g09",
+        TargetUseValidator.VerdictClass.REJECTED_SHAPE,
+        "unknown element name", verdict("g09", "p.Mark"));
+  }
+
+  /** N9 (g14): a `new` expression in the annotation value — REJECTED-SHAPE (JLS 9.7.1, never the crash). */
+  @Test
+  void g14NewExpressionIsRejectedShape() throws IOException {
+    assertVerdict("g14",
+        TargetUseValidator.VerdictClass.REJECTED_SHAPE, "'new'",
+        verdict("g14", "p.Mark"));
+  }
+
+  /** N10 (g18): a duplicate @Target is ill-formed — REJECTED-SHAPE. */
+  @Test
+  void g18DuplicateTargetIsRejectedShape() throws IOException {
+    assertVerdict("g18",
+        TargetUseValidator.VerdictClass.REJECTED_SHAPE,
+        "duplicate @Target", verdict("g18", "p.Mark"));
+  }
+
+  /** g20: duplicate resolved elements — REJECTED-SHAPE (`repeated annotation target`). */
+  @Test
+  void g20DuplicateElementsAreRejectedShape() throws IOException {
+    assertVerdict("g20",
+        TargetUseValidator.VerdictClass.REJECTED_SHAPE,
+        "repeated annotation target", verdict("g20", "p.Mark"));
+  }
+
+  /** N14 (g15): a parenthesized element is transparent — PROVEN, never a false retain. */
+  @Test
+  void g15ParenthesizedElementIsProven() throws IOException {
+    assertVerdict("g15", TargetUseValidator.VerdictClass.PROVEN,
+        "TYPE_USE-proven", verdict("g15", "p.Mark"));
+  }
+
+  /** g21: a repeated element NAME (`value = TYPE_USE, value = FIELD`) — REJECTED-SHAPE. */
+  @Test
+  void g21RepeatedElementNameIsRejectedShape() throws IOException {
+    assertVerdict("g21",
+        TargetUseValidator.VerdictClass.REJECTED_SHAPE,
+        "a repeated element name", verdict("g21", "p.Mark"));
+  }
+
+  /** vr1: a bare-later element captured by an enclosing field — REJECTED-BINDING (decided not-real), never a false PROVEN. */
+  @Test
+  void vr1BareLaterElementFieldAliasIsRejectedBinding()
+      throws IOException {
+    assertVerdict("vr1",
+        TargetUseValidator.VerdictClass.REJECTED_BINDING,
+        "decided not-real", verdict("vr1", "p.Holder.Mark"));
+  }
+
+  /** vr2: a qualified non-first element resolves through its own qualifier — PROVEN, never a false reject. */
+  @Test
+  void vr2QualifiedNonFirstElementIsProven() throws IOException {
+    assertVerdict("vr2", TargetUseValidator.VerdictClass.PROVEN,
+        "TYPE_USE-proven", verdict("vr2", "p.Mark"));
+  }
+
+  /** vr3: a positional-×-named mix (implicit `value` twice) — REJECTED-SHAPE. */
+  @Test
+  void vr3PositionalNamedMixIsRejectedShape() throws IOException {
+    assertVerdict("vr3",
+        TargetUseValidator.VerdictClass.REJECTED_SHAPE,
+        "a repeated element name", verdict("vr3", "p.Mark"));
+  }
+
+  /** cr11: the real qualified Target + the real MODULE member, no TYPE_USE — REJECTED-VALUE-SET. */
+  @Test
+  void cr11RealNonTypeUseConstantIsRejectedValueSet()
+      throws IOException {
+    assertVerdict("cr11",
+        TargetUseValidator.VerdictClass.REJECTED_VALUE_SET,
+        "no TYPE_USE", verdict("cr11", "p.Mark"));
+  }
+
+  /** cr12: an error-sentinel import withholds the whole fact — UNPROVEN-BINDING, never decided. */
+  @Test
+  void cr12SentinelImportIsUnprovenBinding() throws IOException {
+    assertVerdict("cr12",
+        TargetUseValidator.VerdictClass.UNPROVEN_BINDING,
+        "error-sentinel", verdict("cr12", "p.Mark"));
+  }
+
+  /** cr30: a degraded parse withholds the whole fact — UNPROVEN-BINDING, never decided-absent. */
+  @Test
+  void cr30DegradedParseIsUnprovenBinding() throws IOException {
+    assertVerdict("cr30",
+        TargetUseValidator.VerdictClass.UNPROVEN_BINDING, "degraded",
+        verdict("cr30", "p.Mark"));
+  }
+}
