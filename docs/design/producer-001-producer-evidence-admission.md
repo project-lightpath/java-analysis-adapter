@@ -16,6 +16,10 @@ sealed-admission lane)
 - rev 1 (2027-01-01): initial draft — the lane's design extracted
   from the #302 charter, DD-001/DD-002 rulings, and the frozen
   reference tree's receipted behavior, ahead of the #354 slice.
+- rev 2 (2027-01-01): status flip DRAFT → ACCEPTED — the owner
+  ratified by merging PR 497 and the 2027-01-01 dispatch ruling on
+  the #354 slice (the #498 pattern that flipped admission-001/002);
+  landed on main via #499.
 
 ## Context
 
