@@ -72,12 +72,19 @@ final class EscapeResolutionConsult {
       return false;
     }
     JavacSourceSymbolIndex index = mirror.get();
-    // The rebase contract's one-predicate re-point: the compiled-state
-    // seam owns the verdict — buildFailed, unit membership, per-file
-    // error codes, PLUS the releaseClamped degradation lane and the
-    // snapshot fence (a scan capture that is not the mirror's content
-    // degrades to NOT_COMPILED — fail-closed toward the decline).
-    if (MintArbitration.mirrorCompiledStateOf(scanner, file)
+    if (index.buildFailed()) {
+      return false;
+    }
+    // The rebase contract's gate re-point: the compiled-state verdict
+    // (unit membership + per-file error codes + the snapshot fence — a
+    // scan capture that is not the mirror's content degrades to
+    // NOT_COMPILED) owns the lift's cleanliness predicate.
+    // CLAMP-TOLERANT by the consult's own design: the decoded views
+    // are release-independent, and the releaseClamped lane belongs to
+    // the DECLINE consults only (never to the lift — the pinned lanes
+    // run the harness at release 21 under a JDK-17 lane JVM; a clamp
+    // gate here would kill every earned admit on those lanes).
+    if (index.compiledStateOf(file.path(), file.source())
             != JavacSourceSymbolIndex.CompiledState.COMPILED_CLEAN) {
       return false;
     }
