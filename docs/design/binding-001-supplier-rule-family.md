@@ -116,10 +116,11 @@ establishes the binding by erasure; a generics-carrying raw
 render is never regex-parsed), then package-qualified directly,
 then the declaring unit's single-type imports, then the unit's own
 package, then walked on-demand packages (an unwalked package
-withholds unless the JDK supplies the name — a second on-demand
-supplier would be javac-ambiguous; the JDK's `java.lang` and
-`java.lang.annotation` declare no superclass relevant to the three
-names). A simple name that no
+withholds unless the JDK supplies the name — a top-level JDK type:
+a name spelling a nested JDK binary type is no supply, so it
+withholds — a second on-demand supplier would be javac-ambiguous;
+the JDK's `java.lang` and `java.lang.annotation` declare no
+superclass relevant to the three names). A simple name that no
 walked scope supplies and the JDK does not supply is an unscanned
 same-package type: it withholds, never a silent "no supply". The
 resolved type keys its own FQN — a
@@ -221,7 +222,15 @@ never a silent expectation change.
   (javac binds the same-package type first); the scan cannot know
   the package's full membership. The same gap lets a qualified
   clause whose lead names an unscanned same-package type read the
-  lead as a package (#483).
+  lead as a package (#483). A name that only spells a public
+  NESTED JDK binary type is not such a name: the clause withholds
+  (a same-package type spelled that way shadows the JDK's, so the
+  JDK-supplied reading would mint a decided absence while the
+  inherited member is bound).
+- A clause naming a JDK nested type by its binary spelling
+  (`Thread$State`) withholds even when javac binds the JDK type and
+  the import alone supplies the spelling: a recall cost, the safe
+  direction.
 - The JDK-supplied test reads the running JDK's `java.lang` and
   `java.lang.annotation`: a name added after the input's release
   reads as JDK-supplied when the adapter runs on a newer JDK.

@@ -35,7 +35,7 @@ A cell where the decoy must bind uses `@Target(value = ElementType.TYPE_USE, nee
 Each fixture compiles under javac 17 only if the expected supplier binds.
 Every javac-proved fixture carries a negative control with the decoy removed.
 
-## Cells (next free id cr186)
+## Cells (next free id cr190)
 
 | cell | shape | expected |
 |------|-------|----------|
@@ -74,6 +74,10 @@ Every javac-proved fixture carries a negative control with the decoy removed.
 | cr183 | `Decl<Target> implements Runnable` (the type-parameter guard) | UNPROVEN |
 | cr184 | `interface Decl extends Annotation`, unwalked on-demand `q.*` beside an explicit `java.lang.annotation.*` | RESOLVED real |
 | cr185 | `interface Decl extends Annotation`, the same without `q.*` | RESOLVED real |
+| cr186 | `Decl extends Thread$State`, unscanned same-package `Thread$State` (decoy) | UNPROVEN |
+| cr187 | `abstract class Decl implements Thread$UncaughtExceptionHandler`, real `Target` | UNPROVEN |
+| cr188 | `interface Decl extends Thread$UncaughtExceptionHandler`, real `Target` | UNPROVEN |
+| cr189 | `import ext.*; class Decl extends Thread$State`, `ext` unwalked (javac-ambiguous pin, the cr172 precedent) | UNPROVEN |
 
 cr161/cr162 are javac-invalid by nature (an inherited field is never an enum constant); they follow the cr103 precedent.
 Each cell needs a CONTRACT row (identity, evidence phrase).
@@ -112,6 +116,7 @@ The same-package and cross-package variants of cr151 and cr152 are rows of one p
 | unwalked on-demand package always withholds | cr181, cr182 |
 | type-parameter guard removed | cr183 |
 | `jdkSuppliesOnDemand` reduced to the `java.lang`-only test | cr184, cr185, cr108 |
+| JDK nested binary name treated as a top-level JDK supply | cr186, cr187, cr188, cr189 |
 
 ## Gates
 
@@ -130,6 +135,10 @@ The same-package and cross-package variants of cr151 and cr152 are rows of one p
 - The p25 shape (inherited constant beside the real enum's wildcard-static import) is javac-invalid; the code withholds.
 - Multi-element `@Target({A, B})` keeps only the first element in `TargetUse`; the consumer decides the use shape in #464.
 - An unscanned same-package type that shares a `java.lang` (or on-demand `java.lang.annotation`) simple name is read as the JDK type (#483).
+- A clause naming a JDK nested type by its binary spelling
+  (`Thread$State`) withholds even when javac binds the JDK type and
+  the import alone supplies the spelling: a recall cost, the safe
+  direction.
 - `jdkSuppliesOnDemand` reads the running JDK: a name added after the input's release reads as JDK-supplied on a newer JDK. Supported releases: 17 and above.
 - A spelling that matches none of a use's roles is classified UNRESOLVED at the use-explicit seam; no legal-Java path reaches it (the resolver has no caller until #464 wires the sites), so the guard lands with that caller.
 - A Java 25 `import module X;` is read as an ordinary single-type import; module imports are not modeled.

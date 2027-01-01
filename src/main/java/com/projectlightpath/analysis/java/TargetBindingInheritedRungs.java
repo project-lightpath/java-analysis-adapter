@@ -209,7 +209,10 @@ final class TargetBindingInheritedRungs {
    * name that no walked scope and not the JDK supplies — an unscanned
    * same-package type — a poisoned or conflicting name, a
    * static-import supplier, a walked on-demand supplier that competes
-   * with a JDK type of the same name; in a qualified name, a JDK or
+   * with a TOP-LEVEL JDK type of the same name (a name that only
+   * spells a nested JDK binary type is no JDK supply: a walked
+   * supplier of it resolves, reachable only on javac-ambiguous
+   * input); in a qualified name, a JDK or
    * unfollowed leading type, or an undeclared segment). The
    * inherited rungs WITHHOLD on unestablishable (UNPROVEN), never fall
    * through to a weaker rung: the innermost scope's inherited member
@@ -469,11 +472,12 @@ final class TargetBindingInheritedRungs {
    * The on-demand supertype supply: a walked package's PUBLIC
    * top-level declarations resolve (repeated imports of one package
    * are one supplier; two distinct suppliers are javac-ambiguous); an
-   * unwalked package (unless the JDK supplies the name: a second
-   * on-demand supplier would be javac-ambiguous), a static-on-demand
-   * supplier that declares the name or cannot be read, and a walked
-   * supplier beside a JDK supplier of the same simple name
-   * (javac-ambiguous), withhold.
+   * unwalked package (unless the JDK supplies the name — top-level
+   * JDK types only, so a name spelling a nested JDK binary type
+   * withholds: a second supplier of it would be javac-ambiguous), a
+   * static-on-demand supplier that declares the name or cannot be
+   * read, and a walked supplier beside a TOP-LEVEL JDK supplier of
+   * the same simple name (javac-ambiguous), withhold.
    */
   private static SuperclassResolution onDemandSuperclass(
       TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
@@ -496,8 +500,11 @@ final class TargetBindingInheritedRungs {
       return SuperclassResolution.NONE;
     }
     if (jdkSuppliesOnDemand(unit, extendsName)) {
-      // The walked supplier competes with the JDK's: javac rejects the
-      // simple name as ambiguous, so no superclass is established.
+      // The walked supplier competes with a TOP-LEVEL JDK type's
+      // name: javac rejects the simple name as ambiguous, so no
+      // superclass is established. A nested JDK binary name is no
+      // JDK supply here; a walked supplier of it resolves, and that
+      // input is javac-ambiguous — outside the valid-input premise.
       return SuperclassResolution.UNESTABLISHABLE;
     }
     Map.Entry<String, SourceMetadataScannerState.SourceFile> only =
@@ -531,9 +538,10 @@ final class TargetBindingInheritedRungs {
       // declares a member type or field the three provability
       // spellings name (ElementType's TYPE_USE constant is not
       // inherited: an enum cannot be extended) — no supply for the
-      // inherited rungs. The JDK type still COMPETES with a walked
-      // supplier of the same simple name (jdkSuppliesOnDemand,
-      // consulted by onDemandSuperclass). A WALKED user file in those
+      // inherited rungs. A TOP-LEVEL JDK type still COMPETES with a
+      // walked supplier of the same simple name (jdkSuppliesOnDemand,
+      // consulted by onDemandSuperclass); a nested JDK binary name
+      // does not. A WALKED user file in those
       // packages rides the walked arm below (the split-package
       // policy stays a documented residual); other unwalked packages
       // withhold unless the JDK supplies the name (below).
@@ -552,13 +560,14 @@ final class TargetBindingInheritedRungs {
    * Whether the JDK also supplies {@code simpleName} on demand: every
    * unit imports java.lang implicitly (JLS 7.3); java.lang.annotation
    * competes only through an explicit non-static on-demand import. The
-   * supply is the PUBLIC types of that package in the running JDK's
-   * java.base (the JDK javac runs in), never a fixed name list. A
-   * {@code $} identifier that spells a nested public JDK type matches
-   * too; where a match removes a withhold (the simple-name and
-   * unwalked-package decisions) such a name is read as JDK-supplied,
-   * the same unscanned same-package shadow as an ordinary java.lang
-   * name.
+   * supply is the PUBLIC TOP-LEVEL types of that package in the
+   * running JDK's java.base (the JDK javac runs in), never a fixed
+   * name list. A {@code $} identifier that spells a public NESTED
+   * JDK type is no supply: a same-package type spelled that way
+   * shadows it (JLS 6.4.1), so treating it as supplied would mint a
+   * decided absence while the inherited member is bound — the clause
+   * withholds instead, an over-withhold when javac really binds the
+   * nested JDK type.
    */
   private static boolean jdkSuppliesOnDemand(
       PermitsAstIndex.UnitFacts unit, String simpleName) {
