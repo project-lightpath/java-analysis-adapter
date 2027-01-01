@@ -32,11 +32,17 @@ conventions-001, conventions-002
   and the packageAnnotations accessor's non-fenced status;
   Residuals gains the differently-named package-info alias corner.
 - rev 4 (2026-01-01): the inventory's attribution corrected per the
-  CR round-3 comment — the ~38-cell failure mode is THIS design's
+  CR follow-up comment — the ~38-cell failure mode is THIS design's
   consult (a regression on unclamped runtimes), not pre-existing
   lane dependence; the owner ruling is framed against the
   PR-granularity hard-threshold rule (stop-and-escalate, never
   fix-through in-round).
+- rev 5 (2026-01-01): three qualifications from the CR round-4
+  pass — the degradation-lanes clamp bullet scoped to the usable
+  gate (the escape lift stays clamp-tolerant); the
+  package-annotation alias guarantee and Requirement 7 qualified to
+  spellings that collect (the differently-named corner); the veto's
+  armed null-fallback gains the proven-foreign-binding exception.
 
 ## Context
 
@@ -65,10 +71,12 @@ beside it. This design is the per-file verdict those lanes consume.
   bytes the mirror actually compiled: each unit is read once at build
   time, served to javac as in-memory content, its digest recorded; a
   scan capture whose digest differs degrades to `NOT_COMPILED`.
-- **Degradation lanes** — the conditions under which every verdict
-  degrades: mirror-unavailable (flag-off), failed build
-  (`buildFailed`), release clamp, unseen file, null scanner, null
-  capture.
+- **Degradation lanes** — the conditions under which the
+  usable-gate consumers' verdicts degrade: mirror-unavailable
+  (flag-off), failed build (`buildFailed`), release clamp, unseen
+  file, null scanner, null capture. The clamp lane is scoped to the
+  usable gate alone: the escape lift reads `compiledStateOf`
+  directly and stays clamp-tolerant (see The design, the seam).
 - **The truncation belt** — past the raised reporting bound
   (10,000 captured errors) the per-file capture is incomplete; a
   no-error file's CLEAN verdict is unprovable.
@@ -135,7 +143,14 @@ facts under the first re-point's clamp-in-lift).
   stays ARMED on `COMPILED_ERRORS` (b8); on the null +
   wildcard-occurrence residual it stays armed too, occurrence-gated
   so the no-occurrence and canonical/qualified shapes keep their
-  textual answers (b8b, b8c).
+  textual answers (b8b, b8c). The armed fallback has ONE proven
+  exception (rev 5): an explicit single-type import resolving
+  `VetoedProducer` to a FOREIGN type owns the simple name (JLS
+  6.4.1: single-type beats on-demand), so the occurrence is
+  provably not the ArC veto — a different type with the same simple
+  name must not veto the producer. Only when no explicit import
+  owns the name does the wildcard binding stay unprovable and the
+  veto stay armed (fail-closed).
 
 ### The degradation channel
 
@@ -163,10 +178,14 @@ the name-keyed maps (an alias spelling never reads a false CLEAN
 and never loses a shadow the first spelling sees — b20). Distinct
 files declaring the same class still parse twice and produce the
 duplicate-class error, attributed at the redeclaration site (b20's
-control). A symlinked `package-info.java` alias returns the SAME
+control). A same-basename symlinked `package-info.java` alias returns the SAME
 package annotations as the compiled path — one result per
-package-info unit, every spelling (rev 2: the association covers
-the package-annotation map the type-copy loop originally missed).
+package-info unit, every spelling THAT COLLECTS: the association
+copies what the ONE parsed unit collected, and collection runs only
+when the compiled unit's filename ends in `package-info.java` (a
+differently-named alias compiled first collects nothing and BOTH
+spellings read empty — the Residuals corner; rev 2 added the
+association, rev 5 qualified its scope).
 
 ## Non-goals
 
@@ -234,8 +253,11 @@ the package-annotation map the type-copy loop originally missed).
 6. The escape guard is never skipped by a clean verdict (b16's
    totality tripwire).
 7. A scan capture of an alias spelling receives the group's
-   compiled verdict — state, types, AND package annotations (b20's
-   alias, error-alias, different-basename, and package-info arms).
+   compiled verdict — state, types, AND package annotations
+   (b20's alias, error-alias, different-basename, and package-info
+   arms); the package-annotation copy holds only where collection
+   runs — a differently-named alias compiled first collects nothing
+   and both spellings read empty (the Residuals corner).
 8. Distinct files declaring the same class still error (b20's
    control).
 9. Degradation rows never enter `diagnostics()` (b5).

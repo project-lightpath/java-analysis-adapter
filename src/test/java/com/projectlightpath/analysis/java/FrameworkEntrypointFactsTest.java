@@ -2,6 +2,7 @@ package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -27041,21 +27042,29 @@ final class FrameworkEntrypointFactsTest {
             + "discipline: scan-relative path + sanitized codes) for the "
             + "mirror error file; json head: "
             + errorJson.substring(0, Math.min(400, errorJson.length())));
-    // The ROW-CONTENT pin (the CR follow-up finding): the key and the
-    // file name alone would pass a row with any content — the code,
-    // the scan-relative path, and the sanitized error-code detail
-    // are the row's substance.
-    assertTrue(errorJson.contains("\"code\" : \"javac_compile_error_degraded\"")
-            && errorJson.contains(
-                "\"path\" : \"src/main/java/demo/HostB5.java\"")
-            && errorJson.contains("compiler.err.cant.resolve.location"),
-        "the degradation row's CONTENT is pinned — the diagnostic "
-            + "code, the scan-relative path, and the sanitized "
-            + "compiler-error detail; json: "
-            + errorJson.substring(
-                Math.max(0, errorJson.indexOf("javacCompileErrorDegradedFiles")),
-                Math.min(errorJson.length(),
-                    errorJson.indexOf("javacCompileErrorDegradedFiles") + 300)));
+    // The ROW-CONTENT pin (parsed, row-scoped — the CR follow-up
+    // ask): the key and the file name alone would pass a row with
+    // any content, and whole-JSON substring checks could satisfy a
+    // DIFFERENT row's fields — the expected row's code, path, and
+    // detail are asserted ON the row.
+    com.fasterxml.jackson.databind.JsonNode hostRow = null;
+    for (com.fasterxml.jackson.databind.JsonNode row
+        : new com.fasterxml.jackson.databind.ObjectMapper()
+            .readTree(errorJson)
+            .path("javacCompileErrorDegradedFiles")) {
+      if (row.path("path").asText().equals("src/main/java/demo/HostB5.java")) {
+        hostRow = row;
+        break;
+      }
+    }
+    assertNotNull(hostRow,
+        "the degradation row for HostB5 exists; json: " + errorJson);
+    assertEquals("javac_compile_error_degraded", hostRow.path("code").asText(),
+        "the row's code; row: " + hostRow);
+    assertTrue(hostRow.path("detail").asText()
+            .contains("compiler.err.cant.resolve.location"),
+        "the row's detail carries the sanitized compiler codes; row: "
+            + hostRow);
     SemanticCallFacts cleanFacts = analyze(
         AnalysisContext.Framework.QUARKUS, cleanRoot,
         List.of(metadata("quarkus-cdi-annotations")), 17);
@@ -27387,6 +27396,51 @@ final class FrameworkEntrypointFactsTest {
             null, file, "demo.ProducerB8c", "make", make.annotationBlock()),
         "the null-scanner wildcard-occurrence residual answers "
             + "textually — the degradation lane never throws");
+    // The PROVEN-FOREIGN control (the CR follow-up finding): an
+    // explicit single-type import resolving the simple name to a
+    // DIFFERENT type is provably not the ArC veto — the armed
+    // fallback must not fire. A different type with the same simple
+    // name must not veto the producer.
+    Path foreignRoot =
+        quarkusRoot("quarkus-b8c-foreign-binding/src/main/java");
+    write(foreignRoot, "io/quarkus/arc/VetoedProducer.java", """
+        package io.quarkus.arc;
+        public \u0040interface VetoedProducer { }
+        """);
+    write(foreignRoot, "foreign/VetoedProducer.java", """
+        package foreign;
+        public \u0040interface VetoedProducer { }
+        """);
+    write(foreignRoot, "demo/WidgetB8c.java", """
+        package demo;
+        public class WidgetB8c { }
+        """);
+    write(foreignRoot, "demo/ProducerB8cForeign.java", """
+        package demo;
+        import io.quarkus.arc.*;
+        import foreign.VetoedProducer;
+        public class ProducerB8cForeign {
+          \u0040VetoedProducer
+          WidgetB8c make() { return null; }
+        }
+        """);
+    SourceMetadataScanner foreignScanner = scannerFor(
+        foreignRoot, "quarkus-b8c-foreign-binding-pins", 17);
+    SourceMetadataScannerState.SourceFile foreignFile =
+        foreignScanner.files().stream()
+            .filter(f -> f.path().getFileName().toString()
+                .equals("ProducerB8cForeign.java"))
+            .findFirst().orElseThrow();
+    SourceMetadataScannerState.MethodInfo foreignMake =
+        SourceMetadataScanner.methods(foreignFile).stream()
+            .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
+    assertFalse(ArcVetoScanning.isArcVetoedProducerMethod(
+            null, foreignFile, "demo.ProducerB8cForeign", "make",
+            foreignMake.annotationBlock()),
+        "the PROVEN foreign binding does not arm the null fallback — "
+            + "the explicit single-type import owns the simple name "
+            + "(JLS 6.4.1), so the occurrence is provably not the "
+            + "ArC veto");
   }
 
   /**
@@ -27608,19 +27662,25 @@ final class FrameworkEntrypointFactsTest {
         "the degradation row fires for the dependency-gap file (the b5 "
             + "channel); json head: "
             + json.substring(0, Math.min(400, json.length())));
-    // The ROW-CONTENT pin (the CR follow-up finding): same substance as
-    // b5 — the code, the path, and the sanitized detail.
-    assertTrue(json.contains("\"code\" : \"javac_compile_error_degraded\"")
-            && json.contains(
-                "\"path\" : \"src/main/java/demo/HostB11.java\"")
-            && json.contains("compiler.err."),
-        "the degradation row's CONTENT is pinned — the diagnostic "
-            + "code, the scan-relative path, and the sanitized "
-            + "compiler-error detail; json: "
-            + json.substring(
-                Math.max(0, json.indexOf("javacCompileErrorDegradedFiles")),
-                Math.min(json.length(),
-                    json.indexOf("javacCompileErrorDegradedFiles") + 300)));
+    // The ROW-CONTENT pin (parsed, row-scoped — the CR follow-up
+    // ask): same substance as b5, asserted ON the expected row.
+    com.fasterxml.jackson.databind.JsonNode host11Row = null;
+    for (com.fasterxml.jackson.databind.JsonNode row
+        : new com.fasterxml.jackson.databind.ObjectMapper()
+            .readTree(json)
+            .path("javacCompileErrorDegradedFiles")) {
+      if (row.path("path").asText().equals("src/main/java/demo/HostB11.java")) {
+        host11Row = row;
+        break;
+      }
+    }
+    assertNotNull(host11Row,
+        "the degradation row for HostB11 exists; json: " + json);
+    assertEquals("javac_compile_error_degraded",
+        host11Row.path("code").asText(), "the row's code; row: " + host11Row);
+    assertTrue(host11Row.path("detail").asText().contains("compiler.err."),
+        "the row's detail carries the sanitized compiler codes; row: "
+            + host11Row);
   }
 
   /**

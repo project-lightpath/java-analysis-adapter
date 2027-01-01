@@ -457,11 +457,20 @@ overage is receipted in the PR body, the harness-family precedent). JDK
   the ~38 remaining are pre-existing FIXTURES whose failure mode is
   THIS slice's consult — a regression on unclamped runtimes (CR's
   round-3 attribution correction), exposed only on local JDK 21+
-  runs (no CI lane executes the battery above JDK 17). Per the
+  runs (no CI lane executes the battery above JDK 17), and they
+  therefore FAIL the design's Requirement 10 (lane-uniformity) as
+  the target stands. Per the
   PR-granularity hard-threshold rule the ~40-hunk stub sweep is a
   stop-and-escalate: the owner rules in-PR sweep versus the
   dedicated follow-up issue (the round-2 surgery is the fix
   pattern).
+- **Round-4 (mirror-001 rev 5):** the clamp degradation scoped to
+  the usable-gate consumers (the escape lift's clamp-tolerance
+  preserved in the Terminology); the package-annotation alias
+  guarantee and Requirement 7 qualified to spellings that collect;
+  the veto's armed null-fallback gains the proven-foreign-binding
+  exception (an explicit single-type import owning the simple name
+  is provably not the ArC veto — b8c's new arms pin it).
 - **The escape-battery over-determination (sabotage receipts, batch 2):**
   b6's declines hold under EVERY single-guard stash — four independent
   arms fire: the mirror consult, the always-run escape guard, the
