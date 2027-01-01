@@ -105,7 +105,7 @@ final class TargetBindingMatrixTest {
       cr59|Target|p.Base.Target|the single-level inherited member type
       cr60|ElementType|java.lang.annotation.ElementType|the on-demand import supplies
       cr61|Target|-|the owner p.Decl has an unestablishable superclass supply — the inherited member types are undecidable
-      cr62|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      cr62|Target|-|an unestablishable superclass supply
       cr63|Target|-|the owner p.Decl has an unestablishable superclass supply — the inherited member types are undecidable
       cr64|TYPE_USE|-|distinct static-on-demand claimants: [java.lang.annotation.ElementType.TYPE_USE, p.Holder.TYPE_USE]
       cr65|Target|p.Holder.Target|the single-type/single-static import supplies
@@ -200,7 +200,7 @@ final class TargetBindingMatrixTest {
       cr155|Target|-|an unfollowed supertype clause
       cr156|Target|-|an unfollowed supertype clause
       cr157|Target|p2.Mid.Target|the single-level inherited member type
-      cr158|Target|java.lang.annotation.Target|the on-demand import supplies
+      cr158|Target|-|an unfollowed supertype clause
       cr159|Target|java.lang.annotation.Target|the on-demand import supplies
       cr160|Target|-|an unfollowed supertype clause
       cr161|TYPE_USE|-|an unfollowed supertype clause
@@ -220,18 +220,22 @@ final class TargetBindingMatrixTest {
       cr175|Target|-|an unfollowed supertype clause
       cr176|Target|-|an unestablishable superclass supply
       cr177|Target|-|an unestablishable superclass supply
-      cr178|Target|-|an unfollowed supertype clause
+      cr178|Target|-|an unestablishable superclass supply
       cr179|Target|p2.Outer.Mid.Target|the single-level inherited member type
       cr180|Target|java.lang.annotation.Target|the on-demand import supplies
-      cr181|Target|java.lang.annotation.Target|the single-type/single-static import supplies
-      cr182|Target|java.lang.annotation.Target|the single-type/single-static import supplies
-      cr183|Target|-|the type parameter of p.Decl is unestablishable
-      cr184|Target|java.lang.annotation.Target|the single-type/single-static import supplies
-      cr185|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      cr181|Target|-|an unfollowed supertype clause
+      cr182|Target|-|an unestablishable superclass supply
+      cr183|Target|-|an unfollowed supertype clause
+      cr184|Target|-|an unestablishable superclass supply
+      cr185|Target|-|an unestablishable superclass supply
       cr186|Target|-|an unestablishable superclass supply
       cr187|Target|-|an unfollowed supertype clause
       cr188|Target|-|an unestablishable superclass supply
       cr189|Target|-|an unestablishable superclass supply
+      cr190|Target|-|an unfollowed supertype clause
+      cr191|Target|-|an unfollowed supertype clause
+      cr192|TYPE_USE|-|an unfollowed supertype clause
+      cr193|Target|java.lang.annotation.Target|the on-demand import supplies
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1172,10 +1176,10 @@ final class TargetBindingMatrixTest {
         probe("cr61", "Target"));
   }
 
-  /** CR62 (control): a java.lang superclass supplies no member named like the provability spellings — the single-type import still binds the real annotation (no over-abstention). */
+  /** CR62: a java.lang superclass name the scan cannot decide — a same-package `Thread` the scan never saw would bind first (JLS 6.4.1) and its inherited member could claim — the clause withholds, never the import fall-through. */
   @Test
-  void cr62JavaLangSuperclassDoesNotWithhold() throws IOException {
-    assertBinding("cr62", "Target", RESOLVED, true,
+  void cr62JavaLangSuperclassWithholds() throws IOException {
+    assertBinding("cr62", "Target", UNPROVEN, false,
         probe("cr62", "Target"));
   }
 
@@ -1987,14 +1991,14 @@ final class TargetBindingMatrixTest {
         probe("cr177", "Target"));
   }
 
-  /** CR178: an interface owner's second superinterface that no scanned file declares withholds (javac binds I.Target). */
+  /** CR178: an interface owner whose first superinterface names a JDK-supplied type abstains at the first level (a same-package `Runnable` the scan never saw would bind first, JLS 6.4.1) — the abstention preempts the sibling-clause evidence. */
   @Test
-  void cr178UnscannedSamePackageSecondSuperinterfaceWithholds() throws IOException {
+  void cr178JdkSuppliedFirstSuperinterfaceAbstainsPreemptingSiblingClause() throws IOException {
     assertBinding("cr178", "Target", UNPROVEN, false,
         probe("cr178", "Target"));
   }
 
-  /** CR183: a type parameter beside an unscanned same-package Runnable (javac binds p.Runnable.Target before the type parameter) — the guard abstains, never the type parameter. */
+  /** CR183: a type parameter beside a JDK-supplied `implements` name (a same-package `Runnable` the scan never saw would bind its member before the type parameter, the cr42 pin) — the inherited rung abstains first, never the type parameter. */
   @Test
   void cr183TypeParameterBesideUnscannedShadowingClauseWithholds() throws IOException {
     assertBinding("cr183", "Target", UNPROVEN, false,
@@ -2027,6 +2031,35 @@ final class TargetBindingMatrixTest {
   void cr189UnwalkedPackageBesideJdkNestedBinaryNameWithholds() throws IOException {
     assertBinding("cr189", "Target", UNPROVEN, false,
         probe("cr189", "Target"));
+  }
+
+  /** CR190: a JDK-supplied simple sibling-clause name (`implements Runnable`) — a same-package shadow the scan never saw would bind its inherited member first (JLS 6.4.1), so the clause withholds, never the import fall-through. */
+  @Test
+  void cr190JdkSuppliedSiblingClauseWithUnscannedShadowWithholds()
+      throws IOException {
+    assertBinding("cr190", "Target", UNPROVEN, false,
+        probe("cr190", "Target"));
+  }
+
+  /** CR191: the java.lang.annotation twin — `implements Retention` beside an explicit on-demand java.lang.annotation import; a same-package `Retention` the scan never saw would bind first, so the clause withholds. */
+  @Test
+  void cr191JdkSuppliedAnnotationNamedClauseWithholds() throws IOException {
+    assertBinding("cr191", "Target", UNPROVEN, false,
+        probe("cr191", "Target"));
+  }
+
+  /** CR192: the field-lane pin of cr190 — a JDK-supplied `implements` name withholds the inherited FIELDS too (an unscanned shadow could declare the constant), never the static-import fall-through. */
+  @Test
+  void cr192JdkSuppliedSiblingClauseFieldLaneWithholds() throws IOException {
+    assertBinding("cr192", "TYPE_USE", UNPROVEN, false,
+        probe("cr192", "TYPE_USE"));
+  }
+
+  /** CR193 (control): a WALKED same-package `Runnable` declaring nothing and naming no supertype — the same-package rung resolves it, so the real annotation still binds (no over-abstention). */
+  @Test
+  void cr193WalkedSamePackageJdkNamedClaimantResolves() throws IOException {
+    assertBinding("cr193", "Target", RESOLVED, true,
+        probe("cr193", "Target"));
   }
 
   // ------------------------------------------------------------------
@@ -2085,17 +2118,17 @@ final class TargetBindingMatrixTest {
         Arguments.of("m15", "TYPE_USE", RESOLVED, false),
         Arguments.of("m16", "TYPE_USE", RESOLVED, true),
         Arguments.of("cr157", "Target", RESOLVED, false),
-        Arguments.of("cr158", "Target", RESOLVED, true),
+        Arguments.of("cr158", "Target", UNPROVEN, false),
         Arguments.of("cr159", "Target", RESOLVED, true),
         Arguments.of("cr164", "Target", RESOLVED, true),
         Arguments.of("cr165", "Target", RESOLVED, false),
         Arguments.of("cr168", "Target", RESOLVED, false),
         Arguments.of("cr179", "Target", RESOLVED, false),
         Arguments.of("cr180", "Target", RESOLVED, true),
-        Arguments.of("cr181", "Target", RESOLVED, true),
-        Arguments.of("cr182", "Target", RESOLVED, true),
-        Arguments.of("cr184", "Target", RESOLVED, true),
-        Arguments.of("cr185", "Target", RESOLVED, true),
+        Arguments.of("cr181", "Target", UNPROVEN, false),
+        Arguments.of("cr182", "Target", UNPROVEN, false),
+        Arguments.of("cr184", "Target", UNPROVEN, false),
+        Arguments.of("cr185", "Target", UNPROVEN, false),
         Arguments.of("t03", "TYPE_USE", RESOLVED, true),
         Arguments.of("t11", "TYPE_USE", RESOLVED, true));
   }
