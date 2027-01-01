@@ -38,7 +38,7 @@ inherited member claims the spelling. False DEFINITE on valid input:
 | R2 | Explicit JDK spellings keep their sound decided absence: a single-type import naming a JDK type (single-type beats same-package, JLS 6.4.1) and a package-qualified `java.lang`/`java.lang.annotation` FQN both keep the JDK marker path (`noneForJdk`, `resolvedByFqn`). |
 | R3 | `jdkSuppliesOnDemand` survives only as a withhold at its two remaining call sites: the qualified lead (`qualifiedSuperclass`) and the walked-claimant ambiguity (`onDemandSuperclass`). Its decided-absence role is gone; the javadoc says so. |
 | R4 | The use/type lane (`TargetBindingSources.plainOnDemandSupply`'s `java.lang.annotation` arm, `samePackageClaim`'s fall-through) is untouched — owner-receipted residual class. |
-| R5 | Flips sanctioned by this plan (each minted RED first): cr158, cr181, cr182, cr184, cr185 → UNPROVEN, evidence "an unestablishable superclass supply". No other pinned cell moves: cr108-cr110 (walked claimant beside a JDK competitor), cr159 (walked interface), cr164/cr165/cr170/cr179/cr180 (walked chains and claims) are resolved before the touched arm. The RED run's failure list must equal the new cells plus exactly these five. |
+| R5 | Flips sanctioned by this plan (each minted RED first; the set is mechanism-derived — every fixture whose SIMPLE clause name is JDK-supplied and reaches NONE — not evidence-string-derived; the round-1 adversarial review walked the CONTRACT table): cr62, cr158, cr181, cr182, cr184, cr185 → UNPROVEN, evidence "an unestablishable superclass supply"; cr178, cr183 keep UNPROVEN but their evidence moves to the same phrase (the first-level abstention preempts the sibling-clause and type-parameter evidence; the interleave runs the inherited rung first). No other pinned cell moves: cr75/cr88 (the JDK marker via an explicit `import java.lang.Thread`/FQN — R2), cr107-cr110 (walked claimant / :506 ambiguity), cr159/cr164/cr180 (qualified clause names bypass the simple-name arm), cr170 (`namesSupertype` only), cr140/cr141, cr186-cr189 (`$` names fail the nesting check) are resolved before the touched arm. The RED run's failure list must equal the 8 flipped rows plus the 4 new cells — 12, verified not asserted. |
 
 ## Design
 
@@ -46,17 +46,21 @@ inherited member claims the spelling. False DEFINITE on valid input:
   `&& !jdkSuppliesOnDemand(unit, name)` so NONE always abstains, with
   a rule-stating comment (same-package membership is unprovable; no
   issue refs in src per the saga gate).
-- REFACTOR (behavior-identical, probe-receipted per hunk): under R1
-  the `!jdkSuppliesOnDemand` exemption in
-  `onDemandSupplierWithholds`'s unwalked-package branch and the
-  a-priori unwalked `java.lang`/`java.lang.annotation` arm above it
-  are behavior-dead (every NONE path abstains at `superclassFactsOf`;
-  a walked user file in those packages still rides the walked arm) —
-  remove both, re-derive the `TargetBindingInheritedRungs` lint rows
-  if metrics move, and rewrite the stale-prose sites naming the
-  exemption (the `jdkSuppliesOnDemand` javadoc, the `onDemandSuperclass`
-  javadoc, the inline ambiguity comment, the `SuperclassResolution`
-  javadoc line about the JDK marker).
+- REFACTOR (behavior-identical, probe-receipted per hunk): under R1 the
+  `!jdkSuppliesOnDemand` exemption in `onDemandSupplierWithholds`'s
+  unwalked-package branch is behavior-dead — the qualified-lead consult
+  mirrors it at `qualifiedSuperclass`'s JDK-supply withhold, and the
+  simple-name path abstains at `superclassFactsOf` either way — remove
+  it. The a-priori unwalked `java.lang`/`java.lang.annotation` arm
+  above it STAYS: it is live for qualified supertypes
+  (`import java.lang.annotation.*; class Decl extends p2.Empty`
+  resolves the lead through the same consult — removing the arm would
+  withholds the lead and flip ~20 qualified-supertype cells, cr159
+  among them; round-1 review HIGH-4). Rewrite the stale-prose sites
+  naming the exemption (the `jdkSuppliesOnDemand` javadoc, the
+  `onDemandSuperclass` javadoc, the inline ambiguity comment, the
+  `SuperclassResolution` javadoc line about the JDK marker); re-derive
+  the `TargetBindingInheritedRungs` lint rows if metrics move.
 - The four probed shapes' fixtures (inhA/inhB/useA/walkA) live in
   `483probe/` outside the tree; the repo cells cr190/cr191 copy
   inhA/inhB verbatim (scanned tree only — the shadow stays unscanned
@@ -66,10 +70,10 @@ inherited member claims the spelling. False DEFINITE on valid input:
 
 | cell | shape | expected |
 |------|-------|----------|
-| cr190 | `abstract class Decl implements Runnable`, on-demand real annotation import; unscanned same-package `Runnable` carries the decoy | UNPROVEN |
-| cr191 | `abstract class Decl implements Retention` + `import java.lang.annotation.*`; unscanned same-package `Retention` carries the decoy | UNPROVEN |
-| cr192 | field-lane pin of cr190 (spelling TYPE_USE) | UNPROVEN |
-| cr193 | negative control: WALKED same-package `Runnable` declaring nothing, naming no supertype → the same-package rung resolves it; the real annotation binds | RESOLVED real |
+| cr190 | `abstract class Decl implements Runnable`, on-demand real annotation import; unscanned same-package `Runnable` carries the decoy. Resolver-wise a near-duplicate of post-flip cr158 (same rung, same evidence); kept because its `need = "x"` use forces the decoy arm for the javac WITH/WITHOUT receipt (round-1 review LOW-7) | UNPROVEN |
+| cr191 | `abstract class Decl implements Retention` + `import java.lang.annotation.*`; unscanned same-package `Retention` carries the decoy — the `java.lang.annotation` arm of `jdkSuppliesOnDemand` | UNPROVEN |
+| cr192 | field-lane pin of cr190 (spelling TYPE_USE); javac-invalid by nature per the cr161 precedent | UNPROVEN |
+| cr193 | negative control: WALKED same-package `Runnable` declaring nothing, naming no supertype → the same-package rung resolves it; the real annotation binds (javac exit 0 receipted, 483probe/cr193) | RESOLVED real |
 
 Fixture convention (PLAN-470's): the decoy `Target` declares
 `String need()`; `@Target(value = ElementType.TYPE_USE, need = "x")`
@@ -82,19 +86,24 @@ real annotation. CONTRACT rows accompany each cell.
 | mutant | killed by |
 |--------|-----------|
 | `jdkSuppliesOnDemand` still consulted at `superclassFactsOf` (the old condition restored) | cr190, cr191, cr192 |
-| withhold extends to a WALKED same-package claimant (over-withhold) | cr193, cr159 |
+| withhold extends to a WALKED same-package claimant (over-withhold) | cr193 alone — cr159's claimant arrives via `resolvedByFqn`, not the same-package rung (round-1 review LOW-6) |
 | annotation arm of `jdkSuppliesOnDemand` dropped (java.lang-only) | cr191 |
-| explicit JDK FQN / single-type-import JDK marker abstains (over-withhold) | cr181, cr182 post-flip |
+| explicit JDK marker abstains (over-withhold on `noneForJdk`/`resolvedByFqn`) | cr75, cr88 — they resolve through the marker's fall-through; cr181/cr182 cannot kill (post-flip they withhold at the inherited rung before reaching the marker; round-1 review MED-5) |
 
 ## Probes (run before the push, never by inspection)
 
-1. RED census: exactly cr158, cr181, cr182, cr184, cr185 plus the new
-   cells fail on the pre-GREEN tree; the count is verified, not asserted.
+1. RED census: exactly cr62, cr158, cr178, cr181, cr182, cr183, cr184,
+   cr185 plus the four new cells fail on the pre-GREEN tree — 12; the
+   count is verified, not asserted.
 2. javac 17.0.21.1 `--release 17 -proc:none -Xlint:none` on cr190,
-   cr191, cr193 fixtures with and without the shadow.
-3. The REFACTOR commit's behavior-neutrality: resolver probe over
-   cr158-family shapes and a walked split-package `java.lang.annotation`
-   user file before/after the dead-arm removal.
+   cr191, cr193 fixtures with and without the shadow (cr190/cr191
+   receipted at 483probe/inhA,inhB; cr193 at 483probe/cr193).
+3. The REFACTOR commit's behavior-neutrality, scoped to the :554
+   exemption removal only (the a-priori arm stays): resolver probe
+   over the cr181/cr182 shapes (unwalked q.* beside a JDK-supplied
+   clause name — both routes produce the same UNPROVEN binding and
+   evidence) and the cr159 qualified shape (a-priori arm live —
+   outcome unchanged).
 4. Boundary: interface owner (`interface Decl extends Annotation`) is
    cr184/cr185 (flipped); enum/record owners follow cr155/cr156's
    sibling-clause route — one probe each that the flip reaches them
