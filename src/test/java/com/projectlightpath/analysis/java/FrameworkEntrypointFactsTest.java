@@ -26183,8 +26183,8 @@ final class FrameworkEntrypointFactsTest {
             .filter(item -> item.caller().contains("Inner352#setValue")).count(),
         "a genuine nested METHOD still mints through the wildcard "
             + "arbiter; facts: " + injections);
-    assertTrue(injections.stream()
-            .filter(item -> item.caller().contains("Inner352c#Inner352c")).count() == 1,
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Inner352c#Inner352c")).count(),
         "the REGISTRY path mints the nested constructor unchanged, "
             + "exactly once (explicit import; the K119 registry-only "
             + "ruling and the round-1 k345 double-mint receipt). A "
