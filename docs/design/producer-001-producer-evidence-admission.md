@@ -82,10 +82,16 @@ import path in force at the occurrence:
   shadow, same-CU top-level, inherited, same-package, static-import,
   foreign single-type).
 - **Canonical single-type-import path**: member, same-CU top-level,
-  and inherited conjuncts only — a same-package or single-static
-  shadow beside a single-type import is a compile-time conflict, and
-  the consult does not model compile-conflict shapes as shadows (the
-  §11.2 record).
+  and inherited conjuncts only. A same-package namesake in another
+  compilation unit is shadowed BY the import (JLS 6.4.1), so that
+  conjunct cannot fire on this path — the coexistence is valid
+  compiling input and an acceptance cell pins the canonical spelling
+  PROVEN under it (javac-probed under 17.0.21: `import q.B` beside
+  `p.B` compiles and resolves to the imported type). A single-static
+  import of a namesake beside a single-type import IS a compile-time
+  error (javac-probed: "a type with the same simple name is already
+  defined by the single-type-import"), and the consult does not model
+  compile-conflict shapes as shadows (the §11.2 record).
 
 No admit arm skips a conjunct its path requires. The conjunct set is
 enumerated per path in the plan of each slice and probed per
@@ -192,6 +198,8 @@ Derived from the design, as consequences:
 The lane's cells (k182b, k190, k203/k203u, k346/k347, k351 family,
 k352, k353 family, k356/k357, and the witness-channel cells) pin
 these requirements by method name, per the frozen reference tree's
-behaviors and assertion targets. Each slice's plan enumerates its
+behaviors and assertion targets — including the canonical-path
+same-package coexistence cell (valid input: the single-type import
+shadows the same-package namesake, PROVEN, never SHADOWED). Each slice's plan enumerates its
 cells with the failure mode named; probes receipt directions, and no
 "bounded by contrivedness" claim lands without its probe receipt.
