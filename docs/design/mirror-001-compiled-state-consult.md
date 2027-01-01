@@ -26,6 +26,11 @@ conventions-001, conventions-002
   pinned JDK 17 lanes AND on an unclamped JDK 21+ runtime); the
   acceptance table gains the veto no-occurrence control, the k-family
   lane-uniform rows, and the package-info alias arm.
+- rev 3 (2026-01-01): Open questions gains the battery-wide
+  lane-uniformity inventory (the empirical JDK-25 sweep: 43 cells,
+  five closed in this slice, the owner ruling on the ~38 remaining)
+  and the packageAnnotations accessor's non-fenced status;
+  Residuals gains the differently-named package-info alias corner.
 
 ## Context
 
@@ -276,6 +281,25 @@ unless a row names its own battery.
   lane. Needs an owner ruling on whether CI gains a macOS lane.
 - The sibling surfaces' closure order (the Non-goals list) — the
   follow-up ticket's sequencing.
+- **The battery-wide lane-uniformity inventory (rev 3):** Requirement
+  10 states the target battery-wide; the empirical JDK-25 sweep
+  (2027-01-01, the full FEFT battery) enumerates 43 cells whose
+  fixtures import unresolvable annotation types and whose
+  positive admits die on an unclamped runtime (the same
+  COMPILED_ERRORS wholesale-decline the round-2 cells hit). The
+  five cells the CR round named are lane-uniform in this slice; the
+  remaining ~38 are pre-existing fixtures whose lane dependence
+  predates the consult (their admits passed on every runtime
+  pre-Phase-B only because no consult existed). **Owner ruling
+  needed: a dedicated follow-up issue for the 38-cell stub sweep
+  (the fix pattern is the round-2 surgery) versus in-PR churn.**
+  The default per the PR-granularity rules is the follow-up issue.
+- **The packageAnnotations accessor is not fence-gated:** it reads
+  the build-time capture without a digest comparison (unlike
+  `compiledStateOf`). Latent today — no production consumer — but
+  any future consult consuming package annotations (the planned
+  package-level `@Vetoed` consumer) must add its own gate or accept
+  the TOCTOU hole. Owner ruling rides that consumer's slice.
 
 ## Residuals
 
@@ -292,6 +316,13 @@ unless a row names its own battery.
   `jakarta` stub) — breaks only when #356 wires the consumer.
 - The k351 release-21 cells' hypothetical JDK≥21 exposure — no CI
   lane executes that battery above JDK 17 (pom-verified).
+- The differently-named package-info alias corner: a `b/Other.java`
+  symlink to `z/package-info.java` compiles under the
+  non-package-info spelling and the annotation collection never
+  fires — BOTH spellings read empty. No production consumer exists;
+  the corner rides the package-annotations consumer's slice.
+- The 43-cell lane-uniformity inventory beyond the five named cells
+  — see Open questions (the owner ruling pending).
 - `JavacRegistrationCallSiteResolver.TextSource` — the pre-existing
   sibling exposed to both the name-compatibility and alias classes;
   out of this slice's diff, follow-up candidate.

@@ -18953,16 +18953,10 @@ final class FrameworkEntrypointFactsTest {
     // The in-scan stubs resolve every imported annotation type (the
     // lane-uniformity fix): the admits hold on the clamped JDK-17
     // lanes AND on an unclamped runtime — a COMPILED_ERRORS verdict
-    // would decline them through the wholesale-decline consult.
-    writeJakartaStubs(root);
-    write(root, "jakarta/annotation/Resource.java", """
-        package jakarta.annotation;
-        public \u0040interface Resource { }
-        """);
-    write(root, "org/springframework/beans/factory/annotation/Autowired.java", """
-        package org.springframework.beans.factory.annotation;
-        public \u0040interface Autowired { }
-        """);
+    // would decline them through the wholesale-decline consult. The
+    // shared helper (not a local stub) so the Resource element shape
+    // stays identical across every fixture that writes one.
+    writeSpringJakartaStubs(root);
     write(root, "demo/Widget222.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -28223,9 +28217,9 @@ final class FrameworkEntrypointFactsTest {
    * reported the duplicate class), and the fence's object-identity
    * units inherited that parse-twice behavior. Post-dedup: one parse,
    * every alias keeps its membership and the full snapshot
-   * association — errors AND file-swapped declared types included,
-   * so no alias spelling can read a false CLEAN or lose a shadow the
-   * first spelling sees. The walk order's one load-bearing
+   * association — errors AND file-swapped declared types AND the
+   * same-basename package annotations included, so no alias spelling
+   * can read a false CLEAN or lose a shadow the first spelling sees. The walk order's one load-bearing
    * consequence: the FIRST spelling's name-compatibility governs the
    * unit (immaterial for same-basename aliases; pinned by the
    * different-basename arm below). The DISTINCT-FILES control still
@@ -28310,9 +28304,11 @@ final class FrameworkEntrypointFactsTest {
             + "its real file compiled — the spelling never "
             + "manufactures its own verdict; codes: "
             + diffMirror.errorCodesFor(barAlias));
-    // The PACKAGE-INFO alias: a symlinked package-info spelling
-    // returns the SAME annotations as the compiled path (one result
-    // per unit, every spelling).
+    // The PACKAGE-INFO alias: a same-basename symlinked
+    // package-info spelling returns the SAME annotations as the
+    // compiled path (one result per unit, every same-basename
+    // spelling — the differently-named corner is documented at the
+    // collection site).
     Path pkgRoot =
         quarkusRoot("quarkus-b20-package-info-alias/src/main/java");
     write(pkgRoot, "com/example/Marker.java", """
@@ -28334,6 +28330,13 @@ final class FrameworkEntrypointFactsTest {
         pkgMirror.packageAnnotations(pkgAlias),
         "the symlinked package-info alias returns the compiled "
             + "path's annotations");
+    assertEquals(JavacSourceSymbolIndex.CompiledState.COMPILED_CLEAN,
+        pkgMirror.compiledStateOf(pkgAlias,
+            java.nio.file.Files.readString(pkgAlias)),
+        "the package-info descriptor unit's alias spelling carries "
+            + "membership and the compiled snapshot's digest — the "
+            + "fence holds for the descriptor shape too; codes: "
+            + pkgMirror.errorCodesFor(pkgAlias));
     // The DISTINCT-FILES control: two real files declaring the SAME
     // class still parse twice and produce the duplicate-class error.
     Path dupRoot =

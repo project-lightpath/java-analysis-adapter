@@ -131,7 +131,8 @@ final class JavacSnapshotSupport {
    * The canonical file key for the alias dedup: {@code toRealPath()}
    * when the target is reachable, the normalized walk key otherwise.
    * Resolved ONCE per walk key BEFORE the compile — the single
-   * grouping input to both alias associations. The fallback keys a
+   * grouping input to every alias association (the error rows, the
+   * file-swapped types, and the package annotations). The fallback keys a
    * vanishing target with its own walk spelling: the spellings then
    * parse twice and javac reports the duplicate class — decline-safe,
    * never a false CLEAN. A first-spelling read that fails entirely

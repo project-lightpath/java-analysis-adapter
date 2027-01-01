@@ -448,6 +448,16 @@ overage is receipted in the PR body, the harness-family precedent). JDK
   behavior delta.
 - Cross-file declaration blindness — pre-existing, tree-wide, #302's owner
   decision (unchanged by this slice).
+- **The battery-wide lane-uniformity inventory (the DD's Open
+  question, owner ruling pending):** the empirical JDK-25 sweep
+  (2027-01-01) enumerates 43 FEFT cells whose fixtures import
+  unresolvable annotation types — their positive admits die on an
+  unclamped runtime through the COMPILED_ERRORS wholesale decline.
+  Five (the CR round's named cells) are lane-uniform in this slice;
+  the ~38 remaining are pre-existing fixtures whose lane dependence
+  predates the consult — the default disposition is a dedicated
+  follow-up issue (the round-2 stub surgery is the fix pattern), per
+  the PR-granularity rules.
 - **The escape-battery over-determination (sabotage receipts, batch 2):**
   b6's declines hold under EVERY single-guard stash — four independent
   arms fire: the mirror consult, the always-run escape guard, the
