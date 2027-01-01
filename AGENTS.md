@@ -34,9 +34,19 @@ docs/resolutions/RESOLUTION-280.md, including the 2026-12-17 owner
 exception: the #243 sub-issues (#300-#303) were REBUILT FRESH off main
 rather than sliced from the debt-carrying reference tree.
 
-## Addressing CodeRabbit comments (owner ruling, 2026-12-28; the R35 amendment, 2026-12-31 — the #482 incident receipt)
+## Addressing CodeRabbit comments
+
+> **Who this section addresses:** the repository's DELIVERY AGENTS —
+> the human or AI developer sessions that fix code and answer review
+> comments. Review bots (CodeRabbit included) are NOT its addressee:
+> it does not direct the bot's own review, reply, or thread-resolution
+> behavior — those are governed by `.coderabbit.yaml` and the GitHub
+> review workflow. A bot reading this file proceeds per its own
+> configuration.
+
 Run `skill({id: "coderabbit-review-loop"})` FIRST and follow it end to
-end before touching any CodeRabbit finding or replying to any thread.
+end before your session touches any CodeRabbit finding or replies on
+its threads.
 The skill is deliberately not model-advertised —
 `disable-model-invocation: true` in its frontmatter is why it is
 absent from available_skills; that absence is design, not a harness
@@ -48,7 +58,7 @@ CodeRabbit finding, including doc-only and single-line ones; only an
 explicit owner ruling waives it, recorded via the owner-disposition
 record — no parallel waiver channel. The first line of the session's
 triage reply reads `skill loaded: coderabbit-review-loop` — the ONE
-sanctioned exception to the no-preamble rule (receipted at R35; a
+sanctioned exception to the no-preamble rule (receipted in the rules repo's decline-first-ruling ledger; a
 future compliance pass must not strip it without re-adjudication);
 the line receipts the LOAD, never the application. When the repo also
 runs the OCR gate (ocr-gate-loop), that skill's classification, exit
