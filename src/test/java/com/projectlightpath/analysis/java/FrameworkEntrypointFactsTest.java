@@ -26702,7 +26702,8 @@ final class FrameworkEntrypointFactsTest {
     org.junit.jupiter.api.Assumptions.assumeTrue(probeCompiler != null,
         "system compiler absent (JRE-only host) — the compile probe "
             + "degrades to the Temurin 17.0.21.1 scratch receipt");
-    java.io.StringWriter probeDiagnostics = new java.io.StringWriter();
+    java.io.ByteArrayOutputStream probeDiagnostics =
+        new java.io.ByteArrayOutputStream();
     assertEquals(0, probeCompiler.run(
             null, probeDiagnostics, probeDiagnostics, "--release", "17",
             "-d", probeClasses.toString(),
