@@ -107,6 +107,11 @@ javac-first precedent this doctrine generalizes), PR #269's ~18 review rounds
   Properties acceptance gated (fallback pass + descriptor qualifier),
   and the Residuals row split attribute-present/attribute-absent
   (pull 500).
+- rev 17 (2027-01-01): round-9c — the divergence pins carry each
+  pin's direction (raw-bean/Properties abstain; the attribute-answer
+  answers from the attribute), and the Properties qualifier gate
+  scoped to Map-INTERFACE descriptors (a concrete Map class is
+  non-multiple — the retry runs unqualified) (pull 500).
 
 ## Context
 
@@ -391,10 +396,13 @@ Spring 5.3.31 paths used for what each actually covers:
   `Map<Object, Object>` type (verified 5.3.31
   `GenericTypeAwareAutowireCandidateResolver` — "pragmatically also
   java.util.Properties to any Map"; the acceptance is gated to the
-  fallback pass AND to descriptors carrying a qualifier — the retry
-  runs only when the descriptor is non-multiple or
-  `hasQualifier(descriptor)`, and a Map descriptor is always
-  multiple, so a qualifier is required); each divergence abstains and
+  fallback pass AND, for a Map-INTERFACE descriptor, to a qualifier —
+  the retry runs only when the descriptor is non-multiple or
+  `hasQualifier(descriptor)`, and a Map-interface descriptor is
+  always multiple, so a qualifier is required there; a descriptor
+  whose declared type is a CONCRETE Map implementation class
+  (`Properties`, `Hashtable`, ...) is NOT multiple, so the fallback
+  retry runs without a qualifier there); each divergence abstains and
   records a limitation unless the selection outcome can be established
   without initialization (the acceptance cells' raw-bean-strictness
   pin, extended to the Properties shape).
@@ -583,9 +591,10 @@ Derived from the design, as consequences:
 Rule E's H36–H86 family re-pinned as characterization of delegated behavior;
 the divergence pins (isTypeMatch raw-bean strictness and the
 Properties-to-any-Map fallback acceptance — qualifier-gated —
-vs the autowiring path; the attribute-answer-vs-live-callback
-divergence over existing FactoryBean singletons
-— the abstention direction); the non-initialization pin's positive and
+vs the autowiring path — the abstention direction; the
+attribute-answer-vs-live-callback divergence over existing
+FactoryBean singletons — the answer-from-attribute direction,
+with its limitation record); the non-initialization pin's positive and
 negative arms; the vacuum-fallback abstention records; the qualifier
 custom-resolver cell; the CGLIB `getUserClass` walk including #391's
 Object-reached corpus cell; the Jackson envelope equivalence cells
