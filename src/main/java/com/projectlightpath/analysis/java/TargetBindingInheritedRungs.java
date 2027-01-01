@@ -580,7 +580,8 @@ final class TargetBindingInheritedRungs {
     Class<?> type = Class.forName(Object.class.getModule(),
         packageName + "." + simpleName);
     return type != null
-        && java.lang.reflect.Modifier.isPublic(type.getModifiers());
+        && java.lang.reflect.Modifier.isPublic(type.getModifiers())
+        && type.getEnclosingClass() == null;
   }
 
   /**
