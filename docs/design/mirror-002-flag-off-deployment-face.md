@@ -43,6 +43,11 @@ precedent
   discipline (a rev-4 extension: the capture returns to the caller,
   the lifecycle field stays lifecycle-owned) and the
   restore-then-check post-lifecycle self-check.
+- rev 5 (2027-01-01): the round-2 clarification — the opt-out
+  contract's byte-identity is the Terminology's two halves; rendering
+  formatting is lane-neutral (the same writer renders both lanes), so
+  the whole-output golden the round demanded stays rejected (the
+  Alternatives entry — a golden pins unrelated rendering churn).
 
 ## Context
 
@@ -97,7 +102,11 @@ Flag-off is not a degraded flag-on: the mirror never builds, every
 consult answers from its absent-mirror lane, and the adapter's output
 is byte-identical to the textual baseline (DD-001's accepted
 consequence — a deployment that opts out keeps today's behavior
-exactly). Four consequences, each pinned:
+exactly). Byte-identity here is the Terminology's two halves — no key
+gained, no fact lost; rendering formatting (whitespace, field order)
+is lane-neutral — the same writer renders both lanes, so a formatting
+change is never a flag-off defect, and the face pins no golden. Four
+consequences, each pinned:
 
 1. An error-shaped file (an undefined symbol beside a wildcard
    `@Inject`) MINTS through the textual path — flag-on's wholesale
