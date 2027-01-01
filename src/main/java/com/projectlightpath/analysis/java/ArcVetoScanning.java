@@ -189,6 +189,57 @@ final class ArcVetoScanning {
                         occurrence.source()).equals("VetoedProducer"))))) {
       return true;
     }
+    // The veto site consults the compiled state ITSELF, BEFORE the
+    // shared predicate: the shared boolean DECLINES on a
+    // COMPILED_ERRORS file, and consuming that decline here would
+    // DISARM the veto and keep a wildcard-dependent producer fact on
+    // an un-compilable file (the false-DEFINITE class). At the veto
+    // site COMPILED_ERRORS means the producer fact's wildcard
+    // dependence is UNPROVABLE — the veto stays ARMED; the underlying
+    // producer fact degrades, never keeps the DEFINITE. NOT_COMPILED
+    // / an unusable mirror falls through to the shared predicate
+    // (degradation: today's behavior). A NULL scanner is the
+    // degradation call shape TOO: null maps to NOT_COMPILED at the
+    // seam, the canonical/qualified occurrence arms above still run
+    // first (b8b's shapes), and the WILDCARD-occurrence residual is
+    // CLOSED fail-closed below — the ARMED veto, never the shared
+    // predicate's null decline. This arm sits BEFORE the
+    // shared predicate's own WILDCARD occurrence short-circuit (the
+    // canonical/qualified occurrence arms above it still run first),
+    // so a COMPILED_ERRORS file with NO wildcard @VetoedProducer
+    // occurrence ALSO vetoes (over-veto — the safe direction: an armed
+    // veto abstains evidence, never fabricates a DEFINITE); a caller
+    // with a no-occurrence short-circuit must keep it AHEAD of this
+    // consult.
+    JavacSourceSymbolIndex.CompiledState mirrorState =
+        MintArbitration.mirrorCompiledStateOf(scanner, file);
+    if (mirrorState == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS) {
+      return true;
+    }
+    // A NULL scanner arms the veto ONLY on the wildcard-occurrence
+    // shape (fail-closed: a lost genuine veto fabricates a bean —
+    // the vetoDeclinedByUnresolvedRoot direction), EXCEPT where an
+    // explicit single-type import PROVES the binding foreign (JLS
+    // 6.4.1: single-type beats on-demand, read through the guard
+    // family's own loose import grammar): a different type with the
+    // same simple name must not veto the producer, and only an
+    // unprovable wildcard binding stays armed. The shared predicate
+    // declines on null (the m2e twin's contract), which would
+    // DISARM a veto whose evidence is merely unprovable; the
+    // no-occurrence and canonical/qualified shapes answered above
+    // (b8b's pins) — these are the b8c pins.
+    if (scanner == null) {
+      if (MintArbitration.explicitForeignImportPresent(
+              file, "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES)) {
+        return false;
+      }
+      if (SourceMetadataScanner.annotationOccurrences(block, "VetoedProducer")
+              .stream()
+              .anyMatch(occurrence -> SourceMetadataScanner.annotationType(
+                  occurrence.source()).equals("VetoedProducer"))) {
+        return true;
+      }
+    }
     return MintArbitration.wildcardSimpleNameAdmitted(
         scanner, file, owner, memberName, "method", block,
         "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES);

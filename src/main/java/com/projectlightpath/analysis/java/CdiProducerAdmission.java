@@ -84,6 +84,25 @@ final class CdiProducerAdmission {
         || (scanner != null && ownerTypeName != null
             && InheritedMemberNames.inheritedMemberTypeNames(
                 scanner, file, ownerTypeName, true).contains("Produces"));
+    // The wildcard arm's compiled-state consult:
+    // a simple @Produces bound through the ON-DEMAND import is
+    // wildcard-dependent evidence, so a COMPILED_ERRORS file declines
+    // the WILDCARD arm wholesale (the same DD-001 decline the injection
+    // mint applies); an EXPLICIT canonical import is provable textually
+    // and stays UNGATED (the QUALIFIED contains arm above is ungated
+    // for the same reason). COMPILED_CLEAN skips ONLY the
+    // malformed-import guard conjunct (the arbiter's skip-set);
+    // NOT_COMPILED (flag-off, mirror-unavailable, buildFailed,
+    // releaseClamped — the usable gate via mirrorCompiledStateOf)
+    // degrades to today's textual behavior. Per-FILE, never
+    // scan-global. A null scanner (the degradation call shape) maps
+    // to NOT_COMPILED AT THE SEAM itself (MintArbitration
+    // .mirrorCompiledStateOf's first branch — one mapping, one
+    // owner).
+    JavacSourceSymbolIndex.CompiledState mirrorState =
+        MintArbitration.mirrorCompiledStateOf(scanner, file);
+    boolean mirrorClean =
+        mirrorState == JavacSourceSymbolIndex.CompiledState.COMPILED_CLEAN;
     // The occurrence search reads
     // the RAW block — a nested VALUE occurrence `@Carrier(@Produces)`
     // armed the admit (the K127h class). Mask the annotation arguments
@@ -158,7 +177,13 @@ final class CdiProducerAdmission {
                 // bounded parsers DROPPED (a malformed body, or an
                 // unterminated line at EOF) is never proof the simple
                 // Produces is unshadowed — decline the admit.
-                && !MintArbitration.unparsedImportMentions(scanner, file, "Produces")
+                // DEGRADATION LAYER (the arbiter's
+                // skip-set): skipped on a COMPILED_CLEAN
+                // mirror verdict — javac parsed the file; consulted
+                // only when that verdict is unavailable (flag-off,
+                // mirror-unavailable, NOT_COMPILED).
+                && (mirrorClean
+                    || !MintArbitration.unparsedImportMentions(scanner, file, "Produces"))
                 // DECLINE CORRECTION: the WILDCARD-DEPENDENT
                 // admit declines on an escape-bearing requesting file —
                 // the BLANKET view, mirroring the arbiter's own
@@ -226,7 +251,16 @@ final class CdiProducerAdmission {
                                       simpleProducesCount(maskedBlock)))
                         || scanner == null
                         || !scanner.importedTypes("Produces", file)
-                            .isEmpty())));
+                            .isEmpty()))
+                // The wildcard-dependent admit declines wholesale on a
+                // COMPILED_ERRORS file (the explicit-import admit is
+                // provable and stays ungated — the same inline
+                // dependency shape as the escape conjunct above).
+                && !(mirrorState
+                         == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS
+                     && wildcardCdiImporter
+                     && !SourceMetadataScannerTextLayer05
+                         .explicitCdiProducerImport(file)));
   }
 
   /**
