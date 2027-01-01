@@ -20,6 +20,9 @@ and binding-002 (the first docs named under this convention)
   (the sealed-admission area: the production-code core) (pull 478).
 - rev 5 (2026-12-31): the numbering ledger gains `admission` 002
   (the sealed-admission extension for non-compiling input) (pull 481).
+- rev 6 (2027-01-01): the numbering ledger gains `producer` 001 (the
+  producer-evidence admission and qualified-canonical consult — the
+  243-C/D lane).
 
 ## The format
 
@@ -101,5 +104,7 @@ successors follow this format.
   input).
 - `binding`: 001 (the supplier rule family), 002 (the
   whole-argument-list validator + verdict).
+- `producer`: 001 (the producer-evidence admission and the
+  qualified-canonical consult, the 243-C/D lane).
 - `conventions`: 001 (this document), 002 (the design-doc
   template).
