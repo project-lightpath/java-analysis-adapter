@@ -148,6 +148,9 @@ cell just to arm the mutant is scope growth.
   unchanged here.
 - Recall cost of R1 (accepted by the owner ruling): an owner whose
   clause names a JDK top-level type (`Runnable`, `Thread`, `Exception`,
-  `Annotation`, …) withholds the inherited rung — cr62, cr158, cr178,
+  `Annotation`, …) by its SIMPLE name with no walked supplier withholds
+  the inherited rung — explicit single-type imports and qualified
+  java.lang spellings keep their decided absence (R2), and a walked
+  same-package claimant resolves (cr193). Cells cr62, cr158, cr178,
   cr181, cr182, cr183, cr184, cr185 pin the new abstention (cr178/cr183
-  evidence-only); cr193 pins the walked bound.
+  evidence-only); cr75/cr88 pin the explicit-import bound.

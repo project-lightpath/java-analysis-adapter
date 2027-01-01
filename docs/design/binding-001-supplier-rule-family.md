@@ -161,11 +161,16 @@ member-type and field rungs share this decision (cells cr151-cr193).
 
 An owner whose supertype clause names a JDK top-level type
 (`Runnable`, `Thread`, `Exception`, `Annotation`, …) abstains at the
-inherited rung: the same-package membership the abstention rests on
+inherited rung — only when the clause spells the SIMPLE name and no
+walked scope supplies it: an explicit single-type import and a
+qualified `java.lang`/`java.lang.annotation` spelling keep their
+decided absence (`noneForJdk`, `resolvedByFqn`), and a walked
+same-package claimant resolves before the abstention is reached. The
+same-package membership the abstention rests on
 is unprovable, so the JDK-supplied reading can never decide. Cells
 cr62/cr158/cr178/cr181/cr182/cr183/cr184/cr185 pin the abstention
-(cr178/cr183 evidence-only movers); cr193 pins the walked bound (a
-walked same-package claimant still resolves).
+(cr178/cr183 evidence-only movers); cr193 pins the walked bound and
+cr75/cr88 the explicit-import bound.
 
 ### The index contract
 
