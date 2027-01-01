@@ -20,6 +20,9 @@ and binding-002 (the first docs named under this convention)
   (the sealed-admission area: the production-code core) (pull 478).
 - rev 5 (2026-12-31): the numbering ledger gains `admission` 002
   (the sealed-admission extension for non-compiling input) (pull 481).
+- rev 6 (2026-01-01): the numbering ledger gains `mirror` 001 (the
+  javac mirror's per-file compiled-state consult — a RETROACTIVE
+  DD, the slice predating the DD-first rule) (pull 486).
 
 ## The format
 
@@ -103,3 +106,5 @@ successors follow this format.
   whole-argument-list validator + verdict).
 - `conventions`: 001 (this document), 002 (the design-doc
   template).
+- `mirror`: 001 (the javac mirror's per-file compiled-state
+  consult — RETROACTIVE).

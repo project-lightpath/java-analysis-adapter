@@ -1,0 +1,289 @@
+# The Javac Mirror's Per-File Compiled-State Consult (#420)
+
+Status: RETROACTIVE — the slice predates the DD-first rule
+(conventions-001 rev 2); written from decided receipts (PLAN-420 and
+its §0 amendment, PR #486's cells and round receipts). Where this doc
+and the code disagree, the doc is suspect.
+Deciders: @jordigilh
+References: issues #420, #354 (parent), #419 (1b's DECLINE
+CORRECTION), #425 (the parallel import-resolution consult and its §9
+rebase contract), #410 (the snapshot fence), PLAN-420, PR #486;
+DD-001 (javac-first resolution), DD-002 (the fallback lane declines
+on blindness — the lineage this extends); admission-002 (the
+non-compiling-input extension — the sibling sealed lane);
+conventions-001, conventions-002
+
+## Changelog
+
+- rev 1 (2026-01-01): the retroactive transcription — the slice's
+  design decisions extracted from PLAN-420, the CR round receipts,
+  and the pushed cells (PR #486).
+
+## Context
+
+The javac mirror (`JavacSourceSymbolIndex`) compiles the selected
+source set in one in-JVM task and answers name-resolution and
+member-shape questions from the parsed and attributed elements.
+Before this design, its per-file surface answered from empty-map
+lookups: a javac-CLEAN file and a file the mirror never saw were
+indistinguishable (`errorCodesFor` reads empty for both), and a
+failed build served present-with-empty-maps that read as "clean".
+Wildcard-import-dependent admits consequently minted facts on
+non-compiling files — the false-DEFINITE class this codebase names
+as its primary bug. 1b (DD-002's family) added the always-run escape
+declines; #425 landed the decoded-view import-resolution consult
+beside it. This design is the per-file verdict those lanes consume.
+
+## Terminology
+
+- **The mirror** — `JavacSourceSymbolIndex`, one build per analysis
+  context, cached per context instance.
+- **Compiled-state verdict** — the tri-state per file:
+  `NOT_COMPILED` (absent from the compile, or unprovable),
+  `COMPILED_ERRORS` (compiled with recorded error codes),
+  `COMPILED_CLEAN` (compiled, no recorded errors).
+- **The snapshot fence** (#410) — the verdict is valid only for the
+  bytes the mirror actually compiled: each unit is read once at build
+  time, served to javac as in-memory content, its digest recorded; a
+  scan capture whose digest differs degrades to `NOT_COMPILED`.
+- **Degradation lanes** — the conditions under which every verdict
+  degrades: mirror-unavailable (flag-off), failed build
+  (`buildFailed`), release clamp, unseen file, null scanner, null
+  capture.
+- **The truncation belt** — past the raised reporting bound
+  (10,000 captured errors) the per-file capture is incomplete; a
+  no-error file's CLEAN verdict is unprovable.
+- **The skip-set** — the ONLY guard family a `COMPILED_CLEAN`
+  verdict skips: the malformed-import predicates behind
+  `unparsedImportMentions`.
+- **Wholesale decline** — the admit-side answer on
+  `COMPILED_ERRORS`: the import set of a non-compiling file is
+  unprovable; the whole wildcard-dependent admit declines.
+- **The armed veto** — the veto-side answer on `COMPILED_ERRORS`:
+  a disarm would keep a wildcard-dependent producer fact on an
+  un-compilable file; the veto stays armed (a lost genuine veto
+  fabricates a bean).
+- **Canonical-alias group** — walk spellings (symlinked aliases)
+  resolving to one real file; the group's **compiled snapshot** is
+  the first walk spelling's single build-time read.
+
+## The design
+
+### The verdict
+
+`compiledStateOf(sourceFile, scanCapturedContent)` classifies from
+the compiled-unit membership set (the ONLY clean-vs-absent
+discriminator — a CLEAN-but-type-less unit such as `package-info`
+reads empty from both `errorCodesFor` and `typesIn`), the per-file
+error codes, and the fence: membership first, then errors, then the
+digest comparison. A `buildFailed` index serves the verdict from
+empty maps (everything `NOT_COMPILED`). The accessor never encodes
+unusability itself; the consumers gate (b9, b17).
+
+### The seam
+
+`MintArbitration.mirrorCompiledStateOf(scanner, file)` is the one
+package-visible predicate every admit-side consumer consults:
+- the usable gate — `buildFailed` and `releaseClamped` degrade the
+  whole index to `NOT_COMPILED` (degrade to today's textual
+  behavior, never to fact loss, #211);
+- the null mapping — a null scanner maps to `NOT_COMPILED` at the
+  seam itself (defense-in-depth; the shared predicate's own top
+  guard declines null wholesale because its namesake arms prove
+  shadows through the scanner and a null scanner proves nothing);
+- the truncation belt — a truncated capture degrades EVERY verdict
+  to the wholesale-decline arm for the admit sites (an unprovable
+  clean must never admit; over-decline is the safe direction on
+  this pathological lane — b18);
+- the fence — rides `compiledStateOf` unchanged.
+
+The escape-resolution LIFT consults `compiledStateOf` directly and
+is clamp-tolerant by its own design (the decoded views are
+release-independent; the clamp lane stays on the decline consults
+only — FIX_420_14, receipted by 13 of #425's own cells reading zero
+facts under the first re-point's clamp-in-lift).
+
+### The consumers' fail-closed directions
+
+- The injection mint and the producer arm decline wholesale on
+  `COMPILED_ERRORS` (explicit-import producer admits stay ungated —
+  a canonical single-type import is textually provable, m2b).
+- `COMPILED_CLEAN` skips ONLY the skip-set; the unicode-escape
+  guard is never skipped (a clean mirror verdict proves the DECODED
+  semantics, never the textual layer's sight — b16 pins the
+  totality invariant that makes the skip sound).
+- The veto site consults the seam BEFORE the shared predicate and
+  stays ARMED on `COMPILED_ERRORS` (b8); on the null +
+  wildcard-occurrence residual it stays armed too, occurrence-gated
+  so the no-occurrence and canonical/qualified shapes keep their
+  textual answers (b8b, b8c).
+
+### The degradation channel
+
+The scan-level sweep (`JavacCompileErrorDegradation`) runs once
+after the mint pass over the mirror's error map; its rows ride
+their own conditional `javacCompileErrorDegradedFiles` JSON
+section, never `diagnostics()` — the scan-global `isUnique`
+DEFINITE-promotion blast radius stays nil (b5). The sweep
+deliberately runs under truncation: its rows report what was
+captured, the belt keeps every admit declined, and skipping would
+only reduce visibility.
+
+### The canonical-alias association
+
+One canonical resolution per walk key, BEFORE the compile — the
+sole grouping input to both associations (a mid-compile symlink race
+cannot regroup it). One read per canonical group (the first walk
+spelling's read IS the compiled snapshot; an alias's own second
+read does not exist). javac receives ONE unit object per real file.
+Every alias keeps: its membership (walk key), the compiled
+snapshot's digest as its fence basis (a divergent capture through
+any spelling degrades to `NOT_COMPILED`), the unit's error rows,
+and file-swapped copies of the unit's declared types added after
+the name-keyed maps (an alias spelling never reads a false CLEAN
+and never loses a shadow the first spelling sees — b20). Distinct
+files declaring the same class still parse twice and produce the
+duplicate-class error, attributed at the redeclaration site (b20's
+control).
+
+## Non-goals
+
+- The sibling admission surfaces (the TextLayer09/14/21 on-demand
+  admits, the QCR contains-arm, the repository-layer wildcard
+  `@Query` admission) — the same bug class remains live there;
+  PLAN-420 §7 receipts them to the follow-up ticket.
+- The class-level veto's mirror consult — it consults no mirror
+  today; the wiring (and the stub surgery its fixture will then
+  need) belongs to #356's consumer.
+- Per-unit degradation on unreadable units — one unreadable unit
+  fails the whole build (`index_build_error`, fail-visible); the
+  per-unit-degrade refinement is a follow-up.
+- A textual JLS 3.3 decoder — never; the escape-formed-comment
+  class is why the consult consumes javac's own views.
+
+## Interfaces
+
+- `MintArbitration.mirrorCompiledStateOf` — the admit-side seam
+  (the mint, the producer arm, the veto site).
+- `JavacSourceSymbolIndex.compiledStateOf` / `CompiledState` — the
+  raw accessor for consumers that own their own belts (the escape
+  lift).
+- `javacCompileErrorDegradedFiles` — the conditional JSON section
+  the scan consumer reads.
+- #356's consumer wiring inherits: the veto's armed direction on
+  every degradation lane, and the no-occurrence short-circuit
+  contract (kept AHEAD of the consult).
+
+## Alternatives considered
+
+- **`NOT_COMPILED` for everything under truncation** — rejected: it
+  re-opens the textual-admit window the wholesale decline closes;
+  the belt's ERRORS-arm degradation was chosen instead
+  (GREEN_420_19, b18's RED pinned both hosts minting on the
+  unprovable clean).
+- **Null-decline at the veto site** — rejected: the predicate's
+  false would disarm a veto whose evidence is merely unprovable;
+  the armed direction wins (b8c).
+- **Per-spelling reads for aliases** — rejected: the alias's own
+  read can diverge from the compiled bytes (the mid-scan-edit
+  class); the compiled snapshot's single read is every spelling's
+  fence basis (PR #486's synthesis round).
+- **Re-resolving canonical identity in aggregation** — rejected: a
+  mid-compile symlink race silently drops the association; the
+  loop's pre-parse grouping is the sole input (PR #486's synthesis
+  round).
+- **Baselining the GodClass/lint findings** — rejected: the
+  extraction precedent (behavior-identical placement, receipted in
+  the commit) is the sanctioned pattern.
+
+## Requirements
+
+1. A file never handed to javac classifies `NOT_COMPILED` — never
+   clean (b9's type-less-unit arm).
+2. A compiled unit with recorded errors classifies
+   `COMPILED_ERRORS` at every spelling (b1, b20's error-alias arm).
+3. A capture whose digest differs from the compiled snapshot
+   degrades to `NOT_COMPILED` through every spelling (b17, b20's
+   divergent-capture arm).
+4. A truncated capture never admits through the wildcard-dependent
+   arms (b18).
+5. A null scanner never throws on any consult lane and never admits
+   through the shared predicate (b8b, b8c, m2e).
+6. The escape guard is never skipped by a clean verdict (b16's
+   totality tripwire).
+7. A scan capture of an alias spelling receives the group's
+   compiled verdict (b20's alias, error-alias, and
+   different-basename arms).
+8. Distinct files declaring the same class still error (b20's
+   control).
+9. Degradation rows never enter `diagnostics()` (b5).
+
+## Acceptance cells
+
+Battery: `FrameworkEntrypointFactsTest` (the b/m2 families) and
+`MirrorCompileErrorDegradationFlagOffTest` (the relocated arms),
+unless a row names its own battery.
+
+| Cell | Probe receipt → expected verdict |
+|---|---|
+| b1 | error host declines the wildcard inject; clean sibling keeps its admit |
+| b5 | degradation rows render in the conditional section; clean root keeps the key absent |
+| b6 | escape battery declines carry mirror errors |
+| b7 | same-CU namesake still declines on a clean file |
+| b8/b8b/b8c | the armed veto on errors; the null shapes keep their textual answers; the wildcard-occurrence null residual stays armed |
+| b9 | type-less and collapsed units degrade per file |
+| b10 | clamp degrades admits, never estate-wide declines |
+| b11 | the dependency-gap decline emits its row |
+| b12/b13/b14 | parse-error and unresolvable-implements shapes decline flag-on |
+| b15 | the decoded explicit-import arm keeps its decline |
+| b16 | legal import spellings stay silent on a clean file (the totality tripwire) |
+| b17 | the fence degrades a mutated capture to `NOT_COMPILED` |
+| b18 | the truncated capture fail-closes both hosts |
+| b19 | the delegated `isNameCompatible` accepts the macOS NFD/NFC pair; the mismatch control rejects (`FrameworkEntrypointFactsTest`, OS-gated arm) |
+| b20 | clean alias, error-alias inheritance, divergent-capture fence, different-basename association, distinct-duplicates-still-error |
+| m2a/m2b | the producer wildcard arm declines on errors; the explicit-import admit stays ungated |
+| m2e | the null-lane discriminator (decline) vs the lifted twin (admit) |
+| producerVetoReArms… | the unresolved root re-arms (release 21, clamped lane); the proven root keeps the decline through a live mirror (release 17, stub-surgered fixture) |
+
+## Open questions
+
+- The digest cost: the consult recomputes the scan capture's
+  SHA-256 per consult (memoized per (file, name) at the arbiter; per
+  method block at the producer arm). Accepted, bounded — the
+  memoization follow-up rides the consumer slice (PR #486's
+  accepted-costs receipt). Needs an owner ruling when that slice
+  opens.
+- A macOS gate lane: b19's acceptance arm is macOS-only (javac's
+  own tolerance gate); today the local macOS runs are the evidence
+  lane. Needs an owner ruling on whether CI gains a macOS lane.
+- The sibling surfaces' closure order (the Non-goals list) — the
+  follow-up ticket's sequencing.
+
+## Residuals
+
+- The digest cost (accepted, above).
+- Eager unit reads: one unreadable unit fails the whole build
+  (fail-visible; per-unit degrade is a follow-up).
+- The mixed-key fallback edge: a target vanishing between two
+  aliases' canonicalizations parses twice — a spurious
+  duplicate-class verdict, decline-direction, pathological timing.
+- The pre-fence `typesIn` delta: alias spellings read file-swapped
+  copies sharing MemberInfo instances (immutable,
+  content-relative).
+- The class-level veto twin's latent trap (its fixture's empty
+  `jakarta` stub) — breaks only when #356 wires the consumer.
+- The k351 release-21 cells' hypothetical JDK≥21 exposure — no CI
+  lane executes that battery above JDK 17 (pom-verified).
+- `JavacRegistrationCallSiteResolver.TextSource` — the pre-existing
+  sibling exposed to both the name-compatibility and alias classes;
+  out of this slice's diff, follow-up candidate.
+
+## Budget, gates
+
+Net code+test ceiling: the harness family's ~2k bare figure, the
+slice's overage receipted in the PR body (the rebase contract's
+convergence cost). Gates: `make adapter-test`, `make java-lint`,
+`make adapter-coverage` (85% floor), `make java25-e2e`, `make
+supply-chain-scan`, `make license-inventory` — zero failures each,
+run at the exact push HEAD. Stop condition: CodeRabbit approval;
+the owner merges.
