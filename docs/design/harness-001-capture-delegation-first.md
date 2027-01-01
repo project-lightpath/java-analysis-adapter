@@ -37,6 +37,10 @@ javac-first precedent this doctrine generalizes), PR #269's ~18 review rounds
   `isFactoryBean(name)` discriminator (a FactoryBean product type can
   pass the non-FactoryBean-class check; unknown identity abstains)
   (pull 500).
+- rev 6 (2027-01-01): round-5 restatement — the pre-call pin extends to
+  the nested factory-method chain (instance-factory-method type
+  prediction resolves the factory bean via the one-arg `getType`,
+  which enables initialization) (pull 500).
 
 ## Context
 
@@ -107,9 +111,20 @@ reflective delegation preserves the reflection-only contract.
     the factory identity cannot be established without initialization,
     the harness abstains. Every other case abstains and records a
     limitation.
+  - **The nested factory-method chain shares the pin**: type prediction
+    for a bean defined by an instance factory method resolves the
+    factory bean's class through the ONE-ARG
+    `getType(factoryBeanName)` (verified 5.3.31
+    `getTypeForFactoryMethod`), which enables FactoryBean
+    initialization — so `getType(name, false)`, `isFactoryBean(name)`,
+    and `isTypeMatch` all inherit this hazard through their prediction
+    paths. The harness walks the merged definition's factory-bean
+    chain and admits a lookup only when every link satisfies the
+    pre-call conditions above; where any link's safety cannot be
+    established, the harness abstains and records a limitation.
   - **`resolveDependency` and `isAutowireCandidate(beanName, descriptor)`
     follow the same pin**: their internal type lookups are admitted
-    only under the two conditions above, else abstain.
+    only under the conditions above, else abstain.
 - **Vacuum-fallback** — where the framework API declines or is absent, the
   harness abstains (records the gap as a limitation), never fabricates; the
   textual/emulated ladder exists only as the degradation mode, mirroring
