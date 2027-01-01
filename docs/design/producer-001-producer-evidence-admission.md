@@ -1,6 +1,7 @@
 # Producer-Evidence Admission and the Qualified-Canonical Consult (the 243-C/D lane)
 
-Status: DRAFT (awaiting owner approval; DD-first per conventions-001 rev 2)
+Status: ACCEPTED (owner ruling, 2027-01-01 — the approval is the merge
+of pull 497; DD-first per conventions-001 rev 2)
 Deciders: @jordigilh
 References: issues #243 (item 2, C7vvC), #302 (the lane charter and
 hunk-ownership contract), #354 #355 #356 #303 (the lane's slices),
