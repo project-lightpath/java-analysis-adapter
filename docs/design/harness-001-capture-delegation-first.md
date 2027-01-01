@@ -66,6 +66,11 @@ javac-first precedent this doctrine generalizes), PR #269's ~18 review rounds
   `forFallbackMatch` in `findAutowireCandidates`), the
   candidate-returning-arms quantifier, and the override's owning class
   named (pull 500).
+- rev 11 (2027-01-01): synthesis round-2 restatements — the generic
+  declaration named the LAST non-initializing fallback of the
+  allowInit=false path (the factory-method-declaration branch answers
+  earlier), and the stream arm's instantiation placed at consumption
+  (pull 500).
 
 ## Context
 
@@ -142,11 +147,11 @@ reflective delegation preserves the reflection-only contract.
     creation; when a shortcut instance IS obtained the path returns
     via its `getObjectType()` and never consults the generic
     declaration). The generic declaration
-    (`getFactoryBeanGeneric`) is reached only when the shortcuts
-    produce no instance — which includes the entire `allowInit=false`
-    path, so it is what `getType(name, false)` answers for an
-    attribute-less FactoryBean, without initialization — the final
-    statement of the method, not a step after early instantiation. A
+    (`getFactoryBeanGeneric`) is the last non-initializing fallback of
+    the `allowInit=false` path — after the instance-supplier and
+    factory-method-declaration branches, which can answer earlier
+    (`getTypeForFactoryBeanFromMethod`, without initialization) — and
+    the method's terminal fallback before `NONE`. A
     recognized attribute VALUE is therefore what makes `isTypeMatch`
     safe, and a `getType` result alone proves nothing. The pre-call discriminator
     is `isFactoryBean(name)` (public on `ConfigurableBeanFactory`;
@@ -183,6 +188,8 @@ reflective delegation preserves the reflection-only contract.
   - **`resolveDependency` instantiates the candidates it resolves —
     the selection call is itself an initialization
     hazard**: every arm that RETURNS a candidate instantiates it —
+    eagerly in every arm except the stream arm, whose
+    `resolveCandidate` fires at stream consumption — via
     `descriptor.resolveCandidate(name, type, beanFactory)` →
     `getBean` (verified 5.3.31 `DependencyDescriptor.resolveCandidate`)
     at four call sites in `doResolveDependency`'s resolution tree
