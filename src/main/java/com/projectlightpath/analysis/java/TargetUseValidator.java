@@ -46,7 +46,9 @@ final class TargetUseValidator {
   /**
    * The per-scanner memoized verdicts, weak-keyed so a discarded
    * scanner releases them (the TargetBindingScanIndex pattern).
-   * THREAD-CONFINED per scanner, like the resolver.
+   * THREAD-CONFINED per scanner, like the resolver; the MAP itself is
+   * shared, so every access synchronizes on it (the indexOf
+   * discipline).
    */
   private static final
       WeakHashMap<SourceMetadataScanner,
@@ -60,16 +62,19 @@ final class TargetUseValidator {
    */
   static Verdict verdict(SourceMetadataScanner scanner,
       PermitsAstIndex.UnitFacts unit, String declaringInterface) {
-    if (scanner == null) {
-      return adjudicate(scanner, unit, declaringInterface);
+    // The gate's pattern: synchronize on the static map (the
+    // TargetBindingScanIndex.indexOf discipline) — a scanner is only
+    // thread-confined INDIVIDUALLY, so two scanners on two threads
+    // still share VERDICTS.
+    synchronized (VERDICTS) {
+      Map<PermitsAstIndex.UnitFacts, Map<String, Verdict>> perUnit =
+          VERDICTS.computeIfAbsent(scanner,
+              key -> new IdentityHashMap<>());
+      Map<String, Verdict> perDeclaring =
+          perUnit.computeIfAbsent(unit, key -> new HashMap<>());
+      return perDeclaring.computeIfAbsent(declaringInterface,
+          key -> adjudicate(scanner, unit, key));
     }
-    Map<PermitsAstIndex.UnitFacts, Map<String, Verdict>> perUnit =
-        VERDICTS.computeIfAbsent(scanner,
-            key -> new IdentityHashMap<>());
-    Map<String, Verdict> perDeclaring =
-        perUnit.computeIfAbsent(unit, key -> new HashMap<>());
-    return perDeclaring.computeIfAbsent(declaringInterface,
-        key -> adjudicate(scanner, unit, key));
   }
 
   private static Verdict adjudicate(SourceMetadataScanner scanner,
@@ -139,13 +144,16 @@ final class TargetUseValidator {
           unit, use, element.qualifier(), element.member());
       if (binding.outcome()
           == TargetBindingResolver.Outcome.UNPROVEN) {
+        // The subject is the ELEMENT, never the member's supply: the
+        // withhold can be unit-, qualifier-, or member-driven, and the
+        // evidence chain names the region that gated (OCR round 2).
         return new Verdict(VerdictClass.UNPROVEN_BINDING,
-            "the member " + element.member() + "'s supply is"
+            "the element " + element.member() + "'s supply is"
                 + " unestablishable: " + binding.evidence());
       }
       if (!binding.real()) {
         return rejectedBinding(
-            "the member " + element.member(), binding);
+            "the element " + element.member(), binding);
       }
       if (!identities.add(binding.identity())) {
         return new Verdict(VerdictClass.REJECTED_SHAPE,
