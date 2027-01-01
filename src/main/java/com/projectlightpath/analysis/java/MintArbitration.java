@@ -427,67 +427,10 @@ final class MintArbitration {
             scanner, simpleName, canonicalFqns, false, file, owner, masked)) {
       return false;
     }
-    // (c) the inherited member namesake, BODY/IncludingSelf (see the
-    // class javadoc's subsumption note — defense-in-depth). OCR
-    // round 3 (finding 1): member types inherited from IMPLEMENTED
-    // INTERFACES of the requesting owner also provably win the
-    // binding over the on-demand import (JLS 8.1.5/6.4.1) — the
-    // superclass-chain walk cannot see them, so the SAME
-    // direct-superinterface machinery the holder family uses runs
-    // for the owner (same-compilation-unit owners; an owner declared
-    // elsewhere stays the receipted house residual). CodeRabbit
-    // reply 5018916905 (thread 5010699464): the consult CHAIN-WALKS
-    // the owner's positionally-enclosing $-levels — a member type an
-    // ENCLOSING class inherits from its superinterfaces is in scope
-    // in the nested owner's body (JLS 6.3) and wins the same way.
-    if (InheritedMemberNames.inheritedMemberTypeNames(
-            scanner, file, owner, true).contains(simpleName)
-        || MintArbitrationInterfaces.ownerChainSuperinterfaceMemberTypeBinds(
-            scanner, file, owner, simpleName)) {
-      return false;
-    }
-    // (d) the same-package namesake in another SCANNED CU (the walk
-    // includes the requesting CU's own top-level type — already
-    // declined by (b); compact units are missed vacuously, k225).
-    if (MintArbitrationImportGuards.fileScoped(scanner, file, simpleName,
-        "samePackage",
-        () -> !scanner.samePackageTypeCandidates(simpleName, file).isEmpty())) {
-      return false;
-    }
-    // (e) the single-static TYPE-form import (file-scoped — the
-    // whole-file matcher pass is memoized under (file, simpleName)).
-    if (MintArbitrationImportGuards.fileScoped(scanner, file, simpleName,
-        "staticImport",
-        () -> staticImportShadowsSimpleName(scanner, file, simpleName))) {
-      return false;
-    }
-    // (g) the COMPETING WILDCARD SUPPLIER (CodeRabbit round 1, thread
-    // 5001512333 — MAJOR): a NON-canonical on-demand import (type or
-    // static form) whose package/holder SUPPLIES an accessible type of
-    // the simple name makes the binding ambiguous (JLS 6.5.5.1: two
-    // on-demand suppliers of one simple name at a use site is a
-    // compile error) — the file does not compile, bindings
-    // unprovable, decline (PLAN-302 :513-521). Inert wildcards (no
-    // in-scan same-named supplier) do not veto; the canonical
-    // packages are EXCLUDED from the TYPE-on-demand candidate set
-    // (k222/k230/k202/k202b/k203b guards; the static holders arm is
-    // unfiltered). Open-world residual: a wildcard
-    // whose package/holder is not in the scan cannot be proven to
-    // supply — the marker stays (tracker #302, the scan-coverage
-    // class). Canonical-vs-canonical double supply
-    // (jakarta.inject.* + javax.inject.*) is the same ambiguity class
-    // and is NOT caught here — receipted under the PLAN-302 :513-521
-    // policy, out of the round-1 ask.
-    // OCR round 8 (finding 3): the memo key is the SORTED JOINED
-    // canonical set — collision-free for distinct sets (a hashCode
-    // key could silently cross-wire two consumers' verdicts, e.g.
-    // the jakarta+javax injection row vs a jakarta-only consult).
-    String supplierKey = canonicalFqns.stream().sorted()
-        .collect(java.util.stream.Collectors.joining("|"));
-    if (MintArbitrationImportGuards.fileScoped(
-            scanner, file, simpleName, "supplier:" + supplierKey,
-            () -> MintArbitrationSuppliers.competingWildcardSupplierPresent(
-                scanner, file, simpleName, canonicalFqns))) {
+    // The NAMESAKE SHADOW arms (c)/(d)/(e)/(g) live in one helper
+    // (the lint gate's CyclomaticComplexity threshold forced the
+    // split — behavior-identical, same arm order).
+    if (namesakeShadowPresent(scanner, file, owner, simpleName, canonicalFqns)) {
       return false;
     }
     // #340 CR1 (thread 4980952571): the parser-limit fail-closed — a
@@ -537,6 +480,52 @@ final class MintArbitration {
       return false;
     }
     return true;
+  }
+
+  /**
+   * The NAMESAKE SHADOW arms of the wildcard admit, one helper (the
+   * lint gate's CyclomaticComplexity threshold forced the split out
+   * of {@link #wildcardSimpleNameAdmitted} — behavior-identical,
+   * same arm order, same memoized probes): (c) the inherited member
+   * namesake (BODY/IncludingSelf; member types inherited from
+   * IMPLEMENTED INTERFACES of the requesting owner also provably win
+   * the binding over the on-demand import, JLS 8.1.5/6.4.1 — the
+   * consult CHAIN-WALKS the owner's positionally-enclosing
+   * $-levels, JLS 6.3); (d) the same-package namesake in another
+   * SCANNED CU (compact units are missed vacuously, k225); (e) the
+   * single-static TYPE-form import; (g) the COMPETING WILDCARD
+   * SUPPLIER — a NON-canonical on-demand import whose package/holder
+   * SUPPLIES an accessible type of the simple name makes the binding
+   * ambiguous (JLS 6.5.5.1) — the file does not compile, bindings
+   * unprovable, decline. The memo key is the
+   * SORTED JOINED canonical set — collision-free for distinct sets.
+   */
+  private static boolean namesakeShadowPresent(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String owner, String simpleName, java.util.Set<String> canonicalFqns) {
+    if (InheritedMemberNames.inheritedMemberTypeNames(
+            scanner, file, owner, true).contains(simpleName)
+        || MintArbitrationInterfaces.ownerChainSuperinterfaceMemberTypeBinds(
+            scanner, file, owner, simpleName)) {
+      return true;
+    }
+    if (MintArbitrationImportGuards.fileScoped(scanner, file, simpleName,
+        "samePackage",
+        () -> !scanner.samePackageTypeCandidates(simpleName, file).isEmpty())) {
+      return true;
+    }
+    if (MintArbitrationImportGuards.fileScoped(scanner, file, simpleName,
+        "staticImport",
+        () -> staticImportShadowsSimpleName(scanner, file, simpleName))) {
+      return true;
+    }
+    String supplierKey = canonicalFqns.stream().sorted()
+        .collect(java.util.stream.Collectors.joining("|"));
+    return MintArbitrationImportGuards.fileScoped(
+        scanner, file, simpleName, "supplier:" + supplierKey,
+        () -> MintArbitrationSuppliers.competingWildcardSupplierPresent(
+            scanner, file, simpleName, canonicalFqns));
   }
 
   /**
