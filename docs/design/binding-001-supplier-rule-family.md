@@ -35,6 +35,15 @@ discipline to supplier facts)
   nested first-level supertype that declares the spelling claims; an
   unwalked on-demand package no longer withholds a name the JDK
   supplies; residuals added (issue #470, review round on pull 482).
+- rev 6 (2026-01-01): the JDK-supply decided absence at the inherited
+  rungs is removed — a simple supertype-clause name no walked scope
+  supplies abstains unconditionally (a same-package type beats every
+  on-demand supplier, JLS 6.4.1, and the scan cannot prove the
+  package's membership; issue #483, the owner's A-prime ruling). The
+  unwalked-package exemption in the on-demand consult dies with it;
+  the a-priori java.lang/java.lang.annotation arm stays (live for
+  qualified leads). The use-lane twins of the gap stay residual under
+  the PR #472 split-package receipt.
 
 ## Context
 
@@ -116,13 +125,16 @@ establishes the binding by erasure; a generics-carrying raw
 render is never regex-parsed), then package-qualified directly,
 then the declaring unit's single-type imports, then the unit's own
 package, then walked on-demand packages (an unwalked package
-withholds unless the JDK supplies the name — a top-level JDK type:
-a name spelling a nested JDK binary type is no supply, so it
-withholds — a second on-demand supplier would be javac-ambiguous;
-the JDK's `java.lang` and `java.lang.annotation` declare no
-superclass relevant to the three names). A simple name that no
-walked scope supplies and the JDK does not supply is an unscanned
-same-package type: it withholds, never a silent "no supply". The
+withholds — the JDK's `java.lang` and `java.lang.annotation` supply
+nothing a priori, so their consult is a decided no-supply for the
+IMPORT; a walked supplier beside a top-level JDK type of the same
+simple name is javac-ambiguous and withholds). A simple name that no
+walked scope supplies withholds, JDK-supplied names included — a
+same-package type beats every on-demand supplier (JLS 6.4.1, the
+implicit `java.lang` included) and the scan cannot prove the
+package's membership, so a JDK-supplied reading never becomes a
+decided absence (a nested JDK binary name is no JDK supply either:
+the clause withholds). The
 resolved type keys its own FQN — a
 secondary top-level superclass is never keyed by its file's
 primary type (p15b). Only the first-level supertype (the
@@ -143,7 +155,17 @@ nothing:
 
 A `java.lang` or `java.lang.annotation` type, and a walked type
 that declares nothing and names no supertype, supply nothing. The
-member-type and field rungs share this decision (cells cr151-cr183).
+member-type and field rungs share this decision (cells cr151-cr193).
+
+### The recall cost of the JDK-supply abstention (rev 6)
+
+An owner whose supertype clause names a JDK top-level type
+(`Runnable`, `Thread`, `Exception`, `Annotation`, …) abstains at the
+inherited rung: the same-package membership the abstention rests on
+is unprovable, so the JDK-supplied reading can never decide. Cells
+cr62/cr158/cr178/cr181/cr182/cr183/cr184/cr185 pin the abstention
+(cr178/cr183 evidence-only movers); cr193 pins the walked bound (a
+walked same-package claimant still resolves).
 
 ### The index contract
 
@@ -216,18 +238,22 @@ never a silent expectation change.
   and `java.lang.annotation`, a third-party interface) withholds;
   the recall cost is limited to
   an `@interface` nested in an owner that names such a clause.
-- An unscanned same-package type that shares a `java.lang` simple
-  name, or the simple name of a public type of an explicitly
-  on-demand-imported `java.lang.annotation`, is read as the JDK type
-  (javac binds the same-package type first); the scan cannot know
-  the package's full membership. The same gap lets a qualified
-  clause whose lead names an unscanned same-package type read the
-  lead as a package (#483). A name that only spells a public
-  NESTED JDK binary type is not such a name: the clause withholds
-  (a same-package type spelled that way is the only JLS-visible
-  supplier — javac's binary-name fallback for the nested type loses
-  to it — so the JDK-supplied reading would mint a decided absence
-  while the inherited member is bound).
+- The USE-LANE twins of the same unprovable-membership gap stay
+  residual under the PR #472 split-package owner receipt (revisit
+  under FLPATH-5124): an unscanned same-package `Target` beside
+  `import java.lang.annotation.*` supplies the real annotation at the
+  on-demand rung (the receipt's source form), and an unscanned
+  same-package type of the name beats a WALKED on-demand claimant
+  (the use lane's shape, and the inherited lane's cr110 — a walked
+  `bases.*` claimant resolved while a same-package shadow binds).
+- A qualified clause whose lead names an unscanned same-package type
+  reads the lead as a package (#483's third shape): the miss case
+  already withholds; the resolved case (a walked package of the same
+  name) can mis-attribute. A name that only spells a public
+  NESTED JDK binary type is not a JDK-supplied name: the clause
+  withholds (a same-package type spelled that way is the only
+  JLS-visible supplier — javac's binary-name fallback for the nested
+  type loses to it).
 - A clause naming a JDK nested type by its binary spelling
   (`Thread$State`) withholds even when javac binds the JDK type and
   the import alone supplies the spelling: a recall cost, the safe
