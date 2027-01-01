@@ -13,7 +13,13 @@ javac-first precedent this doctrine generalizes), PR #269's ~18 review rounds
 
 - rev 1 (2027-01-01): initial draft — the delegation doctrine extracted from
   #297's body and comment thread (issuecomment-7772061380), #298's Quarkus
-  extension, and the #269 receipts, ahead of the lane's slices.
+  extension, and the #269 receipts.
+- rev 2 (2027-01-01): delegation calls restated against the Spring 5.3.31
+  contracts — pre-call non-initialization, the confirmed-mismatch vs
+  undeterminable-type split, candidate/qualifier separation from
+  isTypeMatch, resolver-selection (not classification) for qualifiers,
+  the wrapped getUserClass walk, `Instance.select`'s owner — and the
+  slice sequence moved out to the landing vehicle (pull 500).
 
 ## Context
 
@@ -46,9 +52,14 @@ reflective delegation preserves the reflection-only contract.
   framework's own API is the primary authority; hand-rolled emulation requires
   explicit justification in the implementing slice's plan before it is
   written.
-- **Non-initialization invariant** — no delegated call may initialize a lazy
-  bean. The TYPE_LOOKUP_INITIALIZED-style pin guards every delegated lookup;
-  an API that cannot be queried without initialization abstains.
+- **Non-initialization invariant** — the pin is PRE-call, never a post-call
+  check: initialization cannot be undone mid-capture. The harness uses the
+  non-initializing lookup forms (Spring 5.3.31: `getType(beanName,
+  allowFactoryInit=false)`; the public `isTypeMatch(name, ResolvableType)`
+  variant enables FactoryBean initialization and is called only where the
+  type is already determined without initialization) and ABSTAINS BEFORE
+  calling any API that could initialize a lazy bean; an API that cannot be
+  queried without initialization abstains.
 - **Vacuum-fallback** — where the framework API declines or is absent, the
   harness abstains (records the gap as a limitation), never fabricates; the
   textual/emulated ladder exists only as the degradation mode, mirroring
@@ -63,27 +74,67 @@ reflective delegation preserves the reflection-only contract.
 
 ### 1. Rule E generic matching delegates to the framework
 
-The ~400-line emulation is replaced by reflective
-`beanFactory.isTypeMatch(beanName, ResolvableType.forField/forMethodParameter/
-forConstructorParameter(...))`, with `AutowireCapableBeanFactory.resolveDependency
-(DependencyDescriptor, ...)` as the stronger variant for the framework's
-actual selection. One delegated call subsumes Rules C (autowire-candidate),
-D (qualifier), and E (generics). This is version-proof: Spring's own
-semantics answer Spring's own questions.
+The ~400-line emulation is replaced by reflective delegation, on two
+Spring 5.3.31 paths used for what each actually covers:
 
-### 2. Qualifier and @Value detection delegates to the resolver
+- **The type axis** — `beanFactory.isTypeMatch(beanName,
+  ResolvableType.forField/forMethodParameter/forConstructorParameter(...))`
+  answers ONLY the type question. A `false` from it is AMBIGUOUS: in 5.3.31
+  `AbstractBeanFactory.isTypeMatch` returns false both for a confirmed
+  mismatch and for a type it cannot yet determine (`predictBeanType`
+  returning null, or a non-initializing `getTypeForFactoryBean` resolving
+  to null). The harness therefore determines the type non-initializing
+  FIRST (`getType(beanName, allowFactoryInit=false)`, a public 5.3.31
+  variant): where the type IS determinable, a `false` is a confirmed
+  mismatch and rejects; where it is NOT determinable without
+  initialization, the harness abstains and records a limitation — a
+  rejection is never recorded on an undeterminable type.
+- **The selection axis (candidate + qualifier + generics together)** —
+  `AutowireCapableBeanFactory.resolveDependency(DependencyDescriptor, ...)`,
+  the call the framework's own autowiring makes, carries the FULL
+  selection. Candidacy and qualifiers are SEPARATE from `isTypeMatch`:
+  a bean can match the requested type while not being an autowire
+  candidate or while its qualifier differs — `isTypeMatch` takes no
+  `DependencyDescriptor` and checks neither. The non-initializing
+  candidate/qualifier check is
+  `isAutowireCandidate(beanName, descriptor)` (public on
+  `ConfigurableListableBeanFactory`), which routes through
+  `getAutowireCandidateResolver().isAutowireCandidate(holder,
+  descriptor)` — where Spring applies the qualifier checks; where that
+  path's own type lookup could initialize a FactoryBean, the
+  non-initialization invariant (above) abstains pre-call.
+
+Both paths are version-proof: Spring's own semantics answer Spring's
+own questions.
+
+### 2. Qualifier and @Value detection delegates to the resolver's selection
 
 The hand-rolled FQN set and one-meta-level walk are replaced by the
-application's own `AutowireCandidateResolver`
-(`beanFactory.getAutowireCandidateResolver()`): `isQualifier(annotationType)`
-and `getSuggestedValue(descriptor)` are the framework's answers, including
-custom-resolver-registered qualifier types (a declared residual today).
+application's own `AutowireCandidateResolver` — through its public
+5.3.31 contract, not its classification: the interface has NO public
+`isQualifier` (it is `protected` on the standard
+`QualifierAnnotationAutowireCandidateResolver`), so the harness
+delegates the SELECTION — `isAutowireCandidate(beanName, descriptor)`
+applies the resolver's qualifier checks internally via the
+descriptor — and the resolver's public `getSuggestedValue(descriptor)`
+answers @Value. Custom-resolver-registered qualifier types surface
+through the delegated selection's outcome; where the resolver is
+opaque (its qualifier decision cannot be observed without executing
+the selection), the harness abstains and records a limitation — the
+qualifier set is never re-derived by hand.
 
-### 3. The CGLIB/user-class walk delegates to the framework
+### 3. The CGLIB/user-class walk wraps the framework's getUserClass
 
 `sourceClass`/`isGeneratedName` are replaced by reflective
-`ClassUtils.getUserClass(Class)` — the framework's own CGLIB-marker walk,
-updated per version by the framework itself.
+`ClassUtils.getUserClass(Class)` — as the base of a WRAPPED walk, not a
+bare call. In 5.3.31 `getUserClass` unwraps exactly ONE superclass and
+classifies by `name.contains("$$")`, so a bare call can stop early on
+successive generated layers and misclassifies a legal user class named
+with `$$` (returning its superclass as evidence). The harness wraps it:
+loop while the class is generated (successive CGLIB layers); guard
+legal `$$`-named user classes against the known generated markers
+before classifying; and ABSTAIN on ambiguity rather than return an
+intermediate generated class or a user class's superclass.
 
 ### 4. The JSON envelope delegates to Jackson when present
 
@@ -109,8 +160,11 @@ The same doctrine applies day one — with a stronger starting position,
 because CDI's key surfaces are public standard APIs:
 
 - Typesafe resolution / generics / qualifier matching →
-  `BeanManager.getBeans(Type, Qualifiers...)` / `InstanceHandle.select(
-  TypeLiteral, qualifiers)` — ArC's own candidate resolution.
+  `BeanManager.getBeans(Type, Annotation...)` / `Instance.select(
+  TypeLiteral, qualifiers)` (on `jakarta.enterprise.inject.Instance`;
+  `InstanceHandle` itself exposes only get/getBean/destroy/close —
+  handles come via the returned `Instance`'s `getHandle()`/`handles()`)
+  — ArC's own candidate resolution.
 - Injection-point metadata → `jakarta.enterprise.inject.spi.InjectionPoint`
   (a PUBLIC standard API, unlike Spring's internal cache).
 - Build-time vs runtime split → ArC resolves beans at build time
@@ -128,16 +182,13 @@ delegated call's answer. Where a delegated answer cannot distinguish a case
 the harness must record, the harness abstains and marks — the
 incomplete-evidence-visible rule, not silent approximation.
 
-### 8. Slice shape (the XL-must-split ruling)
+### 8. Slice sizing (the XL-must-split ruling)
 
-The lane lands as S/M slices, none above the PR ceiling: S1 the doctrine
-foundation (the non-initialization pin, the vacuum-fallback abstention
-channel, the flag-on/flag-off boundary-cell scaffolding); S2 the Rule E
-delegation core; S3 the H36–H86 characterization re-pin plus the
-known-divergence pins; S4 qualifier/@Value; S5 the CGLIB walk (#391's
-Object-walk corpus cell rides here); S6 the Jackson envelope; S7 the
-Spring 6/Boot 3 version-proof probe run and close-out. S4/S5/S6 are
-independent after S1; S2→S3 are serial; S7 closes.
+The lane lands as S/M slices, none above the PR ceiling — the owner's
+XL-must-split ruling for #297. The slice sequence and its dependency
+ordering are process artifacts under conventions-001's content rules:
+they live with the landing vehicle (#304) and the slice plans, not in
+this document.
 
 ## Non-goals
 
@@ -152,10 +203,11 @@ independent after S1; S2→S3 are serial; S7 closes.
 ## Interfaces
 
 - **Consumed**: the application's `AutowireCapableBeanFactory`,
-  `AutowireCandidateResolver`, `ClassUtils`, Jackson `ObjectMapper` (when
-  present); ArC's `BeanManager`, `InstanceHandle`, `InjectionPoint`, Jandex.
+  `AutowireCandidateResolver`, `ConfigurableListableBeanFactory`,
+  `ClassUtils`, Jackson `ObjectMapper` (when present); ArC's
+  `BeanManager`, `Instance`/`InstanceHandle`, `InjectionPoint`, Jandex.
 - **Exposed**: the captured-evidence JSON envelope (unchanged shape — the
-  S6 swap is internal), the per-capture limitation records (abstention
+  Jackson swap is internal), the per-capture limitation records (abstention
   visibility), the boundary-cell scaffolding every delegated call is pinned
   against (flag-on/flag-off arms), and the version-proof probe receipts.
 - **Boundary**: the harness's evidence feeds the adapter's captured
@@ -176,14 +228,16 @@ independent after S1; S2→S3 are serial; S7 closes.
   rejected — the empty-relaxation class (DD-002's probed finding);
   blindness records a limitation.
 - **One XL implementation PR**: rejected — the owner's XL-must-split
-  ruling; the 7-slice shape above.
+  ruling; the slice sizing in §8.
 
 ## Requirements
 
 Derived from the design, as consequences:
 
-1. Every delegated call is verified against the non-initialization pin;
-   APIs that cannot be queried without initialization abstain.
+1. Every delegated lookup is guarded PRE-call by the non-initialization
+   invariant: non-initializing lookup forms are used, and APIs that
+   cannot be queried without initializing a lazy bean abstain — no
+   post-call check exists to undo initialization.
 2. Where the framework API declines or is absent, the harness records a
    limitation — never fabricates evidence.
 3. Known divergences between delegated answers and injection behavior are
