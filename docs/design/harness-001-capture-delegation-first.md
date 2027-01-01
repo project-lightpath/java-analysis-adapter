@@ -654,7 +654,8 @@ status itself awaits the owner's ruling.
   limitation (the attribute cannot decide a match or a mismatch; the
   callback axis, §1).
 - The `isTypeMatch`-vs-autowiring divergences (raw/unresolvable
-  generics; the `Properties`-to-any-Map fallback acceptance) where
+  generics; the `Properties`-to-Map fallback acceptance,
+  raw-type-compatible candidates) where
   the selection outcome cannot be established without initialization
   — abstains with a limitation (§1).
 
