@@ -493,9 +493,6 @@ static boolean hasModifier(String block, String modifier) {
   static boolean cdiProducerAnnotation(
       SourceMetadataScanner scanner, SourceFile file,
       String ownerTypeName, String memberName, String block) {
-    // The admission decision lives in the focused collaborator (the
-    // lint budget's TL12 split); this delegate preserves the
-    // established call seam for the layer's callers.
     return CdiProducerAdmission.cdiProducerAnnotation(
         scanner, file, ownerTypeName, memberName, block);
   }

@@ -26673,7 +26673,8 @@ final class FrameworkEntrypointFactsTest {
     // one simple name (JLS 6.4 — type names and variable names are
     // distinct namespaces); (2) a same-package single-static import
     // binding the protected member type in annotation position; (3) a
-    // cross-package bare import of the doubly-named member. A JRE-only
+    // cross-package single-static import of the doubly-named member
+    // (no annotation use). A JRE-only
     // host (no system compiler) skips the probe rather than crashing.
     Path probeSource = Files.createDirectories(
         temp.resolve("k356-probe/src/main/java"));
@@ -26714,7 +26715,8 @@ final class FrameworkEntrypointFactsTest {
             + "member type AND a field of one simple name, a "
             + "same-package single-static import binds the protected "
             + "member type in annotation position, and a cross-package "
-            + "bare import of the doubly-named member compiles — the "
+            + "single-static import of the doubly-named member compiles "
+            + "— the "
             + "terminal refutation behind the javadoc's compile-probe "
             + "claim; a nonzero exit means the premise needs "
             + "re-derivation. javac diagnostics: " + probeDiagnostics);
