@@ -55,7 +55,7 @@ inherited member claims the spelling. False DEFINITE on valid input:
   above it STAYS: it is live for qualified supertypes
   (`import java.lang.annotation.*; class Decl extends p2.Empty`
   resolves the lead through the same consult — removing the arm would
-  withholds the lead and flip ~20 qualified-supertype cells, cr159
+  withhold the lead and flip ~20 qualified-supertype cells, cr159
   among them; round-1 review HIGH-4). Rewrite the stale-prose sites
   naming the exemption (the `jdkSuppliesOnDemand` javadoc, the
   `onDemandSuperclass` javadoc, the inline ambiguity comment, the
@@ -92,10 +92,13 @@ real annotation. CONTRACT rows accompany each cell.
 The round-1 mutant row "annotation arm of `jdkSuppliesOnDemand`
 dropped (java.lang-only)" is DROPPED (round-2 MED-3): post-GREEN no
 matrix cell reaches a surviving `jdkSuppliesOnDemand` call site with
-a `java.lang.annotation`-named lead/claimant, so no cell can kill
-it; a future deletion of the annotation arm would only over-withhold
-at :282/:506 (recall cost, safe direction), and pinning a
-javac-ambiguous `:506` cell just to arm the mutant is scope growth.
+a `java.lang.annotation`-named lead/claimant (round-3 grep over all
+fixtures: zero matches), so no cell can kill it. Blast of a future
+deletion: over-withhold at :282 (recall cost, safe); at :506 it
+changes the withhold direction (unsafe — a walked claimant named
+e.g. `Retention` would resolve instead of withhold) but is
+unreachable by the current matrix; pinning a javac-ambiguous :506
+cell just to arm the mutant is scope growth.
 
 ## Probes (run before the push, never by inspection)
 
