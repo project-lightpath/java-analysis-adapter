@@ -34,50 +34,48 @@ docs/resolutions/RESOLUTION-280.md, including the 2026-12-17 owner
 exception: the #243 sub-issues (#300-#303) were REBUILT FRESH off main
 rather than sliced from the debt-carrying reference tree.
 
-## Standing CodeRabbit resolution loop (owner prompt of record, 2026-12-15)
-The owner's standing prompt for addressing unresolved CodeRabbit threads on
-any PR in this repo. The mandatory sibling sweeps, empirical probes, and
-pre-push fresh-eyes pass are what catch a round's edge findings before
-the bot does.
+## Addressing CodeRabbit comments (owner ruling, 2026-12-28; the R35 amendment, 2026-12-31 — the #482 incident receipt)
+Run `skill({id: "coderabbit-review-loop"})` FIRST and follow it end to
+end before touching any CodeRabbit finding or replying to any thread.
+The skill is deliberately not model-advertised —
+`disable-model-invocation: true` in its frontmatter is why it is
+absent from available_skills; that absence is design, not a harness
+bug. The call by id loads it (verified, first try). If the call
+errors, escalate to the owner — never substitute a restated or
+abbreviated prompt: the inline copy that used to live here drifted
+from the skill and got executed instead of it. This applies to every
+CodeRabbit finding, including doc-only and single-line ones; only an
+explicit owner ruling waives it, recorded via the owner-disposition
+record — no parallel waiver channel. The first line of the session's
+triage reply reads `skill loaded: coderabbit-review-loop` — the ONE
+sanctioned exception to the no-preamble rule (receipted at R35; a
+future compliance pass must not strip it without re-adjudication);
+the line receipts the LOAD, never the application. When the repo also
+runs the OCR gate (ocr-gate-loop), that skill's classification, exit
+criteria, and ensemble-form push gate govern the outer loop.
 
-> Address unresolved comments. Triage the findings and consolidate the
-> changes in a plan. The plan must, for EVERY finding: (a) restate the bot's
-> requirement verbatim as the spec of record, (b) enumerate every
-> sibling site of the same pattern across the ENTIRE codebase — fix or
-> explicitly receipt each, never fix only the flagged site, (c) list
-> the empirical probes required (boundary conditions: empty,
-> single-char, prefix/suffix overlap, exact-boundary lengths;
-> rejected-shape timing for any regex change — the backtracking fires
-> on the failing match, not an accepted one; fixture-gate
-> satisfaction for any new test — e.g. the three isCompactUnit gates),
-> and (d) audit every javadoc/comment the change makes stale.
->
-> Then dispatch a subagent for an adversarial/coderabbit-style review
-> on the plan grounded in facts, performing a FULL review — including
-> verifying the sibling-sweep list is complete and the probes are the
-> right probes. Loop with full reviews each time until no actionable
-> items are disclosed and confidence is >90%, then implement the plan.
->
-> After implementation, dispatch another subagent to perform a full
-> review of the implementation to ensure it aligns with the plan, AND
-> a fresh-eyes subagent that reviews the entire cumulative PR diff as
-> if it were a brand-new PR (regex complexity/backtracking,
-> data-integrity edges, sibling patterns, stale prose/javadoc claims,
-> test hygiene: pins-nothing fixtures, save/restore correctness, leak
-> pins), grounded in facts against the actual code. Loop over these reviews with
-> subsequent full reviews until no actionable items and confidence is
-> >90%, or escalate.
->
-> Before pushing, run the mandatory gates — `make adapter-test` (zero
-> failures), `make java-lint` (zero findings), `make adapter-coverage`
-> (85% floor met) — AND every probe the plan promised. No probe may be
-> dispositioned by inspection alone; run it.
->
-> Then commit and push, and reply inline to coderabbit comments with
-> our actions, quoting only pushed hashes, >=65s apart. DO NOT resolve
-> the comments without authorization. Loop until coderabbit has
-> resolved all comments (old and new) or there is no actionable
-> resolution and escalate.
+Written output — thread replies, PR prose, commit messages — is
+shaped with the `i-have-adhd` skill loaded: lead with the action,
+no preamble or recap, capped lists, one concrete next action.
+
+The skill's gates are OWNER-WAIVABLE ONLY. "Expedite" — including
+the agent's own judgment about momentum — never waives a plan
+review, a pre-push topology, an ensemble pass, or the line-economy
+gate. The batch's line sum is checked at the plan stage and before
+every push: a sum that grows the PR past its issue's budget is a
+STOP-and-escalate to the owner, never a finding to fix through.
+GitHub comments carry one line per requirement — requirement ->
+code location -> pushed hash — nothing else (Hard rule 4; receipts
+and ledgers live in commit messages and docs/, never on the PR).
+
+Two repo constants the skill does not carry: the gates `make
+adapter-test` (zero failures), `make java-lint` (zero findings),
+`make adapter-coverage` (85% floor met) — and every probe the plan
+promised runs before the push, never dispositioned by inspection.
+These three gates carry the same OWNER-WAIVABLE ONLY rule as the
+skill's gates above: only an explicit owner ruling waives one, and
+a waiver is per-run — the gate's threshold (zero failures, zero
+findings, the 85% floor) stands for every non-waived run.
 
 ## Parser selection: never hand-roll regex for Java syntax (owner ruling, 2026-12-18)
 When any analysis needs to understand Java SYNTAX (declarations, signatures,

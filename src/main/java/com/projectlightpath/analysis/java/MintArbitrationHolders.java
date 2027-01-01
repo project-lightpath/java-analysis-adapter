@@ -17,6 +17,111 @@ package com.projectlightpath.analysis.java;
  */
 final class MintArbitrationHolders {
 
+  /**
+   * One single-static import's shadow verdict: TRUE when the holder
+   * binds a type member of the name, FALSE when textually
+   * indistinguishable (decline direction), null when vacuous or the
+   * FIELD form.
+   */
+  static java.lang.Boolean singleStaticImportVerdict(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String imported, String simpleName) {
+    if (!imported.endsWith("." + simpleName)) {
+      // The member-static form imports a member NAME — vacuous.
+      return null;
+    }
+    String holder =
+        imported.substring(0, imported.length() - simpleName.length() - 1);
+    // The holder resolves CONTEXTUALLY from the requesting unit (JLS
+    // 6.5.5.1) — the resolved name feeds BOTH the bind walk and the
+    // resolution check.
+    java.util.Optional<String> resolvedHolder =
+        scanner.resolveReferenceType(holder, file);
+    String matchName = resolvedHolder.isEmpty()
+        ? holder : resolvedHolder.orElseThrow();
+    if (MintArbitrationHolders.holderMemberTypeCanBind(
+            scanner, file, matchName, simpleName)) {
+      return true;
+    }
+    if (!MintArbitrationHolders.typeResolvesInScan(scanner, matchName)) {
+      return false;
+    }
+    // The holder-file fail-close (the escape-blind member view): a
+    // body-escape-bearing holder file blinds the raw member-kind
+    // consult — the FIELD-form conclusion below is a guess, so the
+    // verdict maps to the AMBIGUOUS decline (FALSE here; the
+    // consumers' fail-closed lanes veto/abstain, never a PROVEN
+    // anything over an unprovable member view). An import-position
+    // escape leaves plain body members raw-readable — the
+    // facts-gated detector is the precise condition.
+    java.util.Optional<SourceMetadataScannerState.SourceFile> holderFile =
+        DeclaringFileResolution.selectedTypeFile(scanner, matchName);
+    if (holderFile.isPresent()
+        && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            scanner, holderFile.orElseThrow())) {
+      return false;
+    }
+    // The holder's SUPERCLASS fail-close: the single-level
+    // superclass's declaring file, resolved through the inherited
+    // arm's own machinery — an escape-bearing super file blinds the
+    // raw inherited walk, so the FIELD-form conclusion is a guess
+    // there too. The belt is inert-or-decline when the parse
+    // authority covers the super file (over-abstention,
+    // decline-direction). Direct SUPERINTERFACES carry their own
+    // check at the boolean arm's cross-file tail (a veto there is
+    // decline-direction everywhere it lands).
+    if (holderSuperclassEscapeBlind(scanner, matchName)) {
+      return false;
+    }
+    // A resolved holder with no type member of the name is the
+    // FIELD form — no veto from this line.
+    return null;
+  }
+
+  /**
+   * TRUE when the holder's SINGLE-LEVEL superclass's declaring file is
+   * escape-bearing outside imports — the raw inherited member walk is
+   * blind there, so any FIELD-form conclusion over the holder's
+   * inherited surface is a guess. The resolution reuses the inherited
+   * arm's own machinery (firstSuperclassSpelling / extendedSuperclass
+   * / selectedTypeFile — the superclassUnknownToScan path); a holder
+   * with no extends clause, an unresolvable superclass, or an
+   * out-of-scan one contributes NOTHING (those lanes keep their own
+   * fail-closes). Multi-level chains stay the FLPATH-5124 house
+   * residual.
+   */
+  static boolean holderSuperclassEscapeBlind(
+      SourceMetadataScanner scanner, String holder) {
+    // The RENDERING (the $-built declaring-file identity) feeds the
+    // header machinery — the contextually resolved spelling is
+    // DOT-qualified for nested holders and matches nothing there (the
+    // oneSuperinterfaceSpellingBinds receipt, MintArbitrationInterfaces).
+    java.util.List<DeclaringFileResolution.DeclaringFileMatch> matches =
+        DeclaringFileResolution.declaringFilesOfType(scanner, holder);
+    if (matches.size() != 1) {
+      // A duplicate declaring file is illegal input — fail-closed
+      // (the family standard); an unresolvable holder keeps the
+      // callers' own fail-closes.
+      return matches.size() > 1;
+    }
+    DeclaringFileResolution.DeclaringFileMatch match = matches.get(0);
+    if (InheritedSuperclassResolution
+            .firstSuperclassSpelling(match.file(), match.rendering()) == null) {
+      return false;
+    }
+    java.util.Optional<String> resolved = InheritedSuperclassResolution
+        .extendedSuperclass(scanner, match.file(), match.rendering());
+    if (resolved.isEmpty()) {
+      return false;
+    }
+    java.util.Optional<SourceMetadataScannerState.SourceFile> superFile =
+        DeclaringFileResolution.selectedTypeFile(scanner, resolved.orElseThrow());
+    return superFile.isPresent()
+        && MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            scanner, superFile.orElseThrow());
+  }
+
   private MintArbitrationHolders() {}
 
   /**

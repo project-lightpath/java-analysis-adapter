@@ -726,6 +726,7 @@ class JavaAnalysisAdapterTest {
         "the escape-free twin mints the runner fact: " + controlFacts);
   }
 
+
   /** Rejects Spring route and advisor lookalikes while retaining canonical resolution. */
   @Test
   void springRoutesAndProxiesRequireCanonicalAnnotationResolution() throws IOException {

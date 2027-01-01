@@ -66,9 +66,13 @@ final class MintArbitration {
    * consult a map hit). The scanner-keyed WeakHashMap dies with the
    * scanner instance (the InheritedMemberNames memo precedent; JUnit
    * parallel scheduling) — no cross-test state. The verdict depends
-   * ONLY on (scanner, file, owner, masked block, marker): the
-   * canonical FQN set derives deterministically from the marker, and
-   * the mirror compiled-state consult is a deterministic function of
+   * ONLY on (scanner, file, owner, member, member KIND, masked
+   * block, marker): the canonical FQN set derives deterministically
+   * from the marker, and the member plus its kind are the ghost
+   * guard's anchor (two sibling members can carry IDENTICAL masked
+   * blocks, and a same-named field and method are DIFFERENT sites
+   * — the kind-partitioned anchor). The mirror compiled-state
+   * consult is a deterministic function of
    * the scanner's context (same key ⇒ same scanner ⇒ same mirror
    * state — the consult adds no memo-key state; memo-safe).
    */
@@ -77,9 +81,10 @@ final class MintArbitration {
           java.util.Collections.synchronizedMap(
               new java.util.WeakHashMap<>());
 
-  /** The wildcard-admit memo key: file identity, owner, masked block, marker. */
+  /** The wildcard-admit memo key: file identity, owner, member, kind, masked block, marker. */
   private record MemoKey(
-      java.nio.file.Path file, String owner, String masked, String marker) {}
+      java.nio.file.Path file, String owner, String memberName,
+      String memberKind, String masked, String marker) {}
 
   /**
    * The loose TERMINATED import-line matcher (OCR round 2, finding 2:
@@ -204,10 +209,13 @@ final class MintArbitration {
   static boolean arbitratedSimpleInjectAdmit(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String owner, String rawBlock) {
+      String owner, String memberName, String memberKind,
+      String rawBlock) {
     String masked = SourceMetadataScanner.maskAnnotationArguments(rawBlock);
     for (String marker : INJECTION_MARKERS) {
-      if (wildcardMarkerAdmitted(scanner, file, owner, masked, marker)) {
+      if (wildcardMarkerAdmitted(
+              scanner, file, owner, memberName, memberKind, masked,
+              marker)) {
         return true;
       }
     }
@@ -235,17 +243,22 @@ final class MintArbitration {
   private static boolean wildcardMarkerAdmitted(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String owner, String masked, String marker) {
+      String owner, String memberName, String memberKind,
+      String masked, String marker) {
     Map<MemoKey, Boolean> byScanner = WILDCARD_ADMIT_MEMO.computeIfAbsent(
         scanner, ignored -> new java.util.concurrent.ConcurrentHashMap<>());
     // The memo key: the verdict's ONLY inputs (the canonical set
-    // derives from the marker; the scanner is fixed per map). No
-    // re-entry — wildcardSimpleNameAdmitted never consults the memo.
+    // derives from the marker; the scanner is fixed per map; the
+    // member AND ITS KIND are verdict inputs — the ghost guard's
+    // kind-partitioned anchor differs per site, and two sibling
+    // members can carry IDENTICAL masked blocks). No re-entry —
+    // wildcardSimpleNameAdmitted never consults the memo.
     return byScanner.computeIfAbsent(
         new MemoKey(
-            file.path().toAbsolutePath().normalize(), owner, masked, marker),
+            file.path().toAbsolutePath().normalize(), owner, memberName,
+            memberKind, masked, marker),
         ignored -> wildcardSimpleNameAdmitted(
-            scanner, file, owner, masked, marker,
+            scanner, file, owner, memberName, memberKind, masked, marker,
             AnnotationSurfaceRegistry.canonicalSet(
                 AnnotationSurfaceRegistry.row(
                     AnnotationSurfaceRegistry.Kind.INJECTION_MARKER, marker))));
@@ -313,47 +326,59 @@ final class MintArbitration {
    * ArcVetoScanning re-arms its vetoes through its own escape
    * fallback; (b) CROSS-FILE blindness: an
    * escape-spelled DECLARATION in a consulted sibling file (a
-   * same-package candidate, an inherited-member chain file, a
-   * single-static holder) is invisible to the tree's declared-type
-   * extraction — a PRE-EXISTING tree-wide blindness (no decoder in the
-   * scan pipeline, every name-resolution consumer shares it); the
+   * same-package candidate, an inherited-member chain file) is
+   * invisible to the tree's declared-type extraction — the consult's
+   * decoded views close the lifted lane for both; the SINGLE-STATIC
+   * HOLDER arm is closed by the holder-file fail-close (an
+   * escape-bearing holder maps the member-kind verdict to the
+   * AMBIGUOUS decline, never the field-form guess), and the holder's
+   * SINGLE-LEVEL SUPERCLASS and DIRECT-SUPERINTERFACE arms carry the
+   * same fail-close at their own declaring files (FALSE at the
+   * tri-state; the VETO at the boolean on-demand lane; UNKNOWN at the
+   * kind gate; the interface arm's cross-file tail); the
    * tree-wide decoder decision belongs to the owner (candidate
    * follow-up under #302).
    *
-   * <p>DECLINE CORRECTION: the drop is ALWAYS-RUN by
-   * construction on this tree — the raw import scans are blind to
-   * escape-folded spellings and no verdict about the file's decoded
-   * semantics can restore their sight, so the guard never conditions
-   * on one. The same principle extends to the family's other
-   * escape-sensitive consult sites, each under its own view: the
-   * producer admit's wildcard-dependent arm
-   * ({@code cdiProducerAnnotation}) and the on-demand admits
-   * (TextLayer09/14/21) decline on the BLANKET view — any eligible
-   * raw escape; the qualified-canonical root-shadow consult
+   * <p>DECLINE CORRECTION, CLOSED BY THE CONSULT: the drop is
+   * ALWAYS-RUN for the degradation lanes only — a file the javac
+   * mirror cannot prove (mirror-unavailable, failed build, unseen
+   * unit, any recorded compile error — the capture is complete by
+   * the raised reporting bound and the forced flow stop — truncated
+   * diagnostics, null facts, a null scanner) keeps the
+   * whole-wildcard decline; a file the mirror PROVABLY
+   * compiled clean resolves through the consult's DECODED views (a
+   * decoded same-CU/enclosing member, inherited-member, or
+   * same-package namesake still vetoes — the shadow is real; none —
+   * the admit proceeds; and the lift is EARNED — a raw occurrence
+   * with no javac-parsed backing, escape-formed comment text, never
+   * admits). The consult never decodes the raw text itself (the
+   * escape-formed-comment class stands); it consumes javac's own
+   * two views — the parse facts (imports) and the compiled
+   * elements (declarations, member annotations). The family's
+   * other escape-sensitive consult sites ride the consult's SHARED
+   * fold under their own entries: the producer admit's
+   * wildcard-dependent arm ({@code cdiProducerAnnotation}) and the
+   * on-demand admits (TextLayer09/14/21) on the blanket entry;
+   * the qualified-canonical root-shadow consult
    * (QualifiedCanonicalResolution) and the repository layer's
-   * wildcard {@code @Query} admission decline on the FACTS-GATED
-   * view for the REQUESTING file — an escape outside import
-   * territory (an import-position escape is javac-grounded and
-   * admits there; on a null-facts file the degradation lane keeps
-   * the whole file blind) — and on the BLANKET view for the
-   * admission's cross-file reach (a same-package sibling or an
-   * extended interface's file). An escape-bearing requesting file
-   * declines the wildcard-dependent admit at each, under its own
-   * view. THE COMPILED_CLEAN SKIP SET is ONLY the malformed-import
+   * wildcard {@code @Query} admission on the facts-gated entry
+   * (an import-position escape is javac-grounded and admits
+   * there) with the cross-file reach under the closure-rule
+   * gates. An escape-bearing requesting file resolves or declines
+   * by the decoded evidence at each, under its own entry. THE
+   * COMPILED_CLEAN SKIP SET is ONLY the malformed-import
    * predicates (the terminated/unterminated passes behind
    * {@code unparsedImportMentions}): a clean mirror verdict proves
-   * the DECODED semantics AND that javac parsed the file, so the
-   * parser-limit fail-closes are moot — but it NEVER proves the
-   * textual layer's ability to SEE the imports, so the UNICODE-ESCAPE
-   * guard stays ALWAYS-RUN and the shadowing conjuncts are NEVER
-   * skipped (the b15/b7 pins). The mirror-member table's wholesale
-   * escape decline will join the family (3a's slice — not yet in
-   * this tree).
+   * javac parsed the file, so the parser-limit fail-closes are
+   * moot; the shadowing conjuncts and the decoded-view resolution
+   * are NEVER skipped. The
+   * mirror-member table's wholesale escape decline will join the
+   * family (3a's slice — not yet in this tree).
    */
   static boolean wildcardSimpleNameAdmitted(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String owner, String masked,
+      String owner, String memberName, String memberKind, String masked,
       String simpleName, java.util.Set<String> canonicalFqns) {
     // The occurrence short-circuit (k230): FIRST conjunct, before any
     // import machinery — no simple occurrence of THIS name, no admit.
@@ -473,9 +498,54 @@ final class MintArbitration {
       return false;
     }
     // An escape-bearing requesting file declines the whole wildcard
-    // path: its import lines are unmatchable-raw — the textual layer
-    // cannot see the imports an escaped spelling owns.
-    return !MintArbitrationImportGuards.unicodeEscapePresent(scanner, file);
+    // path UNLESS the consult lifts the blindness: a file the
+    // mirror provably compiled clean resolves through the decoded
+    // views (a decoded same-CU/enclosing-chain member or same-package
+    // namesake still vetoes — the declineStands fold); the
+    // degradation lanes (mirror-unavailable, failed index, unseen
+    // file, null facts, any recorded compile error — the capture is
+    // complete by the raised reporting bound and the forced flow
+    // stop) keep the interim decline.
+    if (EscapeResolutionConsult.declineStands(
+        scanner, file, owner, simpleName)) {
+      return false;
+    }
+    // the lift is EARNED — a raw
+    // occurrence with no javac-parsed backing (escape-formed comment
+    // text) never admits. MEMBER-ANCHORED where the site carries the
+    // member (a ghost in one member's block never borrows a sibling
+    // member's parsed annotation, never a same-named other-KIND
+    // member's — the kind anchor); owner-anchored only at
+    // member-less sites (the header lane's type-annotation
+    // granularity). Fires only on the facts-gated escape lane; a
+    // live occurrence is parse-backed and the admit stands.
+    if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(scanner, file)
+        && !EscapeMemberCorrespondence.parsedAnnotationBacksOccurrenceMemoized(
+            scanner, file, owner, memberName, memberKind, canonicalFqns,
+            simpleName,
+            simpleOccurrenceCount(masked, simpleName))) {
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * The raw occurrences of the simple name in the block — the ghost
+   * guard's coverage count (the count correspondence,
+   * r5092670701: EVERY occurrence whose simple name matches counts,
+   * bare AND qualified, any qualifier — a live foreign qualified
+   * occurrence consumes its own parsed annotation, so a comment
+   * ghost beside it has no counterpart left and the count reads
+   * raw > parsed; the same helper derives both sides' simple names,
+   * so the derivations cannot diverge).
+   */
+  private static int simpleOccurrenceCount(String block, String simpleName) {
+    return (int) SourceMetadataScanner
+        .annotationOccurrences(block, simpleName).stream()
+        .filter(occurrence -> EscapeDecodedNamesakes.canonicalSimpleNameOf(
+                SourceMetadataScanner.annotationType(occurrence.source()))
+            .equals(simpleName))
+        .count();
   }
 
   /**
@@ -523,8 +593,10 @@ final class MintArbitration {
   static boolean wildcardResourceAdmitted(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String owner, String rawBlock) {
-    return wildcardMarkerAdmitted(scanner, file, owner,
+      String owner, String memberName, String memberKind,
+      String rawBlock) {
+    return wildcardMarkerAdmitted(scanner, file, owner, memberName,
+        memberKind,
         SourceMetadataScanner.maskAnnotationArguments(rawBlock), "Resource");
   }
 
@@ -564,41 +636,16 @@ final class MintArbitration {
   static boolean staticImportShadowsSimpleName(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String simpleName) {
-    return staticImportShadows(scanner, file, simpleName, true);
-  }
-
-  /**
-   * The VALUE-LANE entry of conjunct (e): the qualified-canonical
-   * ROOT guard's arm — and any other canonicalSimple-admit consumer
-   * — must NOT consume the shape-scoped SENTINEL veto below. The
-   * BINDING entry keeps it (a single-static-shaped parse sentinel
-   * types the whole compilation unit error-side, so the
-   * definite-mint seams decline file-wide); the value lane is
-   * malformed-tolerant instead: a malformed import's member name is
-   * unprovable — never a PROVEN shadow of the consulted name — and
-   * the binding seam's own abstention (the widened scan's
-   * {@code malformed_static_import} reason beside it) already
-   * degrades the affected binding, while the VALUE keeps the
-   * canonical policy's canonicalSimple admission over the
-   * error-typed unit (the route-value pins on main). PARITY: the
-   * facts arm skips sentinels by construction (the loop's
-   * errorSentinel skip), so every malformed single-static import the
-   * facts lane classifies answers vacuous there. The textual arm
-   * (the degradation lane) is vacuous on the shapes the route-value
-   * pins cover: the keyword-dot forms fail the matcher's
-   * {@code import\s+static\s+} prefix plus identifier-start grammar
-   * (a dot cannot follow the keyword), and the ONE-SEGMENT capture
-   * carries no dot and is vacuous by the endsWith name check.
-   * RESIDUAL, decline-direction: the degradation lane's textual arm
-   * can still capture a KEYWORD-LED body ({@code import static
-   * static.a.B;} — the identifier classes do not exclude keywords)
-   * and veto through the unresolved holder — the pre-facts behavior,
-   * a decline-direction residual; the facts lane never does.
-   */
-  static boolean staticImportShadowsSimpleNameValueLane(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file, String simpleName) {
-    return staticImportShadows(scanner, file, simpleName, false);
+    Boolean triState = staticImportTriState(scanner, file, simpleName);
+    if (triState == Boolean.TRUE || triState == Boolean.FALSE) {
+      return true;
+    }
+    // The BINDING lane's sentinel veto (a single-static-shaped parse
+    // sentinel types the whole compilation unit error-side, so the
+    // definite-mint seams decline file-wide); the deleted value-lane
+    // entry was the malformed-tolerant consumer - the qualified
+    // consult reads the tri-state directly and never passes here.
+    return staticImportSentinelPresent(file);
   }
 
   /**
@@ -609,8 +656,9 @@ final class MintArbitration {
    * is unprovable). FALSE for the PROVEN type form (the holder
    * resolves and declares the member - javac-truth shadow, never
    * re-armed by the veto fallbacks) and the field form. The fold is
-   * the VALUE lane's (parse sentinels excluded - the declined
-   * consult is the value-lane one). TRUE PRIORITY: a PROVEN shadow of
+   * sentinel-excluding (the value-lane contract; the binding lane's
+   * sentinel veto lives in staticImportShadowsSimpleName's tail). TRUE
+   * PRIORITY: a PROVEN shadow of
    * the same name wins regardless of import order (the boolean
    * mapping's original priority), so a proven-and-unresolved pair -
    * an illegal file shape; two imports ending .simpleName cannot
@@ -623,15 +671,99 @@ final class MintArbitration {
     return staticImportTriState(scanner, file, simpleName) == Boolean.FALSE;
   }
 
-  private static boolean staticImportShadows(
+  /**
+   * TRUE when some canonical FQN's ROOT segment has a single-static
+   * import with an UNRESOLVED holder (the open-world blindness: a
+   * dependency-gap holder is textually indistinguishable from the
+   * type form, so the qualified spelling's canonicality is unprovable
+   * either way). The per-canonical-set fold the veto fallback
+   * (ArcVetoScanning.vetoDeclinedByUnresolvedRoot) delegates to (it
+   * formerly hand-inlined it); BOTH veto canonical families are
+   * SINGLE-FQN (jakarta.enterprise.inject.Vetoed,
+   * io.quarkus.arc.VetoedProducer), so the fold is trivially
+   * root-matched there — the per-root occurrence tie the route gates
+   * consume is unnecessary on this site, and the out-of-scan TYPE
+   * member re-arm stays the fail-armed decline-direction residual;
+   * the @Query reach is the same consult
+   * family's SINGLE-NAME precedent (it probes the member name "Query"
+   * guarding the BARE spelling, never a canonical set - it does NOT
+   * delegate and stays no-diff). The {@code dot <= 0} guard is a
+   * defensive behavior CHANGE: the replaced ArcVetoScanning inline
+   * THREW on a no-dot entry (substring(0, -1)); both veto canonical
+   * families are dotted FQNs, so the guard is unreachable on the
+   * current domain - it exists for the widened caller set, never for
+   * the delegating fallback. ROOTS ARE DEDUPED before the probe: the condition rows'
+   * FQNs all share the root segment 'org', so the open-world veto runs
+   * once per DISTINCT root, never once per canonical entry.
+   */
+  static boolean canonicalSetRootUnresolved(
       SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file, String simpleName,
-      boolean bindingLane) {
-    Boolean triState = staticImportTriState(scanner, file, simpleName);
-    if (triState == Boolean.TRUE || triState == Boolean.FALSE) {
-      return true;
+      SourceMetadataScannerState.SourceFile file,
+      java.util.Set<String> canonicalNames) {
+    java.util.Set<String> roots = new java.util.LinkedHashSet<>();
+    for (String canonical : canonicalNames) {
+      int dot = canonical.indexOf('.');
+      if (dot <= 0) {
+        continue;
+      }
+      roots.add(canonical.substring(0, dot));
     }
-    return bindingLane && staticImportSentinelPresent(file);
+    for (String root : roots) {
+      // The per-file memo (the MintArbitrationImportGuards caching
+      // precedent): the fold sits on the route/condition hot paths
+      // where it runs per method, per annotation, and per bean block -
+      // ONE import-facts walk per file per distinct root, never one
+      // per call site. The verdict consults scanner-wide state (the
+      // holder's declaring file), same as the memo's samePackage
+      // consumers - deterministic because the scanner's file set is
+      // fixed at construction; no file registers into the scan
+      // mid-pass, so no stale verdict is reachable.
+      if (MintArbitrationImportGuards.fileScoped(
+          scanner, file, root, "rootUnresolved",
+          () -> staticImportRootUnresolved(scanner, file, root))) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * The per-root occurrence tie for the unresolved-root decline: TRUE
+   * when SOME canonical FQN's root is unresolved AND the block carries
+   * a qualified occurrence of that SAME root's FQN(s) — a javax
+   * blindness never declines a jakarta-only block (the cross-root
+   * mismatch the any-root fold allowed). The block/name parameters
+   * carry each caller's own view (masked or raw — the caller's
+   * mask-divergence residual governs); the roots dedupe before the
+   * probe and ride the same per-file memo as
+   * {@link #canonicalSetRootUnresolved}.
+   */
+  static boolean occurrenceRootUnresolved(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file,
+      String block, String name,
+      java.util.Set<String> canonicalNames) {
+    java.util.Map<String, java.util.Set<String>> byRoot =
+        new java.util.LinkedHashMap<>();
+    for (String canonical : canonicalNames) {
+      int dot = canonical.indexOf('.');
+      if (dot <= 0) {
+        continue; // boundary: no-dot entries are never qualified spellings
+      }
+      byRoot.computeIfAbsent(canonical.substring(0, dot),
+          root -> new java.util.LinkedHashSet<>()).add(canonical);
+    }
+    for (java.util.Map.Entry<String, java.util.Set<String>> group
+        : byRoot.entrySet()) {
+      if (MintArbitrationImportGuards.fileScoped(
+              scanner, file, group.getKey(), "rootUnresolved",
+              () -> staticImportRootUnresolved(scanner, file, group.getKey()))
+          && SourceMetadataScanner.carriesQualifiedCanonicalOccurrence(
+              block, name, group.getValue())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** TRUE when a single-static-shaped parse sentinel is present. */
@@ -655,12 +787,24 @@ final class MintArbitration {
    * Facts-first (folded spellings exact; the tail shapes excluded
    * like the capture's); the verdict is shared with the textual arm
    * below (parity is the contract). TRUE-priority: a PROVEN shadow
-   * returns regardless of import order. Parse sentinels are excluded
-   * here - the sentinel veto lives in the BINDING lane's boolean
-   * mapping (staticImportShadows), the value lane's malformed
-   * tolerance the ValueLane entry's contract.
+   * returns regardless of import order. VALUE-LANE CONTRACT (the
+   * qualified-canonical ROOT consult's own): parse sentinels are
+   * excluded — a single-static-shaped sentinel types the whole
+   * compilation unit error-side, but a malformed import's member name
+   * is unprovable, never a PROVEN shadow; the BINDING lane's entry
+   * (staticImportShadowsSimpleName's sentinel tail) keeps the
+   * sentinel veto, and the binding seam's own abstention
+   * ({@code malformed_static_import}) degrades the affected binding. RESIDUAL, decline-direction: the
+   * degradation lane's textual arm can still capture a KEYWORD-LED
+   * body ({@code import static static.a.B;} — the identifier classes
+   * do not exclude keywords) and veto through the unresolved holder;
+   * the facts lane never does. Package-private for the
+   * qualified-canonical root consult (the UNRESOLVED-holder class maps
+   * its Verdict.UNRESOLVED; the PROVEN type form its PROVEN_SHADOW) -
+   * the SAME fold the value-lane semantics always ran, never a copy
+   * (the drift rule).
    */
-  private static Boolean staticImportTriState(
+  static Boolean staticImportTriState(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String simpleName) {
     java.util.List<PermitsAstIndex.ImportFact> facts =
@@ -674,7 +818,7 @@ final class MintArbitration {
         if (!fact.staticImport() || fact.onDemand() || fact.errorSentinel()) {
           continue;
         }
-        Boolean verdict = singleStaticImportVerdict(
+        Boolean verdict = MintArbitrationHolders.singleStaticImportVerdict(
             scanner, file, fact.qualifiedName(), simpleName);
         if (verdict == Boolean.TRUE) {
           return Boolean.TRUE;
@@ -689,7 +833,7 @@ final class MintArbitration {
     while (matcher.find()) {
       String imported = SourceMetadataScannerState.normalizeAnnotationText(
           matcher.group(1));
-      Boolean verdict = singleStaticImportVerdict(
+      Boolean verdict = MintArbitrationHolders.singleStaticImportVerdict(
           scanner, file, imported, simpleName);
       if (verdict == Boolean.TRUE) {
         return Boolean.TRUE;
@@ -699,40 +843,6 @@ final class MintArbitration {
     return unresolved ? Boolean.FALSE : null;
   }
 
-  /**
-   * One single-static import's shadow verdict: TRUE when the holder
-   * binds a type member of the name, FALSE when textually
-   * indistinguishable (decline direction), null when vacuous or the
-   * FIELD form.
-   */
-  private static java.lang.Boolean singleStaticImportVerdict(
-      SourceMetadataScanner scanner,
-      SourceMetadataScannerState.SourceFile file,
-      String imported, String simpleName) {
-    if (!imported.endsWith("." + simpleName)) {
-      // The member-static form imports a member NAME — vacuous.
-      return null;
-    }
-    String holder =
-        imported.substring(0, imported.length() - simpleName.length() - 1);
-    // The holder resolves CONTEXTUALLY from the requesting unit (JLS
-    // 6.5.5.1) — the resolved name feeds BOTH the bind walk and the
-    // resolution check.
-    java.util.Optional<String> resolvedHolder =
-        scanner.resolveReferenceType(holder, file);
-    String matchName = resolvedHolder.isEmpty()
-        ? holder : resolvedHolder.orElseThrow();
-    if (MintArbitrationHolders.holderMemberTypeCanBind(
-            scanner, file, matchName, simpleName)) {
-      return true;
-    }
-    if (!MintArbitrationHolders.typeResolvesInScan(scanner, matchName)) {
-      return false;
-    }
-    // A resolved holder with no type member of the name is the
-    // FIELD form — no veto from this line.
-    return null;
-  }
 
   /**
    * #340 CR1 (thread 4980952571): the parser-limit fail-closed — true

@@ -28,12 +28,21 @@ import java.util.Map;
  * abstaining consumer keeps its textual fallback answer. The
  * {@code qualifier_*} and {@code values_*} families
  * ({@code qualifier_mirror_unattributed},
+ * {@code qualifier_split_misaligned},
  * {@code profile_mirror_unattributed},
- * {@code condition_mirror_unattributed}) are deliberately FAIL-CLOSED:
+ * {@code condition_mirror_unattributed},
+ * {@code kind_mirror_unattributed}) are deliberately FAIL-CLOSED:
  * the decline IS the answer (no textual re-guess), and the consumer
- * caps its certainty ladder at UNRESOLVED — the textual occurrence set
- * was disproven by the mirror set, so a textual guess would be a
- * wrong-answer risk, not a safe fallback. The {@code route_*} family
+ * caps its certainty ladder at UNRESOLVED. For
+ * {@code qualifier_mirror_unattributed} and the values codes the
+ * textual occurrence set was disproven and the families are EMPTIED;
+ * {@code qualifier_split_misaligned} is the site-level form — the
+ * raw split cannot be index-aligned, the textual families STAND, and
+ * the decline caps the fact without emptying anything;
+ * {@code kind_mirror_unattributed} keeps the FALLBACK KIND standing
+ * — the precedence answer was escape-dropped, the kind value is never
+ * re-guessed, and the cap carries the decline. The
+ * {@code route_*} family
  * ({@code route_values_mirror_unattributed}, issue #209 slice 3) is
  * visibility-only like the pre-existing families: it marks a route
  * fact whose textual values survived an UNPROVABLE conflict and
@@ -266,6 +275,19 @@ record JavacAbstentionEvidence(
    */
   Map<String, String> injectionWildcardAttributes() {
     return keyedAttributes("javacInjectionWildcard");
+  }
+
+  /**
+   * The evidence attributes contributed under the KIND keys
+   * ({@code javacKindAbstention} family): the beanKind consult's
+   * escape decline, distinct from the qualifier family because it
+   * describes a different lookup (the candidate's kind precedence
+   * consult, not its qualifier families). Fail-closed by contract:
+   * the candidate keeps its fallback kind and the matched fact caps
+   * at UNRESOLVED.
+   */
+  Map<String, String> kindAttributes() {
+    return keyedAttributes("javacKindAbstention");
   }
 
   /** The fail-closed values-family attributes under one key prefix. */

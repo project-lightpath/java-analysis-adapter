@@ -12,10 +12,12 @@ import java.util.Optional;
  * conflict flag, the #202 fail-closed abstention, and — since #268 —
  * the QUARKUS arm's registry-row consults (canonical presence, parity
  * sets, mirror identity, and the trust-and-mark re-guess). The SPRING
- * arm keeps its merged-set delegation, byte-identical for escape-free
- * files (the JFCV:96 receipt); the pre-dispatch escape decline below
- * abstains both arms' condition and profile answers on escape-bearing
- * files first. Extracted from {@code FrameworkBeanScanning} (a
+ * arm keeps its merged-set delegation (the JFCV:96 receipt — the
+ * supply arms are unchanged by this slice; the consult-blindness
+ * trigger below is its addition); the pre-dispatch trigger abstains
+ * both arms' condition and profile answers on escape-bearing and
+ * unresolved-root files first. Extracted from {@code
+ * FrameworkBeanScanning} (a
  * PMD-forced, behavior-identical move: FrameworkBeanScanning's WMC
  * crossed the GodClass threshold when the lane's Quarkus arm landed;
  * placement documented per AGENTS).
@@ -86,19 +88,51 @@ final class FrameworkConditionProfileValues {
     // suppressed, but a DIFFERENT row's unmirrored drop still
     // abstains (the mixed-block shape: one answered row must never
     // mask another row's lost condition).
-    if (!escapeRows.isEmpty()
-        && MintArbitrationImportGuards.unicodeEscapePresent(scanner, site.file())
-        && escapeRows.stream().anyMatch(row ->
-            rowEscapeDeclined(mirrors, site, row))) {
-      // The wholesale escape decline: the canonical consult drops
-      // every qualified spelling on the degradation lane and for
-      // escapes OUTSIDE import territory (an import-position escape
-      // is javac-grounded and the consult admits — the LOCAL trigger
-      // is the blanket approximation, over-declining there: the
-      // threading-family residual), so the
-      // block's condition or profile presence is unattributable —
-      // abstain through the existing unattributed channel, never an
-      // unconditioned or unprofiled bean. The RAW-block
+    // The consult-blindness trigger, this arm's own views: the blanket
+    // escape blindness OR the per-root occurrence tie — the unresolved
+    // single-static root of an OCCURRING root's FQN within a DECLINED
+    // row's own canonical set (the open-world class — the binding is
+    // unprovable, so the block's condition or profile presence is
+    // unattributable; the tie is per root, never per set — a foreign
+    // root's blindness never abstains a block whose occurrences are
+    // all proven-root spellings). The declined-rows build IS the
+    // trigger's anyDeclined conjunct (required in BOTH the escape and
+    // the tie arms) AND the tie's scoping input (the sibling gates'
+    // pairing - the veto tied to the rows that occur and decline,
+    // never an absent row's) - so it runs on every gate evaluation;
+    // the pre-extraction shape skipped it only on the
+    // (escape-false, fold-false) corner, by spending the costlier
+    // unscoped import-facts fold first. The tie rides the per-file
+    // memo (once per DISTINCT root). Supply-independent by
+    // construction: the trigger fires BEFORE the framework supply
+    // consults, so the wrapper-admitted Spring textual supply cannot
+    // mint a conditioned/profiled DEFINITE over the unprovable
+    // binding.
+    List<AnnotationSurfaceRegistry.AnnotationSurfaceRow> declinedRows =
+        escapeRows.stream()
+            .filter(row -> rowEscapeDeclined(mirrors, site, row))
+            .toList();
+    if (!declinedRows.isEmpty()
+        && (MintArbitrationImportGuards.unicodeEscapePresent(scanner, site.file())
+            || declinedRows.stream().anyMatch(row ->
+                MintArbitration.occurrenceRootUnresolved(
+                    scanner, site.file(), site.block(), row.simpleName(),
+                    AnnotationSurfaceRegistry.canonicalSet(row))))) {
+      // The wholesale decline, EITHER consult-blindness class: the
+      // blanket escape blindness (the canonical consult drops every
+      // qualified spelling on the degradation lane and for escapes
+      // OUTSIDE import territory; an import-position escape is
+      // javac-grounded and the consult admits — the LOCAL trigger is
+      // the blanket approximation, over-declining there: the
+      // threading-family residual) OR the unresolved single-static
+      // root of a declined row's canonical set (fires on files with
+      // NO escape at all - the mirror-independent open-world class).
+      // Either way the block's condition or profile presence is
+      // unattributable — abstain through the existing unattributed
+      // channel (the code names the pre-existing CHANNEL, never the
+      // trigger; the escape arm minted it mirror-independently since
+      // the wholesale decline landed), never an unconditioned or
+      // unprofiled bean. The RAW-block
       // probe is deliberate and asymmetric with the route seam's
       // argument-masked one: BOTH value consults count value-nested
       // occurrences (TextLayer09 masks only comments and string
@@ -116,8 +150,9 @@ final class FrameworkConditionProfileValues {
       // #268: the Quarkus arm consults the REGISTRY ROWS — canonical
       // presence, canonical parity sets, canonical mirror identity,
       // and the trust-and-mark re-guess. The Spring arm below stays
-      // on its merged-set delegation, BYTE-IDENTICAL (the JFCV:96
-      // receipt).
+      // on its merged-set delegation (the JFCV:96 receipt — the SUPPLY
+      // arms are unchanged by this slice; the consult-blindness
+      // trigger above is its addition).
       return quarkusValues(scanner, mirrors.orElse(List.of()), kind, site);
     }
     JavacFrameworkAnnotationValues.ValuesOutcome outcome =

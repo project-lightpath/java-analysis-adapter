@@ -1,0 +1,2 @@
+package bases;
+class Base {}

@@ -104,6 +104,11 @@ final class FrameworkBeanScanning {
               profiles, "profile_mirror_unattributed", file.typeName()),
           FrameworkConditionProfileValues.valuesAbstention(
               conditions, "condition_mirror_unattributed", file.typeName()),
+          // The kind consult's decline voices only where the consult
+          // ran: the repository override answers the kind directly.
+          repository
+              ? JavacAbstentionEvidence.NONE
+              : SourceMetadataScanner.kindAbstention(file, block, framework),
           profiles.wildcard(),
           conditions.wildcard(),
           file.typeName()));
@@ -208,7 +213,8 @@ final class FrameworkBeanScanning {
         SourceFile file, MethodInfo method) {
       return framework == AnalysisContext.Framework.QUARKUS
           ? SourceMetadataScannerTextLayer12.cdiProducerAnnotation(
-              scanner, file, scanner.ownerTypeFor(file, method), method.annotationBlock())
+              scanner, file, scanner.ownerTypeFor(file, method),
+              method.name(), method.annotationBlock())
           : scanner.springBeanAnnotation(file, method.annotationBlock());
     }
 
@@ -297,6 +303,7 @@ final class FrameworkBeanScanning {
           qualifierOutcome.abstention(),
           profiles.abstention(),
           conditions.abstention(),
+          JavacAbstentionEvidence.NONE,
           profiles.wildcard(),
           conditions.wildcard(),
           ownerType);

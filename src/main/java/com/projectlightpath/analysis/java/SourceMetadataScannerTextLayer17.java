@@ -21,21 +21,76 @@ abstract class SourceMetadataScannerTextLayer17 extends SourceMetadataScannerTex
 static String beanKind(
       SourceFile file, String block, AnalysisContext.Framework framework) {
     if (framework == AnalysisContext.Framework.QUARKUS) {
-      for (String annotation : List.of(
-          "ApplicationScoped", "RequestScoped", "SessionScoped", "ConversationScoped",
-          "Dependent", "Singleton", "Named", "Stereotype")) {
+      for (String annotation : QUARKUS_KIND_ANNOTATIONS) {
         if (hasAnnotation(block, annotation)) {
           return annotation;
         }
       }
     }
-    for (String annotation : List.of(
-        "Service", "Component", "Repository", "Configuration", "Controller", "RestController", "Named")) {
+    for (String annotation : SPRING_KIND_ANNOTATIONS) {
       if (canonicalSpringAnnotation(file, block, annotation)) {
         return annotation;
       }
     }
     return "repository_interface";
+  }
+
+  /**
+   * The kind precedence loop's Spring name set, shared by the consult
+   * and its decline probe (one list - the probe can never consult a
+   * name the loop does not). The SOURCE-annotation lists in
+   * {@code sourceAnnotations} keep their own inline copies - a
+   * different question (registration spellings, not kind precedence),
+   * unchanged by the kind channel.
+   */
+  static final List<String> SPRING_KIND_ANNOTATIONS = List.of(
+      "Service", "Component", "Repository", "Configuration", "Controller", "RestController", "Named");
+
+  /**
+   * The kind consult's Quarkus early-return list, shared by the
+   * consult and its decline probe (the probe stays silent whenever
+   * the consult answered before the Spring loop ran).
+   */
+  static final List<String> QUARKUS_KIND_ANNOTATIONS = List.of(
+      "ApplicationScoped", "RequestScoped", "SessionScoped", "ConversationScoped",
+      "Dependent", "Singleton", "Named", "Stereotype");
+
+  /**
+   * The beanKind consult's escape decline: the class block carries a
+   * QUALIFIED CANONICAL spelling of a kind name on an escape-bearing
+   * file, so the consult's filtered precedence loop answered from a
+   * view that silently dropped it - the surviving kind is the
+   * fallback spelling's answer, not the precedence answer. The probe
+   * mirrors the qualifier seam's escape conjunct: the BLANKET
+   * unicodeEscapePresent detector (it also fires on import-position
+   * escapes where the consult admits - the inherited over-decline),
+   * with the textual occurrence as the admitting answer (a kind has
+   * no value to consult). DELIBERATELY COARSER than a
+   * would-the-answer-differ probe: the decline fires even when the
+   * dropped spelling could not have changed the precedence answer
+   * (its simple spelling also admitted, or it ranks below the
+   * answering name) - the consult was blind, and the probe does not
+   * re-derive precedence from the same blind view it is declining.
+   * The candidate keeps its fallback kind and carries this evidence;
+   * the matched fact caps at UNRESOLVED.
+   */
+  static JavacAbstentionEvidence kindAbstention(
+      SourceFile file, String block, AnalysisContext.Framework framework) {
+    if (framework == AnalysisContext.Framework.QUARKUS
+        && QUARKUS_KIND_ANNOTATIONS.stream()
+            .anyMatch(annotation -> hasAnnotation(block, annotation))) {
+      return JavacAbstentionEvidence.NONE;
+    }
+    if (!MintArbitrationImportGuards.unicodeEscapePresent(null, file)) {
+      return JavacAbstentionEvidence.NONE;
+    }
+    boolean declined = SPRING_KIND_ANNOTATIONS.stream().anyMatch(name ->
+        carriesQualifiedCanonicalOccurrence(
+            block, name, canonicalSpringAnnotationTypes(name)));
+    return declined
+        ? new JavacAbstentionEvidence(
+            "kind_mirror_unattributed", file.typeName(), List.of())
+        : JavacAbstentionEvidence.NONE;
   }
 
   /** Returns source annotation spellings that establish one candidate's registration. */

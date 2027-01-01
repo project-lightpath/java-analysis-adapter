@@ -844,6 +844,7 @@ static final List<String> SUPPORTED_HTTP_METHODS =
       JavacAbstentionEvidence qualifierAbstention,
       JavacAbstentionEvidence profileAbstention,
       JavacAbstentionEvidence conditionAbstention,
+      JavacAbstentionEvidence kindAbstention,
       JavacAbstentionEvidence profileWildcard,
       JavacAbstentionEvidence conditionWildcard,
       String ownerType) {
@@ -869,6 +870,7 @@ static final List<String> SUPPORTED_HTTP_METHODS =
           JavacAbstentionEvidence.NONE,
           JavacAbstentionEvidence.NONE,
           JavacAbstentionEvidence.NONE,
+          JavacAbstentionEvidence.NONE,
           file.typeName());
     }
 
@@ -887,6 +889,8 @@ static final List<String> SUPPORTED_HTTP_METHODS =
           profileAbstention == null ? JavacAbstentionEvidence.NONE : profileAbstention;
       conditionAbstention =
           conditionAbstention == null ? JavacAbstentionEvidence.NONE : conditionAbstention;
+      kindAbstention =
+          kindAbstention == null ? JavacAbstentionEvidence.NONE : kindAbstention;
       profileWildcard =
           profileWildcard == null ? JavacAbstentionEvidence.NONE : profileWildcard;
       conditionWildcard =

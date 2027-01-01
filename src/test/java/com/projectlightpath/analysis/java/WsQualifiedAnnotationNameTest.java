@@ -9,6 +9,7 @@ import com.projectlightpath.analysis.java.JavacSourceSymbolIndex.AnnotationInfo;
 import com.projectlightpath.analysis.java.SourceMetadataScannerState.MethodInfo;
 import com.projectlightpath.analysis.java.SourceMetadataScannerState.SourceFile;
 import java.io.IOException;
+import org.junit.jupiter.api.Assumptions;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -1569,7 +1570,7 @@ final class WsQualifiedAnnotationNameTest {
         scanner,
         syntheticSource("import jakarta . enterprise . inject . *;\n"
             + "class C {}\n"),
-        "demo.C", "@Produces"),
+        "demo.C", null, "@Produces"),
         "the spaced wildcard import arms the CDI producer check");
     // A top-level Produces namesake SHADOWS the on-demand import — the
     // spaced spelling must arm the shadow term exactly like the compact
@@ -1579,7 +1580,7 @@ final class WsQualifiedAnnotationNameTest {
         scanner,
         syntheticSource("import jakarta . enterprise . inject . *;\n"
             + "@interface Produces {}\nclass C {}\n"),
-        "demo.C", "@Produces"),
+        "demo.C", null, "@Produces"),
         "a top-level Produces type disarms the spaced wildcard importer "
             + "(the shadow term is ws-tolerant)");
   }
@@ -1949,8 +1950,10 @@ final class WsQualifiedAnnotationNameTest {
   }
 
   /**
-   * The qualified-canonical consult declines escape-bearing requesting
-   * files wholesale (fail closed, identity-preserving abstention): at
+   * The qualified-canonical consult's NULL-SCANNER lane declines
+   * escape-bearing requesting files (fail closed, identity-preserving
+   * abstention — the scanner-bearing lane resolves through the
+   * consult): at
    * the predicate surface the file reads root-SHADOWED, and the
    * qualified capture takes tier 3's FULL-NAME family — never the
    * simple-key mint a false DEFINITE would ride. The escape sits
@@ -1967,11 +1970,15 @@ final class WsQualifiedAnnotationNameTest {
           void m() {}
         }
         """);
-    assertTrue(
-        QualifiedCanonicalResolution.qualifiedCanonicalRootShadows(
-            null, escaped, null, false, "jakarta.enterprise.inject.Vetoed"),
+    assertEquals(
+        QualifiedCanonicalResolution.Verdict.UNRESOLVED,
+        QualifiedCanonicalResolution
+            .qualifiedCanonicalRootShadowVerdict(
+                null, escaped, null, false, "jakarta.enterprise.inject.Vetoed"),
         "the DECLINE pin at the predicate surface: an escape-bearing "
-            + "requesting file is treated as root-shadowed (fail closed)");
+            + "requesting file is treated as root-shadowed (the NULL-scanner "
+            + "lane — mirror-unavailable by construction; the scanner-bearing "
+            + "twin carries the consult's resolution)");
     List<String> escapedFamilies = SourceMetadataScannerTextLayer18
         .qualifierNames(escaped, "@jakarta.enterprise.inject.Vetoed void m();");
     assertEquals(List.of("jakarta.enterprise.inject.Vetoed"), escapedFamilies,
@@ -1987,5 +1994,132 @@ final class WsQualifiedAnnotationNameTest {
     assertEquals(List.of("Vetoed"), controlFamilies,
         "the escape-free control keeps the simple-key family (the "
             + "canonical path byte-identical); families: " + controlFamilies);
+  }
+
+  /**
+   * The RESOLUTION twin of {@code qualifiedCanonicalConsultDeclinesEscapeBearingFiles}: the same benign-escape
+   * file on a SCANNER-BEARING surface — the consult lifts the
+   * facts-gated decline on a mirror-clean file and the qualified
+   * canonical RESOLVES (the NONE verdict), never the fail-closed
+   * UNRESOLVED decline. The NULL-scanner lane keeps the decline
+   * (mirror-unavailable by construction — the parent cell's pin,
+   * the residual-class control).
+   */
+  @Test
+  void qualifiedCanonicalConsultResolvesEscapeBearingFilesUnderTheMirror()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    AnalysisContext context = quarkusContext(
+        "wsqant-escape-resolves",
+        java.util.Map.of("demo/Synthetic.java", """
+            package demo;
+            class Synthetic {
+              int \\u0061ux = 1;
+              void m() {}
+            }
+            """));
+    SourceMetadataScanner scanner = new SourceMetadataScanner(context);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.Synthetic").orElseThrow();
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(context)
+        .orElseThrow();
+    assertTrue(mirror.compiledUnit(file.path())
+            && mirror.errorCodesFor(
+                file.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the mirror COMPILED the unit and it "
+            + "is CLEAN — the benign escape DECODES (JLS 3.3)");
+    assertEquals(
+        QualifiedCanonicalResolution.Verdict.NONE,
+        QualifiedCanonicalResolution.qualifiedCanonicalRootShadowVerdict(
+            scanner, file, null, false, "jakarta.enterprise.inject.Vetoed"),
+        "post-#409: the consult lifts the facts-gated decline on a "
+            + "mirror-clean file — the qualified canonical resolves "
+            + "(the NONE verdict, not shadowed)");
+    assertEquals(
+        QualifiedCanonicalResolution.Verdict.UNRESOLVED,
+        QualifiedCanonicalResolution.qualifiedCanonicalRootShadowVerdict(
+            null, file, null, false, "jakarta.enterprise.inject.Vetoed"),
+        "the NULL-scanner lane never lifts — mirror-unavailable by "
+            + "construction, the residual-class control");
+  }
+
+  /**
+   * The tri-state verdict battery at the consult surface: the
+   * PROVEN type-form member, the UNRESOLVED open-world holder, the
+   * field form, and the escape decline (the identical inversion) each
+   * map their own verdict — the distinction the single-boolean consult
+   * could not carry. The scanner-gated shapes need a REAL scanner (a
+   * null-scanner consult keeps the pre-round answer for a single-static
+   * root); the fixtures ride the sibling quarkusContext builder -
+   * never a parallel harness.
+   */
+  @Test
+  void qualifiedCanonicalRootShadowVerdictBattery() throws IOException {
+    String host = """
+        package demo;
+        import static lib.Constants.jakarta;
+        class Host { }
+        """;
+    assertEquals(
+        QualifiedCanonicalResolution.Verdict.UNRESOLVED,
+        rootShadowVerdict("verdict-battery-unresolved",
+            Map.of("demo/Host.java", host)),
+        "the unresolved holder (the dependency-gap class) is the "
+            + "open-world blindness, never a proven shadow");
+    String inScanHolder = """
+        package lib;
+        public class Constants { public static class jakarta { } }
+        """;
+    assertEquals(
+        QualifiedCanonicalResolution.Verdict.PROVEN_SHADOW,
+        rootShadowVerdict("verdict-battery-proven", Map.of(
+            "lib/Constants.java", inScanHolder,
+            "demo/Host.java", host)),
+        "the in-scan member type is the javac-truth shadow");
+    String fieldHolder = """
+        package lib;
+        public class Constants { public static String jakarta = ""; }
+        """;
+    assertEquals(
+        QualifiedCanonicalResolution.Verdict.NONE,
+        rootShadowVerdict("verdict-battery-field", Map.of(
+            "lib/Constants.java", fieldHolder,
+            "demo/Host.java", host)),
+        "the field form never binds the type context — no shadow");
+    assertEquals(
+        QualifiedCanonicalResolution.Verdict.NONE,
+        rootShadowVerdict("verdict-battery-no-import",
+            Map.of("demo/Host.java", "package demo;\nclass Host { }\n")),
+        "no arm fires — the qualified spelling is canonical");
+    SourceFile escaped = syntheticSource("""
+        package demo;
+        class Synthetic {
+          int \\u0061ux = 1;
+          void m() {}
+        }
+        """);
+    // The same shape qualifiedCanonicalConsultDeclinesEscapeBearingFiles
+    // pins above (the four-shape matrix keeps it for self-containment;
+    // the sibling cell is the tier-3-flow pin, this the verdict pin).
+    assertEquals(
+        QualifiedCanonicalResolution.Verdict.UNRESOLVED,
+        QualifiedCanonicalResolution.qualifiedCanonicalRootShadowVerdict(
+            null, escaped, null, false, "jakarta.enterprise.inject.Vetoed"),
+        "the escape decline rides the same UNRESOLVED verdict");
+  }
+
+  /**
+   * The root-shadow verdict for the fixture's Host.java over a real
+   * scanner, reusing the sibling quarkusContext builder verbatim.
+   */
+  private QualifiedCanonicalResolution.Verdict rootShadowVerdict(
+      String fixtureId, Map<String, String> files) throws IOException {
+    SourceMetadataScanner scanner =
+        new SourceMetadataScanner(quarkusContext(fixtureId, files));
+    SourceMetadataScannerState.SourceFile host = scanner.files().stream()
+        .filter(file -> file.path().getFileName().toString().equals("Host.java"))
+        .findFirst().orElseThrow();
+    return QualifiedCanonicalResolution.qualifiedCanonicalRootShadowVerdict(
+        scanner, host, null, false, "jakarta.enterprise.inject.Vetoed");
   }
 }

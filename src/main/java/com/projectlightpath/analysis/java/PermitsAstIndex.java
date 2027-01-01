@@ -1,6 +1,7 @@
 package com.projectlightpath.analysis.java;
 
 import com.sun.source.tree.AnnotatedTypeTree;
+import com.sun.source.tree.ArrayTypeTree;
 import com.sun.source.tree.ClassTree;
 import com.sun.source.tree.CompilationUnitTree;
 import com.sun.source.tree.ErroneousTree;
@@ -10,6 +11,7 @@ import com.sun.source.tree.MemberSelectTree;
 import com.sun.source.tree.ModifiersTree;
 import com.sun.source.tree.ParameterizedTypeTree;
 import com.sun.source.tree.Tree;
+import com.sun.source.tree.WildcardTree;
 import com.sun.source.util.JavacTask;
 import com.sun.source.util.TreePath;
 import com.sun.source.util.TreePathScanner;
@@ -97,11 +99,19 @@ final class PermitsAstIndex {
    * whether the name was extractable at all (recovered
    * {@code ErroneousTree}/empty entries are not: they read as the
    * classpath shape the sibling gates already ignore, the #264
-   * sibling-side residual).
+   * sibling-side residual) — plus the two NEVER-ADMITTED flags:
+   * {@code wildcardPresent} (a DIRECT type-argument wildcard) and
+   * {@code arrayPresent} (a top-level array) each mark an entry javac
+   * attribution-rejects in every supertype position (parse-clean).
+   * EXCLUDE consumers read the admissible view
+   * ({@link #admissibleEntries}); PRESENCE consumers must keep reading
+   * the RAW list — the flags are invisible for the classpath shape
+   * (`class C implements int` carries neither).
    */
   record SupertypeEntry(
       boolean simple, String spelling, String dottedForm, long start,
-      long end, boolean extractable) {}
+      long end, boolean extractable, boolean wildcardPresent,
+      boolean arrayPresent) {}
 
   /**
    * The parsed facts of one class-like declaration, in document order.
@@ -130,7 +140,15 @@ final class PermitsAstIndex {
 
   /** The parsed facts of one compilation unit. */
   record UnitFacts(
-      List<TypeFacts> types, List<ImportFact> imports, boolean parseFailed) {
+      List<TypeFacts> types, List<ImportFact> imports, boolean parseFailed,
+      TargetScopeCollector.TargetScopeFacts scope) {
+    /** The three-arg shape (the test seams). */
+    UnitFacts(List<TypeFacts> types, List<ImportFact> imports,
+        boolean parseFailed) {
+      this(types, imports, parseFailed,
+          TargetScopeCollector.TargetScopeFacts.EMPTY);
+    }
+
     /** The two-arg shape (the test seams). */
     UnitFacts(List<TypeFacts> types, boolean parseFailed) {
       this(types, List.of(), parseFailed);
@@ -265,14 +283,26 @@ final class PermitsAstIndex {
     List<TypeFacts> types = new ArrayList<>();
     List<ImportFact> imports = new ArrayList<>();
     boolean anyTree = false;
+    TargetScopeCollector.TargetScopeFacts scope =
+        TargetScopeCollector.TargetScopeFacts.EMPTY;
     for (CompilationUnitTree cut : parsed) {
       anyTree = true;
       collect(cut, trees, source, collector, types);
       for (ImportTree imp : cut.getImports()) {
         imports.add(importFact(imp, trees, cut, collector, source));
       }
+      // Any javac ERROR diagnostic degrades the scope facts: a unit
+      // that does not parse cleanly was reshaped by javac's recovery
+      // (imports dropped after a stray statement or a type, an
+      // erroneous package clause, a BOM) in ways no per-shape sentinel
+      // can enumerate — the @Target binding abstains, never decides.
+      scope = collector.getDiagnostics().stream().anyMatch(
+          d -> d.getKind() == Diagnostic.Kind.ERROR)
+          ? TargetScopeCollector.TargetScopeFacts.DEGRADED
+          : TargetScopeCollector.collect(cut);
     }
-    return new UnitFacts(List.copyOf(types), List.copyOf(imports), !anyTree);
+    return new UnitFacts(List.copyOf(types), List.copyOf(imports),
+        !anyTree, scope);
   }
 
   /**
@@ -485,6 +515,47 @@ final class PermitsAstIndex {
   }
 
   /**
+   * true when ANY entry is never-admitted (wildcard- or
+   * array-bearing — javac attribution-rejects both in every supertype
+   * position, parse-clean). The MARK-class consumers' single detection
+   * point; each consumer keeps its own fail-closed DECISION local
+   * (clause-non-parseable, abstain, sweep-reject — the directions
+   * differ by design, and a shared verdict here would flatten them).
+   * Never-admitted detection lives HERE, never in per-site scans.
+   */
+  static boolean anyNeverAdmitted(List<SupertypeEntry> entries) {
+    for (SupertypeEntry entry : entries) {
+      if (entry.wildcardPresent() || entry.arrayPresent()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
+   * the EXCLUDE-class consumers' entry view — the
+   * name-admissible entries only: extractable and non-wildcard
+   * (arrays are never extractable, so extractability alone excludes
+   * them; the wildcard conjunct is load-bearing — a wildcard entry IS
+   * extractable, probe P3 pinned 17.0.21.1+2). Never-admitted entries
+   * are INVISIBLE to naming/matching by construction. PRESENCE-class
+   * consumers must keep reading the RAW list: {@code class C
+   * implements int} parses CLEAN and its entry carries NO wildcard and
+   * NO array flag — an excluding view here would stop the
+   * present-empty gates from firing, the fail-open direction.
+   */
+  static List<SupertypeEntry> admissibleEntries(
+      List<SupertypeEntry> entries) {
+    List<SupertypeEntry> admissible = new ArrayList<>();
+    for (SupertypeEntry entry : entries) {
+      if (entry.extractable() && !entry.wildcardPresent()) {
+        admissible.add(entry);
+      }
+    }
+    return admissible;
+  }
+
+  /**
    * The clean-name entry of one supertype clause expression: descends
    * through type-use annotations and generic arguments (never string
    * surgery — the probe receipts), folds the identifier name (JLS 3.3),
@@ -495,22 +566,81 @@ final class PermitsAstIndex {
    */
   private static SupertypeEntry supertypeEntry(
       SourcePositionsSpans spans, Tree t) {
+    // The flag reads the ORIGINAL tree — cleanNameTree is a pure
+    // function (it loops on a local variable and returns a new Tree,
+    // never mutating the argument), so no ordering dependency exists
+    // between the two reads; the flag simply reads the type arguments
+    // cleanNameTree's own descent does not carry.
+    boolean wildcardPresent = containsWildcard(t);
+    // An ARRAY entry is javac-rejected in every supertype position at
+    // ATTRIBUTION time (parse-clean) — never-admitted by its shape
+    // alone; the recovery shapes (ErroneousTree, primitives) remain the
+    // classpath class.
+    boolean arrayPresent = topLevelArray(t);
     Tree name = cleanNameTree(t);
     if (name instanceof IdentifierTree id && !id.getName().isEmpty()) {
       String spelling = id.getName().toString();
       return new SupertypeEntry(true, spelling, spelling,
-          spans.start(t), spans.end(t), true);
+          spans.start(t), spans.end(t), true, wildcardPresent,
+          arrayPresent);
     }
     if (name instanceof MemberSelectTree memberSelect) {
       String qualifier = dottedQualifier(memberSelect.getExpression());
       if (qualifier != null) {
         String spelling = qualifier + "." + memberSelect.getIdentifier();
         return new SupertypeEntry(false, spelling, spelling,
-            spans.start(t), spans.end(t), true);
+            spans.start(t), spans.end(t), true, wildcardPresent,
+            arrayPresent);
       }
     }
     return new SupertypeEntry(false, "", "",
-        spans.start(t), spans.end(t), false);
+        spans.start(t), spans.end(t), false, wildcardPresent,
+        arrayPresent);
+  }
+
+  /** True when the entry's own type is an array (annotations unwrapped). */
+  private static boolean topLevelArray(Tree t) {
+    Tree probe = t;
+    while (probe instanceof AnnotatedTypeTree annotated) {
+      probe = annotated.getUnderlyingType();
+    }
+    return probe instanceof ArrayTypeTree;
+  }
+
+  /**
+   * True when the type expression carries a DIRECT type-argument
+   * WILDCARD: javac rejects a first-level argument wildcard in every
+   * supertype clause position at ATTRIBUTION time (parse-clean — the
+   * JLS grammar's ClassType TypeArguments accept wildcards; the
+   * rejection is the "unexpected type" attribution error). PERMITS
+   * entries never reach this scan (they flow through
+   * {@code permitsEntry}, which marks only the non-identifier /
+   * empty-render shapes malformed; a qualified wildcard permits entry
+   * lands as a well-formed entry carrying the wildcard verbatim in its
+   * spelling — the permits-lane gates read it there, never this flag).
+   * NESTED wildcards are legal Java ({@code G<L<?>>}) and must not
+   * flag. A wildcard under an ARRAY entry ({@code G<?>[]}) is covered
+   * by the entry's {@code arrayPresent} shape. Annotation wrappers
+   * unwrap; the entry's OWN argument list is the only level scanned.
+   */
+  private static boolean containsWildcard(Tree t) {
+    Tree unwrapped = t;
+    while (unwrapped instanceof AnnotatedTypeTree annotated) {
+      unwrapped = annotated.getUnderlyingType();
+    }
+    if (!(unwrapped instanceof ParameterizedTypeTree parameterized)) {
+      return false;
+    }
+    for (Tree argument : parameterized.getTypeArguments()) {
+      Tree arg = argument;
+      while (arg instanceof AnnotatedTypeTree ann) {
+        arg = ann.getUnderlyingType();
+      }
+      if (arg instanceof WildcardTree) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Strips type-use annotations and generic arguments from a type. */

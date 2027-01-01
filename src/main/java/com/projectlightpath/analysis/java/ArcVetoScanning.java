@@ -158,7 +158,7 @@ final class ArcVetoScanning {
   static boolean isArcVetoedProducerMethod(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file,
-      String owner, String rawBlock) {
+      String owner, String memberName, String rawBlock) {
     String block = SourceMetadataScanner.maskAnnotationArguments(rawBlock);
     boolean canonicalVeto = !SourceMetadataScanner.canonicalAnnotationOccurrences(
             scanner, InheritedShadowScope.BODY,
@@ -221,7 +221,7 @@ final class ArcVetoScanning {
       return true;
     }
     return MintArbitration.wildcardSimpleNameAdmitted(
-        scanner, file, owner, block,
+        scanner, file, owner, memberName, "method", block,
         "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES);
   }
 
@@ -250,13 +250,8 @@ final class ArcVetoScanning {
         maskedBlock, annotationName, canonicalNames)) {
       return false;
     }
-    for (String canonical : canonicalNames) {
-      String root = canonical.substring(0, canonical.indexOf('.'));
-      if (MintArbitration.staticImportRootUnresolved(scanner, file, root)) {
-        return true;
-      }
-    }
-    return false;
+    return MintArbitration.canonicalSetRootUnresolved(
+        scanner, file, canonicalNames);
   }
 
   private ArcVetoScanning() {}

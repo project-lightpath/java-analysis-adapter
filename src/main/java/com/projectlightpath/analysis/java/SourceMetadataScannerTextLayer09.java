@@ -130,28 +130,27 @@ static List<String> onDemandImportedTypeNames(
     // facts-bearing files an import-position escape is javac-grounded
     // and over-declines there — the threading-family residual.)
     if (normalized.equals("Class")
-        && !MintArbitrationImportGuards.unicodeEscapePresent(
-            (SourceMetadataScanner) this, sourceFile)) {
+        && !EscapeResolutionConsult.declineStands(
+            (SourceMetadataScanner) this, sourceFile, null, normalized)) {
       return Optional.of("java.lang.Class");
     }
     if (normalized.equals("Proxy")
-        // The wildcard-dependent Proxy admit fails closed on an
-        // escape-bearing requesting file: an escaped single-type
-        // import of another Proxy shadows the on-demand import (JLS
-        // 6.4.1) and is invisible to hasOnDemandImport's raw scan.
-        // This conjunct keeps the SITE independently safe.
-        && !MintArbitrationImportGuards.unicodeEscapePresent(
-            (SourceMetadataScanner) this, sourceFile)
+        // The wildcard-dependent Proxy admit declines on an
+        // escape-bearing requesting file UNLESS the consult
+        // lifts the blindness (a decoded namesake still declines —
+        // declineStands carries the fold); the degradation lanes keep
+        // the interim fail-close.
+        && !EscapeResolutionConsult.declineStands(
+            (SourceMetadataScanner) this, sourceFile, null, normalized)
         && hasOnDemandImport(sourceFile, "java.lang.reflect")) {
       return Optional.of("java.lang.reflect.Proxy");
     }
-    // The implicit java.lang / java.lang.reflect admits fail closed
-    // on an escape-bearing requesting file: an escape-spelled single-type
-    // import of the same simple name shadows the implicit binding
-    // (JLS 6.4.1/6.3) and is invisible to every raw-view scan —
-    // the Class and Proxy arms above carry the same class.
-    if (MintArbitrationImportGuards.unicodeEscapePresent(
-            (SourceMetadataScanner) this, sourceFile)) {
+    // The implicit java.lang / java.lang.reflect admits decline on an
+    // escape-bearing requesting file the consult did not lift (a
+    // decoded same-named type owns the binding, or the degradation
+    // lanes) — the Class and Proxy arms above carry the same class.
+    if (EscapeResolutionConsult.declineStands(
+            (SourceMetadataScanner) this, sourceFile, null, normalized)) {
       return Optional.empty();
     }
     return switch (normalized) {

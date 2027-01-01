@@ -283,6 +283,16 @@ final class MintArbitrationInterfaces {
     if (matches.size() > 1) {
       return true;
     }
+    // The superinterface fail-close: an escape-bearing
+    // interface file blinds the raw member walk below — this boolean
+    // lane's only safe direction is the VETO (a false veto costs a
+    // missed admit, decline-direction; the unfixed lane reads the
+    // escaped member blind and false-declines the veto). The kind
+    // gate's implements lane already abstains on the clause.
+    if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
+            scanner, matches.get(0).file())) {
+      return true;
+    }
     return MintArbitrationHolders.inheritedMemberDeclarationBinds(
         scanner, requestingFile, matches.get(0).file(),
         matches.get(0).rendering(), simpleName);
