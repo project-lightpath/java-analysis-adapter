@@ -30,8 +30,10 @@ import org.junit.jupiter.api.parallel.Isolated;
  * so a {@code flpath.java.symbolindex} flip is safe only inside an
  * {@code @Isolated} + {@code SAME_THREAD} class — the
  * Jep512LaunchProtocolFlagOffTest precedent; the flag-ON cells live in
- * FrameworkEntrypointFactsTest (b1/b3/b5/b6/b7/b8/b8b/b9/b10/b11/b12/
- * b13/b14/b15/b16/b17 + the m2 family). The fixtures re-derive the
+ * FrameworkEntrypointFactsTest (b1/b5/b6/b7/b8/b8b/b8c/b9/b10/b11/
+ * b12/b13/b14/b15/b16/b17/b18 + the m2 family; b3/m2c/m2d were
+ * retired at the merge — the earned lift supersedes their interim
+ * declines). The fixtures re-derive the
  * reference tree's relocated arms against main.
  *
  * <p>Flag hygiene: a FRESH root and context per cell, the property

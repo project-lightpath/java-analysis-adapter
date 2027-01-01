@@ -96,11 +96,11 @@ final class CdiProducerAdmission {
     // releaseClamped — the usable gate via mirrorCompiledStateOf)
     // degrades to today's textual behavior. Per-FILE, never
     // scan-global. A null scanner (the degradation call shape) maps
-    // to NOT_COMPILED and skips the consult entirely.
+    // to NOT_COMPILED AT THE SEAM itself (MintArbitration
+    // .mirrorCompiledStateOf's first branch — one mapping, one
+    // owner).
     JavacSourceSymbolIndex.CompiledState mirrorState =
-        scanner == null
-            ? JavacSourceSymbolIndex.CompiledState.NOT_COMPILED
-            : MintArbitration.mirrorCompiledStateOf(scanner, file);
+        MintArbitration.mirrorCompiledStateOf(scanner, file);
     boolean mirrorClean =
         mirrorState == JavacSourceSymbolIndex.CompiledState.COMPILED_CLEAN;
     // The occurrence search reads

@@ -43,7 +43,7 @@ import javax.tools.SimpleJavaFileObject;
  * scan's view). A null capture cannot be proven identical and degrades
  * the same way.
  *
- * <p>Three GodClass-threshold extractions live here (each placement
+ * <p>Four GodClass-threshold extractions live here (each placement
  * documented in its commit, behavior-identical): the per-file verdict
  * branch logic, the post-compile aggregation (the error tables, the
  * fence's digest map, the truncation belt's flag), the snapshot-fence

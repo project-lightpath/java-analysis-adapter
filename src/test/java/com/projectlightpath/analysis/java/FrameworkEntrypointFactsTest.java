@@ -26706,8 +26706,9 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
-   * The jakarta stubs PLUS the {@code Produces} stub the producer-admit
-   * cells' wildcard imports resolve — the compiled-state consult
+   * The jakarta stubs plus the {@code Produces} stub RESOLVE the
+   * producer-admit
+   * cells' wildcard imports — the compiled-state consult
    * declines wildcard admits on COMPILED_ERRORS files, so the
    * admit-precision cells' fixtures must be COMPILED_CLEAN to keep
    * pinning the ADMIT with mirror authority (assertions unchanged; the
@@ -27226,19 +27227,13 @@ final class FrameworkEntrypointFactsTest {
    * ArcVetoScanning.isArcVetoedProducerMethod pre-check, on
    * the no-occurrence shape). The null must degrade to
    * NOT_COMPILED (the sibling contract) and the predicate keeps
-   * today's textual answers. RESIDUAL (the WILDCARD-occurrence shape
-   * with a null scanner): it falls through to the shared predicate,
-   * whose own strict mirror consult and scanner-armed conjuncts
-   * carry a NON-null contract — the shape stays out of contract
-   * (an NPE, as on main, which threw in the same call for the same
-   * out-of-contract input), never a silent wrong answer; a consumer
-   * that needs a wrapper shape owns it. The guard
-   * restores exactly main's per-shape tolerance, never widens it
-   * (the shared seam {@code mirrorCompiledStateOf} itself stays
-   * STRICT so the non-null-contract callers keep failing FAST at the
-   * consult instead of mid-arms; the mirror-member and scope-consult
-   * callers arrive with their own slices and inherit the same
-   * contract).
+   * today's textual answers. The WILDCARD-occurrence shape with a
+   * null scanner is CLOSED fail-closed (b8c): the seam maps null to
+   * NOT_COMPILED at its first branch, the shared predicate declines
+   * null wholesale (the namesake arms prove shadows through the
+   * scanner — a null scanner proves nothing), and the veto site arms
+   * the shape (a lost genuine veto fabricates a bean) — never an
+   * NPE, never a silent wrong answer.
    */
   @Test
   void b8bVetoPreCheckToleratesANullScanner() throws IOException {

@@ -212,9 +212,7 @@ final class ArcVetoScanning {
     // with a no-occurrence short-circuit must keep it AHEAD of this
     // consult.
     JavacSourceSymbolIndex.CompiledState mirrorState =
-        scanner == null
-            ? JavacSourceSymbolIndex.CompiledState.NOT_COMPILED
-            : MintArbitration.mirrorCompiledStateOf(scanner, file);
+        MintArbitration.mirrorCompiledStateOf(scanner, file);
     if (mirrorState == JavacSourceSymbolIndex.CompiledState.COMPILED_ERRORS) {
       return true;
     }
