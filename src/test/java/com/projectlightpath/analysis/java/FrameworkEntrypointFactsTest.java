@@ -27041,6 +27041,21 @@ final class FrameworkEntrypointFactsTest {
             + "discipline: scan-relative path + sanitized codes) for the "
             + "mirror error file; json head: "
             + errorJson.substring(0, Math.min(400, errorJson.length())));
+    // The ROW-CONTENT pin (the CR follow-up finding): the key and the
+    // file name alone would pass a row with any content — the code,
+    // the scan-relative path, and the sanitized error-code detail
+    // are the row's substance.
+    assertTrue(errorJson.contains("\"code\" : \"javac_compile_error_degraded\"")
+            && errorJson.contains(
+                "\"path\" : \"src/main/java/demo/HostB5.java\"")
+            && errorJson.contains("compiler.err.cant.resolve.location"),
+        "the degradation row's CONTENT is pinned — the diagnostic "
+            + "code, the scan-relative path, and the sanitized "
+            + "compiler-error detail; json: "
+            + errorJson.substring(
+                Math.max(0, errorJson.indexOf("javacCompileErrorDegradedFiles")),
+                Math.min(errorJson.length(),
+                    errorJson.indexOf("javacCompileErrorDegradedFiles") + 300)));
     SemanticCallFacts cleanFacts = analyze(
         AnalysisContext.Framework.QUARKUS, cleanRoot,
         List.of(metadata("quarkus-cdi-annotations")), 17);
@@ -27593,6 +27608,19 @@ final class FrameworkEntrypointFactsTest {
         "the degradation row fires for the dependency-gap file (the b5 "
             + "channel); json head: "
             + json.substring(0, Math.min(400, json.length())));
+    // The ROW-CONTENT pin (the CR follow-up finding): same substance as
+    // b5 — the code, the path, and the sanitized detail.
+    assertTrue(json.contains("\"code\" : \"javac_compile_error_degraded\"")
+            && json.contains(
+                "\"path\" : \"src/main/java/demo/HostB11.java\"")
+            && json.contains("compiler.err."),
+        "the degradation row's CONTENT is pinned — the diagnostic "
+            + "code, the scan-relative path, and the sanitized "
+            + "compiler-error detail; json: "
+            + json.substring(
+                Math.max(0, json.indexOf("javacCompileErrorDegradedFiles")),
+                Math.min(json.length(),
+                    json.indexOf("javacCompileErrorDegradedFiles") + 300)));
   }
 
   /**

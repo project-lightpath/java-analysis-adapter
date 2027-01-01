@@ -31,6 +31,12 @@ conventions-001, conventions-002
   five closed in this slice, the owner ruling on the ~38 remaining)
   and the packageAnnotations accessor's non-fenced status;
   Residuals gains the differently-named package-info alias corner.
+- rev 4 (2026-01-01): the inventory's attribution corrected per the
+  CR round-3 comment — the ~38-cell failure mode is THIS design's
+  consult (a regression on unclamped runtimes), not pre-existing
+  lane dependence; the owner ruling is framed against the
+  PR-granularity hard-threshold rule (stop-and-escalate, never
+  fix-through in-round).
 
 ## Context
 
@@ -281,19 +287,25 @@ unless a row names its own battery.
   lane. Needs an owner ruling on whether CI gains a macOS lane.
 - The sibling surfaces' closure order (the Non-goals list) — the
   follow-up ticket's sequencing.
-- **The battery-wide lane-uniformity inventory (rev 3):** Requirement
-  10 states the target battery-wide; the empirical JDK-25 sweep
-  (2027-01-01, the full FEFT battery) enumerates 43 cells whose
-  fixtures import unresolvable annotation types and whose
-  positive admits die on an unclamped runtime (the same
-  COMPILED_ERRORS wholesale-decline the round-2 cells hit). The
-  five cells the CR round named are lane-uniform in this slice; the
-  remaining ~38 are pre-existing fixtures whose lane dependence
-  predates the consult (their admits passed on every runtime
-  pre-Phase-B only because no consult existed). **Owner ruling
-  needed: a dedicated follow-up issue for the 38-cell stub sweep
-  (the fix pattern is the round-2 surgery) versus in-PR churn.**
-  The default per the PR-granularity rules is the follow-up issue.
+- **The battery-wide lane-uniformity inventory (rev 3, corrected in
+  rev 4):** Requirement 10 states the target battery-wide; the
+  empirical JDK-25 sweep (2027-01-01, the full FEFT battery)
+  enumerates 43 cells whose fixtures import unresolvable annotation
+  types and whose positive admits die on an unclamped runtime. The
+  five cells the CR round named are lane-uniform in this slice.
+  **ATTRIBUTION CORRECTED (rev 4, per the CR follow-up comment):** the
+  ~38 remaining are pre-existing FIXTURES, but the failure mode is
+  THIS design's — the wholesale-decline consult is what declines
+  their admits on an unclamped runtime; pre-slice no consult existed
+  and the admits passed on every runtime. The class is therefore a
+  regression of this slice on unclamped runtimes (no CI lane executes
+  the battery above JDK 17; the exposure is local JDK 21+ runs).
+  **Owner ruling needed — the CR comment asks for the in-PR stub
+  sweep (a heavy lift of ~40 test hunks); the PR-granularity default
+  is the follow-up issue (the PR already carries ~2.6k net and three
+  review rounds — the hard-threshold rule makes the growth a
+  stop-and-escalate, never a fix-through). The fix pattern is the
+  round-2 surgery.**
 - **The packageAnnotations accessor is not fence-gated:** it reads
   the build-time capture without a digest comparison (unlike
   `compiledStateOf`). Latent today — no production consumer — but

@@ -454,10 +454,14 @@ overage is receipted in the PR body, the harness-family precedent). JDK
   unresolvable annotation types — their positive admits die on an
   unclamped runtime through the COMPILED_ERRORS wholesale decline.
   Five (the CR round's named cells) are lane-uniform in this slice;
-  the ~38 remaining are pre-existing fixtures whose lane dependence
-  predates the consult — the default disposition is a dedicated
-  follow-up issue (the round-2 stub surgery is the fix pattern), per
-  the PR-granularity rules.
+  the ~38 remaining are pre-existing FIXTURES whose failure mode is
+  THIS slice's consult — a regression on unclamped runtimes (CR's
+  round-3 attribution correction), exposed only on local JDK 21+
+  runs (no CI lane executes the battery above JDK 17). Per the
+  PR-granularity hard-threshold rule the ~40-hunk stub sweep is a
+  stop-and-escalate: the owner rules in-PR sweep versus the
+  dedicated follow-up issue (the round-2 surgery is the fix
+  pattern).
 - **The escape-battery over-determination (sabotage receipts, batch 2):**
   b6's declines hold under EVERY single-guard stash — four independent
   arms fire: the mirror consult, the always-run escape guard, the
