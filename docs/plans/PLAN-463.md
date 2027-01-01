@@ -352,9 +352,9 @@ rows and the 77-row lane get their rows at RED_463_2a/2b.)
 | 32 fixtures authored + pinned-JDK receipts | src/test/resources/target-matrix/{g*,a*,vr*} | RECEIPTS_463 probe pass (exit+stderr verbatim in the commit message) | 32/32 compiled, receipts recorded, g13 exit-4 verbatim — fc9103eb |
 | parse-clean premise (g-reject trees survive) | — (probe over PermitsAstIndex.parse) | ParseCleanProbe under the pinned JDK, all 32 + cr11/cr12/cr30 | degraded=false for every g/a/vr; g18 uses=2, a04 uses=2, a07/a08 uses=0, cr12/cr30 degraded=true — fc9103eb |
 | RED named cells | TargetVerdictMatrixTest | mvn -Dtest=TargetVerdictMatrixTest | Tests run 14, Errors 14 (null stub) — e3b9a923 |
-| validator decision procedure (§1 steps 1-7) | TargetUseValidator | the 14 named cells | (fills at GREEN_463_1) |
-| resolveElement seam (§1.1) | TargetBindingResolver.resolveElement | vr1/vr2 + the untouched 61-cell binding suite | (fills at GREEN_463_1) |
-| unit-withhold gate (step 1) | TargetUseValidator via resolver unitWithhold | cr12/cr30 named cells | (fills at GREEN_463_1) |
+| validator decision procedure (§1 steps 1-7) | TargetUseValidator.adjudicate + shapeOf/classify + elementVerdict | mvn -Dtest=TargetVerdictMatrixTest | Tests run 14, Failures 0, Errors 0 — GREEN_463_1 |
+| resolveElement seam (§1.1) | TargetBindingResolver.resolveElement + qualifierBinding + memberThroughResolvedQualifier | vr1/vr2 named cells + mvn -Dtest=TargetBindingMatrixTest (the refactor's behavior-identity proof) | vr1/vr2 green; binding suite Tests run 272, Failures 0, Errors 0 — GREEN_463_1 |
+| unit-withhold gate (step 1) | TargetUseValidator via resolver unitWithhold (made package-visible, reused never re-derived) | cr12/cr30 named cells | green — GREEN_463_1 |
 | no-fact arm (step 2) | TargetUseValidator | a07/a08 agreeing rows | (fills at RED_463_2a) |
 | memoization per scanner | TargetUseValidator MEMO | a repeated-verdict probe cell | (fills at GREEN or RED_2) |
 | entry-facing API consumer-less | TargetUseValidator.verdict | compile-clean unused (javac/lint) | (fills at EVIDENCE) |
