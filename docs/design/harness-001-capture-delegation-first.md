@@ -1,6 +1,6 @@
 # Capture-Harness Delegation-First Design (the Spring/Quarkus harness lane)
 
-Status: DRAFT (awaiting owner approval; DD-first per conventions-001 rev 2)
+Status: ACCEPTED (owner ruling, 2027-01-01, via the merge of PR #500)
 Deciders: @jordigilh
 References: issues #297 (the Spring delegation doctrine, its delegation-candidate
 survey and the #269 review-loop receipts), #298 (the Quarkus/ArC extension of
