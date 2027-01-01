@@ -17,7 +17,10 @@ and a false DEFINITE is the primary bug class.
 - `urgency:normal` — degrades precision safely on realistic code; unmarked
   visibility gaps.
 - `urgency:low` — trigger absent from production code, or changes no facts
-  (javac-invalid input, performance, docs, tooling).
+  (javac-invalid input, performance, docs, tooling). The class mapping
+  decides first: a fabrication or silence keeps its table tier even when
+  its trigger is rare; the trigger-absent clause applies only to issues
+  that change no facts.
 
 Mapping (class and direction come from each issue's triage receipt comment):
 
