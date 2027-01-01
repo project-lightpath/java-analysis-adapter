@@ -403,9 +403,8 @@ class AnalysisManifestTest {
   }
 
   private Path write(String content) throws IOException {
-    // Unique name without the clock (#491): createTempFile guarantees
-    // uniqueness where the former nanoTime scheme could collide on
-    // coarse clocks (write() runs four times in one cell).
+    // Contract: a fresh, unique file per call (callers may write several
+    // manifests per cell); never the same path twice.
     Path target = Files.createTempFile(temp, "manifest-", ".json");
     Files.writeString(target, content);
     return target;
