@@ -484,28 +484,11 @@ static boolean hasModifier(String block, String modifier) {
   }
 
   /**
-   * Recognizes only the CDI producer annotation, not JAX-RS response
-   * producers. #246 item B (ENCLOSING-SCOPED namesake completion): the
-   * simple {@code @Produces} spelling admits only when the name BINDS
-   * to the imported canonical annotation at the method's scope — a
-   * MEMBER type named Produces shadows the SINGLE-TYPE import inside
-   * its enclosing type's body ({@link #memberTypeShadowsImportFor},
-   * JLS 6.4.1; a namesake in a SIBLING type is out of scope, the
-   * z23c10 rule; K142). The ON-DEMAND import form is shadowed CU-WIDE
-   * by any same-CU TOP-LEVEL type named Produces (JLS 6.4.1 — the
-   * weakest declaration form; file-level scope is CORRECT for
-   * top-level, K143) and by a same-package TOP-LEVEL namesake in
-   * ANOTHER selected compilation unit on the WILDCARD-ONLY path (an
-   * explicit canonical import stays authoritative over the cross-file
-   * namesake, JLS 6.4.1). The QUALIFIED canonical spelling is not
-   * shadow-proof: its ROOT must resolve to the package — a member
-   * type named jakarta/javax in scope binds the qualified name
-   * through itself instead (JLS 6.5.2/6.5.5.1 —
-   * {@link QualifiedCanonicalResolution#qualifiedCanonicalRootShadowVerdict}).
-   * The top-level arm uses anyMatch, NOT noneMatch: a file with NO
-   * Produces declaration has an EMPTY stream and noneMatch returns
-   * true vacuously, rejecting every valid
-   * wildcard-import producer (the DDbGR inversion, K143's first half).
+   * The thin delegate preserving the layer's call seam — the admission
+   * decision, its shadow-matrix semantics, and the QCR consults live
+   * in {@link CdiProducerAdmission#cdiProducerAnnotation} and
+   * {@link QualifiedCanonicalResolution} (the lint budget's TL12
+   * split; PLAN-354 §2.3's relocation re-audit).
    */
   static boolean cdiProducerAnnotation(
       SourceMetadataScanner scanner, SourceFile file,
