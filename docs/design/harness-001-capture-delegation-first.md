@@ -47,6 +47,11 @@ javac-first precedent this doctrine generalizes), PR #269's ~18 review rounds
   `ResolvableType.NONE` value falls through to initialization), and
   CDI candidate discovery is separated from final selection
   (`BeanManager.resolve`; empty/ambiguous abstains) (pull 500).
+- rev 8 (2027-01-01): round-7 restatement — the selection axis guards
+  `resolveDependency`'s own instantiation step (`resolveCandidate` →
+  `getBean`): the non-initializing selection path is
+  `isAutowireCandidate` + the type axis unless the candidate set
+  provably contains no lazy bean (pull 500).
 
 ## Context
 
@@ -84,7 +89,7 @@ reflective delegation preserves the reflection-only contract.
   non-initializing lookup forms (Spring 5.3.31: `getType(beanName,
   allowFactoryInit=false)`, public on `ConfigurableBeanFactory`) and ABSTAINS
   BEFORE calling any API that could initialize a lazy bean; an API that
-  cannot be queried without initialization abstains. Four 5.3.31 facts
+  cannot be queried without initialization abstains. Five 5.3.31 facts
   shape the pre-call conditions:
   - **Local ownership first** (`containsLocalBean(name)`, public on
     `HierarchicalBeanFactory`): with no local singleton or bean
@@ -138,9 +143,23 @@ reflective delegation preserves the reflection-only contract.
     chain and admits a lookup only when every link satisfies the
     pre-call conditions above; where any link's safety cannot be
     established, the harness abstains and records a limitation.
-  - **`resolveDependency` and `isAutowireCandidate(beanName, descriptor)`
-    follow the same pin**: their internal type lookups are admitted
-    only under the conditions above, else abstain.
+  - **`resolveDependency`'s final step instantiates the selected
+    candidate — the selection call is itself an initialization
+    hazard**: the resolution ends in `descriptor.resolveCandidate(name,
+    type, beanFactory)` → `getBean` (verified 5.3.31
+    `DefaultListableBeanFactory.doResolveDependency`), so a LAZY
+    candidate that wins the selection is initialized by the call
+    itself — the pre-call conditions above do not help because they
+    guard type lookups, not the selection. The harness therefore uses
+    the NON-INITIALIZING selection path — `isAutowireCandidate(
+    beanName, descriptor)` composed with the type axis — and calls
+    `resolveDependency` only where the candidate set provably
+    contains no lazy bean it could select; where that cannot be
+    established, the harness abstains before the call and records a
+    limitation.
+  - **`isAutowireCandidate(beanName, descriptor)` follows the same
+    pin**: its internal type lookups are admitted only under the
+    conditions above, else abstain.
 - **Vacuum-fallback** — where the framework API declines or is absent, the
   harness abstains (records the gap as a limitation), never fabricates; the
   textual/emulated ladder exists only as the degradation mode, mirroring
@@ -196,7 +215,12 @@ Spring 5.3.31 paths used for what each actually covers:
   `getAutowireCandidateResolver().isAutowireCandidate(holder,
   descriptor)` — where Spring applies the qualifier checks; where that
   path's own type lookup could initialize a FactoryBean, the
-  non-initialization invariant (above) abstains pre-call.
+  non-initialization invariant (above) abstains pre-call. And because
+  `resolveDependency`'s final step instantiates the selected
+  candidate (the invariant's resolveDependency bullet), it is used
+  only where the candidate set provably contains no lazy bean it
+  could select; otherwise the `isAutowireCandidate` + type-axis
+  composition is the non-initializing selection path.
 
 Both paths are version-proof: Spring's own semantics answer Spring's
 own questions.
