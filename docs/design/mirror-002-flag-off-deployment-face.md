@@ -1,6 +1,8 @@
 # The Flag-Off Deployment Face of the Mirror's Degradation Channel (#421)
 
-Status: DRAFT (awaiting owner ratification on #421)
+Status: ACCEPTED (owner ruling in the slice session, 2027-01-01: the
+DD stands as the spec of record; the twins join the existing lane
+file)
 Deciders: @jordigilh
 References: issues #421, #354 (parent), #420 (2a — the channel this
 face deploys, PR #486), #302/DD-001 (javac-first resolution — the
@@ -23,6 +25,12 @@ precedent
   copy); revision-independent phrasing; the sootup probe receipts the
   AGENTS clause; b4's flag-on pin cites the live FEFT cell; the
   sentinel marked issue-derived; b5Off's sabotage targets named.
+- rev 3 (2027-01-01): the ratification amendments — the twins JOIN
+  the existing lane file (the owner ruling: the issue body's scope
+  line, the landed FEFT :26987/:27097 pointers, and the ~30-line
+  helper-reuse economy outweigh PLAN-420 §1.4's never-join line,
+  which was 2a's PR-boundary discipline); the class-name open
+  question closed; status flips to ACCEPTED.
 
 ## Context
 
@@ -39,7 +47,7 @@ hunk it exercises belongs to 2a; every cell is a keep-behavior pin,
 PASS pre- and post-implementation.
 
 The issue's round-1 pitfall link: the #410 fence is why the flag-on
-lane's disk-read parity stays honest; flag-off no mirror exists, the
+lane's disk-read parity stays honest; flag-off, no mirror exists — the
 textual scanner's capture IS the scan's view, and the fence cells
 (mirror-001's b17) remain the flag-on pins — this face composes with
 the fence trivially and never re-pins it.
@@ -110,9 +118,9 @@ The suite runs JUnit-parallel; a property flip is safe only inside an
 `@Isolated` + `SAME_THREAD` class (the Jep512 precedent). Every cell
 uses a FRESH root, context, and scanner (`JSSI.of` reads the property
 per call; the arbiter memos key per scanner instance). The save/restore
-is REAL — the save/restore mechanics are static helpers the
-lifecycle methods drive: `optOut()` captures the incoming property
-value, `restoreFlag()` restores it; a blind `clearProperty` would
+is REAL — the mechanics are static helpers the lifecycle methods
+drive: `optOut()` captures the incoming property value,
+`restoreFlag()` restores it; a blind `clearProperty` would
 destroy an externally-set value the suite borrowed the flag from. THE
 RESTORE IS A CELL ASSERTION, never a comment: the sentinel cell drives
 the SAME static helpers (a test body cannot re-trigger its own
@@ -124,13 +132,20 @@ first and asserts the restore clears, never writes the literal
 
 ### Placement
 
-The twins never join 2a's `MirrorCompileErrorDegradationFlagOffTest`
-(PLAN-420 §1.4's landed ruling; the file's own javadoc pins it). This
-slice mints its own sibling flag-off class carrying the four twins and
-the sentinel cell; `ScannerFreeDegradationGateTest` stays its own file
-(its isolation rationale is the CACHE-assertion race, not the flag —
-an unflagged mirror build by a concurrent property write would make
-its assertion pass vacuously).
+The twins join the existing flag-off lane,
+`MirrorCompileErrorDegradationFlagOffTest` — the one-lane-one-file
+shape the reference pins, reusing the landed helpers
+(`write`/`analyzeQuarkus`/`injectionFacts`/`optOut`/`restoreFlag`).
+PLAN-420 §1.4's "never join" line and the file's landed javadoc
+boundary were 2a's PR-boundary discipline, superseded by the owner
+ruling (the issue body's scope line, the landed FEFT :26987/:27097
+pointers, and the helper-reuse economy); the javadoc's boundary line
+is amended in the implementation diff, the supersession receipted in
+its commit. The c3/m2Off (3b) and d2 (4) twins stay out — their
+slices' own lanes. `ScannerFreeDegradationGateTest` stays its own
+file (its isolation rationale is the CACHE-assertion race, not the
+flag — an unflagged mirror build by a concurrent property write would
+make its assertion pass vacuously).
 
 ## Non-goals
 
@@ -144,8 +159,7 @@ its assertion pass vacuously).
 - The lane-uniformity inventory (mirror-001's Open question) — the
   flag-off cells are lane-independent by construction (no mirror, no
   clamp) and add nothing to it.
-- No `scannerFor` overload, no FEFT harness change (PLAN-420 §1.4's
-  boundary stands).
+- No `scannerFor` overload, no FEFT harness change.
 
 ## Interfaces
 
@@ -156,14 +170,19 @@ its assertion pass vacuously).
 - `JavacSourceSymbolIndex.CACHE` — the reflection probe seam
   (test-only coupling; a private-field rename breaks the cell —
   accepted, the reference's own shape).
-- The new flag-off class — this slice's alone; 3b/4's twins never
-  join it (their own lanes, their own slices).
+- The flag-off lane file — it gains the four twins and the sentinel
+  cell; 3b/4's twins (c3/m2Off/d2) never join it (their own lanes,
+  their own slices).
 
 ## Alternatives considered
 
-- **Joining 2a's flag-off file** — rejected: PLAN-420 §1.4's landed
-  ruling and the file's javadoc forbid it; a sibling class keeps the
-  landed text intact.
+- **A new sibling flag-off class** — rejected at ratification: three
+  owner-side texts name the existing lane file (the issue body's
+  scope line, the merge-amendment comment, the landed FEFT
+  :26987/:27097 pointers); joining reuses the landed helpers (~30
+  lines, the addition budget); the reference's one-lane-one-file
+  shape. PLAN-420 §1.4's never-join line was 2a's PR-boundary
+  discipline — superseded in the implementation diff, receipted.
 - **In-place flag-off gating inside FEFT** — rejected: the suite runs
   concurrently; a property flip is safe only inside `@Isolated` +
   `SAME_THREAD` (the §1.3 ruling).
@@ -200,8 +219,8 @@ its assertion pass vacuously).
 
 ## Acceptance cells
 
-Battery: the new flag-off class (the four twins + the sentinel cell)
-and `ScannerFreeDegradationGateTest`.
+Battery: `MirrorCompileErrorDegradationFlagOffTest` (the four twins +
+the sentinel cell) and `ScannerFreeDegradationGateTest`.
 
 | Cell | Probe receipt → expected verdict |
 |---|---|
@@ -226,10 +245,8 @@ outside one-line pointers.
 
 ## Open questions
 
-- The new class's name — proposal:
-  `MirrorCompileErrorDegradationFlagOffTwinsTest` (the landed
-  javadoc's own "flag-off twins" language); alternatives welcome.
-  Owner ruling at ratification.
+None — rev 1's one question (the twins' class name) closed at
+ratification: they join the existing lane file.
 
 ## Residuals
 

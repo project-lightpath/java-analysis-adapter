@@ -5,17 +5,24 @@ the frozen reference tree `split-s2b @ 2232bdbe` is the SPECIFICATION
 (behaviors, fixture shapes, assertion targets), never a cherry-pick
 source — every cell below is derived against current main.
 
-## 0. Spec of record — NO new DD (coverage checked, all-KEEPER slice)
+## 0. Spec of record — mirror-002 (re-derived at ratification)
 
-**READ `docs/design/mirror-001-compiled-state-consult.md` FIRST.** It is
-the design authority: the degradation lanes (Terminology: flag-off,
-build-failed, release clamp, unseen, null scanner), the seam
-(`MintArbitration.mirrorCompiledStateOf`), and the degradation channel
-(`JavacCompileErrorDegradation` — "rows ride their own conditional
-`javacCompileErrorDegradedFiles` JSON section, never `diagnostics()`").
-Where this plan and the DD disagree, the DD governs.
+**READ `docs/design/mirror-002-flag-off-deployment-face.md` FIRST.** It
+is the slice's DD — ACCEPTED (owner ruling in the slice session,
+2027-01-01: the DD stands; the twins join the existing lane file). It
+transcribes this section's coverage receipts into one spec of record:
+the opt-out contract, the scanner-free gate, the flag-hygiene
+discipline, the placement ruling. Where this plan and the DD disagree,
+the DD governs. **READ
+`docs/design/mirror-001-compiled-state-consult.md` SECOND.** It is the
+flag-on lineage's design authority: the degradation lanes
+(Terminology: flag-off, build-failed, release clamp, unseen, null
+scanner), the seam (`MintArbitration.mirrorCompiledStateOf`), and the
+degradation channel (`JavacCompileErrorDegradation` — "rows ride
+their own conditional `javacCompileErrorDegradedFiles` JSON section,
+never `diagnostics()`").
 
-Coverage verdict (the kickoff's check, receipts):
+Coverage verdict (the pre-DD check, receipts — now carried by the DD):
 - **Flag-off = today's textual behavior, byte-identically** — mirror-001
   The design §The seam ("degrade to today's textual behavior, never to
   fact loss, #211"); DD-001's accepted consequence (the cells' own
@@ -30,9 +37,10 @@ Coverage verdict (the kickoff's check, receipts):
   (FEFT:12515-12518); PLAN-420 §3 row 4 receipts the class against the
   writer's conditional section and the adapter's re-wrap.
 
-No design delta exists in this slice: every cell pins a contract an
-ACCEPTED/RETROACTIVE DD already states. Admission-001/002 and
-binding-001/002 govern the @Target/supplier seams — untouched here.
+No design delta exists in this slice: every cell pins a contract the
+DD states (mirror-002, transcribing the ACCEPTED/RETROACTIVE
+mirror-001/DD-001/002 receipts). Admission-001/002 and binding-001/002
+govern the @Target/supplier seams — untouched here.
 
 **The slice is TEST-ONLY and ALL-KEEPER.** 2a landed the production
 surface; every 2b cell passes at HEAD and pins landed behavior (the
@@ -51,7 +59,7 @@ landed by 2a) gains, re-derived from the reference (its
 | Cell | Pin (all flag-off: the property reads "false") |
 |------|-----|
 | `b2FlagOffErrorFileMintsThroughTheDegradationPath` | a COMPILED_ERRORS-shaped file (an undefined symbol beside the wildcard `@Inject`) MINTS through the TEXTUAL path — the flag-off twin of FEFT b1's decline |
-| `b4FlagOffEscapeGuardStaysArmed` | a benign-escape file DECLINES through the ALWAYS-RUN textual guard (DD-002's blindness decline; the flag-off twin of retired b3) |
+| `b4FlagOffEscapeGuardStaysArmed` | a benign-escape file DECLINES through the armed textual guard (DD-002's blindness decline; the flag-off twin of retired b3) |
 | `b6OffEscapeBatteryDeclinesUnderTheTextualGuards` | the k368c/k369c/k370c escape-battery hosts ALL decline under the armed textual guards |
 | `b5OffNoDegradationRowsWithoutTheMirror` | the `javacCompileErrorDegradedFiles` key stays ABSENT from the facts JSON (the #108 class; the k156b `Files.createTempFile` precedent) |
 | `flagOptOutSaveRestoreRoundTripsTheIncomingValue` | the opt-out save/restore receipts in CELL ASSERTIONS (the issue's pitfall: never a comment): the sentinel arm (an externally-set value survives optOut→restoreFlag) and the null arm (an originally-absent flag stays absent — no stray "false") |
@@ -116,34 +124,29 @@ The reference's class verbatim-in-shape, re-derived against main
 2. **Helper names.** The reference's `injections(facts)` re-derives
    onto the landed `injectionFacts(facts)`; `analyzeQuarkus` and
    `write` are reused as-is. `writeJakartaStubs` is NOT re-added.
-3. **The lane-file javadoc is amended** — see §2.1 (the one open
-   ruling).
+3. **The lane-file javadoc is amended** — see §2.1 (RULED: join).
 
-### 2.1 OPEN RULING for ratification — the lane file's membership
+### 2.1 RULED at ratification — the lane file's membership: JOIN
 
 Three owner-side texts name `MirrorCompileErrorDegradationFlagOffTest`
 as the vehicle for b2/b4/b5Off/b6Off: the kickoff ("riding
 MirrorCompileErrorDegradationFlagOffTest"), the issue body's scope
 parenthetical ("(b2/b4/b5Off/b6Off/k421/k429/k430 relocated arms)"),
-and the reference tree's layout. Two 2a-era texts say the opposite:
-PLAN-420 §1.4 ("None of them ever join the flag-off lane file 2a
-creates") and the landed file's javadoc ("never join this file").
+and the reference tree's layout; the landed FEFT javadoc
+(:26987/:27097) points the b5-off arm at "the slice-2b flag-off lane".
+Two 2a-era texts said the opposite: PLAN-420 §1.4 ("None of them ever
+join the flag-off lane file 2a creates") and the landed file's
+javadoc ("never join this file") — 2a's PR-boundary discipline,
+superseded.
 
-**This plan proposes: the cells JOIN the existing lane file**, the
-javadoc's boundary line is amended in the same diff (b2/b4/b5Off/b6Off
-move from "never join" to members; the 3b/4 boundary — c3/m2Off/d2
-never here — is kept verbatim), the supersession receipted in the
-commit message (the kickoff + the merge-amendment comment as the later
-owner rulings; PLAN-420 §1.4's layout line superseded, its slice
-boundary — which cell belongs to which slice — untouched).
-
-Why: the kickoff names the file and its optOut/restore helpers as the
-vehicle (helper reuse only exists if the cells join); a separate file
-would re-mint ~30 helper lines (line-economy violation) under an
-unreceipted name; the reference's one-lane-one-file shape; FEFT b5's
-landed javadoc already points the b5-off arm at "the slice-2b flag-off
-lane". The alternative (a new file) is one owner word away — the cells
-themselves are identical either way.
+**Owner ruling (the slice session, 2027-01-01): the cells JOIN the
+existing lane file.** The javadoc's boundary line is amended in the
+same diff (b2/b4/b5Off/b6Off move from "never join" to members; the
+3b/4 boundary — c3/m2Off/d2 never here — is kept verbatim), the
+supersession receipted in the commit message. mirror-002's rev-3
+Placement section carries the same ruling. Helper reuse
+(`write`/`analyzeQuarkus`/`injectionFacts`/`optOut`/`restoreFlag`,
+~30 lines) exists only under JOIN.
 
 ## 3. Probes (empirical, none by inspection)
 
@@ -217,6 +220,9 @@ PR body. Stop condition: CodeRabbit approval; the owner merges.
 
 ## 6. Ratification
 
-This plan is ratified on issue #421 BEFORE implementation (DD-first
-flow, conventions-001 rev 8). The one open ruling: §2.1 (the lane
-file's membership — join vs a new file). Everything else is derivation.
+Ratified in the slice session (2027-01-01, the owner's decision
+cards): mirror-002 stands as the spec of record (this plan's §0
+re-derived to point at it — the "no new DD" ruling superseded by the
+later owner direction), and §2.1 rules JOIN. Everything else is
+derivation. The DD-first flow (conventions-001 rev 8) is satisfied:
+DD ratified, plan adjusted after, implementation next.
