@@ -20,10 +20,16 @@ javac-first precedent this doctrine generalizes), PR #269's ~18 review rounds
   isTypeMatch, resolver-selection (not classification) for qualifiers,
   the wrapped getUserClass walk, `Instance.select`'s owner — and the
   slice sequence moved out to the landing vehicle (pull 500).
+- rev 3 (2027-01-01): round-2 restatements — the entry point named
+  (`CaptureMain`), the non-initialization invariant's pre-call
+  conditions completed (local ownership via `containsLocalBean`, the
+  `OBJECT_TYPE_ATTRIBUTE` condition for `isTypeMatch`), and the
+  template's Open questions / Residuals / Budget, gates sections added
+  (pull 500).
 
 ## Context
 
-The capture harness (`tools/capture`, SpringBindingMetadataCapture and its
+The capture harness (`tools/capture`, entry point `CaptureMain`, and its
 successors) is VERIFICATION TOOLING: it boots the application's own framework
 on the application's own classpath and records binding evidence the adapter
 consumes as captured fixtures. It is not the adapter fact pipeline — but its
@@ -55,11 +61,33 @@ reflective delegation preserves the reflection-only contract.
 - **Non-initialization invariant** — the pin is PRE-call, never a post-call
   check: initialization cannot be undone mid-capture. The harness uses the
   non-initializing lookup forms (Spring 5.3.31: `getType(beanName,
-  allowFactoryInit=false)`; the public `isTypeMatch(name, ResolvableType)`
-  variant enables FactoryBean initialization and is called only where the
-  type is already determined without initialization) and ABSTAINS BEFORE
-  calling any API that could initialize a lazy bean; an API that cannot be
-  queried without initialization abstains.
+  allowFactoryInit=false)`, public on `ConfigurableBeanFactory`) and ABSTAINS
+  BEFORE calling any API that could initialize a lazy bean; an API that
+  cannot be queried without initialization abstains. Three 5.3.31 facts
+  shape the pre-call conditions:
+  - **Local ownership first** (`containsLocalBean(name)`, public on
+    `HierarchicalBeanFactory`): with no local singleton or bean
+    definition, `getType(name, allowFactoryInit=false)` delegates to
+    `parentBeanFactory.getType(name)` — the ONE-ARG overload, which
+    enables FactoryBean initialization. A non-local name is therefore
+    delegated to the OWNING factory with the non-initializing flag
+    preserved (`getType(name, false)` on the owning factory's
+    `ConfigurableBeanFactory` surface); where the owning factory does
+    not expose the non-initializing form, the harness abstains and
+    records a limitation.
+  - **The public `isTypeMatch(name, ResolvableType)` is not made safe by
+    a prior non-initializing `getType`**: the two calls resolve the
+    product type by different paths, and `isTypeMatch`'s own path
+    enables factory initialization (`doGetBean(FACTORY_BEAN_PREFIX +
+    beanName, ..., true)`) before falling back to the attribute.
+    `isTypeMatch` is called only where the product type is known from
+    a non-initializing source — the bean definition's
+    `FactoryBean.OBJECT_TYPE_ATTRIBUTE` (the path
+    `getTypeForFactoryBean` checks first, ahead of any initialization);
+    otherwise the harness abstains and records a limitation.
+  - **`resolveDependency` and `isAutowireCandidate(beanName, descriptor)`
+    follow the same pin**: their internal type lookups are admitted
+    only under the two conditions above, else abstain.
 - **Vacuum-fallback** — where the framework API declines or is absent, the
   harness abstains (records the gap as a limitation), never fabricates; the
   textual/emulated ladder exists only as the degradation mode, mirroring
@@ -85,7 +113,10 @@ Spring 5.3.31 paths used for what each actually covers:
   returning null, or a non-initializing `getTypeForFactoryBean` resolving
   to null). The harness therefore determines the type non-initializing
   FIRST (`getType(beanName, allowFactoryInit=false)`, a public 5.3.31
-  variant): where the type IS determinable, a `false` is a confirmed
+  variant, under the non-initialization invariant's pre-call conditions —
+  local ownership first, and the `OBJECT_TYPE_ATTRIBUTE` condition before
+  any `isTypeMatch` call): where the type IS determinable, a `false` is
+  a confirmed
   mismatch and rejects; where it is NOT determinable without
   initialization, the harness abstains and records a limitation — a
   rejection is never recorded on an undeterminable type.
@@ -262,3 +293,32 @@ Object-reached corpus cell; the Jackson envelope equivalence cells
 (Boot-present and fallback arms); the Spring 6/Boot 3 probe receipts. Each
 slice's plan enumerates its cells with the failure mode named; probe
 receipts cite the pinned framework versions.
+
+## Open questions
+
+None — the design's decisions are complete; only the DRAFT→ACCEPTED
+status itself awaits the owner's ruling.
+
+## Residuals
+
+- Custom `AutowireCandidateResolver` qualifier classification is
+  unobservable without executing the selection (no public contract,
+  §2) — abstains with a limitation.
+- Legal `$$`-named user classes are inherently ambiguous against the
+  generated markers (§3) — abstains on ambiguity.
+- Parent-factory chains where an owning factory does not expose the
+  non-initializing `getType` form (§1, the non-initialization
+  invariant) — abstains with a limitation.
+
+## Budget, gates
+
+- Budget: each slice lands S/M-sized under the PR ceiling
+  (XL-must-split, §8); measured overages follow the lane's receipted
+  ~10% convention.
+- Gates: the repo's mandatory trio — `make adapter-test` (zero
+  failures), `make java-lint` (zero findings), `make adapter-coverage`
+  (85% line floor) — which carry the capture-harness lanes (S1 smoke,
+  BootAndCandidate, BindingRules, GenericMatcher, FactoryProduct,
+  Assembly).
+- Stop condition: zero failures, zero findings, floor met, and the
+  Spring 6/Boot 3 probe receipts in hand (Requirement 7).
