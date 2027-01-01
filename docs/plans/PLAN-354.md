@@ -196,17 +196,28 @@ P7. k352c prose re-verification: assert main still has no `<init>`-shaped
 
 ## 5. Gates (all exit 0, pinned JDKs; maven in an isolated scratch worktree)
 
-OBSERVED (scratch worktree at the final HEAD 88fb6dd0, 2027-01-01):
-1. `make adapter-test` — EXIT 0: 3481 tests (default + large-archive)
+OBSERVED (scratch worktree, isolated per AGENTS — REBASED receipts at the
+post-rebase HEAD 8dc0bc49, under JAVA_HOME = the digest-pinned Temurin
+17.0.21.1, 2027-01-01; the earlier receipts at the pre-rebase 88fb6dd0
+ran under the ambient JDK and are superseded by this run):
+0. THE REBASE (2027-01-01): origin/main advanced mid-slice from 028a64b1
+   to a7a8b8b8 (#499 producer-001 ACCEPTED flip; #486 Phase B/#420 — the
+   mirror compiled-state consult + degradation channel). The branch
+   rebased cleanly (f90896a2..8dc0bc49). ENVIRONMENT DISCIPLINE: the
+   gates must run with JAVA_HOME pinned to Temurin 17.0.21.1 — with the
+   ambient JDK (27.0.1.1), #486's mirrorCompiledStateOf records
+   COMPILED_ERRORS for fixture roots and declines wildcard admits
+   wholesale (clean main shows 43 failures under 27; CI's Temurin 17 is
+   green). bootstrap-maven.sh does not pin JAVA_HOME.
+1. `make adapter-test` — EXIT 0: 3503 tests (default + large-archive)
    and 341 (sootup), zero failures/errors; FrameworkEntrypointFactsTest
-   593 (was 586 — the +7 transplanted cells).
-2. `make java-lint` — EXIT 0, zero findings (the run at fe79d166's
-   comment-only successor; PMD under the digest-verified Temurin
-   17.0.21.1).
+   612 (pre-slice 586 minus none, plus the 7 transplanted cells and
+   #486's own additions).
+2. `make java-lint` — EXIT 0: "java lint gate: PASS" (PMD new findings
+   0; resolved baseline findings 0).
 3. `make adapter-coverage` — EXIT 0: the full suite re-executed under
-   JaCoCo (3481 + 341, zero failures; java25 lane in the denominator),
-   `jacoco:check (coverage-floor)` — "All coverage checks have been
-   met" (BUNDLE LINE COVEREDRATIO >= 0.85 enforced natively).
+   JaCoCo, `jacoco:check (coverage-floor)` — "All coverage checks have
+   been met" (BUNDLE LINE COVEREDRATIO >= 0.85 enforced natively).
 4. Every §4 probe — the cells themselves ARE P1-P6 (run and observed,
    §3's table); P7 verified live under mutant M5 (the mint renders
    `demo.Outer352$Inner352#Inner352`, never `#<init>`).
