@@ -557,9 +557,11 @@ final class MintArbitration {
    * {@code @VetoedProducer} veto site (ArcVetoScanning), and the
    * TL12 producer arm (cdiProducerAnnotation) — ONE seam, no
    * tri-state fork at the verdict itself; the NULL degradation shape
-   * maps to NOT_COMPILED at the seam itself (the veto site's
-   * wildcard-occurrence fall-through is the one caller that reaches
-   * here null). Memo-safe: {@code JSSI.of} is the per-context
+   * maps to NOT_COMPILED at the seam itself — the admit-family
+   * callers (the veto site's wildcard-occurrence fall-through, the
+   * producer arm) pass the degradation shape straight through, and
+   * the shared predicate's own top guard declines null BEFORE the
+   * arms (one mapping per depth, each documented at its site). Memo-safe: {@code JSSI.of} is the per-context
    * memoized build; this adds no state to the WILDCARD_ADMIT_MEMO key
    * (same scanner ⇒ same mirror state). The snapshot fence rides
    * compiledStateOf (the scan capture vs the mirror's recorded

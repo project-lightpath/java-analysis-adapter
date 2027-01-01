@@ -20,7 +20,7 @@ import org.junit.jupiter.api.parallel.Isolated;
  * cells' ADMIT arms fail flag-on (their pinned shapes ARE
  * non-compiling fixtures); on clamped lanes they kept passing through
  * the textual fall-through — that lane dependence is exactly why the
- * FEFT originals are deleted and the pins live on HERE, under the
+ * FrameworkEntrypointFactsTest originals are deleted and the pins live on HERE, under the
  * flag-off lane where the textual verdicts are the contract. The
  * remaining flag-off twins
  * (b2/b4/b5Off/b6Off) are LATER slices' cells and never join this file;
