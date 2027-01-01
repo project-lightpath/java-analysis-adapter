@@ -145,19 +145,30 @@ characterization transplants, expected GREEN on arrival. Discrimination is
 proven per cell by a key-scoped MUTANT (inject the named defect, observe the
 cell fail, revert). Any cell observed RED at transplant becomes a bug-fix
 cell: RCA → minimal fix → same mutant discipline in the reverse direction.
+OBSERVED (scratch worktree runs, 2027-01-01): all seven transplanted items
+GREEN on arrival (`FrameworkEntrypointFactsTest#k203*` 3/3, `#k346*` 1/1,
+`#k347*` 1/1, `#k352*` 1/1, `#k356*` 1/1, `#k357*` 3/3); every mutant below
+was run and its kill observed, all mutants reverted. Two plan mutants were
+re-derived AT RUN TIME: the plan's original k346/k347 mutants targeted the
+TEXTUAL parsers (TL06.extractImportedNames) — INERT on this tree, because
+the arbiter consults FACTS-FIRST (SourceMetadataScannerFileExtracts
+.importedNames() reads PermitsAstIndex.importFacts; the textual patterns are
+only the degradation/union lane). The true kills are the same defects
+reintroduced at the facts folds.
 
-| Cell | Pins (failure mode the cell catches) | Mutant (kill receipt) |
+| Cell | Pins (failure mode the cell catches) | Mutant (kill receipt — OBSERVED) |
 |---|---|---|
-| k203SingleStaticTypeFormImportDeclines | a single-static TYPE-form import of `Inject` (compact + spaced) shadows the on-demand import (JLS 7.5.3/6.4.1) and the simple `@Inject` declines — a missed veto mints a false injection DEFINITE | in `staticImportShadowsSimpleName`, make the non-null triState branches return false (the `if (TRUE \|\| FALSE) return true` at MintArbitration:577-579) — k203's resolved-holder arms (compact + spaced) AND k203u's type/spaced unit arms fail together (k203 rides TRUE, k203u's unresolved holders ride FALSE — the non-null fold covers both) |
-| staticImportShadows harness + k203u | the published seam's per-form semantics: member-static/on-demand-static/field-form never shadow; TYPE-form and UNRESOLVED holder shadow | same mutant as k203; plus: make `staticImportSentinelPresent` return true unconditionally (k202-family sentinel arms — verify no cross-cell fallout, revert) |
-| k346NonAsciiImportsShadowTheWildcardAdmit | `import café.Inject;` and `import static café.Outer346.Inject;` bind the simple name to a foreign annotation → wildcard admit declines; the control admits | narrow TL06 `extractImportedNames`'s identifier classes to ASCII `[\w$]` (main's classes are `\p{javaJavaIdentifierStart/Part}`, TL06:113-115) — k346's `SingleImport346#widget` and `StaticImport346#widget` decline arms flip (the control still admits; k347's importedTypes pin stays green — its fixture is all-ASCII, expected) |
-| k347ParserLimitsFailClosedOnRelevantImports | 65-dot compact static + 200-spaced-dot ordinary imports are RECOGNIZED (forward token scan); a MALFORMED dropped line declines via the fail-closed guard; the clean control admits | revert the forward-token scan to a `{0,64}`-bounded repetition (the CR3 shape) — k347's Dots347/Spaced347 arms fail; unparsedImportMentions guard still passes (the discrimination the helper pins prove) |
-| k352WildcardAdmitDeclinesNestedConstructorShapes (+k352c) | the wildcard arbiter never mints a NESTED CONSTRUCTOR as a method injection point (both `Inner352#Inner352` and `#<init>` caller forms); the registry path mints it unchanged | delete the `wildcardAdmitsConstructorShape` guard at InjectionMemberScanning:269 — the `Inner352#Inner352` zero-count arm fails; the `#<init>` arm stays vacuously green (the Q4 latent defect — the mint keys on file.simpleTypeName(), so no `<init>`-shaped fact exists either way) |
-| k356ImplicitAccessAndStaticArmTheStaticVeto | interface-owned member types are implicitly public (JLS §9), class-owned nested annotation interfaces implicitly static, protected same-package accessible (JLS 6.6.1) — each arms the TYPE-form veto; the cross-package field-form control admits | make `MintArbitrationHolders.singleStaticImportVerdict` ignore accessibility (treat protected/package-private as inaccessible) — k356's Host356p arm fails |
-| k357 registry-lane twin | the registry lane declines the qualified `@jakarta.inject.Inject` mint under an imported root (the k351d discipline, k357's fixture family); the out-of-scope control keeps minting | same family mutant as k351d's (QCR's importedTypes arm → skip) — twin's Shadowed357d arm fails |
+| k203SingleStaticTypeFormImportDeclines | a single-static TYPE-form import of `Inject` (compact + spaced) shadows the on-demand import (JLS 7.5.3/6.4.1) and the simple `@Inject` declines — a missed veto mints a false injection DEFINITE | M1: in `staticImportShadowsSimpleName`, the non-null triState branches return false (MintArbitration:577-579) — OBSERVED k203 fails (Host203+SpacedHost203 mint, expected 0 was 2), k203u fails (type/spaced unit arms), k203b stays green |
+| staticImportShadows harness + k203u | the published seam's per-form semantics: member-static/on-demand-static/field-form never shadow; TYPE-form and UNRESOLVED holder shadow | M2: `staticImportSentinelPresent` returns true unconditionally — OBSERVED k203u fails (its FALSE arms — they ride the tri-state fold, never the sentinel tail) plus the six k202 sentinel arms (k202/k202b/k202c/k202d/k202f/k202g); k202dCleanUnresolvedHolderStillDeclines stays green (everything declines under the mutant) |
+| k346NonAsciiImportsShadowTheWildcardAdmit | `import café.Inject;` and `import static café.Outer346.Inject;` bind the simple name to a foreign annotation → wildcard admit declines; the control admits | M3: ASCII-only filter on the `importedNames()` facts fold (SourceMetadataScannerFileExtracts:484-488) — OBSERVED k346 fails via the SingleImport346 arm (expected 0, was 1); the StaticImport346 arm stays vetoed (its lane is the static facts fold, untouched) and k347 stays green (all-ASCII fixture). The TEXTUAL-pattern narrowing (the plan's first draft) was run first and is INERT — the facts lane carries the import |
+| k347ParserLimitsFailClosedOnRelevantImports | 65-dot compact static + 200-spaced-dot ordinary imports are RECOGNIZED (facts-first); a MALFORMED dropped line declines; the clean control admits | M4a: `unparsedImportMentions` returns false — OBSERVED k357u fails (the guard's own pin) while k347 STAYS GREEN: the malformed arm is DOUBLE-GUARDED (the malformed-visibility retain feeding the (f) explicit-import arm declines independently). M4c: {0,64}-dot bound on the staticImportTriState facts fold — OBSERVED k347 fails via the Dots347 arm (veto vanishes, admit mints). M4d: {0,64}-dot bound on the importedNames facts fold — OBSERVED k347 fails via the Spaced347 arm and the importedTypes recognition pin |
+| k352WildcardAdmitDeclinesNestedConstructorShapes (+k352c) | the wildcard arbiter never mints a NESTED CONSTRUCTOR as a method injection point (both `Inner352#Inner352` and `#<init>` caller forms); the registry path mints it unchanged | M5: delete the `wildcardAdmitsConstructorShape` guard at InjectionMemberScanning:269 — OBSERVED k352 fails via the `Inner352#Inner352` arm (expected 0, was 1; the minted fact renders `demo.Outer352$Inner352#Inner352`); the `#<init>` arm stays vacuously green (P7 verified LIVE — no mint path renders a nested class as `#<init>`), setValue and k352c controls stay green |
+| k356ImplicitAccessAndStaticArmTheStaticVeto | interface-owned member types are implicitly public (JLS §9), class-owned nested annotation interfaces implicitly static, protected same-package accessible (JLS 6.6.1) — each arms the TYPE-form veto; the cross-package field-form control admits | M6: drop the same-package accessibility clause in `memberTypeSuppliableToImport` (MintArbitrationSuppliers:397-400, leaving interface-ownership and public) — OBSERVED k356 fails via the Host356p arm (expected 0, was 1); Host356/Host356s stay vetoed, Host356n still admits |
+| k357 registry-lane twin | the registry lane declines the qualified `@jakarta.inject.Inject` mint under an IMPORTED root (`import other.jakarta;`); the out-of-scope control keeps minting | M7: disable QCR's imported-root arm (`if (false && !importedTypes(root, file).isEmpty())`, QCR:149-151) — OBSERVED k357 fails; k351d PASSES — the twin's imported-root mechanism is DISTINCT from k351d's member-root shadow, which is why both cells exist |
 
-Mutant runs are scratch worktrees/probes outside the tree; receipts (cell
-name | mutant | observed fail) land in the commit messages and EVIDENCE.
+Mutant runs lived in the scratch worktree (T/opencode/scratch-354/wt) and
+were reverted after each observation (`git checkout --`); receipts land in
+the RED commit message and EVIDENCE.
 
 ## 4. Probes (boundary conditions; every "should" in a cell prose claim)
 
@@ -199,32 +210,33 @@ P7. k352c prose re-verification: assert main still has no `<init>`-shaped
 7. `@coderabbitai full review` on the PR after the owner approves the push;
    every finding dispositioned per the loaded coderabbit-review-loop skill.
 
-## 6. Open questions for the owner (blocking RED)
+## 6. Owner rulings (2027-01-01, plan-review gate — all four resolved)
 
-Q1. **Scope ratification.** The body's production-hunks list is ~80% landed
-    via PR #437 (S2b slice 1a, #418 — closed 2026-12-28). This plan's
-    derived remainder: the 7 cell items (§3) + the TL12 javadoc re-audit +
-    ZERO BFM hunks (§2.1: BFM hunks 1+2 are compile-coupled to FIS hunk B,
-    which #356's body owns; hunk 3 landed with #370). Ratify the shrunken
-    scope? Alternative reading: the body's "BFM remaining hunks" intended
-    the memberGatewayAllows args to land here — that does not compile
-    against main's 6-arg signature and contradicts #356's own hunk list.
-Q2. **#303's import-back contract names `MintArbitration.holderMemberTypeCanBind`,
-    which no longer exists on main (superseded by `staticImportTriState`
-    during the #418/#425 lanes).** Flag-only here (out of this slice's
-    scope); confirm it stays flagged for the #303 slice to re-derive.
-Q3. **Commit shape.** The body says "one commit"; AGENTS mandates
-    RED/GREEN/REFACTOR/EVIDENCE discipline. Proposed: PLAN_354 (docs, done
-    first) → RED_354_01 (cells + harness + twin, observed-green transplant
-    WITH per-cell mutant receipts proving discrimination; any RED cell
-    becomes a GREEN_354 bug-fix pair) → REFACTOR_354_01 (the TL12 javadoc
-    re-audit, behavior-identical, Form-A restructuring) → EVIDENCE_354_01
-    (gates + probe receipts). Confirm, or rule a literal single commit.
-Q4. **k352c's receipted latent defect** (no `<init>`-shaped fact for nested
-    classes; the reference's owner escalation): the arm's assertTrue is
-    `>= 1` against the `Inner352c#Inner352c` caller form. If P7 shows main
-    changed shape, the arm is re-derived and the delta escalated here —
-    confirm this stays an assertion-internal arm, not a production change.
+Q1. **RATIFIED as derived**: the shrunken scope (§0-§2) — the 7 cell items +
+    the TL12 javadoc re-audit + ZERO BFM hunks. The alternative reading
+    (landing the memberGatewayAllows args here) is rejected: it does not
+    compile against main's 6-arg signature and #356's body owns FIS hunk B.
+Q2. **FIXED live**: #303's import-back contract body now carries the
+    supersession note (holderMemberTypeCanBind →
+    MintArbitration.staticImportTriState/staticImportRootUnresolved; the row
+    re-derives at #303's rebase). The k203u harness javadoc names the
+    current seam.
+Q3. **RULED**: RED/GREEN/REFACTOR/EVIDENCE sequence — PLAN_354 (70388220) →
+    RED_354_01 (cells + harness + twin, green-on-arrival transplant with
+    per-cell mutant receipts; any RED cell becomes a GREEN_354 bug-fix
+    pair) → REFACTOR_354_01 (the TL12 javadoc re-audit, Form A) →
+    EVIDENCE_354_01 (gates + probe receipts).
+Q4. **RULED**: k352c IS v1.0-scope (the #354 body's cell list, the Q1
+    ratification, and the milestone/critical-path labels all carry it); the
+    nested-constructor `<init>` mint extension is NOT v1.0-scope (no slice
+    owns it; the reference's round-3 escalation declined to build it
+    mid-round; it lands no MVP fact fix). k352c rides k352 as the
+    registry-path control + the `Inner352#<init>` zero-count lands
+    vacuously green as a TRIPWIRE with the latent-defect receipt (P7 code
+    trace: the constructor lane's InjectionPoint keys ownerType on
+    file.typeName() with member "<init>",
+    SourceMetadataScannerState:810; the method lane mints method.name() —
+    no path renders a nested class as #<init>).
 
 ## 7. Residuals (decline-direction unless noted; cite-by-link per R5)
 
