@@ -1,16 +1,16 @@
 # RESOLUTION-491 — deslop time-in-test dispositions
 
 Closes #491. Plan of record: `docs/plans/PLAN-491.md` (ratified on the
-issue, 2027-01-01). Base: origin/main at 49033b83.
+issue, 2027-01-01). Base: origin/main at 028a64b1 (verified merge-base; the branch was cut after #497 landed).
 
 ## Verdicts
 
 | Site | Class | Verdict |
 |---|---|---|
 | `AnalysisManifestTest::write` (:405) | `nanoTime` as unique-name generator | FIXED — `Files.createTempFile(temp, "manifest-", ".json")` |
-| `JavacResolverAccuracyHarness::measure` (:160,:167,:179) | elapsed+peak-heap measurement; sleep is sampler cadence, awaited work synchronous | BY-DESIGN, unchanged |
-| `SeekableZipBoundednessProbe::main` (:34,:43,:48) | scanMs/peakUsed CLI probe; synchronous inline scan | BY-DESIGN, unchanged |
-| `WsQualifiedAnnotationNameTest::malformedImportLinesFailClosedAndStayVisible` (:983,:987,:993,:996) | complexity-class guard (`< 5s` over two 100k inputs) under `@Timeout(30)` | BY-DESIGN, unchanged |
+| `JavacResolverAccuracyHarness::measure` (:161,:168,:180) | elapsed+peak-heap measurement; sleep is sampler cadence, awaited work synchronous | BY-DESIGN, unchanged |
+| `SeekableZipBoundednessProbe::main` (:35,:44,:49) | scanMs/peakUsed CLI probe; synchronous inline scan | BY-DESIGN, unchanged |
+| `WsQualifiedAnnotationNameTest::malformedImportLinesFailClosedAndStayVisible` (:984,:988,:994,:997) | complexity-class guard (`< 5s` over two 100k inputs) under `@Timeout(30)` | BY-DESIGN, unchanged |
 
 ## Receipts
 
@@ -80,3 +80,14 @@ Recorded in the slice commits: `make adapter-test` (zero failures),
 baseline), `make adapter-coverage` (85% floor met),
 `deslop-please --lang java` (time-in-test 4 → 3, other kinds
 unchanged).
+
+## P-DESLOP-DELTA observed output (post-fix, 2027-01-01)
+
+```
+3 time-in-test
+     17 error[field-leak];     13 error[long-file];      6 error[wide-directory];      4 error[tangle];      3 error[time-in-test];      1 error[module-cycle];
+```
+
+Full run preserved at 491-deslop-receipt.txt (session temp, outside the
+tree). The remaining three time-in-test findings are S2/S3/S4, the
+by-design measurement sites.

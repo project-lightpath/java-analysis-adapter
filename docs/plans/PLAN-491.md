@@ -1,6 +1,6 @@
 # PLAN-491 — deslop time-in-test: disposition the four flagged clock uses
 
-Issue: #491 (size S, technical debt). Base: origin/main at 49033b83.
+Issue: #491 (size S, technical debt). Base: origin/main at 028a64b1 (verified merge-base; the branch was cut after #497 landed).
 Spec source: deslop-please 0.3.0 `time-in-test` findings on main (4 sites).
 
 ## Requirements
@@ -26,20 +26,20 @@ shape; no test globs or counts files in the @TempDir; @TempDir
 cleanup is recursive (find_referencing_symbols enumeration +
 plan-review sweep, 2027-01-01).
 
-### S2 — `JavacResolverAccuracyHarness::measure` (:160,:167,:179)
+### S2 — `JavacResolverAccuracyHarness::measure` (:161,:168,:180)
 Elapsed-time and peak-heap measurement of the resolver — the clock IS
 the thing under measurement (the harness compares fresh runs against
 the committed `JavacResolverAccuracyTest` baseline). The `Thread.sleep`
 is the heap-sampler's 5ms cadence, not a wait-for-condition; the
-awaited work is synchronous (`action.get()` at :178). Verdict:
+awaited work is synchronous (`action.get()` at :179). Verdict:
 BY-DESIGN, no change.
 
-### S3 — `SeekableZipBoundednessProbe::main` (:34,:43,:48)
+### S3 — `SeekableZipBoundednessProbe::main` (:35,:44,:49)
 A CLI probe printing scanMs and peakUsed for boundedness evidence.
 Same measurement-harness shape as S2; the scan is synchronous and
 inline (`scan(...)` at :47). Verdict: BY-DESIGN, no change.
 
-### S4 — `WsQualifiedAnnotationNameTest::malformedImportLinesFailClosedAndStayVisible` (:983,:987,:993,:996)
+### S4 — `WsQualifiedAnnotationNameTest::malformedImportLinesFailClosedAndStayVisible` (:984,:988,:994,:997)
 `trimDuration + collapseDuration < 5_000_000_000L` is a
 complexity-class guard pinning the manual-linear-scan fix for the
 quadratic regex (in-thread receipt: round-3 thread 4995333739);
