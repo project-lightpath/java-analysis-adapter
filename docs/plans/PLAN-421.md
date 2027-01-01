@@ -62,7 +62,7 @@ landed by 2a) gains, re-derived from the reference (its
 | `b4FlagOffEscapeGuardStaysArmed` | a benign-escape file DECLINES through the armed textual guard (DD-002's blindness decline; the flag-off twin of retired b3) |
 | `b6OffEscapeBatteryDeclinesUnderTheTextualGuards` | the k368c/k369c/k370c escape-battery hosts ALL decline under the armed textual guards |
 | `b5OffNoDegradationRowsWithoutTheMirror` | the `javacCompileErrorDegradedFiles` key stays ABSENT from the facts JSON (the #108 class; the k156b `Files.createTempFile` precedent) |
-| `flagOptOutSaveRestoreRoundTripsTheIncomingValue` | the opt-out save/restore receipts in CELL ASSERTIONS (the issue's pitfall: never a comment): the sentinel arm (an externally-set value survives optOut→restoreFlag) and the null arm (an originally-absent flag stays absent — no stray "false") |
+| `flagOptOutSaveRestoreRoundTripsTheIncomingValue` | the opt-out save/restore receipts in CELL ASSERTIONS, never a comment: the sentinel arm (an externally-set value survives optOut→restoreFlag) and the null arm (an originally-absent flag stays absent — no stray "false") |
 
 Pairing receipts (the discriminating contract, never vacuous):
 - b5Off pairs with FEFT b5 (flag-on, K116-partitioned via
@@ -72,12 +72,12 @@ Pairing receipts (the discriminating contract, never vacuous):
 - b2 pairs with FEFT b1; b4/b6Off pair with FEFT b6 (flag-on declines
   carrying mirror errors) and b15 (the always-run guard's flag-on pin).
 
-**The #410 fence link (the issue's round-1 pitfall):** flag-off there
-is no mirror, hence no compiled snapshot and no digest comparison — the
-textual capture IS the scan's view; the fence's disk-read parity
-(mirror-001 §The snapshot fence; FEFT b17/b20) governs the flag-ON
-lane only. The lane-file javadoc carries this one-line link so the
-parity asymmetry is receipted, not silent.
+The #410 snapshot fence composes trivially with this lane: flag-off
+there is no mirror, hence no compiled snapshot and no digest
+comparison — the textual capture IS the scan's view; the fence's
+disk-read parity (mirror-001 §The snapshot fence; FEFT b17/b20)
+governs the flag-ON lane only. The lane-file javadoc carries this
+one-line link so the parity asymmetry is receipted, not silent.
 
 ### 1.2 The new file: `ScannerFreeDegradationGateTest`
 

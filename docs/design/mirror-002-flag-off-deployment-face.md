@@ -46,11 +46,11 @@ byte-identity cells are this slice. It is TEST-ONLY: every production
 hunk it exercises belongs to 2a; every cell is a keep-behavior pin,
 PASS pre- and post-implementation.
 
-The issue's round-1 pitfall link: the #410 fence is why the flag-on
-lane's disk-read parity stays honest; flag-off, no mirror exists — the
-textual scanner's capture IS the scan's view, and the fence cells
-(mirror-001's b17) remain the flag-on pins — this face composes with
-the fence trivially and never re-pins it.
+The #410 fence link: the fence is why the flag-on lane's disk-read
+parity stays honest; flag-off, no mirror exists — the textual
+scanner's capture IS the scan's view, and the fence cells (mirror-001's
+b17) remain the flag-on pins — this face composes with the fence
+trivially and never re-pins it.
 
 ## Terminology
 
@@ -189,8 +189,8 @@ make its assertion pass vacuously).
 - **A whole-output golden byte-comparison** — rejected: the #108 class
   pins per-key absence and fact-level verdicts — the discriminating
   observables; a golden file pins unrelated rendering churn.
-- **Receipting the restore in prose** — rejected: the issue's pitfall
-  names it — the restore is asserted in a cell, not a comment.
+- **Receipting the restore in prose** — rejected: the restore is
+  asserted in a cell, never receipted in a comment.
 
 ## Requirements
 
