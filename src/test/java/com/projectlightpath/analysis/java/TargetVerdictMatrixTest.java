@@ -9,6 +9,14 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import static com.projectlightpath.analysis.java.TargetUseValidator.VerdictClass.PROVEN;
+import static com.projectlightpath.analysis.java.TargetUseValidator.VerdictClass.REJECTED_BINDING;
+import static com.projectlightpath.analysis.java.TargetUseValidator.VerdictClass.REJECTED_SHAPE;
+import static com.projectlightpath.analysis.java.TargetUseValidator.VerdictClass.REJECTED_VALUE_SET;
 
 /**
  * The whole-argument-list validator's verdict truth table: the named
@@ -196,5 +204,49 @@ final class TargetVerdictMatrixTest {
     assertVerdict("cr30",
         TargetUseValidator.VerdictClass.UNPROVEN_BINDING, "degraded",
         verdict("cr30", "p.Mark"));
+  }
+
+  // ------------------------------------------------------------------
+  // The 21 agreeing rows (the g/a remainder, PLAN-463 §3).
+  // ------------------------------------------------------------------
+
+  /**
+   * One agreeing row: {@code id|class|reason} — the expected-verdict
+   * table, its provenance the ruled §2.2b/§2.4 rows (a javac receipt
+   * per row rides RECEIPTS_463; a02/a05's Use.java receipts are
+   * declaration-position compile successes, out-of-entry-lane — the
+   * Decl-side verdict is asserted, the receipt does not witness it).
+   */
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("agreeingRows")
+  void agreeingPin(String id, TargetUseValidator.VerdictClass expected,
+      String phrase) throws IOException {
+    assertVerdict(id, expected, phrase, verdict(id, "p.Mark"));
+  }
+
+  static Stream<Arguments> agreeingRows() {
+    return Stream.of(
+        Arguments.of("g02", PROVEN, "TYPE_USE-proven"),
+        Arguments.of("g03", PROVEN, "TYPE_USE-proven"),
+        Arguments.of("g04", REJECTED_VALUE_SET, "no TYPE_USE"),
+        Arguments.of("g07", REJECTED_VALUE_SET, "no TYPE_USE"),
+        Arguments.of("g08", PROVEN, "TYPE_USE-proven"),
+        Arguments.of("g10", REJECTED_SHAPE, "a literal element"),
+        Arguments.of("g11", REJECTED_SHAPE, "a literal element"),
+        Arguments.of("g12", REJECTED_SHAPE, "a class-literal element"),
+        Arguments.of("g13", REJECTED_SHAPE, "'new'"),
+        Arguments.of("g17", REJECTED_SHAPE,
+            "a conditional expression element"),
+        Arguments.of("g19", PROVEN, "TYPE_USE-proven"),
+        Arguments.of("a01", PROVEN, "TYPE_USE-proven"),
+        Arguments.of("a02", PROVEN, "TYPE_USE-proven"),
+        Arguments.of("a03a", PROVEN, "TYPE_USE-proven"),
+        Arguments.of("a03b", PROVEN, "TYPE_USE-proven"),
+        Arguments.of("a04", REJECTED_BINDING, "decided not-real"),
+        Arguments.of("a05", REJECTED_VALUE_SET, "no TYPE_USE"),
+        Arguments.of("a06", REJECTED_VALUE_SET, "no TYPE_USE"),
+        Arguments.of("a07", REJECTED_BINDING, "no @Target fact"),
+        Arguments.of("a08", REJECTED_BINDING, "no @Target fact"),
+        Arguments.of("a09", PROVEN, "TYPE_USE-proven"));
   }
 }
