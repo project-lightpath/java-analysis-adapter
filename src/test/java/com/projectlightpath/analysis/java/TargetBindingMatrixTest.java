@@ -1993,7 +1993,7 @@ final class TargetBindingMatrixTest {
 
   /** CR178: an interface owner whose first superinterface names a JDK-supplied type abstains at the first level (an unscanned same-package `Runnable` binds first, JLS 6.4.1) — the abstention preempts the sibling-clause evidence. */
   @Test
-  void cr178UnscannedSamePackageSecondSuperinterfaceWithholds() throws IOException {
+  void cr178JdkSuppliedFirstSuperinterfaceAbstainsPreemptingSiblingClause() throws IOException {
     assertBinding("cr178", "Target", UNPROVEN, false,
         probe("cr178", "Target"));
   }

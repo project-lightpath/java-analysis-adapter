@@ -154,9 +154,11 @@ final class TargetBindingInheritedRungs {
    * spelling undecidably: a never-admitted entry (the whole list
    * withholds), an entry that names no type, an unestablishable one,
    * or a walked one that declares the spelling or names a supertype.
-   * A JDK type of java.lang or java.lang.annotation,
-   * and a walked type that declares nothing and names no supertype,
-   * supply nothing.
+   * A QUALIFIED java.lang/java.lang.annotation spelling (and an
+   * explicit single-type-import JDK name), and a walked type that
+   * declares nothing and names no supertype, supply nothing; a
+   * SIMPLE JDK-supplied name never reaches a no-supply — it abstains
+   * in superclassFactsOf's simple-name arm.
    */
   private static boolean siblingClauseUnfollowed(
       TargetBindingScanIndex index, PermitsAstIndex.UnitFacts unit,
@@ -203,11 +205,14 @@ final class TargetBindingInheritedRungs {
 
   /**
    * The superclass resolution's states: RESOLVED (walked facts), NONE
-   * (no supertype, or a simple name only the JDK supplies — a
-   * top-level JDK type), or UNESTABLISHABLE — the supertype is named
-   * but the scan cannot decide it (an unwalked explicit or on-demand
-   * supplier, a simple name that no walked scope and not the JDK
-   * supplies — an unscanned same-package type — a poisoned or
+   * (no supertype, an explicit single-type-import JDK name, or a
+   * qualified java.lang/java.lang.annotation FQN — the only spellings
+   * whose absence a same-package shadow cannot precede), or
+   * UNESTABLISHABLE — the supertype is named but the scan cannot
+   * decide it (an unwalked explicit or on-demand
+   * supplier, any simple name that no walked scope supplies —
+   * JDK-supplied names included: a same-package type binds first,
+   * JLS 6.4.1 — a poisoned or
    * conflicting name, a static-import supplier, a walked on-demand
    * supplier that competes with a TOP-LEVEL JDK type of the same
    * name (a name that only spells a nested JDK binary type is no
