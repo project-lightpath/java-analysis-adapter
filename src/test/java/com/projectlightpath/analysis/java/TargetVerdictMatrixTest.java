@@ -61,7 +61,19 @@ final class TargetVerdictMatrixTest {
 
   private TargetUseValidator.Verdict verdict(String id, String declaring)
       throws IOException {
-    Path sourceRoot = temp.resolve(id + "-verdict/src/main/java");
+    String decl = Files.readString(resource(id).resolve("Decl.java"));
+    return TargetUseValidator.verdict(scanOf(id, "verdict"),
+        PermitsAstIndex.parse(decl), declaring);
+  }
+
+  /**
+   * Copies the fixture's sources into a per-lane scratch root and
+   * builds the scanner — the shared harness of both lanes (the
+   * binding test's probe() shape).
+   */
+  private SourceMetadataScanner scanOf(String id, String lane)
+      throws IOException {
+    Path sourceRoot = temp.resolve(id + "-" + lane + "/src/main/java");
     try (Stream<Path> walk = Files.walk(resource(id))) {
       walk.filter(f -> f.toString().endsWith(".java")).forEach(f -> {
         try {
@@ -73,10 +85,7 @@ final class TargetVerdictMatrixTest {
         }
       });
     }
-    SourceMetadataScanner scan = scanner(id, sourceRoot);
-    String decl = Files.readString(resource(id).resolve("Decl.java"));
-    return TargetUseValidator.verdict(scan,
-        PermitsAstIndex.parse(decl), declaring);
+    return scanner(id, sourceRoot);
   }
 
   private static void assertVerdict(String id,
@@ -273,21 +282,9 @@ final class TargetVerdictMatrixTest {
   void derivedVerdictPin(String id, String declaring,
       TargetUseValidator.VerdictClass expected, String phrase)
       throws IOException {
-    Path sourceRoot = temp.resolve(id + "-derived/src/main/java");
-    try (Stream<Path> walk = Files.walk(resource(id))) {
-      walk.filter(f -> f.toString().endsWith(".java")).forEach(f -> {
-        try {
-          Path dest = sourceRoot.resolve(resource(id).relativize(f));
-          Files.createDirectories(dest.getParent());
-          Files.copy(f, dest, StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-          throw new UncheckedIOException(e);
-        }
-      });
-    }
-    SourceMetadataScanner scan = scanner(id, sourceRoot);
-    String decl = Files.readString(resource(id).resolve("Decl.java"));
-    PermitsAstIndex.UnitFacts unit = PermitsAstIndex.parse(decl);
+    PermitsAstIndex.UnitFacts unit = PermitsAstIndex.parse(
+        Files.readString(resource(id).resolve("Decl.java")));
+    SourceMetadataScanner scan = scanOf(id, "derived");
     String declaringName = declaring;
     if (declaringName == null) {
       Assertions.assertEquals(1, unit.scope().targetUses().size(),
