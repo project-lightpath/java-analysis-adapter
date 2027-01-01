@@ -228,6 +228,10 @@ final class TargetBindingMatrixTest {
       cr183|Target|-|the type parameter of p.Decl is unestablishable
       cr184|Target|java.lang.annotation.Target|the single-type/single-static import supplies
       cr185|Target|java.lang.annotation.Target|the single-type/single-static import supplies
+      cr186|Target|-|an unestablishable superclass supply
+      cr187|Target|-|an unfollowed supertype clause
+      cr188|Target|-|an unestablishable superclass supply
+      cr189|Target|-|an unestablishable superclass supply
       e14|TYPE_USE|-|is a variable or type parameter, not an enum constant reference
       t32|TYPE_USE|-|no @Target use in the unit spells TYPE_USE
       e02|ElementType|p2.ElementType|the single-type/single-static import supplies
@@ -1995,6 +1999,34 @@ final class TargetBindingMatrixTest {
   void cr183TypeParameterBesideUnscannedShadowingClauseWithholds() throws IOException {
     assertBinding("cr183", "Target", UNPROVEN, false,
         probe("cr183", "Target"));
+  }
+
+  /** CR186: an unscanned same-package supertype whose name is the binary spelling of a JDK nested type (javac binds p.Thread$State, JLS 6.4.1) withholds — never the import fall-through. */
+  @Test
+  void cr186UnscannedSamePackageBinaryNamedSuperclassWithholds() throws IOException {
+    assertBinding("cr186", "Target", UNPROVEN, false,
+        probe("cr186", "Target"));
+  }
+
+  /** CR187: a sibling clause naming a JDK nested type by its binary spelling withholds (an accepted recall loss; javac binds the JDK type, which declares no Target). */
+  @Test
+  void cr187JdkNestedBinaryNamedSiblingClauseWithholds() throws IOException {
+    assertBinding("cr187", "Target", UNPROVEN, false,
+        probe("cr187", "Target"));
+  }
+
+  /** CR188: an interface's first superinterface naming a JDK nested type by its binary spelling withholds (an accepted recall loss, the first-level route). */
+  @Test
+  void cr188JdkNestedBinaryNamedFirstSuperinterfaceWithholds() throws IOException {
+    assertBinding("cr188", "Target", UNPROVEN, false,
+        probe("cr188", "Target"));
+  }
+
+  /** CR189: an unwalked on-demand package beside a JDK nested binary name withholds (javac-ambiguous when the package supplies it; the cr172 precedent). */
+  @Test
+  void cr189UnwalkedPackageBesideJdkNestedBinaryNameWithholds() throws IOException {
+    assertBinding("cr189", "Target", UNPROVEN, false,
+        probe("cr189", "Target"));
   }
 
   // ------------------------------------------------------------------
