@@ -21777,10 +21777,12 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject Widget347 widget;
         }
         """.formatted(" . c".repeat(200)));
-    // MALFORMED body (empty segment): genuinely dropped by the parser —
-    // the unparsedImportMentions fail-closed guard still declines (the
-    // guard survives the forward-scan change; it fires on dropped
-    // relevant lines, never on recognized ones).
+    // MALFORMED body (empty segment): genuinely dropped by the well-formed
+    // parsers — the decline is DOUBLE-GUARDED: the malformed-visibility
+    // retain (TL06) feeds the raw entry to importedTypes so the
+    // explicit-foreign conjunct declines, and the unparsedImportMentions
+    // fail-closed guard vetoes independently (probed: removing the guard
+    // alone flips nothing on this arm — the retain's decline stands).
     write(root, "demo/Malformed347.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -21820,9 +21822,13 @@ final class FrameworkEntrypointFactsTest {
             + "admit; facts: " + injections);
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Malformed347#widget")).count(),
-        "a genuinely MALFORMED relevant import is dropped and the "
-            + "fail-closed guard declines (never proof the marker is "
-            + "unshadowed); facts: " + injections);
+        "a genuinely MALFORMED relevant import declines on BOTH lanes — "
+            + "the malformed-visibility retain feeds the raw entry to "
+            + "importedTypes (the explicit-foreign conjunct declines) "
+            + "and the fail-closed unparsed guard vetoes independently "
+            + "(probed: removing the guard alone flips nothing on this "
+            + "arm) — never proof the marker is unshadowed; facts: "
+            + injections);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("Control347#widget")).count(),
         "pins-nothing control: a CLEAN import set admits — the guard "
@@ -26650,6 +26656,31 @@ final class FrameworkEntrypointFactsTest {
             + "member from demo and the field-form reading went "
             + "unexercised), never the protected type; the admit "
             + "survives (the k350 family twin); facts: " + injections);
+    // The in-tree compile probe (the terminal refutation of the
+    // recurring "javac rejects this shape" review claim): a holder may
+    // declare a member type AND a field of one simple name (JLS 6.4 —
+    // type names and variable names are distinct namespaces), and a
+    // single-static import of that name binds them contextually. The
+    // whole fixture set compiles clean with the system compiler at
+    // release 17 over the test classpath (the jakarta APIs supply the
+    // annotations); exit 0 is asserted, matching the scratch probe
+    // under the pinned Temurin 17.0.21.1.
+    Path probeClasses = Files.createDirectories(temp.resolve("k356-probe-classes"));
+    String[] probeFiles = java.util.List.of(
+            "demo/Widget356.java", "x/Holder356.java", "x/Holder356s.java",
+            "demo/Host356.java", "demo/Host356s.java", "p/Holder356p.java",
+            "p/Host356p.java", "p/Host356pValue.java", "demo/Host356n.java")
+        .stream().map(name -> root.resolve(name).toString())
+        .toArray(String[]::new);
+    assertEquals(0, javax.tools.ToolProvider.getSystemJavaCompiler().run(
+            null, null, null, "--release", "17",
+            "-cp", System.getProperty("java.class.path"),
+            "-d", probeClasses.toString(), probeFiles),
+        "the k356 fixture set is legal Java — the compile probe is the "
+            + "terminal evidence behind the javadoc's compile-probe "
+            + "claim; a nonzero exit would mean the contested holder/"
+            + "import shape is javac-invalid and the cell's "
+            + "field-form/two-member premise needs re-derivation");
   }
 
   /**
