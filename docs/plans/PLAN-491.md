@@ -99,5 +99,6 @@ cannot change; both lanes run in CI regardless.
 
 ## Budget
 
-Net-negative-to-flat: one test-helper line replaced, two docs added
-(plan + resolution record). No production lines.
+One test-helper line replaced plus its three-line receipt comment
+(net +4 in the test file), two docs added (plan + resolution record).
+No production lines.
