@@ -31,6 +31,18 @@ precedent
   helper-reuse economy outweigh PLAN-420 §1.4's never-join line,
   which was 2a's PR-boundary discipline); the class-name open
   question closed; status flips to ACCEPTED.
+- rev 4 (2027-01-01): the CodeRabbit round's amendments (PR #507,
+  four Minor findings) — b5Off pins BOTH byte-identity halves in-row
+  (the rendered JSON retains the minted facts; the false cross-cell
+  claim removed); the scanner-free probe pins the flag to an ENABLED
+  value (the CACHE assertion exercises insertion under any inherited
+  state — the isolation rationale widens to cover both hazards); the
+  fixture-local jakarta stubs stay (the reference's own b-cell shape;
+  b4's javac-clean premise and b2's single-error premise require
+  them); the save/restore mechanics gain the RETURNED-CAPTURE
+  discipline (a rev-4 extension: the capture returns to the caller,
+  the lifecycle field stays lifecycle-owned) and the
+  restore-then-check post-lifecycle self-check.
 
 ## Context
 
@@ -110,7 +122,12 @@ reflection probe over `JavacSourceSymbolIndex.CACHE` holds NO entry
 for the context (an unconditional call would build an empty-but-built
 index — the class-contract contradiction), the rendered JSON carries
 no degradation section, and the pre-existing `declinedDeclarations`
-sibling gate stays empty (ScannerFreeDegradationGateTest).
+sibling gate stays empty (ScannerFreeDegradationGateTest). The probe
+class pins the flag to an ENABLED value around the run (restoring the
+incoming value after — the lane file's save/restore discipline, its
+own static helpers): under an inherited `false`, `JSSI.of` returns
+before the CACHE insert and the probe would pass vacuously — the pin
+makes the insertion-exercising assertion unconditional.
 
 ### The flag-hygiene discipline
 
@@ -118,9 +135,11 @@ The suite runs JUnit-parallel; a property flip is safe only inside an
 `@Isolated` + `SAME_THREAD` class (the Jep512 precedent). Every cell
 uses a FRESH root, context, and scanner (`JSSI.of` reads the property
 per call; the arbiter memos key per scanner instance). The save/restore
-is REAL — the mechanics are static helpers the lifecycle methods
-drive: `optOut()` captures the incoming property value,
-`restoreFlag()` restores it; a blind `clearProperty` would
+is REAL — the mechanics are static helpers whose CAPTURE RETURNS to
+the caller (a rev-4 extension): `optOut()` returns the incoming
+property value, `restore(incoming)` restores it; the lifecycle
+methods keep their own capture in a field a test body never writes,
+and a blind `clearProperty` would
 destroy an externally-set value the suite borrowed the flag from. THE
 RESTORE IS A CELL ASSERTION, never a comment: the sentinel cell drives
 the SAME static helpers (a test body cannot re-trigger its own
@@ -128,7 +147,10 @@ the SAME static helpers (a test body cannot re-trigger its own
 plants a non-null incoming value, drives the real opt-out and restore,
 and asserts the sentinel survived; its null arm clears the property
 first and asserts the restore clears, never writes the literal
-`"null"`.
+`"null"`. After every cell a single `@AfterEach` restores-then-checks:
+the flag reads its pre-`@BeforeEach` value, for both null and
+non-null starts — the sentinel's planted values never reach the
+lifecycle capture.
 
 ### Placement
 
@@ -143,9 +165,9 @@ pointers, and the helper-reuse economy); the javadoc's boundary line
 is amended in the implementation diff, the supersession receipted in
 its commit. The c3/m2Off (3b) and d2 (4) twins stay out — their
 slices' own lanes. `ScannerFreeDegradationGateTest` stays its own
-file (its isolation rationale is the CACHE-assertion race, not the
-flag — an unflagged mirror build by a concurrent property write would
-make its assertion pass vacuously).
+file (its isolation rationale covers both the CACHE-assertion race
+and its own flag write — a concurrent unflagged mirror build, or an
+inherited `false`, would make its assertion pass vacuously).
 
 ## Non-goals
 
@@ -202,15 +224,21 @@ make its assertion pass vacuously).
    a mirror (b4).
 3. Flag-off, the escape battery's three shapes all DECLINE under the
    textual guards (b6Off).
-4. Flag-off, no output gains a key: `javacCompileErrorDegradedFiles`
-   stays ABSENT on error-shaped fixtures (b5Off) — the #108 class.
+4. Flag-off, no output gains a key and no expected fact is lost:
+   `javacCompileErrorDegradedFiles` stays ABSENT while the rendered
+   JSON retains the fixture's minted facts (b5Off) — the #108 class's
+   two halves, both pinned in-row.
 5. A scanner-free shape builds NO mirror cache entry and renders NO
    degradation section; the `declinedDeclarations` sibling gate stays
-   empty (ScannerFree).
+   empty; the probe pins the flag ENABLED around the run so the cache
+   assertion exercises insertion under any inherited state
+   (ScannerFree).
 6. The flag opt-out never leaks: the incoming property value is
    restored verbatim — a null incoming is cleared, a set incoming is
    restored, never blindly cleared and never overwritten with a
-   literal (sentinel cell, both arms).
+   literal (sentinel cell, both arms); after every cell's lifecycle
+   the flag reads its pre-`@BeforeEach` value, the restore and the
+   check running as one `@AfterEach` (restore-then-check).
 7. Property flips run only inside `@Isolated` + `SAME_THREAD` classes,
    fresh scanner per cell.
 8. Every cell is a KEEPER (PASS pre- and post-implementation); each
@@ -227,16 +255,19 @@ the sentinel cell) and `ScannerFreeDegradationGateTest`.
 | b2 | error-shaped host + wildcard `@Inject`, flag-off → ADMIT (fresh scanner; today's textual verdict) |
 | b4 | javac-clean benign-escape host (a legal JLS 3.3 escape spelling), flag-off → DECLINE (the armed guard) |
 | b6Off | the k368/k369/k370 escape battery, flag-off → all three DECLINE |
-| b5Off | error-shaped host, flag-off, rendered JSON → the degradation key ABSENT (targets: the `JSSI.of` flag read, the writer's conditional section; a writer rendering nothing is caught cross-cell by b2's fact-level assert) |
+| b5Off | error-shaped host, flag-off, rendered JSON → the degradation key ABSENT AND the minted injection fact PRESENT (both byte-identity halves in-row; targets: the `JSSI.of` flag read, the writer's conditional section, the writer's fact serialization) |
 | sentinel | non-null incoming planted → the real opt-out/restore helpers → the sentinel survives; null arm → cleared, never literal `"null"` (issue-derived, no reference counterpart) |
-| scannerFree | BINARY_ARCHIVE + caller-supplied graph + non-bounded model → CACHE holds no entry, JSON key absent, `declinedDeclarations` empty |
+| scannerFree | flag pinned ENABLED around the run; BINARY_ARCHIVE + caller-supplied graph + non-bounded model → CACHE holds no entry, JSON key absent, `declinedDeclarations` empty |
 
 Probes (empirical, never inspection): the KEEPER receipts (all cells
 PASS pre- and post-implementation, quoted); the sabotage matrix (one
 stash-run per cell, the named line disabled → the cell fails →
 restored, quoted); the fixture compile probes (every positive-control
-fixture probe-compiles — the escape spellings decode legally, JLS
-3.3); the sootup-tag probe for the scanner-free cell (AGENTS names
+fixture probe-compiles with the fixture-local jakarta stubs on the
+source path — b2 keeps its ONE deliberate error, b4 stays javac-clean;
+the escape spellings decode legally, JLS 3.3; b6Off's hosts are
+intrinsically non-compiling by shape — receipted, never claimed
+clean); the sootup-tag probe for the scanner-free cell (AGENTS names
 `SootUpBaseGraphProvider` direct as a carrying shape; the 2-arg
 `analyze(context, graph)` never invokes the provider — the
 construction is inert — but the run decides: a built JavaView means
