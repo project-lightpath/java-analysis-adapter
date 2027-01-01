@@ -101,7 +101,7 @@ final class MirrorCompileErrorDegradationFlagOffTest {
     return new JavaAnalysisAdapter().analyze(context, AnalysisGraph.empty());
   }
 
-  private static List<SemanticCallFacts.Fact> injections(SemanticCallFacts facts) {
+  private static List<SemanticCallFacts.Fact> injectionFacts(SemanticCallFacts facts) {
     return facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();
@@ -166,7 +166,7 @@ final class MirrorCompileErrorDegradationFlagOffTest {
         public class Other { }
         """);
     SemanticCallFacts facts = analyzeQuarkus(root);
-    List<SemanticCallFacts.Fact> injections = injections(facts);
+    List<SemanticCallFacts.Fact> injections = injectionFacts(facts);
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Host421#widget"))
             .count(),
@@ -228,7 +228,7 @@ final class MirrorCompileErrorDegradationFlagOffTest {
         }
         """);
     SemanticCallFacts facts = analyzeQuarkus(root);
-    List<SemanticCallFacts.Fact> injections = injections(facts);
+    List<SemanticCallFacts.Fact> injections = injectionFacts(facts);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("H#widget"))
             .count(),
@@ -280,7 +280,7 @@ final class MirrorCompileErrorDegradationFlagOffTest {
         }
         """);
     SemanticCallFacts facts = analyzeQuarkus(root);
-    List<SemanticCallFacts.Fact> injections = injections(facts);
+    List<SemanticCallFacts.Fact> injections = injectionFacts(facts);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("Host#widget"))
             .count(),

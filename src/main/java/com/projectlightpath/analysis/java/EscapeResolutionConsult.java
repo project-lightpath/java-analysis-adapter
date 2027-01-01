@@ -10,8 +10,14 @@ import java.util.Optional;
  * degradation lanes (mirror-unavailable, failed index, unseen file,
  * null facts, COMPILED_ERRORS (any recorded
  * error — the capture is complete by the raised reporting bound and
- * the forced flow stop), truncated diagnostics (the belt), null
- * scanner). NO DECODER: javac's
+ * the forced flow stop), truncated diagnostics (the belt), a
+ * snapshot-fence mismatch (the scan capture is not the mirror's
+ * compiled content — the #410 TOCTOU fence degrades it to
+ * NOT_COMPILED), null
+ * scanner). CLAMP-TOLERANT: the lift never consults
+ * {@code releaseClamped} — the decoded views are release-independent
+ * and the JDK-17 lanes clamp every harness-default compile (the
+ * clamp lane stays on the DECLINE consults only). NO DECODER: javac's
  * own two views — the parse facts (imports, already consumed by the
  * facts-first arms) and the compiled elements (declarations, member
  * annotations) — are the consult's only inputs; a textual JLS 3.3
@@ -44,7 +50,10 @@ final class EscapeResolutionConsult {
    * (flag-on); the index build did not fail (a failed build serves
    * present-with-empty-maps and would read as "clean"); the file IS
    * one of the mirror's compiled units (positive membership — an
-   * unseen file's errorCodesFor also reads empty); the compile's
+   * unseen file's errorCodesFor also reads empty); the scan capture
+   * matches the mirror's compiled content (the #410 fence — a
+   * mismatch degrades the verdict to NOT_COMPILED, fail-closed
+   * toward the decline); the compile's
    * captured diagnostics did not reach the reporting bound (past it
    * the per-file capture is truncated and emptiness proves nothing); the
    * unit compiled CLEAN — every error recorded, flow included (the

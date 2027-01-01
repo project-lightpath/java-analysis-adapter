@@ -13,9 +13,14 @@ import java.util.Map;
  * forbidden). The mirror is built-or-fetched through
  * {@code JavacSourceSymbolIndex.of} and gated by the usable gates the
  * consult shares ({@code !buildFailed}, {@code !releaseClamped});
- * flag-off /
- * scanner-free shapes produce no rows (the adapter's null-scanner
- * guard). NON-BLOCKING: the rows ride their own conditional JSON
+ * a flag-off context yields an EMPTY mirror and no rows
+ * ({@code JSSI.of} itself reads the {@code flpath.java.symbolindex}
+ * property — this sweep is CONTEXT-keyed, never scanner-keyed, so
+ * there is no null-scanner shape here). The sweep DELIBERATELY runs
+ * under a truncated capture: its rows report exactly what the mirror
+ * captured (never less), the belt keeps every lift declined past the
+ * bound, and skipping would only REDUCE visibility.
+ * NON-BLOCKING: the rows ride their own conditional JSON
  * section ({@code javacCompileErrorDegradedFiles}), never
  * {@code diagnostics()} — the declinedDeclarations discipline, so the
  * ServiceLoader isUnique blast radius stays nil.

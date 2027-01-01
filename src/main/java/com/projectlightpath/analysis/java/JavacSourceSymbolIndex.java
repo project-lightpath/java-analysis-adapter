@@ -120,7 +120,7 @@ final class JavacSourceSymbolIndex {
     this.typesByBinary = typesByBinary;
     this.packageAnnotationsByFile = packageAnnotationsByFile;
     this.diagnostics = diagnostics;
-    this.errorCodesByFile = errorCodesByFile;
+    this.errorCodesByFile = Map.copyOf(errorCodesByFile);
     this.errorLinesByFile = errorLinesByFile;
     this.compiledUnits = java.util.Set.copyOf(compiledUnits);
     this.contentDigestsByUnit = Map.copyOf(contentDigestsByUnit);
@@ -276,9 +276,12 @@ final class JavacSourceSymbolIndex {
    * COMPILED_ERRORS / COMPILED_CLEAN) with the snapshot fence
    * applied — the branch logic and digest live in
    * {@link JavacSnapshotSupport} (the placement-forced extraction).
-   * Consult callers gate on {@link #buildFailed()} and
-   * {@link #releaseClamped()} BEFORE consulting; this accessor never
-   * encodes unusability itself.
+   * The DECLINE consults gate on {@link #buildFailed()} and
+   * {@link #releaseClamped()} BEFORE consulting; the
+   * import-resolution LIFT consult is CLAMP-TOLERANT by its own
+   * design (its decoded views are release-independent — the lane
+   * list is receipted at the consult). This accessor never encodes
+   * unusability itself.
    */
   CompiledState compiledStateOf(Path sourceFile, String scanCapturedContent) {
     return JavacSnapshotSupport.stateOf(
