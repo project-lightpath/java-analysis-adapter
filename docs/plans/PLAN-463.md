@@ -18,11 +18,16 @@ model (TargetBindingResolver/ladder/sources/index, #477), AGENTS.md
    false-retain receipt, g21) + 21 agreeing parameterized rows**
    (g02, g03, g04, g07, g08, g10, g11, g12, g13, g17, g19 + a01,
    a02, a03a, a03b, a04, a05, a06, a07, a08, a09). The
-   plan-review's interaction cells (vr1-vr3, §1.1/§1 step 5), g07's
-   promotion into the named set (confirmation round finding 1 —
-   REJECTED-VALUE-SET otherwise uncovered in the named cells), and
-   three cr-fixture reuses (§3) grow the NAMED set to 15 —
-   review-born cells in the crNN/t36 lineage, budgeted in §5.
+   plan-review's interaction cells (vr1-vr3, §1.1/§1 step 5) and
+   three cr-fixture reuses (§3) grow the NAMED set to 14 —
+   review-born cells in the crNN/t36 lineage, budgeted in §5. (The
+   confirmation round's finding 1 — cr11 as REJECTED-BINDING — was
+   itself a premise defect: it misquoted cr11's Decl as
+   `@Target(MODULE)`, dropping the `java.lang.annotation.`
+   qualification; the qualified targetSpelling resolves REAL per
+   the pinned t11 receipt and the resolver's target-spelling arm,
+   so cr11 stays the REJECTED-VALUE-SET receipt and g07 stays an
+   agreeing row per the DD.)
 2. **DD status line.** The DD on origin/main still reads `Status:
    DRAFT (owner ratification pending on issue #463)`; the dispatch
    says ACCEPTED. Proceeding with the DD as spec of record either
@@ -207,29 +212,21 @@ seam stays UNCHANGED for #462's pinned cells.
   TargetBindingMatrixTest: temp-dir copy, scanner builder, probe
   helper). **Zero edits to TargetBindingMatrixTest** — the verdict
   lane is its own harness; the plan sanctions no existing-test edit.
-- **15 named `@Test` cells (RED-confirmed):**
-  - 9 g-receipts: g05, g06, g09, g14, g18, g20 (reject), g15
-    (proven — false-retain receipt), g21, **g07 (promoted from the
-    agreeing rows — the empty-array REJECTED-VALUE-SET receipt, the
-    DD's quantifier-pair boundary; the confirmation round found the
-    class otherwise uncovered in the named set)**;
+- **14 named `@Test` cells (RED-confirmed):**
+  - 8 g-receipts: g05, g06, g09, g14, g18, g20 (reject), g15
+    (proven — false-retain receipt), g21;
   - 3 interaction cells: vr1 (REJECTED-BINDING), vr2 (PROVEN), vr3
     (REJECTED-SHAPE);
   - 3 unit-withhold/region reuses of EXISTING cr fixtures (no new
     fixtures): cr12 (error-sentinel import → UNPROVEN-BINDING), cr30
-    (degraded parse → UNPROVEN-BINDING), cr11 (**REJECTED-BINDING —
-    CORRECTED by the confirmation round: cr11's Decl imports no
-    `Target` at all (its static on-demand import supplies only
-    members; the real ElementType enum declares no nested types),
-    so the spelling resolves no-claimant → decided-absent, the cr1
-    shape — it covers step 4's decided-absent arm in the verdict
-    lane, NOT REJECTED-VALUE-SET**). Without cr12/cr30, step 1's
-    unit-withhold gate has ZERO cells (t09 is the sole UNPROVEN
-    t/e/m cell); no t/e/m cell derives REJECTED-VALUE-SET (all
-    real-binding cells carry TYPE_USE), which g07's promotion
-    closes.
-- **20 agreeing parameterized rows** (the g/a remainder after g07's
-  promotion).
+    (degraded parse → UNPROVEN-BINDING), cr11 (REJECTED-VALUE-SET —
+    the real qualified Target + the real MODULE member, no TYPE_USE;
+    the ONLY named REJECTED-VALUE-SET cell; the confirmation round's
+    REJECTED-BINDING correction was a misquote — see §0.1). Without
+    cr12/cr30, step 1's unit-withhold gate has ZERO cells (t09 is
+    the sole UNPROVEN t/e/m cell).
+- **21 agreeing parameterized rows** (the g/a remainder, g07 among
+  them per the DD's ruled shape).
 - **The derived-verdict lane over the ON-DISK CENSUS (review
   finding 5):** parameterized rows re-running EVERY t/e/m fixture
   dir (77 at cut time; counted and listed in the test's contract)
@@ -257,12 +254,12 @@ seam stays UNCHANGED for #462's pinned cells.
 
 1. **RECEIPTS_463** — author the 32 fixtures + the pinned-JDK probe
    pass + the parse-clean probe; receipts in commit messages.
-2. **RED_463_1** — TargetVerdictMatrixTest's 15 named cells,
+2. **RED_463_1** — TargetVerdictMatrixTest's 14 named cells,
    observed failing (validator absent → compile stub per repo
    convention, documented in the message).
 3. **GREEN_463_1** — minimal validator (+ the `resolveElement` seam)
-   making the 15 named cells pass.
-4. **RED_463_2a / GREEN_463_2a** — the 20 agreeing g/a rows.
+   making the 14 named cells pass.
+4. **RED_463_2a / GREEN_463_2a** — the 21 agreeing g/a rows.
 5. **RED_463_2b / GREEN_463_2b** — the 77-row derived-verdict lane
    (expected-red rows identified in the commit message; rows that
    already pass after GREEN_1/2a are receipted as such, never
