@@ -52,6 +52,14 @@ javac-first precedent this doctrine generalizes), PR #269's ~18 review rounds
   `getBean`): the non-initializing selection path is
   `isAutowireCandidate` + the type axis unless the candidate set
   provably contains no lazy bean (pull 500).
+- rev 9 (2027-01-01): pre-push-topology restatements — the
+  initialization mechanism described as the DLBF override
+  (non-singleton FactoryBeans early-instantiated too), the
+  resolveDependency guard covers the collection arms and names
+  `DependencyDescriptor.resolveCandidate`, `isFactoryBean` and
+  `isAutowireCandidate` gain the local-ownership precondition (the
+  parent's unchecked-TRUE arm and parent delegation), and the
+  FactoryBean-of-factory-method chain link added (pull 500).
 
 ## Context
 
@@ -93,19 +101,21 @@ reflective delegation preserves the reflection-only contract.
   shape the pre-call conditions:
   - **Local ownership first** (`containsLocalBean(name)`, public on
     `HierarchicalBeanFactory`): with no local singleton or bean
-    definition, `getType(name, allowFactoryInit=false)` delegates to
+    definition, the FRAMEWORK call itself delegates to
     `parentBeanFactory.getType(name)` — the ONE-ARG overload, which
-    enables FactoryBean initialization. The ownership check itself
-    uses the NON-DEREFERENCE name (the `&`-stripped transformed name):
+    enables FactoryBean initialization (that is Spring's behavior, the
+    hazard; it is not the harness's act). The harness therefore never
+    relies on that fall-through: the ownership check itself uses the
+    NON-DEREFERENCE name (the `&`-stripped transformed name):
     `containsLocalBean` on a dereference name calls `isFactoryBean`
     (verified 5.3.31), which is dereference-sensitive and can run the
     unguarded factory-method chain — the chain validation below
     therefore precedes ANY dereference-sensitive call. A non-local
-    name is delegated to the OWNING factory with the non-initializing
-    flag preserved (`getType(name, false)` on the owning factory's
-    `ConfigurableBeanFactory` surface); where the owning factory does
-    not expose the non-initializing form, the harness abstains and
-    records a limitation.
+    name is RE-ISSUED BY THE HARNESS to the OWNING factory with the
+    non-initializing flag preserved (`getType(name, false)` on the
+    owning factory's `ConfigurableBeanFactory` surface); where the
+    owning factory does not expose the non-initializing form, the
+    harness abstains and records a limitation.
   - **The public `isTypeMatch(name, ResolvableType)` is not made safe by
     a prior non-initializing `getType`** — and the guard is
     FactoryBean-scoped, because the hazard is specific to FactoryBean
@@ -115,15 +125,23 @@ reflective delegation preserves the reflection-only contract.
     VALUE is a Spring-recognized type (a `ResolvableType` other than
     `ResolvableType.NONE`, or a `Class`; a `NONE` or unrecognized
     value falls through, verified `getTypeForFactoryBeanFromAttributes`);
-    only when no recognized value is present does it initialize the
-    factory (`doGetBean(
-    FACTORY_BEAN_PREFIX + beanName, ..., true)`), after which the
-    factory's own `getObjectType()` answers, with the generic
-    declaration as the final fallback — so a recognized attribute
-    VALUE is what makes the call safe, and a `getType` result alone
-    proves nothing. The pre-call discriminator is `isFactoryBean(name)`
-    (public on `ConfigurableBeanFactory`, non-initializing — it
-    predicts the bean class): where the bean IS a FactoryBean,
+    only when no recognized value is present does it attempt
+    initialization — and in a `DefaultListableBeanFactory` the executed
+    override early-instantiates BOTH singleton and NON-singleton
+    FactoryBeans (the `getSingletonFactoryBeanForTypeCheck` /
+    `getNonSingletonFactoryBeanForTypeCheck` shortcut, falling back to
+    the full `doGetBean(FACTORY_BEAN_PREFIX + beanName, ..., true)`
+    creation), after which the factory's own `getObjectType()` answers,
+    with the generic declaration as the final fallback — so a
+    recognized attribute VALUE is what makes the call safe, and a
+    `getType` result alone proves nothing. The pre-call discriminator
+    is `isFactoryBean(name)` (public on `ConfigurableBeanFactory`;
+    non-initializing for a LOCALLY-OWNED name — it predicts the bean
+    class, and for a non-local name it delegates to the parent's own
+    `isFactoryBean`, so the local-ownership condition is a
+    precondition of the discriminator, and the chain validation below
+    is a precondition of its prediction): where the bean IS a
+    FactoryBean,
     `isTypeMatch` is called only when the definition carries a
     recognized `OBJECT_TYPE_ATTRIBUTE` value; where it is an ORDINARY
     bean, the
@@ -139,27 +157,42 @@ reflective delegation preserves the reflection-only contract.
     `getTypeForFactoryMethod`), which enables FactoryBean
     initialization — so `getType(name, false)`, `isFactoryBean(name)`,
     and `isTypeMatch` all inherit this hazard through their prediction
-    paths. The harness walks the merged definition's factory-bean
+    paths. The FactoryBean attribute-miss path has its own nested
+    link: a FactoryBean created by an instance factory method has its
+    factory bean's type resolved through
+    `determineTargetType(factoryBeanName, ...)` (verified 5.3.31
+    `getTypeForFactoryBean` override) — the same chain class. The
+    harness walks the merged definition's factory-bean
     chain and admits a lookup only when every link satisfies the
     pre-call conditions above; where any link's safety cannot be
     established, the harness abstains and records a limitation.
-  - **`resolveDependency`'s final step instantiates the selected
-    candidate — the selection call is itself an initialization
-    hazard**: the resolution ends in `descriptor.resolveCandidate(name,
-    type, beanFactory)` → `getBean` (verified 5.3.31
-    `DefaultListableBeanFactory.doResolveDependency`), so a LAZY
-    candidate that wins the selection is initialized by the call
-    itself — the pre-call conditions above do not help because they
-    guard type lookups, not the selection. The harness therefore uses
+  - **`resolveDependency` instantiates the candidates it resolves —
+    the selection call is itself an initialization
+    hazard**: EVERY resolution arm ends in candidate instantiation —
+    `descriptor.resolveCandidate(name, type, beanFactory)` →
+    `getBean` (verified 5.3.31 `DependencyDescriptor.resolveCandidate`)
+    at four call sites in `doResolveDependency`, covering BOTH the
+    single-candidate arm AND the collection/array/map arm — so a LAZY
+    candidate that wins the selection, or a lazy ELEMENT of a resolved
+    collection, is initialized by the call itself — the pre-call
+    conditions above do not help because they guard type lookups, not
+    the selection. The harness therefore uses
     the NON-INITIALIZING selection path — `isAutowireCandidate(
-    beanName, descriptor)` composed with the type axis — and calls
-    `resolveDependency` only where the candidate set provably
-    contains no lazy bean it could select; where that cannot be
+    beanName, descriptor)` composed with the type axis, each under
+    its own pre-call conditions — and calls `resolveDependency` only
+    where the candidate set provably contains no lazy bean it could
+    select or return as a collection element; where that cannot be
     established, the harness abstains before the call and records a
     limitation.
   - **`isAutowireCandidate(beanName, descriptor)` follows the same
-    pin**: its internal type lookups are admitted only under the
-    conditions above, else abstain.
+    pin — and the same local-ownership requirement**: its internal
+    type lookups are admitted only under the conditions above, else
+    abstain; and for a non-local name whose parent is neither a
+    `DefaultListableBeanFactory` nor a
+    `ConfigurableListableBeanFactory`, it returns TRUE UNCHECKED
+    (verified 5.3.31 — fabricating candidacy), so the candidacy check
+    is admitted only for locally-owned names; non-local candidates
+    abstain and record a limitation.
 - **Vacuum-fallback** — where the framework API declines or is absent, the
   harness abstains (records the gap as a limitation), never fabricates; the
   textual/emulated ladder exists only as the degradation mode, mirroring
@@ -216,11 +249,13 @@ Spring 5.3.31 paths used for what each actually covers:
   descriptor)` — where Spring applies the qualifier checks; where that
   path's own type lookup could initialize a FactoryBean, the
   non-initialization invariant (above) abstains pre-call. And because
-  `resolveDependency`'s final step instantiates the selected
-  candidate (the invariant's resolveDependency bullet), it is used
+  `resolveDependency` instantiates the candidates it resolves (the
+  invariant's resolveDependency bullet), it is used
   only where the candidate set provably contains no lazy bean it
-  could select; otherwise the `isAutowireCandidate` + type-axis
-  composition is the non-initializing selection path.
+  could select or return as a collection element; otherwise the
+  `isAutowireCandidate` + type-axis composition — each under its own
+  pre-call conditions, and the candidacy check only for
+  locally-owned names — is the non-initializing selection path.
 
 Both paths are version-proof: Spring's own semantics answer Spring's
 own questions.
@@ -401,6 +436,10 @@ status itself awaits the owner's ruling.
 - Parent-factory chains where an owning factory does not expose the
   non-initializing `getType` form (§1, the non-initialization
   invariant) — abstains with a limitation.
+- Non-local candidates whose owning parent is neither a
+  `DefaultListableBeanFactory` nor a `ConfigurableListableBeanFactory`
+  (the unchecked-TRUE `isAutowireCandidate` arm) — abstains with a
+  limitation.
 
 ## Budget, gates
 
