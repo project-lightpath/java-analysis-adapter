@@ -10,6 +10,47 @@ subtraction, D2 probe-receipt dispositions, monotonicity keyed on
 probe-verified), 12-round cap. 1b's register (`RESOLUTION-419.md`) is the
 A-baseline.
 
+## 0. AMENDMENT (post-ratification): the PLAN-425 §9 rebase contract executed
+
+Main advanced past `3f49b034` during the slice's review loop, landing
+#425 (the javac-first import-resolution consult — the closure this plan's
+residuals cite), #458 (the QCR tri-state consult), and the binding-family
+work. PLAN-425 §9's owner ruling (2026-12-28, "PARALLEL — cut from main
+now") pre-receipted the convergence: "**#420 re-plumbs the gate
+mechanically later** (the seam is one predicate)" and "the b-family cells'
+expectations re-derive against the post-2a head." This amendment records
+the execution (commits MERGE_420_13 through GREEN_420_15):
+
+- **The merge** (`origin/main` @ `c6f90381`): the three conflicted files
+  composed per §9's shared-surface report — JSSI (one `compiledUnits` set
+  + the fence + the truncation belt), MintArbitration (main's member+kind
+  memo key + the ghost guards composed with the compiled-state consult
+  and the skip-set), TL12 (main's `CdiProducerAdmission` extraction wins;
+  the three producer conjuncts ported into the collaborator).
+- **The gate re-point**: `EscapeResolutionConsult.liftedUncached` consults
+  `index.compiledStateOf(path, file.source())` — the fence-inclusive
+  verdict. **CLAMP-TOLERANT** (main's own semantics): the first re-point
+  imported the releaseClamped lane and killed every earned admit on the
+  JDK-17 gate lanes (13 main cells at zero facts, `expected: <2> but
+  was: <0>`); the clamp lane belongs to the DECLINE consults only
+  (b10's pin). The truncation belt composes unchanged.
+- **The cell re-derivations** (the merged-tree run decided, never
+  inspection): b3/m2c/m2d RETIRED (their pinned interim declines are
+  superseded by the earned lift; main's own cells pin the lifted admits
+  at the same shapes); m2e re-derived (the null-scanner lane KEEPS the
+  decline — the lift requires a scanner — and the scanner-backed control
+  flips to the ADMIT: the null-lane discriminator). b15 keeps its decline
+  through the decoded explicit-import arm (the binding is a REAL
+  single-type import; the decoded view sees it).
+- **Superseded prose**: the 1b DECLINE CORRECTION's "always-run" framing
+  is superseded on the merged tree — the escape decline survives exactly
+  on the degradation lanes (mirror-off, build-failed, unseen, null
+  scanner, COMPILED_ERRORS), which was always the safe direction.
+
+The issue's original §1-§7 text below is the pre-merge derivation against
+`3f49b034` and stands as the historical spec; this amendment governs the
+merged-tree shape.
+
 ## 1. Scope
 
 ### 1.1 Production (~430)
