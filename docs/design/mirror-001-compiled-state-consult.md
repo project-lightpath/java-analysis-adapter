@@ -212,8 +212,10 @@ association, rev 5 qualified its scope).
 - `javacCompileErrorDegradedFiles` — the conditional JSON section
   the scan consumer reads.
 - #356's consumer wiring inherits: the veto's armed direction on
-  every degradation lane, and the no-occurrence short-circuit
-  contract (kept AHEAD of the consult).
+  every degradation lane (the rev-5 proven-foreign exception
+  excepted — an explicit single-type import owning the simple name
+  is provably not the ArC veto), and the no-occurrence
+  short-circuit contract (kept AHEAD of the consult).
 
 ## Alternatives considered
 
@@ -279,7 +281,7 @@ unless a row names its own battery.
 | b5 | degradation rows render in the conditional section; clean root keeps the key absent |
 | b6 | escape battery declines carry mirror errors |
 | b7 | same-CU namesake still declines on a clean file |
-| b8/b8b/b8c | the armed veto on errors; the null shapes keep their textual answers; the wildcard-occurrence null residual stays armed |
+| b8/b8b/b8c | the armed veto on errors; the null shapes keep their textual answers; the wildcard-occurrence null residual stays armed EXCEPT the proven-foreign single-type import (contiguous and spaced spellings both pinned) |
 | b9 | type-less and collapsed units degrade per file |
 | b10 | clamp degrades admits, never estate-wide declines |
 | b11 | the dependency-gap decline emits its row |

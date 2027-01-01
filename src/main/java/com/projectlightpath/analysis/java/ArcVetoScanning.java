@@ -220,7 +220,8 @@ final class ArcVetoScanning {
     // shape (fail-closed: a lost genuine veto fabricates a bean —
     // the vetoDeclinedByUnresolvedRoot direction), EXCEPT where an
     // explicit single-type import PROVES the binding foreign (JLS
-    // 6.4.1: single-type beats on-demand): a different type with the
+    // 6.4.1: single-type beats on-demand, read through the guard
+    // family's own loose import grammar): a different type with the
     // same simple name must not veto the producer, and only an
     // unprovable wildcard binding stays armed. The shared predicate
     // declines on null (the m2e twin's contract), which would
@@ -228,7 +229,8 @@ final class ArcVetoScanning {
     // no-occurrence and canonical/qualified shapes answered above
     // (b8b's pins) — these are the b8c pins.
     if (scanner == null) {
-      if (provenForeignVetoedImportPresent(file)) {
+      if (MintArbitration.explicitForeignImportPresent(
+              file, "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES)) {
         return false;
       }
       if (SourceMetadataScanner.annotationOccurrences(block, "VetoedProducer")
@@ -241,33 +243,6 @@ final class ArcVetoScanning {
     return MintArbitration.wildcardSimpleNameAdmitted(
         scanner, file, owner, memberName, "method", block,
         "VetoedProducer", VETOED_PRODUCER_CANONICAL_NAMES);
-  }
-
-  /**
-   * TRUE when an explicit single-type import resolves the veto's
-   * simple name to a FOREIGN type — a binding provable from the
-   * file's own text, no scanner needed (JLS 6.4.1: a single-type
-   * import beats the on-demand import for the simple name), so the
-   * occurrence is provably NOT the ArC veto and the armed
-   * null-fallback must not fire: a different type with the same
-   * simple name must not veto the producer. The canonical
-   * single-type import does not count — it IS the ArC binding.
-   */
-  private static boolean provenForeignVetoedImportPresent(
-      SourceMetadataScannerState.SourceFile file) {
-    String source = SourceMetadataScannerFileExtracts.of(file)
-        .literalMaskedSource();
-    java.util.regex.Matcher imports = java.util.regex.Pattern
-        .compile("import\\s+(?!static\\b)"
-            + "([A-Za-z_$][A-Za-z0-9_$]*(?:\\.[A-Za-z_$][A-Za-z0-9_$]*)*)"
-            + "\\.VetoedProducer\\s*;")
-        .matcher(source);
-    while (imports.find()) {
-      if (!imports.group(1).equals("io.quarkus.arc")) {
-        return true;
-      }
-    }
-    return false;
   }
 
   /**

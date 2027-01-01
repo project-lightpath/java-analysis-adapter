@@ -529,6 +529,43 @@ final class MintArbitration {
   }
 
   /**
+   * TRUE when an explicit single-type import resolves the simple name
+   * to a FOREIGN type — a binding provable from the file's own text
+   * through the SAME loose terminated-import grammar the guard family
+   * uses (spacing-tolerant, identifier-class-anchored; JLS 6.4.1: a
+   * single-type import beats the on-demand import for the simple
+   * name), so the occurrence is provably NOT the canonical annotation
+   * and an armed null-fallback must not fire: a different type with
+   * the same simple name must not veto the producer. The CANONICAL
+   * single-type import does not count — it IS the canonical binding.
+   *
+   * <p>RESIDUALS (both armed-direction, the safe decline): single-
+   * STATIC imports are excluded — a static FIELD import never shadows
+   * a type name and type-vs-field is unprovable from the file's own
+   * text; escape-formed import spellings are invisible to the textual
+   * layer (the decoder Non-goal class) — such files arm the escape
+   * family's own earlier arm regardless.
+   */
+  static boolean explicitForeignImportPresent(
+      SourceMetadataScannerState.SourceFile file,
+      String simpleName, java.util.Set<String> canonicalFqns) {
+    String source = SourceMetadataScannerFileExtracts.of(file)
+        .literalMaskedSource();
+    java.util.regex.Matcher lines = LOOSE_TERMINATED_IMPORT.matcher(source);
+    while (lines.find()) {
+      if (lines.group(0).matches("(?s)import\\s++static\\b.*")) {
+        continue;
+      }
+      String body = SourceMetadataScannerState.normalizeAnnotationText(
+          lines.group(1));
+      if (body.endsWith("." + simpleName) && !canonicalFqns.contains(body)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * The raw occurrences of the simple name in the block — the ghost
    * guard's coverage count (the count correspondence,
    * r5092670701: EVERY occurrence whose simple name matches counts,

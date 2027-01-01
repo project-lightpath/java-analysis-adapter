@@ -27353,11 +27353,16 @@ final class FrameworkEntrypointFactsTest {
    * the seam): the veto site guards its OWN consult against null but
    * its shared-predicate fall-through does not — the wildcard-
    * occurrence shape with a null scanner is the residual the site's
-   * javadoc names ("out of contract"). The seam's documented mapping
-   * (null maps to NOT_COMPILED) must hold INSIDE
+   * javadoc once left out of contract. The seam's documented mapping
+   * (null maps to NOT_COMPILED) holds INSIDE
    * {@code MintArbitration.mirrorCompiledStateOf} — never as an NPE
-   * on the degradation lane — and the shared predicate must answer
-   * the shape textually, the same degradation b8b's shapes pin.
+   * on the degradation lane — and the site's own null fallback
+   * answers the shape ARMED (a lost genuine veto fabricates a bean),
+   * occurrence-gated so the no-occurrence and canonical/qualified
+   * shapes keep their textual answers. The fallback's ONE exception:
+   * a PROVEN foreign single-type import owning the simple name — a
+   * different type with the same simple name must not veto the
+   * producer.
    */
   @Test
   void b8cNullScannerWildcardOccurrenceAnswersTextually() throws IOException {
@@ -27441,6 +27446,35 @@ final class FrameworkEntrypointFactsTest {
             + "the explicit single-type import owns the simple name "
             + "(JLS 6.4.1), so the occurrence is provably not the "
             + "ArC veto");
+    // The SPACED-DOT foreign control (the pre-push review's cell):
+    // the same foreign binding in the loose spacing javac accepts —
+    // the helper must ride the guard family's grammar, never a
+    // weaker hand-rolled one.
+    write(foreignRoot, "demo/ProducerB8cSpaced.java", """
+        package demo;
+        import io . quarkus . arc . * ;
+        import foreign . VetoedProducer ;
+        public class ProducerB8cSpaced {
+          \u0040VetoedProducer
+          WidgetB8c make() { return null; }
+        }
+        """);
+    SourceMetadataScanner spacedScanner = scannerFor(
+        foreignRoot, "quarkus-b8c-spaced-foreign-pins", 17);
+    SourceMetadataScannerState.SourceFile spacedFile =
+        spacedScanner.files().stream()
+            .filter(f -> f.path().getFileName().toString()
+                .equals("ProducerB8cSpaced.java"))
+            .findFirst().orElseThrow();
+    SourceMetadataScannerState.MethodInfo spacedMake =
+        SourceMetadataScanner.methods(spacedFile).stream()
+            .filter(m -> m.name().equals("make")).findFirst().orElseThrow();
+    assertFalse(ArcVetoScanning.isArcVetoedProducerMethod(
+            null, spacedFile, "demo.ProducerB8cSpaced", "make",
+            spacedMake.annotationBlock()),
+        "the SPACED foreign binding is still a proven foreign import "
+            + "— the guard family's loose grammar sees it; row: "
+            + spacedMake.annotationBlock());
   }
 
   /**
