@@ -68,8 +68,10 @@ javac-first precedent this doctrine generalizes), PR #269's ~18 review rounds
   named (pull 500).
 - rev 11 (2027-01-01): synthesis round-2 restatements — the generic
   declaration named the LAST non-initializing fallback of the
-  allowInit=false path (the factory-method-declaration branch answers
-  earlier), and the stream arm's instantiation placed at consumption
+  allowInit=false path (the instance-supplier and
+  factory-method-declaration branches answer earlier), and the
+  stream arm's instantiation placed at consumption, eagerly when the
+  descriptor is ordered or the candidate is an existing singleton
   (pull 500).
 
 ## Context
@@ -148,8 +150,9 @@ reflective delegation preserves the reflection-only contract.
     via its `getObjectType()` and never consults the generic
     declaration). The generic declaration
     (`getFactoryBeanGeneric`) is the last non-initializing fallback of
-    the `allowInit=false` path — after the instance-supplier and
-    factory-method-declaration branches, which can answer earlier
+    the `allowInit=false` path — after the instance-supplier branch
+    (which itself answers via `getFactoryBeanGeneric`, earlier) and
+    the factory-method-declaration branches
     (`getTypeForFactoryBeanFromMethod`, without initialization) — and
     the method's terminal fallback before `NONE`. A
     recognized attribute VALUE is therefore what makes `isTypeMatch`
@@ -188,7 +191,9 @@ reflective delegation preserves the reflection-only contract.
   - **`resolveDependency` instantiates the candidates it resolves —
     the selection call is itself an initialization
     hazard**: every arm that RETURNS a candidate instantiates it —
-    eagerly in every arm except the stream arm, whose
+    eagerly in every arm, and in the stream arm too when the
+    descriptor is ordered or the candidate is an existing singleton
+    (`addCandidateEntry`); otherwise the stream arm's
     `resolveCandidate` fires at stream consumption — via
     `descriptor.resolveCandidate(name, type, beanFactory)` →
     `getBean` (verified 5.3.31 `DependencyDescriptor.resolveCandidate`)
