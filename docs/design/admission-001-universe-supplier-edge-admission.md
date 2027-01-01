@@ -1,6 +1,7 @@
 # The Universe's Supplier-Edge Admission — Production-Code Core (#464)
 
-Status: DRAFT (owner ratification pending on issue #464)
+Status: ACCEPTED (owner ratified by merging PR 478, and the
+extension design in PR 481 — 2026-12-31)
 Deciders: @jordigilh (the 2026-12-29 chain ruling: #462 → #470 →
 #463 → #464 → #465 → #466)
 References: issue #464 (the commissioning slice), issue #428 (the
@@ -24,6 +25,9 @@ DD-002 (the fallback lane declines on blindness)
   first milestone targets production code, so the per-shape
   admission machinery moved to admission-002 as the extension; this
   document keeps the premise and the single premise guard.
+- rev 4 (2027-01-01): status flip DRAFT → ACCEPTED — the owner
+  ratified by merging PR 478, and the extension design in PR 481
+  (2026-12-31).
 
 ## Context
 

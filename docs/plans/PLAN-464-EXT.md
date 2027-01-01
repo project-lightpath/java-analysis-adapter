@@ -1,7 +1,7 @@
 # PLAN-464-EXT — the sealed-admission extension (implementation plan, deferred)
 
-Status: DRAFT — DEFERRED (the extension to the core; pending
-ratification of docs/design/admission-002, the spec of record;
+Status: DRAFT — DEFERRED (the extension to the core;
+docs/design/admission-002 is the ratified spec of record;
 this plan only sequences it)
 Deciders: @jordigilh
 Spec: docs/design/admission-002-sealed-admission-non-compiling-input.md
