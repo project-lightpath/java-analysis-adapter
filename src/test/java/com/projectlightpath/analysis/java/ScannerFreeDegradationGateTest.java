@@ -105,10 +105,8 @@ final class ScannerFreeDegradationGateTest {
         .addDependencyClasspath(applicationJar())
         .provenance(AnalysisContext.Provenance.forTesting())
         .build();
-    MethodSymbol caller = new MethodSymbol("demo.App", "run", "()V");
     AnalysisGraph graph = new AnalysisGraph(
-        List.of(), List.of(), Set.of("demo.App"), "SootUp", "3.0.1", 1, 1);
-    FrameworkModel emptyModel = new FrameworkModel() {
+        List.of(), List.of(), Set.of("demo.App"), "SootUp", "3.0.1", 1, 1);    FrameworkModel emptyModel = new FrameworkModel() {
       @Override
       public AnalysisContext.Framework framework() {
         return AnalysisContext.Framework.QUARKUS;
@@ -125,7 +123,8 @@ final class ScannerFreeDegradationGateTest {
     assertEquals(List.of(), facts.declinedDeclarations(),
         "the scanner-free shape's declined-declaration channel is empty "
             + "(the pre-existing sibling gate)");
-    Path out = Files.createTempFile("scanner-free-degradation", ".json");
+    Path out = temp.resolve("scanner-free-out/degradation.json");
+    Files.createDirectories(out.getParent());
     SemanticCallFactsJsonWriter.write(facts, null, out);
     String json = Files.readString(out);
     assertFalse(json.contains("javacCompileErrorDegradedFiles"),

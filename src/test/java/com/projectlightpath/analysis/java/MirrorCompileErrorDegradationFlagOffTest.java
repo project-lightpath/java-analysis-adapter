@@ -199,8 +199,21 @@ final class MirrorCompileErrorDegradationFlagOffTest {
           \\u0040Inject WidgetB4 widget;
         }
         """);
+    write(root, "demo/HostB4Control.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostB4Control {
+          \u0040Inject WidgetB4 control;
+        }
+        """);
     SemanticCallFacts facts = analyzeQuarkus(root);
     List<SemanticCallFacts.Fact> injections = injectionFacts(facts);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("HostB4Control#control")).count(),
+        "control: the plain-spelling host MINTS — the scan is alive; the "
+            + "decline is the escape host's alone; facts: " + injections);
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("HostB4#widget")).count(),
         "flag-off: the escape fail-closed guard stays ARMED in "
@@ -252,8 +265,21 @@ final class MirrorCompileErrorDegradationFlagOffTest {
           \u0040Inject WidgetB6 widget;
         }
         """);
+    write(root, "demo/HostB6Control.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostB6Control {
+          \u0040Inject WidgetB6 control;
+        }
+        """);
     SemanticCallFacts facts = analyzeQuarkus(root);
     List<SemanticCallFacts.Fact> injections = injectionFacts(facts);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("HostB6Control#control")).count(),
+        "control: the plain-spelling host MINTS — the scan is alive; the "
+            + "declines are the escape hosts' alone; facts: " + injections);
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("Host368c#")
                 || item.caller().contains("Host369c#")
@@ -286,8 +312,15 @@ final class MirrorCompileErrorDegradationFlagOffTest {
           int broken() { return undefinedSymbol(); }
         }
         """);
-    Path out = Files.createTempFile("b5off", ".json");
-    SemanticCallFactsJsonWriter.write(analyzeQuarkus(root), null, out);
+    SemanticCallFacts facts = analyzeQuarkus(root);
+    assertTrue(facts.diagnostics().stream()
+            .noneMatch(diagnostic -> diagnostic.code().equals("javac_compile_error_degraded")),
+        "flag-off: no mirror, no degradation rows — the scan-global diagnostics "
+            + "channel carries no degradation code either; diagnostics: "
+            + facts.diagnostics());
+    Path out = temp.resolve("b5off-out/b5off.json");
+    Files.createDirectories(out.getParent());
+    SemanticCallFactsJsonWriter.write(facts, null, out);
     String json = Files.readString(out);
     assertTrue(json.contains("HostB5#widget"),
         "flag-off: the minted injection fact stays in the rendered JSON "
@@ -304,8 +337,9 @@ final class MirrorCompileErrorDegradationFlagOffTest {
    * originally-absent flag stays absent (never the literal "null",
    * never a stray "false"), and a planted non-null value survives
    * opt-out and restore verbatim. The planted-value arm runs LAST so
-   * the post-cell state carries the sentinel — the self-check fires
-   * under any capture-clobbering deviation. Drives the same static
+   * the test body ENDS with the flag carrying the sentinel — a
+   * capture-clobbering deviation restores the wrong value and the
+   * restore-then-check fires. Drives the same static
    * helpers the lifecycle methods use; the lifecycle's own capture
    * is never touched, so the post-cell check proves no leak.
    */
