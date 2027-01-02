@@ -30,7 +30,8 @@ import org.junit.jupiter.api.Test;
 class JdkPinnedMakeRecipeTest {
     private static final String AND_CHAIN = "&& \\";
     private static final String JDK_VERIFY =
-            "bootstrap-jdk17.sh --verify-home \"$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}\"";
+            "spike/scripts/bootstrap-jdk17.sh --verify-home"
+                    + " \"$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}\"";
 
     @Test
     void adapterTestRecipeRunsUnderPinnedJdk() {
@@ -67,6 +68,9 @@ class JdkPinnedMakeRecipeTest {
                 "the mvn invocation must be the recipe's last line (found at index "
                         + mvnIndex + " of " + recipe.size() + ") — trailing recipe lines"
                         + " would run outside the pinned chain");
+        assertTrue(!recipe.get(mvnIndex).endsWith("\\"),
+                "the final mvn line must not end with a dangling continuation: make"
+                        + " would silently join the next Makefile line into the command");
 
         int lastChainIndex = lastChainedLineIndex(recipe, jdkHomeIndex, mvnIndex);
         assertTrue(lastChainIndex >= exportIndex,
