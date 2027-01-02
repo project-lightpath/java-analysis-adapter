@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Pins the JVM used by the java-lint gate (issue #64): the PMD measurement is
-# only reproducible under one JDK, so make java-lint runs Maven (and therefore
-# the in-process PMD analysis) under a digest-verified Temurin 17.0.21.1+2.
+# Pins the JVM used by every make lane that resolves its JDK through this
+# script (java-lint, java-lint-report, adapter-coverage, adapter-test,
+# e2e-test, supply-chain-sbom, license-inventory-generate): the PMD
+# measurement is only reproducible under one JDK (issue #64) and the test
+# suite runs unclamped under a PATH JDK 21+ (issue #515), so these lanes
+# run Maven under a digest-verified Temurin 17.0.21.1+2.
 # Prints the JDK home directory (JAVA_HOME) on stdout.
 #
 # Usage:
@@ -53,7 +56,7 @@ if [[ "${1:-}" == "--verify-home" ]]; then
   fi
   if ! jdk_verified "$2"; then
     echo "bootstrap-jdk17: JDK_BOOTSTRAP home $2 does not report the pinned Temurin" \
-      "$JDK17_JAVA_VERSION; the PMD measurement is only reproducible under the pinned JDK" >&2
+      "$JDK17_JAVA_VERSION; the JDK-pinned make lanes run only under the pinned JDK" >&2
     exit 1
   fi
   printf '%s\n' "$(java_home "$2")"
@@ -81,8 +84,8 @@ case "$(uname -s):$(uname -m)" in
     EXPECTED_SHA256="1d808f4b558e9de63d8ba3ead21ffc8b9de204894eff3c19d52c1480aa17cc58"
     ;;
   *)
-    echo "bootstrap-jdk17: unsupported platform $(uname -s)/$(uname -m); the lint gate" \
-      "requires Temurin ${JDK17_JAVA_VERSION} — install it and pass JDK_BOOTSTRAP=<home>" >&2
+    echo "bootstrap-jdk17: unsupported platform $(uname -s)/$(uname -m); the JDK-pinned" \
+      "make lanes require Temurin ${JDK17_JAVA_VERSION} — install it and pass JDK_BOOTSTRAP=<home>" >&2
     exit 1
     ;;
 esac
