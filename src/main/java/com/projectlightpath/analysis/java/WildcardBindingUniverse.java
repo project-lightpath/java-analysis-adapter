@@ -4742,7 +4742,7 @@ final class WildcardBindingUniverse {
           typeKind(tail.resolved()))) {
         return true;
       }
-      // The #351 item-10 final gate, re-applied at the consumer: the
+      // The final gate, re-applied at the consumer: the
       // implements-context consult skips the rung's final gate WITH
       // its kind gate (the consumer owns both checks); a
       // kind-COMPATIBLE final class tail still makes the clause
