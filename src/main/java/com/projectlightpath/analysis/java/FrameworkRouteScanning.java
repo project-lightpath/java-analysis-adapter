@@ -128,6 +128,17 @@ final class FrameworkRouteScanning {
             || methodType.start() != topLevelType.start()) {
           continue;
         }
+        // The CONSTRUCTOR-SHAPE cut: the member table carries
+        // constructor rows (named after the owner's simple name), so
+        // a target-invalid {@code @GET} on a constructor must not
+        // mint a route. K119 identification: a member named like its
+        // innermost owner's simple name declines. Over-approximation:
+        // a genuine METHOD sharing the owner's simple name also
+        // declines — the same accepted decline-direction trade the
+        // injection site's constructor cut carries.
+        if (method.name().equals(methodType.name())) {
+          continue;
+        }
         result.addAll(routesForMethod(new RouteMethodRequest(
             scanner,
             framework,

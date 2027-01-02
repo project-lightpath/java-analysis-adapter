@@ -52,11 +52,41 @@ final class InjectionMemberScanning {
    */
   private static boolean wildcardAdmitsConstructorShape(
       boolean declared, String methodName, String owner) {
-    return !declared
-        && methodName.equals(
-            owner.substring(
-                Math.max(owner.lastIndexOf('$'), owner.lastIndexOf('.')) + 1)
-                .replaceFirst("^\\d+", ""));
+    if (declared || methodName.isEmpty()) {
+      // An empty member name is never constructor-shaped (a
+      // trailing-$ tail renders an empty final segment that must
+      // not match).
+      return false;
+    }
+    // The JOIN-AWARE candidate set: a rendering's true nesting joins
+    // are not recoverable from the string alone (a top-level class
+    // literally named Dollar$A$B renders the same string as
+    // Dollar's nested A$B), so EVERY $-boundary suffix of the
+    // post-package tail is admitted as a possible simple name — the
+    // plain nested cut (Inner352c of demo.Outer352c$Inner352c) and
+    // the raw last-segment answer ("B") stay inside the set, the K119
+    // local-ordinal strip preserved per segment. A genuine method
+    // named like any possible simple-name segment declines the
+    // WILDCARD arm only — the K119 over-approximation, decline
+    // direction (a false DEFINITE is the primary bug class). The
+    // string-only shape is fixed: the owner rendering arrives
+    // without its declaring file, so the joinNormalized
+    // position-indexed form cannot apply here. On the TEXTUAL
+    // member table this guard is unreachable (the extraction never
+    // emits $-containing member names — the k424 refutation
+    // receipt); the mirror-primary member table makes it reachable.
+    String tail = owner.substring(owner.lastIndexOf('.') + 1);
+    int cut = -1;
+    while (cut < tail.length()) {
+      if (methodName.equals(tail.substring(cut + 1).replaceFirst("^\\d+", ""))) {
+        return true;
+      }
+      cut = tail.indexOf('$', cut + 1);
+      if (cut < 0) {
+        return false;
+      }
+    }
+    return false;
   }
 
   static List<InjectionPoint> fieldInjectionPoints(

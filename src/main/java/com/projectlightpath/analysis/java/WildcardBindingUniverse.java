@@ -2820,12 +2820,14 @@ final class WildcardBindingUniverse {
               SourceMetadataScannerState.TypeInfo>
           admit) {
     String superKind = typeKind(resolved);
-    int lastDelimiter = Math.max(
-        resolved.declaredName().lastIndexOf('$'),
-        resolved.declaredName().lastIndexOf('.'));
-    String superSimpleName =
-        resolved.declaredName().substring(lastDelimiter + 1);
-    String superDotted = resolved.declaredName().replace('$', '.');
+    // The JOIN-AWARE segmentations — the raw split mis-segments a
+    // literal-$ sealed declaration (A$B → "B") and lets a true namer
+    // silently escape the sweep (the fail-open); the raw replace
+    // fabricates "A.B" from the literal-$ name.
+    String superSimpleName = JoinAwareSegmentation.simpleName(
+        resolved.file(), resolved.declarationStart(), resolved.declaredName());
+    String superDotted = JoinAwareSegmentation.dotted(
+        resolved.file(), resolved.declarationStart(), resolved.declaredName());
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
       if (type.start() == resolved.declarationStart()
@@ -2993,10 +2995,14 @@ final class WildcardBindingUniverse {
       Set<String> inProgress) {
     String siblingLevel = SourceMetadataScanner.typeContaining(file,
         sibling.start());
-    String superSimpleName = resolved.declaredName().substring(
-        Math.max(resolved.declaredName().lastIndexOf('$'),
-            resolved.declaredName().lastIndexOf('.')) + 1);
-    String superDotted = resolved.declaredName().replace('$', '.');
+    // The join-aware twin of the sibling sweep's segmentation —
+    // fail-closed under BOTH segmentations (the null-token arm and
+    // the resolved sealed-declaration hit answer the same TRUE); the
+    // raw replace fabricated "A.B" from the literal-$ name.
+    String superSimpleName = JoinAwareSegmentation.simpleName(
+        resolved.file(), resolved.declarationStart(), resolved.declaredName());
+    String superDotted = JoinAwareSegmentation.dotted(
+        resolved.file(), resolved.declarationStart(), resolved.declaredName());
     String matchedToken = matchedClauseToken(file, sibling,
         superSimpleName, superDotted);
     if (matchedToken == null) {
@@ -3721,11 +3727,24 @@ final class WildcardBindingUniverse {
       List<String> enclosingRenders,
       String entry,
       Set<String> inProgress) {
-    int lastDelimiter = Math.max(
-        resolved.declaredName().lastIndexOf('$'),
-        resolved.declaredName().lastIndexOf('.'));
-    String superSimpleName =
-        resolved.declaredName().substring(lastDelimiter + 1);
+    // KEPT RAW (the c6-pin deviation): the join-aware normalization is
+    // NOT behavior-identical here. The permits gate IS reachable for
+    // the $-sealed permitted-only shape, and the MIS-SEGMENTED
+    // spellings are themselves the fail-closed mechanism behind the
+    // pinned abstention (with superSimpleName "B" the matched-token
+    // carry degrades to the raw segment, resolves nothing, and the
+    // entry rejects fail-closed → UNPROVABLE; with the join-aware
+    // "A$B" the two-form resolution SUCCEEDS, the entry validates,
+    // and the walk answers SHADOWED — the plain twin's answer,
+    // javac-correct under JLS 6.4.1 inherited-member shadowing, but
+    // exactly the "silent flip to a definite" the committed c6 pin
+    // forbids). Both join-aware arms (simple name alone, dotted
+    // alone) flip the pin. The raw split and the raw replace stay;
+    // the precision gain is DEFERRED (owner decision) and rides with
+    // the pin's re-ratification.
+    String superSimpleName = resolved.declaredName().substring(
+        Math.max(resolved.declaredName().lastIndexOf('$'),
+            resolved.declaredName().lastIndexOf('.')) + 1);
     String superDotted = resolved.declaredName().replace('$', '.');
     // The D5-2 candidate discipline (CodeRabbit round 7,
     // #4994754622): a MATCHED candidate that fails validation
@@ -4648,54 +4667,41 @@ final class WildcardBindingUniverse {
       String level,
       ResolvedType resolved,
       Set<String> inProgress) {
-    int lastDelimiter = Math.max(level.lastIndexOf('$'),
-        level.lastIndexOf('.'));
-    String occurrenceSimpleName =
-        level.substring(lastDelimiter + 1);
     if (!samePhysicalFile(resolved.file(), file)) {
       return false;
     }
-    // The CodeRabbit round-1 parsed back-edge read (PR #381, the
-    // PMD-forced extraction into backEdgeNames — behavior identical):
-    // the escaped back-edge spellings are real to javac but invisible
-    // to the tokenized literal read (the RED receipt); NULL means the
-    // malformed-header ABSTAIN (the guard's own
+    // The parsed back-edge read: the escaped back-edge spellings are
+    // real to javac but invisible to the tokenized literal read;
+    // NULL means the malformed-header ABSTAIN (the guard's own
     // unestablishable-identity polarity).
     List<String> names = backEdgeNames(resolved);
     if (names == null) {
       return true;
     }
-    // CodeRabbit round 11: the back edge is checked across EVERY
-    // direct name — `interface Base extends Extra, Usage` is cyclic
-    // for `interface Usage extends Base` (the r11-8 javac receipt:
-    // "cyclic inheritance involving Usage"), the first-name-only
-    // form missed it.
-    if (!names.contains(occurrenceSimpleName)) {
-      // The name-matched pre-check: no back-edge name equals the
-      // occurrence's simple name ⇒ no resolution, not-cyclic.
-      return false;
-    }
+    // The JOIN-AWARE occurrence name reads the declaration chain's
+    // innermost declared name — join-free by construction and
+    // $-native — so a $-named occurrence (level "demo.A$B", declared
+    // name "A$B") no longer mis-segments to "B" and the direct cycle
+    // is RECOVERED (fail-closed over the error-typed cyclic CU);
+    // the null/empty chain keeps the raw-split fallback and still
+    // fails closed below.
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
         declarationChain(scanner, file, level);
-    if (occurrenceChain == null || occurrenceChain.isEmpty()) {
-      // The occurrence declaration cannot be located — the identity
-      // is unestablishable; fail closed (the pre-fix answer).
-      return true;
-    }
-    int occurrenceStart = occurrenceChain.get(0).start();
-    // The fresh-eyes round's finding 2: the kind gate must validate
-    // EVERY resolved name on the back-edge clause, not only the
-    // occurrence-named one — `interface Base extends Usage, ClassX`
-    // is javac "interface expected here" even though the
-    // occurrence-named Usage resolves kind-compatibly elsewhere; a
-    // kind-incompatible RESOLVED tail name rejects the whole edge.
-    // The round-7 #4994754629 gate: the tail resolves through the
-    // IMPLEMENTS-CONTEXT consult (the kind gate skipped there) and
-    // the kind is checked HERE — a SAME-CU class tail would
-    // otherwise abstain at the rung's kind guard, read as the
-    // classpath shape, and be skipped (the probes30 P8 receipt).
-    // Unresolvable tail names (the classpath shape) stay unchecked
-    // — the registered #264 residual.
+    String occurrenceSimpleName =
+        occurrenceChain != null && !occurrenceChain.isEmpty()
+            ? occurrenceChain.get(0).name()
+            : level.substring(
+                Math.max(level.lastIndexOf('$'), level.lastIndexOf('.')) + 1);
+    // The kind gate runs BEFORE the occurrence-name early return
+    // below: the join-aware occurrence name (a declared "B$X") no
+    // longer matches a plain back-edge spelling (`extends B`), so a
+    // name gate running first would answer not-cyclic before the
+    // kind gate can reject a javac-invalid `interface Base extends
+    // B` with a CLASS-valued B; an INTERFACE-valued back edge stays
+    // kind-compatible and keeps the legal answer. The tail resolves
+    // through the IMPLEMENTS-CONTEXT consult (the kind gate skipped
+    // there) and the kind is checked HERE; unresolvable tail names
+    // (the classpath shape) stay unchecked — the registered residual.
     for (String name : names) {
       TypeResolution tail = fullUniverseTypeFile(scanner, file,
           resolved.declaredName(), name, inProgress, true);
@@ -4707,6 +4713,21 @@ final class WildcardBindingUniverse {
         return true;
       }
     }
+    // The back edge is checked across EVERY direct name —
+    // `interface Base extends Extra, Usage` is cyclic for
+    // `interface Usage extends Base` ("cyclic inheritance involving
+    // Usage"); the first-name-only form misses it.
+    if (!names.contains(occurrenceSimpleName)) {
+      // The name-matched pre-check: no back-edge name equals the
+      // occurrence's simple name ⇒ no resolution, not-cyclic.
+      return false;
+    }
+    if (occurrenceChain == null || occurrenceChain.isEmpty()) {
+      // The occurrence declaration cannot be located — the identity
+      // is unestablishable; fail closed.
+      return true;
+    }
+    int occurrenceStart = occurrenceChain.get(0).start();
     return occurrenceBackEdgeResolvesToOccurrence(scanner, file,
         resolved, names, occurrenceSimpleName, occurrenceStart,
         inProgress);
