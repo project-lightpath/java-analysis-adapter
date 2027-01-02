@@ -410,6 +410,12 @@ the suite-parallelism receipt for the twins' lane.
   facts-first answers.
 - The c1 extraction blindness (a legal `$`-name method is invisible)
   — the false-negative direction, safe per AGENTS; #422 closes it.
+- The constructor-shape cut covers the ROUTE lane (and the injection
+  mint path); the ENTRYPOINT lane iterates the same textual member
+  table uncut — a target-invalid entrypoint annotation on a
+  constructor would mint there. Unreachable on the MVP's compiling
+  input (no compiling application annotates a constructor with a
+  METHOD-targeted annotation); the parity gap is a follow-up.
 
 ## Budget, gates
 

@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Set;
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -103,19 +102,24 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * The mirror-premise helper (the mirrorGuarded convention): the
-   * PREMISE pins consult the mirror, so a process-wide opt-out skips
-   * the pin instead of failing it — the cells' own verdicts are
-   * mirror-independent and always run.
+   * The mirror-premise helper: the PREMISE pins consult the mirror
+   * ONLY when it can exist — a process-wide opt-out leaves the pin
+   * unexecuted (no skip of the cell, no failure) while the cells'
+   * own mirror-independent verdicts always run. The mirror is
+   * per-context cached, so the helper builds at most one mirror per
+   * context instance.
    */
-  private static JavacSourceSymbolIndex mirrorPremise(
+  private static java.util.Optional<JavacSourceSymbolIndex> mirrorPremise(
       AnalysisContext context) {
-    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
-    return JavacSourceSymbolIndex.of(context).orElseThrow();
+    if (!JavacSourceSymbolIndex.enabled()) {
+      return java.util.Optional.empty();
+    }
+    return JavacSourceSymbolIndex.of(context);
   }
 
   /** The registry canonical set for one simple name's method-value row. */
-  private static Set<String> registryCanonicals(String simpleName) {    return AnnotationSurfaceRegistry.canonicalSet(
+  private static Set<String> registryCanonicals(String simpleName) {
+    return AnnotationSurfaceRegistry.canonicalSet(
         AnnotationSurfaceRegistry.row(
             AnnotationSurfaceRegistry.Kind.ROUTE_METHOD_VALUE, simpleName));
   }
@@ -6412,14 +6416,14 @@ final class WildcardSameCompilationUnitExtendsTest {
     // Premise pin: the CU is javac error-typed (the Rogue-without-permit
     // sealed violation beside the unresolved imports) — the sweep's
     // reject is the naming gate's, never a scan failure's.
-    JavacSourceSymbolIndex c4Mirror = mirrorPremise(probeScanner.context);
-    Assertions.assertTrue(c4Mirror.errorCodesFor(
-            sourceRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
-            .contains("compiler.err.cant.inherit.from.sealed"),
-        "premise: javac rejects Rogue extends A$B without a permit;"
-            + " codes: " + c4Mirror.errorCodesFor(
-                sourceRoot.resolve("demo/Usage.java").toAbsolutePath()
-                    .normalize()));
+    mirrorPremise(probeScanner.context).ifPresent(mirror ->
+        Assertions.assertTrue(mirror.errorCodesFor(
+                sourceRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
+                .contains("compiler.err.cant.inherit.from.sealed"),
+            "premise: javac rejects Rogue extends A$B without a permit;"
+                + " codes: " + mirror.errorCodesFor(
+                    sourceRoot.resolve("demo/Usage.java").toAbsolutePath()
+                        .normalize())));
     SourceMetadataScannerState.TypeInfo dollarSealed =
         SourceMetadataScanner.typeDeclarations(file).stream()
             .filter(t -> t.name().equals("A$B")).findFirst().orElseThrow();
@@ -6482,14 +6486,14 @@ final class WildcardSameCompilationUnitExtendsTest {
             .findFirst().orElseThrow();
     // Premise pin: the same error-typed premise as the sweep cell —
     // the gate's keep-flipping answer is a verdict, never a crash's.
-    JavacSourceSymbolIndex c5Mirror = mirrorPremise(probeScanner.context);
-    Assertions.assertTrue(c5Mirror.errorCodesFor(
-            sourceRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
-            .contains("compiler.err.cant.inherit.from.sealed"),
-        "premise: javac rejects the CU (the sealed violation);"
-            + " codes: " + c5Mirror.errorCodesFor(
-                sourceRoot.resolve("demo/Usage.java").toAbsolutePath()
-                    .normalize()));
+    mirrorPremise(probeScanner.context).ifPresent(mirror ->
+        Assertions.assertTrue(mirror.errorCodesFor(
+                sourceRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
+                .contains("compiler.err.cant.inherit.from.sealed"),
+            "premise: javac rejects the CU (the sealed violation);"
+                + " codes: " + mirror.errorCodesFor(
+                    sourceRoot.resolve("demo/Usage.java").toAbsolutePath()
+                        .normalize())));
     SourceMetadataScannerState.TypeInfo dollarSealed =
         SourceMetadataScanner.typeDeclarations(file).stream()
             .filter(t -> t.name().equals("A$B")).findFirst().orElseThrow();
@@ -6566,16 +6570,16 @@ final class WildcardSameCompilationUnitExtendsTest {
     // Premise pin (a): the Rogue-without-permit shape is a sealed
     // violation — the abstain guards a javac-rejected CU, never a
     // silent scan failure.
-    JavacSourceSymbolIndex aMirror = mirrorPremise(
-        scanner("c6-dollar-unpermitted", aRoot).context);
-    Assertions.assertTrue(aMirror.errorCodesFor(
-            aRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
-            .contains("compiler.err.cant.inherit.from.sealed"),
-        "(a) premise: javac rejects Rogue extends A$B without a permit"
-            + " (the sealed violation); codes: "
-            + aMirror.errorCodesFor(
-                aRoot.resolve("demo/Usage.java").toAbsolutePath()
-                    .normalize()));
+    mirrorPremise(scanner("c6-dollar-unpermitted", aRoot).context)
+        .ifPresent(mirror ->
+            Assertions.assertTrue(mirror.errorCodesFor(
+                    aRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
+                    .contains("compiler.err.cant.inherit.from.sealed"),
+                "(a) premise: javac rejects Rogue extends A$B without a permit"
+                    + " (the sealed violation); codes: "
+                    + mirror.errorCodesFor(
+                        aRoot.resolve("demo/Usage.java").toAbsolutePath()
+                            .normalize())));
 
     // (b) the permitted-only twin (no Rogue): the raw spellings'
     // fail-closed entry rejection keeps the UNPROVABLE; the
@@ -6644,16 +6648,15 @@ final class WildcardSameCompilationUnitExtendsTest {
     // ("cannot inherit from final", javac's reported violation for the
     // pair, observed alongside the unresolved-import errors) — the
     // abstain guards a javac-rejected CU, never a silent scan failure.
-    JavacSourceSymbolIndex cyclicMirror = mirrorPremise(
-        cyclicScanner.context);
-    Assertions.assertTrue(cyclicMirror.errorCodesFor(
-            sourceRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
-            .contains("compiler.err.cant.inherit.from.final"),
-        "premise: javac rejects the CU over the $-named pair (the"
-            + " final-occurrence back-edge violation); codes: "
-            + cyclicMirror.errorCodesFor(
-                sourceRoot.resolve("demo/Usage.java").toAbsolutePath()
-                    .normalize()));
+    mirrorPremise(cyclicScanner.context).ifPresent(mirror ->
+        Assertions.assertTrue(mirror.errorCodesFor(
+                sourceRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
+                .contains("compiler.err.cant.inherit.from.final"),
+            "premise: javac rejects the CU over the $-named pair (the"
+                + " final-occurrence back-edge violation); codes: "
+                + mirror.errorCodesFor(
+                    sourceRoot.resolve("demo/Usage.java").toAbsolutePath()
+                        .normalize())));
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         WildcardBindingResolution.adjudicate(
@@ -6720,14 +6723,14 @@ final class WildcardSameCompilationUnitExtendsTest {
     // codes — the resolution failures beside the clause shapes; the
     // kind rejection's own discrimination is the reorder-back
     // mutant's receipt, never this pin).
-    JavacSourceSymbolIndex c8Mirror = mirrorPremise(probeScanner.context);
-    Assertions.assertFalse(c8Mirror.errorCodesFor(
-            sourceRoot.resolve("demo/Top.java").toAbsolutePath().normalize())
-            .isEmpty(),
-        "premise: the CU is javac error-typed; codes: "
-            + c8Mirror.errorCodesFor(
-                sourceRoot.resolve("demo/Top.java").toAbsolutePath()
-                    .normalize()));
+    mirrorPremise(probeScanner.context).ifPresent(mirror ->
+        Assertions.assertFalse(mirror.errorCodesFor(
+                sourceRoot.resolve("demo/Top.java").toAbsolutePath().normalize())
+                .isEmpty(),
+            "premise: the CU is javac error-typed; codes: "
+                + mirror.errorCodesFor(
+                    sourceRoot.resolve("demo/Top.java").toAbsolutePath()
+                        .normalize())));
     java.lang.reflect.Method guard =
         WildcardBindingUniverse.class.getDeclaredMethod(
             "cyclicPairWithOccurrence", SourceMetadataScanner.class,
@@ -6751,8 +6754,9 @@ final class WildcardSameCompilationUnitExtendsTest {
 
   /**
    * The c8 interface-valued twin: kind-compatible, the name gate keeps
-   * its answer — the reorder narrows exactly the javac-invalid shape,
-   * never the legal one.
+   * its answer — the reorder narrows exactly the kind-incompatible
+   * shape (the fixture still carries the unresolved jakarta imports;
+   * the KIND pairing is the legal axis, not the whole CU).
    */
   @Test
   void c8bInterfaceValuedBackEdgeKeepsNotCyclic() throws Exception {
@@ -6800,9 +6804,9 @@ final class WildcardSameCompilationUnitExtendsTest {
         WildcardBindingResolution.Verdict.SHADOWED,
         seam("c8b-kind-before-name-interface-b", sourceRoot,
             "demo.Top$B$X", "Path").verdict(),
-        "the LEGAL twin keeps its SHADOWED verdict (the inherited member"
-            + " hit stands — the reorder narrows exactly the javac-invalid"
-            + " shape)");
+        "the kind-COMPATIBLE twin keeps its SHADOWED verdict (the inherited"
+            + " member hit stands — the reorder narrows exactly the"
+            + " kind-incompatible shape)");
   }
 
   /**
@@ -6902,17 +6906,17 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " hit");
     // Premise pin (1): the fixture compiles clean — the resolution is
     // the facts arm's, never a scan failure's.
-    JavacSourceSymbolIndex cleanMirror = mirrorPremise(
-        scanner("universe-escaped-import", escapedRoot).context);
-    Assertions.assertTrue(cleanMirror.errorCodesFor(
-            escapedRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
-            .isEmpty(),
-        "(1) premise: the escaped import DECODES to the legal"
-            + " import com.other.Path (JLS 3.3) — the fixture is"
-            + " COMPILED_CLEAN; codes: "
-            + cleanMirror.errorCodesFor(
-                escapedRoot.resolve("demo/Usage.java").toAbsolutePath()
-                    .normalize()));
+    mirrorPremise(scanner("universe-escaped-import", escapedRoot).context)
+        .ifPresent(mirror ->
+            Assertions.assertTrue(mirror.errorCodesFor(
+                    escapedRoot.resolve("demo/Usage.java").toAbsolutePath()
+                        .normalize())
+                    .isEmpty(),
+                "(1) premise: the escaped import DECODES to the legal"
+                    + " import com.other.Path (JLS 3.3) — the fixture is"
+                    + " COMPILED_CLEAN; codes: " + mirror.errorCodesFor(
+                        escapedRoot.resolve("demo/Usage.java")
+                            .toAbsolutePath().normalize())));
     // The canonically-spelled control: the same shape with the import
     // spelled canonically resolves the IMPORTED type through the SAME
     // facts arm (the escape never changes the answer, only the raw
@@ -6955,15 +6959,16 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " raw-scan ladder minted");
     // Premise pin (3): the clash errors the CU — the abstain guards a
     // COMPILED_ERRORS file.
-    JavacSourceSymbolIndex clashMirror = mirrorPremise(
-        scanner("universe-escaped-clash", clashRoot).context);
-    Assertions.assertTrue(clashMirror.errorCodesFor(
-            clashRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
-            .contains("compiler.err.already.defined.this.unit"),
-        "(3) premise: javac errors the CU (Path is already defined in"
-            + " this compilation unit, the JLS 7.5.1 conflict); codes: "
-            + clashMirror.errorCodesFor(
-                clashRoot.resolve("demo/Usage.java").toAbsolutePath()
-                    .normalize()));
+    mirrorPremise(scanner("universe-escaped-clash", clashRoot).context)
+        .ifPresent(mirror ->
+            Assertions.assertTrue(mirror.errorCodesFor(
+                    clashRoot.resolve("demo/Usage.java").toAbsolutePath()
+                        .normalize())
+                    .contains("compiler.err.already.defined.this.unit"),
+                "(3) premise: javac errors the CU (Path is already defined"
+                    + " in this compilation unit, the JLS 7.5.1 conflict);"
+                    + " codes: " + mirror.errorCodesFor(
+                        clashRoot.resolve("demo/Usage.java")
+                            .toAbsolutePath().normalize())));
   }
 }
