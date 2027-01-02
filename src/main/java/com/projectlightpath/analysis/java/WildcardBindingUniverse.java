@@ -2062,6 +2062,39 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * True when the spelling names a type parameter IN SCOPE at the
+   * given level's clause — the level's OWN clause or any ENCLOSING
+   * class level's (JLS 6.3). The rung's per-level walk abstains on
+   * this; the cyclic-pair consumer re-applies the rejection because
+   * the join-aware occurrence name no longer matches the tail's
+   * simple name. The member-first interleave (member(k) outranks
+   * tp(k) per level) is preserved STRUCTURALLY: the consumer
+   * consults this only after the resolution abstained — no member
+   * at any level bound the spelling — so a tp naming it at any
+   * in-scope level is what javac binds at the clause (error-typed).
+   */
+  private static boolean spellingNamesInScopeTypeParameter(
+      SourceMetadataScanner scanner,
+      ResolvedType resolved,
+      String spelling) {
+    List<SourceMetadataScannerState.TypeInfo> chain =
+        declarationChain(scanner, resolved.file(), resolved.declaredName());
+    if (chain == null) {
+      return false;
+    }
+    String masked = SourceMetadataScannerFileExtracts.of(resolved.file())
+        .literalMaskedSource();
+    for (SourceMetadataScannerState.TypeInfo level : chain) {
+      Set<String> names =
+          JavacTypeParameterClause.typeClauseNames(masked, level);
+      if (names == null || names.contains(spelling)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * The SAME-CU rung (#346): the occurrence file's own TOP-LEVEL
    * declarations of the spelling resolve ABOVE the single-type
    * imports (JLS 6.4.1 — same-CU types and inherited members outrank
@@ -2820,12 +2853,14 @@ final class WildcardBindingUniverse {
               SourceMetadataScannerState.TypeInfo>
           admit) {
     String superKind = typeKind(resolved);
-    int lastDelimiter = Math.max(
-        resolved.declaredName().lastIndexOf('$'),
-        resolved.declaredName().lastIndexOf('.'));
-    String superSimpleName =
-        resolved.declaredName().substring(lastDelimiter + 1);
-    String superDotted = resolved.declaredName().replace('$', '.');
+    // The JOIN-AWARE segmentations — the raw split mis-segments a
+    // literal-$ sealed declaration (A$B → "B") and lets a true namer
+    // silently escape the sweep (the fail-open); the raw replace
+    // fabricates "A.B" from the literal-$ name.
+    String superSimpleName = JoinAwareSegmentation.simpleName(
+        resolved.file(), resolved.declarationStart(), resolved.declaredName());
+    String superDotted = JoinAwareSegmentation.dotted(
+        resolved.file(), resolved.declarationStart(), resolved.declaredName());
     for (SourceMetadataScannerState.TypeInfo type
         : SourceMetadataScanner.typeDeclarations(file)) {
       if (type.start() == resolved.declarationStart()
@@ -2993,10 +3028,18 @@ final class WildcardBindingUniverse {
       Set<String> inProgress) {
     String siblingLevel = SourceMetadataScanner.typeContaining(file,
         sibling.start());
-    String superSimpleName = resolved.declaredName().substring(
-        Math.max(resolved.declaredName().lastIndexOf('$'),
-            resolved.declaredName().lastIndexOf('.')) + 1);
-    String superDotted = resolved.declaredName().replace('$', '.');
+    // The join-aware twin of the sibling sweep's segmentation. The
+    // cell's two reachable arms (the null-token extraction and the
+    // resolved sealed-declaration hit) answer the same TRUE under
+    // both segmentations; the third arm — a token resolving
+    // confidently to NOTHING (the classpath shape) — keeps its
+    // deliberate FALSE (the EXCLUDE direction, the method contract
+    // above), unchanged by the segmentation. The raw replace
+    // fabricated "A.B" from the literal-$ name.
+    String superSimpleName = JoinAwareSegmentation.simpleName(
+        resolved.file(), resolved.declarationStart(), resolved.declaredName());
+    String superDotted = JoinAwareSegmentation.dotted(
+        resolved.file(), resolved.declarationStart(), resolved.declaredName());
     String matchedToken = matchedClauseToken(file, sibling,
         superSimpleName, superDotted);
     if (matchedToken == null) {
@@ -3721,11 +3764,28 @@ final class WildcardBindingUniverse {
       List<String> enclosingRenders,
       String entry,
       Set<String> inProgress) {
-    int lastDelimiter = Math.max(
-        resolved.declaredName().lastIndexOf('$'),
-        resolved.declaredName().lastIndexOf('.'));
-    String superSimpleName =
-        resolved.declaredName().substring(lastDelimiter + 1);
+    // KEPT RAW (the c6-pin deviation): the join-aware normalization is
+    // NOT behavior-identical here. The permits gate IS reachable
+    // for the $-sealed permitted-only shape, and the MIS-SEGMENTED
+    // spellings are themselves part of the fail-closed mechanism
+    // behind the pinned abstention: the clause token "A$B" matches
+    // the D5-3 declaredName carry (entryMatchedClauseToken /
+    // permitsEntryMatchedTokenOfFacts receive the RAW declaredName),
+    // the matched token differs from the mis-segmented
+    // superSimpleName "B" and routes to the qualified-identity
+    // consult, whose in-file head-shadow abstain rejects the
+    // top-level target — UNPROVABLE; with the join-aware "A$B" the
+    // two-form resolution SUCCEEDS, the entry validates, and the
+    // walk answers SHADOWED — the plain twin's answer, javac-correct
+    // under JLS 6.4.1 inherited-member shadowing, but exactly the
+    // "silent flip to a definite" the committed c6 pin forbids.
+    // Both join-aware arms (simple name alone, dotted alone) flip
+    // the pin. The raw split and the raw replace stay;
+    // the precision gain is DEFERRED (owner decision) and rides with
+    // the pin's re-ratification.
+    String superSimpleName = resolved.declaredName().substring(
+        Math.max(resolved.declaredName().lastIndexOf('$'),
+            resolved.declaredName().lastIndexOf('.')) + 1);
     String superDotted = resolved.declaredName().replace('$', '.');
     // The D5-2 candidate discipline (CodeRabbit round 7,
     // #4994754622): a MATCHED candidate that fails validation
@@ -4618,29 +4678,52 @@ final class WildcardBindingUniverse {
 
   /**
    * True when the resolved superclass's header extends the occurrence
-   * level back (the DIRECT cyclic pair — CodeRabbit round 6 on #349;
-   * javac: "cyclic inheritance", the r6-1 receipt): the occurrence
-   * level's simple name is the last {@code $}-segment of its render,
-   * and the pair must be same-file (a same-package namesake in
-   * another file is a DIFFERENT declaration and never the cycle).
+   * level back (the DIRECT cyclic pair — javac: "cyclic inheritance"):
+   * the occurrence's simple name reads the DECLARATION CHAIN's
+   * innermost declared name (join-free by construction and
+   * {@code $}-native — a {@code $}-named occurrence no longer
+   * mis-segments), with the raw-split fallback on the null/empty
+   * chain, and the pair must be same-file (a same-package namesake
+   * in another file is a DIFFERENT declaration and never the cycle).
+   *
+   * <p>The KIND gate runs FIRST — every back-edge name resolves
+   * through the implements-context consult, which skips the rung's
+   * kind AND final gates (the consumer owns both): a kind-INCOMPATIBLE
+   * resolved name rejects the whole edge (an error-typed
+   * {@code interface Base extends B} with a CLASS-valued B is javac
+   * "interface expected here" even when the occurrence name never
+   * matches), and a kind-COMPATIBLE FINAL class tail rejects it too
+   * ("cannot inherit from final"); a tail naming a type parameter
+   * IN SCOPE at the superclass's clause (the level's own or any
+   * ENCLOSING class level's, JLS 6.3) rejects as well (a type
+   * variable is not a superclass — the resolution abstains at the
+   * rung's per-level type-parameter gate and the consumer re-applies
+   * it across the whole chain, since the join-aware occurrence name
+   * no longer matches the tail's simple name; the member-first
+   * interleave is preserved structurally — the re-check fires only
+   * when nothing bound the tail); the order matters because the
+   * join-aware occurrence name no longer matches plain back-edge
+   * spellings. Unresolvable tail names (the classpath shape) stay
+   * unchecked — the registered residual.
    *
    * <p>The #351 item-15 IDENTITY consult: only a back-edge name that
    * EQUALS the occurrence's simple name triggers resolution (the
    * mass-over-decline trap — every other name cannot be the
    * occurrence declaration and stays not-cyclic, R351-A8); a
    * matching name resolves through the same full-universe consult
-   * (recursion-guarded — the walk entry's set, the round-4
-   * threading recipe) at the SUPERCLASS's level, and the hit's
-   * (file, declarationStart) compares against the occurrence
-   * declaration's: a DIFFERENT declaration is javac-correctly
-   * not-cyclic (the imported same-named back-edge, R351-A8); an
-   * abstaining or unresolvable matching name fails CLOSED — the
-   * identity is unestablishable, never a guessed not-cyclic
-   * (R351-A8b); an unresolvable occurrence level likewise fails
-   * closed. The back edge is checked across EVERY direct name
-   * (round 11, the r11-8 receipt); qualified back-edge spellings
-   * never equal the simple name and keep the pre-fix not-cyclic
-   * answer.
+   * (recursion-guarded — the walk entry's set) at the SUPERCLASS's
+   * level, and the hit's (file, declarationStart) compares against
+   * the occurrence declaration's: a DIFFERENT declaration is
+   * javac-correctly not-cyclic (the imported same-named back-edge,
+   * R351-A8); an abstaining or unresolvable matching name fails
+   * CLOSED — the identity is unestablishable, never a guessed
+   * not-cyclic (R351-A8b); an unresolvable occurrence level likewise
+   * fails closed. Qualified back-edge spellings never equal the
+   * simple name, so the IDENTITY consult skips them (the
+   * mass-over-decline trap); the KIND gate still consults them, and
+   * a kind-incompatible RESOLVED qualified tail rejects the
+   * error-typed edge (an unresolved one stays unchecked — the
+   * registered residual).
    */
   private static boolean cyclicPairWithOccurrence(
       SourceMetadataScanner scanner,
@@ -4648,65 +4731,102 @@ final class WildcardBindingUniverse {
       String level,
       ResolvedType resolved,
       Set<String> inProgress) {
-    int lastDelimiter = Math.max(level.lastIndexOf('$'),
-        level.lastIndexOf('.'));
-    String occurrenceSimpleName =
-        level.substring(lastDelimiter + 1);
     if (!samePhysicalFile(resolved.file(), file)) {
       return false;
     }
-    // The CodeRabbit round-1 parsed back-edge read (PR #381, the
-    // PMD-forced extraction into backEdgeNames — behavior identical):
-    // the escaped back-edge spellings are real to javac but invisible
-    // to the tokenized literal read (the RED receipt); NULL means the
-    // malformed-header ABSTAIN (the guard's own
+    // The parsed back-edge read: the escaped back-edge spellings are
+    // real to javac but invisible to the tokenized literal read;
+    // NULL means the malformed-header ABSTAIN (the guard's own
     // unestablishable-identity polarity).
     List<String> names = backEdgeNames(resolved);
     if (names == null) {
       return true;
     }
-    // CodeRabbit round 11: the back edge is checked across EVERY
-    // direct name — `interface Base extends Extra, Usage` is cyclic
-    // for `interface Usage extends Base` (the r11-8 javac receipt:
-    // "cyclic inheritance involving Usage"), the first-name-only
-    // form missed it.
-    if (!names.contains(occurrenceSimpleName)) {
-      // The name-matched pre-check: no back-edge name equals the
-      // occurrence's simple name ⇒ no resolution, not-cyclic.
-      return false;
-    }
+    // The JOIN-AWARE occurrence name reads the declaration chain's
+    // innermost declared name — join-free by construction and
+    // $-native — so a $-named occurrence (level "demo.A$B", declared
+    // name "A$B") no longer mis-segments to "B" and the direct cycle
+    // is RECOVERED (fail-closed over the error-typed cyclic CU);
+    // the null/empty chain keeps the raw-split fallback (a matching
+    // back-edge name then fails closed below; an UNMATCHED one whose
+    // resolved tail is kind-compatible or unresolved keeps the
+    // pre-fix not-cyclic — the degradation, fail-open for that
+    // shape, carried in the design's Residuals section).
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
         declarationChain(scanner, file, level);
-    if (occurrenceChain == null || occurrenceChain.isEmpty()) {
-      // The occurrence declaration cannot be located — the identity
-      // is unestablishable; fail closed (the pre-fix answer).
-      return true;
-    }
-    int occurrenceStart = occurrenceChain.get(0).start();
-    // The fresh-eyes round's finding 2: the kind gate must validate
-    // EVERY resolved name on the back-edge clause, not only the
-    // occurrence-named one — `interface Base extends Usage, ClassX`
-    // is javac "interface expected here" even though the
-    // occurrence-named Usage resolves kind-compatibly elsewhere; a
-    // kind-incompatible RESOLVED tail name rejects the whole edge.
-    // The round-7 #4994754629 gate: the tail resolves through the
-    // IMPLEMENTS-CONTEXT consult (the kind gate skipped there) and
-    // the kind is checked HERE — a SAME-CU class tail would
-    // otherwise abstain at the rung's kind guard, read as the
-    // classpath shape, and be skipped (the probes30 P8 receipt).
-    // Unresolvable tail names (the classpath shape) stay unchecked
-    // — the registered #264 residual.
+    String occurrenceSimpleName =
+        occurrenceChain != null && !occurrenceChain.isEmpty()
+            ? occurrenceChain.get(0).name()
+            : level.substring(
+                Math.max(level.lastIndexOf('$'), level.lastIndexOf('.')) + 1);
+    // The kind gate runs BEFORE the occurrence-name early return
+    // below: the join-aware occurrence name (a declared "B$X") no
+    // longer matches a plain back-edge spelling (`extends B`), so a
+    // name gate running first would answer not-cyclic before the
+    // kind gate can reject a javac-invalid `interface Base extends
+    // B` with a CLASS-valued B; an INTERFACE-valued back edge stays
+    // kind-compatible and keeps the legal answer. The tail resolves
+    // through the IMPLEMENTS-CONTEXT consult (the kind gate skipped
+    // there) and the kind is checked HERE; unresolvable tail names
+    // (the classpath shape) stay unchecked — the registered residual.
+    // DELIBERATE COST: this consults every back-edge name on every
+    // same-file pair (the cheap name pre-check cannot run first —
+    // the kind rejection must fire on NON-matching names); the
+    // consult is recursion-guarded and the guard is same-file-scoped.
     for (String name : names) {
       TypeResolution tail = fullUniverseTypeFile(scanner, file,
           resolved.declaredName(), name, inProgress, true);
       if (tail.abstain() || tail.resolved() == null) {
+        // A tail naming a type parameter IN SCOPE at the
+        // superclass's clause — the level's OWN clause or any
+        // ENCLOSING class level's (JLS 6.3) — error-types the clause
+        // (a type variable is not a superclass; the rung abstains at
+        // the per-level gate). The join-aware occurrence name no
+        // longer matches the tail's simple name, so the consumer
+        // re-applies the rejection across the whole enclosing chain.
+        // The member-first interleave (member(k) outranks tp(k) per
+        // level) is preserved STRUCTURALLY: this fires only after
+        // the resolution abstained — no member at any level bound
+        // the spelling — so a tp naming it at any in-scope level is
+        // what javac binds at the clause. The classpath shape (a
+        // tail resolving nowhere) keeps the registered residual's
+        // unchecked answer.
+        if (spellingNamesInScopeTypeParameter(scanner, resolved, name)) {
+          return true;
+        }
         continue;
       }
       if (!compatibleSuperclassKind(typeKind(resolved),
           typeKind(tail.resolved()))) {
         return true;
       }
+      // The final gate, re-applied at the consumer: the
+      // implements-context consult skips the rung's final gate WITH
+      // its kind gate (the consumer owns both checks); a
+      // kind-COMPATIBLE final class tail still makes the clause
+      // error-typed ("cannot inherit from final") and rejects the
+      // edge, never a definite over the javac-rejected CU. The
+      // non-final kind-compatible tail keeps the legal answer.
+      if (superclassIsFinal(tail.resolved().file(),
+          tail.resolved().declarationStart())) {
+        return true;
+      }
     }
+    // The back edge is checked across EVERY direct name —
+    // `interface Base extends Extra, Usage` is cyclic for
+    // `interface Usage extends Base` ("cyclic inheritance involving
+    // Usage"); the first-name-only form misses it.
+    if (!names.contains(occurrenceSimpleName)) {
+      // The name-matched pre-check: no back-edge name equals the
+      // occurrence's simple name ⇒ no resolution, not-cyclic.
+      return false;
+    }
+    if (occurrenceChain == null || occurrenceChain.isEmpty()) {
+      // The occurrence declaration cannot be located — the identity
+      // is unestablishable; fail closed.
+      return true;
+    }
+    int occurrenceStart = occurrenceChain.get(0).start();
     return occurrenceBackEdgeResolvesToOccurrence(scanner, file,
         resolved, names, occurrenceSimpleName, occurrenceStart,
         inProgress);

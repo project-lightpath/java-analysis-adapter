@@ -39,9 +39,13 @@ final class InjectionMemberScanning {
    * cannot start with a digit, so the strip removes only the
    * ordinal; nested-local double ordinals
    * {@code Outer$1Inner$2Deep} render segment {@code 2Deep} and
-   * strip the same way). Residual, receipted: a {@code $}-in-name
-   * simple name mis-segments for both the old and new expression
-   * (JLS-legal, the pre-existing K119 cut class, tracker #302).
+   * strip the same way).
+   *
+   * Residual: a genuine METHOD matching any possible simple-name
+   * segment of the owner's rendering declines with the constructor —
+   * the K119 over-approximation,
+   * decline direction, the safe direction (the K119 tracker on
+   * the commissioning issue carries the class).
    *
    * <p>#340 CR3 (thread 4981861813): the mint sites' per-marker
    * Resource binding decision moved to MintArbitration
@@ -52,11 +56,42 @@ final class InjectionMemberScanning {
    */
   private static boolean wildcardAdmitsConstructorShape(
       boolean declared, String methodName, String owner) {
-    return !declared
-        && methodName.equals(
-            owner.substring(
-                Math.max(owner.lastIndexOf('$'), owner.lastIndexOf('.')) + 1)
-                .replaceFirst("^\\d+", ""));
+    if (declared || methodName.isEmpty()) {
+      // An empty member name is never constructor-shaped (a
+      // trailing-$ tail renders an empty final segment that must
+      // not match).
+      return false;
+    }
+    // The JOIN-AWARE candidate set: a rendering's true nesting joins
+    // are not recoverable from the string alone (a top-level class
+    // literally named Dollar$A$B renders the same string as
+    // Dollar's nested A$B), so EVERY $-boundary suffix of the
+    // post-package tail is admitted as a possible simple name — the
+    // plain nested cut (Inner352c of demo.Outer352c$Inner352c) and
+    // the raw last-segment answer ("B") stay inside the set, the K119
+    // local-ordinal strip preserved per segment. A genuine method
+    // named like any possible simple-name segment declines the
+    // WILDCARD arm only — the K119 over-approximation, decline
+    // direction (a false DEFINITE is the primary bug class). The
+    // string-only shape is fixed: the owner rendering arrives
+    // without its declaring file, so the joinNormalized
+    // position-indexed form cannot apply here. On the TEXTUAL
+    // member table the guard's K119 BASE cut is reachable and
+    // load-bearing (the plain-named constructor rows decline through
+    // it — the c8-FEFT cell and its guard-disabled mutant receipt);
+    // the JOIN-AWARE $-name candidate arms stay unreachable until
+    // the mirror-primary member table surfaces $-names.
+    String tail = owner.substring(owner.lastIndexOf('.') + 1);
+    int cut = -1;
+    while (true) {
+      if (methodName.equals(tail.substring(cut + 1).replaceFirst("^\\d+", ""))) {
+        return true;
+      }
+      cut = tail.indexOf('$', cut + 1);
+      if (cut < 0) {
+        return false;
+      }
+    }
   }
 
   static List<InjectionPoint> fieldInjectionPoints(

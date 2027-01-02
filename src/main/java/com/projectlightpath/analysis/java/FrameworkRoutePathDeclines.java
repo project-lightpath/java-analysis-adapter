@@ -88,6 +88,39 @@ final class FrameworkRoutePathDeclines {
   }
 
   /**
+   * The class-lane ROUTEABLE gate (behavior-identical relocation from
+   * FrameworkRouteScanning, the same PMD-forced placement the escape
+   * gates took): the Spring lane requires the controller stereotype;
+   * the Quarkus lane requires a class path when the metadata carries
+   * one; the Spring class-lane escape decline (above) suppresses the
+   * consult-blind shape; and a Spring class carrying a canonical
+   * class-level RequestMapping with NO path suppresses the class's
+   * routes ENTIRELY (never routes without the prefix).
+   */
+  static boolean classRouteable(
+      SourceMetadataScanner scanner,
+      AnalysisContext.Framework framework,
+      SourceFile file,
+      String classBlock,
+      boolean quarkusClassPath,
+      boolean springController,
+      List<String> classPaths) {
+    if (framework == AnalysisContext.Framework.SPRING_BOOT && !springController) {
+      return false;
+    }
+    if (framework == AnalysisContext.Framework.QUARKUS
+        && quarkusClassPath && classPaths.isEmpty()) {
+      return false;
+    }
+    if (classPathEscapeDeclined(scanner, framework, file, classBlock, classPaths)) {
+      return false;
+    }
+    return framework != AnalysisContext.Framework.SPRING_BOOT
+        || !scanner.canonicalSpringAnnotation(file, classBlock, "RequestMapping")
+        || !classPaths.isEmpty();
+  }
+
+  /**
    * The wholesale route-path decline at the route seam: the canonical
    * consult drops every qualified spelling on the degradation lane and
    * for escapes OUTSIDE import territory (an import-position escape is
