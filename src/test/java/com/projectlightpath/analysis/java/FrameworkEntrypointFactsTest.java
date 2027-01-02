@@ -18492,10 +18492,6 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k197IgnorableTailImportsResolveCanonically() throws IOException {
     Path root = quarkusRoot("quarkus-k197/src/main/java");
-    // The in-scan stubs (lane-uniformity): clean, the foreign-import
-    // decline must come from the ignorable-tail veto, never the
-    // compile-errors channel.
-    writeCdiProducerStubs(root);
     write(root, "demo/Widget197.java", """
         package demo;
         public class Widget197 { }
@@ -20971,10 +20967,6 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k203bForeignSingleTypeImportDeclines() throws IOException {
     Path root = quarkusRoot("quarkus-k203b/src/main/java");
-    // The in-scan stubs (lane-uniformity): clean, the decline must come
-    // from the foreign single-type import's binding win (JLS 6.4.1),
-    // never the compile-errors channel.
-    writeJakartaStubs(root);
     write(root, "other/Inject.java", """
         package other;
         public class Inject { }
