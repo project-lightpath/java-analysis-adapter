@@ -22,6 +22,12 @@ shapes in its cells), AGENTS.md's parser-selection ruling
   reference tree's behaviors, the pinned Temurin 17.0.21.1+2 probe
   battery (raw-render receipts), and the landed mirror/DD-002
   contracts this lane composes with.
+- rev 2 (2027-01-01): the review round's amendment — the frozen
+  view preserves BOTH dimensions (null gate and sentinel
+  attribution); the boundary rule's newly-marked sentinels read as
+  clean to the escape readers, closing the admit-direction flip the
+  territory extension would otherwise open; the paired acceptance
+  row added.
 
 ## Context
 
@@ -80,10 +86,12 @@ the fallback classes and the sentinel lane.
   detector) and `unicodeEscapeOutsideImports` (the facts-gated,
   import-territory view).
 - **The frozen view** — `importFactsForEscapeView`: the pre-design
-  null semantics (null unless the permits authority was used AND
-  coverage held), consumed ONLY by the facts-gated escape view
-  (`unicodeEscapeOutsideImports`) and the escape-resolution
-  consult's facts-authoritative gate.
+  facts input on BOTH dimensions — the null semantics (null unless
+  the permits authority was used AND coverage held) and the
+  pre-design error-sentinel attribution (the boundary rule's
+  newly-marked sentinels read as clean) — consumed ONLY by the
+  facts-gated escape view (`unicodeEscapeOutsideImports`) and the
+  escape-resolution consult's facts-authoritative gate.
 - **Slice-lexical derivation** — a bounded lexical read over a
   tree-delimited, sentinel-marked source span: the parse does the
   SYNTAX, the slice derives VOCABULARY.
@@ -215,20 +223,39 @@ stays clean and covered (the double-dot-terminated static import
 renders its intact prefix) — a shape the retiring loose terminated
 matcher vetoed. A semicolon-terminated slice never fires; the
 counter-shapes (a terminated import followed by same-line garbage)
-are decline-direction.
+are decline-direction. The end+1 attribution is INVISIBLE to the
+frozen escape view (§7): its newly-marked sentinels read as clean
+there, so the boundary rule never changes an escape answer.
 
 ### 7. The frozen escape view
 
-The escape views and the escape-resolution consult keep their
-pre-design facts gate: `importFactsForEscapeView` serves the
-pre-design null semantics (null unless the permits authority was
-used AND coverage held) to `unicodeEscapeOutsideImports` and to the
-consult's facts-authoritative gate, and to nothing else. The
-extraction lane's decoupling (implicitClass/containment-failed units
-gain facts) therefore never widens an escape answer; the 1a/1b
-escape cells and the consult's degradation lanes stay byte-identical
-by construction. Unifying the views is decision debt (Open
-questions), not this design.
+The escape readers — `unicodeEscapeOutsideImports` (through the
+import-territory computation) and the escape-resolution consult's
+facts-authoritative gate — keep BOTH pre-design dimensions of their
+facts input, served by `importFactsForEscapeView` and by nothing
+else:
+
+1. **The null gate** — the pre-design null semantics (null unless
+   the permits authority was used AND coverage held). The extraction
+   lane's decoupling (implicitClass/containment-failed units gain
+   facts) therefore never widens an escape answer through the null
+   path.
+2. **The sentinel attribution** — the escape readers see the
+   PRE-DESIGN error-sentinel flag. The end+1 boundary rule (§6)
+   newly marks truncated-recovery shapes as sentinels, and the
+   territory computation extends a sentinel's span to the next
+   same-line terminator — an escape inside that extension would
+   flip from outside-imports to inside-imports and change the
+   escape answer in the ADMIT direction (the DD-002 blindness
+   class). The frozen view prevents the flip at its source: a
+   sentinel the pre-design rule would not mark reads as CLEAN to
+   the territory computation, so every escape answer is the
+   pre-design answer for every unit. (Spans are rule-independent —
+   the boundary rule changes only the sentinel flag.)
+
+The 1a/1b escape cells and the consult's degradation lanes stay
+byte-identical by construction on both dimensions. Unifying the
+views is decision debt (Open questions), not this design.
 
 ## Non-goals
 
@@ -254,7 +281,10 @@ The import lane exposes, signature-stable:
 - `importFactsUnreliable(file)` (new) and `importSentinelPresent(file)`
   — the channel predicates;
 - `importFactsForEscapeView(file)` (new, package-private) — the
-  frozen view, consumed by the two escape readers only;
+  frozen view on BOTH dimensions (the pre-design null semantics and
+  the pre-design sentinel attribution — the boundary rule's
+  newly-marked sentinels read as clean to the escape readers),
+  consumed by the two escape readers only;
 - `importedNames()`, `onDemandImportPackages()`, `hasOnDemandImport`
   — the name/package views (facts-only; sentinel-bearing units serve
   clean facts);
@@ -343,6 +373,7 @@ re-probe under the pinned 25-lane JDK):
 | Compact-unit imports | battery row (both JDK lanes) | exact facts; channel suppressed |
 | The fabricated parseFailed seam | the seam cell (the permits-authority test precedent) | empty facts, `importFactsUnreliable` true, every consumer declines |
 | The authority decoupling | implicitClass and containment-failed fixtures | facts served; the frozen-view readers keep their pre-design answers |
+| The boundary rule vs the escape readers | a truncated-recovery import (newly a sentinel under the end+1 rule) followed by a same-line unicode escape | the escape answer is the PRE-DESIGN answer: the escape reads OUTSIDE the import territory, the blanket decline stands (the frozen view serves the pre-design sentinel attribution) |
 | The consumers (one per guard row) | mixed well-formed+malformed; unreliable; reliable-but-sentinel fixtures | the guarded decline direction per the consumer table |
 | The vocabulary | per-shape parity against the retired regex answers; the EOF/termination boundary; duplicate lines | identical reasons (deduplicated); EOF un-terminated emits nothing; registration inside the entry abstention, vocabulary ahead of the region reason |
 | The preservation pins | the escape cells; the verdict-only sentinel pins | PASS unedited; the pre-registered re-derivation classes re-derive with receipts; the mandatory pre-implementation classification run confirms every pin's class |
