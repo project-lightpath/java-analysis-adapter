@@ -6905,13 +6905,17 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " ladder, receipted), never a fabricated same-package"
             + " hit");
     // Premise pin (1): the fixture compiles clean — the resolution is
-    // the facts arm's, never a scan failure's.
+    // the facts arm's, never a scan failure's. The compiledUnit
+    // conjunct rejects a FAILED build (whose error set is empty —
+    // emptiness alone cannot prove CLEAN).
     mirrorPremise(scanner("universe-escaped-import", escapedRoot).context)
         .ifPresent(mirror ->
-            Assertions.assertTrue(mirror.errorCodesFor(
-                    escapedRoot.resolve("demo/Usage.java").toAbsolutePath()
-                        .normalize())
-                    .isEmpty(),
+            Assertions.assertTrue(mirror.compiledUnit(
+                    escapedRoot.resolve("demo/Usage.java"))
+                    && mirror.errorCodesFor(
+                        escapedRoot.resolve("demo/Usage.java").toAbsolutePath()
+                            .normalize())
+                        .isEmpty(),
                 "(1) premise: the escaped import DECODES to the legal"
                     + " import com.other.Path (JLS 3.3) — the fixture is"
                     + " COMPILED_CLEAN; codes: " + mirror.errorCodesFor(

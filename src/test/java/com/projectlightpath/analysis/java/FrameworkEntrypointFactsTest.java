@@ -25613,13 +25613,19 @@ final class FrameworkEntrypointFactsTest {
         List.of(metadata("quarkus-rest-annotations")), 17);
     SourceMetadataScannerState.SourceFile file =
         scanner.sourceFile("demo.UsageM3").orElseThrow();
-    JavacSourceSymbolIndex mirror = mirrorGuarded(scanner.context);
-    assertTrue(!mirror.errorCodesFor(
-            file.path().toAbsolutePath().normalize()).isEmpty(),
-        "mirror pin: @GET on a constructor is an invalid target — the "
-            + "file is COMPILED_ERRORS and its members are still "
-            + "indexed; codes: "
-            + mirror.errorCodesFor(file.path().toAbsolutePath().normalize()));
+    // The mirror PREMISE pin runs only when the index can exist — a
+    // process-wide opt-out must never abort the mirror-independent
+    // verdicts below (the member-table and route assertions always run).
+    if (JavacSourceSymbolIndex.enabled()) {
+      JavacSourceSymbolIndex mirror =
+          JavacSourceSymbolIndex.of(scanner.context).orElseThrow();
+      assertTrue(!mirror.errorCodesFor(
+              file.path().toAbsolutePath().normalize()).isEmpty(),
+          "mirror pin: @GET on a constructor is an invalid target — the "
+              + "file is COMPILED_ERRORS and its members are still "
+              + "indexed; codes: "
+              + mirror.errorCodesFor(file.path().toAbsolutePath().normalize()));
+    }
     assertTrue(SourceMetadataScanner.methods(file).stream()
             .anyMatch(method -> method.name().equals("UsageM3")),
         "the constructor's row reaches the member table the route loop "
