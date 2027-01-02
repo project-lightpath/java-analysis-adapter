@@ -6351,4 +6351,528 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " with a definite SHADOWED (JLS 6.4.1: same-package"
             + " types rank below single-type imports)");
   }
+
+  /**
+   * C4 — WildcardBindingUniverse.everyNamingSiblingAdmits: a sibling
+   * that NAMES a {@code $}-named sealed declaration must not escape
+   * the sibling sweep. The site derives {@code superSimpleName} from
+   * {@code resolved.declaredName()}; a raw
+   * {@code Math.max(lastIndexOf('$'), lastIndexOf('.'))} split
+   * mis-segments {@code "A$B"} to {@code "B"} (declaredName=A$B,
+   * superSimpleName=B, superDotted=A.B), so {@code siblingNamingKind}
+   * returns NONE for a TRUE namer, the sibling silently escapes, and
+   * {@code everyNamingSiblingAdmits} returns TRUE past a
+   * NON-admitting namer. The end-to-end lane cannot discriminate this
+   * site — the occurrence's own {@code extends A$B} spelling abstains
+   * at the full-universe resolution boundary before the sealed gate
+   * fires — so the cell pins the PREDICATE directly (the b8
+   * predicate-precedent). The join-aware normalization
+   * (JoinAwareSegmentation) makes the naming LEGAL and the sweep
+   * REJECT — false.
+   */
+  @Test
+  void c4DollarSealedSiblingSweepRejectsNonAdmittingNamer()
+      throws Exception {
+    Path sourceRoot = root("c4-dollar-sealed");
+    write(sourceRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends A$B {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET\n"
+            + "  public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class A$B permits Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "final class Rogue extends A$B { }\n");
+    SourceMetadataScanner probeScanner = scanner("c4-dollar-sealed",
+        sourceRoot);
+    SourceMetadataScannerState.SourceFile file =
+        probeScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.Usage"))
+            .findFirst().orElseThrow();
+    SourceMetadataScannerState.TypeInfo dollarSealed =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(t -> t.name().equals("A$B")).findFirst().orElseThrow();
+    WildcardBindingUniverse.ResolvedType resolved =
+        new WildcardBindingUniverse.ResolvedType(file, "A$B",
+            dollarSealed.start());
+    java.lang.reflect.Method every =
+        WildcardBindingUniverse.class.getDeclaredMethod(
+            "everyNamingSiblingAdmits", SourceMetadataScanner.class,
+            SourceMetadataScannerState.SourceFile.class, String.class,
+            WildcardBindingUniverse.ResolvedType.class, java.util.Set.class,
+            java.util.function.Predicate.class);
+    every.setAccessible(true);
+    Boolean admits = (Boolean) every.invoke(null, probeScanner, file,
+        "demo.Usage", resolved, new java.util.HashSet<>(),
+        (java.util.function.Predicate<SourceMetadataScannerState.TypeInfo>)
+            type -> false);
+    Assertions.assertFalse(admits,
+        "a sibling naming the $-named sealed declaration is a NAMER —"
+            + " the sweep must reject when it fails the admit"
+            + " predicate, never let it silently escape (the raw split"
+            + " yields superSimpleName=\"B\" and the sweep returns true"
+            + " past Rogue extends A$B — the FAIL-OPEN)");
+  }
+
+  /**
+   * C5 — WildcardBindingUniverse.siblingResolvesTo: the resolution
+   * gate's OWN mis-segmentation is fail-CLOSED. With the mis-segmented
+   * {@code superSimpleName "B"} the matched-clause-token extract finds
+   * no token for a true namer ({@code Rogue extends A$B}) and the site
+   * returns TRUE (keep-flipping, fail-closed) — the SAME answer the
+   * correct segmentation produces (the token resolves to the sealed
+   * declaration, a same-file same-start hit). The site is also
+   * unreachable in the sweep loop without the everyNamingSiblingAdmits
+   * naming gate (the escape at c4 gates first). Keep-behavior PIN,
+   * expected PASS pre- and post-fix; the fail-closed direction is the
+   * reason no RED cell exists for this site.
+   */
+  @Test
+  void c5SiblingResolvesToKeepsFlippingOnDollarSealed() throws Exception {
+    Path sourceRoot = root("c5-dollar-sealed");
+    write(sourceRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends A$B {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET\n"
+            + "  public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class A$B permits Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "final class Rogue extends A$B { }\n");
+    SourceMetadataScanner probeScanner = scanner("c5-dollar-sealed",
+        sourceRoot);
+    SourceMetadataScannerState.SourceFile file =
+        probeScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.Usage"))
+            .findFirst().orElseThrow();
+    SourceMetadataScannerState.TypeInfo dollarSealed =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(t -> t.name().equals("A$B")).findFirst().orElseThrow();
+    SourceMetadataScannerState.TypeInfo rogue =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(t -> t.name().equals("Rogue")).findFirst().orElseThrow();
+    WildcardBindingUniverse.ResolvedType resolved =
+        new WildcardBindingUniverse.ResolvedType(file, "A$B",
+            dollarSealed.start());
+    java.lang.reflect.Method resolves =
+        WildcardBindingUniverse.class.getDeclaredMethod(
+            "siblingResolvesTo", SourceMetadataScanner.class,
+            SourceMetadataScannerState.SourceFile.class,
+            SourceMetadataScannerState.TypeInfo.class,
+            WildcardBindingUniverse.ResolvedType.class, java.util.Set.class);
+    resolves.setAccessible(true);
+    Boolean keepsFlipping = (Boolean) resolves.invoke(null, probeScanner,
+        file, rogue, resolved, new java.util.HashSet<>());
+    Assertions.assertTrue(keepsFlipping,
+        "the true namer's resolution gate keeps flipping (fail-closed)"
+            + " under BOTH segmentations — pre-fix via the null-token"
+            + " arm, post-fix via the resolved sealed-declaration hit");
+  }
+
+  /**
+   * C6 — WildcardBindingUniverse.permitsEntryIdentity (KEPT RAW, see
+   * the site comment): the permits-entry identity's mis-segmented
+   * {@code superSimpleName}/{@code superDotted} spellings are DEFENDED
+   * by the D5-3 declared-literal-{@code $} carry — the
+   * candidate-spelling match ({@code entryMatchesCandidate}) and the
+   * validated-identity spelling set ({@code entriesNameSpellings})
+   * both also receive the RAW {@code declaredName "A$B"}. The permits
+   * gate IS reachable for the $-sealed permitted-only shape, and the
+   * MIS-SEGMENTED spellings are themselves the fail-closed mechanism
+   * behind the pinned abstention (the raw {@code superSimpleName "B"}
+   * resolves nothing, the entry rejects fail-closed — UNPROVABLE;
+   * either join-aware arm would flip arm (b) to SHADOWED, the plain
+   * twin's answer, exactly the silent UNPROVABLE→SHADOWED flip this
+   * pin forbids). The cell pins the end-to-end ABSTENTION on exactly
+   * the two arms the body exercises — (a) the non-permitted-Rogue
+   * error-typed CU and (b) the compiling permitted-only twin.
+   */
+  @Test
+  void c6DollarSealedPermitsShapesAbstain() throws IOException {
+    // (a) the non-permitted namer: javac errors the CU; the walk
+    // abstains (UNPROVABLE) — the sealed gate is never reached
+    // through the $-spelling resolution boundary.
+    Path aRoot = root("c6-dollar-unpermitted");
+    write(aRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends A$B {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET\n"
+            + "  public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class A$B permits Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "final class Rogue extends A$B { }\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("c6-dollar-unpermitted", aRoot, "demo.Usage", "Path").verdict(),
+        "the $-spelled extends clause abstains at the resolution"
+            + " boundary — the walk never reaches the permits-entry"
+            + " identity site, and the error-typed CU abstains (the"
+            + " safe direction)");
+
+    // (b) the COMPILING permitted-only twin: the plain lane's control
+    // answers SHADOWED; the $-named twin abstains — the
+    // unreachability receipt's discriminating arm.
+    Path bRoot = root("c6-dollar-permitted");
+    write(bRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class Usage"
+            + " extends A$B {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET\n"
+            + "  public String h(String r) { return r; }\n"
+            + "}\n"
+            + "sealed class A$B permits Usage {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("c6-dollar-permitted", bRoot, "demo.Usage", "Path").verdict(),
+        "the compiling $-sealed shape abstains where the plain twin"
+            + " resolves SHADOWED — the permits-entry site is"
+            + " unreachable for $-named sealed declarations"
+            + " (over-abstention, the safe direction; the join-aware"
+            + " GREEN must not silently flip this to a definite)");
+  }
+
+  /**
+   * C7 — WildcardBindingUniverse.cyclicPairWithOccurrence (the
+   * END-TO-END FAIL-OPEN arm): the cyclic-pair guard splits the
+   * OCCURRENCE LEVEL rendering ({@code level}, not declaredName); for
+   * a top-level occurrence named {@code A$B} a raw
+   * {@code Math.max(lastIndexOf('$'), lastIndexOf('.'))} split
+   * mis-segments {@code demo.A$B} to {@code "B"}, the back-edge name
+   * {@code A$B} never equals it, and the guard answers NOT-CYCLIC —
+   * the walk then flows to the member hit over the javac error-typed
+   * cyclic CU, a FALSE SHADOWED definite. The join-aware level
+   * segmentation recovers the cycle, and the back-edge resolution of
+   * the {@code $}-spelling then fails CLOSED — UNPROVABLE.
+   */
+  @Test
+  void c7DollarNamedOccurrenceCyclicPairAbstains() throws IOException {
+    Path sourceRoot = root("c7-dollar-cyclic");
+    write(sourceRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") public final class A$B"
+            + " extends Usage {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET\n"
+            + "  public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Usage extends A$B {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    SourceMetadataScanner cyclicScanner = scanner("c7-dollar-cyclic",
+        sourceRoot);
+    SourceMetadataScannerState.SourceFile file =
+        cyclicScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.A$B"))
+            .findFirst().orElseThrow();
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(cyclicScanner, file,
+                "demo.A$B", file.source(), false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the direct cyclic pair over a $-named occurrence is javac"
+            + " \"cyclic inheritance\" — the CU is error-typed and the"
+            + " walk must abstain BEFORE the member hit, never mint a"
+            + " false SHADOWED over it (the raw level split yields"
+            + " \"B\", the cycle is missed, and the verdict is"
+            + " SHADOWED — the FAIL-OPEN)");
+  }
+
+  /**
+   * The back-edge KIND check runs BEFORE the occurrence-name early
+   * return in {@code cyclicPairWithOccurrence}. The join-aware
+   * occurrence name reads the DECLARATION ({@code B$X}), so a
+   * back-edge clause spelling {@code extends B} no longer name-matches
+   * it — a name gate running first would answer not-cyclic before the
+   * kind gate can reject a javac-invalid {@code interface Base
+   * extends B} with a CLASS-valued B ("interface expected here").
+   * Pinned at the GUARD itself: class-valued B ⇒ TRUE (fail-closed);
+   * interface-valued B ⇒ FALSE (kind-compatible, the name gate keeps
+   * its answer); the PLAIN-NAMED occurrence control (level {@code B},
+   * matching the back edge) ⇒ TRUE under BOTH orders. The tail
+   * resolves through the SINGLE-TYPE IMPORT arm — the one consult
+   * that still resolves on an error-typed CU (a same-CU or
+   * same-package B abstains at the rung's error-pairing guards before
+   * the kind loop can run; probed both ways).
+   */
+  @Test
+  void c8KindGatePrecedesTheOccurrenceNameEarlyReturn() throws Exception {
+    Path sourceRoot = root("c8-kind-before-name-class-b");
+    write(sourceRoot, "imp/B.java",
+        "package imp;\n"
+            + "public class B {}\n");
+    write(sourceRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import imp.B;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  interface B$X extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "interface Base extends B {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    SourceMetadataScanner probeScanner = scanner("c8-kind-before-name-class-b",
+        sourceRoot);
+    SourceMetadataScannerState.SourceFile file =
+        probeScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.Top"))
+            .findFirst().orElseThrow();
+    SourceMetadataScannerState.TypeInfo base =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(t -> t.name().equals("Base")).findFirst().orElseThrow();
+    WildcardBindingUniverse.ResolvedType resolved =
+        new WildcardBindingUniverse.ResolvedType(file, "Base", base.start());
+    java.lang.reflect.Method guard =
+        WildcardBindingUniverse.class.getDeclaredMethod(
+            "cyclicPairWithOccurrence", SourceMetadataScanner.class,
+            SourceMetadataScannerState.SourceFile.class,
+            String.class, WildcardBindingUniverse.ResolvedType.class,
+            java.util.Set.class);
+    guard.setAccessible(true);
+    Assertions.assertEquals(Boolean.TRUE, guard.invoke(null, probeScanner,
+        file, "demo.Top$B$X", resolved, new java.util.HashSet<>()),
+        "a CLASS-valued B on interface Base's clause is javac-invalid —"
+            + " the kind gate rejects the edge BEFORE the occurrence-name"
+            + " early return (pre-fix receipt: FALSE)");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        seam("c8-kind-before-name-class-b", sourceRoot,
+            "demo.Top$B$X", "Path").verdict(),
+        "the WALK abstains over the error-typed edge (pre-fix receipt:"
+            + " SHADOWED — the member hit minted over the javac-invalid"
+            + " CU)");
+  }
+
+  /**
+   * The c8 interface-valued twin: kind-compatible, the name gate keeps
+   * its answer — the reorder narrows exactly the javac-invalid shape,
+   * never the legal one.
+   */
+  @Test
+  void c8bInterfaceValuedBackEdgeKeepsNotCyclic() throws Exception {
+    Path sourceRoot = root("c8b-kind-before-name-interface-b");
+    write(sourceRoot, "imp/B.java",
+        "package imp;\n"
+            + "public interface B {}\n");
+    write(sourceRoot, "demo/Top.java",
+        "package demo;\n"
+            + "import imp.B;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
+            + "  interface B$X extends Base {\n"
+            + "    @Path(\"/items\") @jakarta.ws.rs.GET"
+            + " public String h(String r) { return r; }\n"
+            + "  }\n"
+            + "}\n"
+            + "interface Base extends B {\n"
+            + "  @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    SourceMetadataScanner probeScanner =
+        scanner("c8b-kind-before-name-interface-b", sourceRoot);
+    SourceMetadataScannerState.SourceFile file =
+        probeScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.Top"))
+            .findFirst().orElseThrow();
+    SourceMetadataScannerState.TypeInfo base =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(t -> t.name().equals("Base")).findFirst().orElseThrow();
+    WildcardBindingUniverse.ResolvedType resolved =
+        new WildcardBindingUniverse.ResolvedType(file, "Base", base.start());
+    java.lang.reflect.Method guard =
+        WildcardBindingUniverse.class.getDeclaredMethod(
+            "cyclicPairWithOccurrence", SourceMetadataScanner.class,
+            SourceMetadataScannerState.SourceFile.class,
+            String.class, WildcardBindingUniverse.ResolvedType.class,
+            java.util.Set.class);
+    guard.setAccessible(true);
+    Assertions.assertEquals(Boolean.FALSE, guard.invoke(null, probeScanner,
+        file, "demo.Top$B$X", resolved, new java.util.HashSet<>()),
+        "an INTERFACE-valued B is kind-COMPATIBLE — the kind gate passes"
+            + " and the name gate keeps its not-cyclic answer");
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        seam("c8b-kind-before-name-interface-b", sourceRoot,
+            "demo.Top$B$X", "Path").verdict(),
+        "the LEGAL twin keeps its SHADOWED verdict (the inherited member"
+            + " hit stands — the reorder narrows exactly the javac-invalid"
+            + " shape)");
+  }
+
+  /**
+   * The c8 plain-named control: the matching name reached the kind
+   * loop pre-fix too — the reorder changes nothing for the
+   * matching-name shape.
+   */
+  @Test
+  void c8cPlainNamedOccurrenceControlKeepsTrue() throws Exception {
+    Path sourceRoot = root("c8c-kind-before-name-plain-control");
+    write(sourceRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "public class B extends Base { }\n"
+            + "interface Base extends B {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    SourceMetadataScanner probeScanner =
+        scanner("c8c-kind-before-name-plain-control", sourceRoot);
+    SourceMetadataScannerState.SourceFile file =
+        probeScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.B"))
+            .findFirst().orElseThrow();
+    SourceMetadataScannerState.TypeInfo base =
+        SourceMetadataScanner.typeDeclarations(file).stream()
+            .filter(t -> t.name().equals("Base")).findFirst().orElseThrow();
+    WildcardBindingUniverse.ResolvedType resolved =
+        new WildcardBindingUniverse.ResolvedType(file, "Base", base.start());
+    java.lang.reflect.Method guard =
+        WildcardBindingUniverse.class.getDeclaredMethod(
+            "cyclicPairWithOccurrence", SourceMetadataScanner.class,
+            SourceMetadataScannerState.SourceFile.class,
+            String.class, WildcardBindingUniverse.ResolvedType.class,
+            java.util.Set.class);
+    guard.setAccessible(true);
+    Assertions.assertEquals(Boolean.TRUE, guard.invoke(null, probeScanner,
+        file, "demo.B", resolved, new java.util.HashSet<>()),
+        "the PLAIN-named occurrence (level demo.B) matches the back-edge"
+            + " name, so the kind loop ran AFTER the name match pre-fix"
+            + " and rejects the class-valued B under BOTH orders — the"
+            + " reorder changes nothing for the matching-name shape");
+  }
+
+  /**
+   * The Universe type-resolution ladder's escape windows, pinned as
+   * the FACTS-FIRST ladder answers them (the javac-parse import
+   * matcher decodes the escapes, so the decoded facts carry the
+   * spellings the raw scans are blind to):
+   *
+   * <p>(1) the MISSED IMPORT: {@code import com.other.\u0050ath;}
+   * beside a same-package {@code Path} — javac COMPILES CLEAN and
+   * binds {@code com.other.Path} (a single-type import beats the
+   * same-package namesake, JLS 6.4.1); the decoded facts arm carries
+   * the import and the single-type rung resolves the IMPORTED type —
+   * never the same-package namesake's fabricated hit.
+   *
+   * <p>(3) the ESCAPED IMPORT CLASH: the same escaped import beside a
+   * same-CU {@code class Path} — javac errors the CU ("Path is
+   * already defined in this compilation unit") while the same-CU
+   * rung's clash guard sees the DECODED import through the facts arm;
+   * the mismatch against the match FQN abstains — the rung's answer
+   * over the error-typed CU is the fail-closed abstain, never the
+   * standing same-CU hit the raw-scan ladder minted.
+   *
+   * <p>Window (2) — the escaped MALFORMED STATIC import — is the
+   * static-shaped sentinel gap (the same-package rung fails open
+   * over the error-typed CU); its cell and its closure ride the
+   * follow-up tracker.
+   */
+  @Test
+  void escapedImportResolveAndClashAbstainOnTheFactsFirstLadder()
+      throws IOException {
+    // (1) the escaped single-type import: javac binds com.other.Path
+    // (COMPILED_CLEAN); the decoded facts resolve the IMPORTED type.
+    Path escapedRoot = root("universe-escaped-import");
+    write(escapedRoot, "com/other/Path.java",
+        "package com.other;\npublic class Path { }\n");
+    write(escapedRoot, "demo/Path.java",
+        "package demo;\npublic class Path { }\n");
+    write(escapedRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import com.other.\\u0050ath;\n"
+            + "public class Usage extends Path { }\n");
+    Assertions.assertEquals("com.other.Path",
+        resolvedDeclaredName(
+            scanner("universe-escaped-import", escapedRoot),
+            file("universe-escaped-import", escapedRoot, "demo.Usage"),
+            "demo.Usage", "Path"),
+        "(1) the escaped single-type import DECODES into the facts arm —"
+            + " the single-type rung resolves the IMPORTED type, never"
+            + " the same-package namesake's fabricated demo.Path hit");
+    // Premise pin (1): the fixture compiles clean — the resolution is
+    // the facts arm's, never a scan failure's.
+    JavacSourceSymbolIndex cleanMirror = JavacSourceSymbolIndex.of(
+        scanner("universe-escaped-import", escapedRoot).context).orElseThrow();
+    Assertions.assertTrue(cleanMirror.errorCodesFor(
+            escapedRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "(1) premise: the escaped import DECODES to the legal"
+            + " import com.other.Path (JLS 3.3) — the fixture is"
+            + " COMPILED_CLEAN; codes: "
+            + cleanMirror.errorCodesFor(
+                escapedRoot.resolve("demo/Usage.java").toAbsolutePath()
+                    .normalize()));
+    // The canonically-spelled control: the same shape with the import
+    // spelled canonically resolves the IMPORTED type through the SAME
+    // facts arm (the escape never changes the answer, only the raw
+    // scans' blindness).
+    Path canonicalRoot = root("universe-canonical-import");
+    write(canonicalRoot, "com/other/Path.java",
+        "package com.other;\npublic class Path { }\n");
+    write(canonicalRoot, "demo/Path.java",
+        "package demo;\npublic class Path { }\n");
+    write(canonicalRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import com.other.Path;\n"
+            + "public class Usage extends Path { }\n");
+    Assertions.assertEquals("com.other.Path",
+        resolvedDeclaredName(
+            scanner("universe-canonical-import", canonicalRoot),
+            file("universe-canonical-import", canonicalRoot, "demo.Usage"),
+            "demo.Usage", "Path"),
+        "the canonical twin resolves the IMPORTED type through the same"
+            + " facts arm — the escape changes nothing but the raw"
+            + " scans' blindness");
+
+    // (3) the escaped import clash: javac errors the CU (already
+    // defined) while the same-CU rung's clash guard sees the DECODED
+    // import; the mismatch ABSTAINS — never the standing same-CU hit.
+    Path clashRoot = root("universe-escaped-clash");
+    write(clashRoot, "com/other/Path.java",
+        "package com.other;\npublic class Path { }\n");
+    write(clashRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import com.other.\\u0050ath;\n"
+            + "public class Usage extends Path { }\n"
+            + "class Path { }\n");
+    Assertions.assertTrue(
+        abstains(clashRoot, "demo.Usage", "demo.Usage", "Path"),
+        "(3) the escaped import CLASHES with the same-CU namesake — the"
+            + " decoded facts feed the clash guard, and the"
+            + " import-versus-match mismatch ABSTAINS over the"
+            + " error-typed CU, never the standing same-CU hit the"
+            + " raw-scan ladder minted");
+    // Premise pin (3): the clash errors the CU — the abstain guards a
+    // COMPILED_ERRORS file.
+    JavacSourceSymbolIndex clashMirror = JavacSourceSymbolIndex.of(
+        scanner("universe-escaped-clash", clashRoot).context).orElseThrow();
+    Assertions.assertTrue(clashMirror.errorCodesFor(
+            clashRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .contains("compiler.err.already.defined.this.unit"),
+        "(3) premise: javac errors the CU (Path is already defined in"
+            + " this compilation unit, the JLS 7.5.1 conflict); codes: "
+            + clashMirror.errorCodesFor(
+                clashRoot.resolve("demo/Usage.java").toAbsolutePath()
+                    .normalize()));
+  }
 }

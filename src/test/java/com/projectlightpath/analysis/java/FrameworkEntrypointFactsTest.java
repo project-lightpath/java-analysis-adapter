@@ -13582,6 +13582,38 @@ final class FrameworkEntrypointFactsTest {
     return new SourceMetadataScanner(builder.build());
   }
 
+  /**
+   * The Framework-typed, metadata-parameterized form — the cells whose
+   * scanner consults a metadata family other than the cdi default (the
+   * route lane's rest-annotations) run at release 17 so the mirror
+   * drives in EVERY lane (a release above the lane JVM clamps the
+   * mirror and degrades the very arm under test).
+   */
+  private SourceMetadataScanner scannerFor(
+      AnalysisContext.Framework framework,
+      Path sourceRoot,
+      List<AnalysisContext.FrameworkMetadata> metadataList,
+      int release) {
+    AnalysisContext.Builder builder = AnalysisContext.builder()
+        .id(framework == AnalysisContext.Framework.QUARKUS ? "quarkus-production" : "spring-production")
+        .framework(framework)
+        .frameworkVersion(framework == AnalysisContext.Framework.QUARKUS ? "3.40.1" : "2.7.18")
+        .fixtureId(framework == AnalysisContext.Framework.QUARKUS ? "java21-quarkus" : "fsi-spring-boot")
+        .javaRelease(release)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve("classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .provenance(AnalysisContext.Provenance.forTesting());
+    for (AnalysisContext.FrameworkMetadata item : metadataList) {
+      builder.frameworkMetadata(item);
+    }
+    return new SourceMetadataScanner(builder.build());
+  }
+
   private SemanticCallFacts analyze(
       AnalysisContext.Framework framework,
       Path sourceRoot,
@@ -24810,6 +24842,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k415DuplicateDeclaringFileVetoesFailClosedAtEveryConsumer() throws IOException {
     Path root = quarkusRoot("quarkus-k415/src/main/java");
+    // The in-scan stubs (lane-uniformity, the k352 discipline): the
+    // control arm's admit must hold on an unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "p/Aaa.java", """
         package p;
         class Markers415 { }
@@ -24822,7 +24857,7 @@ final class FrameworkEntrypointFactsTest {
         """);
     write(root, "p/Inert.java", """
         package p;
-        public class Inert { }
+        public interface Inert { }
         """);
     write(root, "demo/Widget415.java", """
         package demo;
@@ -25246,6 +25281,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k423EscapeSpelledSiblingCaughtByTextualExtraction() throws IOException {
     Path root = quarkusRoot("quarkus-k423/src/main/java");
+    // The in-scan stubs (lane-uniformity, the k352 discipline): the
+    // control arm's admit must hold on an unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Sibling.java", """
         package demo;
         class Sibling { }
@@ -25528,6 +25566,267 @@ final class FrameworkEntrypointFactsTest {
             + "rule at a $-bearing level) — no fall-through, the "
             + "unshadowed wildcard admit stands; facts: "
             + injections);
+  }
+
+  /**
+   * M3 — the route lane's constructor cut: a target-invalid
+   * {@code @GET} on a CONSTRUCTOR must never mint a route. The
+   * textual member table DOES surface the plain-named constructor
+   * (its name equals the owner's simple name — the METHOD row the
+   * route loop iterates), so the cut is reachable at the consumer
+   * today; the identification is the K119 rule (a member named like
+   * its innermost owner's simple name declines). The mirror pin
+   * receipts the file's COMPILED_ERRORS state (invalid target) —
+   * the members are still indexed and still matter for the
+   * REGISTRY-path facts. Accepted over-approximation: a METHOD
+   * sharing its owner's simple name declines its route too — the
+   * same accepted decline-direction trade the injection site
+   * carries.
+   */
+  @Test
+  void m3ConstructorMembersNeverProduceRoutes() throws IOException {
+    Path root = quarkusRoot("quarkus-m3-ctor-no-route/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "jakarta/ws/rs/GET.java", """
+        package jakarta.ws.rs;
+        import java.lang.annotation.ElementType;
+        import java.lang.annotation.Target;
+        @Target(ElementType.METHOD)
+        public \u0040interface GET { }
+        """);
+    write(root, "jakarta/ws/rs/Path.java", """
+        package jakarta.ws.rs;
+        public \u0040interface Path { String value() default ""; }
+        """);
+    write(root, "demo/UsageM3.java", """
+        package demo;
+        \u0040jakarta.ws.rs.Path("/api") public class UsageM3 {
+          \u0040jakarta.ws.rs.GET
+          UsageM3(int seed) { }
+          \u0040jakarta.ws.rs.GET
+          public String h(String r) { return r; }
+        }
+        """);
+    SourceMetadataScanner scanner = scannerFor(
+        AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-rest-annotations")), 17);
+    SourceMetadataScannerState.SourceFile file =
+        scanner.sourceFile("demo.UsageM3").orElseThrow();
+    JavacSourceSymbolIndex mirror = mirrorGuarded(scanner.context);
+    assertTrue(!mirror.errorCodesFor(
+            file.path().toAbsolutePath().normalize()).isEmpty(),
+        "mirror pin: @GET on a constructor is an invalid target — the "
+            + "file is COMPILED_ERRORS and its members are still "
+            + "indexed; codes: "
+            + mirror.errorCodesFor(file.path().toAbsolutePath().normalize()));
+    assertTrue(SourceMetadataScanner.methods(file).stream()
+            .anyMatch(method -> method.name().equals("UsageM3")),
+        "the constructor's row reaches the member table the route loop "
+            + "iterates (the kind gate lives at the consumer, per the "
+            + "c2/c8 design receipts); rows: "
+            + SourceMetadataScanner.methods(file));
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-rest-annotations")));
+    assertEquals(0, entrypoints(facts, "demo.UsageM3#UsageM3").size(),
+        "the constructor never mints a route; facts: "
+            + facts.frameworkFacts());
+    assertEquals(1, entrypoints(facts, "demo.UsageM3#h").size(),
+        "the genuine method control keeps its route; facts: "
+            + facts.frameworkFacts());
+  }
+
+  /**
+   * C1 (the k424 coupling's cell): a legal METHOD named {@code A$B}
+   * in a plain-named class is JLS 3.8-legal and wildcard-injectable —
+   * but the TEXTUAL member extraction drops every {@code $}-containing
+   * method name, so the method mints NOTHING: a false NEGATIVE (the
+   * safe direction, the "incomplete scans must be visible" class).
+   * The mirror-primary member table flips this pin to a mint — that
+   * flip rides the mirror-table slice; this cell pins the pre-flip
+   * blindness so the flip cannot land silently.
+   */
+  @Test
+  void c1DollarNameMethodStaysTextuallyInvisible() throws IOException {
+    Path root = temp.resolve("spring-c1/src/main/java");
+    writeSpringJakartaStubs(root);
+    write(root, "demo/Store424.java", """
+        package demo;
+        public class Store424 { }
+        """);
+    write(root, "demo/HostC1.java", """
+        package demo;
+        import org.springframework.beans.factory.annotation.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class HostC1 {
+          \u0040Autowired
+          void A$B(Store424 store) { }
+          \u0040Autowired
+          void genuine(Store424 store) { }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        root, List.of(metadata("spring-core-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("HostC1#A$B")).count(),
+        "the $-name method is invisible to the TEXTUAL member table —"
+            + " no fact of any type mints through the method lane (the"
+            + " extraction-blindness residual; the mirror-table flip"
+            + " rides the mirror-table slice); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("HostC1#genuine")).count(),
+        "control: the plain-named genuine method keeps its admit; "
+            + "facts: " + injections);
+  }
+
+  /**
+   * C2 (the k424 coupling's guard cell, one RED arm + one
+   * keep-behavior pin): a {@code $}-name CONSTRUCTOR in a nested
+   * class named {@code A$B} (the k424 shape) must stay
+   * REGISTRY-ONLY. The guard {@code wildcardAdmitsConstructorShape}
+   * (InjectionMemberScanning) must take the owner's JOIN-AWARE
+   * simple name: the raw
+   * {@code Math.max(lastIndexOf('$'), lastIndexOf('.'))}
+   * split mis-segments the owner (yields "B", not "A$B") — once the
+   * member row surfaces, a raw-split guard would NOT cut it and the
+   * constructor would mint through the WILDCARD path. The PREDICATE
+   * arm asserts TRUE (the join-aware candidate set): the owner's
+   * join-aware simple name is "A$B", the constructor shape matches,
+   * the wildcard path cuts it. The e2e arm is a keep-behavior PIN:
+   * zero {@code A$B#A$B} wildcard facts via extraction blindness and
+   * ZERO via the cut — both directions no-mint.
+   */
+  @Test
+  void c2DollarNameConstructorStaysRegistryOnly() throws Exception {
+    // The predicate arm (RED pre-fix: the raw split mis-segments).
+    java.lang.reflect.Method guard =
+        InjectionMemberScanning.class.getDeclaredMethod(
+            "wildcardAdmitsConstructorShape", boolean.class, String.class,
+            String.class);
+    guard.setAccessible(true);
+    assertTrue((Boolean) guard.invoke(null, false, "A$B", "demo.Dollar$A$B"),
+        "the join-aware owner simple name of demo.Dollar$A$B is A$B —"
+            + " the constructor shape MATCHES and the wildcard path"
+            + " cuts it (the raw split yields \"B\" and the guard"
+            + " returns false — the k424 coupling)");
+    assertTrue((Boolean) guard.invoke(null, false, "Inner352c",
+            "demo.Outer352c$Inner352c"),
+        "the plain-named nested-constructor keep-pin: the join-aware"
+            + " simple name Inner352c keeps matching (the K119"
+            + " registry-only ruling's wildcard-side decline)");
+    // The e2e arm (keep-behavior pin, both directions no-mint).
+    Path root = temp.resolve("spring-c2/src/main/java");
+    writeSpringJakartaStubs(root);
+    write(root, "demo/Store424.java", """
+        package demo;
+        public class Store424 { }
+        """);
+    write(root, "demo/HostC2.java", """
+        package demo;
+        import org.springframework.beans.factory.annotation.*;
+        import org.springframework.stereotype.Component;
+        \u0040Component
+        public class HostC2 {
+          class A$B {
+            \u0040Autowired
+            A$B(Store424 store) { }
+            \u0040Autowired
+            void genuine(Store424 store) { }
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.SPRING_BOOT,
+        root, List.of(metadata("spring-core-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("A$B#A$B")).count(),
+        "the $-name constructor stays registry-only — the wildcard path"
+            + " cuts the constructor shape (no-mint via extraction"
+            + " blindness, no-mint via the join-aware guard cut);"
+            + " facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("A$B#genuine")).count(),
+        "control: a genuine wildcard-bound METHOD in the same"
+            + " $-named class keeps its admit; facts: " + injections);
+  }
+
+  /**
+   * C8 — the nested-constructor disposition cell: (a) the REGISTRY
+   * path (explicit {@code @Inject} import) keeps the method-shaped
+   * double-mint {@code Inner352c#Inner352c} (the K119 registry-only
+   * ruling — dropping constructor-shaped rows would silently delete
+   * this mint); (b) zero {@code #<init>} facts of either owner (the
+   * mint keys on file.simpleTypeName() and does not fire for nested
+   * owners); (c) the WILDCARD twin (Inner352, on-demand import)
+   * declines the constructor shape while the genuine nested METHOD
+   * keeps its wildcard admit.
+   */
+  @Test
+  void c8NestedConstructorRegistryMintSurvives() throws IOException {
+    Path root = quarkusRoot("quarkus-c8/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/Gadget352.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Gadget352 { }
+        """);
+    write(root, "demo/Outer352.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        public class Outer352 {
+          \u0040ApplicationScoped
+          public static class Inner352 {
+            \u0040Inject public Inner352(Gadget352 value) { }
+            \u0040Inject void setValue(Gadget352 value) { }
+          }
+        }
+        """);
+    write(root, "demo/Outer352c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        public class Outer352c {
+          \u0040ApplicationScoped
+          public static class Inner352c {
+            \u0040Inject public Inner352c(Gadget352 value) { }
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS,
+        root, List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertTrue(injections.stream()
+            .filter(item -> item.caller().contains("Inner352c#Inner352c"))
+            .count() >= 1,
+        "the REGISTRY path mints the nested constructor as a"
+            + " method-shaped point unchanged (the K119 registry-only"
+            + " ruling) — and keeps minting when the member table"
+            + " changes under it; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Inner352c#<init>")
+                || item.caller().contains("Inner352#<init>")).count(),
+        "no nested-constructor <init> fact exists — the constructor"
+            + " mint keys on file.simpleTypeName(); facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Inner352#Inner352"))
+            .count(),
+        "the WILDCARD twin declines the constructor shape (the guard"
+            + " cut); facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Inner352#setValue"))
+            .count(),
+        "control: a genuine nested METHOD keeps its wildcard admit; "
+            + "facts: " + injections);
   }
 
   /**
