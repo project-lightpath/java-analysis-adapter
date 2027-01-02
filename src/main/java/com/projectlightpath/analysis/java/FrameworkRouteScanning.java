@@ -88,14 +88,14 @@ final class FrameworkRouteScanning {
           javac.typeAnnotations(file).orElse(List.of());
       // Issue #209 slice 3: the class-level values questions are asked
       // ONCE here (value plus the unprovable-conflict flag) — the
-      // classIsRouteable gate consumes the computed list instead of
+      // classRouteable gate consumes the computed list instead of
       // re-asking, and an unprovable conflict marks every route fact
       // of the class with route_values_mirror_unattributed evidence
       // (the first-present merge: class block before method block).
       FrameworkRouteValues.ClassValues classValues =
           FrameworkRouteValues.classValues(
               scanner, framework, file, classBlock, classMirrors);
-      if (!classIsRouteable(
+      if (!FrameworkRoutePathDeclines.classRouteable(
           scanner, framework, file, classBlock, quarkusClassPath, springController,
           classValues.paths())) {
         return List.of();
@@ -151,35 +151,6 @@ final class FrameworkRouteScanning {
             classValues.abstention())));
       }
       return result;
-    }
-
-    private static boolean classIsRouteable(
-        SourceMetadataScanner scanner,
-        AnalysisContext.Framework framework,
-        SourceFile file,
-        String classBlock,
-        boolean quarkusClassPath,
-        boolean springController,
-        List<String> classPaths) {
-      if (framework == AnalysisContext.Framework.SPRING_BOOT && !springController) {
-        return false;
-      }
-      if (framework == AnalysisContext.Framework.QUARKUS
-          && quarkusClassPath && classPaths.isEmpty()) {
-        return false;
-      }
-      // The Spring class-lane decline gate lives in
-      // FrameworkRoutePathDeclines beside its method-lane sibling (the
-      // PMD-forced placement); the Quarkus lane self-suppresses
-      // through the quarkusClassPath requirement in
-      // methodPathsAllowed's tail.
-      if (FrameworkRoutePathDeclines.classPathEscapeDeclined(
-              scanner, framework, file, classBlock, classPaths)) {
-        return false;
-      }
-      return framework != AnalysisContext.Framework.SPRING_BOOT
-          || !scanner.canonicalSpringAnnotation(file, classBlock, "RequestMapping")
-          || !classPaths.isEmpty();
     }
 
     private static List<Route> routesForMethod(RouteMethodRequest request) {

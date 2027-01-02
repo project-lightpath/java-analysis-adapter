@@ -58,11 +58,6 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "42133199d70f38de2a809ceb1c4f207846e9a7869e7211e28562892621c201a5",
-        "rationale": "The FrameworkRouteScanning GodClass metric re-derived at WMC=48 over the route-path decline extraction (the Spring class-lane and method-lane consult-blindness gates relocated to FrameworkRoutePathDeclines — a net —8 WMC debt reduction from the WMC=56 row, PMD-forced placement per the ArcVetoScanning precedent). Supersedes the WMC=56 row."
-      },
-      {
-        "classification": "maintainability",
         "fingerprint": "4e8870acbc894afaf1d162da472e513e5da4083d05d82f5e20cb3bf87ecb1918",
         "rationale": "FLPATH-5124 seekable ZIP reader: inherent to the bounded central-directory/parser state machine and covered by differential, budget and lifetime tests; reviewed in the integration PR."
       },
@@ -148,8 +143,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "939286fcbd69dfa22aa666d5dc8a1d89c32359bf8acfc6ee81dd65b29e2bf0a0",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at total CC=708 (highest method 16) after the #368 CodeRabbit round-7 refinement and its fan-out pass (the positional headResolvesToTargetEnclosure walk; no method-level finding survived). Re-derived at total CC=711 (highest method 16) after the #439 CR1 round (the three singleTypeImportFqns sentinel gates). Re-derived at total CC=716 (highest method 16) over the #448 slice-zero reroute (the two extendsClauseOfFacts MARK gates, the occurrence pre-gate, the siblingClauseNeverAdmitted pre-check, the admissibleEntries views, and the backEdgeNames abstain). Re-derived at total CC=717 (highest method 16) over the #448 round-3 fix batch (the back-edge both-lists consult). Re-derived at total CC=720 (highest method 16) over the #448 round-4 batch and its forced refactor (the permits-lane pre-check; the candidateClauseNeverAdmitted and permitsEntryMatchedTokenOfFacts extractions)."
+        "fingerprint": "f2c4770c6ea233f5ea6c4c45365a3d04f46bff9f3497b146f03d157cfa8b1013",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at total CC=708 (highest method 16) after the #368 CodeRabbit round-7 refinement and its fan-out pass (the positional headResolvesToTargetEnclosure walk; no method-level finding survived). Re-derived at total CC=711 (highest method 16) after the #439 CR1 round (the three singleTypeImportFqns sentinel gates). Re-derived at total CC=716 (highest method 16) over the #448 slice-zero reroute (the two extendsClauseOfFacts MARK gates, the occurrence pre-gate, the siblingClauseNeverAdmitted pre-check, the admissibleEntries views, and the backEdgeNames abstain). Re-derived at total CC=717 (highest method 16) over the #448 round-3 fix batch (the back-edge both-lists consult). Re-derived at total CC=720 (highest method 16) over the #448 round-4 batch and its forced refactor (the permits-lane pre-check; the candidateClauseNeverAdmitted and permitsEntryMatchedTokenOfFacts extractions). Re-derived at total CC=722 (highest method 16) over the #423 join-aware segmentation (the JoinAwareSegmentation call pairs at the sibling sweep and resolution gates; the chain-read occurrence name and the kind-gate-first reorder in cyclicPairWithOccurrence; same rows as the WMC entry)."
       },
       {
         "classification": "maintainability",
@@ -163,8 +158,8 @@
       },
       {
         "classification": "maintainability",
-        "fingerprint": "76e5e8b39f767185c5f50316a1a509869eb3f25880d6da26be52ba81f9580c46",
-        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at WMC=708 after the #368 CodeRabbit round-7 refinement and its fan-out pass (the positional headResolvesToTargetEnclosure walk; no method-level finding survived). Re-derived at WMC=711 after the #439 CR1 round (the three sentinel gates). Re-derived at WMC=716 over the #448 slice-zero reroute (same batch as the CC row). Re-derived at WMC=717 over the #448 round-3 fix batch (same gate as the CC row). Re-derived at WMC=720 over the #448 round-4 batch and its forced refactor (same rows as the CC entry)."
+        "fingerprint": "3b2cf966c9d8e4bc8afe3165decf4b707a00c9cb65a43c1eacb3f42c73bca517",
+        "rationale": "#319/#349/#351-PR1 (re-derived over the #350 T-5 tree; the merge dropped both sides' superseded WBU rows): WildcardBindingUniverse hosts the ladder's rung 3-5 consults, the same-CU rung with its guard tail, the error-typed-CU guard stack, the block-local shadow guards, #348's per-level tp interleave, and the #351 sealed-permits gates (inferred sweep, reverse coverage, non-sealed edge gate, identity cyclic consult) - one seam Re-derived at WMC=708 after the #368 CodeRabbit round-7 refinement and its fan-out pass (the positional headResolvesToTargetEnclosure walk; no method-level finding survived). Re-derived at WMC=711 after the #439 CR1 round (the three sentinel gates). Re-derived at WMC=716 over the #448 slice-zero reroute (same batch as the CC row). Re-derived at WMC=717 over the #448 round-3 fix batch (same gate as the CC row). Re-derived at WMC=720 over the #448 round-4 batch and its forced refactor (same rows as the CC entry). Re-derived at WMC=722, ATFD=50 over the #423 join-aware segmentation (the JoinAwareSegmentation call pairs at the sibling sweep and resolution gates; the chain-read occurrence name and the kind-gate-first reorder in cyclicPairWithOccurrence; same rows as the CC entry)."
       },
       {
         "classification": "maintainability",
