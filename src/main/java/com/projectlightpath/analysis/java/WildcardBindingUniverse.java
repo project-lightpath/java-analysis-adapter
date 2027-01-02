@@ -4660,7 +4660,12 @@ final class WildcardBindingUniverse {
    * {@code interface Base extends B} with a CLASS-valued B is javac
    * "interface expected here" even when the occurrence name never
    * matches), and a kind-COMPATIBLE FINAL class tail rejects it too
-   * ("cannot inherit from final"); the order matters because the
+   * ("cannot inherit from final"); a tail naming the
+   * superclass's OWN type parameter rejects as well (a type
+   * variable is not a superclass — the resolution abstains at the
+   * rung's type-parameter gate and the consumer re-applies it,
+   * since the join-aware occurrence name no longer matches the
+   * tail's simple name); the order matters because the
    * join-aware occurrence name no longer matches plain back-edge
    * spellings. Unresolvable tail names (the classpath shape) stay
    * unchecked — the registered residual.
@@ -4736,6 +4741,19 @@ final class WildcardBindingUniverse {
       TypeResolution tail = fullUniverseTypeFile(scanner, file,
           resolved.declaredName(), name, inProgress, true);
       if (tail.abstain() || tail.resolved() == null) {
+        // A tail naming the superclass's OWN type parameter
+        // error-types the clause (a type variable is not a
+        // superclass) — the resolution abstains at the rung's
+        // type-parameter gate, and the join-aware occurrence name no
+        // longer matches the tail's simple name, so the consumer
+        // rejects it here, never letting it fall through the name
+        // gate into a definite over the javac-rejected CU. The
+        // classpath shape (a tail resolving nowhere) keeps the
+        // registered residual's unchecked answer.
+        if (spellingNamesLevelTypeParameter(resolved.file(),
+            resolved.declaredName(), name)) {
+          return true;
+        }
         continue;
       }
       if (!compatibleSuperclassKind(typeKind(resolved),

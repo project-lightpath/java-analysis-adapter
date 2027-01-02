@@ -40,7 +40,11 @@ conventions-002; JLS 3.3, 3.8, 6.4.1, 7.5.1
   (a class extends a final class) rejects the edge fail-closed
   (c8d, the join-aware name no longer reaching the identity
   consult's final rejection through the accidental raw-split name
-  match).
+  match). The TYPE-PARAMETER tail joins the same contract (c8e,
+  a later round's catch): a tail naming the superclass's own type
+  parameter abstains at the rung's type-parameter gate and the
+  consumer re-applies that rejection too; the classpath shape
+  stays unchecked.
 
 ## Context
 
@@ -337,6 +341,7 @@ facts-first supersession flipped carries its flip receipt in-row.
 | c7 | `$`-named occurrence's direct cyclic pair → UNPROVABLE (RED: the raw level split misses the cycle and answers SHADOWED — the FAIL-OPEN) |
 | c8/c8b/c8c | kind gate before the name early return: class-valued B ⇒ guard TRUE + walk UNPROVABLE (RED: FALSE + SHADOWED); interface-valued B ⇒ guard FALSE + walk SHADOWED; plain-named control ⇒ TRUE under both orders |
 | c8d | the FINAL-tail rejection: a kind-compatible final class tail ⇒ UNPROVABLE (RED: SHADOWED — the false DEFINITE the raw-split name match used to catch); the non-final control keeps SHADOWED; premise pin: javac's cant.inherit.from.final |
+| c8e | the TYPE-PARAMETER tail rejection: a tail naming the superclass's own type parameter ⇒ UNPROVABLE (RED: SHADOWED); the classpath-shaped control keeps the registered residual's not-cyclic |
 | escape-guard | window (1): the escaped import RESOLVES the IMPORTED type + the javac-clean premise pin — FLIPPED from the reference's abstain by the facts-first supersession, receipted; window (3): the clash ABSTAINS + the error premise pin — FLIPPED from the reference's standing same-CU hit, receipted (the #403 one-segment residual closed on the ladder); canonical-spelled control keeps the hit. Window (2) is NEVER asserted (the fail-open, #519) |
 | c1 | a legal `$`-name METHOD stays textually invisible (no-mint KEEPER; the extraction-blindness residual — the pin flips to a mint when #422 lands, receipted in the cell) |
 | c2 | predicate arm: the guard cuts `A$B` of `demo.Dollar$A$B` (RED: the raw split yields `B` and returns false) and keeps cutting the plain `Inner352c` shape; e2e arm: zero `A$B#A$B` wildcard facts both directions + the genuine-method control admits |

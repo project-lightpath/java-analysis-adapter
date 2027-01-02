@@ -6943,6 +6943,96 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * C8e — the TYPE-PARAMETER tail rejection before the name early
+   * return: a back-edge name spelling the superclass's OWN type
+   * parameter error-types the clause (javac: a type variable is not
+   * a superclass — the resolution abstains at the rung's
+   * type-parameter gate), and the join-aware occurrence name
+   * ("A$B") no longer matches the tail's simple name ("B") — so the
+   * abstention must reject AT THE CONSUMER, never fall through the
+   * name gate into a definite SHADOWED over the javac-rejected CU.
+   * Pre-fix receipt: the rejection rode the raw-split name match
+   * ("B" == "B") through the identity consult's abstention. The
+   * classpath-shaped control (a tail resolving nowhere) keeps the
+   * registered residual's not-cyclic (the fix narrows exactly the
+   * type-parameter shape).
+   */
+  @Test
+  void c8eTypeParameterTailRejectsBeforeTheNameEarlyReturn()
+      throws IOException {
+    Path sourceRoot = root("c8e-type-parameter-tail");
+    write(sourceRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class A$B extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET\n"
+            + "  public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Base<B> extends B {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    SourceMetadataScanner probeScanner = scanner("c8e-type-parameter-tail",
+        sourceRoot);
+    SourceMetadataScannerState.SourceFile occurrence =
+        probeScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.A$B"))
+            .findFirst().orElseThrow();
+    // Premise pin: the CU is javac error-typed over the type-variable
+    // superclass (a type parameter is not a superclass).
+    mirrorPremise(probeScanner.context).ifPresent(mirror ->
+        Assertions.assertTrue(!mirror.errorCodesFor(
+                sourceRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
+                .isEmpty(),
+            "premise: javac rejects the CU (a type variable is not a"
+                + " superclass); codes: " + mirror.errorCodesFor(
+                    sourceRoot.resolve("demo/Usage.java").toAbsolutePath()
+                        .normalize())));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(probeScanner, occurrence,
+                "demo.A$B", occurrence.source(), false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "a tail naming the superclass's OWN type parameter error-types"
+            + " the clause — the walk abstains BEFORE the member hit,"
+            + " never a definite SHADOWED over the javac-rejected CU");
+
+    // The classpath-shaped control: a tail resolving NOWHERE keeps
+    // the registered residual's not-cyclic (the walk proceeds; the
+    // unestablishable external class is indistinguishable from legal).
+    Path controlRoot = root("c8e-classpath-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class A$B extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET\n"
+            + "  public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Base extends Nowhere {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n");
+    SourceMetadataScanner controlScanner =
+        scanner("c8e-classpath-control", controlRoot);
+    SourceMetadataScannerState.SourceFile controlOccurrence =
+        controlScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.A$B"))
+            .findFirst().orElseThrow();
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(controlScanner,
+                controlOccurrence, "demo.A$B", controlOccurrence.source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the CLASSPATH-shaped control (a tail resolving nowhere) keeps"
+            + " the registered residual's not-cyclic — the walk"
+            + " proceeds over the unestablishable external class"
+            + " (the fix narrows exactly the type-parameter shape)");
+  }
+
+  /**
    * The Universe type-resolution ladder's escape windows, pinned as
    * the FACTS-FIRST ladder answers them (the javac-parse import
    * matcher decodes the escapes, so the decoded facts carry the
