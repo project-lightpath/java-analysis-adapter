@@ -20639,9 +20639,10 @@ final class FrameworkEntrypointFactsTest {
   void k202dSingleStaticShapedSentinelVetoesTheWildcardAdmit()
       throws IOException {
     Path root = quarkusRoot("quarkus-k202d/src/main/java");
-    // The in-scan stubs (lane-uniformity): the jakarta-importing hosts
-    // compile clean so every arm rides its pinned mechanism, never the
-    // compile-errors channel, on an unclamped runtime too.
+    // The in-scan stubs (lane-uniformity): the admit/control hosts
+    // compile clean so their pins hold on an unclamped runtime too;
+    // the decline hosts stay error-by-design and discriminate on the
+    // clamped CI lane (the #518 class).
     writeJakartaStubs(root);
     write(root, "demo/Widget202d.java", """
         package demo;
@@ -22675,9 +22676,10 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k373CompetingWildcardSupplierDeclines() throws IOException {
     Path root = quarkusRoot("quarkus-k373/src/main/java");
-    // The in-scan stubs (lane-uniformity): the jakarta-importing hosts
-    // compile clean so every arm rides its pinned mechanism, never the
-    // compile-errors channel, on an unclamped runtime too.
+    // The in-scan stubs (lane-uniformity): the admit/control hosts
+    // compile clean so their pins hold on an unclamped runtime too;
+    // the decline hosts stay error-by-design and discriminate on the
+    // clamped CI lane (the #518 class).
     writeJakartaStubs(root);
     write(root, "demo/Widget373.java", """
         package demo;
@@ -22790,9 +22792,11 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k375ImplicitlyStaticMemberEnumShadowsTheWildcard() throws IOException {
     Path root = quarkusRoot("quarkus-k375/src/main/java");
-    // The in-scan stubs (lane-uniformity): the fixture is legal Java
-    // except the jakarta gap — clean, the decline must come from the
-    // enum shadow, never the compile-errors channel.
+    // The in-scan stubs (lane-uniformity): Host375 is inherently an
+    // error file (an enum is not an annotation type — javac-probed
+    // "cannot be converted to Annotation"); the stubs clean the
+    // CONTROL host so its admit proves the scan alive, while Host375's
+    // decline discriminates only on the clamped CI lane (#518 class).
     writeJakartaStubs(root);
     write(root, "x/Holder.java", """
         package x;
@@ -22818,8 +22822,8 @@ final class FrameworkEntrypointFactsTest {
         """);
     // The admit-control host (the sibling convention — InertHost373 and
     // kin): no static import, so the wildcard binds jakarta's Inject and
-    // the admit fires — proving the zero above is the enum shadow's,
-    // never a dead scan or the compile-errors channel.
+    // the admit fires — the zero above is never a dead scan or a
+    // silent drop (its channel on unclamped runtimes is the #518 class).
     write(root, "demo/InertHost375.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -23431,9 +23435,10 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k387SecondaryTopLevelCompetingSupplierDeclines() throws IOException {
     Path root = quarkusRoot("quarkus-k387/src/main/java");
-    // The in-scan stubs (lane-uniformity): the jakarta-importing hosts
-    // compile clean so every arm rides its pinned mechanism, never the
-    // compile-errors channel, on an unclamped runtime too.
+    // The in-scan stubs (lane-uniformity): the admit/control hosts
+    // compile clean so their pins hold on an unclamped runtime too;
+    // the decline hosts stay error-by-design and discriminate on the
+    // clamped CI lane (the #518 class).
     writeJakartaStubs(root);
     write(root, "demo/Widget387.java", """
         package demo;
@@ -24932,9 +24937,10 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k415DuplicateDeclaringFileVetoesFailClosedAtEveryConsumer() throws IOException {
     Path root = quarkusRoot("quarkus-k415/src/main/java");
-    // The in-scan stubs (lane-uniformity): the jakarta-importing hosts
-    // compile clean so every arm rides its pinned mechanism, never the
-    // compile-errors channel, on an unclamped runtime too.
+    // The in-scan stubs (lane-uniformity): the admit/control hosts
+    // compile clean so their pins hold on an unclamped runtime too;
+    // the decline hosts stay error-by-design and discriminate on the
+    // clamped CI lane (the #518 class).
     writeJakartaStubs(root);
     write(root, "p/Aaa.java", """
         package p;
@@ -25029,9 +25035,10 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k416DuplicatePerFileNamesakeVetoesTheSupplierArm() throws IOException {
     Path root = quarkusRoot("quarkus-k416/src/main/java");
-    // The in-scan stubs (lane-uniformity): the jakarta-importing hosts
-    // compile clean so every arm rides its pinned mechanism, never the
-    // compile-errors channel, on an unclamped runtime too.
+    // The in-scan stubs (lane-uniformity): the admit/control hosts
+    // compile clean so their pins hold on an unclamped runtime too;
+    // the decline hosts stay error-by-design and discriminate on the
+    // clamped CI lane (the #518 class).
     writeJakartaStubs(root);
     write(root, "p/Dup.java", """
         package p;
