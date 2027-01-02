@@ -80,26 +80,40 @@ class JdkPinnedMakeRecipeTest {
                         + " fail-fast chain: every line from the JDK pin through the"
                         + " last &&-chained line must end with '" + AND_CHAIN + "'");
             }
+            addSeparatorViolation(recipe, i, violations);
         }
-        for (int i = lastChainIndex + 1; i < recipe.size() - 1; i++) {
-            if (!recipe.get(i).endsWith("\\")) {
+        for (int i = lastChainIndex + 1; i < recipe.size(); i++) {
+            if (i < recipe.size() - 1 && !recipe.get(i).endsWith("\\")) {
                 violations.add("line '" + recipe.get(i).strip() + "' splits the final"
                         + " mvn command out of the pinned shell: after the chain, only"
                         + " line continuations may follow");
             }
-            if (recipe.get(i).strip().contains(";")) {
-                violations.add("line '" + recipe.get(i).strip() + "' — a ';' separator"
-                        + " in the mvn command's continuation window breaks fail-fast: a"
-                        + " failed earlier command (e.g. the MAVEN_BIN bootstrap) lets the"
-                        + " commands after it run anyway (ManualAnalysisMakeRecipeTest"
-                        + " precedent, issue #112)");
-            }
+            addSeparatorViolation(recipe, i, violations);
         }
         assertTrue(violations.isEmpty(),
                 "the JDK pin must be one continuation chain into the mvn invocation"
                         + " (each recipe line is its own shell; a broken chain silently"
                         + " drops the export and falls back to PATH java — issue #515):"
                         + " " + violations);
+    }
+
+    /**
+     * A ';' or '||' separator anywhere in the pinned window breaks fail-fast:
+     * a failed earlier command (e.g. the MAVEN_BIN bootstrap) lets the commands
+     * after it run anyway (ManualAnalysisMakeRecipeTest enforces the same
+     * invariant on the manual-analysis recipe). Covers the whole window from
+     * the JDK pin through the final mvn line — the e2e recipe carries its
+     * MAVEN_BIN bootstrap on the mvn line itself.
+     */
+    private static void addSeparatorViolation(List<String> recipe, int i, List<String> violations) {
+        String stripped = recipe.get(i).strip();
+        for (String separator : new String[] {";", "||"}) {
+            if (stripped.contains(separator)) {
+                violations.add("line '" + stripped + "' — a '" + separator
+                        + "' separator breaks fail-fast: a failed earlier command"
+                        + " lets the commands after it run anyway");
+            }
+        }
     }
 
     private static int jdkHomeLineIndex(List<String> recipe, String targetHeader) {
