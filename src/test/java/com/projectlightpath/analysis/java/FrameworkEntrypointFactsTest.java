@@ -20857,6 +20857,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k203SingleStaticTypeFormImportDeclines() throws IOException {
     Path root = quarkusRoot("quarkus-k203/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "x/Outer203.java", """
         package x;
         public class Outer203 {
@@ -21663,6 +21666,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k346NonAsciiImportsShadowTheWildcardAdmit() throws IOException {
     Path root = quarkusRoot("quarkus-k346/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget346.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -21743,6 +21749,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k347ParserLimitsFailClosedOnRelevantImports() throws IOException {
     Path root = quarkusRoot("quarkus-k347/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget347.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -21837,21 +21846,39 @@ final class FrameworkEntrypointFactsTest {
         "pins-nothing control: a CLEAN import set admits — the guard "
             + "fires only on a dropped relevant line; facts: "
             + injections);
-    // The POSITIVE recognition pin — the parser's own static-import
-    // decision, asserted directly. A dropped line yields false (no
-    // capture), so this fails on the dropout path; the fact-count
-    // assertions above cannot discriminate.
+    // The parser-level pins: the scanner re-scans the fixture root
+    // (the parse lane is release-independent; only the compile mirror
+    // clamps).
     SourceMetadataScanner scanner = scannerFor(
         root, "quarkus-k347-pins", 21);
     SourceMetadataScannerState.SourceFile dots = scanner.files().stream()
         .filter(f -> f.path().getFileName().toString().equals("Dots347.java"))
         .findFirst().orElseThrow();
+    // The recognition pin at the FACTS layer: a parser regression that
+    // converts the long static import into an error sentinel satisfies
+    // the boolean seam's sentinel tail below without any recognized
+    // import, so recognition is pinned here on the parsed fact itself
+    // (non-sentinel, complete name).
+    java.util.List<PermitsAstIndex.ImportFact> dotsFacts =
+        SourceMetadataScannerFileExtracts.importFacts(dots);
+    assertNotNull(dotsFacts, "the facts lane is present (index used and "
+        + "coverage met — a null here is the index or a coverage "
+        + "dropout, never an absent parse)");
+    assertEquals(1, dotsFacts.stream()
+            .filter(fact -> !fact.errorSentinel() && fact.staticImport()
+                && !fact.onDemand()
+                && fact.qualifiedName()
+                    .equals("a" + ".b".repeat(65) + ".Inject"))
+            .count(),
+        "the 66-dot compact static import is RECOGNIZED with its "
+            + "complete name — a sentinel conversion fails this count "
+            + "(a dropout failed the lane assertion above)");
     assertTrue(MintArbitration.staticImportShadowsSimpleName(
             scanner, dots, "Inject"),
-        "the 66-dot compact static import line (65 .b segments) is "
-            + "RECOGNIZED by the "
-            + "parser (unresolved holder → veto); false would mean the "
-            + "line was dropped");
+        "the import's UNRESOLVED holder vetoes the wildcard admit — "
+            + "the shadow-verdict fold itself (separate from the "
+            + "recognition pin above; never a proven shadow: unresolved "
+            + "is textually indistinguishable from the type form)");
     SourceMetadataScannerState.SourceFile spaced = scanner.files().stream()
         .filter(f -> f.path().getFileName().toString().equals("Spaced347.java"))
         .findFirst().orElseThrow();
@@ -26150,6 +26177,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k352WildcardAdmitDeclinesNestedConstructorShapes() throws IOException {
     Path root = quarkusRoot("quarkus-k352/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Gadget352.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -26564,6 +26594,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k356ImplicitAccessAndStaticArmTheStaticVeto() throws IOException {
     Path root = quarkusRoot("quarkus-k356/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget356.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
