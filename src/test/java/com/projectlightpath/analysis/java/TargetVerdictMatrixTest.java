@@ -218,9 +218,14 @@ final class TargetVerdictMatrixTest {
 
   /**
    * The per-scanner memoization (the DD's retain rule's "memoized
-   * per scanner"): a second adjudication of the SAME unit and
-   * declaring interface returns the MEMOIZED verdict — identity-equal,
-   * never a re-adjudication.
+   * per scanner"), pinned in BOTH directions: a repeat call with the
+   * SAME (scanner, unit, declaringInterface) returns the MEMOIZED
+   * verdict — identity-equal, never a re-adjudication — while a
+   * different declaringInterface over the SAME unit (a04's two uses:
+   * p.Mark and the decoy p.Target) and a different scanner over the
+   * same key each yield an INDEPENDENTLY adjudicated verdict, never a
+   * cross-key or cross-scanner collision (the memo key discriminates —
+   * OCR round 4, the one-directional-pin finding).
    */
   @Test
   void verdictIsMemoizedPerScanner() throws IOException {
@@ -232,6 +237,25 @@ final class TargetVerdictMatrixTest {
     Assertions.assertSame(first,
         TargetUseValidator.verdict(scan, unit, "p.Mark"),
         "the second call returns the memoized verdict");
+
+    PermitsAstIndex.UnitFacts twoKeyUnit = PermitsAstIndex.parse(
+        Files.readString(resource("a04").resolve("Decl.java")));
+    SourceMetadataScanner twoKeyScan = scanOf("a04", "memo-key");
+    TargetUseValidator.Verdict mark =
+        TargetUseValidator.verdict(twoKeyScan, twoKeyUnit, "p.Mark");
+    TargetUseValidator.Verdict decoyTarget =
+        TargetUseValidator.verdict(twoKeyScan, twoKeyUnit, "p.Target");
+    Assertions.assertNotSame(mark, decoyTarget,
+        "a different declaringInterface adjudicates independently");
+    Assertions.assertEquals(
+        TargetUseValidator.VerdictClass.REJECTED_BINDING, mark.clazz());
+    Assertions.assertEquals(
+        TargetUseValidator.VerdictClass.PROVEN, decoyTarget.clazz());
+
+    SourceMetadataScanner otherScan = scanOf("t03", "memo-other");
+    Assertions.assertNotSame(first,
+        TargetUseValidator.verdict(otherScan, unit, "p.Mark"),
+        "a different scanner adjudicates independently");
   }
 
   // ------------------------------------------------------------------
