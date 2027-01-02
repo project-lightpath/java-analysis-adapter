@@ -20642,7 +20642,7 @@ final class FrameworkEntrypointFactsTest {
     // The in-scan stubs (lane-uniformity): the admit/control hosts
     // compile clean so their pins hold on an unclamped runtime too;
     // the decline hosts stay error-by-design and discriminate on the
-    // clamped CI lane (the #518 class).
+    // clamped CI lane.
     writeJakartaStubs(root);
     write(root, "demo/Widget202d.java", """
         package demo;
@@ -22679,7 +22679,7 @@ final class FrameworkEntrypointFactsTest {
     // The in-scan stubs (lane-uniformity): the admit/control hosts
     // compile clean so their pins hold on an unclamped runtime too;
     // the decline hosts stay error-by-design and discriminate on the
-    // clamped CI lane (the #518 class).
+    // clamped CI lane.
     writeJakartaStubs(root);
     write(root, "demo/Widget373.java", """
         package demo;
@@ -22796,7 +22796,7 @@ final class FrameworkEntrypointFactsTest {
     // error file (an enum is not an annotation type — javac-probed
     // "cannot be converted to Annotation"); the stubs clean the
     // CONTROL host so its admit proves the scan alive, while Host375's
-    // decline discriminates only on the clamped CI lane (#518 class).
+    // decline discriminates only on the clamped CI lane.
     writeJakartaStubs(root);
     write(root, "x/Holder.java", """
         package x;
@@ -22823,7 +22823,7 @@ final class FrameworkEntrypointFactsTest {
     // The admit-control host (the sibling convention — InertHost373 and
     // kin): no static import, so the wildcard binds jakarta's Inject and
     // the admit fires — the zero above is never a dead scan or a
-    // silent drop (its channel on unclamped runtimes is the #518 class).
+    // silent drop.
     write(root, "demo/InertHost375.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -23438,7 +23438,7 @@ final class FrameworkEntrypointFactsTest {
     // The in-scan stubs (lane-uniformity): the admit/control hosts
     // compile clean so their pins hold on an unclamped runtime too;
     // the decline hosts stay error-by-design and discriminate on the
-    // clamped CI lane (the #518 class).
+    // clamped CI lane.
     writeJakartaStubs(root);
     write(root, "demo/Widget387.java", """
         package demo;
@@ -24940,7 +24940,7 @@ final class FrameworkEntrypointFactsTest {
     // The in-scan stubs (lane-uniformity): the admit/control hosts
     // compile clean so their pins hold on an unclamped runtime too;
     // the decline hosts stay error-by-design and discriminate on the
-    // clamped CI lane (the #518 class).
+    // clamped CI lane.
     writeJakartaStubs(root);
     write(root, "p/Aaa.java", """
         package p;
@@ -25038,7 +25038,7 @@ final class FrameworkEntrypointFactsTest {
     // The in-scan stubs (lane-uniformity): the admit/control hosts
     // compile clean so their pins hold on an unclamped runtime too;
     // the decline hosts stay error-by-design and discriminate on the
-    // clamped CI lane (the #518 class).
+    // clamped CI lane.
     writeJakartaStubs(root);
     write(root, "p/Dup.java", """
         package p;
