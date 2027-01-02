@@ -205,11 +205,13 @@ final class TargetVerdictMatrixTest {
   }
 
   /**
-   * vr5: a real {@code @Target} beside a CLASSPATH-ONLY namesake decoy
-   * ({@code @p3.Target}, absent from the scan) — the decoy's binding is
-   * unestablishable, so the fact's uniqueness withholds: UNPROVEN-BINDING,
-   * the t09 abstain discipline (javac exit 0 with the decoy on the
-   * classpath — the scan-vs-javac divergence class).
+   * vr5: a real {@code @Target} beside an UNQUALIFIED namesake decoy
+   * resolved through an unwalked on-demand import ({@code import p3.*;}
+   * — the t09 family): the decoy's supply is unestablishable, so the
+   * fact's uniqueness withholds — UNPROVEN-BINDING, the abstain
+   * discipline (javac exit 0 with p3 on the classpath: the decoy is
+   * p3.Target, never a second real Target — the scan-vs-javac
+   * divergence class).
    */
   @Test
   void vr5RealTargetBesideUnwalkedNamesakeWithholds() throws IOException {

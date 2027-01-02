@@ -1,4 +1,4 @@
 package p;
-import java.lang.annotation.Target;
+import p3.*;
 import java.lang.annotation.ElementType;
-@Target({ElementType.TYPE_USE}) @p3.Target @interface Mark {}
+@java.lang.annotation.Target({ElementType.TYPE_USE}) @Target @interface Mark {}

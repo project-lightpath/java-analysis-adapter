@@ -91,27 +91,68 @@ final class TargetUseValidator {
               + " licenses declaration contexts and no type contexts"
               + " (a07/a08)");
     }
-    if (uses.size() > 1) {
+    // The g18 duplicate count keys on REAL-bound uses, never the raw
+    // use count: the collector mints a use for any last-segment-Target
+    // annotation, and a namesake decoy beside the real Target is LEGAL
+    // Java (javac counts one Target fact, vr4) — a binding-blind count
+    // fabricated a duplicate reject on compiling code (the false-
+    // DEFINITE defect). An UNESTABLISHABLE use withholds the fact's
+    // uniqueness — the decoy might itself be a second real Target
+    // (the t09 abstain discipline, vr5).
+    RealTargetFact fact = realTargetFact(scanner, unit, uses);
+    if (fact.unestablishable() != null) {
+      return new Verdict(VerdictClass.UNPROVEN_BINDING,
+          "the Target supply is unestablishable: "
+              + fact.unestablishable().evidence());
+    }
+    if (fact.realUses() > 1) {
       return new Verdict(VerdictClass.REJECTED_SHAPE,
           "duplicate @Target — not a repeatable annotation type"
               + " (g18)");
     }
-    TargetUse use = uses.get(0);
-    Binding target = TargetBindingResolver.resolve(scanner, unit, use,
-        use.targetSpelling());
-    if (target.outcome() == TargetBindingResolver.Outcome.UNPROVEN) {
-      return new Verdict(VerdictClass.UNPROVEN_BINDING,
-          "the Target supply is unestablishable: "
-              + target.evidence());
+    if (fact.realUses() == 0) {
+      return rejectedBinding("the Target binding", fact.decided());
     }
-    if (!target.real()) {
-      return rejectedBinding("the Target binding", target);
-    }
-    Walk walk = TargetArgumentList.walk(use);
+    Walk walk = TargetArgumentList.walk(fact.use());
     if (walk.rejection() != null) {
       return walk.rejection();
     }
-    return elementVerdict(scanner, unit, use, walk.elements());
+    return elementVerdict(scanner, unit, fact.use(), walk.elements());
+  }
+
+  /** One use's binding partitioned for the duplicate count. */
+  private record RealTargetFact(TargetUse use, int realUses,
+      Binding decided, Binding unestablishable) {}
+
+  /**
+   * Resolves every use's Target binding and partitions the outcomes:
+   * real-bound uses (the g18 count and the adjudicated use), the first
+   * decided not-real binding (the zero-real reason's evidence), and the
+   * first unestablishable binding (the withhold's evidence).
+   */
+  private static RealTargetFact realTargetFact(
+      SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
+      List<TargetUse> uses) {
+    TargetUse realUse = null;
+    int realUses = 0;
+    Binding decided = null;
+    Binding unestablishable = null;
+    for (TargetUse candidate : uses) {
+      Binding binding = TargetBindingResolver.resolve(scanner, unit,
+          candidate, candidate.targetSpelling());
+      if (binding.outcome()
+          == TargetBindingResolver.Outcome.UNPROVEN) {
+        if (unestablishable == null) {
+          unestablishable = binding;
+        }
+      } else if (binding.real()) {
+        realUses++;
+        realUse = candidate;
+      } else if (decided == null) {
+        decided = binding;
+      }
+    }
+    return new RealTargetFact(realUse, realUses, decided, unestablishable);
   }
 
   private static List<TargetUse> usesOf(PermitsAstIndex.UnitFacts unit,
