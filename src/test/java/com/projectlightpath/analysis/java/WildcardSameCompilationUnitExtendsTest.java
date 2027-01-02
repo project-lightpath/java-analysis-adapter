@@ -6397,6 +6397,18 @@ final class WildcardSameCompilationUnitExtendsTest {
         probeScanner.files().stream()
             .filter(f -> f.typeName().equals("demo.Usage"))
             .findFirst().orElseThrow();
+    // Premise pin: the CU is javac error-typed (the Rogue-without-permit
+    // sealed violation beside the unresolved imports) — the sweep's
+    // reject is the naming gate's, never a scan failure's.
+    JavacSourceSymbolIndex c4Mirror = JavacSourceSymbolIndex.of(
+        probeScanner.context).orElseThrow();
+    Assertions.assertTrue(c4Mirror.errorCodesFor(
+            sourceRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .contains("compiler.err.cant.inherit.from.sealed"),
+        "premise: javac rejects Rogue extends A$B without a permit;"
+            + " codes: " + c4Mirror.errorCodesFor(
+                sourceRoot.resolve("demo/Usage.java").toAbsolutePath()
+                    .normalize()));
     SourceMetadataScannerState.TypeInfo dollarSealed =
         SourceMetadataScanner.typeDeclarations(file).stream()
             .filter(t -> t.name().equals("A$B")).findFirst().orElseThrow();
@@ -6457,6 +6469,17 @@ final class WildcardSameCompilationUnitExtendsTest {
         probeScanner.files().stream()
             .filter(f -> f.typeName().equals("demo.Usage"))
             .findFirst().orElseThrow();
+    // Premise pin: the same error-typed premise as the sweep cell —
+    // the gate's keep-flipping answer is a verdict, never a crash's.
+    JavacSourceSymbolIndex c5Mirror = JavacSourceSymbolIndex.of(
+        probeScanner.context).orElseThrow();
+    Assertions.assertTrue(c5Mirror.errorCodesFor(
+            sourceRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .contains("compiler.err.cant.inherit.from.sealed"),
+        "premise: javac rejects the CU (the sealed violation);"
+            + " codes: " + c5Mirror.errorCodesFor(
+                sourceRoot.resolve("demo/Usage.java").toAbsolutePath()
+                    .normalize()));
     SourceMetadataScannerState.TypeInfo dollarSealed =
         SourceMetadataScanner.typeDeclarations(file).stream()
             .filter(t -> t.name().equals("A$B")).findFirst().orElseThrow();
@@ -6683,6 +6706,18 @@ final class WildcardSameCompilationUnitExtendsTest {
             .filter(t -> t.name().equals("Base")).findFirst().orElseThrow();
     WildcardBindingUniverse.ResolvedType resolved =
         new WildcardBindingUniverse.ResolvedType(file, "Base", base.start());
+    // Premise pin: the back-edge tail is javac-rejected (a CLASS-valued
+    // name on an interface's clause) — the kind gate's rejection is
+    // the designed fail-closed, never a scan failure's.
+    JavacSourceSymbolIndex c8Mirror = JavacSourceSymbolIndex.of(
+        probeScanner.context).orElseThrow();
+    Assertions.assertFalse(c8Mirror.errorCodesFor(
+            sourceRoot.resolve("demo/Top.java").toAbsolutePath().normalize())
+            .isEmpty(),
+        "premise: javac rejects the CU over the class-valued back edge;"
+            + " codes: " + c8Mirror.errorCodesFor(
+                sourceRoot.resolve("demo/Top.java").toAbsolutePath()
+                    .normalize()));
     java.lang.reflect.Method guard =
         WildcardBindingUniverse.class.getDeclaredMethod(
             "cyclicPairWithOccurrence", SourceMetadataScanner.class,

@@ -393,6 +393,11 @@ the suite-parallelism receipt for the twins' lane.
 - The K119 over-approximation (a genuine method sharing the owner's
   simple name declines) — decline direction, receipted on this issue,
   tracker #302.
+- The null/empty occurrence-chain fallback keeps the raw split: a
+  back-edge name matching the raw-fallback segment fails closed, but
+  an UNMATCHED one whose resolved tail is kind-compatible or
+  unresolved keeps the pre-fix not-cyclic — the degradation,
+  fail-open for that constructed-rendering shape.
 - The injection guard is unreachable dead code until #422 lands
   (textual extraction never emits `$`-names) — receipted at the site.
 - The permits-entry kept-raw disposition (site 3) — the join-aware fix

@@ -4705,9 +4705,10 @@ final class WildcardBindingUniverse {
     // name "A$B") no longer mis-segments to "B" and the direct cycle
     // is RECOVERED (fail-closed over the error-typed cyclic CU);
     // the null/empty chain keeps the raw-split fallback (a matching
-    // back-edge name then fails closed below; an UNMATCHED one keeps
-    // the pre-fix not-cyclic — the degradation, fail-open for that
-    // shape — the design's Residuals section carries it).
+    // back-edge name then fails closed below; an UNMATCHED one whose
+    // resolved tail is kind-compatible or unresolved keeps the
+    // pre-fix not-cyclic — the degradation, fail-open for that
+    // shape, carried in the design's Residuals section).
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
         declarationChain(scanner, file, level);
     String occurrenceSimpleName =
