@@ -78,7 +78,13 @@ GodClass pressure — Form A split like the ladder):
    semantics, reused not duplicated).
 2. No `@Target` use on the `@interface` → REJECTED-BINDING
    (decided-absent at the FACT level; a07/a08 — no sixth class).
-3. >1 `@Target` use (g18) → REJECTED-SHAPE.
+3. >1 `@Target` use (g18) → REJECTED-SHAPE. *(Amended at the
+   vr4/vr5 fix, 4c66d87b: the duplicate count keys on REAL-bound
+   uses — steps 3-4 merged so the per-use Target binding resolve
+   precedes the count; a namesake decoy beside the real Target never
+   fabricates a duplicate reject, and an unestablishable use
+   withholds the fact's uniqueness — the javadoc in
+   TargetUseValidator carries the authoritative order.)*
 4. The `Target` binding (use-explicit resolve) — RESOLVED-not-real,
    scan-decidable AMBIGUOUS, **or UNRESOLVED (decided-absent — t10,
    the DD's REJECTED-BINDING row)** → REJECTED-BINDING; UNPROVEN →
@@ -352,7 +358,7 @@ rows and the 77-row lane get their rows at RED_463_2a/2b.)
 | 32 fixtures authored + pinned-JDK receipts | src/test/resources/target-matrix/{g*,a*,vr*} | RECEIPTS_463 probe pass (exit+stderr verbatim in the commit message) | 32/32 compiled, receipts recorded, g13 exit-4 verbatim — fc9103eb |
 | parse-clean premise (g-reject trees survive) | — (probe over PermitsAstIndex.parse) | ParseCleanProbe under the pinned JDK, all 32 + cr11/cr12/cr30 | degraded=false for every g/a/vr; g18 uses=2, a04 uses=2, a07/a08 uses=0, cr12/cr30 degraded=true — fc9103eb |
 | RED named cells | TargetVerdictMatrixTest | mvn -Dtest=TargetVerdictMatrixTest | Tests run 14, Errors 14 (null stub) — e3b9a923 |
-| validator decision procedure (§1 steps 1-7) | TargetUseValidator.adjudicate + shapeOf/classify + elementVerdict | mvn -Dtest=TargetVerdictMatrixTest | Tests run 14, Failures 0, Errors 0 — GREEN_463_1 |
+| validator decision procedure (§1 steps 1-7) | TargetUseValidator.adjudicate + realTargetFact + elementVerdict, TargetArgumentList.walk (the Form A split relocated shapeOf/classify at ef7b8dff) | mvn -Dtest=TargetVerdictMatrixTest | Tests run 14, Failures 0, Errors 0 — GREEN_463_1; 115 cells green at 8f5fe79d |
 | resolveElement seam (§1.1) | TargetBindingResolver.resolveElement + qualifierBinding + memberThroughResolvedQualifier | vr1/vr2 named cells + mvn -Dtest=TargetBindingMatrixTest (the refactor's behavior-identity proof) | vr1/vr2 green; binding suite Tests run 272, Failures 0, Errors 0 — GREEN_463_1 |
 | unit-withhold gate (step 1) | TargetUseValidator via resolver unitWithhold (made package-visible, reused never re-derived) | cr12/cr30 named cells | green — GREEN_463_1 |
 | no-fact arm (step 2) | TargetUseValidator.adjudicate | a07/a08 agreeing rows (uses=0 probed) | green — e0a8c1f7 |
@@ -362,7 +368,7 @@ rows and the 77-row lane get their rows at RED_463_2a/2b.)
 | 77-row derived lane + own verdict table | TargetVerdictMatrixTest.derivedVerdictPin | mvn -Dtest=TargetVerdictMatrixTest | Tests run 112, Failures 0 (2 derivation-side RED rows receipted) — 071c20b7 |
 | five gates at own hash | Makefile lanes | make adapter-test / java-lint / adapter-coverage / supply-chain-scan / license-inventory | ALL exit 0 — EVIDENCE_463 |
 | ARM-PARITY on resolveElement's declines | this §8 + the EVIDENCE_463 commit message | the decline-census (below) | receipted — EVIDENCE_463 |
-| pre-push review topology | the fan-out + synthesis subagents | clean round over the cumulative diff | (fills before push) |
+| pre-push review topology | the fan-out + synthesis subagents | clean round over the cumulative diff | 4 areas + synthesis: production clean; §7 probes receipted; decline-family on #513 — 8f5fe79d |
 
 ARM-PARITY census (resolveElement is the decline-capable guard;
 its ONLY consumer today is the validator itself — the API is
@@ -391,4 +397,5 @@ non-PROVEN verdict RETAINS fail-closed at those future sites):
   no declined construct falls through to a wrong-but-definitive
   lane — the only definitive mint (PROVEN) requires every element
   RESOLVED-real with a TYPE_USE present.
-| pre-push review topology | the fan-out + synthesis subagents | clean round over the cumulative diff | (fills before push) |
+| pre-push review topology | the fan-out + synthesis subagents | clean round over the cumulative diff | 4 areas + synthesis: production clean; §7 probes receipted 8f5fe79d; 2 doc drifts amended; decline-family extensions on #513 — 8f5fe79d+ |
+| the g18 false-DEFINITE fix (OCR round 5) | TargetUseValidator.realTargetFact (binding-keyed duplicate count) | vr4/vr5 named cells + javac exit-0 receipts | RED 5a8c2128 → GREEN 4c66d87b, 115/115 green |
