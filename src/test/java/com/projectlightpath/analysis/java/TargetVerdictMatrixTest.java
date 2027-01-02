@@ -191,6 +191,33 @@ final class TargetVerdictMatrixTest {
         "a repeated element name", verdict("vr3", "p.Mark"));
   }
 
+  /**
+   * vr4: a real {@code @Target} beside a WALKED namesake decoy
+   * ({@code @p2.Target}, decided not-real) — legal Java (javac exit 0;
+   * applicability is the real Target's alone), so the verdict is the
+   * real use's PROVEN, never a false g18 duplicate reject. Pins the
+   * binding-keyed duplicate count (the false-DEFINITE fix, OCR round 5).
+   */
+  @Test
+  void vr4RealTargetBesideWalkedNamesakeIsProven() throws IOException {
+    assertVerdict("vr4", TargetUseValidator.VerdictClass.PROVEN,
+        "TYPE_USE-proven", verdict("vr4", "p.Mark"));
+  }
+
+  /**
+   * vr5: a real {@code @Target} beside a CLASSPATH-ONLY namesake decoy
+   * ({@code @p3.Target}, absent from the scan) — the decoy's binding is
+   * unestablishable, so the fact's uniqueness withholds: UNPROVEN-BINDING,
+   * the t09 abstain discipline (javac exit 0 with the decoy on the
+   * classpath — the scan-vs-javac divergence class).
+   */
+  @Test
+  void vr5RealTargetBesideUnwalkedNamesakeWithholds() throws IOException {
+    assertVerdict("vr5",
+        TargetUseValidator.VerdictClass.UNPROVEN_BINDING,
+        "unestablishable", verdict("vr5", "p.Mark"));
+  }
+
   /** cr11: the real qualified Target + the real MODULE member, no TYPE_USE — REJECTED-VALUE-SET. */
   @Test
   void cr11RealNonTypeUseConstantIsRejectedValueSet()
