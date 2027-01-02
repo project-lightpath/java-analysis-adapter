@@ -1,6 +1,9 @@
 package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -15,40 +18,35 @@ import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.api.parallel.Isolated;
 
 /**
- * The k421/k429/k430 RELOCATION arms — the degradation-layer pins whose
- * flag-on originals Phase B retires: with a USABLE mirror the three
- * cells' ADMIT arms fail flag-on (their pinned shapes ARE
- * non-compiling fixtures); on clamped lanes they kept passing through
- * the textual fall-through — that lane dependence is exactly why the
- * FrameworkEntrypointFactsTest originals are deleted and the pins live on HERE, under the
- * flag-off lane where the textual verdicts are the contract. The
- * remaining flag-off twins
- * (b2/b4/b5Off/b6Off) are LATER slices' cells and never join this file;
- * the c3/m2 flag-off twins ride 3b; d2-FlagOff rides 4 — never here.
+ * The flag-off lane: the relocated k421/k429/k430 degradation arms
+ * PLUS the b-family flag-off twins (b2/b4/b5Off/b6Off) and the
+ * save/restore sentinel — the pins of the textual-path verdicts a
+ * deployment that opts out of the javac mirror keeps byte-identically
+ * (byte-identity = no key gained, no fact lost). The c3/m2 flag-off
+ * twins ride 3b and d2 rides 4 — never here.
  *
  * <p>The suite's test methods run CONCURRENTLY (junit-platform.properties),
  * so a {@code flpath.java.symbolindex} flip is safe only inside an
  * {@code @Isolated} + {@code SAME_THREAD} class — the
  * Jep512LaunchProtocolFlagOffTest precedent; the flag-ON cells live in
  * FrameworkEntrypointFactsTest (b1/b5/b6/b7/b8/b8b/b8c/b9/b10/b11/
- * b12/b13/b14/b15/b16/b17/b18/b19/b20 + the m2 family; b3/m2c/m2d were
- * retired at the merge — the earned lift supersedes their interim
- * declines). The fixtures re-derive the
- * reference tree's relocated arms against main.
+ * b12/b13/b14/b15/b16/b17/b18/b19/b20 + the m2 family).
  *
  * <p>Flag hygiene: a FRESH root and context per cell, the property
  * saved and restored around the run ({@code JSSI.of} reads the
  * property per call; the arbiter memos are keyed per scanner
  * instance, so each cell's scanner is fresh too). The save/restore
- * is REAL — the incoming property value is captured in
- * {@code optOut()} and restored in {@code restoreFlag()}, never
- * cleared blindly (a {@code clearProperty} would destroy an
- * externally-set value the suite borrowed the flag from).
+ * mechanics are static helpers whose capture RETURNS to the caller:
+ * {@code optOut()} returns the incoming value, {@code restore}
+ * restores it verbatim (null clears, a set value is restored — never
+ * a blind clear). The lifecycle owns its capture; a test body never
+ * writes it. A single {@code @AfterEach} restores-then-checks: the
+ * flag reads its pre-test value after every cell.
  *
- * <p>All three cells are keep-behavior PINS (the k353c/WsQ precedent):
- * they pin TODAY's textual-path verdicts, which Phase B must
- * preserve byte-identically for flag-off deployments (the DD-001
- * accepted consequence). Expected PASS pre- and post-fix.
+ * <p>The snapshot fence composes trivially with this lane: flag-off
+ * there is no mirror, hence no compiled snapshot and no digest
+ * comparison — the textual capture IS the scan's view; the fence's
+ * disk-read parity governs the flag-ON lane only.
  */
 @Isolated
 @Execution(ExecutionMode.SAME_THREAD)
@@ -59,20 +57,41 @@ final class MirrorCompileErrorDegradationFlagOffTest {
   Path temp;
 
   private String incomingFlag;
+  private String preTestFlag;
 
-  @BeforeEach
-  void optOut() {
-    incomingFlag = System.getProperty(FLAG);
+  /** Returns the incoming value; the lifecycle owns its own capture. */
+  private static String optOut() {
+    String incoming = System.getProperty(FLAG);
     System.setProperty(FLAG, "false");
+    return incoming;
   }
 
-  @AfterEach
-  void restoreFlag() {
-    if (incomingFlag == null) {
+  /** Restores verbatim: null clears, a set value is restored. */
+  private static void restore(String incoming) {
+    if (incoming == null) {
       System.clearProperty(FLAG);
     } else {
-      System.setProperty(FLAG, incomingFlag);
+      System.setProperty(FLAG, incoming);
     }
+  }
+
+  @BeforeEach
+  void optOutBeforeEach() {
+    preTestFlag = System.getProperty(FLAG);
+    incomingFlag = optOut();
+  }
+
+  /**
+   * Restore-then-check: the flag reads its pre-test value after every
+   * cell. The check basis is the pre-test record, captured before the
+   * opt-out — a clobbered capture restores the wrong value and the
+   * check fires.
+   */
+  @AfterEach
+  void restoreAndCheck() {
+    restore(incomingFlag);
+    assertEquals(preTestFlag, System.getProperty(FLAG),
+        "the flag must read its pre-test value after every cell");
   }
 
   private static void write(Path root, String relative, String source)
@@ -80,6 +99,18 @@ final class MirrorCompileErrorDegradationFlagOffTest {
     Path path = root.resolve(relative);
     Files.createDirectories(path.getParent());
     Files.writeString(path, source);
+  }
+
+  /** Fixture-local jakarta stubs: the clean-premise cells compile against them. */
+  private static void writeJakartaStubs(Path root) throws IOException {
+    write(root, "jakarta/inject/Inject.java", """
+        package jakarta.inject;
+        public \u0040interface Inject { }
+        """);
+    write(root, "jakarta/enterprise/context/ApplicationScoped.java", """
+        package jakarta.enterprise.context;
+        public \u0040interface ApplicationScoped { }
+        """);
   }
 
   private SemanticCallFacts analyzeQuarkus(Path sourceRoot) {
@@ -107,6 +138,240 @@ final class MirrorCompileErrorDegradationFlagOffTest {
     return facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();
+  }
+
+  /**
+   * Flag-off: a COMPILED_ERRORS-shaped host (an undefined symbol beside
+   * the wildcard {@code @Inject}) MINTS through the TEXTUAL path — the
+   * flag-off twin of the flag-on wholesale decline. Byte-identical
+   * flag-off behavior: a deployment that opts out keeps today's
+   * admits.
+   */
+  @Test
+  void b2FlagOffErrorFileMintsThroughTheDegradationPath() throws IOException {
+    Path root = temp.resolve("quarkus-b2flag-off-degradation/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/WidgetB2.java", """
+        package demo;
+        public class WidgetB2 { }
+        """);
+    write(root, "demo/HostB2.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostB2 {
+          \u0040Inject WidgetB2 widget;
+          int broken() { return undefinedSymbol(); }
+        }
+        """);
+    SemanticCallFacts facts = analyzeQuarkus(root);
+    List<SemanticCallFacts.Fact> injections = injectionFacts(facts);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("HostB2#widget")).count(),
+        "flag-off: the mirror is absent — the textual degradation path "
+            + "ADMITs exactly as today (byte-identical flag-off "
+            + "behavior); facts: " + injections);
+  }
+
+  /**
+   * Flag-off: a javac-clean benign-escape host (legal JLS 3.3 escape
+   * spellings decoding to {@code aux} and {@code @Inject}) DECLINES —
+   * today's flag-off behavior, preserved exactly. The decline is
+   * over-determined across the textual arms, and the raw-escaped
+   * annotation never mints through the textual occurrence layer: the
+   * cell trips a text layer that starts DECODING escapes (the mint
+   * would fire and the count would flip to ADMIT).
+   */
+  @Test
+  void b4FlagOffEscapeGuardStaysArmed() throws IOException {
+    Path root = temp.resolve("quarkus-b4flag-off-escape-armed/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/WidgetB4.java", """
+        package demo;
+        public class WidgetB4 { }
+        """);
+    write(root, "demo/HostB4.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostB4 {
+          int \\u0061ux = 1;
+          \\u0040Inject WidgetB4 widget;
+        }
+        """);
+    write(root, "demo/HostB4Control.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostB4Control {
+          \u0040Inject WidgetB4 control;
+        }
+        """);
+    SemanticCallFacts facts = analyzeQuarkus(root);
+    List<SemanticCallFacts.Fact> injections = injectionFacts(facts);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("HostB4Control#control")).count(),
+        "control: the plain-spelling host MINTS — the scan is alive; the "
+            + "decline is the escape host's alone; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("HostB4#widget")).count(),
+        "flag-off: the benign-escape shape declines — today's "
+            + "flag-off behavior preserved byte-identically; a text "
+            + "layer that decodes the escapes would mint and flip "
+            + "this pin; facts: " + injections);
+  }
+
+  /**
+   * Flag-off: the escape battery's three hosts (escaped static-import
+   * spellings beside a RESOLVABLE holder that supplies only a FIELD
+   * named Inject) all decline — today's flag-off behavior, carried
+   * by the textual escape arms alone: decoded, each import resolves
+   * to a field import (a field never binds the type context), so no
+   * flag-independent arm vetoes. The cell trips a text layer that
+   * starts DECODING escapes — the imports resolve as written and the
+   * mints fire; the counts flip to ADMIT.
+   */
+  @Test
+  void b6OffEscapeBatteryDeclinesUnderTheTextualGuards() throws IOException {
+    Path root = temp.resolve("quarkus-b6off-escape-battery/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/WidgetB6.java", """
+        package demo;
+        public class WidgetB6 { }
+        """);
+    write(root, "demo/Host368c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Outer.\\u0049nject;
+        \u0040ApplicationScoped
+        public class Host368c {
+          \u0040Inject WidgetB6 widget;
+        }
+        """);
+    write(root, "demo/Host369c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \\u0069mport static x.Outer.Inject;
+        \u0040ApplicationScoped
+        public class Host369c {
+          \u0040Inject WidgetB6 widget;
+        }
+        """);
+    write(root, "demo/Host370c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Outer.\\u002f\\u002ac\\u002a\\u002fInject;
+        \u0040ApplicationScoped
+        public class Host370c {
+          \u0040Inject WidgetB6 widget;
+        }
+        """);
+    write(root, "x/Outer.java", """
+        package x;
+        public class Outer {
+          public static final Object Inject = null;
+        }
+        """);
+    write(root, "demo/HostB6Control.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostB6Control {
+          \u0040Inject WidgetB6 control;
+        }
+        """);
+    SemanticCallFacts facts = analyzeQuarkus(root);
+    List<SemanticCallFacts.Fact> injections = injectionFacts(facts);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("HostB6Control#control")).count(),
+        "control: the plain-spelling host MINTS — the scan is alive; the "
+            + "declines are the escape hosts' alone; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host368c#")
+                || item.caller().contains("Host369c#")
+                || item.caller().contains("Host370c#")).count(),
+        "flag-off: the escape battery declines — today's flag-off "
+            + "behavior; a text layer that decodes the escapes would "
+            + "mint and flip this pin; facts: " + injections);
+  }
+
+  /**
+   * Flag-off: the rendered facts JSON carries the minted injection
+   * fact AND keeps the {@code javacCompileErrorDegradedFiles} key
+   * ABSENT — byte-identity's two halves: no key gained, no fact
+   * lost. No mirror exists, so no degradation rows can render.
+   */
+  @Test
+  void b5OffNoDegradationRowsWithoutTheMirror() throws IOException {
+    Path root = temp.resolve("quarkus-b5off-no-rows/src/main/java");
+    writeJakartaStubs(root);
+    write(root, "demo/WidgetB5.java", """
+        package demo;
+        public class WidgetB5 { }
+        """);
+    write(root, "demo/HostB5.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class HostB5 {
+          \u0040Inject WidgetB5 widget;
+          int broken() { return undefinedSymbol(); }
+        }
+        """);
+    SemanticCallFacts facts = analyzeQuarkus(root);
+    assertTrue(facts.diagnostics().stream()
+            .noneMatch(diagnostic -> diagnostic.code().equals("javac_compile_error_degraded")),
+        "flag-off: no mirror, no degradation rows — the scan-global diagnostics "
+            + "channel carries no degradation code either; diagnostics: "
+            + facts.diagnostics());
+    Path out = temp.resolve("b5off-out/b5off.json");
+    Files.createDirectories(out.getParent());
+    SemanticCallFactsJsonWriter.write(facts, null, out);
+    String json = Files.readString(out);
+    assertTrue(json.contains("HostB5#widget"),
+        "flag-off: the minted injection fact stays in the rendered JSON "
+            + "— the no-fact-lost half; json head: "
+            + json.substring(0, Math.min(400, json.length())));
+    assertFalse(json.contains("javacCompileErrorDegradedFiles"),
+        "flag-off: no mirror, no degradation rows — the section key "
+            + "stays ABSENT; json head: "
+            + json.substring(0, Math.min(400, json.length())));
+  }
+
+  /**
+   * The opt-out save/restore round-trips the incoming value: an
+   * originally-absent flag stays absent (never the literal "null",
+   * never a stray "false"), and a planted non-null value survives
+   * opt-out and restore verbatim. The planted-value arm runs LAST so
+   * the test body ENDS with the flag carrying the sentinel — a
+   * capture-clobbering deviation restores the wrong value and the
+   * restore-then-check fires. Drives the same static
+   * helpers the lifecycle methods use; the lifecycle's own capture
+   * is never touched, so the post-cell check proves no leak.
+   */
+  @Test
+  void flagOptOutSaveRestoreRoundTripsTheIncomingValue() {
+    System.clearProperty(FLAG);
+    String nullCapture = optOut();
+    assertNull(nullCapture, "an absent flag captures null");
+    assertEquals("false", System.getProperty(FLAG), "the opt-out is live");
+    restore(nullCapture);
+    assertNull(System.getProperty(FLAG), "restore clears — never a literal, never a stray");
+    System.setProperty(FLAG, "sentinel-421");
+    String planted = optOut();
+    assertEquals("sentinel-421", planted, "opt-out returns the planted incoming");
+    assertEquals("false", System.getProperty(FLAG), "the opt-out is live");
+    restore(planted);
+    assertEquals("sentinel-421", System.getProperty(FLAG),
+        "restore returns the planted value verbatim");
   }
 
   /**

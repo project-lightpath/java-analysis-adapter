@@ -180,9 +180,23 @@ Placement section carries the same ruling. Helper reuse
      ignored) → the mirror runs flag-on → b2's admit dies to the
      wholesale decline; b5Off's key renders. Named defect: the lane
      consults a mirror it must not build.
-   - b4, b6Off: the always-run `unicodeEscapePresent` conjunct
-     neutralized → the declines flip to admits. Named defect: the
-     escape guard goes silent on the degradation lane.
+   - b4, b6Off: OVER-DETERMINED (empirically corrected at EVIDENCE):
+     single, pair, and triple neutralizations of the textual escape
+     guards (unicodeEscapePresent; +unicodeEscapeOutsideImports;
+     +unterminatedRelevantImportPresent) all leave the cells green —
+     the declines ride the flag-independent arms (the AST-backed
+     static-import parse; b4's raw-escaped annotation never mints
+     through the textual occurrence layer). Named defect, corrected:
+     the cells trip textual escape-decoding creep — a future
+     text-layer change that decodes escapes mints the raw-escaped
+     annotation and the count flips to ADMIT. CR round 1 sharpened b6Off:
+     the fixture's holder is now RESOLVABLE (a field named Inject) —
+     decoded, the hosts' imports resolve as field imports, so the
+     escape arms alone carry the declines; the
+     unicodeEscapePresent-neutralization stash-run flips the baseline
+     assert (expected 0, was 3) — b6Off is single-arm discriminating.
+     b4 keeps the over-determined form (its raw-escaped annotation
+     never mints; the same decoding creep is its tripwire).
    - ScannerFree: the adapter ternary removed (unconditional
      `files(context)`) → the CACHE reflection assert fires — the
      enabled pin makes the stash-run discriminate under ANY
