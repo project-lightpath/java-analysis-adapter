@@ -4707,7 +4707,7 @@ final class WildcardBindingUniverse {
     // the null/empty chain keeps the raw-split fallback (a matching
     // back-edge name then fails closed below; an UNMATCHED one keeps
     // the pre-fix not-cyclic — the degradation, fail-open for that
-    // shape, receipted in the design's residual).
+    // shape — the design's Residuals section carries it).
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
         declarationChain(scanner, file, level);
     String occurrenceSimpleName =
