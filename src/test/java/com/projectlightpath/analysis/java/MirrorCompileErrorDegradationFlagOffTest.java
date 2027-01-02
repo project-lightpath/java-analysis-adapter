@@ -176,10 +176,12 @@ final class MirrorCompileErrorDegradationFlagOffTest {
 
   /**
    * Flag-off: a javac-clean benign-escape host (legal JLS 3.3 escape
-   * spellings decoding to {@code aux} and {@code @Inject}) DECLINES
-   * through the ARMED textual escape guard — without a mirror the
-   * earned lift never fires, so the decline is today's flag-off
-   * behavior, preserved exactly.
+   * spellings decoding to {@code aux} and {@code @Inject}) DECLINES —
+   * today's flag-off behavior, preserved exactly. The decline is
+   * over-determined across the textual arms, and the raw-escaped
+   * annotation never mints through the textual occurrence layer: the
+   * cell trips a text layer that starts DECODING escapes (the mint
+   * would fire and the count would flip to ADMIT).
    */
   @Test
   void b4FlagOffEscapeGuardStaysArmed() throws IOException {
@@ -216,16 +218,19 @@ final class MirrorCompileErrorDegradationFlagOffTest {
             + "decline is the escape host's alone; facts: " + injections);
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("HostB4#widget")).count(),
-        "flag-off: the escape fail-closed guard stays ARMED in "
-            + "degradation — the benign-escape decline is today's "
-            + "flag-off behavior, preserved byte-identically; facts: "
-            + injections);
+        "flag-off: the benign-escape shape declines — today's "
+            + "flag-off behavior preserved byte-identically; a text "
+            + "layer that decodes the escapes would mint and flip "
+            + "this pin; facts: " + injections);
   }
 
   /**
    * Flag-off: the escape battery's three hosts (escaped static-import
-   * spellings) ALL decline under the armed textual guards — the
-   * guards own the verdicts on the degradation lane.
+   * spellings) ALL decline — today's flag-off behavior. The declines
+   * ride the flag-independent arms (the AST-backed static-import
+   * parse among them): the cell trips a text layer that starts
+   * DECODING escapes (the mints would fire and the counts would
+   * flip).
    */
   @Test
   void b6OffEscapeBatteryDeclinesUnderTheTextualGuards() throws IOException {
@@ -284,8 +289,9 @@ final class MirrorCompileErrorDegradationFlagOffTest {
             .filter(item -> item.caller().contains("Host368c#")
                 || item.caller().contains("Host369c#")
                 || item.caller().contains("Host370c#")).count(),
-        "flag-off: the armed textual guards own the escape-battery "
-            + "declines in degradation; facts: " + injections);
+        "flag-off: the escape battery declines — today's flag-off "
+            + "behavior; a text layer that decodes the escapes would "
+            + "mint and flip this pin; facts: " + injections);
   }
 
   /**
