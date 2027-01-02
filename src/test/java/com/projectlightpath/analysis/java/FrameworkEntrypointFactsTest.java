@@ -22780,6 +22780,10 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k375ImplicitlyStaticMemberEnumShadowsTheWildcard() throws IOException {
     Path root = quarkusRoot("quarkus-k375/src/main/java");
+    // The in-scan stubs (lane-uniformity): the fixture is legal Java
+    // except the jakarta gap — clean, the decline must come from the
+    // enum shadow, never the compile-errors channel.
+    writeJakartaStubs(root);
     write(root, "x/Holder.java", """
         package x;
         public class Holder {
