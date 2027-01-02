@@ -20844,6 +20844,91 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K203 (the staticImportShadows harness, the TYPE-form arm):
+   * {@code import static x.Outer203.Inject;} imports the TYPE Inject
+   * (a single-static import of a member type, JLS 7.5.3/6.4.1) — it
+   * shadows the on-demand import, and the simple {@code @Inject} DECLINES.
+   * The dedicated probe in MintArbitration (the single-static fold —
+   * extractImportedNames itself has no static exclusion and can capture
+   * a keyword-led body on the degradation lane; the facts lane filters
+   * static imports) carries the family's inter-segment
+   * {@code \s*\.\s*} alternation, so the SPACED spelling declines too.
+   */
+  @Test
+  void k203SingleStaticTypeFormImportDeclines() throws IOException {
+    Path root = quarkusRoot("quarkus-k203/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
+    write(root, "x/Outer203.java", """
+        package x;
+        public class Outer203 {
+          public static @interface Inject { }
+        }
+        """);
+    write(root, "demo/Widget203.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget203 { }
+        """);
+    write(root, "demo/Host203.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Outer203.Inject;
+        \u0040ApplicationScoped
+        public class Host203 {
+          \u0040Inject Widget203 widget;
+        }
+        """);
+    write(root, "demo/SpacedHost203.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x . Outer203 . Inject ;
+        \u0040ApplicationScoped
+        public class SpacedHost203 {
+          \u0040Inject Widget203 widget;
+        }
+        """);
+    write(root, "demo/Control203.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Control203 {
+          \u0040Inject Widget203 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.Host203#widget"))
+            .count(),
+        "the single-static TYPE-form import shadows the on-demand import "
+            + "(JLS 6.4.1) — the simple @Inject declines; facts: "
+            + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("demo.SpacedHost203#widget"))
+            .count(),
+        "the SPACED single-static TYPE-form spelling (import static x . "
+            + "Outer203 . Inject ;) is legal Java and declines exactly "
+            + "like the compact form (the family's inter-segment "
+            + "alternation — REVIEW_302_3 finding 3); facts: "
+            + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("demo.Control203#widget"))
+            .count(),
+        "the control (no static import) still admits — the arbiter is "
+            + "healthy and the zeros above are the veto's, never a "
+            + "failed scan or a total-veto path; facts: " + injections);
+  }
+
+  /**
    * K203b (#302 D1 — conjunct (f)): a FOREIGN single-type import of the
    * simple name (`import other.Inject;`) provably wins the binding over
    * the on-demand import (JLS 6.4.1) — the wildcard-bound simple
@@ -20883,6 +20968,145 @@ final class FrameworkEntrypointFactsTest {
         "the foreign single-type import provably wins the binding (JLS "
             + "6.4.1: single-type beats on-demand) — the wildcard-bound "
             + "simple @Inject declines; facts: " + injections);
+  }
+
+  /**
+   * The {@code staticImportShadows} HARNESS: consults the seam this
+   * tree publishes — {@code MintArbitration.staticImportShadowsSimpleName},
+   * whose tri-state fold ({@code staticImportTriState}) maps BOTH the
+   * PROVEN type form and the UNRESOLVED holder to a veto — so any
+   * downstream slice consuming MintArbitration inherits PINNED
+   * semantics, not just the end-to-end cells' outcomes. (The boolean
+   * {@code holderMemberTypeCanBind} seam this harness's reference
+   * shape named was superseded by the tri-state; the transplant
+   * follows the current seam.)
+   */
+  private boolean staticImportShadows(Path sourceRoot, String typeName) {
+    SourceMetadataScanner scanner =
+        scannerFor(sourceRoot, "quarkus-static-import-shadows", 21);
+    return scanner.files().stream()
+        .filter(file -> file.typeName().equals(typeName))
+        .findFirst()
+        .map(file -> MintArbitration.staticImportShadowsSimpleName(
+            scanner, file, "Inject"))
+        .orElseThrow(() -> new AssertionError("file not scanned: " + typeName));
+  }
+
+  /**
+   * K203u (the harness's unit pin, its own root per K191): the
+   * published seam's per-form semantics, asserted directly — the
+   * member-static form (imports the NAME REGION, JLS 7.5.3) and the
+   * on-demand-static form (JLS 6.4.1: never shadows) do NOT shadow;
+   * the TYPE-form with an UNRESOLVED holder (compact AND spaced —
+   * textually indistinguishable from the type form, the
+   * decline-direction residual) and the RESOLVED holder declaring the
+   * member type (the PROVEN form — the tri-state's TRUE branch,
+   * asserted directly because the boolean seam folds TRUE and
+   * unresolved identically) DO shadow; the RESOLVED holder with a
+   * FIELD named Inject (JLS 6.5.2: a field import never binds the
+   * type context) does NOT shadow — the k210 semantics at unit level.
+   */
+  @Test
+  void k203uUnitPinsStaticImportShadowsHarness() throws IOException {
+    Path memberStatic = quarkusRoot("quarkus-k203u-member/src/main/java");
+    write(memberStatic, "x/Inject.java", """
+        package x;
+        public class Inject {
+          public static final String REGION = "r";
+        }
+        """);
+    write(memberStatic, "demo/Host.java", """
+        package demo;
+        import static x.Inject.REGION;
+        public class Host { }
+        """);
+    assertFalse(staticImportShadows(memberStatic, "demo.Host"),
+        "the member-static form imports the NAME REGION — it never "
+            + "shadows the type name (the k202 unit pin)");
+
+    Path onDemandStatic = quarkusRoot("quarkus-k203u-ondemand/src/main/java");
+    write(onDemandStatic, "x/Inject.java", """
+        package x;
+        public class Inject {
+          public static final String REGION = "r";
+        }
+        """);
+    write(onDemandStatic, "demo/Host.java", """
+        package demo;
+        import static x.Inject.*;
+        public class Host { }
+        """);
+    assertFalse(staticImportShadows(onDemandStatic, "demo.Host"),
+        "the on-demand-static form never shadows (JLS 6.4.1 — the "
+            + "k202b unit pin)");
+
+    Path typeForm = quarkusRoot("quarkus-k203u-type/src/main/java");
+    write(typeForm, "demo/Host.java", """
+        package demo;
+        import static x.Outer.Inject;
+        public class Host { }
+        """);
+    assertTrue(staticImportShadows(typeForm, "demo.Host"),
+        "the TYPE-form single-static import shadows (the k203 unit "
+            + "pin; the holder is UNRESOLVED — textually "
+            + "indistinguishable from the type form, the receipted "
+            + "decline-direction residual)");
+
+    Path typeFormResolved = quarkusRoot(
+        "quarkus-k203u-type-resolved/src/main/java");
+    write(typeFormResolved, "x/Outer.java", """
+        package x;
+        public class Outer {
+          public static class Inject { }
+        }
+        """);
+    write(typeFormResolved, "demo/Host.java", """
+        package demo;
+        import static x.Outer.Inject;
+        public class Host { }
+        """);
+    SourceMetadataScanner resolvedScanner = scannerFor(
+        typeFormResolved, "quarkus-k203u-type-resolved", 21);
+    SourceMetadataScannerState.SourceFile resolvedHost =
+        resolvedScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.Host"))
+            .findFirst().orElseThrow();
+    assertEquals(Boolean.TRUE, MintArbitration.staticImportTriState(
+            resolvedScanner, resolvedHost, "Inject"),
+        "the RESOLVED holder declaring the member type is the PROVEN "
+            + "type form — the tri-state's TRUE branch (the k203 "
+            + "end-to-end shape at unit level; the boolean seam folds "
+            + "TRUE and the unresolved holder identically, so only "
+            + "this assertion discriminates the branches)");
+
+    Path spaced = quarkusRoot("quarkus-k203u-spaced/src/main/java");
+    write(spaced, "demo/Host.java", """
+        package demo;
+        import static x . Outer . Inject ;
+        public class Host { }
+        """);
+    assertTrue(staticImportShadows(spaced, "demo.Host"),
+        "the SPACED TYPE form shadows exactly like the compact one "
+            + "(REVIEW_302_3 finding 3 — the family's inter-segment "
+            + "alternation)");
+
+    Path fieldForm = quarkusRoot("quarkus-k203u-field/src/main/java");
+    write(fieldForm, "x/Fields.java", """
+        package x;
+        public class Fields {
+          public static final Object Inject = null;
+        }
+        """);
+    write(fieldForm, "demo/Host.java", """
+        package demo;
+        import static x.Fields.Inject;
+        public class Host { }
+        """);
+    assertFalse(staticImportShadows(fieldForm, "demo.Host"),
+        "the RESOLVED holder with a FIELD named Inject is the field "
+            + "form — a field import never binds the type context (JLS "
+            + "6.5.2; the k210 semantics at unit level: it does not "
+            + "veto)");
   }
 
   /**
@@ -21429,6 +21653,251 @@ final class FrameworkEntrypointFactsTest {
         "positive control: the wildcard @Inject point itself mints "
             + "(the no-ResourceDefault assertion above is not vacuous); "
             + "facts: " + injections);
+  }
+
+  /**
+   * K346: non-ASCII identifiers are
+   * visible to BOTH import vetoes — {@code import café.Inject;} and
+   * {@code import static café.Outer346.Inject;} each bind the simple
+   * {@code @Inject} to a foreign annotation and the wildcard admit DECLINES
+   * (no false DEFINITE). Control: the same shape without the foreign
+   * import admits.
+   */
+  @Test
+  void k346NonAsciiImportsShadowTheWildcardAdmit() throws IOException {
+    Path root = quarkusRoot("quarkus-k346/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
+    write(root, "demo/Widget346.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget346 { }
+        """);
+    write(root, "café/Inject.java", """
+        package café;
+        public \u0040interface Inject { }
+        """);
+    write(root, "café/Outer346.java", """
+        package café;
+        public class Outer346 {
+          public static \u0040interface Inject { }
+        }
+        """);
+    write(root, "demo/SingleImport346.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import café.Inject;
+        \u0040ApplicationScoped
+        public class SingleImport346 {
+          \u0040Inject Widget346 widget;
+        }
+        """);
+    write(root, "demo/StaticImport346.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static café.Outer346.Inject;
+        \u0040ApplicationScoped
+        public class StaticImport346 {
+          \u0040Inject Widget346 widget;
+        }
+        """);
+    write(root, "demo/Control346.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Control346 {
+          \u0040Inject Widget346 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("SingleImport346#widget")).count(),
+        "import café.Inject; binds @Inject to the foreign annotation "
+            + "— the wildcard admit declines; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("StaticImport346#widget")).count(),
+        "import static café.Outer346.Inject; binds @Inject to the "
+            + "foreign member annotation — the wildcard admit declines; "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Control346#widget")).count(),
+        "the control (no foreign import) still admits — the fixture "
+            + "shape mints absent the shadow; facts: " + injections);
+  }
+
+  /**
+   * K347 (the parser-limit fail-closed, under the forward-token
+   * scan): compact and SPACED dot runs alike are RECOGNIZED (a compact
+   * single-static import with 65 {@code .b} segments — 66 dots, past
+   * the removed {0,64} repetition bound — vetoes via its unresolved
+   * holder; a spaced ordinary import with 200 {@code " . c"} segments
+   * — 201 dots — declines via the explicit-foreign conjunct), and only
+   * a genuinely MALFORMED line (empty segment, dangling dot) is
+   * dropped — never proof the marker is unshadowed: the
+   * unparsedImportMentions guard declines the admit (the
+   * dot-out-of-TAIL pattern shape keeps the failing match linear).
+   */
+  @Test
+  void k347ParserLimitsFailClosedOnRelevantImports() throws IOException {
+    Path root = quarkusRoot("quarkus-k347/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
+    write(root, "demo/Widget347.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        \u0040ApplicationScoped
+        public class Widget347 { }
+        """);
+    // 65 `.b` segments (66 dots — two past the removed {0,64} bound):
+    // recognized by the forward token scan — one repetition per
+    // segment, UNBOUNDED; its unresolved holder vetoes the wildcard
+    // admit, and the helper-level pin below proves the RECOGNITION
+    // (fails if the parser ever drops the line back to the
+    // fail-closed guard).
+    write(root, "demo/Dots347.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static a%s.Inject;
+        \u0040ApplicationScoped
+        public class Dots347 {
+          \u0040Inject Widget347 widget;
+        }
+        """.formatted(".b".repeat(65)));
+    // 200 spaced `. c` segments (201 dots): also recognized by the
+    // forward token scan — the foreign explicit binding declines the
+    // admit directly.
+    write(root, "demo/Spaced347.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import a%s.Inject;
+        \u0040ApplicationScoped
+        public class Spaced347 {
+          \u0040Inject Widget347 widget;
+        }
+        """.formatted(" . c".repeat(200)));
+    // MALFORMED body (empty segment): genuinely dropped by the well-formed
+    // parsers — the decline is fail-closed on TWO lanes, with the
+    // malformed-visibility retain SUBSUMING here: the retain (TL06) feeds
+    // the raw entry to importedTypes so the explicit-foreign conjunct
+    // declines, and the unparsedImportMentions guard vetoes on the same
+    // dropped line (probed: removing the guard alone flips nothing on
+    // this arm — the retain's decline suffices; the guard's OWN pin is
+    // k357u's, never this arm's).
+    write(root, "demo/Malformed347.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import a..Inject;
+        \u0040ApplicationScoped
+        public class Malformed347 {
+          \u0040Inject Widget347 widget;
+        }
+        """);
+    // Pins-nothing control: a CLEAN import set must still admit — the
+    // guard fires only on a DROPPED relevant line, never on every file.
+    write(root, "demo/Control347.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class Control347 {
+          \u0040Inject Widget347 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Dots347#widget")).count(),
+        "a 66-dot compact single-static import (65 .b segments) is "
+            + "recognized and its unresolved holder vetoes the "
+            + "wildcard admit; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Spaced347#widget")).count(),
+        "a 201-dot spaced foreign single-type import (200 . c "
+            + "segments) is RECOGNIZED by the forward token scan — "
+            + "its explicit foreign binding declines the wildcard "
+            + "admit; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Malformed347#widget")).count(),
+        "a genuinely MALFORMED relevant import declines fail-closed — "
+            + "the malformed-visibility retain feeds the raw entry to "
+            + "importedTypes and the explicit-foreign conjunct declines "
+            + "(probed: removing the unparsed guard alone flips nothing "
+            + "on this arm, so the retain SUFFICES here; the guard's own "
+            + "pin is k357u's) — never proof the marker is unshadowed; "
+            + "facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Control347#widget")).count(),
+        "pins-nothing control: a CLEAN import set admits — the guard "
+            + "fires only on a dropped relevant line; facts: "
+            + injections);
+    // The parser-level pins: the scanner re-scans the fixture root
+    // (the parse lane is release-independent; only the compile mirror
+    // clamps).
+    SourceMetadataScanner scanner = scannerFor(
+        root, "quarkus-k347-pins", 21);
+    SourceMetadataScannerState.SourceFile dots = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("Dots347.java"))
+        .findFirst().orElseThrow();
+    // The recognition pin at the FACTS layer: a parser regression that
+    // converts the long static import into an error sentinel satisfies
+    // the boolean seam's sentinel tail below without any recognized
+    // import, so recognition is pinned here on the parsed fact itself
+    // (non-sentinel, complete name).
+    java.util.List<PermitsAstIndex.ImportFact> dotsFacts =
+        SourceMetadataScannerFileExtracts.importFacts(dots);
+    assertNotNull(dotsFacts, "the facts lane is present (index used and "
+        + "coverage met — a null here is the index or a coverage "
+        + "dropout, never an absent parse)");
+    assertEquals(1, dotsFacts.stream()
+            .filter(fact -> !fact.errorSentinel() && fact.staticImport()
+                && !fact.onDemand()
+                && fact.qualifiedName()
+                    .equals("a" + ".b".repeat(65) + ".Inject"))
+            .count(),
+        "the 66-dot compact static import is RECOGNIZED with its "
+            + "complete name — a sentinel conversion fails this count "
+            + "(a dropout failed the lane assertion above)");
+    assertTrue(MintArbitration.staticImportShadowsSimpleName(
+            scanner, dots, "Inject"),
+        "the import's UNRESOLVED holder vetoes the wildcard admit — "
+            + "the shadow-verdict fold itself (separate from the "
+            + "recognition pin above; never a proven shadow: unresolved "
+            + "is textually indistinguishable from the type form)");
+    SourceMetadataScannerState.SourceFile spaced = scanner.files().stream()
+        .filter(f -> f.path().getFileName().toString().equals("Spaced347.java"))
+        .findFirst().orElseThrow();
+    assertFalse(MintArbitration.staticImportShadowsSimpleName(
+            scanner, spaced, "Inject"),
+        "the 201-dot spaced ORDINARY import (200 . c segments) is not "
+            + "a static import — "
+            + "the static probe stays false (recognized by "
+            + "extractImportedNames, declined via the explicit-foreign "
+            + "conjunct)");
+    // The parser-RECOGNITION pin at the importedTypes layer — if the
+    // forward token scan ever DROPS the line, the fact-count
+    // assertions above still pass (the unparsed-import guard declines;
+    // the static probe stays false), so only this assertion
+    // discriminates.
+    assertEquals(List.of("a" + ".c".repeat(200) + ".Inject"),
+        SourceMetadataScannerTextLayer06.importedTypes("Inject", spaced),
+        "the parser RECOGNIZES the 201-dot spaced ordinary import — "
+            + "importedTypes carries the full normalized name");
   }
 
   /**
@@ -25693,6 +26162,93 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K352: the wildcard-path arbiter never mints a NESTED CONSTRUCTOR
+   * as a method injection point — a constructor-shaped declaration
+   * whose name equals its INNERMOST owner's simple name is declined
+   * on the wildcard branch. Controls (inlined arms of THIS test, not
+   * separate cells): a genuine nested method still mints through the
+   * wildcard arbiter (the setValue arm); the REGISTRY path mints the
+   * nested constructor unchanged, exactly once (the Inner352c arm —
+   * the registry keep-behavior control). The nested classes carry
+   * {@code @ApplicationScoped} so the member gate's owner evidence is
+   * satisfied — the mint decision under test is the arbiter's, not
+   * the gate's.
+   */
+  @Test
+  void k352WildcardAdmitDeclinesNestedConstructorShapes() throws IOException {
+    Path root = quarkusRoot("quarkus-k352/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
+    write(root, "demo/Gadget352.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Gadget352 { }
+        """);
+    write(root, "demo/Outer352.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        public class Outer352 {
+          @ApplicationScoped
+          public static class Inner352 {
+            @Inject public Inner352(Gadget352 value) { }
+            @Inject void setValue(Gadget352 value) { }
+          }
+        }
+        """);
+    write(root, "demo/Outer352c.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.Inject;
+        public class Outer352c {
+          @ApplicationScoped
+          public static class Inner352c {
+            @Inject public Inner352c(Gadget352 value) { }
+          }
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Inner352#Inner352")).count(),
+        "a NESTED constructor shape is never minted as a method "
+            + "injection point through the wildcard arbiter; facts: "
+            + injections);
+    // BOTH caller forms rejected — a future constructor mint that
+    // renders <init> must not slip past the method-shaped zero-count
+    // above.
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Inner352#<init>")).count(),
+        "the NESTED constructor shape is never minted under the "
+            + "<init> caller form either; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Inner352#setValue")).count(),
+        "a genuine nested METHOD still mints through the wildcard "
+            + "arbiter; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Inner352c#Inner352c")).count(),
+        "the REGISTRY path mints the nested constructor unchanged, "
+            + "exactly once (explicit import; the K119 registry-only "
+            + "ruling and the round-1 k345 double-mint receipt). A "
+            + "second Inner352c#Inner352c fact is the double-mint "
+            + "regression this exact count catches. #340 CR3 probe "
+            + "receipt (thread 4982254453): a nested class has NO "
+            + "`<init>`-shaped fact today — the mint keys on "
+            + "file.simpleTypeName() — so the bot's `#<init>` assertion "
+            + "cannot pass without the nested-constructor mint "
+            + "extension (the receipted latent defect); ESCALATED to "
+            + "the owner, not built mid-round — re-ruled 2027-01-01: "
+            + "the <init> zero-count above stays as the TRIPWIRE, the "
+            + "extension stays out of v1.0 (PLAN-354 §6 Q4); facts: "
+            + injections);
+  }
+
+  /**
    * A same-package TOP-LEVEL {@code Produces} declaration in ANOTHER
    * selected compilation unit shadows the on-demand CDI wildcard
    * (JLS 6.4.1) — a simple {@code @Produces} in the package binds to
@@ -26019,6 +26575,187 @@ final class FrameworkEntrypointFactsTest {
   }
 
   /**
+   * K356 (the static-import member-kind resolution's access/static
+   * arithmetic): a member type IMMEDIATELY owned by an interface is
+   * implicitly public (JLS §9); a protected member type is accessible
+   * within the declaring package (JLS 6.6.1); a nested ANNOTATION
+   * interface is implicitly static (JLS §9) with no static token. Each
+   * arms the single-static TYPE-form veto; the cross-package
+   * package-private control stays inaccessible (the field-form
+   * reading, the k350 family). The CONTESTED shapes compile-probe exit
+   * 0 twice: the Temurin 17.0.21.1 scratch probe compiles the FULL
+   * fixture set, and the in-tree arm below pins the three contested
+   * shapes minimally (the doubly-named holder, the annotation-position
+   * use, the cross-package bare import) with no classpath dependency.
+   * The single-static import of a FIELD never binds the type context
+   * (JLS 6.5.2), so the annotation position resolves through the
+   * on-demand supply on the cross-package host.
+   */
+  @Test
+  void k356ImplicitAccessAndStaticArmTheStaticVeto() throws IOException {
+    Path root = quarkusRoot("quarkus-k356/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
+    write(root, "demo/Widget356.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Widget356 { }
+        """);
+    write(root, "x/Holder356.java", """
+        package x;
+        public interface Holder356 {
+          @interface Inject { }
+        }
+        """);
+    write(root, "x/Holder356s.java", """
+        package x;
+        public class Holder356s {
+          public @interface Inject { }
+        }
+        """);
+    write(root, "demo/Host356.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder356.Inject;
+        @ApplicationScoped
+        public class Host356 {
+          @Inject Widget356 widget;
+        }
+        """);
+    write(root, "demo/Host356s.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static x.Holder356s.Inject;
+        @ApplicationScoped
+        public class Host356s {
+          @Inject Widget356 widget;
+        }
+        """);
+    write(root, "p/Holder356p.java", """
+        package p;
+        public class Holder356p {
+          protected static @interface Inject { }
+          public static int Inject = 1;
+        }
+        """);
+    write(root, "p/Host356p.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static p.Holder356p.Inject;
+        @ApplicationScoped
+        public class Host356p {
+          @Inject Host356pValue widget;
+        }
+        """);
+    write(root, "p/Host356pValue.java", """
+        package p;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Host356pValue { }
+        """);
+    write(root, "demo/Host356n.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        import static p.Holder356p.Inject;
+        @ApplicationScoped
+        public class Host356n {
+          @Inject Widget356 widget;
+        }
+        """);
+    SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host356#widget")).count(),
+        "an INTERFACE-owned member type is implicitly public (JLS §9) — "
+            + "the single-static import binds it and vetoes the "
+            + "wildcard admit; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host356s#widget")).count(),
+        "a class-owned nested ANNOTATION interface is implicitly "
+            + "static (JLS §9) without a static token — the import "
+            + "binds it and vetoes; facts: " + injections);
+    assertEquals(0, injections.stream()
+            .filter(item -> item.caller().contains("Host356p#widget")).count(),
+        "a protected member type is accessible within the declaring "
+            + "package (JLS 6.6.1) — same-package import binds it and "
+            + "vetoes; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("Host356n#widget")).count(),
+        "the CROSS-PACKAGE control stays inaccessible — the import "
+            + "binds the accessible FIELD (added #340 CR4, thread "
+            + "4983002817: without it the fixture names no accessible "
+            + "member from demo and the field-form reading went "
+            + "unexercised), never the protected type; the admit "
+            + "survives (the k350 family twin); facts: " + injections);
+    // The in-tree compile probe (the terminal refutation of the
+    // recurring "javac rejects this shape" review claim), on a MINIMAL
+    // shape set that isolates the contested claims with NO classpath
+    // dependency (no annotations, no jakarta stubs, no implicit
+    // sourcepath — any failure is the contested shape itself; the full
+    // fixture set's compile receipt is the Temurin 17.0.21.1 scratch
+    // probe): (1) a holder declaring BOTH a member type and a field of
+    // one simple name (JLS 6.4 — type names and variable names are
+    // distinct namespaces); (2) a same-package single-static import
+    // binding the protected member type in annotation position; (3) a
+    // cross-package single-static import of the doubly-named member
+    // (no annotation use). A JRE-only
+    // host (no system compiler) skips the probe rather than crashing.
+    Path probeSource = Files.createDirectories(
+        temp.resolve("k356-probe/src/main/java"));
+    write(probeSource, "p/Holder356p.java", """
+        package p;
+        public class Holder356p {
+          protected static @interface Inject { }
+          public static int Inject = 1;
+        }
+        """);
+    write(probeSource, "p/Host356p.java", """
+        package p;
+        import static p.Holder356p.Inject;
+        public class Host356p {
+          @Inject String field;
+        }
+        """);
+    write(probeSource, "demo/Host356n.java", """
+        package demo;
+        import static p.Holder356p.Inject;
+        public class Host356n { }
+        """);
+    Path probeClasses = Files.createDirectories(temp.resolve("k356-probe-classes"));
+    javax.tools.JavaCompiler probeCompiler =
+        javax.tools.ToolProvider.getSystemJavaCompiler();
+    org.junit.jupiter.api.Assumptions.assumeTrue(probeCompiler != null,
+        "system compiler absent (JRE-only host) — the compile probe "
+            + "degrades to the Temurin 17.0.21.1 scratch receipt");
+    java.io.ByteArrayOutputStream probeDiagnostics =
+        new java.io.ByteArrayOutputStream();
+    assertEquals(0, probeCompiler.run(
+            null, probeDiagnostics, probeDiagnostics, "--release", "17",
+            "-d", probeClasses.toString(),
+            probeSource.resolve("p/Holder356p.java").toString(),
+            probeSource.resolve("p/Host356p.java").toString(),
+            probeSource.resolve("demo/Host356n.java").toString()),
+        "the contested shapes are legal Java: a holder may declare a "
+            + "member type AND a field of one simple name, a "
+            + "same-package single-static import binds the protected "
+            + "member type in annotation position, and a cross-package "
+            + "single-static import of the doubly-named member compiles "
+            + "— the "
+            + "terminal refutation behind the javadoc's compile-probe "
+            + "claim; a nonzero exit means the premise needs "
+            + "re-derivation. javac diagnostics: " + probeDiagnostics);
+  }
+
+  /**
    * The IMPORTED-root arms: a single-type import of a type named like
    * the root ({@code import other.jakarta;}) binds the qualified
    * spelling's root to the TYPE (JLS 6.5.2/7.5.1) — no producer
@@ -26028,7 +26765,11 @@ final class FrameworkEntrypointFactsTest {
    * bind; an explicit CANONICAL import cannot self-shadow. The shadowed
    * owners keep reference fidelity — their e2e zero-asserts are
    * vacuous until that wiring lands; the predicate pins below
-   * discriminate.
+   * discriminate. The method also carries the REGISTRY lane's twin:
+   * a qualified {@code @jakarta.inject.Inject} field mint declines
+   * under the same imported root while the out-of-scope control keeps
+   * minting (one cell, both lanes — the slice's cell-ownership
+   * contract).
    */
   @Test
   void k357ImportedRootShadowsQualifiedCanonical() throws IOException {
@@ -26170,6 +26911,56 @@ final class FrameworkEntrypointFactsTest {
                 + "admit; file: " + fileName);
       }
     }
+    // The REGISTRY lane's twin (the k351d discipline): a qualified
+    // @jakarta.inject.Inject field mint declines under the same
+    // imported root while the out-of-scope control keeps minting.
+    Path registryRoot = quarkusRoot("quarkus-k357d/src/main/java");
+    write(registryRoot, "demo/Gadget357d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Gadget357d { }
+        """);
+    write(registryRoot, "other/jakarta.java", """
+        package other;
+        public class jakarta {
+          public static class inject {
+            public @interface Inject { }
+          }
+        }
+        """);
+    write(registryRoot, "demo/Shadowed357d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import other.jakarta;
+        @ApplicationScoped
+        public class Shadowed357d {
+          @jakarta.inject.Inject Gadget357d gadget;
+        }
+        """);
+    write(registryRoot, "demo/Elsewhere357d.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        @ApplicationScoped
+        public class Elsewhere357d {
+          @jakarta.inject.Inject Gadget357d gadget;
+        }
+        """);
+    SemanticCallFacts registryFacts = analyze(
+        AnalysisContext.Framework.QUARKUS, registryRoot,
+        List.of(metadata("quarkus-cdi-annotations")));
+    List<SemanticCallFacts.Fact> registryInjections = registryFacts
+        .frameworkFacts().stream()
+        .filter(item -> item.relationshipType().equals("dependency_injection"))
+        .toList();
+    assertEquals(0, registryInjections.stream()
+            .filter(item -> item.caller().contains("Shadowed357d#gadget")).count(),
+        "the registry lane declines the qualified @jakarta.inject.Inject "
+            + "mint under the imported root; facts: " + registryInjections);
+    assertEquals(1, registryInjections.stream()
+            .filter(item -> item.caller().contains("Elsewhere357d#gadget")).count(),
+        "the out-of-scope control keeps minting; facts: "
+            + registryInjections);
   }
 
   /**

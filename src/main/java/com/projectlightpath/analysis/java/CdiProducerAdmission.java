@@ -28,7 +28,7 @@ final class CdiProducerAdmission {
    * shadow-proof: its ROOT must resolve to the package — a member
    * type named jakarta/javax in scope binds the qualified name
    * through itself instead (JLS 6.5.2/6.5.5.1 —
-   * {@link QualifiedCanonicalResolution#qualifiedCanonicalRootShadows}).
+   * {@link QualifiedCanonicalResolution#qualifiedCanonicalRootShadowVerdict}).
    * The top-level arm uses anyMatch, NOT noneMatch: a file with NO
    * Produces declaration has an EMPTY stream and noneMatch returns
    * true vacuously, rejecting every valid
