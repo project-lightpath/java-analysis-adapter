@@ -83,6 +83,32 @@ compile-only. `manual-analysis` deliberately uses the user JVM
 - When `JDK_BOOTSTRAP` is unset and the inner resolution fails, the outer
   `--verify-home ""` prints a usage line AFTER the inner root-cause error;
   both are on screen and the gate exits nonzero.
+- Matcher-breadth family (OCR rounds 3-5, receipted; every member is a
+  fails-closed or hypothetical-future-content edge of a content heuristic,
+  none present in the current recipes): mvnInvocationIndex requires
+  `"$${MAVEN_BIN}"` and `test -f pom.xml` on one line (flag reorders or
+  splits fail the lock loudly); pre-pin detection matches two spellings
+  (other invocation surfaces like a bare `mvn`/`./mvnw` are invisible to
+  it); the separator ban and the substitution ban are content-blind (a
+  quoted `;`/`||` data value or a `&& `-containing non-chained line would
+  false-flag or false-pass); `recipeLines()` truncates at non-tab lines
+  (GNU make tolerates blank/comment lines inside recipes). Refine any of
+  these when a legitimate recipe shape ever trips them — the lock message
+  names the offending line.
+- `rm -rf` precedes the bootstrap (pre-existing order, unchanged by this
+  diff).
+
+## OCR gate ledger (pre-push)
+
+Five ensemble rounds at 4/4 clean runs each: r1 7 clusters (2 fixed, 2
+declined → #520, 2 convention-rejected, 1 probe-refuted); r2 3 (1 absorbed
+#520, 1 residual, cluster B fixed as REVIEW_03); r3 5 (2 absorbed, 2 fixed
+REVIEW_04, tail receipted); r4 5 (HIGH + MEDIUM probe-verified and fixed
+REVIEW_05, 3 absorbed/residual); r5 11 raw, 0 new actionable after
+dispositions (all absorbed standing dispositions or matcher-breadth
+residual family). Post-disposition trend 2 → 2 → 2 → 0, falling; rounds
+4-5 zero feature-surface findings — terminal state per the gate's
+exit criteria, surfaced to the owner with this record.
 
 ## Gates
 
