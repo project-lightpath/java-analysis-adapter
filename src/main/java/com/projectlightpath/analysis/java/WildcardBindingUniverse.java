@@ -2062,6 +2062,39 @@ final class WildcardBindingUniverse {
   }
 
   /**
+   * True when the spelling names a type parameter IN SCOPE at the
+   * given level's clause — the level's OWN clause or any ENCLOSING
+   * class level's (JLS 6.3). The rung's per-level walk abstains on
+   * this; the cyclic-pair consumer re-applies the rejection because
+   * the join-aware occurrence name no longer matches the tail's
+   * simple name. The member-first interleave (member(k) outranks
+   * tp(k) per level) is preserved STRUCTURALLY: the consumer
+   * consults this only after the resolution abstained — no member
+   * at any level bound the spelling — so a tp naming it at any
+   * in-scope level is what javac binds at the clause (error-typed).
+   */
+  private static boolean spellingNamesInScopeTypeParameter(
+      SourceMetadataScanner scanner,
+      ResolvedType resolved,
+      String spelling) {
+    List<SourceMetadataScannerState.TypeInfo> chain =
+        declarationChain(scanner, resolved.file(), resolved.declaredName());
+    if (chain == null) {
+      return false;
+    }
+    String masked = SourceMetadataScannerFileExtracts.of(resolved.file())
+        .literalMaskedSource();
+    for (SourceMetadataScannerState.TypeInfo level : chain) {
+      Set<String> names =
+          JavacTypeParameterClause.typeClauseNames(masked, level);
+      if (names == null || names.contains(spelling)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * The SAME-CU rung (#346): the occurrence file's own TOP-LEVEL
    * declarations of the spelling resolve ABOVE the single-type
    * imports (JLS 6.4.1 — same-CU types and inherited members outrank
@@ -4660,12 +4693,15 @@ final class WildcardBindingUniverse {
    * {@code interface Base extends B} with a CLASS-valued B is javac
    * "interface expected here" even when the occurrence name never
    * matches), and a kind-COMPATIBLE FINAL class tail rejects it too
-   * ("cannot inherit from final"); a tail naming the
-   * superclass's OWN type parameter rejects as well (a type
+   * ("cannot inherit from final"); a tail naming a type parameter
+   * IN SCOPE at the superclass's clause (the level's own or any
+   * ENCLOSING class level's, JLS 6.3) rejects as well (a type
    * variable is not a superclass — the resolution abstains at the
-   * rung's type-parameter gate and the consumer re-applies it,
-   * since the join-aware occurrence name no longer matches the
-   * tail's simple name); the order matters because the
+   * rung's per-level type-parameter gate and the consumer re-applies
+   * it across the whole chain, since the join-aware occurrence name
+   * no longer matches the tail's simple name; the member-first
+   * interleave is preserved structurally — the re-check fires only
+   * when nothing bound the tail); the order matters because the
    * join-aware occurrence name no longer matches plain back-edge
    * spellings. Unresolvable tail names (the classpath shape) stay
    * unchecked — the registered residual.
@@ -4741,17 +4777,21 @@ final class WildcardBindingUniverse {
       TypeResolution tail = fullUniverseTypeFile(scanner, file,
           resolved.declaredName(), name, inProgress, true);
       if (tail.abstain() || tail.resolved() == null) {
-        // A tail naming the superclass's OWN type parameter
-        // error-types the clause (a type variable is not a
-        // superclass) — the resolution abstains at the rung's
-        // type-parameter gate, and the join-aware occurrence name no
+        // A tail naming a type parameter IN SCOPE at the
+        // superclass's clause — the level's OWN clause or any
+        // ENCLOSING class level's (JLS 6.3) — error-types the clause
+        // (a type variable is not a superclass; the rung abstains at
+        // the per-level gate). The join-aware occurrence name no
         // longer matches the tail's simple name, so the consumer
-        // rejects it here, never letting it fall through the name
-        // gate into a definite over the javac-rejected CU. The
-        // classpath shape (a tail resolving nowhere) keeps the
-        // registered residual's unchecked answer.
-        if (spellingNamesLevelTypeParameter(resolved.file(),
-            resolved.declaredName(), name)) {
+        // re-applies the rejection across the whole enclosing chain.
+        // The member-first interleave (member(k) outranks tp(k) per
+        // level) is preserved STRUCTURALLY: this fires only after
+        // the resolution abstained — no member at any level bound
+        // the spelling — so a tp naming it at any in-scope level is
+        // what javac binds at the clause. The classpath shape (a
+        // tail resolving nowhere) keeps the registered residual's
+        // unchecked answer.
+        if (spellingNamesInScopeTypeParameter(scanner, resolved, name)) {
           return true;
         }
         continue;
