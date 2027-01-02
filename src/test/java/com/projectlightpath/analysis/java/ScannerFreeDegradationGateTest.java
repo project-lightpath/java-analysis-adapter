@@ -106,7 +106,8 @@ final class ScannerFreeDegradationGateTest {
         .provenance(AnalysisContext.Provenance.forTesting())
         .build();
     AnalysisGraph graph = new AnalysisGraph(
-        List.of(), List.of(), Set.of("demo.App"), "SootUp", "3.0.1", 1, 1);    FrameworkModel emptyModel = new FrameworkModel() {
+        List.of(), List.of(), Set.of("demo.App"), "SootUp", "3.0.1", 1, 1);
+    FrameworkModel emptyModel = new FrameworkModel() {
       @Override
       public AnalysisContext.Framework framework() {
         return AnalysisContext.Framework.QUARKUS;
