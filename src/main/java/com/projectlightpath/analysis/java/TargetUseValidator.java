@@ -59,8 +59,8 @@ final class TargetUseValidator {
 
   /**
    * Adjudicates the {@code @Target} fact of {@code declaringInterface}
-   * in the unit's context — the entry-facing seam the #464/#465
-   * consumer sites delegate to (consumer-less until they land).
+   * in the unit's context — the entry-facing seam the consumer
+   * sites delegate to (consumer-less until they land).
    */
   static Verdict verdict(SourceMetadataScanner scanner,
       PermitsAstIndex.UnitFacts unit, String declaringInterface) {
@@ -189,7 +189,7 @@ final class TargetUseValidator {
           == TargetBindingResolver.Outcome.UNPROVEN) {
         // The subject is the ELEMENT, never the member's supply: the
         // withhold can be unit-, qualifier-, or member-driven, and the
-        // evidence chain names the region that gated (OCR round 2).
+        // evidence chain names the region that gated.
         return new Verdict(VerdictClass.UNPROVEN_BINDING,
             "the element " + element.member() + "'s supply is"
                 + " unestablishable: " + binding.evidence());

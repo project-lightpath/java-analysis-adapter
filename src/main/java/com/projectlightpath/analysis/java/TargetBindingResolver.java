@@ -179,8 +179,8 @@ final class TargetBindingResolver {
   /**
    * The member-through-qualifier derivation over an ALREADY-RESOLVED
    * qualifier binding — the shared core of the single-name seam
-   * (above) and the per-element consult ({@link #resolveElement},
-   * #463): one derivation, two dispatch heads, never a copy.
+   * (above) and the per-element consult ({@link #resolveElement}):
+   * one derivation, two dispatch heads, never a copy.
    */
   static Binding memberThroughResolvedQualifier(
       SourceMetadataScanner scanner, Binding qualifier,
@@ -246,7 +246,7 @@ final class TargetBindingResolver {
   }
 
   /**
-   * The per-element consult (the #463 validator's seam): roles are
+   * The per-element consult (the validator's seam): roles are
    * carried EXPLICITLY from the element's OWN tree — the qualifier
    * name (null for a bare member) and the member name — never the
    * use's first-element derived strings, so a bare-later element in
@@ -314,7 +314,7 @@ final class TargetBindingResolver {
    * degraded scope (a failed walk, or ANY javac syntax error in the
    * unit) is unestablishable. UNPROVEN, never a decided claim and
    * never decided-absent. Package-visible: the whole-argument-list
-   * validator (#463) reuses the SAME gate, never a re-derivation.
+   * validator reuses the SAME gate, never a re-derivation.
    */
   static Binding unitWithhold(PermitsAstIndex.UnitFacts unit) {
     for (PermitsAstIndex.ImportFact fact : unit.imports()) {

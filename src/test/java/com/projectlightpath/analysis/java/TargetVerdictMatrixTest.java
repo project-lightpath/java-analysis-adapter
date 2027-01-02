@@ -100,8 +100,8 @@ final class TargetVerdictMatrixTest {
   }
 
   // ------------------------------------------------------------------
-  // The 14 named cells (PLAN-463 §3; the g-receipts, the
-  // interaction cells, and the unit-withhold/region reuses).
+  // The named cells: the g-receipts, the interaction cells, and the
+  // unit-withhold/region reuses.
   // ------------------------------------------------------------------
 
   /** N6 (g05): a mixed-type argument list is ill-formed — REJECTED-SHAPE, never a value-set claim. */
@@ -196,7 +196,7 @@ final class TargetVerdictMatrixTest {
    * ({@code @p2.Target}, decided not-real) — legal Java (javac exit 0;
    * applicability is the real Target's alone), so the verdict is the
    * real use's PROVEN, never a false g18 duplicate reject. Pins the
-   * binding-keyed duplicate count (the false-DEFINITE fix, OCR round 5).
+   * binding-keyed duplicate count.
    */
   @Test
   void vr4RealTargetBesideWalkedNamesakeIsProven() throws IOException {
@@ -253,8 +253,7 @@ final class TargetVerdictMatrixTest {
    * different declaringInterface over the SAME unit (a04's two uses:
    * p.Mark and the decoy p.Target) and a different scanner over the
    * same key each yield an INDEPENDENTLY adjudicated verdict, never a
-   * cross-key or cross-scanner collision (the memo key discriminates —
-   * OCR round 4, the one-directional-pin finding).
+   * cross-key or cross-scanner collision (the memo key discriminates).
    */
   @Test
   void verdictIsMemoizedPerScanner() throws IOException {
@@ -288,15 +287,14 @@ final class TargetVerdictMatrixTest {
   }
 
   // ------------------------------------------------------------------
-  // The 21 agreeing rows (the g/a remainder, PLAN-463 §3).
+  // The 21 agreeing rows (the g/a remainder).
   // ------------------------------------------------------------------
 
   /**
    * One agreeing row: {@code id|class|reason} — the expected-verdict
-   * table, its provenance the ruled §2.2b/§2.4 rows (a javac receipt
-   * per row rides RECEIPTS_463; a02/a05's Use.java receipts are
-   * declaration-position compile successes, out-of-entry-lane — the
-   * Decl-side verdict is asserted, the receipt does not witness it).
+   * table. a02/a05's Use.java receipts are declaration-position
+   * compile successes, out-of-entry-lane: the Decl-side verdict is
+   * asserted, the receipt does not witness it.
    */
   @ParameterizedTest(name = "{0}")
   @MethodSource("agreeingRows")
@@ -333,12 +331,11 @@ final class TargetVerdictMatrixTest {
 
   // ------------------------------------------------------------------
   // The derived-verdict lane over the binding fixtures (the on-disk
-  // census, PLAN-463 §0.4/§3): one verdict line per t/e/m cell. The
-  // expected-verdict table is DERIVED per cell from the pinned
-  // binding outcomes (TargetBindingMatrixTest's CONTRACT) plus the
-  // fixture source — provenance on the non-obvious cells only, per
-  // the owner's SLIM ruling; every displaced receipt rides the
-  // RED/GREEN_463_2b commit message.
+  // census): one verdict line per t/e/m cell. The expected-verdict
+  // table is DERIVED per cell from the pinned binding outcomes
+  // (TargetBindingMatrixTest's CONTRACT) plus the fixture source;
+  // notes only on the non-obvious cells; displaced receipts live in
+  // the commit messages.
   // ------------------------------------------------------------------
 
   /**
