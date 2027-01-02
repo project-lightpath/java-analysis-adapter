@@ -43,8 +43,8 @@ final class InjectionMemberScanning {
     *
     * Residual: a genuine METHOD sharing the owner's simple name
     * declines with the constructor — the K119 over-approximation,
-    * decline direction, the safe direction.
-    * Tracker: #302.
+    * decline direction, the safe direction (the K119 tracker on
+    * the commissioning issue carries the class).
    *
    * <p>#340 CR3 (thread 4981861813): the mint sites' per-marker
    * Resource binding decision moved to MintArbitration

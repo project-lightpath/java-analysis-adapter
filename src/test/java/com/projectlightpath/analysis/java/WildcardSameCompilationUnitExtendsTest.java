@@ -6826,9 +6826,8 @@ final class WildcardSameCompilationUnitExtendsTest {
    *
    * <p>Window (2) — the escaped MALFORMED STATIC import — is the
    * static-shaped sentinel gap (the same-package rung fails open
-   * over the error-typed CU); its closure is tracked separately,
-   * never asserted here.
-   * Follow-up: #519.
+   * over the error-typed CU); its closure is tracked as the
+   * static-sentinel follow-up, never asserted here.
    */
   @Test
   void escapedImportResolveAndClashAbstainOnTheFactsFirstLadder()
