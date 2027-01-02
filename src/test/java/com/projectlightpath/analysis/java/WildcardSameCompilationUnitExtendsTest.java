@@ -6815,8 +6815,8 @@ final class WildcardSameCompilationUnitExtendsTest {
    * fail-closed (the same-CU B abstains at the rung's error-pairing
    * guards before the kind loop can run), so the reorder changes
    * nothing for the matching-name shape. The fixture is deliberately
-   * error-typed (the direct cyclic pair) — it is the plain-named TWIN
-   * of c7's shape, not a legal control.
+   * error-typed (a direct cyclic pair, class-extends-interface — a
+   * different kind pairing than c7's class-extends-class).
    */
   @Test
   void c8cPlainNamedOccurrenceControlKeepsTrue() throws Exception {
