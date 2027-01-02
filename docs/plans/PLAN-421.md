@@ -189,7 +189,14 @@ Placement section carries the same ruling. Helper reuse
      through the textual occurrence layer). Named defect, corrected:
      the cells trip textual escape-decoding creep — a future
      text-layer change that decodes escapes mints the raw-escaped
-     annotation and the count flips to ADMIT.
+     annotation and the count flips to ADMIT. CR round 1 sharpened b6Off:
+     the fixture's holder is now RESOLVABLE (a field named Inject) —
+     decoded, the hosts' imports resolve as field imports, so the
+     escape arms alone carry the declines; the
+     unicodeEscapePresent-neutralization stash-run flips the baseline
+     assert (expected 0, was 3) — b6Off is single-arm discriminating.
+     b4 keeps the over-determined form (its raw-escaped annotation
+     never mints; the same decoding creep is its tripwire).
    - ScannerFree: the adapter ternary removed (unconditional
      `files(context)`) → the CACHE reflection assert fires — the
      enabled pin makes the stash-run discriminate under ANY

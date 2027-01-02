@@ -226,11 +226,13 @@ final class MirrorCompileErrorDegradationFlagOffTest {
 
   /**
    * Flag-off: the escape battery's three hosts (escaped static-import
-   * spellings) ALL decline — today's flag-off behavior. The declines
-   * ride the flag-independent arms (the AST-backed static-import
-   * parse among them): the cell trips a text layer that starts
-   * DECODING escapes (the mints would fire and the counts would
-   * flip).
+   * spellings beside a RESOLVABLE holder that supplies only a FIELD
+   * named Inject) all decline — today's flag-off behavior, carried
+   * by the textual escape arms alone: decoded, each import resolves
+   * to a field import (a field never binds the type context), so no
+   * flag-independent arm vetoes. The cell trips a text layer that
+   * starts DECODING escapes — the imports resolve as written and the
+   * mints fire; the counts flip to ADMIT.
    */
   @Test
   void b6OffEscapeBatteryDeclinesUnderTheTextualGuards() throws IOException {
@@ -268,6 +270,12 @@ final class MirrorCompileErrorDegradationFlagOffTest {
         \u0040ApplicationScoped
         public class Host370c {
           \u0040Inject WidgetB6 widget;
+        }
+        """);
+    write(root, "x/Outer.java", """
+        package x;
+        public class Outer {
+          public static final Object Inject = null;
         }
         """);
     write(root, "demo/HostB6Control.java", """
