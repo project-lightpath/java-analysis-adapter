@@ -11337,6 +11337,10 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k143WildcardImportProducerEmitsTopLevelNamesakeDeclines() throws IOException {
     Path root = quarkusRoot("quarkus-k143/src/main/java");
+    // The in-scan stubs (lane-uniformity): jakarta + the Produces stub
+    // resolve the wildcard — the admit and the namesake decline each
+    // ride their pinned mechanism, never the compile-errors channel.
+    writeCdiProducerStubs(root);
     write(root, "demo/WildProd143.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -11975,6 +11979,10 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k143bSpacedWildcardImportArmsTheNamesakeGuard() throws IOException {
     Path root = quarkusRoot("quarkus-k143b/src/main/java");
+    // The in-scan stubs (lane-uniformity): jakarta + the Produces stub
+    // resolve the wildcard — the admit must hold on an unclamped
+    // runtime too.
+    writeCdiProducerStubs(root);
     // #246 §CR2 Q4 (CR 4898901362): the namesake fixture moves to its
     // own package, mirroring the P6 fix for k143 — a package-private
     // top-level @interface Produces in the SAME package also shadowed
@@ -18547,6 +18555,10 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k198InteriorIgnorableSegmentsAndNegativeControl() throws IOException {
     Path root = quarkusRoot("quarkus-k198/src/main/java");
+    // The in-scan stubs (lane-uniformity): jakarta + the Produces stub
+    // resolve the wildcard — the admit must hold on an unclamped
+    // runtime too.
+    writeCdiProducerStubs(root);
     write(root, "demo/Widget198.java", """
         package demo;
         public class Widget198 { }
@@ -18623,6 +18635,10 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k201SpacedWildcardProducerAdmits() throws IOException {
     Path root = quarkusRoot("quarkus-k201/src/main/java");
+    // The in-scan stubs (lane-uniformity): jakarta + the Produces stub
+    // resolve the wildcard — the admit must hold on an unclamped
+    // runtime too.
+    writeCdiProducerStubs(root);
     write(root, "demo/Widget201.java", """
         package demo;
         public class Widget201 { }
@@ -20571,6 +20587,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k202MemberStaticImportAdmitsVacuously() throws IOException {
     Path root = quarkusRoot("quarkus-k202/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "x/Inject.java", """
         package x;
         public class Inject {
@@ -20616,6 +20635,11 @@ final class FrameworkEntrypointFactsTest {
   void k202dSingleStaticShapedSentinelVetoesTheWildcardAdmit()
       throws IOException {
     Path root = quarkusRoot("quarkus-k202d/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admit/control hosts
+    // compile clean so their pins hold on an unclamped runtime too;
+    // the decline hosts stay error-by-design and discriminate on the
+    // clamped CI lane.
+    writeJakartaStubs(root);
     write(root, "demo/Widget202d.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -20750,6 +20774,9 @@ final class FrameworkEntrypointFactsTest {
   void k202gMissingSemiStarSuppliesThroughTheUnterminatedRetain()
       throws IOException {
     Path root = quarkusRoot("quarkus-k202g/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "p/Holder.java", """
         package p;
         public class Holder { }
@@ -20808,6 +20835,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k202bStaticOnDemandImportAdmitsVacuously() throws IOException {
     Path root = quarkusRoot("quarkus-k202b/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "x/Inject.java", """
         package x;
         public class Inject {
@@ -21120,6 +21150,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k207InaccessibleMemberTypeDoesNotShadow() throws IOException {
     Path root = quarkusRoot("quarkus-k207/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "base/Base207.java", """
         package base;
         public class Base207 {
@@ -21254,6 +21287,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k210FieldOnlySelfImportDoesNotVeto() throws IOException {
     Path root = quarkusRoot("quarkus-k210/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Fields210.java", """
         package demo;
         public class Fields210 {
@@ -21436,6 +21472,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k204IgnorableTailedWildcardImportAdmitControl() throws IOException {
     Path root = quarkusRoot("quarkus-k204/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget204.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -22071,6 +22110,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k350MemberTypeAccessibilityGatesTheStaticVeto() throws IOException {
     Path root = quarkusRoot("quarkus-k350/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget350.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -22626,6 +22668,11 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k373CompetingWildcardSupplierDeclines() throws IOException {
     Path root = quarkusRoot("quarkus-k373/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admit/control hosts
+    // compile clean so their pins hold on an unclamped runtime too;
+    // the decline hosts stay error-by-design and discriminate on the
+    // clamped CI lane.
+    writeJakartaStubs(root);
     write(root, "demo/Widget373.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -22737,6 +22784,12 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k375ImplicitlyStaticMemberEnumShadowsTheWildcard() throws IOException {
     Path root = quarkusRoot("quarkus-k375/src/main/java");
+    // The in-scan stubs (lane-uniformity): Host375 is inherently an
+    // error file (an enum is not an annotation type — javac-probed
+    // "cannot be converted to Annotation"); the stubs clean the
+    // CONTROL host so its admit proves the scan alive, while Host375's
+    // decline discriminates only on the clamped CI lane.
+    writeJakartaStubs(root);
     write(root, "x/Holder.java", """
         package x;
         public class Holder {
@@ -22759,6 +22812,19 @@ final class FrameworkEntrypointFactsTest {
           \u0040Inject Widget375 widget;
         }
         """);
+    // The admit-control host (the sibling convention — InertHost373 and
+    // kin): no static import, so the wildcard binds jakarta's Inject and
+    // the admit fires — the zero above is never a dead scan or a
+    // silent drop.
+    write(root, "demo/InertHost375.java", """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import jakarta.inject.*;
+        \u0040ApplicationScoped
+        public class InertHost375 {
+          \u0040Inject Widget375 inert;
+        }
+        """);
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-cdi-annotations")));
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
@@ -22769,6 +22835,12 @@ final class FrameworkEntrypointFactsTest {
             .count(),
         "the implicitly-static member enum binds the static import and "
             + "shadows the wildcard — DECLINE; facts: " + injections);
+    assertEquals(1, injections.stream()
+            .filter(item -> item.caller().contains("InertHost375#inert"))
+            .count(),
+        "control: the member-enum-free host keeps the unshadowed "
+            + "wildcard admit — the scan is alive and the zero above is "
+            + "the shadow's, never a silent drop; facts: " + injections);
   }
 
   /**
@@ -22785,6 +22857,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k376DotSplitTerminatedMemberStaticImportStillAdmits() throws IOException {
     Path root = quarkusRoot("quarkus-k376/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "x/Inject.java", """
         package x;
         public class Inject {
@@ -22892,6 +22967,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k378NonStaticInheritedMemberTypeDoesNotBindTheStaticImport() throws IOException {
     Path root = quarkusRoot("quarkus-k378/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget378.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -22943,6 +23021,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k379ProtectedInheritedMemberTypeInaccessibleCrossPackageDoesNotBind() throws IOException {
     Path root = quarkusRoot("quarkus-k379/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget379.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -23035,6 +23116,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k381OwnMemberTypeHidesTheInheritedNamesake() throws IOException {
     Path root = quarkusRoot("quarkus-k381/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget381.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -23198,6 +23282,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k384SupplementaryIdentifierContinuationDoesNotFalseVeto() throws IOException {
     Path root = quarkusRoot("quarkus-k384/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget384.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -23340,6 +23427,11 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k387SecondaryTopLevelCompetingSupplierDeclines() throws IOException {
     Path root = quarkusRoot("quarkus-k387/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admit/control hosts
+    // compile clean so their pins hold on an unclamped runtime too;
+    // the decline hosts stay error-by-design and discriminate on the
+    // clamped CI lane.
+    writeJakartaStubs(root);
     write(root, "demo/Widget387.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -23402,6 +23494,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k388ContinuedWildcardTailStillAdmits() throws IOException {
     Path root = quarkusRoot("quarkus-k388/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "x/Inject.java", """
         package x;
         public class Inject {
@@ -23841,6 +23936,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k399MemberOfClassViaTypeOnDemandDeclines() throws IOException {
     Path root = quarkusRoot("quarkus-k399/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget399.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -23913,6 +24011,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k407NonStaticMemberClassViaTypeOnDemandDeclines() throws IOException {
     Path root = quarkusRoot("quarkus-k407/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget407.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -23985,6 +24086,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k400SupplementaryInsideSegmentContinues() throws IOException {
     Path root = quarkusRoot("quarkus-k400/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget400.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -24145,6 +24249,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k403ClassHolderExtendsIsNotASuperinterfaceList() throws IOException {
     Path root = quarkusRoot("quarkus-k403/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget403.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -24309,6 +24416,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k405EnclosingOwnerInterfaceShadowsTheWildcard() throws IOException {
     Path root = quarkusRoot("quarkus-k405/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget405.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -24385,6 +24495,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k406EnclosingMemberInterfaceInnermostLevelWins() throws IOException {
     Path root = quarkusRoot("quarkus-k406/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget406.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -24459,6 +24572,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k409SamePackageSecondaryInterfaceResolvesAndShadows() throws IOException {
     Path root = quarkusRoot("quarkus-k409/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget409.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -24696,6 +24812,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k412SameUnitDottedSuperinterfaceResolves() throws IOException {
     Path root = quarkusRoot("quarkus-k412/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget412.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -24810,6 +24929,11 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k415DuplicateDeclaringFileVetoesFailClosedAtEveryConsumer() throws IOException {
     Path root = quarkusRoot("quarkus-k415/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admit/control hosts
+    // compile clean so their pins hold on an unclamped runtime too;
+    // the decline hosts stay error-by-design and discriminate on the
+    // clamped CI lane.
+    writeJakartaStubs(root);
     write(root, "p/Aaa.java", """
         package p;
         class Markers415 { }
@@ -24903,6 +25027,11 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k416DuplicatePerFileNamesakeVetoesTheSupplierArm() throws IOException {
     Path root = quarkusRoot("quarkus-k416/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admit/control hosts
+    // compile clean so their pins hold on an unclamped runtime too;
+    // the decline hosts stay error-by-design and discriminate on the
+    // clamped CI lane.
+    writeJakartaStubs(root);
     write(root, "p/Dup.java", """
         package p;
         class Inject { }
@@ -25178,6 +25307,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k422EnclosingScopeQualifierShadowsTopLevel() throws IOException {
     Path root = quarkusRoot("quarkus-k422/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget422.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -25246,6 +25378,10 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k423EscapeSpelledSiblingCaughtByTextualExtraction() throws IOException {
     Path root = quarkusRoot("quarkus-k423/src/main/java");
+    // The in-scan stubs (lane-uniformity): the jakarta-importing hosts
+    // compile clean so every arm rides its pinned mechanism, never the
+    // compile-errors channel, on an unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Sibling.java", """
         package demo;
         class Sibling { }
@@ -25464,6 +25600,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k428NestedHolderOwnMemberResolvesAtDollarLevel() throws IOException {
     Path root = quarkusRoot("quarkus-k428/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget428.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -26262,6 +26401,10 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k353SamePackageNamesakeShadowsTheCdiWildcard() throws IOException {
     Path root = quarkusRoot("quarkus-k353/src/main/java");
+    // The in-scan stubs (lane-uniformity): clean, the decline must come
+    // from the same-package namesake's shadow, never the
+    // compile-errors channel.
+    writeCdiProducerStubs(root);
     write(root, "demo/Widget353.java", """
         package demo;
         public class Widget353 { }
@@ -26774,6 +26917,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k357ImportedRootShadowsQualifiedCanonical() throws IOException {
     Path root = quarkusRoot("quarkus-k357/src/main/java");
+    // The in-scan stubs (lane-uniformity): clean, every arm rides its
+    // pinned mechanism, never the compile-errors channel.
+    writeCdiProducerStubs(root);
     write(root, "demo/Widget357.java", """
         package demo;
         public class Widget357 { }
@@ -26915,6 +27061,9 @@ final class FrameworkEntrypointFactsTest {
     // @jakarta.inject.Inject field mint declines under the same
     // imported root while the out-of-scope control keeps minting.
     Path registryRoot = quarkusRoot("quarkus-k357d/src/main/java");
+    // The in-scan stubs (lane-uniformity): clean, every arm rides its
+    // pinned mechanism, never the compile-errors channel.
+    writeCdiProducerStubs(registryRoot);
     write(registryRoot, "demo/Gadget357d.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
@@ -26975,6 +27124,10 @@ final class FrameworkEntrypointFactsTest {
   void k357sStaticMemberTypeImportShadowsWildcardProducerAdmit()
       throws IOException {
     Path root = quarkusRoot("quarkus-k357s/src/main/java");
+    // The in-scan stubs (lane-uniformity): jakarta + the Produces stub
+    // resolve the wildcard — the admit must hold on an unclamped
+    // runtime too.
+    writeCdiProducerStubs(root);
     write(root, "demo/Widget357s.java", """
         package demo;
         public class Widget357s { }
@@ -27102,6 +27255,10 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k357uUnparsedRelevantImportDeclinesProducerAdmit() throws IOException {
     Path root = quarkusRoot("quarkus-k357u/src/main/java");
+    // The in-scan stubs (lane-uniformity): jakarta + the Produces stub
+    // resolve the wildcard — the admit must hold on an unclamped
+    // runtime too.
+    writeCdiProducerStubs(root);
     write(root, "demo/Widget357u.java", """
         package demo;
         public class Widget357u { }
@@ -27399,6 +27556,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k426KeywordDoesNotJoinTheDanglingDotBody() throws IOException {
     Path root = quarkusRoot("quarkus-k426/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "x/Inject.java", """
         package x;
         public @interface Inject { }
@@ -27476,6 +27636,9 @@ final class FrameworkEntrypointFactsTest {
   @Test
   void k408DollarNamedTopLevelSuperinterfaceResolvesAndShadows() throws IOException {
     Path root = quarkusRoot("quarkus-k408/src/main/java");
+    // The in-scan stubs (lane-uniformity): the admits must hold on an
+    // unclamped runtime too.
+    writeJakartaStubs(root);
     write(root, "demo/Widget408.java", """
         package demo;
         import jakarta.enterprise.context.ApplicationScoped;
