@@ -23,8 +23,10 @@ import java.util.WeakHashMap;
  * real, argument list ill-formed), REJECTED-VALUE-SET (a
  * well-formed list licensing no type context). All non-PROVEN
  * verdicts RETAIN at the entry sites (fail-closed). The decision
- * procedure orders: the unit withhold, the no-fact arm,
- * duplicate-@Target, the Target binding, the argument-list walk
+ * procedure orders: the unit withhold, the no-fact arm, the per-use
+ * Target binding resolve (the binding-keyed duplicate count — only
+ * REAL-bound uses count, vr4/vr5), duplicate-real-@Target, the
+ * argument-list walk
  * ({@link TargetArgumentList} — the PMD-forced Form A split),
  * then the per-element consult — and well-formedness is decided
  * BEFORE the value set (the DD's g08 boundary rule). Each element
