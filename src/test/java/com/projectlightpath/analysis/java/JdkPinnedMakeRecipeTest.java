@@ -14,20 +14,18 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Locks the JDK pin of the {@code adapter-test} and {@code e2e-test} Makefile
- * recipes (issue #515): both resolve their JDK through
+ * recipes: both resolve their JDK through
  * {@code spike/scripts/bootstrap-jdk17.sh --verify-home} (honoring the
  * {@code JDK_BOOTSTRAP} override) and export {@code JAVA_HOME}/{@code PATH}
  * in the SAME shell as the mvn invocation. A PATH JDK 21+ runs the suite
- * unclamped and fails 43 wildcard-admit cells CI never shows (#509 round-2
- * receipts).
+ * unclamped and fails the wildcard-admit cells.
  *
  * <p>The chain assertion is the load-bearing part: each recipe line runs in
  * its own shell, so a pin that does not continuation-chain into the mvn
  * invocation loses the export and silently falls back to PATH — the exact
  * defect class this lock exists to kill. Structural lock, same discipline as
  * {@link ManualAnalysisMakeRecipeTest} (running {@code make} from JUnit is
- * not viable: bootstrap downloads); behavior evidence lives in the issue
- * #515 probe receipts.
+ * not viable: bootstrap downloads).
  */
 class JdkPinnedMakeRecipeTest {
     private static final String AND_CHAIN = "&& \\";
