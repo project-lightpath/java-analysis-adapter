@@ -142,7 +142,7 @@ suffix's own coordinates (a join cut off by the suffix start drops; a
 mis-shifted join landing on a non-`$` character is inert); anything
 else keeps the raw replace. The empty rendering is guarded.
 
-**WBU site 3 (permits-entry identity) stays RAW, receipted.** The
+**WBU site 3 (permits-entry identity) stays RAW.** The
 mis-segmented spellings are themselves the fail-closed mechanism
 behind the pinned abstention: either join-aware arm would flip the
 compiling `$`-sealed twin from UNPROVABLE to a definite SHADOWED —
