@@ -82,7 +82,7 @@ final class InjectionMemberScanning {
     // the mirror-primary member table surfaces $-names.
     String tail = owner.substring(owner.lastIndexOf('.') + 1);
     int cut = -1;
-    while (cut < tail.length()) {
+    while (true) {
       if (methodName.equals(tail.substring(cut + 1).replaceFirst("^\\d+", ""))) {
         return true;
       }
@@ -91,7 +91,6 @@ final class InjectionMemberScanning {
         return false;
       }
     }
-    return false;
   }
 
   static List<InjectionPoint> fieldInjectionPoints(

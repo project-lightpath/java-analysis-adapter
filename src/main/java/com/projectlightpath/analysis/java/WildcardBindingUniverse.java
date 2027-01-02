@@ -4647,9 +4647,10 @@ final class WildcardBindingUniverse {
    * True when the resolved superclass's header extends the occurrence
    * level back (the DIRECT cyclic pair — javac: "cyclic inheritance"):
    * the occurrence's simple name reads the DECLARATION CHAIN's
-   * innermost declared name (join-free by construction, {@code $}
-   * -native — a {@code $}-named occurrence no longer mis-segments),
-   * with the raw-split fallback on the null/empty chain, and the pair
+   * innermost declared name (join-free by construction and
+    * {@code $}-native — a {@code $}-named occurrence no longer
+    * mis-segments), with the raw-split fallback on the null/empty
+    * chain, and the pair
    * must be same-file (a same-package namesake in another file is a
    * DIFFERENT declaration and never the cycle).
    *
@@ -4676,7 +4677,10 @@ final class WildcardBindingUniverse {
    * CLOSED — the identity is unestablishable, never a guessed
    * not-cyclic (R351-A8b); an unresolvable occurrence level likewise
    * fails closed. Qualified back-edge spellings never equal the
-   * simple name and keep the pre-fix not-cyclic answer.
+    * simple name, so the IDENTITY consult skips them (the
+    * mass-over-decline trap); the KIND gate still resolves them — a
+    * kind-incompatible resolved qualified tail rejects the
+    * error-typed edge.
    */
   private static boolean cyclicPairWithOccurrence(
       SourceMetadataScanner scanner,
@@ -4700,8 +4704,10 @@ final class WildcardBindingUniverse {
     // $-native — so a $-named occurrence (level "demo.A$B", declared
     // name "A$B") no longer mis-segments to "B" and the direct cycle
     // is RECOVERED (fail-closed over the error-typed cyclic CU);
-    // the null/empty chain keeps the raw-split fallback and still
-    // fails closed below.
+    // the null/empty chain keeps the raw-split fallback (a matching
+    // back-edge name then fails closed below; an UNMATCHED one keeps
+    // the pre-fix not-cyclic — the degradation, fail-open for that
+    // shape, receipted in the design's residual).
     List<SourceMetadataScannerState.TypeInfo> occurrenceChain =
         declarationChain(scanner, file, level);
     String occurrenceSimpleName =

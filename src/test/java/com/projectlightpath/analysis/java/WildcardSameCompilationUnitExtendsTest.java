@@ -6494,10 +6494,8 @@ final class WildcardSameCompilationUnitExtendsTest {
    * rejects the top-level target — UNPROVABLE. The permits
    * gate IS reachable for the $-sealed permitted-only shape, and the
    * MIS-SEGMENTED spellings are themselves part of the fail-closed
-    * mechanism behind the pinned abstention (the matched token routes
-    * to the qualified-identity consult, whose in-file head-shadow
-    * abstain rejects the top-level target — UNPROVABLE;
-   * either join-aware arm would flip arm (b) to SHADOWED, the plain
+   * mechanism behind the pinned abstention — either join-aware arm
+   * would flip arm (b) to SHADOWED, the plain
    * twin's answer, exactly the silent UNPROVABLE→SHADOWED flip this
    * pin forbids — the mutant receipt: making site 3 join-aware flips
    * this arm). Arm (a) is the non-permitted-Rogue error-typed CU
@@ -6594,7 +6592,7 @@ final class WildcardSameCompilationUnitExtendsTest {
         "package demo;\n"
             + "import jakarta.ws.rs.Path;\n"
             + "import jakarta.ws.rs.*;\n"
-            + "@jakarta.ws.rs.Path(\"/api\") public final class A$B"
+            + "@jakarta.ws.rs.Path(\"/api\") final class A$B"
             + " extends Usage {\n"
             + "  @Path(\"/items\") @jakarta.ws.rs.GET\n"
             + "  public String h(String r) { return r; }\n"
@@ -6668,7 +6666,7 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
             + "  interface B$X extends Base {\n"
             + "    @Path(\"/items\") @jakarta.ws.rs.GET"
-            + " public String h(String r) { return r; }\n"
+            + " default String h(String r) { return r; }\n"
             + "  }\n"
             + "}\n"
             + "interface Base extends B {\n"
@@ -6725,7 +6723,7 @@ final class WildcardSameCompilationUnitExtendsTest {
             + "@jakarta.ws.rs.Path(\"/api\") class Top {\n"
             + "  interface B$X extends Base {\n"
             + "    @Path(\"/items\") @jakarta.ws.rs.GET"
-            + " public String h(String r) { return r; }\n"
+            + " default String h(String r) { return r; }\n"
             + "  }\n"
             + "}\n"
             + "interface Base extends B {\n"
@@ -6763,16 +6761,20 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
-   * The c8 plain-named control: the matching name reached the kind
-   * loop pre-fix too — the reorder changes nothing for the
-   * matching-name shape.
+   * The c8 plain-named control: the matching name reaches the identity
+   * loop under both orders — the TRUE rides the identity loop's
+   * fail-closed (the same-CU B abstains at the rung's error-pairing
+   * guards before the kind loop can run), so the reorder changes
+   * nothing for the matching-name shape. The fixture is deliberately
+   * error-typed (the direct cyclic pair) — it is the plain-named TWIN
+   * of c7's shape, not a legal control.
    */
   @Test
   void c8cPlainNamedOccurrenceControlKeepsTrue() throws Exception {
     Path sourceRoot = root("c8c-kind-before-name-plain-control");
     write(sourceRoot, "demo/Usage.java",
         "package demo;\n"
-            + "public class B extends Base { }\n"
+            + "class B extends Base { }\n"
             + "interface Base extends B {\n"
             + "  public @interface Path { String value() default \"\"; }\n"
             + "}\n");
@@ -6800,8 +6802,7 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " name — the TRUE rides the identity loop's fail-closed"
             + " (the same-CU B abstains at the rung's error-pairing"
             + " guards before the kind loop can run), and the reorder"
-            + " changes nothing for the matching-name shape");
-  }
+            + " changes nothing for the matching-name shape");  }
 
   /**
    * The Universe type-resolution ladder's escape windows, pinned as

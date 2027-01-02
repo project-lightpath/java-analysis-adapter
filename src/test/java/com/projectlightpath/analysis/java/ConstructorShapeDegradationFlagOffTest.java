@@ -2,7 +2,6 @@ package com.projectlightpath.analysis.java;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -242,6 +241,8 @@ final class ConstructorShapeDegradationFlagOffTest {
             scanner, file, "demo.ProducerM2", "make", block),
         "flag-off: the mirror is absent — the wildcard producer "
             + "admit stands through the TEXTUAL degradation path "
-            + "(byte-identical flag-off behavior)");
+            + "(byte-identical flag-off behavior; the fixture's"
+            + " compiled-errors premise is the flag-on twin's pin —"
+            + " the divergence pair)");
   }
 }

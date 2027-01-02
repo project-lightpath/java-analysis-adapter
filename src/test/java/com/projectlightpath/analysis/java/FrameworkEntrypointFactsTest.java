@@ -24844,6 +24844,7 @@ final class FrameworkEntrypointFactsTest {
     Path root = quarkusRoot("quarkus-k415/src/main/java");
     // The in-scan stubs (lane-uniformity, the k352 discipline): the
     // control arm's admit must hold on an unclamped runtime too.
+    // Inert becomes an interface — the reference cell's shape.
     writeJakartaStubs(root);
     write(root, "p/Aaa.java", """
         package p;
