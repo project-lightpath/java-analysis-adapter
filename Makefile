@@ -10,6 +10,9 @@
 # 1 GB per slot OOMs intermittently at four parallel slots, 512 MB per slot
 # OOMs under four parallel javac initializations). Override with
 # ADAPTER_TEST_PARALLELISM=N (heap follows at 1.5 GB per slot).
+# The suite runs under the digest-pinned Temurin 17 (issue #515): a PATH
+# JDK 21+ runs the in-process javac mirror unclamped and fails 43
+# wildcard-admit cells CI never shows.
 ADAPTER_TEST_PARALLELISM ?= $(shell sh -c '\
 	n=$$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4); \
 	p=$$n; [ "$$p" -gt 8 ] && p=8; \
@@ -21,10 +24,16 @@ TRIVY_SEVERITIES ?= MEDIUM,HIGH,CRITICAL
 
 adapter-test:
 	rm -rf target/surefire-reports target/surefire-reports-large target/surefire-reports-sootup
+	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
+	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
 	JAVA_TOOL_OPTIONS="$${JAVA_TOOL_OPTIONS:-} -Djunit.jupiter.execution.parallel.config.fixed.parallelism=$(ADAPTER_TEST_PARALLELISM)" \
 	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Dtest.heap=-Xmx$$(($(ADAPTER_TEST_PARALLELISM) * 1536))m
+# e2e-test runs the same suite cells as adapter-test, so it carries the same
+# digest-pinned JDK 17 (issue #515): a PATH JDK 21+ runs them unclamped.
 e2e-test:
+	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
+	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && "$${MAVEN_BIN}" -B -ntp -Dtest=E2eScenarioSuiteTest test -f pom.xml
 
 # Issue #164: JDK 25 BEHAVIOR lane. Unlike every other lane it compiles AND
