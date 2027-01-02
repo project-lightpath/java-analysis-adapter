@@ -353,7 +353,25 @@ final class FrameworkInjectionScanning {
               "qualifier_mirror_unattributed", member, List.of());
     }
 
-    /** Parses injection parameters, repairing qualifiers from the index. */
+    /**
+     * Parses injection parameters, repairing qualifiers from the index.
+     * A member the index cannot attribute (flag off; an ambiguous or
+     * absent index lookup; the {@code countsMatch=false} phantom-arm
+     * safety decline, which skips the index call) whose raws stay
+     * index-aligned synthesizes EMPTY mirror lists and falls through the
+     * SAME per-parameter JFQF consult the correlated lane runs — the
+     * escape-declined qualified canonical qualifier declines with
+     * aggregated {@code qualifier_mirror_unattributed} evidence instead
+     * of silently dropping (the arm-parity drift rule: the fallback
+     * lane's families were the laxer textual walk's). A misaligned raw
+     * split — the raw splitter and the parameter parse disagreeing on
+     * the count (the legal comment-comma shape; the illegal blank-parse
+     * family) — keeps the textual families but voices the decline at
+     * the SITE level under
+     * {@code qualifier_split_misaligned} — the per-parameter
+     * aggregation identity requires index alignment, so no
+     * {@code [i]} suffix attaches; the fact caps, never a silent drop.
+     */
     static ParametersOutcome injectionParameters(
         SourceMetadataScanner scanner,
         JavacFrameworkAnnotations javac,
@@ -363,17 +381,28 @@ final class FrameworkInjectionScanning {
         boolean allowIndex) {
       List<Parameter> textual =
           scanner.parameters(framework, site.file(), rawParameters);
-      if (textual.isEmpty() || !allowIndex) {
+      if (textual.isEmpty()) {
         return ParametersOutcome.textual(textual);
       }
       boolean spring = framework == AnalysisContext.Framework.SPRING_BOOT;
       List<String> raws = SourceMetadataScanner.splitArguments(rawParameters.trim());
       Optional<List<List<JavacSourceSymbolIndex.AnnotationInfo>>> perParameter =
-          javac.parameterAnnotations(
-              site.owner(), site.memberName(), site.kind(),
-              JavacFrameworkAnnotations.parameterArity(rawParameters), textual.size());
-      if (perParameter.isEmpty() || raws.size() != textual.size()) {
-        return ParametersOutcome.textual(textual);
+          allowIndex
+              ? javac.parameterAnnotations(
+                  site.owner(), site.memberName(), site.kind(),
+                  JavacFrameworkAnnotations.parameterArity(rawParameters), textual.size())
+              : Optional.empty();
+      if (perParameter.isEmpty() && raws.size() == textual.size()) {
+        perParameter = Optional.of(java.util.Collections.nCopies(
+            textual.size(), List.<JavacSourceSymbolIndex.AnnotationInfo>of()));
+      }
+      // At this point perParameter is empty ONLY when the raw split
+      // misaligns (the misalignment family — the raw splitter and the
+      // parse disagreeing on the count; a different, overlapping
+      // family from the -1 arity): the synthesis above filled every
+      // aligned-empty case, so the alignment test alone decides.
+      if (raws.size() != textual.size()) {
+        return misalignedOutcome(site, raws, textual, spring);
       }
       List<Parameter> result = new ArrayList<>();
       // Issue #209 rider (RESOLUTION-197 finding 2): the aggregated
@@ -407,6 +436,38 @@ final class FrameworkInjectionScanning {
                 site.owner(), site.memberName(), textual.size()) + "[" + indexes + "]");
       }
       return new ParametersOutcome(List.copyOf(result), abstention);
+    }
+
+    /**
+     * The misaligned raw split's outcome: the per-parameter aggregation
+     * identity ({@code owner#member(arity)[i]}) requires index
+     * alignment, so a declining raw cannot be indexed — the SITE-level
+     * abstention (the plain member spelling, no index) voices the
+     * decline instead, under its OWN code: this exit is reached ONLY
+     * when the raw split failed, so the raw-split misalignment is the
+     * decisive gate — even when the index lookup SUCCEEDS (a comma
+     * inside a comment between two parameters is legal Java the
+     * comment-blind splitter mis-splits; the arity -1 wildcard lookup
+     * matches beside it), the mirror-unattribution code would cite a
+     * gate that did not fail. The FIRST declining raw attaches the
+     * voice and the scan of raws stops — the per-index suffixes are
+     * unattributable without alignment, so a multi-decline shape
+     * carries ONE coarse site signal. The textual families stand (no
+     * re-guess — the parse is the only parameter list this lane has)
+     * and the fact caps, never a silent drop.
+     */
+    private static ParametersOutcome misalignedOutcome(
+        InjectionSite site, List<String> raws, List<Parameter> textual, boolean spring) {
+      for (String raw : raws) {
+        if (JavacFrameworkQualifierFamilies
+            .qualifiers(site.file(), raw, List.of(), spring)
+            .isEmpty()) {
+          return new ParametersOutcome(textual, new JavacAbstentionEvidence(
+              "qualifier_split_misaligned", JavacAbstentionEvidence.memberIdentity(
+                  site.owner(), site.memberName(), textual.size()), List.of()));
+        }
+      }
+      return ParametersOutcome.textual(textual);
     }
 
     /** One constructor site; package-private for the shape seam's guard. */

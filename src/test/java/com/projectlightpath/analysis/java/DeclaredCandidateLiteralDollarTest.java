@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.Test;
 
@@ -73,9 +74,12 @@ final class DeclaredCandidateLiteralDollarTest {
     assertEquals(Optional.of("void"),
         scanner.resolveReferenceType("void", usage, site),
         "void is the table's own entry");
-    assertTrue(scanner.resolveReferenceType("String", usage, site).isEmpty(),
-        "a REFERENCE type on the same escape-bearing file still declines "
-            + "(the CR-R11 gate's own pin)");
+    assertEquals(Optional.of("java.lang.String"),
+        scanner.resolveReferenceType("String", usage, site),
+        "post-#409: a REFERENCE type on the same escape-bearing file "
+            + "RESOLVES through the lifted java.lang implicit arm — the "
+            + "former decline's own pin flipped by the consult (the "
+            + "primitives-before-everything ordering above is unchanged)");
   }
 
   private SourceMetadataScanner scanner(String id, String... files)
@@ -181,21 +185,17 @@ final class DeclaredCandidateLiteralDollarTest {
   }
 
   /**
-   * The DECLINE twin of {@code escapeFreeBareProxyOnDemandOwner
-   * ResolutionKeepsTheAdmit}: an escape-bearing file's owner lookup
-   * fails closed at the wholesale decline (TL21:148) — the file's
-   * import and declaration view is unprovable to the raw arms, so no
-   * binding mints, never a lower-precedence fall-through. The
-   * reference shape's fabrication premise (the escaped import
-   * invisible, the Proxy tail minting java.lang.reflect.Proxy) is
-   * superseded on main: the folded import matcher resolves
-   * escape-spelled imports (sabotage receipt: the disarmed guard
-   * returns com.acme.Proxy, the escaped import's OWN binding), so
-   * the decline is the BY-DESIGN blanket over-decline (a missed
-   * admit, never a false DEFINITE).
+   * The post-consult resolution of the former DECLINE cell: the
+   * escape-bearing file compiles CLEAN (its own premise), so the
+   * consult lifts the wholesale decline and the owner lookup
+   * resolves the escaped import's OWN binding (com.acme.Proxy,
+   * JLS 6.4.1 — the disarmed-guard receipt's binding). The decline
+   * survives only the degradation lanes (mirror-unavailable, failed
+   * index, unseen file, null facts, COMPILED_ERRORS) — the flag-off
+   * slice's cells pin those.
    */
   @Test
-  void escapeShadowedBareProxyOnDemandOwnerResolutionDeclines()
+  void escapeShadowedBareProxyOnDemandOwnerResolutionResolves()
       throws IOException {
     SourceMetadataScanner scanner = scanner("r7-escaped-proxy-shadow",
         "com/acme/Proxy.java", """
@@ -213,17 +213,18 @@ final class DeclaredCandidateLiteralDollarTest {
     SourceFile usage = fileNamed(scanner, "demo.Usage");
     JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
         .orElseThrow();
-    assertTrue(mirror.errorCodesFor(
-            usage.path().toAbsolutePath().normalize()).isEmpty(),
-        "compile-health premise: the escaped import DECODES to the legal "
-            + "import com.acme.Proxy (JLS 3.3) — the file compiles CLEAN");
+    assertTrue(mirror.compiledUnit(usage.path())
+            && mirror.errorCodesFor(
+                usage.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the mirror COMPILED the unit and it "
+            + "is CLEAN — the escaped import DECODES to the legal "
+            + "import com.acme.Proxy (JLS 3.3)");
     int siteOffset = usage.source().indexOf("Proxy p");
-    assertEquals(Optional.empty(),
+    assertEquals(Optional.of("com.acme.Proxy"),
         scanner.resolveOwnerType("Proxy", usage, siteOffset),
-        "an escape-bearing file's owner lookup fails closed — the "
-            + "wholesale decline fires before the import arms (the disarmed "
-            + "guard resolves the escaped import's own com.acme.Proxy; the "
-            + "over-decline is BY DESIGN, closure #409)");
+        "post-#409: the consult lifts the wholesale decline on a "
+            + "mirror-clean file — the escaped import's own binding "
+            + "resolves (JLS 6.4.1), never the abstention");
   }
 
   /**
@@ -261,22 +262,19 @@ final class DeclaredCandidateLiteralDollarTest {
             + "above pins the other direction");
   }
 
+
   /**
-   * An escape-bearing file declines the on-demand type admit in
-   * {@code resolveReferenceType} (the 2-arg lane; the offset-aware
-   * TL21 path carries its own decline): the blanket escape guard
-   * fires before the on-demand arm, so a benign eligible escape (a
-   * local-variable spelling) declines a resolution the wildcard
-   * would otherwise supply — the BY-DESIGN over-decline (a missed
-   * admit, never a false DEFINITE). The reference
-   * shape's escaped-import shadow premise is superseded on main: the
-   * folded import matcher resolves escape-spelled single-type
-   * imports (probed: the escaped import owns the binding over the
-   * wildcard supply), so the import arm wins before the guard —
-   * pinned by the second arm below.
+   * The post-consult resolution of the former DECLINE cell: a benign
+   * eligible escape (a local-variable spelling) on a mirror-CLEAN
+   * file no longer costs the on-demand type admit in
+   * {@code resolveReferenceType} — the consult lifts the blanket
+   * guard and the wildcard supply resumes. The escaped-import SHADOW
+   * shapes keep the folded-matcher precedence (the second arm below
+   * pins that direction). The decline survives only the degradation
+   * lanes (the flag-off slice's cells pin those).
    */
   @Test
-  void escapeShadowedOnDemandReferenceResolutionDeclines()
+  void escapeShadowedOnDemandReferenceResolutionResolves()
       throws IOException {
     SourceMetadataScanner scanner = scanner("r9-escaped-reference-proxy",
         "lib/Proxy.java", """
@@ -294,16 +292,17 @@ final class DeclaredCandidateLiteralDollarTest {
     SourceFile usage = fileNamed(scanner, "demo.Usage");
     JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
         .orElseThrow();
-    assertTrue(mirror.errorCodesFor(
-            usage.path().toAbsolutePath().normalize()).isEmpty(),
-        "compile-health premise: the benign escape DECODES (JLS 3.3) — "
-            + "the file compiles CLEAN, so the decline is the escape "
-            + "guard's, never a compile failure's");
-    assertEquals(Optional.empty(),
+    assertTrue(mirror.compiledUnit(usage.path())
+            && mirror.errorCodesFor(
+                usage.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the mirror COMPILED the unit and it "
+            + "is CLEAN — the benign escape DECODES (JLS 3.3), so the "
+            + "decline at HEAD is the escape guard's");
+    assertEquals(Optional.of("lib.Proxy"),
         scanner.resolveReferenceType("Proxy", usage),
-        "an escape-bearing file's on-demand type admit declines — the "
-            + "blanket guard fires before the on-demand arm, so lib.Proxy "
-            + "is never minted over the escape-bearing file");
+        "post-#409: the consult lifts the blanket decline on a "
+            + "mirror-clean file — the wildcard supply resumes, never "
+            + "the abstention");
     SourceMetadataScanner foldedScanner =
         scanner("r9-folded-import-precedence",
             "com/acme/Proxy.java", """
@@ -360,8 +359,48 @@ final class DeclaredCandidateLiteralDollarTest {
             + "pins the other direction");
   }
 
+
   /**
-   * PINS CURRENT BEHAVIOR (re-derived at the merge): the same-package
+   * The family-5 arming cell : a benign escape on a
+   * mirror-CLEAN file must not cost the java.lang on-demand owner
+   * admit — the known-shape arms (TL09's {@code Class}/{@code Proxy}
+   * admits) lift with the consult and resolve the implicit
+   * java.lang.reflect binding. The escape-free control direction is
+   * the parent family's own {@code escapeFree*} twins; this cell
+   * pins the RESUMED admit on the escape-bearing clean file.
+   */
+  @Test
+  void benignEscapeOnDemandOwnerAdmitsUnderTheMirror()
+      throws IOException {
+    SourceMetadataScanner scanner = scanner("r11-escaped-jdk-owner",
+        "demo/Usage.java", """
+            package demo;
+            import java.lang.reflect.*;
+            public class Usage {
+              int \\u0061ux = 1;
+              public void h(Proxy p) { }
+            }
+            """);
+    SourceFile usage = fileNamed(scanner, "demo.Usage");
+    JavacSourceSymbolIndex mirror = JavacSourceSymbolIndex.of(scanner.context)
+        .orElseThrow();
+    assertTrue(mirror.compiledUnit(usage.path())
+            && mirror.errorCodesFor(
+                usage.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: the mirror COMPILED the unit and it "
+            + "is CLEAN — the wildcard import resolves against the "
+            + "JDK, the escape DECODES");
+    int siteOffset = usage.source().indexOf("Proxy p");
+    assertEquals(Optional.of("java.lang.reflect.Proxy"),
+        scanner.resolveOwnerType("Proxy", usage, siteOffset),
+        "post-#409: the benign escape no longer declines the implicit "
+            + "java.lang.reflect on-demand admit on a mirror-clean file");
+  }
+
+  /**
+   * PINS CURRENT BEHAVIOR (re-derived at the merge; the ungated arm's
+   * contract is unchanged by the consult — the lift gates only
+   * the decline sites, never the ungated arms): the same-package
    * arm resolves the escaped single-type import on a facts-bearing
    * requesting file — the ImportTree facts carry the folded spelling
    * javac itself parses, so the single-type import owns the binding
@@ -416,15 +455,16 @@ final class DeclaredCandidateLiteralDollarTest {
   }
 
   /**
-   * An escape-declined PARENT must fail the owner lookup closed: the
-   * on-demand parent could not be resolved (the file is
-   * escape-bearing), so the inherited member type's shadowing
-   * precedence is undecidable — falling through to the explicit
-   * single-type import would fabricate a binding the inherited member
-   * may own. Never other.Token; empty or the inherited member.
+   * The post-consult resolution of the former fail-close cell: the
+   * escape-bearing (mirror-CLEAN) parent file's owner lookup now
+   * runs the arms over the lifted view — the inherited member type
+   * binds exactly as the escape-free control does (JLS 6.4.1: the
+   * inherited member outranks the explicit single-type import),
+   * never the fabrication the ungated fallback would have minted
+   * (other.Token). The decline survives only the degradation lanes.
    */
   @Test
-  void escapeDeclinedParentFailsOwnerLookupClosed() throws IOException {
+  void escapedParentBindsTheInheritedMemberOverTheExplicitImport() throws IOException {
     SourceMetadataScanner scanner = scanner("r11-escaped-parent",
         "lib/Base.java", """
             package lib;
@@ -448,18 +488,18 @@ final class DeclaredCandidateLiteralDollarTest {
     SourceFile usage = fileNamed(scanner, "demo.Usage");
     int siteOffset = usage.source().indexOf("Token t");
     Optional<String> got = scanner.resolveOwnerType("Token", usage, siteOffset);
-    assertTrue(got.isEmpty(),
-        "the escape-declined parent makes the owner binding undecidable "
-            + "— the explicit import never binds: " + got);
+    assertEquals(Optional.of("lib.Base$Token"), got,
+        "post-#409: the lifted arms bind the inherited member over the "
+            + "explicit import exactly like the escape-free control — "
+            + "never other.Token: " + got);
     // CR-R11 (5064147779): the offset-AWARE reference resolution
-    // inherits the owner decline — the offset-blind fallback's
-    // explicit-import admit (the TL14 ungated residual) must not mint
-    // other.Token behind the fail-close's back.
+    // matches the owner binding (the fallback's ungated
+    // explicit-import admit stays behind the lifted gate).
     Optional<String> reference = scanner.resolveReferenceType(
         "Token", usage, siteOffset);
-    assertTrue(reference.isEmpty(),
-        "the decline propagates through the offset-aware caller — "
-            + "never the fallback's explicit-import admit: " + reference);
+    assertEquals(Optional.of("lib.Base$Token"), reference,
+        "the offset-aware caller binds the inherited member identically: "
+            + reference);
     // The escape-free control twin: the inherited member type wins as
     // javac binds it, proving the decline above is the escape guard's.
     SourceMetadataScanner controlScanner = scanner("r11-escaped-parent-control",
@@ -488,6 +528,110 @@ final class DeclaredCandidateLiteralDollarTest {
         "the escape-free twin binds the inherited member over the "
             + "explicit import (JLS 6.4.1) — the fail-close direction "
             + "is attributable to the escape");
+  }
+
+  /**
+   * the extends clause spelled with
+   * a unicode escape (backslash-u0073 in the {@code extends Ba...}
+   * spelling — the fixture text block carries the literal escape
+   * sequence) defeats the raw parent lookup (the escape guard rejects
+   * the backslash-bearing spelling), while javac decodes it and binds
+   * the INHERITED member {@code lib.Base$Token} over the explicit
+   * single-type import (JLS 6.4.1 — probed: the assignment
+   * {@code other.Token x = t;} is an incompatible-types error under
+   * javac 17.0.21.1, proving the inherited binding). The decoded
+   * supertype walk skips the escape-free super file on the premise
+   * the raw arms resolved the parent — false here — so the ungated
+   * explicit-import arm would mint {@code other.Token}. The decline
+   * must stand: the owner lookup ABSTAINS (never
+   * {@code other.Token}).
+   */
+  @Test
+  void escapeSpelledExtendsKeepsTheOwnerDeclineOverTheExplicitImport()
+      throws IOException {
+    SourceMetadataScanner scanner = scanner("r12-escaped-extends",
+        "lib/Base.java", """
+            package lib;
+            public class Base {
+              public static class Token { }
+            }
+            """,
+        "other/Token.java", """
+            package other;
+            public class Token { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import lib.*;
+            import other.Token;
+            public class Usage extends Ba\\u0073e {
+              int \\u0061ux = 1;
+              public void h(Token t) { }
+            }
+            """);
+    SourceFile usage = fileNamed(scanner, "demo.Usage");
+    int siteOffset = usage.source().indexOf("Token t");
+    Optional<String> got = scanner.resolveOwnerType("Token", usage, siteOffset);
+    assertTrue(got.isEmpty(),
+        "the escape-spelled supertype keeps the owner decline — the "
+            + "inherited member surface is raw-unprovable, never "
+            + "other.Token: " + got);
+    Optional<String> reference = scanner.resolveReferenceType(
+        "Token", usage, siteOffset);
+    assertTrue(reference.isEmpty(),
+        "the offset-aware caller abstains identically: " + reference);
+  }
+
+  /**
+   * The escaped-KEYWORD twin: the extends clause's KEYWORD spelled
+   * with an escape (backslash-u0065 for the 'e') defeats the raw
+   * parent extraction itself — the raw header parse finds no
+   * {@code extends} token, so the raw arms never resolve the parent
+   * and the decoded walk's escape-free skip is unsound. The
+   * header-backslash term must keep the owner decline (the C8 class,
+   * the keyword spelling).
+   */
+  @Test
+  void escapedExtendsKeywordKeepsTheOwnerDecline() throws IOException {
+    SourceMetadataScanner scanner = scanner("r13-escaped-extends-keyword",
+        "lib/Base.java", """
+            package lib;
+            public class Base {
+              public static class Token { }
+            }
+            """,
+        "other/Token.java", """
+            package other;
+            public class Token { }
+            """,
+        "demo/Usage.java", """
+            package demo;
+            import lib.*;
+            import other.Token;
+            public class Usage ext\\u0065nds Base {
+              int \\u0061ux = 1;
+              public void h(Token t) { }
+            }
+            """);
+    SourceFile usage = fileNamed(scanner, "demo.Usage");
+    // The compile-health premise: the escaped-keyword fixture must be
+    // mirror-CLEAN (an anti-vacuity guard — a broken compile would keep
+    // the degradation-lane abstention and pass the empty-Optional
+    // assertion vacuously).
+    JavacSourceSymbolIndex premiseMirror =
+        JavacSourceSymbolIndex.of(scanner.context).orElseThrow();
+    assertTrue(premiseMirror.compiledUnit(usage.path())
+            && premiseMirror.errorCodesFor(
+                usage.path().toAbsolutePath().normalize()).isEmpty(),
+        "compile-health premise: ext\\u0065nds DECODES (JLS 3.3) and "
+            + "the unit is CLEAN — the abstention the cell pins is the "
+            + "header term's, not the degradation lane's");
+    int siteOffset = usage.source().indexOf("Token t");
+    Optional<String> got = scanner.resolveOwnerType("Token", usage, siteOffset);
+    assertTrue(got.isEmpty(),
+        "the escaped extends KEYWORD defeats the raw parent extraction "
+            + "— the inherited member surface is raw-unprovable, never "
+            + "other.Token: " + got);
   }
 
   // ------------------------------------------------------------------
@@ -667,5 +811,42 @@ final class DeclaredCandidateLiteralDollarTest {
         scanner.resolveOwnerType("Implicit.Helper", implicit, siteOffset),
         "CR2-P11: resolveOwnerType abstains through the on-demand/knownOwner"
             + " fallthrough — the pre-fix match was the conflation (P16)");
+  }
+
+  /**
+   * The ANY-SCOPE fold's local-class coverage pin (body positions): a
+   * same-named LOCAL class IS in scope at a body-position reference
+   * inside its own block (JLS 6.3) — the null-owner fold matches it
+   * and the on-demand admit declines, never the wildcard supply. The
+   * boundary guard for the owner-scoped fold's nestingKind filter:
+   * the filter holds locals out of MEMBER-ANNOTATION positions only
+   * (the field cell pins that direction); BODY coverage stands.
+   */
+  @Test
+  void localClassStillShadowsTheBodyPositionOnDemandAdmit()
+      throws IOException {
+    Assumptions.assumeTrue(JavacSourceSymbolIndex.enabled());
+    SourceMetadataScanner scanner = scanner("r14-local-body-namesake",
+        "jakarta/inject/Inject.java", """
+        package jakarta.inject;
+        public @interface Inject { }
+        """,
+        "demo/Usage.java", """
+        package demo;
+        import jakarta.inject.*;
+        public class Usage {
+          int \\u0061ux = 1;
+          void holder() {
+            class Inject { }
+            Inject x = null;
+          }
+        }
+        """);
+    SourceFile usage = fileNamed(scanner, "demo.Usage");
+    assertEquals(Optional.empty(),
+        scanner.resolveReferenceType("Inject", usage),
+        "the LOCAL class owns the body-position reference inside its "
+            + "own block (JLS 6.3) — the any-scope fold matches it and "
+            + "the on-demand admit declines, never the wildcard supply");
   }
 }

@@ -115,8 +115,12 @@ final class InjectionMemberScanning {
       // surface) run BEFORE the arbiter — the expensive consult must
       // not fire for members the modifier checks decline anyway
       // (behavior-identical: the declines are pure conjunctions).
+      // §CR5 (hoisted): the name slices BEFORE the registry consult —
+      // the member-anchored ghost guard's field lane reads it.
+      String memberType = raw.substring(matcher.start(3), matcher.end(3));
+      String memberName = raw.substring(matcher.start(4), matcher.end(4));
       boolean declared = AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-          scanner, file, owner, annotations);
+          scanner, file, owner, annotations, memberName, "field");
       // #246 item C (CDI 4.1 §3.6) + §CR1 P2/P8: an injected field is
       // a NON-STATIC, NON-FINAL field of a bean class. The modifier text
       // sits in the mixed lead (1) and the trailing group (2) — either
@@ -142,8 +146,6 @@ final class InjectionMemberScanning {
       // §CR5: type and name sliced from the RAW source by the masked
       // match's offsets (identifiers cannot contain literal contents;
       // the slice is uniform with group 1 for the pathological spans).
-      String memberType = raw.substring(matcher.start(3), matcher.end(3));
-      String memberName = raw.substring(matcher.start(4), matcher.end(4));
       SourceMetadataScannerState.TypeInfo innermost =
           SourceMetadataScanner.innermostType(file, matcher.start());
       // #246 §CR1 P9 + §CR2 Q1 (CR 4898901346): NULL innermost type
@@ -175,7 +177,7 @@ final class InjectionMemberScanning {
       // fire for members they decline anyway).
       boolean wildcardAdmitted =
           !declared && MintArbitration.arbitratedSimpleInjectAdmit(
-              scanner, file, owner, annotations);
+              scanner, file, owner, memberName, "field", annotations);
       // The registry ∨ arbiter disjunction: a REGISTRY-declared member
       // is never skipped here (wildcardAdmitted is false by
       // construction when declared holds).
@@ -210,7 +212,7 @@ final class InjectionMemberScanning {
               // (a member-declared @interface Resource shadows the
               // canonical import and adds no default name).
               () -> MintArbitration.wildcardResourceAdmitted(
-                  scanner, file, owner, annotations));
+                  scanner, file, owner, memberName, "field", annotations));
       List<String> qualifiers = families.orElse(List.of());
       result.add(new InjectionPoint(
           file,
@@ -262,7 +264,8 @@ final class InjectionMemberScanning {
         continue;
       }
       boolean declared = AnnotationSurfaceRegistry.injectionAnnotationDeclared(
-          scanner, file, owner, method.annotationBlock());
+          scanner, file, owner, method.annotationBlock(), method.name(),
+          "method");
       if (wildcardAdmitsConstructorShape(declared, method.name(), owner)
           || SourceMetadataScanner.hasModifier(method.annotationBlock(), "static")
           || SourceMetadataScanner.isAnonymousOwner(owner)) {
@@ -270,7 +273,8 @@ final class InjectionMemberScanning {
       }
       boolean wildcardAdmitted =
           !declared && MintArbitration.arbitratedSimpleInjectAdmit(
-              scanner, file, owner, method.annotationBlock());
+              scanner, file, owner, method.name(), "method",
+              method.annotationBlock());
       // The registry ∨ arbiter disjunction (the field site's note).
       if (!declared && !wildcardAdmitted) {
         continue;
@@ -302,7 +306,8 @@ final class InjectionMemberScanning {
                 // site's twin (see its comment; round 17: the
                 // owner-aware canonical consult on the OR's left).
                 () -> MintArbitration.wildcardResourceAdmitted(
-                    scanner, file, owner, method.annotationBlock()));
+                    scanner, file, owner, method.name(), "method",
+                    method.annotationBlock()));
         JavacAbstentionEvidence memberAbstention = FrameworkInjectionScanning.qualifierAbstention(
             families, JavacAbstentionEvidence.memberIdentity(
                 owner, method.name(), parameters.size()));

@@ -68,8 +68,8 @@ public final class JavaAnalysisAdapter {
       AnalysisGraph graph = baseGraphProvider.analyze(graphContext, dependencies);
       SemanticCallFacts facts = enrich(derived, graph, () -> dependencies);
       // #246 §CR1 P10 (round-2 fold 5a): the re-wrap forwards the
-      // declined-declaration records too — an archive run must not
-      // silently drop them.
+      // declined-declaration records AND the compile-error degradation
+      // rows — an archive run must not silently drop them.
       return new SemanticCallFacts(
           context,
           graph,
@@ -77,7 +77,8 @@ public final class JavaAnalysisAdapter {
           facts.frameworkFacts(),
           facts.links(),
           facts.diagnostics(),
-          facts.declinedDeclarations());
+          facts.declinedDeclarations(),
+          facts.javacCompileErrorDegradedFiles());
     }
   }
 
@@ -232,7 +233,15 @@ public final class JavaAnalysisAdapter {
             : selectedModel.enrich(context, graph),
         providerFacts);
     // #246 §CR1 P10: the declined-declaration visibility records join
-    // the facts (null-safe: the scanner-free shapes produce none).
+    // the facts (null-safe: the scanner-free shapes produce none). The
+    // compile-error degradation rows join the same way; the scan-level
+    // sweep lives in JavacCompileErrorDegradation. The sweep is
+    // SCANNER-GATED like its sibling channel above (the null-guard
+    // ternary): a scanner-free shape (non-SOURCE_TREE, non-Spring,
+    // non-bounded model) builds NO mirror — JSSI.of(context) would
+    // construct the index on shapes that read no scanner, contradicting
+    // the JavacCompileErrorDegradation class contract ("scanner-free
+    // shapes produce no rows") and paying the build cost.
     return new SemanticCallFacts(
         context,
         graph,
@@ -242,7 +251,10 @@ public final class JavaAnalysisAdapter {
         diagnostics,
         sharedScanner == null
             ? List.of()
-            : sharedScanner.declinedDeclarations());
+            : sharedScanner.declinedDeclarations(),
+        sharedScanner == null
+            ? List.of()
+            : JavacCompileErrorDegradation.files(context));
   }
 
 

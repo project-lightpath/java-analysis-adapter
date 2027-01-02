@@ -75,8 +75,11 @@ final class MintArbitrationImportGuards {
    * backing WeakHashMap has NO weak referent, so it is never
    * expunged — memoizing under it retains every file the null path
    * ever touched, for the map's lifetime. The null path's volume is
-   * one tier-2 capture per qualified occurrence (bounded, small);
-   * the uncached recomputation is the accepted trade against the
+   * one tier-2 capture per qualified occurrence (bounded, small) PLUS
+   * the JFQF escape predicate's whole-file scan per qualified canonical
+   * occurrence on EVERY per-parameter qualifier consult, aligned or
+   * misaligned alike — both linear, no regex; the uncached
+   * recomputation is the accepted trade against the
    * retention.
    */
   static boolean fileScoped(
@@ -367,15 +370,15 @@ final class MintArbitrationImportGuards {
    * body positions (rejected-shape timing probed linear,
    * rev-11 rev-2).
    *
-   * <p>S2b DEFERRAL (DD-001, issue #354 — deliberate won't-do in
-   * this PR): the whole malformed-import guard family (this
-   * matcher, the join, the terminated-pass guards) is scheduled
-   * for replacement by the MIRROR COMPILE-ERROR check — a file the
-   * javac mirror reports as failing compilation declines its
-   * wildcard admits wholesale (the import set is unreliable), one
-   * consult replacing the family. These textual guards then remain
-   * as the DEGRADATION layer (flag-off, mirror-unavailable). Do
-   * not extend the family further here.
+   * <p>DEGRADATION LAYER (the Phase-B consult
+   * landed): the arbiter consults the mirror's per-file compiled-state
+   * verdict before its import conjuncts, and a COMPILED_CLEAN verdict
+   * skips this whole malformed-import guard family (javac parsed the
+   * file, so the parser-limit fail-closes are moot); the family is
+   * consulted only when that verdict is unavailable (flag-off,
+   * mirror-unavailable, NOT_COMPILED). The guards' CODE is unchanged —
+   * flag-off deployments keep today's behavior (the DD-001 accepted
+   * consequence). Do not extend the family further here.
    */
   private static final java.util.regex.Pattern UNTERMINATED_IMPORT_LINE =
       java.util.regex.Pattern.compile(

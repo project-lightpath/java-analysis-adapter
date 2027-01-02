@@ -16,6 +16,17 @@ package com.projectlightpath.analysis.java;
 final class QualifiedCanonicalResolution {
 
   /**
+   * The root-shadow verdict. PROVEN_SHADOW: an arm proved the qualified
+   * spelling's root binds an in-scope type (the spelling is not the
+   * canonical annotation — javac truth). UNRESOLVED: a blindness class
+   * — the escape decline or a single-static UNRESOLVED holder — proof
+   * is impossible either way (the safe direction is the producer
+   * sites' decline; the veto sites' fail-armed fallbacks keep the
+   * veto). NONE: no arm fired — the qualified spelling is canonical.
+   */
+  enum Verdict { PROVEN_SHADOW, UNRESOLVED, NONE }
+
+  /**
    * Whether the file declares a genuine TOP-LEVEL type of one simple
    * name: not local, not anonymous-contained, and enclosed by no other
    * declaration. Genuine top-level and zero-depth member namesakes keep
@@ -51,25 +62,30 @@ final class QualifiedCanonicalResolution {
   }
 
   /**
-   * Whether an in-scope TYPE binds the qualified spelling's ROOT,
-   * weakest to strongest: an escape-blind requesting file (the
-   * always-run decline on the degradation lane and for escapes
-   * OUTSIDE import territory — the facts-gated blindness; on
-   * facts-bearing files an import-position escape is javac-grounded
-   * and the import arms below are facts-first, so the decline fires
-   * only where an escape can actually hide a root-naming spelling —
-   * the one-blindness-view rule the @Query admission and its
-   * abstention share);
+   * The root-shadow verdict: whether an in-scope TYPE binds the
+   * qualified spelling's ROOT, weakest to strongest — an escape-blind
+   * requesting file (the always-run decline on the degradation lane
+   * and for escapes OUTSIDE import territory — the facts-gated
+   * blindness; on facts-bearing files an import-position escape is
+   * javac-grounded and the import arms below are facts-first, so the
+   * decline fires only where an escape can actually hide a
+   * root-naming spelling — the one-blindness-view rule the @Query
+   * admission and its abstention share) maps {@link
+   * Verdict#UNRESOLVED}, never PROVEN_SHADOW;
    * a SINGLE-TYPE import of a type
    * named like the root (JLS 6.5.2/7.5.1 — binds the root to the type
    * in this compilation unit, never the package; file-local, no
-   * scanner); a single-STATIC import resolving to a member type named
-   * like the root (the field form never binds the type context, JLS
-   * 6.5.2; an UNRESOLVED holder is textually indistinguishable from
-   * the type form and vetoes — the decline-direction residual; a
-   * MALFORMED single-static import never vetoes the root — the
-   * consult is the value-lane entry, and the binding seam's
-   * whole-unit abstention carries the malformed shapes);
+   * scanner) maps {@link Verdict#PROVEN_SHADOW}; a single-STATIC
+   * import resolving to a member type named like the root (the field
+   * form never binds the type context, JLS 6.5.2) maps the
+   * value-lane tri-state: the PROVEN type form PROVEN_SHADOW, an
+   * UNRESOLVED holder {@link Verdict#UNRESOLVED} — textually
+   * indistinguishable from the type form, proof impossible either way
+   * (the open-world family); a MALFORMED single-static
+   * import never produces a shadow verdict — the consult reads
+   * MintArbitration.staticImportTriState, whose sentinel exclusion
+   * carries the value-lane contract, and the binding seam's
+   * whole-unit abstention carries the malformed shapes;
    * this arm is SCANNER-GATED — a null-scanner site (the TextLayer16
    * capture, the TextLayer13 wrappers) keeps the pre-round answer for
    * a single-static root;
@@ -77,8 +93,9 @@ final class QualifiedCanonicalResolution {
    * ENCLOSING-chain member type (the header/body variant per
    * {@code headerScoped}, JDK-4901280 at class headers); an INHERITED
    * member type (BODY→IncludingSelf); a cross-FILE same-package
-   * top-level type. Unqualified spellings are the simple-name guards'
-   * business — FALSE here.
+   * top-level type — each PROVEN_SHADOW. No arm fires maps {@link
+   * Verdict#NONE}: the qualified spelling is canonical. Unqualified
+   * spellings are the simple-name guards' business — NONE here.
    *
    * <p>RESIDUALS, each decline-direction: an on-demand root
    * supply and local-class roots; a parser-DROPPED
@@ -86,15 +103,15 @@ final class QualifiedCanonicalResolution {
    * unparsedImportMentions class) and a superinterface-inherited
    * member root (the owner-chain arm the arbiter carries) are the
    * same residual family — missed shadows on the qualified admit
-   * (FLPATH-5124 policy work). The escape decline is
+   * (FLPATH-5124 policy work). The UNRESOLVED verdict is
    * abstention for evidence consumers (a missed fact, never a
    * fabricated one). For the VETO consumers (ArcVetoScanning
    * .isArcVetoed and isArcVetoedProducerMethod) it would drop a
    * genuine qualified veto and mint a bean — the one false-DEFINITE
    * direction in this consult — so those sites carry a fail-armed
-   * RAW fallback re-asserting the qualified veto on BOTH decline
-   * classes this consult produces: the escape-blind file and the
-   * single-static UNRESOLVED holder (the open-world veto; the
+   * RAW fallback re-asserting the qualified veto on BOTH blindness
+   * sources this consult folds into UNRESOLVED: the escape-blind file
+   * and the single-static UNRESOLVED holder (the open-world veto; the
    * out-of-scan FIELD-form re-arm is javac-correct, JLS 6.5.5.2,
    * while the out-of-scan TYPE member re-arm is the fail-armed
    * residual - a missed bean, decline direction). A PROVEN in-scan
@@ -107,29 +124,45 @@ final class QualifiedCanonicalResolution {
    * Java to javac, the k198 no-collapse family) is invisible to them —
    * a pre-existing main asymmetry this consult inherits.
    */
-  static boolean qualifiedCanonicalRootShadows(
+  static QualifiedCanonicalResolution.Verdict qualifiedCanonicalRootShadowVerdict(
       SourceMetadataScanner scanner,
       SourceMetadataScannerState.SourceFile file, String ownerTypeName,
       boolean headerScoped, String qualifiedName) {
     int dot = qualifiedName.indexOf('.');
     if (dot <= 0) {
-      return false;
+      return Verdict.NONE;
     }
     String root = qualifiedName.substring(0, dot);
-    if (MintArbitrationImportGuards.unicodeEscapeOutsideImports(
-            scanner, file)) {
-      return true;
+    // The facts-gated decline, closed by the consult: a file the
+    // mirror provably compiled clean resolves through the decoded
+    // views (a decoded namesake PROVES the shadow — UNRESOLVED);
+    // none — the qualified canonical resolves and the arms below run
+    // facts-first. The blanket escape view is the fold's first
+    // conjunct, so import-position escapes stay javac-grounded and
+    // never map UNRESOLVED here. The NULL-scanner lane keeps the
+    // decline (mirror-unavailable by construction — the TL16
+    // capture's null-wrapper residual).
+    if (EscapeResolutionConsult.factsGatedDeclineStands(
+            scanner, file, ownerTypeName, root)) {
+      return Verdict.UNRESOLVED;
     }
     if (!SourceMetadataScanner.importedTypes(root, file).isEmpty()) {
-      return true;
+      return Verdict.PROVEN_SHADOW;
     }
-    if (scanner != null
-        && MintArbitration.staticImportShadowsSimpleNameValueLane(
-            scanner, file, root)) {
-      return true;
+    if (scanner != null) {
+      // The value-lane single-static verdict (sentinels excluded, the
+      // value-lane entry's contract): TRUE is a PROVEN member-type
+      // shadow (javac truth), FALSE is the UNRESOLVED holder (the
+      // open-world blindness), null is the field form/vacuous - the
+      // fall-through keeps the pre-round answer.
+      Boolean staticVerdict =
+          MintArbitration.staticImportTriState(scanner, file, root);
+      if (staticVerdict != null) {
+        return staticVerdict ? Verdict.PROVEN_SHADOW : Verdict.UNRESOLVED;
+      }
     }
     if (cuTopLevelTypeNamed(file, root)) {
-      return true;
+      return Verdict.PROVEN_SHADOW;
     }
     if (ownerTypeName != null
         && (headerScoped
@@ -137,23 +170,39 @@ final class QualifiedCanonicalResolution {
                 .memberTypeShadowsImportForHeader(file, root, ownerTypeName)
             : SourceMetadataScannerTextLayer12
                 .memberTypeShadowsImportFor(file, root, ownerTypeName))) {
-      return true;
+      return Verdict.PROVEN_SHADOW;
     }
     if (scanner != null) {
-      if (ownerTypeName != null
-          && InheritedMemberNames.inheritedMemberTypeNames(
-              scanner, file, ownerTypeName, !headerScoped).contains(root)) {
-        return true;
-      }
-      // 5068837802: the file-level walk rides the fileScoped memo -
-      // the qualified consult re-runs it per occurrence.
-      if (MintArbitrationImportGuards.fileScoped(
-          scanner, file, root, "samePackage",
-          () -> !scanner.samePackageTypeCandidates(root, file).isEmpty())) {
-        return true;
-      }
+      return scannerArmedRootShadow(
+          scanner, file, ownerTypeName, headerScoped, root);
     }
-    return false;
+    return Verdict.NONE;
+  }
+
+  /**
+   * The SCANNER-ARMED proven arms (the PMD-forced extraction,
+   * behavior-identical): the INHERITED member type (BODY→IncludingSelf
+   * per the consult's scope) and the CROSS-FILE same-package top-level
+   * namesake — both scanner-gated; the fall-through returns NONE (the
+   * null-scanner wrapper sites never reach here).
+   */
+  private static Verdict scannerArmedRootShadow(
+      SourceMetadataScanner scanner,
+      SourceMetadataScannerState.SourceFile file, String ownerTypeName,
+      boolean headerScoped, String root) {
+    if (ownerTypeName != null
+        && InheritedMemberNames.inheritedMemberTypeNames(
+            scanner, file, ownerTypeName, !headerScoped).contains(root)) {
+      return Verdict.PROVEN_SHADOW;
+    }
+    // 5068837802: the file-level walk rides the fileScoped memo -
+    // the qualified consult re-runs it per occurrence.
+    if (MintArbitrationImportGuards.fileScoped(
+        scanner, file, root, "samePackage",
+        () -> !scanner.samePackageTypeCandidates(root, file).isEmpty())) {
+      return Verdict.PROVEN_SHADOW;
+    }
+    return Verdict.NONE;
   }
 
   /**

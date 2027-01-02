@@ -38,6 +38,10 @@ import org.junit.jupiter.api.parallel.Isolated;
  * keep the textual re-guess and are pinned green by the migration
  * suite; the conflict-conditioning is what keeps flag-off
  * byte-identical (PLAN-202 §2/§9).
+ * The WHOLESALE-decline trigger RUNS on both lanes (the degradation
+ * lane's own mechanism — with the index off the mirror reads silent,
+ * so the per-row decline fires MORE easily, never less; the flag-off
+ * golden cells pin the lane).
  *
  * <p>Same-thread and {@link Isolated isolated}: the class writes the
  * {@code flpath.java.symbolindex} flag, which production scan code
@@ -1031,10 +1035,306 @@ class JavacValuesDeclineAuthorityTest {
             + "motivating spelling): " + controlBean.conditions());
   }
 
+  @Test
+  void unresolvedStaticRootConditionAbstainsOnTheFlagOffLane()
+      throws IOException {
+    // The flag-off golden for the unresolved-root arm: the wholesale
+    // trigger RUNS on both lanes (the degradation lane's own
+    // mechanism), unlike the CONFLICT lane's flag-off contract (which
+    // keeps the textual re-guess). The unresolved binding is
+    // unprovable regardless of the mirror's availability - the
+    // abstention is the safe direction on both lanes.
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.BeanCandidate bean = springBean(
+        "unresolved-static-condition-flagoff",
+        unresolvedStaticSpringFixture("QualifiedCond", CONDITION_ANNO),
+        "QualifiedCond");
+    assertTrue(bean.conditionAbstention().present(),
+        "the flag-off lane abstains on the unresolved root: " + bean);
+    assertEquals("condition_mirror_unattributed",
+        bean.conditionAbstention().code());
+    assertFalse(bean.conditions().stream()
+            .anyMatch(condition -> condition.contains("ConditionalOnProperty")),
+        "the negative side on the flag-off lane: " + bean);
+  }
+
+  @Test
+  void unresolvedStaticRootProfileAbstainsOnTheFlagOffLane()
+      throws IOException {
+    // The PROFILE twin: the family's second abstention code runs on
+    // both lanes too.
+    System.setProperty(FLAG, "false");
+    SourceMetadataScannerState.BeanCandidate bean = springBean(
+        "unresolved-static-profile-flagoff",
+        unresolvedStaticSpringFixture("ProfiledCond", PROFILE_ANNO),
+        "ProfiledCond");
+    assertTrue(bean.profileAbstention().present(),
+        "the flag-off lane abstains on the unresolved root - the "
+            + "profile twin: " + bean);
+    assertEquals("profile_mirror_unattributed",
+        bean.profileAbstention().code());
+    assertFalse(bean.profiles().stream()
+            .anyMatch(profile -> profile.contains("prod")),
+        "the negative side on the flag-off lane: " + bean);
+  }
+
+  @Test
+  void escapeArmAbstainsOnTheFlagOffLane()
+      throws IOException {
+    // The ESCAPE-ARM pin: a VISIBLE qualified @Profile on an
+    // escape-bearing file abstains with the index off - pinning the
+    // javadoc claim the pre-existing flag-off golden never covered
+    // (Cell 2's shape escapes INSIDE the annotation name, invisible
+    // to the trigger's probe, so it never exercised the wholesale
+    // arm).
+    System.setProperty(FLAG, "false");
+    Map<String, String> files = new java.util.LinkedHashMap<>();
+    files.put("org/springframework/stereotype/Component.java", COMPONENT_STUB);
+    files.put("org/springframework/beans/factory/annotation/Autowired.java",
+        AUTOWIRED_STUB);
+    files.put("demo/EscapedVisibleOff.java",
+        "package demo;\n"
+            + "import org.springframework.stereotype.Component;\n"
+            + "@Component\n"
+            + PROFILE_ANNO + "\n"
+            + "public class EscapedVisibleOff {\n"
+            + "  int \\u0061ux = 1;\n"
+            + "}\n");
+    files.put("demo/Consumer.java", consumerFixture("EscapedVisibleOff"));
+    SourceMetadataScannerState.BeanCandidate bean = springBean(
+        "escape-visible-profile-off", files, "EscapedVisibleOff");
+    assertTrue(bean.profileAbstention().present(),
+        "the pre-existing escape arm abstains with the index off - the "
+            + "wholesale family runs on both lanes, now pinned: " + bean);
+    assertEquals("profile_mirror_unattributed",
+        bean.profileAbstention().code());
+    assertFalse(bean.profiles().stream()
+            .anyMatch(profile -> profile.contains("prod")),
+        "the negative side on the escape arm's flag-off lane: " + bean);
+  }
+
+  @Test
+  void unresolvedStaticRootConditionAbstainsOnTheQuarkusLane()
+      throws IOException {
+    // The QUARKUS twin: the wholesale trigger is supply-independent
+    // and sits BEFORE the framework dispatch - the scanner-backed
+    // Quarkus supply would mint the UNCONDITIONED bean; the abstention
+    // wins on both frameworks (the plan's both-frameworks LIVE
+    // receipt). The jakarta stereotype forms the bean candidate; the
+    // Spring-named condition annotation is deliberately UNSTUBBED (the
+    // mirror-independence convention).
+    Path sourceRoot =
+        temp.resolve("unresolved-static-condition-quarkus/src/main/java");
+    java.nio.file.Files.createDirectories(sourceRoot.resolve("demo"));
+    java.nio.file.Files.createDirectories(
+        sourceRoot.resolve("jakarta/enterprise/context"));
+    java.nio.file.Files.createDirectories(temp.resolve(
+        "unresolved-static-condition-quarkus/classes"));
+    java.nio.file.Files.writeString(
+        sourceRoot.resolve("jakarta/enterprise/context/ApplicationScoped.java"), """
+            package jakarta.enterprise.context;
+            public @interface ApplicationScoped { }
+            """);
+    java.nio.file.Files.writeString(sourceRoot.resolve("demo/QualifiedCond.java"), """
+        package demo;
+        import jakarta.enterprise.context.ApplicationScoped;
+        import static lib.Constants.org;
+        @ApplicationScoped
+        @org.springframework.boot.autoconfigure.condition.ConditionalOnProperty(name = "flag")
+        public class QualifiedCond {
+        }
+        """);
+    AnalysisContext context = AnalysisContext.builder()
+        .id("quarkus-production")
+        .framework(AnalysisContext.Framework.QUARKUS)
+        .frameworkVersion("3.40.1")
+        .fixtureId("unresolved-static-condition-quarkus")
+        .javaRelease(17)
+        .repositoryRoot(temp)
+        .applicationClasses(temp.resolve(
+            "unresolved-static-condition-quarkus/classes"))
+        .selectedProfile("production")
+        .analysisScope(AnalysisContext.Scope.PRODUCTION)
+        .sourceRoot("src/main/java", sourceRoot,
+            AnalysisContext.Scope.PRODUCTION, true)
+        .dependencyClasspathRequired(false)
+        .frameworkMetadata(new AnalysisContext.FrameworkMetadata(
+            "quarkus-cdi-annotations", "source_annotations",
+            AnalysisContext.MetadataStatus.OBSERVED, "src/main/java"))
+        .provenance(AnalysisContext.Provenance.forTesting())
+        .build();
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate bean = new SourceMetadataScanner(
+        context).beanCandidates(AnalysisContext.Framework.QUARKUS).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo.QualifiedCond"))
+        .findFirst().orElseThrow();
+    assertTrue(bean.conditionAbstention().present(),
+        "the Quarkus lane abstains on the unresolved root - the "
+            + "trigger is supply-independent: " + bean);
+    assertEquals("condition_mirror_unattributed",
+        bean.conditionAbstention().code());
+    assertFalse(bean.conditions().stream()
+            .anyMatch(condition -> condition.contains("ConditionalOnProperty")),
+        "the negative side on the Quarkus lane: " + bean);
+  }
+
+  @Test
+  void unresolvedStaticRootQualifiedConditionAbstainsNeverUnconditions()
+      throws IOException {
+    // The unresolved single-static root (the dependency-gap class):
+    // the holder is out of scan, so a member TYPE named like the
+    // qualified condition's root is textually indistinguishable from
+    // the field form — the qualified condition's presence is
+    // unattributable and the abstention fires, never a conditioned
+    // DEFINITE minted over the unprovable binding. The condition
+    // annotation is deliberately NOT stubbed (the un-mirrored shape is
+    // the decline this cell pins).
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate bean = springBean(
+        "unresolved-static-condition",
+        unresolvedStaticSpringFixture("QualifiedCond", CONDITION_ANNO),
+        "QualifiedCond");
+    assertTrue(bean.conditionAbstention().present(),
+        "the unresolved static root leaves the qualified condition "
+            + "unattributable — the abstention fires, never a "
+            + "conditioned DEFINITE: " + bean);
+    assertEquals("condition_mirror_unattributed",
+        bean.conditionAbstention().code());
+    assertFalse(bean.conditions().stream()
+            .anyMatch(condition -> condition.contains("ConditionalOnProperty")),
+        "the negative side of the contract: the abstention is not "
+            + "accompanied by a minted condition (a decline-plus-mint "
+            + "would violate the never-conditioned contract): " + bean);
+    // The PROVEN control: the in-scan holder declares the member
+    // type, so the term stays silent (no abstention) while the
+    // wrapper-admitted supply carries the condition — the
+    // missed-shadow residual on the PROVEN shape (the null-scanner
+    // chain cannot see the static-root shadow).
+    SourceMetadataScannerState.BeanCandidate provenBean = springBean(
+        "unresolved-static-condition-proven",
+        withProvenHolder(
+            unresolvedStaticSpringFixture("QualifiedCond", CONDITION_ANNO)),
+        "QualifiedCond");
+    assertFalse(provenBean.conditionAbstention().present(),
+        "the PROVEN control keeps the term silent — no abstention over "
+            + "the resolved member type: " + provenBean);
+    assertTrue(provenBean.conditions().stream()
+            .anyMatch(condition -> condition.contains("ConditionalOnProperty")),
+        "the PROVEN control's condition carries through the "
+            + "wrapper-admitted supply: " + provenBean);
+  }
+
+  @Test
+  void unresolvedStaticRootQualifiedProfileAbstainsNeverUnprofiled()
+      throws IOException {
+    // The profile twin of the condition cell above: the unresolved
+    // single-static root leaves the qualified @Profile's presence
+    // unattributable — the abstention fires, never a profiled DEFINITE
+    // minted over the unprovable binding. The Profile annotation is
+    // deliberately NOT stubbed (the un-mirrored shape is the decline
+    // this cell pins).
+    System.setProperty(FLAG, "true");
+    SourceMetadataScannerState.BeanCandidate bean = springBean(
+        "unresolved-static-profile",
+        unresolvedStaticSpringFixture("ProfiledCond", PROFILE_ANNO),
+        "ProfiledCond");
+    assertTrue(bean.profileAbstention().present(),
+        "the unresolved static root leaves the qualified profile "
+            + "unattributable — the abstention fires, never a profiled "
+            + "DEFINITE: " + bean);
+    assertEquals("profile_mirror_unattributed",
+        bean.profileAbstention().code());
+    assertFalse(bean.profiles().stream()
+            .anyMatch(profile -> profile.contains("prod")),
+        "the negative side of the contract: the abstention is not "
+            + "accompanied by a minted profile: " + bean);
+    // The PROVEN control: the term stays silent (no abstention) while
+    // the wrapper-admitted supply carries the profile — the
+    // missed-shadow residual, twin of the condition control above.
+    SourceMetadataScannerState.BeanCandidate provenBean = springBean(
+        "unresolved-static-profile-proven",
+        withProvenHolder(
+            unresolvedStaticSpringFixture("ProfiledCond", PROFILE_ANNO)),
+        "ProfiledCond");
+    assertFalse(provenBean.profileAbstention().present(),
+        "the PROVEN control keeps the term silent — no abstention over "
+            + "the resolved member type: " + provenBean);
+    assertTrue(provenBean.profiles().stream()
+            .anyMatch(profile -> profile.contains("prod")),
+        "the PROVEN control's profile carries through the "
+            + "wrapper-admitted supply: " + provenBean);
+  }
+
+  // ------------------------------------------------------------------
+  // The unresolved-static cell family's shared fixtures (the cells'
+  // literal-duplicate maps consolidated - the scannerFor duplication
+  // guard applies to ANALYZE knobs, never to fixture files; the
+  // escape-arm cell builds its own fixture - its shape carries no
+  // static import).
+  // ------------------------------------------------------------------
+
+  private static final String COMPONENT_STUB =
+      "package org.springframework.stereotype; public @interface Component {}";
+  private static final String AUTOWIRED_STUB =
+      "package org.springframework.beans.factory.annotation;"
+          + " public @interface Autowired {}";
+  private static final String CONDITION_ANNO =
+      "@org.springframework.boot.autoconfigure.condition"
+          + ".ConditionalOnProperty(name = \"flag\")";
+  private static final String PROFILE_ANNO =
+      "@org.springframework.context.annotation.Profile(\"prod\")";
+
+  /** The Spring bean fixture: the static-root import plus the qualified annotation. */
+  private static Map<String, String> unresolvedStaticSpringFixture(
+      String className, String qualifiedAnnotation) {
+    Map<String, String> files = new java.util.LinkedHashMap<>();
+    files.put("org/springframework/stereotype/Component.java", COMPONENT_STUB);
+    files.put("org/springframework/beans/factory/annotation/Autowired.java",
+        AUTOWIRED_STUB);
+    files.put("demo/" + className + ".java",
+        "package demo;\n"
+            + "import org.springframework.stereotype.Component;\n"
+            + "import static lib.Constants.org;\n"
+            + "@Component\n"
+            + qualifiedAnnotation + "\n"
+            + "public class " + className + " {\n"
+            + "}\n");
+    files.put("demo/Consumer.java", consumerFixture(className));
+    return files;
+  }
+
+  /** The PROVEN variant: the fixture plus the in-scan holder's member type. */
+  private static Map<String, String> withProvenHolder(
+      Map<String, String> files) {
+    Map<String, String> proven = new java.util.LinkedHashMap<>(files);
+    proven.put("lib/Constants.java",
+        "package lib; public class Constants { public static class org { } }");
+    return proven;
+  }
+
+  /** The injecting Consumer fixture for one bean class. */
+  private static String consumerFixture(String className) {
+    return "package demo;\n"
+        + "import org.springframework.stereotype.Component;\n"
+        + "import org.springframework.beans.factory.annotation.Autowired;\n"
+        + "@Component public class Consumer {\n"
+        + "  @Autowired public Consumer(" + className + " bean) { }\n"
+        + "}\n";
+  }
+
+  /** Scans one Spring fixture for the named bean candidate. */
+  private SourceMetadataScannerState.BeanCandidate springBean(
+      String fixture, Map<String, String> files, String className)
+      throws IOException {
+    return new SourceMetadataScanner(springContext(fixture, files, List.of()))
+        .beanCandidates(AnalysisContext.Framework.SPRING_BOOT).stream()
+        .filter(candidate -> candidate.candidateId().equals("demo." + className))
+        .findFirst().orElseThrow();
+  }
+
   // ------------------------------------------------------------------
   // Helpers
   // ------------------------------------------------------------------
-
   private SemanticCallFacts.Fact injectionFact(
       AnalysisContext context, String owner) {
     List<SemanticCallFacts.Fact> matches = facts(context, owner,
