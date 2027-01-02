@@ -6629,7 +6629,7 @@ final class WildcardSameCompilationUnitExtendsTest {
         "package demo;\n"
             + "import jakarta.ws.rs.Path;\n"
             + "import jakarta.ws.rs.*;\n"
-            + "@jakarta.ws.rs.Path(\"/api\") final class A$B"
+            + "@jakarta.ws.rs.Path(\"/api\") class A$B"
             + " extends Usage {\n"
             + "  @Path(\"/items\") @jakarta.ws.rs.GET\n"
             + "  public String h(String r) { return r; }\n"
@@ -6643,17 +6643,16 @@ final class WildcardSameCompilationUnitExtendsTest {
         cyclicScanner.files().stream()
             .filter(f -> f.typeName().equals("demo.A$B"))
             .findFirst().orElseThrow();
-    // Premise pin: the CU is javac error-typed BY THE PAIR ITSELF — the
-    // $-named occurrence is final and the back edge extends it
-    // ("cannot inherit from final", javac's reported violation for the
-    // pair, observed alongside the unresolved-import errors) — the
-    // abstain guards a javac-rejected CU, never a silent scan failure.
+    // Premise pin: the CU is javac error-typed over the CYCLE itself
+    // (the occurrence is deliberately NON-final — the final-tail
+    // gate must NOT carry this cell's abstention; only the recovered
+    // cycle discriminates the chain-read occurrence name).
     mirrorPremise(cyclicScanner.context).ifPresent(mirror ->
         Assertions.assertTrue(mirror.errorCodesFor(
                 sourceRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
-                .contains("compiler.err.cant.inherit.from.final"),
-            "premise: javac rejects the CU over the $-named pair (the"
-                + " final-occurrence back-edge violation); codes: "
+                .contains("compiler.err.cyclic.inheritance"),
+            "premise: javac rejects the CU with cyclic inheritance (the"
+                + " $-named occurrence's direct pair); codes: "
                 + mirror.errorCodesFor(
                     sourceRoot.resolve("demo/Usage.java").toAbsolutePath()
                         .normalize())));
@@ -6664,7 +6663,7 @@ final class WildcardSameCompilationUnitExtendsTest {
                 "demo.A$B", file.source(), false, false, null),
             "Path", registryCanonicals("Path")).verdict(),
         "the $-named occurrence's direct pair is javac-rejected (the"
-            + " final-occurrence back-edge violation) — the walk must"
+            + " cyclic-inheritance violation) — the walk must"
             + " abstain BEFORE the member hit, never mint a false"
             + " SHADOWED over it (the raw level split yields"
             + " \"B\", the cycle is missed, and the verdict is"
