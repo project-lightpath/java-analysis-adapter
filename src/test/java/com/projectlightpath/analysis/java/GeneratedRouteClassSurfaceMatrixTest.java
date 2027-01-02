@@ -143,9 +143,9 @@ final class GeneratedRouteClassSurfaceMatrixTest {
       // k162 (the Quarkus.run arm, anon-contained namesake → the
       // runner rule survives) and the quartz axis-6 cell (a GENUINE
       // top-level conflict stays declining); the wildcard arm
-      // delegates to the same shared helper
-      // (AnnotationSurfaceWildcard.trustedArguments, compile-time
-      // verified). The
+      // rides the same values seam the route lanes trust
+      // (AnnotationSurfaceWildcard.ladderTrustedArguments,
+      // compile-time verified). The
       // PLAN §10.1 CR-m6 text asked for a probe cell here — the
       // deviation is recorded in the GREEN commit message.
       if (row.kind() == Kind.ROUTE_CLASS_GATE) {

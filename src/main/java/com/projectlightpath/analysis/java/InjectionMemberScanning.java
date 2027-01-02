@@ -39,9 +39,10 @@ final class InjectionMemberScanning {
    * cannot start with a digit, so the strip removes only the
    * ordinal; nested-local double ordinals
    * {@code Outer$1Inner$2Deep} render segment {@code 2Deep} and
-   * strip the same way). Residual, receipted: a {@code $}-in-name
-   * simple name mis-segments for both the old and new expression
-   * (JLS-legal, the pre-existing K119 cut class, tracker #302).
+   * strip the same way). Residual, receipted: the K119 class is an
+    * over-approximation by design — a genuine METHOD sharing the
+    * owner's simple name declines with the constructor (decline
+    * direction, the safe direction; tracker #302).
    *
    * <p>#340 CR3 (thread 4981861813): the mint sites' per-marker
    * Resource binding decision moved to MintArbitration
@@ -72,9 +73,11 @@ final class InjectionMemberScanning {
     // string-only shape is fixed: the owner rendering arrives
     // without its declaring file, so the joinNormalized
     // position-indexed form cannot apply here. On the TEXTUAL
-    // member table this guard is unreachable (the extraction never
-    // emits $-containing member names — the k424 refutation
-    // receipt); the mirror-primary member table makes it reachable.
+    // member table the guard's K119 BASE cut is reachable and
+    // load-bearing (the plain-named constructor rows decline through
+    // it — the c8-FEFT cell and its guard-disabled mutant receipt);
+    // the JOIN-AWARE $-name candidate arms stay unreachable until
+    // the mirror-primary member table surfaces $-names.
     String tail = owner.substring(owner.lastIndexOf('.') + 1);
     int cut = -1;
     while (cut < tail.length()) {

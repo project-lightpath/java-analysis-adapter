@@ -25626,7 +25626,7 @@ final class FrameworkEntrypointFactsTest {
             + "c2/c8 design receipts); rows: "
             + SourceMetadataScanner.methods(file));
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
-        List.of(metadata("quarkus-rest-annotations")));
+        List.of(metadata("quarkus-rest-annotations")), 17);
     assertEquals(0, entrypoints(facts, "demo.UsageM3#UsageM3").size(),
         "the constructor never mints a route; facts: "
             + facts.frameworkFacts());
@@ -25717,6 +25717,10 @@ final class FrameworkEntrypointFactsTest {
         "the plain-named nested-constructor keep-pin: the join-aware"
             + " simple name Inner352c keeps matching (the K119"
             + " registry-only ruling's wildcard-side decline)");
+    assertFalse((Boolean) guard.invoke(null, false, "", "demo.Foo$"),
+        "the empty member name never matches the trailing-$ tail's"
+            + " empty final segment — the boundary the early-out"
+            + " carries");
     // The e2e arm (keep-behavior pin, both directions no-mint).
     Path root = temp.resolve("spring-c2/src/main/java");
     writeSpringJakartaStubs(root);

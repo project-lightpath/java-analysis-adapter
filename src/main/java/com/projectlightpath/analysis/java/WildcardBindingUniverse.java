@@ -2995,10 +2995,14 @@ final class WildcardBindingUniverse {
       Set<String> inProgress) {
     String siblingLevel = SourceMetadataScanner.typeContaining(file,
         sibling.start());
-    // The join-aware twin of the sibling sweep's segmentation —
-    // fail-closed under BOTH segmentations (the null-token arm and
-    // the resolved sealed-declaration hit answer the same TRUE); the
-    // raw replace fabricated "A.B" from the literal-$ name.
+    // The join-aware twin of the sibling sweep's segmentation. The
+    // cell's two reachable arms (the null-token extraction and the
+    // resolved sealed-declaration hit) answer the same TRUE under
+    // both segmentations; the third arm — a token resolving
+    // confidently to NOTHING (the classpath shape) — keeps its
+    // deliberate FALSE (the EXCLUDE direction, the method contract
+    // above), unchanged by the segmentation. The raw replace
+    // fabricated "A.B" from the literal-$ name.
     String superSimpleName = JoinAwareSegmentation.simpleName(
         resolved.file(), resolved.declarationStart(), resolved.declaredName());
     String superDotted = JoinAwareSegmentation.dotted(
@@ -3728,18 +3732,22 @@ final class WildcardBindingUniverse {
       String entry,
       Set<String> inProgress) {
     // KEPT RAW (the c6-pin deviation): the join-aware normalization is
-    // NOT behavior-identical here. The permits gate IS reachable for
-    // the $-sealed permitted-only shape, and the MIS-SEGMENTED
-    // spellings are themselves the fail-closed mechanism behind the
-    // pinned abstention (with superSimpleName "B" the matched-token
-    // carry degrades to the raw segment, resolves nothing, and the
-    // entry rejects fail-closed → UNPROVABLE; with the join-aware
-    // "A$B" the two-form resolution SUCCEEDS, the entry validates,
-    // and the walk answers SHADOWED — the plain twin's answer,
-    // javac-correct under JLS 6.4.1 inherited-member shadowing, but
-    // exactly the "silent flip to a definite" the committed c6 pin
-    // forbids). Both join-aware arms (simple name alone, dotted
-    // alone) flip the pin. The raw split and the raw replace stay;
+    // NOT behavior-identical here. The permits gate IS reachable
+    // for the $-sealed permitted-only shape, and the MIS-SEGMENTED
+    // spellings are themselves part of the fail-closed mechanism
+    // behind the pinned abstention: the clause token "A$B" matches
+    // the D5-3 declaredName carry (entryMatchedClauseToken /
+    // permitsEntryMatchedTokenOfFacts receive the RAW declaredName),
+    // the matched token differs from the mis-segmented
+    // superSimpleName "B" and routes to the qualified-identity
+    // consult, whose in-file head-shadow abstain rejects the
+    // top-level target — UNPROVABLE; with the join-aware "A$B" the
+    // two-form resolution SUCCEEDS, the entry validates, and the
+    // walk answers SHADOWED — the plain twin's answer, javac-correct
+    // under JLS 6.4.1 inherited-member shadowing, but exactly the
+    // "silent flip to a definite" the committed c6 pin forbids.
+    // Both join-aware arms (simple name alone, dotted alone) flip
+    // the pin. The raw split and the raw replace stay;
     // the precision gain is DEFERRED (owner decision) and rides with
     // the pin's re-ratification.
     String superSimpleName = resolved.declaredName().substring(
@@ -4637,29 +4645,38 @@ final class WildcardBindingUniverse {
 
   /**
    * True when the resolved superclass's header extends the occurrence
-   * level back (the DIRECT cyclic pair — CodeRabbit round 6 on #349;
-   * javac: "cyclic inheritance", the r6-1 receipt): the occurrence
-   * level's simple name is the last {@code $}-segment of its render,
-   * and the pair must be same-file (a same-package namesake in
-   * another file is a DIFFERENT declaration and never the cycle).
+   * level back (the DIRECT cyclic pair — javac: "cyclic inheritance"):
+   * the occurrence's simple name reads the DECLARATION CHAIN's
+   * innermost declared name (join-free by construction, {@code $}
+   * -native — a {@code $}-named occurrence no longer mis-segments),
+   * with the raw-split fallback on the null/empty chain, and the pair
+   * must be same-file (a same-package namesake in another file is a
+   * DIFFERENT declaration and never the cycle).
+   *
+   * <p>The KIND gate runs FIRST — every back-edge name resolves
+   * through the implements-context consult and a kind-INCOMPATIBLE
+   * resolved name rejects the whole edge (an error-typed
+   * {@code interface Base extends B} with a CLASS-valued B is javac
+   * "interface expected here" even when the occurrence name never
+   * matches); the order matters because the join-aware occurrence
+   * name no longer matches plain back-edge spellings. Unresolvable
+   * tail names (the classpath shape) stay unchecked — the registered
+   * residual.
    *
    * <p>The #351 item-15 IDENTITY consult: only a back-edge name that
    * EQUALS the occurrence's simple name triggers resolution (the
    * mass-over-decline trap — every other name cannot be the
    * occurrence declaration and stays not-cyclic, R351-A8); a
    * matching name resolves through the same full-universe consult
-   * (recursion-guarded — the walk entry's set, the round-4
-   * threading recipe) at the SUPERCLASS's level, and the hit's
-   * (file, declarationStart) compares against the occurrence
-   * declaration's: a DIFFERENT declaration is javac-correctly
-   * not-cyclic (the imported same-named back-edge, R351-A8); an
-   * abstaining or unresolvable matching name fails CLOSED — the
-   * identity is unestablishable, never a guessed not-cyclic
-   * (R351-A8b); an unresolvable occurrence level likewise fails
-   * closed. The back edge is checked across EVERY direct name
-   * (round 11, the r11-8 receipt); qualified back-edge spellings
-   * never equal the simple name and keep the pre-fix not-cyclic
-   * answer.
+   * (recursion-guarded — the walk entry's set) at the SUPERCLASS's
+   * level, and the hit's (file, declarationStart) compares against
+   * the occurrence declaration's: a DIFFERENT declaration is
+   * javac-correctly not-cyclic (the imported same-named back-edge,
+   * R351-A8); an abstaining or unresolvable matching name fails
+   * CLOSED — the identity is unestablishable, never a guessed
+   * not-cyclic (R351-A8b); an unresolvable occurrence level likewise
+   * fails closed. Qualified back-edge spellings never equal the
+   * simple name and keep the pre-fix not-cyclic answer.
    */
   private static boolean cyclicPairWithOccurrence(
       SourceMetadataScanner scanner,

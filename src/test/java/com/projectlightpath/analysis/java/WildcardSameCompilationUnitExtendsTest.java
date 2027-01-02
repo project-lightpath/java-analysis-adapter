@@ -6368,7 +6368,11 @@ final class WildcardSameCompilationUnitExtendsTest {
    * fires — so the cell pins the PREDICATE directly (the b8
    * predicate-precedent). The join-aware normalization
    * (JoinAwareSegmentation) makes the naming LEGAL and the sweep
-   * REJECT — false.
+   * REJECT — false. The sweep's ADMIT direction (a plain-named namer
+   * that satisfies the predicate admits) is pinned by the permits
+   * family's plain-shape cells (namingSiblingClauseKindValidated,
+   * siblingResolvingElsewhereIsExcluded); this cell adds only the
+   * $-name reject arm.
    */
   @Test
   void c4DollarSealedSiblingSweepRejectsNonAdmittingNamer()
@@ -6481,23 +6485,30 @@ final class WildcardSameCompilationUnitExtendsTest {
    * C6 — WildcardBindingUniverse.permitsEntryIdentity (KEPT RAW, see
    * the site comment): the permits-entry identity's mis-segmented
    * {@code superSimpleName}/{@code superDotted} spellings are DEFENDED
-   * by the D5-3 declared-literal-{@code $} carry — the
-   * candidate-spelling match ({@code entryMatchesCandidate}) and the
-   * validated-identity spelling set ({@code entriesNameSpellings})
-   * both also receive the RAW {@code declaredName "A$B"}. The permits
+   * by the D5-3 declared-literal-{@code $} carry — the clause-token
+   * match ({@code entryMatchedClauseToken}) and the facts-arm
+   * validated-identity consult
+   * ({@code permitsEntryMatchedTokenOfFacts}) both also receive the
+   * RAW {@code declaredName "A$B"}, so the matched token routes to
+   * the qualified-identity consult whose in-file head-shadow abstain
+   * rejects the top-level target — UNPROVABLE. The permits
    * gate IS reachable for the $-sealed permitted-only shape, and the
-   * MIS-SEGMENTED spellings are themselves the fail-closed mechanism
-   * behind the pinned abstention (the raw {@code superSimpleName "B"}
-   * resolves nothing, the entry rejects fail-closed — UNPROVABLE;
+   * MIS-SEGMENTED spellings are themselves part of the fail-closed
+    * mechanism behind the pinned abstention (the matched token routes
+    * to the qualified-identity consult, whose in-file head-shadow
+    * abstain rejects the top-level target — UNPROVABLE;
    * either join-aware arm would flip arm (b) to SHADOWED, the plain
    * twin's answer, exactly the silent UNPROVABLE→SHADOWED flip this
-   * pin forbids). The cell pins the end-to-end ABSTENTION on exactly
-   * the two arms the body exercises — (a) the non-permitted-Rogue
-   * error-typed CU and (b) the compiling permitted-only twin.
+   * pin forbids — the mutant receipt: making site 3 join-aware flips
+   * this arm). Arm (a) is the non-permitted-Rogue error-typed CU
+   * (premise-pinned); arm (b) is the permitted-only twin (no Rogue).
+   * The plain-named shape's SHADOWED answer is pinned by the
+   * permitted-sibling cells in the permits family, never here.
    */
   @Test
   void c6DollarSealedPermitsShapesAbstain() throws IOException {
-    // (a) the non-permitted namer: javac errors the CU; the walk
+    // (a) the non-permitted namer: javac errors the CU (both the
+    // missing permit and the unresolved jakarta imports); the walk
     // abstains (UNPROVABLE) — the sealed gate is never reached
     // through the $-spelling resolution boundary.
     Path aRoot = root("c6-dollar-unpermitted");
@@ -6521,10 +6532,24 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " boundary — the walk never reaches the permits-entry"
             + " identity site, and the error-typed CU abstains (the"
             + " safe direction)");
+    // Premise pin (a): the Rogue-without-permit shape is a sealed
+    // violation — the abstain guards a javac-rejected CU, never a
+    // silent scan failure.
+    JavacSourceSymbolIndex aMirror = JavacSourceSymbolIndex.of(
+        scanner("c6-dollar-unpermitted", aRoot).context).orElseThrow();
+    Assertions.assertTrue(aMirror.errorCodesFor(
+            aRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .toString().contains("compiler.err.cant.inherit.from.sealed"),
+        "(a) premise: javac rejects Rogue extends A$B without a permit"
+            + " (the sealed violation); codes: "
+            + aMirror.errorCodesFor(
+                aRoot.resolve("demo/Usage.java").toAbsolutePath()
+                    .normalize()));
 
-    // (b) the COMPILING permitted-only twin: the plain lane's control
-    // answers SHADOWED; the $-named twin abstains — the
-    // unreachability receipt's discriminating arm.
+    // (b) the permitted-only twin (no Rogue): the raw spellings'
+    // fail-closed entry rejection keeps the UNPROVABLE; the
+    // join-aware arm would flip it to the plain twin's SHADOWED —
+    // the mutant-verified discriminating arm.
     Path bRoot = root("c6-dollar-permitted");
     write(bRoot, "demo/Usage.java",
         "package demo;\n"
@@ -6541,11 +6566,12 @@ final class WildcardSameCompilationUnitExtendsTest {
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         seam("c6-dollar-permitted", bRoot, "demo.Usage", "Path").verdict(),
-        "the compiling $-sealed shape abstains where the plain twin"
-            + " resolves SHADOWED — the permits-entry site is"
-            + " unreachable for $-named sealed declarations"
-            + " (over-abstention, the safe direction; the join-aware"
-            + " GREEN must not silently flip this to a definite)");
+        "the permitted-only $-sealed shape abstains where the plain"
+            + " twin resolves SHADOWED — the raw spellings' fail-closed"
+            + " entry rejection keeps the abstain (over-abstention, the"
+            + " safe direction; the join-aware GREEN must not silently"
+            + " flip this to a definite — the mutant-verified"
+            + " discrimination)");
   }
 
   /**
@@ -6582,6 +6608,21 @@ final class WildcardSameCompilationUnitExtendsTest {
         cyclicScanner.files().stream()
             .filter(f -> f.typeName().equals("demo.A$B"))
             .findFirst().orElseThrow();
+    // Premise pin: the CU is javac error-typed BY THE PAIR ITSELF — the
+    // $-named occurrence is final and the back edge extends it
+    // ("cannot inherit from final", javac's reported violation for the
+    // pair, observed alongside the unresolved-import errors) — the
+    // abstain guards a javac-rejected CU, never a silent scan failure.
+    JavacSourceSymbolIndex cyclicMirror = JavacSourceSymbolIndex.of(
+        cyclicScanner.context).orElseThrow();
+    Assertions.assertTrue(cyclicMirror.errorCodesFor(
+            sourceRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
+            .toString().contains("compiler.err.cant.inherit.from.final"),
+        "premise: javac rejects the CU over the $-named pair (the"
+            + " final-occurrence back-edge violation); codes: "
+            + cyclicMirror.errorCodesFor(
+                sourceRoot.resolve("demo/Usage.java").toAbsolutePath()
+                    .normalize()));
     Assertions.assertEquals(
         WildcardBindingResolution.Verdict.UNPROVABLE,
         WildcardBindingResolution.adjudicate(
@@ -6756,9 +6797,10 @@ final class WildcardSameCompilationUnitExtendsTest {
     Assertions.assertEquals(Boolean.TRUE, guard.invoke(null, probeScanner,
         file, "demo.B", resolved, new java.util.HashSet<>()),
         "the PLAIN-named occurrence (level demo.B) matches the back-edge"
-            + " name, so the kind loop ran AFTER the name match pre-fix"
-            + " and rejects the class-valued B under BOTH orders — the"
-            + " reorder changes nothing for the matching-name shape");
+            + " name — the TRUE rides the identity loop's fail-closed"
+            + " (the same-CU B abstains at the rung's error-pairing"
+            + " guards before the kind loop can run), and the reorder"
+            + " changes nothing for the matching-name shape");
   }
 
   /**
@@ -6784,8 +6826,8 @@ final class WildcardSameCompilationUnitExtendsTest {
    *
    * <p>Window (2) — the escaped MALFORMED STATIC import — is the
    * static-shaped sentinel gap (the same-package rung fails open
-   * over the error-typed CU); its cell and its closure ride the
-   * follow-up tracker.
+   * over the error-typed CU); its closure is tracked as follow-up
+   * #519, never asserted here.
    */
   @Test
   void escapedImportResolveAndClashAbstainOnTheFactsFirstLadder()
@@ -6807,8 +6849,10 @@ final class WildcardSameCompilationUnitExtendsTest {
             file("universe-escaped-import", escapedRoot, "demo.Usage"),
             "demo.Usage", "Path"),
         "(1) the escaped single-type import DECODES into the facts arm —"
-            + " the single-type rung resolves the IMPORTED type, never"
-            + " the same-package namesake's fabricated demo.Path hit");
+            + " the single-type rung resolves the IMPORTED type (the"
+            + " reference's abstain superseded by the facts-first"
+            + " ladder, receipted), never a fabricated same-package"
+            + " hit");
     // Premise pin (1): the fixture compiles clean — the resolution is
     // the facts arm's, never a scan failure's.
     JavacSourceSymbolIndex cleanMirror = JavacSourceSymbolIndex.of(

@@ -28,7 +28,11 @@ final class JoinAwareSegmentation {
    * start — the type's own span contains its own start), which is
    * join-free by construction and {@code $}-native. Degradation: when
    * no textual declaration matches the start (a constructed
-   * rendering), the raw split stands. Local-class ordinals: the
+   * rendering — {@code innermostType} returns null before any type
+   * body opens), the raw split stands; a caller passing a start
+   * inside an unrelated type's span would read THAT type's name — the
+   * callers' invariant (the start is the resolved declaration's own)
+   * keeps the hazard unreachable. Local-class ordinals: the
    * rendering renders {@code Nested$1L} where the raw split yields
    * {@code 1L} and the declared name is {@code L} — the source
    * spelling a clause actually uses — so the declared-name read is
