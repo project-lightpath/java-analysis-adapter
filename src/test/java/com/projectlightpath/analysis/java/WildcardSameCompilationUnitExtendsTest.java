@@ -6855,6 +6855,95 @@ final class WildcardSameCompilationUnitExtendsTest {
   }
 
   /**
+   * C8d — the FINAL-tail rejection before the name early return: the
+   * kind loop's implements-context consult skips the rung's final
+   * gate WITH its kind gate (the consumer owns both checks), and the
+   * join-aware occurrence name no longer matches the tail's simple
+   * name — so a kind-COMPATIBLE final class tail (a class extends a
+   * final class) must be rejected AT THE CONSUMER, never fall
+   * through the name gate into a definite SHADOWED over the
+   * error-typed CU. Pre-fix receipt: the final rejection rode the
+   * raw-split name match ("B" == "B") through the identity consult;
+   * the join-aware "A$B" loses that accidental match.
+   */
+  @Test
+  void c8dFinalTailRejectsBeforeTheNameEarlyReturn() throws IOException {
+    // The final-tail shape: Base extends a final B — the CU is
+    // javac-rejected; the walk must abstain.
+    Path sourceRoot = root("c8d-final-tail");
+    write(sourceRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class A$B extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET\n"
+            + "  public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Base extends B {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "final class B { }\n");
+    SourceMetadataScanner probeScanner = scanner("c8d-final-tail",
+        sourceRoot);
+    SourceMetadataScannerState.SourceFile occurrence =
+        probeScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.A$B"))
+            .findFirst().orElseThrow();
+    // Premise pin: the CU is javac error-typed over the final
+    // inheritance (Base cannot extend the final B).
+    mirrorPremise(probeScanner.context).ifPresent(mirror ->
+        Assertions.assertTrue(mirror.errorCodesFor(
+                sourceRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
+                .contains("compiler.err.cant.inherit.from.final"),
+            "premise: javac rejects the CU (cannot inherit from final"
+                + " B); codes: " + mirror.errorCodesFor(
+                    sourceRoot.resolve("demo/Usage.java").toAbsolutePath()
+                        .normalize())));
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.UNPROVABLE,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(probeScanner, occurrence,
+                "demo.A$B", occurrence.source(), false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "a kind-COMPATIBLE final class tail makes the superclass's"
+            + " clause error-typed — the walk abstains BEFORE the"
+            + " member hit, never a definite SHADOWED over the"
+            + " javac-rejected CU");
+
+    // The non-final control: the same shape with a non-final B keeps
+    // the walk's answer (the legal CU's member hit stands).
+    Path controlRoot = root("c8d-non-final-control");
+    write(controlRoot, "demo/Usage.java",
+        "package demo;\n"
+            + "import jakarta.ws.rs.Path;\n"
+            + "import jakarta.ws.rs.*;\n"
+            + "@jakarta.ws.rs.Path(\"/api\") class A$B extends Base {\n"
+            + "  @Path(\"/items\") @jakarta.ws.rs.GET\n"
+            + "  public String h(String r) { return r; }\n"
+            + "}\n"
+            + "class Base extends B {\n"
+            + "  public @interface Path { String value() default \"\"; }\n"
+            + "}\n"
+            + "class B { }\n");
+    SourceMetadataScanner controlScanner =
+        scanner("c8d-non-final-control", controlRoot);
+    SourceMetadataScannerState.SourceFile controlOccurrence =
+        controlScanner.files().stream()
+            .filter(f -> f.typeName().equals("demo.A$B"))
+            .findFirst().orElseThrow();
+    Assertions.assertEquals(
+        WildcardBindingResolution.Verdict.SHADOWED,
+        WildcardBindingResolution.adjudicate(
+            new WildcardBindingResolution.Site(controlScanner,
+                controlOccurrence, "demo.A$B", controlOccurrence.source(),
+                false, false, null),
+            "Path", registryCanonicals("Path")).verdict(),
+        "the NON-final kind-compatible control keeps its SHADOWED"
+            + " verdict (the inherited member hit stands — the final"
+            + " gate narrows exactly the error-typed shape)");
+  }
+
+  /**
    * The Universe type-resolution ladder's escape windows, pinned as
    * the FACTS-FIRST ladder answers them (the javac-parse import
    * matcher decodes the escapes, so the decoded facts carry the

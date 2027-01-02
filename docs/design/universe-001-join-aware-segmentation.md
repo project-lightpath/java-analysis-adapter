@@ -33,6 +33,14 @@ conventions-002; JLS 3.3, 3.8, 6.4.1, 7.5.1
   for the FEFT/twin cells; the java-lint baseline re-derivation
   line item; revision-independent phrasing; the budget restated on
   the reference's measured basis.
+- rev 3 (2027-01-02): the CodeRabbit round's amendment — the kind
+  gate's consumer-side contract completed: the implements-context
+  consult skips the rung's final gate WITH its kind gate, so the
+  consumer re-applies BOTH; a kind-COMPATIBLE final class tail
+  (a class extends a final class) rejects the edge fail-closed
+  (c8d, the join-aware name no longer reaching the identity
+  consult's final rejection through the accidental raw-split name
+  match).
 
 ## Context
 
@@ -285,7 +293,10 @@ file — carrying their own static save/restore helpers.
 5. The kind gate precedes the occurrence-name early return: a
    class-valued back edge rejects the whole edge (UNPROVABLE); an
    interface-valued one keeps the legal SHADOWED; the plain-named
-   control keeps TRUE under both orders.
+   control keeps TRUE under both orders; and a kind-COMPATIBLE
+   FINAL class tail rejects the edge too (the consumer re-applies
+   the rung's skipped final gate — c8d) while the non-final control
+   keeps its SHADOWED.
 6. The wildcard constructor cut admits every `$`-boundary suffix of
    the post-package tail as a possible simple name (K119
    over-approximation, decline direction, tracker #302); the empty
@@ -325,6 +336,7 @@ facts-first supersession flipped carries its flip receipt in-row.
 | c6 | both `$`-sealed permits shapes abstain end-to-end — (a) the error-typed CU, (b) the compiling permitted-only twin where the plain twin resolves SHADOWED (KEEPER; either join-aware arm would flip (b) — the silent flip the pin forbids) |
 | c7 | `$`-named occurrence's direct cyclic pair → UNPROVABLE (RED: the raw level split misses the cycle and answers SHADOWED — the FAIL-OPEN) |
 | c8/c8b/c8c | kind gate before the name early return: class-valued B ⇒ guard TRUE + walk UNPROVABLE (RED: FALSE + SHADOWED); interface-valued B ⇒ guard FALSE + walk SHADOWED; plain-named control ⇒ TRUE under both orders |
+| c8d | the FINAL-tail rejection: a kind-compatible final class tail ⇒ UNPROVABLE (RED: SHADOWED — the false DEFINITE the raw-split name match used to catch); the non-final control keeps SHADOWED; premise pin: javac's cant.inherit.from.final |
 | escape-guard | window (1): the escaped import RESOLVES the IMPORTED type + the javac-clean premise pin — FLIPPED from the reference's abstain by the facts-first supersession, receipted; window (3): the clash ABSTAINS + the error premise pin — FLIPPED from the reference's standing same-CU hit, receipted (the #403 one-segment residual closed on the ladder); canonical-spelled control keeps the hit. Window (2) is NEVER asserted (the fail-open, #519) |
 | c1 | a legal `$`-name METHOD stays textually invisible (no-mint KEEPER; the extraction-blindness residual — the pin flips to a mint when #422 lands, receipted in the cell) |
 | c2 | predicate arm: the guard cuts `A$B` of `demo.Dollar$A$B` (RED: the raw split yields `B` and returns false) and keeps cutting the plain `Inner352c` shape; e2e arm: zero `A$B#A$B` wildcard facts both directions + the genuine-method control admits |

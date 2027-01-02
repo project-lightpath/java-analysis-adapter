@@ -4654,14 +4654,16 @@ final class WildcardBindingUniverse {
    * in another file is a DIFFERENT declaration and never the cycle).
    *
    * <p>The KIND gate runs FIRST — every back-edge name resolves
-   * through the implements-context consult and a kind-INCOMPATIBLE
+   * through the implements-context consult, which skips the rung's
+   * kind AND final gates (the consumer owns both): a kind-INCOMPATIBLE
    * resolved name rejects the whole edge (an error-typed
    * {@code interface Base extends B} with a CLASS-valued B is javac
    * "interface expected here" even when the occurrence name never
-   * matches); the order matters because the join-aware occurrence
-   * name no longer matches plain back-edge spellings. Unresolvable
-   * tail names (the classpath shape) stay unchecked — the registered
-   * residual.
+   * matches), and a kind-COMPATIBLE FINAL class tail rejects it too
+   * ("cannot inherit from final"); the order matters because the
+   * join-aware occurrence name no longer matches plain back-edge
+   * spellings. Unresolvable tail names (the classpath shape) stay
+   * unchecked — the registered residual.
    *
    * <p>The #351 item-15 IDENTITY consult: only a back-edge name that
    * EQUALS the occurrence's simple name triggers resolution (the
@@ -4738,6 +4740,17 @@ final class WildcardBindingUniverse {
       }
       if (!compatibleSuperclassKind(typeKind(resolved),
           typeKind(tail.resolved()))) {
+        return true;
+      }
+      // The #351 item-10 final gate, re-applied at the consumer: the
+      // implements-context consult skips the rung's final gate WITH
+      // its kind gate (the consumer owns both checks); a
+      // kind-COMPATIBLE final class tail still makes the clause
+      // error-typed ("cannot inherit from final") and rejects the
+      // edge, never a definite over the javac-rejected CU. The
+      // non-final kind-compatible tail keeps the legal answer.
+      if (superclassIsFinal(tail.resolved().file(),
+          tail.resolved().declarationStart())) {
         return true;
       }
     }
