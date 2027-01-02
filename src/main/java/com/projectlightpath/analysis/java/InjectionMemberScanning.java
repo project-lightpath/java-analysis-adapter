@@ -39,10 +39,12 @@ final class InjectionMemberScanning {
    * cannot start with a digit, so the strip removes only the
    * ordinal; nested-local double ordinals
    * {@code Outer$1Inner$2Deep} render segment {@code 2Deep} and
-   * strip the same way). Residual, receipted: the K119 class is an
-    * over-approximation by design — a genuine METHOD sharing the
-    * owner's simple name declines with the constructor (decline
-    * direction, the safe direction; tracker #302).
+   * strip the same way).
+    *
+    * Residual: a genuine METHOD sharing the owner's simple name
+    * declines with the constructor — the K119 over-approximation,
+    * decline direction, the safe direction.
+    * Tracker: #302.
    *
    * <p>#340 CR3 (thread 4981861813): the mint sites' per-marker
    * Resource binding decision moved to MintArbitration
