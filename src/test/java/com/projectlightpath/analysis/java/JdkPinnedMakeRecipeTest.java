@@ -93,6 +93,22 @@ class JdkPinnedMakeRecipeTest {
                         + " line continuations may follow");
             }
             addSeparatorViolation(recipe, i, violations);
+            if (recipe.get(i).contains("$$(") && !recipe.get(i).contains("$$((")
+                    && !recipe.get(i).contains(" && ")) {
+                violations.add("line '" + recipe.get(i).strip() + "' carries a command"
+                        + " substitution outside the fail-fast chain: an env-prefix"
+                        + " assignment tolerates the substitution's failure (a failed"
+                        + " bootstrap silently yields an empty value), so bootstraps"
+                        + " must live inside the '&&' chain");
+            }
+        }
+        for (int i = 0; i < jdkHomeIndex; i++) {
+            String pre = recipe.get(i).strip();
+            if (pre.contains("\"$${MAVEN_BIN}\"") || pre.contains("test -f pom.xml")) {
+                violations.add("line '" + pre + "' invokes maven BEFORE the JDK pin —"
+                        + " anything before the pin runs under whatever java is on"
+                        + " PATH (issue #515)");
+            }
         }
         assertTrue(violations.isEmpty(),
                 "the JDK pin must be one continuation chain into the mvn invocation"
