@@ -63,10 +63,18 @@ class JdkPinnedMakeRecipeTest {
                 "the JDK pin and its export must precede the mvn invocation"
                         + " (indexes " + jdkHomeIndex + "/" + exportIndex + "/"
                         + mvnIndex + ", issue #515)");
+        assertTrue(mvnIndex == recipe.size() - 1,
+                "the mvn invocation must be the recipe's last line (found at index "
+                        + mvnIndex + " of " + recipe.size() + ") — trailing recipe lines"
+                        + " would run outside the pinned chain");
 
         int lastChainIndex = lastChainedLineIndex(recipe, jdkHomeIndex, mvnIndex);
+        assertTrue(lastChainIndex >= exportIndex,
+                "the export line must itself be &&-chained: a pin whose chain ends at"
+                        + " the JDK_HOME line leaves the export in a command continuation"
+                        + " (exported vars become command args) or worse — issue #515");
         List<String> violations = new ArrayList<>();
-        for (int i = jdkHomeIndex; i < lastChainIndex; i++) {
+        for (int i = jdkHomeIndex; i <= lastChainIndex; i++) {
             if (!recipe.get(i).endsWith(AND_CHAIN)) {
                 violations.add("line '" + recipe.get(i).strip() + "' breaks the"
                         + " fail-fast chain: every line from the JDK pin through the"

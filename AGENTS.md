@@ -187,7 +187,10 @@ green in isolation do not prove their composition.
   cell and land as ordinary commits (owner direction, 2026-12-08).
 - Gates after every item, mandatory, all must exit 0:
 - `make adapter-test` — the only JUnit gate target; zero failures is the
-  pass condition. There is no test-count check: the coverage floor is
+  pass condition. The lane resolves its JDK through the digest-verified
+  `bootstrap-jdk17.sh` like `java-lint` (same `JDK_BOOTSTRAP` override;
+  since #515) — a PATH JDK 21+ runs the suite unclamped and fails the
+  wildcard-admit cells. There is no test-count check: the coverage floor is
   the only regression gate for test adequacy (owner direction,
   2026-12-08). The java25 lane's zero-test visibility lives in the
   coverage lane, NOT the pom: surefire's `failIfNoTests` (pinned on
