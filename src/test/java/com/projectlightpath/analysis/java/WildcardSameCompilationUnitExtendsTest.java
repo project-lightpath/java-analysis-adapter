@@ -6537,7 +6537,7 @@ final class WildcardSameCompilationUnitExtendsTest {
         scanner("c6-dollar-unpermitted", aRoot).context).orElseThrow();
     Assertions.assertTrue(aMirror.errorCodesFor(
             aRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
-            .toString().contains("compiler.err.cant.inherit.from.sealed"),
+            .contains("compiler.err.cant.inherit.from.sealed"),
         "(a) premise: javac rejects Rogue extends A$B without a permit"
             + " (the sealed violation); codes: "
             + aMirror.errorCodesFor(
@@ -6615,7 +6615,7 @@ final class WildcardSameCompilationUnitExtendsTest {
         cyclicScanner.context).orElseThrow();
     Assertions.assertTrue(cyclicMirror.errorCodesFor(
             sourceRoot.resolve("demo/Usage.java").toAbsolutePath().normalize())
-            .toString().contains("compiler.err.cant.inherit.from.final"),
+            .contains("compiler.err.cant.inherit.from.final"),
         "premise: javac rejects the CU over the $-named pair (the"
             + " final-occurrence back-edge violation); codes: "
             + cyclicMirror.errorCodesFor(
@@ -6627,10 +6627,10 @@ final class WildcardSameCompilationUnitExtendsTest {
             new WildcardBindingResolution.Site(cyclicScanner, file,
                 "demo.A$B", file.source(), false, false, null),
             "Path", registryCanonicals("Path")).verdict(),
-        "the direct cyclic pair over a $-named occurrence is javac"
-            + " \"cyclic inheritance\" — the CU is error-typed and the"
-            + " walk must abstain BEFORE the member hit, never mint a"
-            + " false SHADOWED over it (the raw level split yields"
+        "the $-named occurrence's direct pair is javac-rejected (the"
+            + " final-occurrence back-edge violation) — the walk must"
+            + " abstain BEFORE the member hit, never mint a false"
+            + " SHADOWED over it (the raw level split yields"
             + " \"B\", the cycle is missed, and the verdict is"
             + " SHADOWED — the FAIL-OPEN)");
   }
@@ -6802,7 +6802,8 @@ final class WildcardSameCompilationUnitExtendsTest {
             + " name — the TRUE rides the identity loop's fail-closed"
             + " (the same-CU B abstains at the rung's error-pairing"
             + " guards before the kind loop can run), and the reorder"
-            + " changes nothing for the matching-name shape");  }
+            + " changes nothing for the matching-name shape");
+  }
 
   /**
    * The Universe type-resolution ladder's escape windows, pinned as

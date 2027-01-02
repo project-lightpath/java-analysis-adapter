@@ -131,11 +131,13 @@ final class ConstructorShapeDegradationFlagOffTest {
   }
 
   /**
-   * C3 (the k424 no-mint preserved flag-off, the degradation twin of
-   * FrameworkEntrypointFactsTest.c1): with the mirror opted out, the
-   * TEXTUAL member extraction keeps dropping every {@code $}-containing
-   * method name — a legal method named {@code A$B} with a wildcard-bound
-   * {@code @Inject} mints NOTHING (the false-NEGATIVE safe direction).
+   * C3 (the k424 no-mint preserved flag-off): with the mirror opted
+   * out, the TEXTUAL member extraction keeps dropping every
+   * {@code $}-containing method name — a legal method named
+   * {@code A$B} with a wildcard-bound {@code @Inject} mints NOTHING
+   * (the false-NEGATIVE safe direction; the extraction blindness is
+   * framework-independent — the flag-on blindness pin is c1's cell,
+   * Spring/@Autowired, and the shape here is its Quarkus twin).
    * The mirror-primary member table flips the flag-on pin; flag-off
    * deployments keep the textual behavior byte-identically — this pin
    * guards that degradation branch. Keep-behavior PIN: expected PASS
