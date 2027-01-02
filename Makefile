@@ -29,8 +29,8 @@ adapter-test:
 	MAVEN_BIN="$$(bash spike/scripts/bootstrap-maven.sh)" && \
 	JAVA_TOOL_OPTIONS="$${JAVA_TOOL_OPTIONS:-} -Djunit.jupiter.execution.parallel.config.fixed.parallelism=$(ADAPTER_TEST_PARALLELISM)" \
 	"$${MAVEN_BIN}" -B -ntp test -f pom.xml -Dtest.heap=-Xmx$$(($(ADAPTER_TEST_PARALLELISM) * 1536))m
-# e2e-test runs the same suite cells as adapter-test, so it carries the same
-# digest-pinned JDK 17 (issue #515): a PATH JDK 21+ runs them unclamped.
+# e2e-test runs E2eScenarioSuiteTest — the same in-process javac /
+# wildcard-admit cells that run unclamped under a PATH JDK 21+ (issue #515).
 e2e-test:
 	JDK_HOME="$$(bash spike/scripts/bootstrap-jdk17.sh --verify-home "$${JDK_BOOTSTRAP:-$$(bash spike/scripts/bootstrap-jdk17.sh)}")" && \
 	export JAVA_HOME="$$JDK_HOME" PATH="$$JDK_HOME/bin:$$PATH" && \

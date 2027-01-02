@@ -87,6 +87,13 @@ class JdkPinnedMakeRecipeTest {
                         + " mvn command out of the pinned shell: after the chain, only"
                         + " line continuations may follow");
             }
+            if (recipe.get(i).strip().contains(";")) {
+                violations.add("line '" + recipe.get(i).strip() + "' — a ';' separator"
+                        + " in the mvn command's continuation window breaks fail-fast: a"
+                        + " failed earlier command (e.g. the MAVEN_BIN bootstrap) lets the"
+                        + " commands after it run anyway (ManualAnalysisMakeRecipeTest"
+                        + " precedent, issue #112)");
+            }
         }
         assertTrue(violations.isEmpty(),
                 "the JDK pin must be one continuation chain into the mvn invocation"
