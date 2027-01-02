@@ -4648,11 +4648,10 @@ final class WildcardBindingUniverse {
    * level back (the DIRECT cyclic pair — javac: "cyclic inheritance"):
    * the occurrence's simple name reads the DECLARATION CHAIN's
    * innermost declared name (join-free by construction and
-    * {@code $}-native — a {@code $}-named occurrence no longer
-    * mis-segments), with the raw-split fallback on the null/empty
-    * chain, and the pair
-   * must be same-file (a same-package namesake in another file is a
-   * DIFFERENT declaration and never the cycle).
+   * {@code $}-native — a {@code $}-named occurrence no longer
+   * mis-segments), with the raw-split fallback on the null/empty
+   * chain, and the pair must be same-file (a same-package namesake
+   * in another file is a DIFFERENT declaration and never the cycle).
    *
    * <p>The KIND gate runs FIRST — every back-edge name resolves
    * through the implements-context consult and a kind-INCOMPATIBLE
@@ -4677,10 +4676,11 @@ final class WildcardBindingUniverse {
    * CLOSED — the identity is unestablishable, never a guessed
    * not-cyclic (R351-A8b); an unresolvable occurrence level likewise
    * fails closed. Qualified back-edge spellings never equal the
-    * simple name, so the IDENTITY consult skips them (the
-    * mass-over-decline trap); the KIND gate still resolves them — a
-    * kind-incompatible resolved qualified tail rejects the
-    * error-typed edge.
+   * simple name, so the IDENTITY consult skips them (the
+   * mass-over-decline trap); the KIND gate still consults them, and
+   * a kind-incompatible RESOLVED qualified tail rejects the
+   * error-typed edge (an unresolved one stays unchecked — the
+   * registered residual).
    */
   private static boolean cyclicPairWithOccurrence(
       SourceMetadataScanner scanner,

@@ -40,11 +40,11 @@ final class InjectionMemberScanning {
    * ordinal; nested-local double ordinals
    * {@code Outer$1Inner$2Deep} render segment {@code 2Deep} and
    * strip the same way).
-    *
-    * Residual: a genuine METHOD sharing the owner's simple name
-    * declines with the constructor — the K119 over-approximation,
-    * decline direction, the safe direction (the K119 tracker on
-    * the commissioning issue carries the class).
+   *
+   * Residual: a genuine METHOD sharing the owner's simple name
+   * declines with the constructor — the K119 over-approximation,
+   * decline direction, the safe direction (the K119 tracker on
+   * the commissioning issue carries the class).
    *
    * <p>#340 CR3 (thread 4981861813): the mint sites' per-marker
    * Resource binding decision moved to MintArbitration

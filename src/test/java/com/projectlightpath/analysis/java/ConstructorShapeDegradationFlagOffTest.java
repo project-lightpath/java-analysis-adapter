@@ -172,9 +172,9 @@ final class ConstructorShapeDegradationFlagOffTest {
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("HostC3#A$B")).count(),
         "flag-off: the TEXTUAL extraction drops the $-name method —"
-            + " the no-mint is preserved byte-identically (the"
-            + " degradation layer; the false-NEGATIVE safe direction,"
-            + " receipted in the c1 cell flag-on); facts: " + injections);
+            + " no injection fact mints (the degradation layer; the"
+            + " false-NEGATIVE safe direction, receipted in the c1 cell"
+            + " flag-on); facts: " + injections);
     assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("HostC3#genuine"))
             .count(),

@@ -25629,8 +25629,8 @@ final class FrameworkEntrypointFactsTest {
     SemanticCallFacts facts = analyze(AnalysisContext.Framework.QUARKUS, root,
         List.of(metadata("quarkus-rest-annotations")), 17);
     assertEquals(0, entrypoints(facts, "demo.UsageM3#UsageM3").size(),
-        "the constructor never mints a route; facts: "
-            + facts.frameworkFacts());
+        "the constructor never mints a framework_entrypoint route to"
+            + " this callee; facts: " + facts.frameworkFacts());
     assertEquals(1, entrypoints(facts, "demo.UsageM3#h").size(),
         "the genuine method control keeps its route; facts: "
             + facts.frameworkFacts());
@@ -25674,7 +25674,7 @@ final class FrameworkEntrypointFactsTest {
     assertEquals(0, injections.stream()
             .filter(item -> item.caller().contains("HostC1#A$B")).count(),
         "the $-name method is invisible to the TEXTUAL member table —"
-            + " no fact of any type mints through the method lane (the"
+            + " no injection fact mints through the method lane (the"
             + " extraction-blindness residual; the mirror-table flip"
             + " rides the mirror-table slice); facts: " + injections);
     assertEquals(1, injections.stream()
@@ -25809,11 +25809,11 @@ final class FrameworkEntrypointFactsTest {
     List<SemanticCallFacts.Fact> injections = facts.frameworkFacts().stream()
         .filter(item -> item.relationshipType().equals("dependency_injection"))
         .toList();
-    assertTrue(injections.stream()
+    assertEquals(1, injections.stream()
             .filter(item -> item.caller().contains("Inner352c#Inner352c"))
-            .count() >= 1,
+            .count(),
         "the REGISTRY path mints the nested constructor as a"
-            + " method-shaped point unchanged (the K119 registry-only"
+            + " method-shaped point exactly once (the K119 registry-only"
             + " ruling) — and keeps minting when the member table"
             + " changes under it; facts: " + injections);
     assertEquals(0, injections.stream()
