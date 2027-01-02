@@ -4725,6 +4725,10 @@ final class WildcardBindingUniverse {
     // through the IMPLEMENTS-CONTEXT consult (the kind gate skipped
     // there) and the kind is checked HERE; unresolvable tail names
     // (the classpath shape) stay unchecked — the registered residual.
+    // DELIBERATE COST: this consults every back-edge name on every
+    // same-file pair (the cheap name pre-check cannot run first —
+    // the kind rejection must fire on NON-matching names); the
+    // consult is recursion-guarded and the guard is same-file-scoped.
     for (String name : names) {
       TypeResolution tail = fullUniverseTypeFile(scanner, file,
           resolved.declaredName(), name, inProgress, true);

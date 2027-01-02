@@ -93,8 +93,9 @@ final class FrameworkRoutePathDeclines {
    * gates took): the Spring lane requires the controller stereotype;
    * the Quarkus lane requires a class path when the metadata carries
    * one; the Spring class-lane escape decline (above) suppresses the
-   * consult-blind shape; and a class-level RequestMapping mapping with
-   * NO path never contributes a class prefix.
+   * consult-blind shape; and a Spring class carrying a canonical
+   * class-level RequestMapping with NO path suppresses the class's
+   * routes ENTIRELY (never routes without the prefix).
    */
   static boolean classRouteable(
       SourceMetadataScanner scanner,
