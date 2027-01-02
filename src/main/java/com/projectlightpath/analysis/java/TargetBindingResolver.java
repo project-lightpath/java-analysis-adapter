@@ -171,8 +171,20 @@ final class TargetBindingResolver {
   private static Binding memberThroughQualifier(
       SourceMetadataScanner scanner, PermitsAstIndex.UnitFacts unit,
       TargetUse use, String memberSpelling) {
-    Binding qualifier = resolve(scanner, unit, use,
-        use.qualifierSpelling());
+    return memberThroughResolvedQualifier(scanner,
+        resolve(scanner, unit, use, use.qualifierSpelling()),
+        memberSpelling);
+  }
+
+  /**
+   * The member-through-qualifier derivation over an ALREADY-RESOLVED
+   * qualifier binding — the shared core of the single-name seam
+   * (above) and the per-element consult ({@link #resolveElement}):
+   * one derivation, two dispatch heads, never a copy.
+   */
+  static Binding memberThroughResolvedQualifier(
+      SourceMetadataScanner scanner, Binding qualifier,
+      String memberSpelling) {
     return switch (qualifier.outcome()) {
       case RESOLVED -> {
         String identity = qualifier.identity();
@@ -234,6 +246,64 @@ final class TargetBindingResolver {
   }
 
   /**
+   * The per-element consult (the validator's seam): roles are
+   * carried EXPLICITLY from the element's OWN tree — the qualifier
+   * name (null for a bare member) and the member name — never the
+   * use's first-element derived strings, so a bare-later element in
+   * a qualified-first list resolves through the EXPRESSION lane (the
+   * vr1 false-PROVEN hazard) and a qualified non-first element
+   * reaches the TYPE lane for its qualifier (the vr2 false-reject
+   * mirror). A bare member never falls back to a type lane (types
+   * never capture expression positions, m10-m13); a qualified
+   * member's qualifier resolves expression-first (a field or
+   * type-parameter qualifier is a variable, so the member derives
+   * UNRESOLVED — cr47/cr48), then the type lane, then the member
+   * through the resolved qualifier.
+   */
+  static Binding resolveElement(SourceMetadataScanner scanner,
+      PermitsAstIndex.UnitFacts unit, TargetUse use,
+      String qualifier, String member) {
+    Binding withheld = unitWithhold(unit);
+    if (withheld != null) {
+      return withheld;
+    }
+    if (qualifier == null) {
+      Binding expression = TargetBindingLadder.expressionLane(scanner,
+          unit, use, member, REAL_ELEMENT_TYPE + "." + member);
+      if (expression != null) {
+        return expression;
+      }
+      return new Binding(Outcome.UNRESOLVED, null, false,
+          "no claimant in the expression lane and no type fallback"
+              + " for the member name");
+    }
+    return memberThroughResolvedQualifier(scanner,
+        qualifierBinding(scanner, unit, use, qualifier), member);
+  }
+
+  /**
+   * One element-qualifier name's binding: a package-qualified
+   * spelling decides its own binding (the bypass); a bare spelling
+   * resolves the variable lane first (a field claim renders reserved
+   * and never supplies members — cr47/cr48), then the type lane.
+   */
+  private static Binding qualifierBinding(SourceMetadataScanner scanner,
+      PermitsAstIndex.UnitFacts unit, TargetUse use, String qualifier) {
+    if (qualifier.contains(".")) {
+      return new Binding(Outcome.RESOLVED, qualifier,
+          REAL_ELEMENT_TYPE.equals(qualifier),
+          "qualified spelling decides its own binding (the bypass)");
+    }
+    Binding expression = TargetBindingLadder.expressionLane(scanner,
+        unit, use, qualifier, REAL_ELEMENT_TYPE);
+    if (expression != null) {
+      return asVariable(expression);
+    }
+    return TargetBindingLadder.typeLane(scanner, unit, use, qualifier,
+        REAL_ELEMENT_TYPE);
+  }
+
+  /**
    * The unit-level withhold, before any lane. An error-sentinel
    * import withholds FIRST with its specific reason: a sentinel's
    * name is erased (an escape-folded name — JLS 3.3 folds before
@@ -243,9 +313,10 @@ final class TargetBindingResolver {
    * onDemandShapedSentinel). Then the catch-all: a failed parse or a
    * degraded scope (a failed walk, or ANY javac syntax error in the
    * unit) is unestablishable. UNPROVEN, never a decided claim and
-   * never decided-absent.
+   * never decided-absent. Package-visible: the whole-argument-list
+   * validator reuses the SAME gate, never a re-derivation.
    */
-  private static Binding unitWithhold(PermitsAstIndex.UnitFacts unit) {
+  static Binding unitWithhold(PermitsAstIndex.UnitFacts unit) {
     for (PermitsAstIndex.ImportFact fact : unit.imports()) {
       if (fact.errorSentinel()) {
         return new Binding(Outcome.UNPROVEN, null, false,
